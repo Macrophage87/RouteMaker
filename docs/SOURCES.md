@@ -376,6 +376,60 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
 
+## NPS National Capital Region road centerlines (36 CFR 4.30)
+
+- Credit: `National Park Service, National Capital Region`
+- Layer: **NCR Road Centerlines (Public View)**, ArcGIS item `b7f8cb2a84ee42c4bab76549a5d6ec86`
+  (<https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86>), service
+  <https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NCA_Road_Centerlines_(Public_View)/FeatureServer/0>.
+  Retrieved 2026-12-13 (1,905 lines, sha256 `9adb969d0c009a30f67e0df0939b280cd4d8e0fba9af25b02da34a3478340741`;
+  stored with its provenance README in `~/rmdata/datasets/federal/nps-ncr-road-centerlines/`).
+- Use: the field `OPENTOPUBLIC` (with `RDSTATUS`) says whether a park road in the region's units
+  (the C&O Canal, Rock Creek Park, the GW Memorial Parkway, Catoctin, Prince William Forest,
+  Manassas, Antietam, National Capital Parks-East ...) is open to the public's cars. The
+  National Park Service rule (36 CFR 4.30, `restricted_areas.nps_closures`) reads it over OSM's
+  tags for that one attribute (the owner, 2026-12-13): `Yes` (not temporarily closed or
+  decommissioned) opens an unpaved road, "No Public Vehicles | Yes Pedestrians and Bicycles"
+  opens it as designated for bicycles, `No` and "Authorized Vehicles Only" close it unless
+  something designates it, and `Unknown`/`Other`/blank leave it to the tags. A judged way
+  matches a line when half or more of it lies within 15 m of lines with the same answer, on the
+  same rough bearing (`pipeline.nps_roads`). The road panel's source line names it
+  (`segment_info.ATTR_SOURCES["nps-ncr-roads"]`).
+- Installed with `scripts/install_reference_data.py --nps-ncr-roads` as `nps-roads.json`;
+  optional: without it the rebuild warns and the rule reads the OSM tags alone.
+- Licence: the item's licence text is only an NPS disclaimer (no warranty; not a legal
+  document). A work of the US federal government, public domain (17 USC 105); credited all the
+  same.
+
+## National Park Service bike rules (36 CFR 4.30) and the parks' pages
+
+- 36 CFR 4.30 (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>): bicycles
+  in a National Park System unit only on park roads and parking areas open to the public's cars,
+  and on routes designated for bicycles. Facts and law, no credit; the road panel cites it.
+- Each park's designated routes, read from its own page on 2026-12-13
+  (`restricted_areas.NPS_PARK_RULES`): Shenandoah
+  (<https://www.nps.gov/shen/planyourvisit/biking.htm>: Skyline Drive and paved areas, and the
+  Rapidan Fire Road for about a mile to a signed turnaround), Everglades
+  (<https://www.nps.gov/ever/planyourvisit/bicycling.htm>: main park roads, the Shark Valley
+  tram road, the Old Ingraham Highway, the Long Pine Key Nature Trail, the Snake Bight and Rowdy
+  Bend trails; the page was last updated in 2018 and calls the last three not maintained) and
+  Big Cypress National Preserve (<https://www.nps.gov/bicy/planyourvisit/bicycling.htm>: the
+  Fire Prairie Trail, Bear Island Grade, Nobles Grade, established roads and the designated
+  off-road vehicle trails). No public Big Cypress ORV trail layer was found (2026-12-13); its
+  ORV trails are read from OSM's tags, and its unnamed tracks are read as ORV trails (the
+  owner, 2026-12-13); the Florida Trail stays closed but for its levee sections.
+- South Florida Water Management District levees (Big Cypress, Everglades): open to bicycles,
+  the owner, 2026-12-13, citing <https://floridahikes.com/biking-the-florida-trail/> (checked
+  2026-12-13): "Cyclists can follow the levees built and maintained by the South Florida Water
+  Management District and used by the Florida Trail". Read from OSM's tags; no data taken.
+- Pending: the NPS proposed rule "Bicycle Use in Park Areas", Federal Register document
+  2026-17902 (1 September 2026; comments closed 2 November 2026; no final rule known as of
+  2026-12-13). It would make it easier for parks to designate service roads, paths and, under
+  conditions, natural-surface trails for bicycles; Class 2 e-bikes are left out and Wilderness
+  is unchanged. It does not change the open-to-cars-or-designated test, but designations may
+  change: recheck it before each release (docs/OPERATIONS.md) and add new designations to the
+  park table.
+
 ## Maryland traffic counts (MDOT SHA)
 
 - Credit: `State of Maryland (MDOT SHA)`
@@ -619,8 +673,9 @@ No credit: nothing from these is used.
   climb, the effort model and the Hills slider. Retrieved by each rebuild's ELEVATION
   stage, which records the tiles and their dates in its run's log; never fetched on the
   development host (docs/OPERATIONS.md says why).
-- Dataset: 3DEP 1/3 arc-second DEM (about 33 ft (10 m) a pixel), the four one-degree cells over the
-  coverage (n40w078, n40w077, n39w078, n39w077) at
+- Dataset: 3DEP 1/3 arc-second DEM (about 33 ft (10 m) a pixel), the one-degree cells over every box
+  of the areas a deployment serves (the home box first took n40w078, n40w077, n39w078, n39w077; the
+  plan lists them all, `scripts/build_contours.py --print-plan`) at
   <https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/> (listed 2026-10-11:
   370 to 500 MB each, last modified 2026-04-09 to 2026-05-12); the Topo lines map layer's contours,
   made by `scripts/build_contours.py` on the build host (docs/OPERATIONS.md, "Topo lines").
@@ -1742,3 +1797,12 @@ boundaries; core/report_log.py).
   North Port, Florida State Parks, the Florida Forest Service, the National Park Service, FWC),
   placed by the trail's names, else by the smallest preserve box (OpenStreetMap outlines, read
   2026-12-09) that holds it; `LAND_MANAGERS` in `src/routemaker/more_links.py`. Links only.
+- **Virginia trail land managers** (the owner, 2026-12-12: "I don't think MORE tracks mtb trails
+  this far south, so let's find a real resource for that"; #1690 and its follow-up): in Virginia
+  beyond the home box the panel links a mountain-bike trail to its land manager's own page
+  (Virginia State Parks, Albemarle County, the City of Charlottesville, UVA Facilities, James City
+  County, Frederick County, the Friends of James River Park, the U.S. Forest Service and
+  Massanutten Resort), placed by the trail's names, else by a box around the system's trails on
+  the PC's Virginia map (pages and boxes read 2026-12-12; `LAND_MANAGERS["virginia"]` in
+  `src/routemaker/more_links.py`). A name another place shares (Belle Isle) or a long trail
+  that leaves the manager's land (the Tuscarora) counts only inside its box. Links only.

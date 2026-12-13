@@ -1150,8 +1150,11 @@ class TestTheRoutersOwnAlternatives:
         started = []
         real = refine.ask_alternates_early
 
-        def spy(*args):
-            started.append(real(*args))
+        ways = []
+
+        def spy(*args, **kwargs):
+            ways.append(kwargs.get("beside_first", False))
+            started.append(real(*args, **kwargs))
             return started[-1]
 
         monkeypatch.setattr(refine, "ask_alternates_early", spy)
@@ -1160,6 +1163,9 @@ class TestTheRoutersOwnAlternatives:
         assert [p["alternates"] for p in asks] == [refine.ROUTER_ALTERNATES]
         assert len(started) == 1 and started[0] is not None and started[0].future.done()
         assert body["calm_search"]["alternates"]["limited"] is None
+        # With no target to test it starts before the first route, with a deadline no earlier
+        # than the ask after it would have had (`beside_first`).
+        assert ways == [True]
 
     def test_none_without_a_calm_search(self, client, segments, router) -> None:
         fake = router(standard_router())
@@ -2289,7 +2295,7 @@ class TestTimeBudget:
         entrypoint = Path(settings.BASE_DIR) / "docker" / "api-entrypoint.sh"
         found = re.search(r"--timeout \"\$\{GUNICORN_TIMEOUT:-(\d+)\}\"", entrypoint.read_text())
         assert found is not None
-        assert routing.LONG_PLAN_BUDGET_S + 10 <= int(found.group(1))
+        assert routing.LONGEST_PLAN_BUDGET_S + 10 <= int(found.group(1))
 
 
 @db

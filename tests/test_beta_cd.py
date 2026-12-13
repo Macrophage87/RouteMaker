@@ -709,6 +709,13 @@ case "$*" in
   "ps -q --status running valhalla-paved") [ -n "${STUB_PAVED_UP:-}" ] && echo paved1 ;;
   # STUB_ROUTERS_UP=1: every other router is running
   "ps -q --status running valhalla-"*) [ -n "${STUB_ROUTERS_UP:-}" ] && echo router1 ;;
+  # a router's container id: old-NAME, and new-NAME once `up -d photon ...` has run for each
+  # router named in STUB_RECREATED (the ones whose compose settings changed)
+  "ps -q valhalla-"*) r=${*##* }
+    if grep -q "^up -d photon" "$STUB_LOG"; then
+      case " ${STUB_RECREATED:-} " in *" $r "*) echo "new-$r"; exit 0 ;; esac
+    fi
+    echo "old-$r" ;;
   # STUB_LIVE_OLD=1: the last map update left live_old
   *"from pg_namespace where nspname = 'live_old'"*) echo "${STUB_LIVE_OLD:-0}" ;;
   "ps -q") [ -n "${STUB_IDS:-}" ] && printf '%s\\n' $STUB_IDS ;;
@@ -1806,6 +1813,79 @@ def test_a_valhalla_runtime_change_restarts_exactly_the_four_routers(beta: Beta)
     _order(calls, "up -d api worker", f"restart {ROUTERS}", "smoke --local")
 
 
+# A stand-in for scripts/beta/warm-routers.sh in the release: logs its call, then exits with
+# STUB_WARM_RC (a warm step that fails, or one that never answers, may not fail the deploy).
+STUB_WARM = """#!/bin/sh
+echo "warm $*" >> "$STUB_LOG"
+echo "warm-routers: WARNING: stub warning"
+exit "${STUB_WARM_RC:-0}"
+"""
+
+
+@pytest.mark.parametrize("warm_rc", ["0", "1"])
+def test_restarted_routers_are_warmed_before_the_smoke_tests_and_never_fail_it(
+    beta: Beta, warm_rc: str
+) -> None:
+    beta.release(
+        "v0.2.0",
+        {
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            "scripts/beta/warm-routers.sh": STUB_WARM,
+        },
+    )
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_WARM_RC=warm_rc)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    calls = beta.calls()
+    _order(calls, f"restart {ROUTERS}", f"warm --data {beta.data} {ROUTERS}", "smoke --local")
+    # its warnings are notes in the report, never a failure
+    assert "note: warm-routers: WARNING: stub warning" in done.stdout
+
+
+def test_a_compose_change_warms_only_the_routers_it_recreated(beta: Beta) -> None:
+    """`up -d` recreates only the routers whose compose settings changed: only those (a new
+    container id) are warmed, so a change to one router never reads every router's tiles."""
+    beta.release(
+        "v0.2.0", {"compose.beta.yaml": "services: {}\n", "scripts/beta/warm-routers.sh": STUB_WARM}
+    )
+    done = beta.agent(
+        "run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_RECREATED="valhalla-ebike"
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    calls = beta.calls()
+    _order(calls, f"up -d photon {ROUTERS}", f"warm --data {beta.data} valhalla-ebike\n")
+    assert [line for line in calls.splitlines() if line.startswith("warm ")] == [
+        f"warm --data {beta.data} valhalla-ebike"
+    ]
+
+
+def test_a_compose_change_that_recreates_no_router_warms_none(beta: Beta) -> None:
+    beta.release(
+        "v0.2.0", {"compose.beta.yaml": "services: {}\n", "scripts/beta/warm-routers.sh": STUB_WARM}
+    )
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "warm " not in beta.calls()
+
+
+def test_a_code_release_that_restarts_no_router_warms_none(beta: Beta) -> None:
+    beta.release("v0.2.0", {"src/core/a.py": "x = 2\n", "scripts/beta/warm-routers.sh": STUB_WARM})
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "warm " not in beta.calls()
+
+
+def test_a_release_without_the_warm_step_restarts_and_deploys(beta: Beta) -> None:
+    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "the routers are not warmed" in done.stdout
+
+
 def test_a_trail_router_without_its_tiles_is_never_named(beta: Beta) -> None:
     beta.release("v0.2.0", {"valhalla/valhalla-offroad.json": _vjson(logging__color=True)})
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
@@ -1883,7 +1963,7 @@ def test_road_bike_s_router_starts_where_available_plus_held_memory_reaches_the_
     beta: Beta,
 ) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7107))  # 7107 + 3065 = 10172
+    done = beta.agent("run", **_paved_host(beta, 7683))  # 7683 + 3065 = 10748
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -1895,10 +1975,10 @@ def test_a_host_short_of_memory_leaves_road_bike_s_router_stopped_and_still_depl
     """2026-11-03: the agent started valhalla-paved with no memory check; the deploy now leaves
     it stopped with a warning where available plus held memory is under the threshold."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7106))  # 10171
+    done = beta.agent("run", **_paved_host(beta, 7682))  # 10747
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved left stopped: 10171 MiB of the 10172" in done.stdout
+    assert "valhalla-paved left stopped: 10747 MiB of the 10748" in done.stdout
     assert not _paved_started(beta.calls())
 
 
@@ -1917,10 +1997,10 @@ def _paved_weekend_started(calls: str) -> bool:
 def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: Beta) -> None:
     """The owner, 2026-11-08, "New weekend graph": valhalla-paved-weekend is a trail router,
     started once its tiles are on the host, and measured against the same threshold (the
-    startup peak with it, 9772 MiB since 2026-11-14, plus the 0.39 GiB margin: 10172 MiB)."""
+    startup peak with it, 10348 MiB since 2026-12-13, plus the 0.39 GiB margin: 10748 MiB)."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7107))
+    done = beta.agent("run", **_paved_host(beta, 7683))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved valhalla-paved-weekend" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -1929,10 +2009,10 @@ def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: B
 def test_a_host_short_of_memory_leaves_road_bike_s_weekend_router_stopped(beta: Beta) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7106))
+    done = beta.agent("run", **_paved_host(beta, 7682))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved-weekend left stopped: 10171 MiB of the 10172" in done.stdout
+    assert "valhalla-paved-weekend left stopped: 10747 MiB of the 10748" in done.stdout
     assert "a weekend Road Bike ride is planned on the paved graph" in done.stdout
     assert not _paved_weekend_started(beta.calls())
 

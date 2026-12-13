@@ -394,8 +394,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "worth: a long plan's legs price distance on their own",
         RF,
-        "            worth_rule=False,",
-        "            worth_rule=True,",
+        "        worth_rule=False,",
+        "        worth_rule=True,",
         LC,
     ),
     (
@@ -496,8 +496,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "legs: a leg may use only a share of the detour",
         RF,
-        "            cap = _trip_m(firsts[j]) + slack",
-        "            cap = _trip_m(firsts[j]) + slack / len(legs)",
+        "        cap = _trip_m(firsts[j]) + slack",
+        "        cap = _trip_m(firsts[j]) + slack / len(legs)",
         LC,
     ),
     (
@@ -531,8 +531,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "legs: a leg whose share is under a round is searched",
         RF,
-        "        if share < LONG_LEG_MIN_S:",
-        "        if False:",
+        "    if share < LONG_LEG_MIN_S:",
+        "    if False:",
         LC,
     ),
     (
@@ -557,10 +557,10 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         AP,
     ),
     (
-        "legs: a long ride is a long calm plan too",
+        "legs: a long ride at the top is not searched",
         RT,
-        "        and not long_ride\n        and straight_span_m(points)",
-        "        and straight_span_m(points)",
+        '    if long_ride and not long_calm:\n        return "long_ride"',
+        '    if long_ride:\n        return "long_ride"',
         AP,
     ),
     (

@@ -120,8 +120,8 @@ def _normal(text: str) -> str:
     return " " + _SPACE.sub(" ", text.lower()).strip() + " "
 
 
-# Outside the home area: the land manager of each trail system the Southwest Florida map
-# draws mountain-bike trails in, with their own page.
+# Outside the home box: the land manager of each trail system the Southwest Florida and
+# Virginia maps draw mountain-bike trails in, with their own page.
 @dataclass(frozen=True)
 class LandManager:
     name: str
@@ -135,6 +135,16 @@ class LandManager:
     # A catch-all for the manager's land (a trail named only "CREW"): a box that holds the
     # trail places it more closely.
     fallback: bool = False
+    # Its words place a trail only inside its boxes: for a name another place shares
+    # (Richmond's Belle Isle) or a long trail that leaves the manager's land (the Tuscarora
+    # Trail runs on into West Virginia and Pennsylvania).
+    words_within_boxes: bool = False
+    # Whether its boxes place an unnamed trail. Off where the box only bounds a long trail's
+    # name and holds towns and other land (the Tuscarora Trail's).
+    places_by_box: bool = True
+
+    def holds(self, lon: float, lat: float) -> bool:
+        return self.size_holding(lon, lat) is not None
 
     @property
     def label(self) -> str:
@@ -153,7 +163,170 @@ class LandManager:
 
 
 _FSP = "https://www.floridastateparks.org/parks-and-trails/"
+_VSP = "https://www.dcr.virginia.gov/state-parks/"
+_ALBEMARLE_MTB = "https://www.albemarle.org/government/parks-recreation/trails/mountain-biking"
+# The George Washington and Jefferson National Forests' biking page (read 2026-12-12: bikes on
+# open and gated forest roads and on its trails, not in Wilderness; no e-bikes on them). The
+# forest has no page of its own for Big Schloss or the Tuscarora Trail.
+_GWJ_BIKING = "https://www.fs.usda.gov/r08/gwj/recreation/opportunities/biking"
 LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
+    # Virginia beyond the home box (the owner, 2026-12-12: "I don't think MORE tracks mtb
+    # trails this far south, so let's find a real resource for that"). Each page read
+    # 2026-12-12 from the manager's (or its park partner's) own site, the page that
+    # describes its bike trails. Placed by name; the systems added later the same day (the
+    # owner: "Ragged Mountain, Massanutten Resort, Chippokes, Big Schloss and Tuscarora, plus
+    # Belle Isle State Park with a box") carry boxes: the extent of their mountain-bike trails
+    # on the PC's Virginia map (live.segment, 2026-12-12), padded about 0.002 degrees and cut
+    # to Virginia's own boxes (src/config/areas/virginia.json).
+    # Parks whose managers publish no bike-trail page (Poor Farm,
+    # Waller Mill, Dorey) are left out rather than linked to a guess.
+    "virginia": (
+        LandManager(
+            "James River Park",
+            "Friends of James River Park",
+            "https://jamesriverpark.org/mountain-biking-in-the-james-river-park/",
+            ("james river park", "buttermilk"),
+            (),
+        ),
+        LandManager(
+            "Pocahontas State Park",
+            "Virginia State Parks",
+            _VSP + "pocahontas",
+            ("pocahontas state",),
+            (),
+        ),
+        LandManager(
+            "Powhatan State Park",
+            "Virginia State Parks",
+            _VSP + "powhatan",
+            ("powhatan state",),
+            (),
+        ),
+        LandManager(
+            "Bear Creek Lake State Park",
+            "Virginia State Parks",
+            _VSP + "bear-creek-lake",
+            ("bear creek lake",),
+            (),
+        ),
+        LandManager(
+            "Holliday Lake State Park",
+            "Virginia State Parks",
+            _VSP + "holliday-lake",
+            ("holliday lake",),
+            (),
+        ),
+        LandManager(
+            "Lake Anna State Park", "Virginia State Parks", _VSP + "lake-anna", ("lake anna",), ()
+        ),
+        LandManager(
+            "York River State Park",
+            "Virginia State Parks",
+            _VSP + "york-river",
+            ("york river state",),
+            (),
+        ),
+        LandManager(
+            "Shenandoah River State Park",
+            "Virginia State Parks",
+            _VSP + "shenandoah-river",
+            ("shenandoah river state", "raymond r andy guest"),
+            (),
+        ),
+        LandManager("Walnut Creek Park", "Albemarle County", _ALBEMARLE_MTB, ("walnut creek",), ()),
+        LandManager("Preddy Creek Park", "Albemarle County", _ALBEMARLE_MTB, ("preddy creek",), ()),
+        LandManager("Biscuit Run Park", "Albemarle County", _ALBEMARLE_MTB, ("biscuit run",), ()),
+        LandManager(
+            "Observatory Hill",
+            "UVA Facilities",
+            "https://www.fm.virginia.edu/resources/ohill-trails.html",
+            ("observatory hill", "o hill", "ohill"),
+            (),
+        ),
+        LandManager(
+            "Freedom Park",
+            "James City County",
+            "https://www.jamescitycountyva.gov/2891/Freedom-Park",
+            ("freedom park",),
+            (),
+        ),
+        LandManager(
+            "Sherando Park",
+            "Frederick County",
+            "https://fcva.us/departments/parks-recreation/parks/sherando-park",
+            ("sherando",),
+            (),
+        ),
+        LandManager(
+            "Chippokes State Park",
+            "Virginia State Parks",
+            _VSP + "chippokes-plantation",
+            ("chippokes", "chipoax"),
+            ((-76.7400, 37.1265, -76.7055, 37.1495),),
+        ),
+        LandManager(
+            # Northern Neck, not Richmond's Belle Isle (James River Park): its names count only
+            # inside its box; the box places its unnamed trails too.
+            "Belle Isle State Park",
+            "Virginia State Parks",
+            _VSP + "belle-isle",
+            (
+                "belle isle",
+                "neck fields",
+                "watch house",
+                "watchhouse",
+                "white oak swamp",
+                "porpoise creek",
+                "mud creek",
+                "bluebird",
+                "brewer s",
+            ),
+            ((-76.6195, 37.7705, -76.5845, 37.7895),),
+            words_within_boxes=True,
+        ),
+        LandManager(
+            # The city's page; its Trails page names Ragged Mountain as an exception to "All
+            # City trails are for biking" (read 2026-12-12), so the page is the rule to read.
+            "Ragged Mountain",
+            "Charlottesville Parks",
+            "https://charlottesville.gov/669/Ragged-Mountain-Natural-Area",
+            ("ragged mountain",),
+            ((-78.5570, 38.0210, -78.5455, 38.0345),),
+        ),
+        LandManager(
+            # Private: the Western Slope's numbered trails need a resort or SVBC trail pass.
+            "Massanutten Western Slope",
+            "Massanutten Resort",
+            "https://massresort.com/play/mountain-biking/western-slope",
+            ("massanutten resort", "western slope"),
+            ((-78.7600, 38.4080, -78.7375, 38.4455),),
+        ),
+        LandManager(
+            "Big Schloss",
+            "U.S. Forest Service",
+            _GWJ_BIKING,
+            ("big schloss", "wolf gap", "tibbet knob"),
+            ((-78.7600, 38.8610, -78.6090, 39.0060),),
+        ),
+        LandManager(
+            # In Virginia only: the trail runs on into West Virginia (Sleepy Creek) and
+            # Pennsylvania, other managers' land.
+            "Tuscarora Trail",
+            "U.S. Forest Service",
+            _GWJ_BIKING,
+            ("tuscarora",),
+            ((-78.6310, 38.8600, -78.3255, 39.0875),),
+            words_within_boxes=True,
+            places_by_box=False,
+        ),
+        LandManager(
+            "Elizabeth Furnace",
+            "U.S. Forest Service",
+            "https://fs.usda.gov/r08/gwj/recreation/elizabeth-furnace-recreation-area",
+            ("elizabeth furnace", "massanutten trail", "signal knob", "mudhole gap"),
+            (),
+        ),
+    ),
     "southwest-florida": (
         # CREW's own page for each of its trail systems bikes may use (its Biking page, read
         # 2026-12-09: Bird Rookery Swamp, Flint Pen Strand and Cypress Dome; no bikes at CREW
@@ -283,9 +456,12 @@ def manager_for(
     the smallest preserve box that holds `point` ((lon, lat)); None where neither does. A
     catch-all name match (`fallback`) yields to a box that holds the trail."""
     candidates = LAND_MANAGERS.get(area, ())
-    found = _by_words(candidates, names)
+    by_words = [
+        m for m in candidates if not m.words_within_boxes or (point is not None and m.holds(*point))
+    ]
+    found = _by_words(by_words, names)
     if (found is None or found.fallback) and point is not None:
-        holding = [(m.size_holding(*point), m) for m in candidates]
+        holding = [(m.size_holding(*point), m) for m in candidates if m.places_by_box]
         holding = [(size, m) for size, m in holding if size is not None]
         found = min(holding, key=lambda pair: pair[0], default=(None, found))[1]
     return found

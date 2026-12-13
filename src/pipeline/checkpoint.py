@@ -93,6 +93,7 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     "SEGMENT_SCHEMA_STAGING": CLASSIFICATION,
     "REBUILD_CROSSINGS_FIXTURE": CLASSIFICATION,
     "REBUILD_ALLOW_NO_AGENCY_LTS": CLASSIFICATION,
+    "REBUILD_ALLOW_NO_NCR": CLASSIFICATION,
     "MASS_RIDE_DC_WIDE_LANE_FT": CLASSIFICATION,
     "MASS_RIDE_DC_WIDE_LANE_CAP_FT": CLASSIFICATION,
     "MASS_RIDE_DC_VERIFIED_REVERSIBLE_BLOCKS": CLASSIFICATION,
@@ -361,11 +362,18 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def tree_digest(root: Path | str, hasher: Hasher | None = None) -> str:
+# Per code root, the file suffixes its digest leaves out.
+CODE_ROOT_SKIP: dict[str, tuple[str, ...]] = {"valhalla": (".md",)}
+
+
+def tree_digest(
+    root: Path | str, hasher: Hasher | None = None, skip_suffixes: tuple[str, ...] = ()
+) -> str:
     """One digest over every file under `root`: its relative path and its content.
 
-    Bytecode and `__pycache__` are left out (they follow the source); everything
-    else counts, so a changed fixture, Lua script or config is a changed digest.
+    Bytecode and `__pycache__` are left out (they follow the source), and so is any
+    name ending in one of `skip_suffixes`; everything else counts, so a changed
+    fixture, Lua script or config is a changed digest.
     A missing root is its own digest, not an error: the caller decides whether
     that is a problem.
     """
@@ -377,7 +385,7 @@ def tree_digest(root: Path | str, hasher: Hasher | None = None) -> str:
     for current, directories, names in os.walk(root):
         directories[:] = sorted(d for d in directories if d != "__pycache__")
         for name in sorted(names):
-            if name.endswith(".pyc"):
+            if name.endswith(".pyc") or (skip_suffixes and name.endswith(skip_suffixes)):
                 continue
             path = Path(current) / name
             if path.is_symlink() and not path.exists():
@@ -514,7 +522,12 @@ def measure_classification_fingerprint(
     inputs = {
         "source_extract": hasher.facts(source_pbf),
         "merged_extract": hasher.facts(merged_pbf),
-        "code": {name: tree_digest(root, hasher) for name, root in sorted(code_roots.items())},
+        # valhalla/'s notes (valhalla/patches/README.md) are not code: editing one keeps
+        # the checkpoints.
+        "code": {
+            name: tree_digest(root, hasher, CODE_ROOT_SKIP.get(name, ()))
+            for name, root in sorted(code_roots.items())
+        },
         "packages": packages if packages is not None else packages_digest(),
         "overrides": overrides_digest(override_rows),
         "reference": reference_digest(reference_dir, crossings_fixture, hasher),

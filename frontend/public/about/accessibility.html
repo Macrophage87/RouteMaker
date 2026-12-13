@@ -315,7 +315,7 @@ sentences and the voice. The other 19: Go, Ride, Roam, Settings and the route's 
 and the cues spoken in English where the phone has no voice for the language; Arabic, Farsi and Pashto read right to
 left. Street names and agency notices stay as written. Choosing a different language reloads the page. Phone default unless you choose: a phone set to any of the
 21 opens Go and Ride in it, drafts included.</td><td>On this device</td></tr>
-<tr><th scope="row">Units</th><td>Settings, Display; More, then the Settings gear, during a ride</td><td>Miles and feet, or Kilometers and meters: figures on screen metric first with US units in brackets (Ride's To stop and To the end in the first unit
+<tr><th scope="row">Units</th><td>Settings, Display; More, then the Settings gear, during a ride</td><td>Miles and feet, or Kilometers and meters: figures on screen metric first with US units in brackets (Ride's Next and To the end in the first unit
 only, both said), and the voice and screen-reader figures say meters and kilometers. Miles and feet unless you choose. Changing it reloads the page, except during a ride: there it changes at once
 and the ride carries on, and the page reloads when you press Done on the ride summary.</td><td>On this device; with your account when signed in</td></tr>
 <tr><th scope="row">Colors</th><td>Settings, Display; More, then the Settings gear, during a ride</td><td>Sunrise and sunset (light by day, dark from sunset to sunrise), Phone's setting, Always light or Always dark. Sunrise and sunset unless you choose.</td><td>On this device</td></tr>
@@ -663,8 +663,12 @@ says which ones it could not draw.</li>
 <li><strong>Where am I?</strong> says where you are at any time and centers the map on you again, and how far the next stop and the end are and when you should reach them: "1.2 miles
 to stop 2, arriving about 6:42 AM". On a train or bus it says the line and the stop to get off, and on board the stops
 and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"); on a
-keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full: "To stop 2, 1.2 mi (1.9 km), about 8 min,
-arriving about 6:42 AM".</li>
+keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM", and its check button as "Mark Union Market done". A stop's pin on the map is a button named
+for the stop ("Stop 3, Botanic Garden."); pressing it puts Mark done ("Mark Botanic Garden done") and Close in the
+Next line's place, moves the focus to Mark done and says its name. When the offer closes, the focus goes back to the
+Next line's check, or to Where am I? when no stop is left. The note after marking a stop holds its Undo button while
+the focus is on it.</li>
 <li>Cues say when the route goes onto a <strong>service road</strong>, alley or parking aisle, and name
 the main road beside it: "Left onto the service road beside East-West Highway."</li>
 <li>At a <strong>traffic circle</strong> the cue counts the exits: "Take the 3rd exit onto P Street NW
@@ -768,7 +772,7 @@ and screen reader names.</p>
 <p class="next">Next: <a href="/about/ride-types.html">Ride types</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.39.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

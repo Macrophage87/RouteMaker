@@ -108,7 +108,8 @@ import logging
 import math
 import threading
 from collections.abc import Callable, Sequence
-from concurrent.futures import Future
+from concurrent.futures import FIRST_COMPLETED, Future
+from concurrent.futures import wait as wait_futures
 from dataclasses import dataclass, field
 
 from routemaker import avoid_junctions as avoid_model
@@ -136,6 +137,7 @@ from . import (
     parallel,
     presets,
     route_hazards,
+    router_memo,
     routing,
     trailseek,
 )
@@ -243,6 +245,23 @@ EXPOSURE_TOLERANCE = 0.02
 EXPOSURE_SLACK_M = 50.0
 # A candidate must beat the best by this (cost seconds) to replace it.
 IMPROVEMENT_EPS_S = 10.0
+# The calm search's early stop (routing speed panel of 2026-12-13, batch 2 item 7;
+# `_early_stop_bound`). Each round excludes everything the round before kept excluded and
+# more, and the router only takes edges away, so no later round's route can cost the router
+# less than this round's. Where that cost, less a margin for the score's only terms that can
+# take cost off (the router's own climbing charge, swapped for the rider's), is already past
+# what a round must score to win (`better`: the best's score less IMPROVEMENT_EPS_S), no later
+# round can win. Off by default: the search then runs every round as before and only records,
+# in `calm_search.early_stop`, the round it would have stopped after and whether a later round
+# still won (shadow mode). Django's `settings.CALM_EARLY_STOP`, where set, takes its place.
+# On, the rounds stop there; `limited` is left unset (the stop is no limit).
+CALM_EARLY_STOP = False
+# The climbing margin: the router's climbing charge over the rider's (`Analysis.router_climb_m`
+# less `hill_m`, quiet metres) on any route this search has read, this many times over, and
+# at least EARLY_STOP_FLOOR_M (quiet metres; also covers a router route a little off the
+# cheapest). Our defaults, unmeasured: the shadow records are what show them safe.
+EARLY_STOP_CLIMB_FACTOR = 2.0
+EARLY_STOP_FLOOR_M = 100.0
 # What a metre of quiet-street riding costs the router, as a multiple of its
 # time: a residential street with no lane, measured on the live standard router
 # at every `use_roads` (median 2.2, 1.8 to 2.9).
@@ -384,6 +403,10 @@ class Context:
     # radius) (`locator`): the candidates are mostly detours of one route and share
     # most of its junctions, so each is asked once (review speed-1).
     located: dict = field(default_factory=dict)
+    # The segment-table reads of the junctions' roads already had in this plan
+    # (`junctions.busy_by_tier_kept`, `junctions.roads_by_way_kept`): each candidate reads
+    # mostly the junctions of the route it is a detour of (routing speed 2026-12-13, item 4).
+    junction_roads: dict = field(default_factory=dict)
     # Whether the wider search runs after the exclusion rounds (`wide_search_for`).
     wide: bool = False
     # Whether the trail seek runs after them (`trailseek.seek_for`), the segment
@@ -727,6 +750,14 @@ class Analysis:
     # walk-shared pace (`routemaker.walk_shared`; also in `cost_s`, as quiet riding).
     time_s: float = 0.0
     walk_shared_s: float = 0.0
+    # What its sidewalk runs longer than a connector add to the router's time at
+    # `sidewalks.SIDEWALK_SPEED_KMH`, seconds (`sidewalk_time_s`), and the same as metres of flat
+    # riding at the ride's own speed: the owner, 2026-12-12, "Why doesn't default count that
+    # time, that's the point of making it slower?". Counted, as the walk-shared seconds are, in
+    # `cost_s` (so `score`) and in `door_s`, and the metres in the charged distance
+    # (`charged_m`, so the top of the slider's `level3` and the worth rule) on every ride type.
+    sidewalk_s: float = 0.0
+    sidewalk_m: float = 0.0
     # The steep descents and bridges it rides (`routemaker.ice_spots.Spot`), read only on a
     # plan for possible ice or snow (`Context.ice`): priced in `ice_m`, and the search's
     # rounds look for a way round each (`ice_targets`). With snow priced, its long unpaved and
@@ -1244,7 +1275,7 @@ def charged_m(read: Analysis, ctx: Context) -> float:
     (OWNER-DECISIONS 298(3), "Seeking hills changes only the effort tiebreak"; the
     release re-check's S1: with the credit in, a longer, hillier route was charged
     nothing and any stress saving was worth it)."""
-    return read.length_m + read.hill_m + priced_ice_m(read, ctx) + read.descent_m
+    return read.length_m + read.hill_m + priced_ice_m(read, ctx) + read.descent_m + read.sidewalk_m
 
 
 def priced_ice_m(read: Analysis, ctx: Context) -> float:
@@ -2028,10 +2059,42 @@ def locator(variant: str, deadline: routing.Deadline, located: dict | None = Non
     the thread that asked, before it is kept."""
 
     def ask(payload: dict) -> list[dict]:
-        answers = routing._call(variant, "locate", payload, deadline)
+        # Each place's slimmed answer is kept between plans too (`core.router_memo`, routing
+        # speed 2026-12-13, item 2), keyed by its own request: a /locate answer is the
+        # place's alone whichever batch it is asked in. Only the places not kept are sent;
+        # where none is kept the call is made as before.
+        from django.conf import settings
+
+        url = settings.VALHALLA_UPSTREAMS[variant]
+        rest = {k: v for k, v in payload.items() if k != "locations"}
+        names = [
+            router_memo.key(variant, url, "locate", {**rest, "locations": [location]})
+            for location in payload["locations"]
+        ]
+        kept = [router_memo.get(name) for name in names]
+        if all(answer is not None for answer in kept):
+            # The call's own checks, as if it were asked: no time left, or a cancelled plan.
+            if deadline.at - routing.clock() <= 0:
+                raise routing.DeadlineExceeded("no time left for locate")
+            routing.check_cancel()
+            return kept
+        missing = [i for i, answer in enumerate(kept) if answer is None]
+        asked = (
+            payload
+            if len(missing) == len(kept)
+            else {**payload, "locations": [payload["locations"][i] for i in missing]}
+        )
+        answers = routing._call(variant, "locate", asked, deadline)
         if not isinstance(answers, list):
             return answers
-        return [junctions.slim_locate(answer) for answer in answers]
+        slim = [junctions.slim_locate(answer) for answer in answers]
+        for i, answer in zip(missing, slim, strict=False):
+            router_memo.put(names[i], answer)
+            kept[i] = answer
+        if len(slim) < len(missing):
+            # A short answer ends the list where the router's ended.
+            return kept[: missing[len(slim)]]
+        return kept
 
     def locate(payload: dict) -> list[dict]:
         if located is None:
@@ -2101,6 +2164,7 @@ def events_of_raws(raws, ctx: Context, deadline: routing.Deadline) -> list | Non
             # time itself still prices the junctions (rush hour, night).
             closure_when=routing.car_free_reading(ctx.when, ctx.variant),
             long_bike=ctx.long_bike,
+            memo=ctx.junction_roads,
         )
     except junctions.ReadingCutShort as error:
         raise routing.DeadlineExceeded(str(error)) from error
@@ -2205,6 +2269,10 @@ def analyse(
         raters=raters_of(raws, ctx),
         rater_medians=ctx.rater_medians,
         speed_kmh=presets.planning_speed_kmh(ctx.costing),
+        # A path beside a road takes that road's priority (the owner, 2026-12-12).
+        # Without events no /locate: only the roads beside already read (by an earlier
+        # candidate of this plan, or an earlier plan), else as before.
+        beside=routing.beside_ranks(raws, pieces, real_classes, deadline, ask=with_events),
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
     # The crossings along a side path the junction model did not price, by the rated classes.
@@ -2213,6 +2281,9 @@ def analyse(
     walk_shared_s = walk_shared.extra_s(
         walk_shared.metres(pieces), presets.planning_speed_kmh(ctx.costing)
     )
+    # Its sidewalk runs longer than a connector at 6 mph, as the time shown counts them
+    # (`sidewalk_time_s`), on every ride type.
+    sidewalk_s = sidewalk_time_s(trip, pieces, ctx)
     # A fast or group ride's sidewalk longer than a connector, at its own weight, flat and
     # never hill-weighted, so it is in `flat_exposure_m` too (`presets.sidewalk_weight`; the
     # owner, 2026-12-10).
@@ -2228,9 +2299,11 @@ def analyse(
     )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
-        cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * walk_shared_s,
+        cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * (walk_shared_s + sidewalk_s),
         time_s=float((trip.get("summary") or {}).get("time", 0.0)),
         walk_shared_s=walk_shared_s,
+        sidewalk_s=sidewalk_s,
+        sidewalk_m=sidewalk_s * flat_speed_ms(ctx.costing),
         exposure_m=sum(weights[tier] * stress[tier] for tier in weights)
         + half_exposure_m(halves, weights)
         + sidewalk_extra,
@@ -2308,6 +2381,33 @@ def analyse(
     if with_events:
         ctx.analyses[key] = result
     return result
+
+
+def sidewalk_time_s(trip: dict, pieces: Sequence, ctx: Context) -> float:
+    """What a route's sidewalk runs longer than a connector (`sidewalks.CONNECTOR_M`, crosswalks
+    within a run included) add to the router's time when they are timed at
+    `sidewalks.SIDEWALK_SPEED_KMH` (`sidewalks.duration_s`). The time shown
+    (`routing._sidewalks_timed`) slows every sidewalk metre, connectors included; the ranking
+    leaves connectors out, so a cut-through between cul-de-sacs never steers a route.
+    The owner, 2026-12-12: "Why doesn't default count that time,
+    that's the point of making it slower?": until then only Fast, Group Ride and a ride over
+    15 mph counted a long sidewalk in the ranking (at the Avoid weight, kept), and the route
+    chosen was timed at 6 mph only after it was chosen. A price in time, never a closure ("avoid
+    hard and fast rules and focus on moderating based on penalties and reasonable numbers"); a
+    connector is never priced. Only a bicycle's ride, as the time shown.
+
+    Counted once: the router's time is never slowed on a sidewalk (Valhalla 3.9.1 times a
+    bicycle at its own speed on every edge), and a route the router chose with its sidewalks
+    priced at 6 mph (`routing._sidewalks_router`, on a plan this search does not run on) comes
+    with that price taken back out of its cost, so this is the only sidewalk time any reading
+    adds."""
+    if "bicycle" not in ctx.costing:
+        return 0.0
+    long_m = sidewalks.longer_than_connectors_m(pieces)
+    summary = trip.get("summary") or {}
+    router_s = float(summary.get("time", 0.0))
+    length_m = float(summary.get("length", 0.0)) * 1000.0
+    return sidewalks.duration_s(router_s, length_m, long_m) - router_s
 
 
 def _unpaved(cls) -> bool:
@@ -3215,6 +3315,21 @@ def crossing_targets(
     return out
 
 
+def _timed(search: Callable[[dict, Context], tuple[dict, dict]]):
+    """`search` (`refine`, `refine_long`), with the seconds it took in its info
+    (`search_s`), for the scorecard (docs/SCORECARD.md): a report, never a limit."""
+
+    @functools.wraps(search)
+    def timed(trip: dict, ctx: Context) -> tuple[dict, dict]:
+        started = routing.clock()
+        got, info = search(trip, ctx)
+        info["search_s"] = round(routing.clock() - started, 2)
+        return got, info
+
+    return timed
+
+
+@_timed
 def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """The best of the original route, the router's own alternatives (where
     `Context.rank_alternates` asks for them) and the routes found by excluding what is
@@ -3358,7 +3473,7 @@ def _alternates_limit(variant: str, deadline: routing.Deadline) -> float:
 
 
 def ask_alternates_early(
-    variant: str, request: dict, deadline: routing.Deadline
+    variant: str, request: dict, deadline: routing.Deadline, beside_first: bool = False
 ) -> EarlyAlternates | None:
     """Start the search's ask for alternatives (`_router_alternates`) on the pool now,
     beside the reading of the first route, which it does not depend on (S2 of the
@@ -3366,13 +3481,22 @@ def ask_alternates_early(
     route wait. None where it is off or there is no time for the ask. The ask runs
     no longer than the search could wait for it (EARLY_ALTERNATES_READ_S), the search
     waits for it no longer than it would have for its own ask, and asks again as
-    before where the request has changed since."""
+    before where the request has changed since.
+
+    `beside_first`: started before the first route is asked (`routing._plan`'s
+    `alternates_ahead`, routing speed 2026-12-13, item 1), not after it. Its deadline is
+    then the latest the ask made after the first route could have had, the plan's own
+    reserve (`deadline.at` less REFINE_TRACE_RESERVE_S and ALTERNATES_ROUND_RESERVE_S),
+    so it is never earlier than that ask's: the time the first route and its reading will
+    take is not known here (`_route` may make two calls, and a fallback another graph's),
+    so the ask after it cannot be matched exactly. It still runs no longer than one call may
+    (`_alternates_limit`), as the ask after the first route would, and the search waits for
+    it no longer than for its own."""
     if not parallel.enabled():
         return None
-    search_stop = min(
-        deadline.at - REFINE_TRACE_RESERVE_S,
-        routing.clock() + REFINE_BUDGET_S + EARLY_ALTERNATES_READ_S,
-    )
+    search_stop = deadline.at - REFINE_TRACE_RESERVE_S
+    if not beside_first:
+        search_stop = min(search_stop, routing.clock() + REFINE_BUDGET_S + EARLY_ALTERNATES_READ_S)
     alt_stop = search_stop - ALTERNATES_ROUND_RESERVE_S
     if alt_stop - routing.clock() < ALTERNATES_MIN_S:
         return None
@@ -3680,8 +3804,9 @@ CROSSING_ROUND_ADDS_SHARE = 0.03
 
 def door_s(read: Analysis) -> float:
     """A reading's door-to-door time: the router's, its junction waits and what its opened
-    park walks add (`plan`'s `duration_s`, less a Novice walk's change)."""
-    return read.time_s + read.junction_delay_s + read.walk_shared_s
+    park walks and its long sidewalk runs add (`plan`'s `duration_s`, less a Novice walk's
+    change)."""
+    return read.time_s + read.junction_delay_s + read.walk_shared_s + read.sidewalk_s
 
 
 def crossing_round_refused(read: Analysis, first: Analysis, ctx: Context) -> bool:
@@ -4165,93 +4290,137 @@ def _seek_leg(
     # them nowhere near the corridor).
     nearby = trailseek.points_in_band(ctx.kept_excludes, start, end, route, band)
     kept = None
-    for proposal in trailseek.propose(corridors):
-        if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
-            seek["limited"] = "time"
-            break
-        seek["asked"] += 1
-        # With the exclusions the best route so far was found under (so that the
-        # way to a trail is as calm as the way the search found), then, if the
-        # router has no route with them, without; and without them as well where
-        # the route with them is much longer than the corridor's detour says.
-        excluded = list(nearby)
-        seek["routes"] += 1
-        read, candidate = _through(proposal.vias, stop_at, ctx, excluded, k)
-        answers = []
-        if read is None and excluded:
+    proposals = trailseek.propose(corridors)
+    # Each proposal's first ask (with the kept exclusions) depends only on its vias and
+    # `nearby`, so they are asked together on the pool, as `_wide` asks its routes
+    # (routing speed 2026-12-13, item 1), and read below in the same order by the same
+    # code: the same answers, judged in the same turn. The retries stay one at a time.
+    first_asks = _seek_first_asks(proposals, nearby, stop_at, ctx, k)
+    try:
+        for number, proposal in enumerate(proposals):
+            if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
+                seek["limited"] = "time"
+                break
+            seek["asked"] += 1
+            # With the exclusions the best route so far was found under (so that the
+            # way to a trail is as calm as the way the search found), then, if the
+            # router has no route with them, without; and without them as well where
+            # the route with them is much longer than the corridor's detour says.
+            excluded = list(nearby)
             seek["routes"] += 1
-            read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
-            excluded = []
-        elif (
-            excluded
-            and isinstance(read, Analysis)
-            and read.length_m > _expected_m(incumbent, proposal)
-            and stop_at - routing.clock() >= trailseek.SEEK_ROUND_MIN_S
-        ):
-            answers.append((read, candidate, excluded, None))
-            seek["routes"] += 1
-            read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
-            excluded = []
-            answers.append((read, candidate, excluded, "longer"))
-        if not answers:
-            answers.append((read, candidate, excluded, None))
-        out_of_time = False
-        for read, candidate, excluded, retry in answers:
-            if read == "time":
-                out_of_time = True
-                continue
-            tried = {
-                "leg": k,
-                "excluded": len(excluded),
-                "corridors": len(proposal.corridors),
-                "gain_m": round(proposal.gain_m),
-                "detour_m": round(proposal.detour_m),
-                "outcome": "no_route",
-            }
-            if retry:
-                tried["retry"] = retry
-            seek["tried"].append(tried)
-            if read is None:
-                continue
-            tried["length_m"] = round(read.length_m)
-            tried["exposure_m"] = round(read.exposure_m)
-            if read.events is None:
-                tried["outcome"] = "unread"
-                continue
-            # The Traffic-wins guard in `_busier`'s form (hunt 2, P2-5): each pass through
-            # an Avoid-rated junction and each red junction counted at its cost on both
-            # sides. On the exposure alone, a trail corridor round an unsignalised red
-            # crossing to a signal, with 150 m more LTS 3 on the way in, was "busier" here
-            # and dropped, though the search takes the same route (the Kensington fix).
-            busier = (
-                read.rated_exposure_m + read.avoid_junction_m + read.red_m
-                > _allowance(reference) + reference_junctions_m
+            read, candidate = _through(
+                proposal.vias,
+                stop_at,
+                ctx,
+                excluded,
+                k,
+                asked=first_asks[number] if first_asks is not None else None,
             )
-            tried["lts4_m"] = round(read.lts4_m)
-            tried["lts3_m"] = round(read.lts3_m)
-            if not ctx.maxcalm:
-                tried["score_gain_s"] = round(current.score(ctx) - read.score(ctx), 1)
-            if busier:
-                tried["outcome"] = "busier"
-            elif more_lts4(read, list(reference_lts4), ctx):
-                tried["outcome"] = "more_lts4"
-            elif doubles_back(read, incumbent_retrace_m):
-                tried["outcome"] = "doubles_back"
-            elif room_m is not None and read.length_m - incumbent.length_m > room_m:
-                tried["outcome"] = "too_long"
-            elif better(read, current, ctx, rest_m):
-                tried["outcome"] = "taken"
-                kept, current = (read, candidate), read
-                if pooled and ctx.options is not None:
-                    ctx.options.append((candidate, read))
-            else:
-                tried["outcome"] = "not_better"
-                if pooled and ctx.options is not None:
-                    ctx.options.append((candidate, read))
-        if out_of_time:
-            seek["limited"] = "time"
-            break
+            answers = []
+            if read is None and excluded:
+                seek["routes"] += 1
+                read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
+                excluded = []
+            elif (
+                excluded
+                and isinstance(read, Analysis)
+                and read.length_m > _expected_m(incumbent, proposal)
+                and stop_at - routing.clock() >= trailseek.SEEK_ROUND_MIN_S
+            ):
+                answers.append((read, candidate, excluded, None))
+                seek["routes"] += 1
+                read, candidate = _through(proposal.vias, stop_at, ctx, (), k)
+                excluded = []
+                answers.append((read, candidate, excluded, "longer"))
+            if not answers:
+                answers.append((read, candidate, excluded, None))
+            out_of_time = False
+            for read, candidate, excluded, retry in answers:
+                if read == "time":
+                    out_of_time = True
+                    continue
+                tried = {
+                    "leg": k,
+                    "excluded": len(excluded),
+                    "corridors": len(proposal.corridors),
+                    "gain_m": round(proposal.gain_m),
+                    "detour_m": round(proposal.detour_m),
+                    "outcome": "no_route",
+                }
+                if retry:
+                    tried["retry"] = retry
+                seek["tried"].append(tried)
+                if read is None:
+                    continue
+                tried["length_m"] = round(read.length_m)
+                tried["exposure_m"] = round(read.exposure_m)
+                if read.events is None:
+                    tried["outcome"] = "unread"
+                    continue
+                # The Traffic-wins guard in `_busier`'s form (hunt 2, P2-5): each pass through
+                # an Avoid-rated junction and each red junction counted at its cost on both
+                # sides. On the exposure alone, a trail corridor round an unsignalised red
+                # crossing to a signal, with 150 m more LTS 3 on the way in, was "busier" here
+                # and dropped, though the search takes the same route (the Kensington fix).
+                busier = (
+                    read.rated_exposure_m + read.avoid_junction_m + read.red_m
+                    > _allowance(reference) + reference_junctions_m
+                )
+                tried["lts4_m"] = round(read.lts4_m)
+                tried["lts3_m"] = round(read.lts3_m)
+                if not ctx.maxcalm:
+                    tried["score_gain_s"] = round(current.score(ctx) - read.score(ctx), 1)
+                if busier:
+                    tried["outcome"] = "busier"
+                elif more_lts4(read, list(reference_lts4), ctx):
+                    tried["outcome"] = "more_lts4"
+                elif doubles_back(read, incumbent_retrace_m):
+                    tried["outcome"] = "doubles_back"
+                elif room_m is not None and read.length_m - incumbent.length_m > room_m:
+                    tried["outcome"] = "too_long"
+                elif better(read, current, ctx, rest_m):
+                    tried["outcome"] = "taken"
+                    kept, current = (read, candidate), read
+                    if pooled and ctx.options is not None:
+                        ctx.options.append((candidate, read))
+                else:
+                    tried["outcome"] = "not_better"
+                    if pooled and ctx.options is not None:
+                        ctx.options.append((candidate, read))
+            if out_of_time:
+                seek["limited"] = "time"
+                break
+    finally:
+        # A loop that ends early (out of time, or a raise) leaves the proposals after it
+        # unread: those still queued on the pool are cancelled, as `fewer_repeats` cancels
+        # its, so they do not hold the router's slots (one already running ends at its own
+        # deadline, never waited for).
+        for future in first_asks or ():
+            future.cancel()
     return kept
+
+
+def _seek_first_asks(proposals, nearby, stop_at, ctx: Context, leg: int) -> list[Future] | None:
+    """Each seek proposal's first /route (through its vias, with `nearby` excluded), started
+    together on the pool, in the proposals' order; None where they are asked one at a time
+    as before (the pool off, fewer than two proposals, or no time for one round)."""
+    if (
+        len(proposals) < 2
+        or not parallel.enabled()
+        or stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S
+    ):
+        return None
+    deadline = _round_deadline(stop_at, ctx)
+    return [
+        parallel.submit(
+            routing._call,
+            ctx.variant,
+            "route",
+            _through_request(proposal.vias, ctx, list(nearby), leg),
+            deadline,
+        )
+        for proposal in proposals
+    ]
 
 
 def _allowance(exposure_m: float) -> float:
@@ -4398,9 +4567,66 @@ def _halves(targets: list[Target]) -> list[list[Target]]:
     return [targets[:middle], targets[middle:]]
 
 
+def early_stop_on() -> bool:
+    """Whether the calm search stops at its bound (`CALM_EARLY_STOP`), or only records it."""
+    from django.conf import settings
+
+    return bool(getattr(settings, "CALM_EARLY_STOP", CALM_EARLY_STOP))
+
+
+def early_stop_skipped(ctx: Context) -> str | None:
+    """Why the early stop's bound does not hold on this search (None: it holds).
+
+    - `maxcalm`: the top of the slider ranks by `calmer`, not by the score;
+    - `ice`: a plan for ice keeps every round's route for its ice pool (`_ice_pool`), and the
+      snow it may waive (`snow_waived_m`) can take cost off a candidate's score;
+    - `options`: the rounds' routes are kept as options (a long plan's legs, the routes to
+      offer), so a later round counts though it is not the best;
+    - `hills`: a ride that seeks climbs (`hills_seek_weight`), or a hill factor under 1
+      (none is, while `grade_stress.coefficient_for` is never negative), could take score off;
+    - `rate`: a calm rate under 0 (none is) would too."""
+    if ctx.maxcalm:
+        return "maxcalm"
+    if ctx.ice:
+        return "ice"
+    if ctx.options is not None:
+        return "options"
+    if ctx.hill_coefficient < 0 or ctx.hills_seek_weight > 0:
+        return "hills"
+    if ctx.rate < 0:
+        return "rate"
+    return None
+
+
+def _early_stop_bound(current: Analysis, best: Analysis, seen: Sequence[Analysis], ctx) -> bool:
+    """Whether no round after the one that read `current` can win over `best` (see
+    CALM_EARLY_STOP): `current` is the route of the exclusions every later round keeps, so
+    its router cost is the least any later round's can be; every other term of `score` is
+    at least 0 but the router's climbing charge, which the rider's takes the place of, for
+    which a margin (EARLY_STOP_CLIMB_FACTOR times the most of it net of the rider's on any
+    route read so far, `seen`, at least EARLY_STOP_FLOOR_M) is kept."""
+    router_s = current.cost_s - QUIET_COST_FACTOR * (current.walk_shared_s + current.sidewalk_s)
+    net_climb_m = max((max(r.router_climb_m - r.hill_m, 0.0) for r in seen), default=0.0)
+    margin_s = ctx.quiet_cost * max(EARLY_STOP_CLIMB_FACTOR * net_climb_m, EARLY_STOP_FLOOR_M)
+    return router_s - margin_s >= best.score(ctx) - IMPROVEMENT_EPS_S
+
+
 def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
     """The rounds of exclusion and re-routing (see `refine`): the best reading
     and its trip."""
+    # The early stop (CALM_EARLY_STOP), on or in shadow: `at_round`, the round after which
+    # its bound said no later round could win (None: never); `rounds_after`, the rounds run
+    # after it all the same (shadow); `later_won`, whether one of them still took the best
+    # (shadow: never, if the bound is sound); `skipped`, why the bound does not apply here.
+    stop_on = early_stop_on()
+    early = info["early_stop"] = {
+        "on": stop_on,
+        "at_round": None,
+        "rounds_after": 0,
+        "later_won": False,
+        "skipped": early_stop_skipped(ctx),
+    }
+    seen = [best]
     current = best
     best_trip = trip
     # The route the rounds begin from, which a crossing-only round is held to.
@@ -4523,6 +4749,9 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
                 info["limited"] = "untraceable"
             break
         info["rounds"] += 1
+        seen.append(current)
+        if early["at_round"] is not None:
+            early["rounds_after"] += 1
         busier = _busier(current, first_exposure, ctx)
         # Never more LTS 4 than the router's first route on a stress-averse ride
         # (OWNER-DECISIONS 250), however much calmer the rest of it scores. A
@@ -4550,6 +4779,8 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
         if better(current, best, ctx) and not (busier or held) and not unread:
             best, best_trip, stale = current, candidate, 0
             ctx.kept_excludes = [t.point for t in excluded]
+            if early["at_round"] is not None:
+                early["later_won"] = True
         elif not held:
             stale += 1
             # A crossing-only round that was not better is often one that found the next
@@ -4558,6 +4789,15 @@ def _search(trip, best, first_exposure, stop_at, ctx: Context, info: dict):
             # rounds while the best route still has a red (the PC's check, 2026-10-23: at
             # 90 the search gave up two rounds in with a 16th St NW stop sign).
             if stale >= REFINE_PATIENCE and ctx.rate > 0 and not red_count(best):
+                break
+        if (
+            early["at_round"] is None
+            and early["skipped"] is None
+            and _early_stop_bound(current, best, seen, ctx)
+        ):
+            early["at_round"] = info["rounds"]
+            if stop_on:
+                # No later round can win: stopped, and not `limited` (nothing was cut short).
                 break
     return best, best_trip
 
@@ -5459,11 +5699,22 @@ def fewer_repeats(trip: dict, ctx: Context) -> tuple[dict, dict]:
         points = _repeat_points(best, leg)
         if not points:
             continue
-        for step in REPEAT_THINNING:
+        # The leg's thinnings depend only on its points: asked together on the pool and
+        # read in turn below, as they were asked one after another (routing speed
+        # 2026-12-13, item 1). One not read is not sent where it has not started.
+        thinning = _repeat_asks(points, stop_at, ctx, leg)
+        for number, step in enumerate(REPEAT_THINNING):
             if stop_at - routing.clock() < REFINE_ROUND_MIN_S:
                 break
             info["tried"] += 1
-            read, leg_trip = _through((), stop_at, ctx, points[::step], leg)
+            read, leg_trip = _through(
+                (),
+                stop_at,
+                ctx,
+                points[::step],
+                leg,
+                asked=thinning[number] if thinning is not None else None,
+            )
             if read == "time":
                 break
             if read is None:
@@ -5480,8 +5731,28 @@ def fewer_repeats(trip: dict, ctx: Context) -> tuple[dict, dict]:
                 trip, best = joined, whole
                 info["changed"] += 1
                 break
+        for future in thinning or ():
+            future.cancel()
     info["repeated_m"] = round(sum(repeated_by_leg(best)), 1)
     return trip, info
+
+
+def _repeat_asks(points, stop_at, ctx: Context, leg: int) -> list[Future] | None:
+    """`fewer_repeats`' asks of one leg, one per REPEAT_THINNING step, started together on
+    the pool; None where they are asked one at a time (the pool off, or no time)."""
+    if not parallel.enabled() or stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+        return None
+    deadline = _round_deadline(stop_at, ctx)
+    return [
+        parallel.submit(
+            routing._call,
+            ctx.variant,
+            "route",
+            _through_request((), ctx, points[::step], leg),
+            deadline,
+        )
+        for step in REPEAT_THINNING
+    ]
 
 
 # The routes offered (OWNER-DECISIONS 265: "return up to 3-4 candidate routes, not one,
@@ -5715,6 +5986,8 @@ def combine(reads: list[Analysis]) -> Analysis:
         turn_sharp=sum(r.turn_sharp for r in reads),
         time_s=sum(r.time_s for r in reads),
         walk_shared_s=sum(r.walk_shared_s for r in reads),
+        sidewalk_s=sum(r.sidewalk_s for r in reads),
+        sidewalk_m=sum(r.sidewalk_m for r in reads),
     )
 
 
@@ -5816,6 +6089,155 @@ def _long_candidates(
     return pick_candidates(pool, ctx, reference)
 
 
+# How many of a long plan's legs are searched at once (`long_legs_at_once`). 1, the default:
+# one at a time on the request's thread, exactly as before the routing speed panel of
+# 2026-12-13 (batch 2 item 8), each leg's own calls free to use the pool. 2: two legs at once
+# on the pool (`parallel`), where it is on; unproven, and it may change routes (each leg is
+# given its share of the time as if two run at once) and slow a leg, since a leg on a pool
+# thread makes its own calls in turn (`parallel.enabled()` is False there: a pool thread never
+# submits). Django's `settings.LONG_PARALLEL_LEGS`, where set, takes its place. Our default,
+# unmeasured.
+LONG_PARALLEL_LEGS = 1
+# The plan's memos a leg searched on the pool reads and writes (`Context`): each such leg
+# works on its own copy, made when it starts, and what it added is put back into the plan's
+# own on the request's thread when it is read back (`_merge_memos`), so no two threads ever
+# write one dict. `traces` and `analyses` are what the whole route's reading reuses after.
+LEG_MEMOS = (
+    "traces",
+    "analyses",
+    "located",
+    "button_ways",
+    "rater_reads",
+    "rater_medians",
+    "junction_roads",
+)
+
+
+def long_legs_at_once() -> int:
+    """How many of a long plan's legs are searched at once (`LONG_PARALLEL_LEGS`): 1 where
+    the pool is off, whatever is set."""
+    from django.conf import settings
+
+    if not parallel.enabled():
+        return 1
+    try:
+        return max(1, int(getattr(settings, "LONG_PARALLEL_LEGS", LONG_PARALLEL_LEGS)))
+    except (TypeError, ValueError):
+        return LONG_PARALLEL_LEGS
+
+
+def _merge_memos(ctx: Context, sub: Context) -> None:
+    """What a leg searched on the pool remembered, put back into the plan's memos (each
+    key kept as the plan first had it)."""
+    for name in LEG_MEMOS:
+        mine, theirs = getattr(ctx, name), getattr(sub, name)
+        if theirs is mine:
+            continue
+        with _MEMO_LOCK:
+            for key, value in theirs.items():
+                mine.setdefault(key, value)
+
+
+_MEMO_LOCK = threading.Lock()
+
+
+def _own_memos(ctx: Context) -> dict:
+    """Copies of the plan's memos, for a leg searched on the pool (`LEG_MEMOS`)."""
+    with _MEMO_LOCK:
+        return {name: dict(getattr(ctx, name)) for name in LEG_MEMOS}
+
+
+def _leg_search(first: dict, sub: Context, watch=None) -> dict:
+    """One leg's search (`refine`), on the pool: its info. It runs under the legs' own
+    cancel watch (`watch`, a `routing._StopWatch`), so a sibling leg that raised ends it at
+    its next round or router call (`refine_long`). A pool thread's own database connection
+    is closed when it is done, as `api._leg_line` closes its."""
+    watching = routing.watch_cancel(watch) if watch is not None else None
+    try:
+        _got, leg_info = refine(first, sub)
+        return leg_info
+    finally:
+        if watching is not None:
+            routing.unwatch_cancel(watching)
+        if parallel.inside():
+            from django.db import connections
+
+            connections.close_all()
+
+
+def _first_done(running: list) -> int:
+    """The index in `running` ((leg, context, future)) of a leg's search that has ended,
+    waited for on the request's thread so that a cancelled plan is seen while it waits
+    (`routing.await_future`'s rule)."""
+    while True:
+        for index, (_j, _sub, future) in enumerate(running):
+            if future.done():
+                return index
+        routing.check_cancel()
+        wait_futures(
+            [future for _j, _sub, future in running],
+            timeout=routing.CANCEL_WAIT_STEP_S,
+            return_when=FIRST_COMPLETED,
+        )
+
+
+def _start_leg(
+    turn,
+    j,
+    order,
+    weights,
+    search_stop,
+    slots,
+    ctx,
+    base_request,
+    legs,
+    firsts,
+    slack,
+    caps,
+    watch=None,
+) -> tuple[Context, Future] | None:
+    """Start leg `j`'s search (`refine_long`), the `turn`th in `order`, with its share of
+    the time left: by its weight among the legs not yet started, times the legs searched at
+    once (`slots`), never past `search_stop`. None where the share is under LONG_LEG_MIN_S
+    (the leg is skipped). Its context and the future of its info: with one leg at a time,
+    searched here on the request's thread and already settled (what it raises, raised), as
+    before the legs could run at once; with more, on the pool under `watch`."""
+    now = routing.clock()
+    rest = sum(weights[i] for i in order[turn:])
+    share = (search_stop - now) * min(1.0, slots * weights[j] / rest)
+    if share < LONG_LEG_MIN_S:
+        return None
+    cap = None
+    if ctx.ceiling_m is not None:
+        cap = _trip_m(firsts[j]) + slack
+    sub = dataclasses.replace(
+        ctx,
+        request={**base_request, "locations": [legs[j]["a"], legs[j]["b"]]},
+        points=[_point_of(legs[j]["a"]), _point_of(legs[j]["b"])],
+        first_lts4=[],
+        kept_excludes=[],
+        ceiling_m=cap,
+        target_m=None,
+        worth_rule=False,
+        options=[],
+        alternates=0,
+        # Not on a long plan's legs: each has only its share of the time, and the
+        # router's alternatives roughly double a long leg's route
+        # (`routing.SEEK_MAX_SPAN_M`'s measurements).
+        rank_alternates=False,
+        stop_at=now + share,
+        search_budget_s=share * LONG_SEARCH_SHARE,
+        seek_budget_s=share * (1 - LONG_SEARCH_SHARE),
+        **(_own_memos(ctx) if slots > 1 else {}),
+    )
+    caps[j] = cap
+    if slots == 1:
+        _got, leg_info = refine(firsts[j], sub)
+        return sub, parallel.done(leg_info)
+    return sub, parallel.submit(_leg_search, firsts[j], sub, watch)
+
+
+@_timed
 def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """The search on a trip past the working span, leg by leg.
 
@@ -5952,42 +6374,61 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
     limited: str | None = None
     # The legs' searches end before the red pass's own time (LONG_RED_RESERVE_S).
     search_stop = hard_stop - LONG_RED_RESERVE_S
-    for turn, j in enumerate(order):
-        now = routing.clock()
-        rest = sum(weights[i] for i in order[turn:])
-        share = (search_stop - now) * weights[j] / rest
-        if share < LONG_LEG_MIN_S:
-            long["skipped"] += 1
-            limited = "time"
-            continue
-        cap = None
-        if ctx.ceiling_m is not None:
-            cap = _trip_m(firsts[j]) + slack
-        sub = dataclasses.replace(
-            ctx,
-            request={**base_request, "locations": [legs[j]["a"], legs[j]["b"]]},
-            points=[_point_of(legs[j]["a"]), _point_of(legs[j]["b"])],
-            first_lts4=[],
-            kept_excludes=[],
-            ceiling_m=cap,
-            target_m=None,
-            worth_rule=False,
-            options=[],
-            alternates=0,
-            # Not on a long plan's legs: each has only its share of the time, and the
-            # router's alternatives roughly double a long leg's route
-            # (`routing.SEEK_MAX_SPAN_M`'s measurements).
-            rank_alternates=False,
-            stop_at=now + share,
-            search_budget_s=share * LONG_SEARCH_SHARE,
-            seek_budget_s=share * (1 - LONG_SEARCH_SHARE),
-        )
-        caps[j] = cap
-        _got, leg_info = refine(firsts[j], sub)
-        infos[j] = leg_info
+    # The legs do not depend on each other until the detour is shared out below: with
+    # LONG_PARALLEL_LEGS set past 1, up to that many are searched at once on the pool (the
+    # routing speed panel of 2026-12-13, batch 2 item 8), each to its own deadline, and read
+    # back by leg. By default, or with the pool off, one at a time, exactly as before.
+    slots = long_legs_at_once()
+    long["at_once"] = slots
+    running: list[tuple[int, Context, Future]] = []
+    # The legs' own cancel watch, chained to the plan's: set when the search ends early (a
+    # leg raised, or the plan was cancelled), so a sibling still running on the pool stops
+    # at its next round or router call, never calling the router after the plan's routing
+    # slot is given back.
+    watch = routing._StopWatch(routing._cancel_watch.get()) if slots > 1 else None
+
+    def collect(index: int) -> None:
+        j, sub, future = running.pop(index)
+        infos[j] = future.result()
         offered[j] = sub.options
         first_tops[j] = sum(sub.first_lts4) if sub.first_lts4 else None
         long["searched"] += 1
+        if slots > 1:
+            _merge_memos(ctx, sub)
+
+    try:
+        for turn, j in enumerate(order):
+            if len(running) >= slots:
+                collect(_first_done(running))
+            searched_leg = _start_leg(
+                turn,
+                j,
+                order,
+                weights,
+                search_stop,
+                slots,
+                ctx,
+                base_request,
+                legs,
+                firsts,
+                slack,
+                caps,
+                watch,
+            )
+            if searched_leg is None:
+                long["skipped"] += 1
+                limited = "time"
+                continue
+            running.append((j, *searched_leg))
+        while running:
+            collect(_first_done(running))
+    finally:
+        # A leg that raised (a cancelled plan) ends the search: the legs not yet started
+        # on the pool are not, and one still running stops at its next round or call.
+        if running and watch is not None:
+            watch.cancelled = True
+        for _j, _sub, future in running:
+            future.cancel()
     # The detour shared out among the legs that were searched.
     searched = [j for j in range(len(legs)) if offered[j]]
     chains = [frontier(offered[j], ctx) for j in searched]
@@ -6008,6 +6449,17 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
         info["excluded"] = max(info["excluded"], leg_info["excluded"])
         limited = "time" if leg_info["limited"] == "time" else (limited or leg_info["limited"])
     info["limited"] = limited
+    # The early stop's record (CALM_EARLY_STOP), the legs' put together: `legs_at`, the legs
+    # whose bound held ([leg, round]), and the rounds run after it and whether one won, summed.
+    leg_stops = [(j, i.get("early_stop")) for j, i in enumerate(infos) if i and i.get("early_stop")]
+    if leg_stops:
+        info["early_stop"] = {
+            "on": early_stop_on(),
+            "legs_at": [[j, e["at_round"]] for j, e in leg_stops if e["at_round"] is not None],
+            "rounds_after": sum(e["rounds_after"] for _j, e in leg_stops),
+            "later_won": any(e["later_won"] for _j, e in leg_stops),
+            "skipped": sorted({e["skipped"] for _j, e in leg_stops if e["skipped"]}),
+        }
     long["per_leg"] = [
         {
             "leg": j,

@@ -105,6 +105,13 @@ COUNTY_ADJUSTMENT_PREFIX = "moco-lts5-"
 COUNTY = agency_lts.source_name("moco")
 ROUTER = "OpenStreetMap, through RouteMaker's routing graph"
 MDOT_ACCESS_SOURCE = f"{agency_lts.source_name('mdot-sha')}, Bicycle Level of Traffic Stress (2022)"
+# The National Park Service's bicycle rule, federal law (`restricted_areas.nps_closures`).
+NPS_ACCESS_SOURCE = (
+    "36 CFR 4.30 (National Park Service: bicycles on park roads, parking areas and routes"
+    " designated for bicycles), applied to OpenStreetMap, the parks' published bike rules and,"
+    " in the National Capital Region, the National Park Service's road records, by the"
+    " RouteMaker classifier"
+)
 NEXT_UPDATE = "Available after the next data update"
 
 # The step words (OWNER-DECISIONS 441i-441l; 441j: "5 is just avoid").
@@ -165,6 +172,8 @@ ATTR_SOURCES = {
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
     "vdot": "VDOT posted speed limits and lane inventory",
+    # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
+    "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
 CITY_RECORDED = frozenset({"alexandria-transport-streets"})
@@ -246,6 +255,13 @@ ACCESS_WORDS = {
         False,
         "Closed: a farm or forest track, likely private"
         " (closed unless there is evidence bikes are allowed)",
+    ),
+    # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).
+    "nps_unpaved": (
+        False,
+        "Closed: unpaved, or a trail, in a National Park Service park and not designated for"
+        " bikes. Federal law (36 CFR 4.30) allows bikes in national parks only on park roads,"
+        " parking areas and routes designated for bikes",
     ),
     "gated": (
         False,
@@ -1273,6 +1289,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason.startswith("override")
             else MDOT_ACCESS_SOURCE
             if reason == agency_lts.PROHIBITED_NO_BICYCLE
+            else NPS_ACCESS_SOURCE
+            if reason == "nps_unpaved"
             else (
                 CLASSIFIER
                 if reason
@@ -1338,6 +1356,7 @@ ACCESS_SHORT = {
     "works": "quarry, landfill or industrial site",
     "golf": "golf course",
     "track": "private farm track",
+    "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "gated": "gated community",
     "bicycle_no": "no-bike rule",
     agency_lts.PROHIBITED_NO_BICYCLE: "prohibited by MDOT SHA",
@@ -1433,7 +1452,12 @@ def more_link(row: dict, router: dict) -> dict | None:
     area = point = None
     if row.get("on_lon") is not None and row.get("on_lat") is not None:
         point = (float(row["on_lon"]), float(row["on_lat"]))
-        area = coverage.area_of(*point)
+        # A joined area (Virginia) is part of the home map, but MORE's guide stops short of
+        # it: its trails link to their land managers, as another area's do.
+        # Only a joined area with land managers listed leaves MORE (Western Maryland's
+        # trails keep MORE's guide until it has its own list).
+        joined = coverage.joined_area_of(*point)
+        area = joined if joined in more_links.LAND_MANAGERS else coverage.area_of(*point)
     return more_links.link_for(
         row.get("mtb_name"), row.get("trail_name"), router.get("name"), area=area, point=point
     )
@@ -1627,6 +1651,7 @@ ATTR_SHORT = {
     "alexandria-transport-streets": "City of Alexandria street record",
     "fdot-rci": "FDOT road record",
     "vdot": "VDOT road record",
+    "nps-ncr-roads": "National Park Service road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"

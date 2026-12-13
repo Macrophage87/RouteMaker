@@ -17,6 +17,7 @@ from test_route_api import (
     good_body,
     post,
     route_answer,
+    spanning,
     standard_router,
     trace_answer,
 )
@@ -30,6 +31,8 @@ pytestmark = [pytest.mark.usefixtures("weekday_clock"), db]
 
 US = [-77.0063, 38.8973]
 PENN = [-76.6158, 39.3074]
+# Richmond, Virginia: past `api.CONFIRM_SPAN_M` of straight line from US.
+RICHMOND = [-77.4360, 37.5407]
 
 
 @pytest.fixture
@@ -314,7 +317,10 @@ class TestTheLongCalmPlan:
         assert not long_calm_for("trailmaxxing", [US, PENN], 99, False)
         assert not long_calm_for("default", [US, PENN], 100, False), "Trailmaxxing's alone"
         assert not long_calm_for("trailmaxxing", [US, [-77.0, 38.95]], 100, False)
-        assert not long_calm_for("trailmaxxing", [US, PENN], 100, True), "a long ride has its own"
+        # A long ride too (the owner, 2026-12-12: Trailmaxxing is what we use for long rides).
+        assert long_calm_for("trailmaxxing", [US, RICHMOND], 100, True)
+        assert not long_calm_for("trailmaxxing", [US, RICHMOND], 99, True)
+        assert not long_calm_for("trailmaxxing", [US, RICHMOND], 100, True, trails_off=True)
         assert not long_calm_for("trailmaxxing", [US], 100, False)
         # Not with trails off: its leg-by-leg search is for trails (the trails-off
         # correctness review, 7).
@@ -433,6 +439,84 @@ class TestTheLongCalmPlan:
 
     def test_the_budget_is_the_long_rides_and_under_gunicorns_timeout(self) -> None:
         assert routing.LONG_PLAN_BUDGET_S == 50 and routing.LONG_PLAN_BUDGET_S < 60
+
+
+class TestTheLongCalmRide:
+    """A long ride (past `api.CONFIRM_SPAN_M`) at Trailmaxxing's top is planned leg by leg
+    too, in `routing.LONG_CALM_RIDE_BUDGET_S` (the owner, 2026-12-12: Trailmaxxing is what we
+    use for long rides; DC to Richmond is past 150 km of straight line)."""
+
+    def test_dc_to_richmond_is_a_long_ride(self) -> None:
+        assert routing.straight_span_m([US, RICHMOND]) > api.CONFIRM_SPAN_M
+
+    def test_the_search_runs_on_it(self) -> None:
+        deadline = routing.Deadline(routing.clock() + 87, 45)
+        limit = routing._refine_limit
+        assert limit("trailmaxxing", [US, RICHMOND], True, False, deadline, True) is None
+        # Any other long ride still does not search.
+        assert limit("trailmaxxing", [US, RICHMOND], True, False, deadline) == "long_ride"
+        assert limit("default", [US, RICHMOND], True, False, deadline) == "long_ride"
+
+    def test_it_runs_out_of_time_as_any_search(self) -> None:
+        deadline = routing.Deadline(routing.clock() + 1, 45)
+        limited = routing._refine_limit("trailmaxxing", [US, RICHMOND], True, False, deadline, True)
+        assert limited == "time"
+
+    def test_the_budgets(self) -> None:
+        assert routing.LONG_CALM_RIDE_BUDGET_S == 90
+        assert routing.plan_budget_s(True, True) == routing.LONG_CALM_RIDE_BUDGET_S
+        assert routing.plan_budget_s(True, False) == routing.LONG_PLAN_BUDGET_S
+        assert routing.plan_budget_s(False, True) == routing.LONG_PLAN_BUDGET_S
+        assert routing.plan_budget_s(False, False) == routing.PLAN_BUDGET_S
+        assert routing.LONGEST_PLAN_BUDGET_S == routing.LONG_CALM_RIDE_BUDGET_S
+
+    @pytest.mark.parametrize(
+        ("stress", "budget"),
+        [(100, routing.LONG_CALM_RIDE_BUDGET_S), (99, routing.LONG_PLAN_BUDGET_S)],
+    )
+    def test_its_plan_has_the_long_calm_rides_budget(self, monkeypatch, stress, budget) -> None:
+        seen = []
+
+        def first(variant, request, deadline):
+            seen.append(deadline)
+            raise routing.RouterUnavailable("stop")
+
+        monkeypatch.setattr(routing, "_route", first)
+        started = routing.clock()
+        with pytest.raises(routing.RouterUnavailable):
+            routing.plan(
+                [US, RICHMOND],
+                "trailmaxxing",
+                long_ride=True,
+                started=started,
+                dials=routing.Dials(stress=stress, when="weekday_offpeak"),
+            )
+        assert seen[0].at == pytest.approx(started + budget - routing.ANSWER_RESERVE_S, abs=0.5)
+        assert seen[0].per_call_s == routing.LONG_ROUTER_TIMEOUT_S
+        dials = routing.Dials(stress=stress, when="weekday_offpeak")
+        assert routing._ride_budget_s([US, RICHMOND], "trailmaxxing", True, started, dials) == (
+            budget
+        )
+
+    def test_the_api_plans_it_as_a_long_calm_long_ride(self, client, monkeypatch) -> None:
+        seen = []
+        monkeypatch.setattr(
+            api,
+            "_plan",
+            lambda request, body, response, long_ride, long_calm=False: (
+                seen.append((long_ride, long_calm)),
+                api.Status(400, {"error": "stop"}),
+            )[1],
+        )
+        # Points the test map covers, past the confirm span (Richmond is outside it), out
+        # 100 km and 60 back, so not a round trip.
+        a, b = spanning(100)
+        points = [a, b, [b[0] + 0.6 * (a[0] - b[0]), b[1] + 0.6 * (a[1] - b[1])]]
+        assert api.CONFIRM_SPAN_M < routing.straight_span_m(points) < api.MAX_SPAN_M
+        body = {"points": points, "preset": "trailmaxxing", "confirm_long": True}
+        post(client, {**body, "stress": 100})
+        post(client, {**body, "stress": 99})
+        assert seen == [(True, True), (True, False)]
 
     def test_a_trailmaxxing_request_past_the_span_takes_the_long_slot(
         self, client, monkeypatch
@@ -1123,8 +1207,9 @@ class TestSeekingHillsAtTheTop:
         fake = router(standard_router())
         post(client, goat_top(hills=50))
         routes = [p for url, p in fake.calls if url.endswith("/route")]
-        assert "alternates" not in routes[0]
-        assert [("alternates" in p) for p in routes[1:]].count(True) == 1
+        # The calm search's ask may start beside the first route, not after it (routing speed
+        # 2026-12-13), so it can arrive first: one ask in all carries alternatives.
+        assert [("alternates" in p) for p in routes].count(True) == 1
 
     def test_below_the_top_it_is_the_climb_search_as_before(self, client, segments, router) -> None:
         router(standard_router())
@@ -1161,7 +1246,9 @@ class TestFineWithHillsAtTheTop:
         assert body["hills_tolerate"]["chosen"] == 0
         assert body["hills_tolerate"]["discount_s"] == 0
         routes = [p for url, p in fake.calls if url.endswith("/route")]
-        assert "alternates" not in routes[0]
+        # The first route asks for none: the calm search's ask (which may arrive first, routing
+        # speed 2026-12-13) is the only one that does.
+        assert [("alternates" in p) for p in routes].count(True) == 1
 
 
 class TestTheHillFactorsCoefficientIsTheHillsSliders:

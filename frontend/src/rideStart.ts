@@ -13,6 +13,7 @@ import type { LetteredPlace } from "./lib/letteredPlaces.ts";
 import type { VehicleMark } from "./lib/nextVehicle.ts";
 import type { OnBoardPath } from "./lib/onBoard.ts";
 import type { planAfterEnd } from "./lib/navigate.ts";
+import type { LegFocus } from "./lib/legFocus.ts";
 import { Voice, toVoice, type RidePrefs } from "./lib/rideOutput.ts";
 import { askCompass } from "./lib/compassHeading.ts";
 import { rideSpeech } from "./lib/nativeShell.ts";
@@ -90,6 +91,8 @@ export interface RideView {
   vehicle?: VehicleMark | null;
   /** The stops still ahead, drawn on the ride's map with their names (2026-10-24). */
   stops?: RideStopMark[];
+  /** A stop's pin pressed: Ride offers Mark done for it (Stephen 2026-12-13). */
+  onStop?: (stop: RideStopMark, pin?: HTMLElement) => void;
   /** The places Detour found, lettered as their rows, while its menu is open or after a row's Show on map (2026-10-28). */
   lettered?: LetteredPlace[] | null;
   /** A lettered pin pressed: Detour opens on its row. */
@@ -98,4 +101,6 @@ export interface RideView {
   transitPath?: OnBoardPath | null;
   /** Off the route with the way back shown (lib/rejoin.ts wayBackShown): the planned line's nearest point ahead. */
   wayBackTo?: LonLat | null;
+  /** On a ride with stops, the leg to the next stop not yet reached, drawn over the faded rest (lib/legFocus.ts). */
+  legFocus?: LegFocus | null;
 }

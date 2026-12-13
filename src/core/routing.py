@@ -39,7 +39,7 @@ Every request has one time budget, `PLAN_BUDGET_S` (`LONG_PLAN_BUDGET_S` for a
 long ride), counted from when Django's first middleware sees it
 (`core.middleware.RequestClockMiddleware`), so the other middleware, the count,
 the slots and the answer are inside it.
-gunicorn kills a worker at its 60 s timeout and Caddy then answers an empty
+gunicorn kills a worker at its 100 s timeout and Caddy then answers an empty
 502; the budget ends the request well before that. The router calls get the
 budget less `ANSWER_RESERVE_S`, kept back for the stress join and the
 answer, and each call's socket timeout is the smaller of its per-call limit
@@ -158,6 +158,7 @@ from . import (
     route_cache,
     route_hazards,
     route_scenic,
+    router_memo,
     segment_info,
     street_front,
     timing,
@@ -189,7 +190,7 @@ STOP_RADIUS_M = 15
 VIA_RADIUS_M = 0
 
 # The whole request's budget, from its arrival to its answer. gunicorn's
-# --timeout is 60 s (GUNICORN_TIMEOUT in docker/api-entrypoint.sh), and this is
+# --timeout is 100 s (GUNICORN_TIMEOUT in docker/api-entrypoint.sh), and this is
 # an answer well inside it rather than a killed worker.
 PLAN_BUDGET_S = 40
 
@@ -215,9 +216,55 @@ ROUTER_TIMEOUT_S = 35
 # straight line and 183 km routed, and the same request 9.5 s warm. Only one
 # long ride runs at a time in the whole api (core.ratelimit.
 # LONG_ROUTING_IN_FLIGHT), so the longer hold is one worker's. 50 s leaves
-# gunicorn's 60 s kill ten seconds.
+# gunicorn's kill (60 s then, 100 s since `LONG_CALM_RIDE_BUDGET_S`) ten seconds or more.
 LONG_ROUTER_TIMEOUT_S = 45
 LONG_PLAN_BUDGET_S = 50
+
+# A long ride that is also a long calm plan (`long_calm_for`: Trailmaxxing at the top of the
+# slider, planned leg by leg) has longer still: the owner, 2026-12-12: Trailmaxxing is what we
+# use for long rides, and DC to Richmond (past 150 km of straight line since Virginia was added)
+# had no calm search at all. 150 to 200 km of straight line is 13 to 17 legs of
+# `legsplit.LEG_TARGET_SPAN_M`, about half again a 30 to 150 km plan's; 90 s is our default,
+# unmeasured. Each router call keeps `LONG_ROUTER_TIMEOUT_S`, it still holds the one long slot
+# (core.ratelimit.LONG_ROUTING_IN_FLIGHT), and gunicorn's --timeout (100 s) leaves it ten
+# seconds. What the search does not reach in it keeps the router's own route, "time" limited
+# (`refine.refine_long`).
+LONG_CALM_RIDE_BUDGET_S = 90
+# The longest budget any plan has, which gunicorn's --timeout must stay ten seconds past.
+LONGEST_PLAN_BUDGET_S = max(PLAN_BUDGET_S, LONG_PLAN_BUDGET_S, LONG_CALM_RIDE_BUDGET_S)
+
+
+# The most a long calm ride's budget may be where a caller must do more work inside the same
+# web request after the plan (the connector saves a draft and draws the route after it: #1693,
+# `connector.InProcessApi.route`); None: `LONG_CALM_RIDE_BUDGET_S` whole.
+_long_calm_cap_s: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "long_calm_cap_s", default=None
+)
+
+
+@contextmanager
+def long_calm_capped(cap_s: float) -> Iterator[None]:
+    """Plans made inside give a long calm ride at most `cap_s` (`plan_budget_s`)."""
+    token = _long_calm_cap_s.set(cap_s)
+    try:
+        yield
+    finally:
+        _long_calm_cap_s.reset(token)
+
+
+def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
+    """The whole request's budget: the long calm ride's for a long ride planned leg by leg
+    (no more than `long_calm_capped` allows, never under the long ride's), the long ride's for
+    any other long ride or long calm plan, else the ordinary one."""
+    if long_ride and long_calm:
+        cap_s = _long_calm_cap_s.get()
+        if cap_s is None:
+            return LONG_CALM_RIDE_BUDGET_S
+        # Never below any other long ride's budget: a capped caller keeps what it had before.
+        return min(LONG_CALM_RIDE_BUDGET_S, max(LONG_PLAN_BUDGET_S, cap_s))
+    if long_ride or long_calm:
+        return LONG_PLAN_BUDGET_S
+    return PLAN_BUDGET_S
 
 
 def clock() -> float:
@@ -548,7 +595,14 @@ def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dic
         if remaining <= 0:
             raise DeadlineExceeded(f"no time left for {endpoint}")
         check_cancel()
-        answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+        # A /route asked before of the same graph is answered as the router answered it
+        # (`core.router_memo`, routing speed 2026-12-13, item 2): after the checks above,
+        # so a call with no time left, or of a cancelled plan, fails as it did.
+        kept_as = router_memo.key(variant, url, endpoint, payload) if endpoint == "route" else None
+        answer = router_memo.get(kept_as)
+        if answer is None:
+            answer = _transport(url, payload, min(deadline.per_call_s, remaining))
+            router_memo.put(kept_as, answer)
         failed = False
         return answer
     except RouterRefused:
@@ -1930,18 +1984,26 @@ def busy_and_waits(
     # Read on the graph it was routed on (`car_free_reading`): outside a plan no graph is
     # set, so a weekend ride on the no-trail graph ("Keep to roads") counted Beach Drive and
     # Sligo Creek, roads with cars there, as tier-1 paths (hunt 3, T3-4; hunt X1 on a plan).
+    pieces = pieces_of_trace(trace)
     graph_token = _routed_graph.set(variant)
     try:
-        stress, _facility = breakdown(pieces_of_trace(trace), when)
+        classes = classify(pieces, when)
     finally:
         _routed_graph.reset(graph_token)
+    stress, _facility = totals(zip(pieces, classes, strict=True))
     junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
     beacons = active_beacons()
     # Timed without the junction model's signal points (hunt J5): these candidate rides
     # have no /locate events, so a signal is read from the trace alone. The time is the
-    # waits shown, a suburban signal's longer wait included (2026-11-08).
+    # waits shown, a suburban signal's longer wait included (2026-11-08). A roadside path
+    # takes its road's priority as `plan` times it, from the roads beside already read
+    # (`beside_ranks` without `ask`: no /locate here).
     found = junction_waits(
-        junctions, beacons, when=when, speed_kmh=presets.planning_speed_kmh(costing)
+        junctions,
+        beacons,
+        when=when,
+        speed_kmh=presets.planning_speed_kmh(costing),
+        beside=beside_ranks(junctions, pieces, classes, ask=False),
     )
     return stress["3"] + stress["4"] + stress["5"], float(sum(w.seconds for w in found))
 
@@ -3780,6 +3842,7 @@ def _exposure_read(
     deadline: Deadline,
     traces: dict | None = None,
     exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+    keep: dict | None = None,
 ):
     """`_exposure`, with what its two figures are made of as a third item (round 10; r8 and
     r9 panels 2026-12-11, Mountain Goat: a busy charge of 6,989 m and an `approach.lts4_m`
@@ -3788,7 +3851,8 @@ def _exposure_read(
     midpoint of its two levels, `refine.half_weight`, so LTS 2.5 weighs half of LTS 3 on a
     ride where LTS 2 weighs nothing), and `lts4`, the LTS 4 figure's parts: `rated_m` (LTS 4,
     4.5 and Avoid) and `half35_m` (half of each LTS 3.5 metre, as the LTS 4 hold has read it
-    since 461a). None when a leg cannot be traced."""
+    since 461a). None when a leg cannot be traced. `keep`, where given, is given the pieces
+    and their rated classes (`pieces`, `classes`), for the caller to read again."""
     from . import refine
 
     prefetch_traces(variant, costing, [trip], deadline, traces)
@@ -3798,7 +3862,10 @@ def _exposure_read(
         if trace is None:
             return None
         pieces.extend(trace_reading(trace)[0])
-    classes = refine.shift_classes(classify(pieces, when), exposure.shift)
+    rated = classify(pieces, when)
+    if keep is not None:
+        keep.update(pieces=pieces, classes=rated)
+    classes = refine.shift_classes(rated, exposure.shift)
     stress = totals(zip(pieces, classes, strict=True))[0]
     halves = refine.half_metres(pieces, classes)
     # A gate, not a ranking: LTS 2's tiebreak share is left out (`presets.gate_exposure`).
@@ -4036,14 +4103,16 @@ def seek_prices(
     """What the climb search charges a trip beside its length and turns: its busy metres by
     the plan's exposure weights (`_exposure`) and its junction waits in seconds (as
     `busy_and_waits` reads them, from the trace alone: no junction model and no side-path
-    crossing price is in them); None where it cannot be read. `lts4`, where given, is told
-    the trip's metres of LTS 4 and Avoid (`choose_climb`'s approach guard), from the same
-    reading; `detail`, where given, what that figure and the busy metres are made of
-    (`_exposure_read`'s `lts4` and `busy`), for the answer."""
+    crossing price is in them; a roadside path takes the road beside's priority where that
+    road is already read, `beside_ranks` without `ask`); None where it cannot be read.
+    `lts4`, where given, is told the trip's metres of LTS 4 and Avoid (`choose_climb`'s
+    approach guard), from the same reading; `detail`, where given, what that figure and the
+    busy metres are made of (`_exposure_read`'s `lts4` and `busy`), for the answer."""
     from .flashing_signals import active as active_beacons
 
     try:
-        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure)
+        kept: dict = {}
+        read = _exposure_read(variant, costing, trip, when, deadline, traces, exposure, kept)
         if read is None:
             return None
         beacons = active_beacons()
@@ -4054,7 +4123,9 @@ def seek_prices(
             if trace is None:
                 return None
             junctions = trace_junctions.junctions_of_trace(trace, decode_polyline6(shape), 0.0)
-            wait_s += sum(w.seconds for w in junction_waits(junctions, beacons, when=when))
+            beside = beside_ranks(junctions, kept["pieces"], kept["classes"], ask=False)
+            found = junction_waits(junctions, beacons, when=when, beside=beside)
+            wait_s += sum(w.seconds for w in found)
     except (DeadlineExceeded, RouterUnavailable):
         return None
     if lts4 is not None:
@@ -5208,8 +5279,10 @@ def long_calm_for(
     """Whether a plan is a long calm plan (OWNER-DECISIONS 256): the top of the
     stress slider on a ride type that plans past the calm search's working span
     leg by leg (`Preset.long_calm`, Trailmaxxing), for a start and an end and
-    stops that are past `refine.LONG_CALM_SPAN_M` of straight line and not a long
-    ride (past the confirm span, which has its own rules). The Hills slider seeking
+    stops that are past `refine.LONG_CALM_SPAN_M` of straight line, a long ride past
+    the confirm span too (the owner, 2026-12-12: Trailmaxxing is what we use for long
+    rides; it runs in `LONG_CALM_RIDE_BUDGET_S`, `long_ride` only setting which budget
+    the plan has, `plan_budget_s`). The Hills slider seeking
     climbs does not change it: at the top of the stress slider seeking hills keeps
     the stress order and the target (OWNER-DECISIONS 298(3)). Not with trails off
     ("Keep to roads, not trails"): the leg-by-leg search spends the long ride's
@@ -5222,7 +5295,6 @@ def long_calm_for(
         and presets.PRESETS[preset_name].long_calm
         and presets.maxcalm_for(stress)
         and len(points) >= 2
-        and not long_ride
         and straight_span_m(points) > refine.LONG_CALM_SPAN_M
     )
 
@@ -5234,6 +5306,163 @@ def long_calm_for(
 # prices its ice where it weighs its candidates (`_plan`'s `seek_price`), as a Mass Ride does
 # in its capacity choice (`choose_by_capacity`'s `hill_part`), and is warned of its ice spots.
 ICE_ROUTER_LIMITS = frozenset({"long_ride", "span"})
+
+# The reasons the search did not run on which the router is asked once more with the route's
+# sidewalks priced at the owner's 6 mph (2026-12-10; `_sidewalks_router`): the plans whose route
+# is the router's own. Not a Mass Ride, a climb or dirt seek, a drawn or followed line (each keeps
+# its own choice), a quick answer (Go's first route, which a full plan follows), nor a plan out
+# of time.
+SIDEWALK_ROUTER_LIMITS = frozenset({"long_ride", "span"})
+# The most sidewalk runs one ask prices, the longest first. Ten ice lines cost no measurable
+# time (core.ice_router, measured 2026-12-06); our default, unmeasured past that.
+SIDEWALK_ROUTER_MAX_LINES = 20
+# The ask is made only with this many times the first router call's time left past the
+# answer's trace reserve: one for the ask, one for each of the two routes' traces its guards
+# read (a route this long routes and traces in about the same time). Our default, unmeasured.
+SIDEWALK_ROUTER_CALLS = 3
+
+
+def _sidewalks_router(
+    trip: dict,
+    request: dict,
+    variant: str,
+    costing: dict,
+    deadline: Deadline,
+    traces,
+    ctx=None,
+    first_route_s: float = 0.0,
+) -> tuple[dict, str | None]:
+    """The route asked for once more with each run of sidewalk it rides priced at the owner's
+    6 mph (2026-12-10, "Let's lower sidewalks to 6 mph"; `sidewalks.SIDEWALK_SPEED_KMH`), on a
+    plan the search does not run on (`SIDEWALK_ROUTER_LIMITS`), and what came of it.
+
+    The owner, 2026-12-13: "Make sure the router properly prices sidewalk travel." Valhalla
+    3.9.1 times a bicycle on every edge at the request's `cycling_speed` (by surface and grade;
+    5.1 km/h where it must dismount; sif/bicyclecost.cc), so no costing option and no tag the
+    remap could write times a sidewalk at 6 mph, and the route it chose rode sidewalk at ordinary
+    speed and was then shown at 6 mph (DC to Richmond on Default: 99 min slower than
+    Trailmaxxing for 0.5 mi less). Its `linear_cost_factors` make an edge dearer by a factor,
+    at request time and with no rebuild, as a plan for ice prices its descents
+    (`core.ice_router`, whose measurements this follows: lines cut from the route's own shape,
+    a refusal asked once more with half of them). The factor is the ride's flat speed over 6 mph
+    (`sidewalks.router_factor`): the edge's cost, its time times its stress, becomes its time at
+    6 mph times the same stress, so no stress weight moves. Every run is priced, connectors
+    too: per edge, a short connector at 6 mph costs seconds, so it stays usable.
+
+    `trip` must be the router's own answer to `request` (`_plan` asks only then): the ask is
+    that request again, and its answer replaces the route.
+
+    One pass: the lines are the sidewalks of `trip`, so a sidewalk the new route rides that
+    `trip` did not is not priced by the router (the time shown and any later reading still time
+    it at 6 mph, `sidewalks.duration_s`, `refine.sidewalk_time_s`).
+
+    Only with time for the ask and both routes' traces left (`SIDEWALK_ROUTER_CALLS` times
+    `first_route_s`, the first router call's time, past the answer's trace reserve and at
+    least a search round's), so a long ride keeps its full trace. With `ctx` (the plan's
+    `refine.Context`) the answer is held to the passes' own guards and kept only where it is
+    not past the ceiling, no busier than the route (the Traffic-wins guard with its Avoid and
+    red junctions, the LTS 4 hold), and on a loop shares no more of its way back.
+
+    The router's answer is kept with its cost less what the lines added
+    (`ice_router.without_factors`): any later reading of it (`refine.analyse`) prices its long
+    sidewalk runs once, by `refine.sidewalk_time_s`. Its time is the router's own, so the time
+    shown slows its sidewalk meters once (`_sidewalks_timed`)."""
+    from . import dedodge, ice_router, refine
+
+    if "bicycle" not in costing:
+        return trip, None
+    need_s = max(refine.REFINE_ROUND_MIN_S, SIDEWALK_ROUTER_CALLS * first_route_s)
+    if deadline.at - clock() < need_s + refine.REFINE_TRACE_RESERVE_S:
+        return trip, "time"
+    factor = sidewalk_rules.router_factor(refine.flat_speed_ms(costing) * 3.6)
+    if factor <= 1.0:
+        return trip, None
+    try:
+        pieces = mtb._pieces(trip, variant, costing, deadline, traces)
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    spans = sidewalk_rules.run_spans_m(pieces or [])
+    if not spans:
+        return trip, None
+    coords = [p for leg in trip.get("legs") or [] for p in decode_polyline6(leg.get("shape", ""))]
+    cuts = [ice_router.cut(coords, a, b) for a, b in sorted(spans, key=lambda s: s[0] - s[1])]
+    sent = [line for line in cuts if line][:SIDEWALK_ROUTER_MAX_LINES]
+    if not sent:
+        return trip, None
+    summary = trip.get("summary") or {}
+    length_m = float(summary.get("length", 0.0)) * 1000.0
+    cost_per_m = float(summary.get("cost", summary.get("time", 0.0))) / length_m if length_m else 0
+    ask_by = Deadline(deadline.at - refine.REFINE_TRACE_RESERVE_S, deadline.per_call_s)
+    said = None
+    for attempt in (sent, sent[: len(sent) // 2]):
+        if not attempt:
+            break
+        asked = {k: v for k, v in request.items() if k != "alternates"}
+        asked["linear_cost_factors"] = [
+            {"shape": dedodge.encode_polyline6(line), "factor": factor} for line in attempt
+        ]
+        try:
+            answer = _call(variant, "route", asked, ask_by).get("trip") or {}
+        except RouterRefused:
+            # A line the router could not follow refuses the whole request (error 233).
+            said = "refused"
+            continue
+        except PlanCancelled:
+            raise
+        except (DeadlineExceeded, RouterUnavailable):
+            return trip, "time"
+        if not answer.get("legs"):
+            return trip, "none"
+        answer = ice_router.without_factors(answer, attempt, factor, cost_per_m)
+        if ctx is None:
+            return answer, "priced"
+        return _sidewalks_held(trip, answer, ctx, ask_by)
+    return trip, said
+
+
+def _sidewalks_held(trip: dict, answer: dict, ctx, deadline: Deadline) -> tuple[dict, str]:
+    """`_sidewalks_router`'s answer held to the passes' guards against the route it would
+    replace (as the ice pass holds its own, `refine._ice_router`): kept, or the route kept and
+    why. A guard that cannot read either route keeps the route."""
+    from . import refine
+
+    if refine.past_ceiling(refine._trip_m(answer), ctx):
+        return trip, "ceiling"
+    try:
+        before = refine.analyse(trip, ctx, deadline)
+        read = refine.analyse(answer, ctx, deadline) if before is not None else None
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable, RouterRefused):
+        return trip, "time"
+    if before is None or read is None or read.events is None:
+        return trip, "unread"
+    busier = read.rated_exposure_m + read.avoid_junction_m + read.red_m > (
+        refine._allowance(before.rated_exposure_m) + before.avoid_junction_m + before.red_m
+    )
+    if busier or refine.more_lts4(read, refine.top_by_leg(before), ctx):
+        return trip, "busier"
+    if refine.loop_refused(read, ctx):
+        return trip, "loop"
+    return answer, "priced"
+
+
+def _early_alternates_wanted(
+    stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+    climb_seek, deadline,
+) -> bool:  # fmt: skip
+    """Whether the plan starts the calm search's ask for the router's alternatives early
+    (`refine.ask_alternates_early`), but for the target-length test on its first route."""
+    return bool(
+        presets.calm_rate_for(stress_dial) > 0
+        and "alternates" not in request
+        and len(points) == 2
+        and not (quick or fixed or loop or long_calm)
+        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
+        and alternates_span_ok(points)
+    )
 
 
 def _refine_limit(
@@ -5255,7 +5484,8 @@ def _refine_limit(
         return "mass_ride"
     if len(points) < 2:
         return "points"
-    if long_ride:
+    # A long ride planned leg by leg (`long_calm_for`) is searched as any long calm plan.
+    if long_ride and not long_calm:
         return "long_ride"
     if seeking:
         return "seeking"
@@ -5505,6 +5735,48 @@ def sidepath_crossings_of(
     return found
 
 
+def beside_ranks(
+    raws: Sequence,
+    pieces: Sequence,
+    classes: Sequence,
+    deadline: Deadline | None = None,
+    ask: bool = True,
+) -> dict:
+    """By junction point, the rank (`junction_delay.ROAD_RANK`) of the road a rider arriving
+    there on a path beside a road runs beside, which the junction's wait takes its priority
+    from (`junction_delay.delay_at`'s `beside`; the owner, 2026-12-12: a cycle track "with the
+    same light cycle" as the road beside it). Only a path the map reads as beside a road (a
+    piece whose class says `roadside` or `sidewalk`, as `sidepath_crossings_of` reads it): the
+    road read from `/locate` along the way (`beside_roads.classes_of`), else a road at the
+    node itself that runs along the path (`junction_delay.beside_rank_at`). A park trail, and
+    a roadside path whose road is read neither way, is not in it: it gives way as before.
+    `deadline`: the caller's own (a candidate's), which the `/locate` keeps within; without
+    `ask`, no `/locate` at all: only the roads already read (`beside_roads.classes_of`)."""
+    roadside = [
+        bool(getattr(cls, "roadside", False) or getattr(cls, "sidewalk", False)) for cls in classes
+    ]
+    ways = {
+        piece.way_id
+        for piece, beside in zip(pieces, roadside, strict=False)
+        if beside and getattr(piece, "use", "") in sidepath_crossings.PATH_USES
+    }
+    if not ways:
+        return {}
+    by_way = beside_roads.classes_of(list(pieces), roadside, deadline, ask)
+    out: dict = {}
+    for raw in raws:
+        if raw.in_use not in sidepath_crossings.PATH_USES or raw.in_way not in ways:
+            continue
+        rank = (
+            junction_delay.road_rank(by_way[raw.in_way])
+            if raw.in_way in by_way
+            else junction_delay.beside_rank_at(raw)
+        )
+        if rank is not None and rank < junction_delay.NO_RANK:
+            out[(raw.lon, raw.lat)] = rank
+    return out
+
+
 def junction_waits(
     junctions,
     beacons,
@@ -5515,6 +5787,7 @@ def junction_waits(
     raters: Sequence = (),
     rater_medians: dict | None = None,
     speed_kmh: float | None = None,
+    beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
     calm search read them: stop signs taken as yields in the District, the beacons, and the
@@ -5525,7 +5798,8 @@ def junction_waits(
     the ride-time setting `when` (None: not known). With `raters` (`core.junction_raters`)
     and their `rater_medians`, a wait at a rated junction is scaled by its rated seconds
     (`junction_delay.rater_scaled`). `speed_kmh`: the pace the ride is planned at, which a
-    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`)."""
+    full stop's seconds grow with (`junction_delay.stop_speed_extra_s`). `beside`: by junction
+    point, the road a rider on a path beside a road takes the priority of (`beside_ranks`)."""
     junctions = list(junctions)
     signals = intersections.signal_points(events)
     stop_extra = None
@@ -5546,8 +5820,9 @@ def junction_waits(
         stop_extra_s=stop_extra,
         when=when,
         speed_kmh=speed_kmh,
+        beside=beside,
     )
-    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {})
+    return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {}, beside)
 
 
 def _outside_dc(piece) -> bool:
@@ -9157,10 +9432,9 @@ def _plan_twice(
 
 
 def _ride_budget_s(points, preset_name, long_ride, _started, dials) -> float:
-    """The budget the ride's own plan runs in (`_plan`): the long ride's for a long ride or a
+    """The budget the ride's own plan runs in (`_plan`, `plan_budget_s`): the long calm
+    ride's for a long ride planned leg by leg, the long ride's for any other long ride or a
     long calm plan, else the ordinary one."""
-    if long_ride:
-        return LONG_PLAN_BUDGET_S
     stress = (
         presets.stress_start(preset_name, dials.carrying) if dials.stress is None else dials.stress
     )
@@ -9168,7 +9442,7 @@ def _ride_budget_s(points, preset_name, long_ride, _started, dials) -> float:
     long_calm = not loop and long_calm_for(
         preset_name, loop_points(points, loop), stress, long_ride, trails_off=bool(dials.trails_off)
     )
-    return LONG_PLAN_BUDGET_S if long_calm else PLAN_BUDGET_S
+    return plan_budget_s(long_ride, bool(long_calm))
 
 
 def _own_fell_back(own: dict, preset_name: str, dials: Dials) -> bool:
@@ -9227,6 +9501,18 @@ def plan(
     dials = dials or Dials()
     if started is None:
         started = clock()
+    # The builds the routers serve, for the router answers kept between plans
+    # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
+    # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
+    memo_token = router_memo.begin_plan()
+    try:
+        return _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates)
+    finally:
+        router_memo.end_plan(memo_token)
+
+
+def _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates) -> dict:
+    """`plan`, its builds read (`router_memo.begin_plan`)."""
     args = (points, preset_name, long_ride, started, dials, quick, candidates)
     # Fast's plans read many of the same junctions: one set of `/locate` answers for the
     # ride's own plan and its candidates (`_located_shared`). The set is dropped when the
@@ -10017,7 +10303,9 @@ def _plan(
     # limits: 50 s in all, under gunicorn's 60 s timeout, as the owner chose
     # for a long ride (2026-09-26). It is the same plan the ordinary budget
     # would cut short after its first legs, and no more than the router calls
-    # a long ride makes (docs/OPERATIONS.md, "Long calm plans").
+    # a long ride makes (docs/OPERATIONS.md, "Long calm plans"). A long ride planned so has
+    # `LONG_CALM_RIDE_BUDGET_S` (the owner, 2026-12-12: Trailmaxxing is what we use for long
+    # rides).
     long_calm = (
         not loop
         and not fixed
@@ -10025,10 +10313,8 @@ def _plan(
             preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
         )
     )
-    if long_ride or long_calm:
-        budget_s, per_call_s = LONG_PLAN_BUDGET_S, LONG_ROUTER_TIMEOUT_S
-    else:
-        budget_s, per_call_s = PLAN_BUDGET_S, ROUTER_TIMEOUT_S
+    budget_s = plan_budget_s(long_ride, long_calm)
+    per_call_s = LONG_ROUTER_TIMEOUT_S if long_ride or long_calm else ROUTER_TIMEOUT_S
     deadline = Deadline(started + budget_s - ANSWER_RESERVE_S - _deadline_held_s.get(), per_call_s)
     # The segment table's reads may run to the end of the whole budget, the answer's own
     # reserve included (`plan_cursor`).
@@ -10317,6 +10603,42 @@ def _plan(
         asked = {**request, DRAWN_KEY: dials.straight}
     else:
         asked = request
+
+    # The calm search's ask for the router's alternatives (below, "early_alternates") depends
+    # on the request alone, but for its target-length test: where every other condition holds
+    # and there is no target to test, it starts now, beside the first route, instead of after
+    # it (routing speed 2026-12-13, item 1). It is used below only where the ask made there
+    # would be the same ask (the same graph and request); otherwise it is cancelled and,
+    # where wanted, asked again there as before.
+    def early_alternates_wanted() -> bool:
+        # Read when called: the request as it then is.
+        return _early_alternates_wanted(
+            stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
+            climb_seek, deadline,
+        )  # fmt: skip
+
+    alternates_ahead = None
+    if (
+        early is not None
+        and not fixed
+        # Where the target test could yet refuse it, it is asked after the route as before.
+        and not (maxcalm and target_m is not None)
+        and early_alternates_wanted()
+    ):
+        from . import refine
+
+        # Its deadline is no earlier than the ask made after the first route would have
+        # had (`ask_alternates_early`'s `beside_first`).
+        alternates_ahead = refine.ask_alternates_early(
+            variant, request, deadline, beside_first=True
+        )
+        if alternates_ahead is not None:
+            early.append(alternates_ahead.future)
+    # How long the first router call took, fallbacks included: what one more ask of a route
+    # this long and its trace are expected to take (`_sidewalks_router`'s budget). Timed on
+    # `timing.now`, as `_call` times each call: a duration, not a read of the budget, so the
+    # plan reads `clock()` exactly as often as it did before this timing was added.
+    first_asked_at = timing.now()
     try:
         # Twins that refused with no edge, remembered as down only once a graph they fall
         # back to answers.
@@ -10402,6 +10724,7 @@ def _plan(
         )
 
     timing.mark("route")
+    first_route_s = timing.now() - first_asked_at
     # The graph that answered, the weekend twin's fallback included: what the route's
     # readings of timed closures follow (`car_free_reading`, hunt X1).
     _routed_graph.set(variant)
@@ -10460,19 +10783,24 @@ def _plan(
     # ask again with another request (this route is past the target).
     early_alternates = None
     if (
-        presets.calm_rate_for(stress_dial) > 0
-        and "alternates" not in request
-        and len(points) == 2
-        and not (quick or fixed or loop or long_calm)
-        and not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
-        and _refine_limit(preset_name, points, long_ride, climb_seek, deadline, long_calm) is None
-        and alternates_span_ok(points)
+        not (maxcalm and target_m is not None and _trip_length_m(trips[0]) > target_m)
+        and early_alternates_wanted()
     ):
         from . import refine
 
-        early_alternates = refine.ask_alternates_early(variant, request, deadline)
-        if early_alternates is not None and early is not None:
-            early.append(early_alternates.future)
+        if alternates_ahead is not None and (
+            alternates_ahead.variant == variant
+            and alternates_ahead.request == refine._alternates_request(request)
+        ):
+            # The ask started beside the first route is this very ask.
+            early_alternates, alternates_ahead = alternates_ahead, None
+        else:
+            early_alternates = refine.ask_alternates_early(variant, request, deadline)
+            if early_alternates is not None and early is not None:
+                early.append(early_alternates.future)
+    if alternates_ahead is not None:
+        # Not this plan's ask after all: not sent where it has not started.
+        alternates_ahead.future.cancel()
     avoid_weight = -hills_dial / 100 if avoiding else 0.0
     # Steep grades warned of and priced either way (`routemaker.steep_grades`): a Mass Ride
     # and a Novice and Nervous ride, wherever the hills slider sits.
@@ -11297,7 +11625,34 @@ def _plan(
         # Ride's capacity choice, a climb search's candidates (`ice_weighed`).
         or bool(ice_weighed)
     )
-    if ice_ride and refine_limited in ICE_ROUTER_LIMITS:
+    # A plan the search did not run on rides the router's own route, which Valhalla priced
+    # with its sidewalks at ordinary speed: asked once more with them at 6 mph
+    # (`_sidewalks_router`; the owner, 2026-12-13). Only where the route is still the router's
+    # own answer to `request`, which is what it asks again: not a loop's way back
+    # (`refine.make_loop`), a long ride's fewer repeats, nor a route chosen from among the
+    # router's alternatives or a seek's (each would be undone). Never on a Mass Ride (its
+    # capacity choice) nor a quick answer (`refine_limited` is "quick", not in the limits).
+    # Not where the ice pass runs: it asks the plan's request again with its own lines and
+    # would replace this answer, so the two are not merged into one ask; the ice pass's route
+    # is timed at 6 mph on its sidewalks as any route is (`sidewalks.duration_s`).
+    ice_pass = bool(ice_ride) and refine_limited in ICE_ROUTER_LIMITS
+    if (
+        refine_limited in SIDEWALK_ROUTER_LIMITS
+        and not quick
+        and preset_name != "mass-ride"
+        and capacity_choice is None
+        and not ice_pass
+        and trip is asked_trip
+        and not any(trip is other for other in trips[1:])
+    ):
+        trip, sidewalk_said = _sidewalks_router(
+            trip, request, variant, trace_costing, deadline, traces,
+            ctx=refine_context, first_route_s=first_route_s,
+        )  # fmt: skip
+        if sidewalk_said is not None:
+            logger.info("sidewalk router: %s", sidewalk_said)
+    timing.step("sidewalks")
+    if ice_pass:
         trip, ice_info = refine.refine_ice(trip, refine_context)
         logger.info("ice pass: %s", ice_info)
         ice_applied = bool(ice_info.get("read"))
@@ -12221,6 +12576,8 @@ def _plan(
             ),
             rater_medians=junction_raters.medians() if raters_loaded else {},
             speed_kmh=presets.planning_speed_kmh(trace_costing),
+            # A path beside a road takes that road's priority (the owner, 2026-12-12).
+            beside=beside_ranks(raw_junctions, pieces, classes, deadline),
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))

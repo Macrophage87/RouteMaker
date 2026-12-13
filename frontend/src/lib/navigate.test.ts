@@ -730,6 +730,18 @@ test("ReplanGate: one in flight, 30 s apart, 2 min after two failures, online li
   assert.equal(gate.begin(REPLAN_GAP_MS + REPLAN_BACKOFF_MS + 1), true, "online: no wait");
 });
 
+test("ReplanGate: lift (a stop reached out of order) lets the next skip the gap, never one in flight", () => {
+  const gate = new ReplanGate();
+  assert.equal(gate.begin(0), true);
+  gate.lift();
+  assert.equal(gate.begin(1), false, "one in flight");
+  gate.finish(false);
+  gate.finish(false);
+  assert.equal(gate.begin(2), false, "an ordinary one waits out the backoff");
+  gate.lift();
+  assert.equal(gate.begin(2), true, "lifted, it does not");
+});
+
 test("a re-plan hung past REPLAN_TIMEOUT_MS lets the gate go, and a late answer never frees a newer one", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   // The gate let go at the timeout, voided or not: rendered in RideMode.test.tsx ("a hung re-plan voided by Keep going").

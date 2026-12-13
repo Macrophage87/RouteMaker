@@ -275,7 +275,7 @@ test("D15: Ride mode asks for the way back before the new plan on a chosen route
   assert.ok(first > 0);
   assert.ok(first < replan.indexOf("await ask(points)"), "the way back is asked before the plan to the end");
   // A loop rejoins first too (the hunt, 2026-11-08, V1): its own flag, kept from the plan the ride began with.
-  assert.match(replan, /rejoinsFirst\(routeRef\.current, \{ asked, detour: !!via, check, restart: !!done, skip: skip !== undefined \}, loopRide\)/);
+  assert.match(replan, /rejoinsFirst\(routeRef\.current, \{ asked, detour: !!via, check, restart: !!done, skip: skip !== undefined \|\| !!back \}, loopRide\)/);
   assert.match(replan, /note = REPLAN_REJOIN_AHEAD;/);
   // No plan to the end after a way back refused for want of signal.
   assert.match(replan, /if \(!found && failed !== "network" && !voided\(\)\)/);
@@ -344,7 +344,7 @@ test("Ride says the way back with No signal, and draws it on the map", () => {
   assert.match(ride, /return back\.street \? `\$\{where\} \$\{t\("It is on \{street\}\.", \{ street: back\.street \}\)\}` : where;/);
   assert.match(ride, /wayBackShown\(ride\.off, keepPlanned, fixedRef\.current, replanNote === REPLAN_NO_SIGNAL\)/);
   assert.match(ride, /\{backShown && back && \(/);
-  assert.match(ride, /transitPath,\n\s+wayBackTo,\n\s+\}\);/);
+  // The way back sent to the map (RideView.wayBackTo): rendered in RideNextStop.test.tsx.
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /wayBackTo=\{riding \? \(rideView\?\.wayBackTo \?\? null\) : null\}/);
   const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");

@@ -96,7 +96,7 @@ fi
 exec gunicorn config.wsgi:application \
     --bind "${GUNICORN_BIND:-0.0.0.0:8000}" \
     --workers "${WEB_CONCURRENCY}" \
-    --timeout "${GUNICORN_TIMEOUT:-60}" \
+    --timeout "${GUNICORN_TIMEOUT:-100}" \
     --graceful-timeout "${GUNICORN_GRACEFUL_TIMEOUT:-30}" \
     --access-logfile - \
     --logger-class config.access_log.Logger \

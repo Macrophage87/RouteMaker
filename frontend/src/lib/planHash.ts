@@ -8,7 +8,7 @@
  */
 import { MAX_POINTS, insideCoverage, type LonLat } from "./geo.ts";
 import { AVOID_GRAVEL_BECOMES, PRESET_ALIASES, parsePreset, type PresetId } from "./presets.ts";
-import { VIA_MARKS, decodeDrawn, decodeStopIcons, decodeStopNames, decodeVias, drawnLegs, encodeStopIcons, encodeStopNames, stopIcons, stopNames } from "./pointKinds.ts";
+import { VIA_MARKS, decodeDrawn, decodeStopDetails, decodeStopIcons, decodeStopNames, decodeVias, drawnLegs, encodeStopDetails, encodeStopIcons, encodeStopNames, stopDetails, stopIcons, stopNames } from "./pointKinds.ts";
 import { STRESS_DEFAULT_AT, fitDials, isBike, isCarrying, isWhen, type Dials } from "./dials.ts";
 import { METRES_PER_MILE } from "./format.ts";
 import { decodePoints, encodePoints } from "./linkCode.ts";
@@ -73,6 +73,8 @@ export interface Plan {
   notes: RouteNote[];
   /** The stops' icons by index (`si=2:coffee`, Stephen 2026-11-10); empty for an older link. */
   icons: Map<number, NoteIcon>;
+  /** The stops' details by index (`sd=2:Milk%0AEggs`, Stephen 2026-12-13: a shopping list, an interval set); empty for an older link. */
+  details: Map<number, string>;
   preset: PresetId;
   /** The sliders, the ride time and Cargo Bike's load (dials.ts). */
   dials: Dials;
@@ -94,6 +96,8 @@ export function encodePlan(
   notes: readonly RouteNote[] = [],
   // The stops' icons, from the page's marks unless given, as their names are.
   icons: ReadonlyMap<number, NoteIcon> = stopIcons(points, VIA_MARKS.iconOf, VIA_MARKS.isVia, dials?.loop === true),
+  // The stops' details, likewise (2026-12-13).
+  details: ReadonlyMap<number, string> = stopDetails(points, VIA_MARKS.detailsOf, VIA_MARKS.isVia, dials?.loop === true),
 ): string {
   const params = new URLSearchParams();
   if (points.length) {
@@ -110,6 +114,8 @@ export function encodePlan(
   for (const value of encodeNotes(notes)) params.append("nt", value);
   // The stops' icons (2026-11-10): likewise new, and none when absent.
   for (const value of encodeStopIcons(icons)) params.append("si", value);
+  // The stops' details (2026-12-13): likewise new, and none when absent; the rider's words, capped (DETAILS_LINK_MAX).
+  for (const value of encodeStopDetails(details)) params.append("sd", value);
   params.set("preset", preset);
   if (dials) {
     params.set("v", PLAN_VERSION);
@@ -144,6 +150,8 @@ export function encodePlan(
     if (dials.bike === "ebike" && dials.ending === "outside_dock") params.set("ending", "outside");
     // Mass Ride's "Anticipated ride size" (PLAN items 128, 139), riders; absent is the default (500).
     if (dials.rideSize) params.set("riders", String(dials.rideSize));
+    // A party on share bikes (Stephen, 2026-12-12); absent is 1.
+    if (dials.party && dials.party > 1) params.set("party", String(dials.party));
     // Mountain Bike's hardest trail level (slice 6); absent is level 2. Its preferred level (the second
     // pass); absent is min(2, the hardest), so an older link with only `level` plans as it did.
     // 0 included: Mountain Bike with no mountain-bike trails (the Surface setting).
@@ -239,8 +247,9 @@ export function decodePlan(hash: string): Plan {
     ...(isBike(params.get("bike")) ? { bike: params.get("bike") as "classic" | "ebike" } : {}),
     ...(params.get("ending") === "outside" ? { ending: "outside_dock" as const } : {}),
     rideSize: numberOrUndefined(params.get("riders")),
+    party: numberOrUndefined(params.get("party")),
     mtbLevel: numberOrUndefined(params.get("level")),
     mtbPreferred: numberOrUndefined(params.get("prefer")),
   });
-  return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => insideCoverage(note.at)), preset, dials };
+  return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), details: decodeStopDetails(params.getAll("sd"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => insideCoverage(note.at)), preset, dials };
 }

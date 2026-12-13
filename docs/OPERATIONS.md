@@ -362,7 +362,7 @@ the order a request meets it:
 | Content type, declared body size | `application/json`, at most 8 KB | 400 |
 | Requests per client | 60 per fixed 60 s window, per address (IPv6 per /64) | 429, `Retry-After` the rest of the window |
 | Routes in flight per client | 1; a second only while at least 2 of the api's slots would stay free after it (so never, on the default pool of 3) | 429, `Retry-After: 2` |
-| Routes in flight, whole api | `WEB_CONCURRENCY` less 2, less `GEOCODE_CONCURRENCY` (3 at compose's default of 7 workers) | 503, `Retry-After: 5` |
+| Routes in flight, whole api | `WEB_CONCURRENCY` less 2, less `GEOCODE_CONCURRENCY` (3 at compose's default of 7 workers) | 503, `Retry-After: 2` (`ratelimit.ROUTING_BUSY_RETRY_S`) |
 | Points, coverage, preset | 2 to 200 points (each 25 counts as one plan on the routing limit), each inside `COVERAGE_BBOX`; `default`, `group-ride`, `mass-ride` | 400 |
 | Long ride | Past 93 mi (150 km) of straight line between consecutive points, a signed-out request without `"confirm_long": true` | 409 `{"error", "code": "confirm_long", "span_km"}`, the router not called |
 | Long rides in flight | 1 per client and 1 for the whole api, signed in or not, on top of the slots above | 503 (the deployment's slot is taken first, so the per-client 429 does not arise on a long pool of 1), `Retry-After: 5` |
@@ -500,11 +500,13 @@ does other 503s, since the same ride would most likely hold the one long slot
 for its whole budget again ("Try again" still waits the 30 s out). One
 whose traces run out of time is answered with the rest of its stress
 `unknown`. gunicorn kills a worker whose request passes `GUNICORN_TIMEOUT`
-(`docker/api-entrypoint.sh`, default 60 s) and Caddy then answers an empty,
-non-JSON 502, so that timeout must stay at least ten seconds above the long
-budget; a test reads the entrypoint's default and fails if it does not. Do not
-lower `GUNICORN_TIMEOUT` below 60 without lowering the budgets in
-`core/routing.py` first. When the api gives up on a router call the router
+(`docker/api-entrypoint.sh`, default 100 s) and Caddy then answers an empty,
+non-JSON 502, so that timeout must stay at least ten seconds above the longest
+budget (`LONGEST_PLAN_BUDGET_S`: 90 s, a long ride at Trailmaxxing's top,
+`LONG_CALM_RIDE_BUDGET_S`); a test reads the entrypoint's default and fails if
+it does not. Do not lower `GUNICORN_TIMEOUT` below 100 without lowering the
+budgets in `core/routing.py` first; the beta's nginx waits 115 s on the api's
+locations and the planner gives a route request up at 105 s, both past it. When the api gives up on a router call the router
 does not: Valhalla finishes the search and the answer is dropped, so the long
 slot bounds the api's workers, not the routers' CPU.
 
@@ -601,7 +603,9 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   = 12 for the api at most; the worker's procrastinate (4 jobs and its
   listener) about 6; `migrate` and an operator's shell 1 each. About 20 at
   the worst case, half the limit. Raising `ROUTER_PARALLEL_CALLS` or
-  `BETA_WEB_CONCURRENCY` adds to it: keep the sum under 40.
+  `BETA_WEB_CONCURRENCY` adds to it: keep the sum under 40. compose keeps an idle connection
+  for 300 s (`DJANGO_CONN_MAX_AGE`; 60 s before 2026-12-13), so plans a few minutes apart reuse
+  it. The count above is the same: the kept ones are the workers' own.
 - `ROUTE_CACHE_TTL_S` (default 120; 0 turns it off; read from the environment, passed to the api by compose) keeps a finished answer
   for 2 minutes, and a larger value is held to 2 minutes: a re-route and a "from my location"
   plan start at the rider's live position, which the 2-minute rule covers. Each worker also sweeps
@@ -610,7 +614,8 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   `memcached` with that deploy drops them at once. Where `ROUTE_CACHE_LOCATION` names a memcached (host:port), the
   api's workers share it, so a repeat is a hit whichever worker serves it (audit
   S14; the owner signed off a ~16 MB memcached on beta on 2026-10-27).
-  compose.beta.yaml runs one (`memcached`, `-m 16`, capped at 24M) and sets the
+  compose.beta.yaml runs one (`memcached`, `-m 48`, capped at 64M since the owner's choice
+  2026-12-13, "Raise to 9.9 GiB", the size our default, unmeasured; `-m 16` in 24M before) and sets the
   variable itself; compose.yaml leaves it empty. memcached has no sign-in, so it is on a network
   of its own, `routecache` (internal), that only the api joins (v0.15.0): no other container on
   the stack can read the answers. There an answer is stored
@@ -3581,6 +3586,18 @@ once the first rebuild with them has been promoted:
    or, for Rough pavement, a rough paved one (`segment_info.penalty_reprices`). The tile test (tests/test_tile_build_access.py,
    "a reviewer ... penalty") covers it against the real parser.
 
+
+### Patched Valhalla (draft, not deployed)
+
+The owner approved, 2026-12-13, a small Valhalla patch so the bicycle costing can time
+sidewalks at a request-supplied speed (`sidewalk_speed`, for the 6 mph of
+`sidewalks.SIDEWALK_SPEED_KMH`) with no map rebuild. The patch, why it exists, its upstream
+status and the steps that would switch production to it are in `valhalla/patches/README.md`;
+`scripts/build_valhalla_image.sh` is the draft build. Until those steps are taken every
+router runs the stock `ghcr.io/valhalla/valhalla:3.9.1` image and nothing sends the option.
+Adding `valhalla/patches/` changed the digest of `valhalla/` in the classification
+checkpoint's fingerprint once: a checkpoint from before it is not resumed.
+
 ## Conflation workers
 
 CONFLATE_VOLUME and the stages after it match agency layers onto the extract's ways:
@@ -4113,8 +4130,9 @@ setting, so the first build with it starts fresh. With it on the rebuild also bu
 Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
 the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
-Contour lines stay over the home box for now. To grow Virginia, add boxes to its file and redraw
-the outline the same way.
+Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
+area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
+outline the same way, and redraw the contours.
 
 VDOT's posted speeds and lane inventory are the state's record for Virginia's roads
 (`routemaker.agency_roads.parse_vdot_speed`, `parse_vdot_lanes`; docs/SOURCES.md, "VDOT
@@ -4627,18 +4645,29 @@ request, so the next request gets the new archive.
 
 It needs GDAL 3.8 or later with the PMTiles driver, and must write as the basemap directory's owner
 (uid 10001 after `prepare_data_root.sh`), so, like the base map fetch, it runs in a container as
-10001 with only the script and that directory mounted. The image is GDAL's own, pinned by tag; its
-digest at the first pull (the build host, 2026-10-11) was
+10001 with only the script, the joined areas' box files and that directory mounted. The image is
+GDAL's own, pinned by tag; its digest at the first pull (the build host, 2026-10-11) was
 `ghcr.io/osgeo/gdal@sha256:7125d6f5d6af5331354328fc6a64c9e420b29b31460d1a6aaf9526e559255e07`.
-From the repository root:
+
+It draws every box of the areas the deployment serves, the same `RM_COVERAGE_AREAS` the rebuild
+reads (unset: the home box alone): the home box, each joined area's boxes from
+`src/config/areas/<name>.json`, and Southwest Florida's box. Each box is mosaicked, clipped and traced
+on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
+A cell 3DEP does not publish (open water, such as the Gulf off Florida) is skipped. `--print-plan`
+with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
 docker run --rm -u 10001:10001 \
+  -e RM_COVERAGE_AREAS=dc-baltimore,virginia,southwest-florida \
   -v <DATA_ROOT>/basemap:/out \
   -v "$PWD/scripts/build_contours.py:/build_contours.py:ro" \
+  -v "$PWD/src/config/areas:/areas:ro" \
   ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
-  python3 /build_contours.py --out /out
+  python3 /build_contours.py --out /out --areas-dir /areas
 ```
+
+With all three areas that is the six home cells, three more for Virginia (n38w079, n38w078,
+n38w077) and up to nine for Florida, about 400 to 500 MB each.
 
 The work directory is `/out/.contours-work` (`<DATA_ROOT>/basemap/.contours-work`, which the edge
 refuses like any unlisted path). It is deleted at the end, downloads and all, because
@@ -4656,6 +4685,10 @@ data volume at the peak (downloads, the clipped DEM and two line files), an arch
 150 MB, and 20 to 30 minutes on the host**, most of it the tiling, on one core. The first run on the
 build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, downloads included, and
 wrote a 127,728,145-byte archive.
+With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
+skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
+(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
+Florida may lack cells (open sea); a cell missing anywhere else stops the run.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
@@ -6015,6 +6048,36 @@ the new containers against the new build before stopping the old ones — the
 blue/green arrangement the plan describes, which would make the swap invisible
 to a request in flight — is phase 2; it is recorded in the handoff rather than
 built here.
+
+### Warming the routers
+
+A router that has just started answers its first plans slowly: its tiles are read from disk
+mid-search, and on the beta, its tile pages were charged to its own small memory cap. A cold long leg took
+43.9 s where the same leg warm took 9.5 s, and the first plans after a start took 6.5-51.5 s
+(the routing-speed review, 2026-12-13). On the beta, `scripts/beta/warm-routers.sh` warms each
+router after it starts, restarts or moves to a new map. It is run by the restart hook
+(`restart-routers.sh`), by the release agent after a deploy, rollback or `rollback-map` that
+recreated, started or restarted a router (before its smoke tests), and by
+`scripts/cloud/import-result.sh --beta --swap` after `sync_upstreams` and before its smoke test.
+Each caller names only the routers its run started, recreated or restarted, or whose tiles it
+moved, never every running router: a compose change warms only the routers `up -d` recreated (a
+new container id), so a change to one router does not read every router's tiles (about 9 GB on
+beta, which has little headroom). For each router named that is running (the ask is bounded at
+30 s: a docker that does not answer is a router skipped) it does two things:
+
+1. It reads the variant's `current/tiles.tar` once on the host, outside the container (plain
+   `cat`). The pages are then in the page cache and are charged to the host, not to the router's
+   cap. They are clean, reclaimable pages: under host pressure the other sites still win, and
+   nothing is OOM-killed.
+2. It sends one short route (in Washington, inside every graph) from the api's container.
+
+Routes are unchanged. Warming never fails what calls it: each problem is a
+`warm-routers: WARNING` line (a note in the agent's report), and the exit status is 0. It is
+bounded by `RM_WARM_S` (300 s by default; the restart hook allows at most what is left of its
+unit's 15 minutes), and `RM_WARM=0` turns it off. A checkout from before it (a rollback to an
+older release) skips it and says so. The page cache it fills is about the sum of the named
+routers' tars. To warm by hand:
+`scripts/beta/warm-routers.sh --data "$RM_DATA" valhalla-standard valhalla-mtb`.
 
 ### The DC-against-OSM discrepancy report
 
@@ -7950,9 +8013,12 @@ agrees, and step 7 is the whole repair.
 Planner-only: nothing to rebuild or migrate. The trail credit is gone, so the OPERATIONS notes above on
 the credit's extra reads (a join over the traced pieces) no longer apply.
 
-- **What a long calm plan is.** Trailmaxxing at 100 past 19 mi (30 km) of straight line and under the
-  confirm span (93 mi, 150 km), not a loop. It has the long ride's budget (`routing.LONG_PLAN_BUDGET_S`,
-  50 s in all, 47 s of router and traces, gunicorn's `--timeout` is 60 s) and takes the long ride's
+- **What a long calm plan is.** Trailmaxxing at 100 past 19 mi (30 km) of straight line, not a loop.
+  Under the confirm span (93 mi, 150 km) it has the long ride's budget (`routing.LONG_PLAN_BUDGET_S`,
+  50 s in all, 47 s of router and traces); past it, a long ride, it is planned leg by leg too (the
+  owner, 2026-12-12: Trailmaxxing is what we use for long rides), in `routing.LONG_CALM_RIDE_BUDGET_S`
+  (90 s, our default, unmeasured), keeping the long ride's confirmation. gunicorn's `--timeout` is
+  100 s. Either takes the long ride's
   in-flight slot (`ratelimit.LONG_ROUTING_IN_FLIGHT`: one per client, one in the deployment) on top of
   its ordinary routing slot, so **only one runs at a time in the deployment**; a second from the same address is refused 429
   and one from another address 503 (both with Retry-After), with the long ride's words ("A long ride is
@@ -8339,7 +8405,9 @@ standard graph with gravel, fine gravel and compacted written as Valhalla's `gra
 (`rm:rough_unpaved`, `routemaker_remap.ROUGH_UNPAVED`) and winding trails given the LTS 3 stress
 penalty (`rm:winding`, `routemaker.winding`). Every rebuild builds and promotes it with the
 other six. Its router, `valhalla-paved`, is behind the `offroad` profile with the two above and
-is started and restarted with them (the lines above name all three). One worker in 768M; the
+is started and restarted with them (the lines above name all three). One worker in 768M (on the
+beta, two workers, 2 cpus, in 600M: our default, unmeasured, under the 9.9 GiB ceiling, the owner's
+choice 2026-12-13; one in 320M before); the
 32G compose check holds at 32.0G because it no longer counts the `unbuilt` services, which
 never run. While the router is not running, or before the first rebuild that builds
 `tiles/paved`, Road Bike plans on the standard graph, where gravel is packed gravel. It adds
@@ -8542,6 +8610,23 @@ default) rank each piece of a sidewalk run longer than `CONNECTOR_M` (100 m, our
 crosswalks between its blocks carry a run on) at the Avoid weight, or its own level's where that
 is higher, never both, and never hill-weighted (`presets.sidewalk_weight`,
 `sidewalks.sidewalk_extra_m`); shorter runs, the connectors, are not counted.
+The router itself prices sidewalks at the owner's 6 mph (2026-12-10) too (the owner, 2026-12-13:
+"Make sure the router properly prices sidewalk travel"). Valhalla 3.9.1 times a bicycle at the
+request's own speed on every edge (5.1 km/h only where it must dismount), so neither a costing
+option nor a remap tag can time a sidewalk at 6 mph. On a plan the calm search does not run on
+(past `REFINE_MAX_SPAN_M`, a long ride; never a quick plan or a Mass Ride), whose route is still
+the router's own answer (not a loop's way back, a long ride's fewer repeats or a route chosen
+from alternatives), with time left for the ask and two traces, and not where the ice pass runs
+(it asks again with its own lines; the two are not merged), the router
+is asked once more with each sidewalk run of that route (connectors and crosswalks in a run too)
+as a `linear_cost_factors` line at the ride's flat speed over 6 mph
+(`routing._sidewalks_router`, `sidewalks.router_factor`; at request time, no rebuild), and its
+answer is kept where it is no busier, not past the ceiling and, on a loop, shares no more of
+its way back. One pass only: a sidewalk the new route rides that the first did not is not
+priced by the router (still timed at 6 mph below). That answer's cost comes back less what the lines added (as a plan for ice's,
+`ice_router.without_factors`), so any later reading prices its long sidewalk once, by
+`refine.sidewalk_time_s`, and the time shown slows its sidewalk meters once
+(`sidewalks.duration_s`). A plan the search runs on is priced by the search alone.
 The map draws such a walk too (`sidewalks.street_links`): a footway bicycles may ride (a
 link, a cut-through, a roadless sidewalk, or an open path the short-path declutter hid) whose
 run meets public streets at two or more nodes (never a sidewalk beside a road or a crosswalk), so a street that carries on through a short walk
@@ -9000,6 +9085,133 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
+- National Park Service units (v0.40.0): federal law, not a choice of ours. 36 CFR 4.30
+  (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>) allows bicycles in a
+  park of the National Park System only on park roads and in parking areas open to the public's
+  motor vehicles, and on routes the park designates for bicycles. OSM seldom tags a park's
+  trails or fire roads `bicycle=no`, so they were open (Skyland Fire Road up Bushytop, the Fork
+  Mountain and Blakey Ridge fire roads). From the next rebuild an NPS unit is a
+  `boundary=national_park` or `protected_area` whose `operator` or `owner` names the National
+  Park Service (or whose `operator:wikidata`/`owner:wikidata` is Q308439;
+  `restricted_areas.nps_unit`; Big Cypress National Preserve and Everglades are
+  `protected_area` with `operator:wikidata=Q308439`). By name (the owner, 2026-12-13):
+  Prince William Forest Park is a unit though OSM gives it no operator
+  (`NPS_UNITS_BY_NAME`; an OSM fix is drafted for the owner), and Harriet Tubman Underground
+  Railroad National Historical Park is left out until its OSM outline is checked
+  (`NPS_EXCLUDED_BY_NAME`). The Appalachian National Scenic Trail is a trail corridor unit
+  (`NPS_TRAIL_CORRIDOR_UNITS`): only the trail itself (a way whose name, or a hiking route
+  relation's, holds "Appalachian Trail") is judged there; the state park, national forest and
+  other land the corridor crosses is left alone (the owner: such land must not be affected;
+  PR 1699 review). A way in more than one unit (a wilderness inside Shenandoah) gets the rules
+  of every park table that holds any of it. **Judged** (`restricted_areas.nps_candidate`):
+  a way half or more of whose length lies in one and that is unpaved (a `surface` that is no
+  hard surface, or with no surface a `tracktype` other than grade1), or a path, track or
+  bridleway with no `surface` (err closed). **Never judged: paved** (the owner, 2026-12-13:
+  "Leave paved roads untouched"): a way with a hard surface (`surfaces.is_paved_surface`)
+  whatever its class, paved paths and footways included, a footway or pedestrian way with no
+  surface (mostly sidewalks), a crosswalk, a way with no surface whose `tracktype` is grade1
+  (paved), and a road of unknown surface; they stay as the
+  other rules leave them. A judged way closes on every graph (`restricted_areas.nps_closures`,
+  `rm:no_bicycle=nps_unpaved`, the road panel's "national park trail or unpaved way (36 CFR
+  4.30)", its source the regulation); a closed road or track is hidden from the stress map.
+  **Open**, first match: an owner's override (and the curated grounds' walks and a land
+  manager's listed trails, passed as overrides); a way whose own `bicycle` is yes, designated
+  or permissive, or a `highway=cycleway`; a way in a bicycle route relation; a route the park's
+  own rule designates (`restricted_areas.NPS_PARK_RULES`, below); in a preserve that opens them,
+  a designated off-road vehicle trail; then the **NPS National Capital Region's road data**
+  (below), which wins over OSM's tags for whether the public may drive a road; then a parking
+  aisle or an unpaved road the OSM tags open to the public's cars (a public road class or a
+  numbered road, or a service road or track tagged open to motor vehicles, with no
+  `access`/`vehicle`/`motor_vehicle` that keeps cars off; 4.30(a)). A road or parking aisle
+  open to cars closes all the same in a park whose rule closes every unpaved road (Shenandoah:
+  "all paved areas" only). A way whose own
+  tags already close it is the tag rules' and not listed (an OSM `bicycle=no` is never
+  reopened here); the military, secured, works and golf rules judge first, and the track rule
+  skips what this one judged. A designated route the rule opens with no `bicycle` tag (park
+  table, preserve ORV, NCR "Yes Pedestrians and Bicycles") is given `bicycle=designated`, so
+  the trail rules ride it. A short link (`routemaker.short_links`) this rule closes is lifted
+  only where it touches a trail, and always walked. Every judged way is in
+  `<DATA_ROOT>/rebuild/reports/nps-closures.csv` (`unit` column, the reason and its source in
+  `why`), and the rebuild log counts the closed ways and miles per unit. The climbs and
+  intervals files read the live table's open ways (`climb_layer.read_segments`:
+  `bike_access_reason` must be open), so a closed way's climbs and intervals drop out when they
+  are next built after the rebuild.
+  - **The park table** (`restricted_areas.NPS_PARK_RULES`, by the unit's OSM name, each with
+    its source URL and the date it was checked): Shenandoah
+    (<https://www.nps.gov/shen/planyourvisit/biking.htm>, 2026-12-13) closes every unpaved
+    road, the ones open to cars too, and designates only the Rapidan Fire Road "for
+    approximately one mile" to a signed turnaround from Big Meadows: a way named Rapidan Fire
+    Road or Rapidan Road opens only if every point of it lies within 1 mi (1.6 km) of the gate
+    at Skyline Drive (38.5169 N, 78.4398 W); a way that runs past it stays closed, as a way
+    cannot be split (err closed). Everglades
+    (<https://www.nps.gov/ever/planyourvisit/bicycling.htm>, 2026-12-13): the Shark Valley tram
+    road, the Old Ingraham Highway, the Long Pine Key Nature Trail, the Snake Bight and Rowdy
+    Bend trails, by name inside the park's box; its main roads are paved and not judged. Big
+    Cypress National Preserve (<https://www.nps.gov/bicy/planyourvisit/bicycling.htm>,
+    2026-12-13), kind `preserve` (the owner, 2026-12-13: "national preserves are more lenient
+    for usage than national parks"; 4.30 still applies, so a route opens only where the
+    preserve designates it): the Fire Prairie Trail, Bear Island Grade and Nobles Grade by
+    name, its established roads (open to cars, 4.30(a)), and its designated off-road vehicle
+    trails (`restricted_areas.nps_orv_trail`: `atv`, `motor_vehicle`, `ohv` or `4wd_only`
+    designated/yes/permissive, a member of an ORV route relation, or a name with "ORV" or
+    "Grade"), and every unnamed `highway=track` (the owner, 2026-12-13: "Open all of Big
+    Cypress's unnamed tracks as ORV trails, but keep the Florida Trail closed"; CSV `why`
+    "Big Cypress ORV trail (preserve designation)"). The Florida Trail stays closed: a way
+    named Florida Trail, Blue, Yellow or Red Trail, or in a hiking route relation named
+    Florida Trail (`NpsParkRule.keep_closed`), but for its levee sections. **SFWMD levees**
+    open in Big Cypress and Everglades (the owner, 2026-12-13: "Cyclists can follow the levees
+    built and maintained by the South Florida Water Management District and used by the
+    Florida Trail to connect to Lake Okeechobee", <https://floridahikes.com/biking-the-florida-trail/>,
+    checked 2026-12-13; `restricted_areas.nps_sfwmd_levee`, CSV `why` "SFWMD levee, open to
+    bicycles (owner 2026-12-13)"): a way whose name or ref starts "L-<number>" or holds
+    "Levee" or "Interceptor" (the L-28 Interceptor), whose `operator`/`owner` names the
+    District, or that carries `man_made=dyke` or `embankment=levee` itself (a dyke mapped as
+    its own way under the road is not read). The Florida Trail opens on a levee and stays
+    closed elsewhere. Other named ways are left to the rule; the dry run lists the named ways
+    it leaves closed and the levee miles it opens. The Service
+    publishes no ORV trail layer we found (2026-12-13), and keeps its secondary ORV trails
+    closed, which OSM may not show. **The park table is the place to add a park's designations**, with the page and the
+    date read; an owner's `bicycle=yes` access override or an OSM edit from the park's
+    published rule answers a single way.
+  - **The NPS National Capital Region's road data** (`pipeline.nps_roads`; docs/SOURCES.md):
+    NCR Road Centerlines (Public View), stored with its provenance README in
+    `~/rmdata/datasets/federal/nps-ncr-road-centerlines/` (1,905 lines, 2026-12-13). A judged
+    way matches when half or more of it lies within 15 m of lines with the same answer, on the
+    same rough bearing. `OPENTOPUBLIC` `Yes` (`RDSTATUS` not Temporarily Closed or
+    Decommissioned) opens it (CSV `why` "NPS NCR road data: open to public"), but only a road,
+    service road or track: a path, footway, bridleway, pedestrian way or cycleway beside a
+    public park road (along Beach Drive) is left to its own tags; "No Public
+    Vehicles | Yes Pedestrians and Bicycles" opens it as designated; `No` and "Authorized
+    Vehicles Only" close it unless a tag, a route relation, an override or the park table
+    designates it; `Unknown`, `Other` or blank leave it to the OSM tags. Install it into the
+    data root's reference folder before the rebuild (read only of the source file):
+
+    ```sh
+    scripts/install_reference_data.py --data-root <DATA_ROOT> --nps-ncr-roads ~/rmdata/datasets/federal/nps-ncr-road-centerlines/nps-ncr-road-centerlines.geojson
+    ```
+
+    It writes `<DATA_ROOT>/reference/nps-roads.json`. The cloud box gets it with the rest of
+    the reference folder: `scripts/cloud/send-inputs.sh` packs the whole of
+    `DATA_ROOT/reference` into `reference.tar` ("Rebuilding on the cloud box"), so install it
+    on the PC first; nothing else ships. **Without the file the rebuild refuses to run** (at
+    `load_reference_data`, "nps-roads.json is absent"). `RM_ALLOW_NO_NCR=1` in `.env` (then
+    recreate the rebuild service) builds without it, with a warning, the rule reading the OSM
+    tags alone; use it only knowingly.
+  - **Before each release, recheck the pending rule**: the NPS proposed rule "Bicycle Use in
+    Park Areas", Federal Register document 2026-17902 (1 September 2026; comments closed 2
+    November 2026; no final rule known as of 2026-12-13). It would make it easier for parks to
+    designate service roads, paths and, under conditions, natural-surface trails for bicycles
+    (Class 2 e-bikes excluded, Wilderness unchanged). It does not change the
+    open-to-cars-or-designated test, but designations may change soon: search the Federal
+    Register for a final rule, reread the three parks' pages, and put any new designation in
+    the park table with its date.
+  - **Before a build, count it** (read only): `scripts/analysis/nps_closures_count.py --pbf
+    <DATA_ROOT>/extracts/source.osm.pbf [--ncr <the GeoJSON>] [--live-access <TSV>]` prints, per
+    unit, the miles judged, closed and open by reason (NCR public, NCR bikes, tags, route, park
+    table, preserve ORV, ORV track, SFWMD levee, cars-open OSM), the miles today's live map
+    has open that the rule closes, the levee miles opened by name, the Appalachian Trail miles
+    judged, Big Cypress's named closed ways, every Rapidan way and every closed way named like a
+    trail that must stay open.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

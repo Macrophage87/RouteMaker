@@ -6087,6 +6087,11 @@ dialog.plan-ride-settings h2:focus {
   content: ":";
 }
 
+/* The list of To the end alone: its row a flex item beside the Next button, as when both were in it. */
+.ride-togo dl {
+  display: contents;
+}
+
 .ride-togo dd {
   margin: 0;
   font-weight: 700;
@@ -6095,6 +6100,184 @@ dialog.plan-ride-settings h2:focus {
 /* The arrival clock ("6:42 AM") stays whole on one line. */
 .ride-togo .ride-arrive {
   white-space: nowrap;
+}
+
+/* The Next line is a button (Stephen 2026-12-13: "have the stop have a border, like a button, that would pop up when
+   pressed"): "Next: Union Market · 0.8 mi" in a thin rounded border, opening the stop's card. The border is drawn in
+   the line's own height (negative margins take back its padding), so the top panel keeps its height ("Make sure it's
+   not crowding out the room"); its touch target reaches 44 px through the ::after below, not its box. */
+.ride .ride-togo-next {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  margin: -3px -9px;
+  padding: 2px 8px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: none;
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ride .ride-togo-next::after {
+  content: "";
+  position: absolute;
+  inset: -9px -2px;
+}
+.ride .ride-togo-plain {
+  margin: 0;
+  border-color: transparent;
+  cursor: default;
+}
+.ride .ride-togo-plain::after {
+  content: none;
+}
+.ride-togo .ride-togo-name {
+  color: var(--text-muted);
+}
+/* "Next: Union Market · 0.8 mi": the stop's name says what the distance is to. */
+.ride-togo .ride-togo-name::after {
+  content: " ·";
+  /* Not read out: the name and the distance are two items already. */
+  content: " ·" / "";
+}
+.ride-togo .ride-togo-figures {
+  font-weight: 700;
+}
+/* A stop with details (2026-12-13): a small note mark after its name, in the line's own height; the words are on its card. */
+.ride-togo .ride-togo-details {
+  margin-inline-start: 4px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* The stop card (RideStopCard.tsx): a popup sized for a phone, over the dim ride screen. */
+.ask-dialog.ride-stop-card {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 0;
+}
+/* The padding on the contents, so a tap anywhere in the card lands on them, never on the dialog (its backdrop close). */
+.ride-stop-card-body {
+  padding: 14px 14px 16px;
+}
+.ride-stop-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+.ride-stop-card h2:focus {
+  outline: none;
+}
+.ride-stop-card-line {
+  margin: 2px 0 10px;
+  color: var(--text-muted);
+}
+/* The stop's details (2026-12-13): the rider's own words as plain text, line breaks kept, scrolled inside the card when
+   long so the map and the buttons stay in reach. */
+.ride-stop-card-details {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  max-height: 30vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.ride-stop-card-map {
+  position: relative;
+  height: 168px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* The base map's land, light and dark, where the map is still loading or cannot be drawn. */
+  background: #e8e4dc;
+}
+:root.theme-dark .ride-stop-card-map {
+  background: #2a2c30;
+}
+.ride-stop-card-base {
+  position: absolute;
+  inset: 0;
+}
+.ride-stop-card-pin,
+.ride-stop-card-dot,
+.ride-stop-card-arrow,
+.ride-stop-card-away {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.ride-stop-card-pin {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(1.25);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a, 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+/* The rider, as on the ride's map: a blue dot ringed white. */
+.ride-stop-card-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1d4ed8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px #0f172a, 0 1px 4px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+}
+/* Off the map's view: an arrow at its edge pointing the rider's way, the distance beside it, inside the edge. */
+.ride-stop-card-arrow svg {
+  display: block;
+  fill: #1d4ed8;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+.ride-stop-card-away {
+  transform: translate(-50%, -50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.ride-stop-card-said {
+  margin: 8px 0 0;
+}
+.ride-stop-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* With Make next (a later stop's card): two by two, each wide enough for its word at 390 px. */
+.ride-stop-card-actions-four {
+  grid-template-columns: 1fr 1fr;
+}
+.ride-stop-card-actions button {
+  min-height: 48px;
+  padding: 8px 6px;
 }
 
 .ride-actions button,
@@ -6403,6 +6586,19 @@ dialog.plan-ride-settings h2:focus {
 }
 
 .ride-large .ride-togo dt {
+  white-space: nowrap;
+}
+
+/* "Next: {stop}" on one line too: a long stop name ends in "…" inside the card, not past its side. */
+.ride-large .ride-togo .ride-togo-next {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ride-large .ride-togo .ride-togo-next .ride-togo-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -7766,6 +7962,30 @@ details.fold > summary .icon {
   white-space: nowrap;
 }
 
+/* Go's party size on the share-bike ride types (PartySize.tsx): − 👥 4 +, each button a 44 px chip. */
+.chip-row.party-size {
+  align-items: center;
+  margin-top: 4px;
+}
+
+.chip.party-step {
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.2rem;
+}
+
+.chip.party-step[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.party-count {
+  position: relative;
+  min-width: 3.5ch;
+  text-align: center;
+  font-weight: 700;
+}
+
 /* "(changed)": the sliders are not where the ride type starts them; muted on a chip, as on a pressed one. */
 .ride-changed {
   font-weight: 400;
@@ -7988,13 +8208,6 @@ details.fold > summary .icon {
   line-height: 1.1;
 }
 
-/* Skip this stop: the stop's number under the skip mark. */
-.ride .ride-skip-stop {
-  font-size: 20px; /* the ride screen's smallest text */
-  font-weight: 700;
-  line-height: 1.1;
-}
-
 /* The dock button: the time undocked under the dock sign, in figures that do not jump. */
 .ride .ride-dock-button {
   width: 60px;
@@ -8040,6 +8253,25 @@ details.fold > summary .icon {
 .ride-toast p {
   margin: 0;
   white-space: pre-line;
+}
+
+/* Undo after Done (the 2026-12-13 review): at the note's end, in its line, so the note is no taller; its touch target
+   44px tall, reaching into the note's padding. */
+.ride-toast:has(.ride-toast-undo) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ride-toast:has(.ride-toast-undo) p {
+  flex: 1;
+}
+
+.ride-toast .ride-toast-undo {
+  flex: none;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 0 12px;
 }
 
 .ride-menu {
@@ -11581,7 +11813,8 @@ span.route-sketch {
 }
 
 /* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin, its name beside
-   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Not pressable. */
+   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Only the pin is
+   pressable, where Ride offers Mark done for it (2026-12-13); the name lets the map pan under it. */
 .ride-stop {
   display: flex;
   align-items: center;
@@ -11592,11 +11825,36 @@ span.route-sketch {
   cursor: default;
   flex: none;
 }
+.ride-stop button.pin {
+  position: relative;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  /* Held to open its card (rideStopPin.ts): no text picked and no callout under the finger. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 .ride-stop-name {
   font: 700 20px/1.2 var(--font);
   color: #0f172a;
   text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff;
   white-space: nowrap;
+}
+
+/* A ride with stops (lib/legFocus.ts): the next stop's pin stands out over the rest, the later ones' pins fade with
+   their legs (LATER_LEG_OPACITY, 0.35, our default). The next pin's ring is white inside a dark outline, so it shows on
+   the light map and the dark one alike. Only the later pins fade: their names stay at full strength, dark on a white
+   halo, so the words keep their contrast over any map. */
+.ride-stop-next {
+  z-index: 1;
+}
+.ride-stop-next .pin {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a, 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+.ride-stop-later .pin {
+  opacity: 0.35;
 }
 
 /* A map card's X, a finger's size (the owner, 2026-10-24: "Some of the various popups that you click on during a ride
@@ -12492,33 +12750,27 @@ button.route-note:focus-visible {
 }
 
 
-/* Go's default from the ride type list (the owner, 2026-11-21): "Make Go's default" in words under the card, on
-   the end side, a 44px-high target; filled and "Go's default" where it is what Go starts on (aria-pressed). */
-.ride-fav.ride-go-default {
-  position: static;
-  width: auto;
-  height: auto;
-  display: block;
-  margin-inline-start: auto;
-  margin-top: 2px;
+/* What Go starts on, once at the top of the ride type list (the owner, 2026-12-12: the button under every card spread
+   the cards out): its label, then a native select, a 44px-high target. */
+.go-starts-on {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.go-starts-on select {
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  background: transparent;
-  color: var(--text-muted);
-  border: 0;
-  border-radius: 22px;
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.ride-fav.ride-go-default[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.ride-types .ride-type-card.with-loads.has-go {
-  grid-row: span 3;
+  padding: 6px 8px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--swatch-border);
+  border-radius: 8px;
 }
 
 /* Create custom's name box, at the top of the Ride settings screen: its Save is the one way out while it is open,

@@ -26,6 +26,14 @@ and not on a ride (improvement backlog 2026-11-12, item 1).
 | Unpaved mi | `stress_spans` marked unpaved |
 | Detour x | `detour.ratio` (against the most direct route), or against the straight line |
 
+Report only, never compared or flagged (the routing speed panel of 2026-12-13): each plan's
+calm search rounds (`calm_search.rounds`), seek proposals asked (`calm_search.seek.asked`),
+search seconds (`calm_search.search_s`) and the early stop's record (`calm_search.early_stop`,
+`core.refine.CALM_EARLY_STOP`): whether its bound held, the rounds run after it, and whether a
+later round still won. The report's "Calm search" section sums them; a plan where a later round
+won is named there. While the early stop is in shadow (its default), that count must stay 0 on
+every run before it is switched on (docs/DEVELOPMENT.md, "Quicker searches").
+
 Two checks inside one run:
 
 - **Stability**: the trip with its start moved 150 ft north should share at least 70% of the

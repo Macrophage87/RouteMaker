@@ -13,7 +13,7 @@ same module runs inside the site, and three things change:
   share nothing: each app's own, for a week (`ConnectorDraft.KEPT`, our default), with the
   link each plan makes and its GPX link going with it, and all of them when the app is
   disconnected. The rider finds them in Load route beside My routes (`core.api` /me/drafts).
-- A call answers inside one web request, which gunicorn ends at 60 s: the module plans again
+- A call answers inside one web request, which gunicorn ends at 100 s: the module plans again
   only while another long plan still fits, and says so when it stops.
 
 Sign-in is OAuth 2.1 with PKCE, which is what an assistant app speaks: the app registers itself
@@ -76,8 +76,13 @@ ACCESS_LIFETIME = timedelta(hours=1)
 REFRESH_REUSE_GRACE = timedelta(seconds=60)
 TOKEN_SALT = "connector.rotated-token"
 REFRESH_LIFETIME = timedelta(days=30)
-# What one tools/call may spend: gunicorn ends a request at 60 s (docker/api-entrypoint.sh).
+# What one tools/call may spend: gunicorn ends a request at 100 s (docker/api-entrypoint.sh); 55 s
+# was sized under its old 60 s and is kept, so a call plans again no later than it did.
 CALL_BUDGET_S = 55
+# Of the call's budget, the seconds a plan leaves for the work after it (saving the draft,
+# drawing the route): a long ride at Trailmaxxing's top could otherwise plan for 90 s of
+# gunicorn's 100 (#1693). Our default, unmeasured.
+AFTER_PLAN_S = 15
 MAX_REDIRECT_URIS = 5
 MAX_BODY_BYTES = 64 * 1024
 # What draft_route_post says of a route the admin's own checks refuse for their Home.
@@ -132,7 +137,7 @@ class InProcessApi:
         self._module = module
         self.base = _origin(request)
         # When the /mcp request began: the site's plan budget counts from it, so the plan that
-        # follows a few place searches still ends inside gunicorn's 60 s.
+        # follows a few place searches still ends inside gunicorn's 100 s.
         self._started = getattr(request, "routing_started", None)
         self._host = request.get_host()
         self._secure = request.is_secure()
@@ -172,6 +177,14 @@ class InProcessApi:
         return response.status_code, payload, response
 
     def route(self, body: dict) -> dict:
+        from . import routing
+
+        # A long calm ride's plan counts from the /mcp request's start, and ends with
+        # AFTER_PLAN_S of the call's budget left, but no shorter than any long ride's (#1693).
+        with routing.long_calm_capped(CALL_BUDGET_S - AFTER_PLAN_S):
+            return self._route(body)
+
+    def _route(self, body: dict) -> dict:
         for attempt in range(2):
             status, payload, response = self._request("POST", "/api/route", body)
             if status == 200 and isinstance(payload, dict):

@@ -8,7 +8,9 @@ import { liveValue } from "./lib/liveValue.ts";
 import { BikeLoopPicker } from "./BikeLoopPicker.tsx";
 import { FINISH_NAME, shapePoints, showsBikeLoop } from "./lib/bikeLoop.ts";
 import { rideViewKept } from "./lib/rideViewKept.ts";
-import { RoadInfoDialog } from "./RoadInfoDialog.tsx";
+// The road's panel (a tap, long press or I on the map): loaded on first use, with its LTS editor and 311 log (the
+// first-load budget, v0.39.0).
+const RoadInfoDialog = later(() => import("./RoadInfoDialog.tsx").then((m) => m.RoadInfoDialog));
 import { GoSpotDialog, type SpotRequest } from "./GoSpotDialog.tsx";
 import { routeSpotAt, routeSpotToleranceM } from "./lib/routeSpot.ts";
 import { MapTools } from "./MapTools.tsx";
@@ -115,7 +117,6 @@ import {
   kindSaid,
   kindSwitchedSaid,
   cleanStopName,
-  stopNamedSaid,
   namePoints,
   middleCountSaid,
   stopAddedSaid,
@@ -138,7 +139,8 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, hillsWords, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, hillsWords, offersParty, partyOf, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
 import { stationEdit, stationMoves, stationPlaceLabel, stationPlaceName, type RailVisibility, type Station, type StationRole } from "./lib/railStations.ts";
@@ -331,6 +333,7 @@ import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
+import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
@@ -369,9 +372,10 @@ import { canSendToGarmin, handGpx } from "./lib/sendToGarmin.ts";
 import { ResumeRideDialog } from "./ResumeRideDialog.tsx";
 import type { OnwardState } from "./lib/onward.ts";
 import { forgetLeftRide, keepLeftRide, keepLeftRideLeads, leftRide, leftRidePast, resumedBroadcast, resumesQuietly, type RideReplans } from "./lib/rideResume.ts";
-import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, stopIconSaid, type NoteAsk } from "./NoteDialog.tsx";
+import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } from "./NoteDialog.tsx";
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
+import { editStop } from "./lib/stopEdit.ts";
 import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
@@ -456,6 +460,8 @@ VIA_MARKS.markDrawn(initialPlan.points, initialPlan.drawn);
 VIA_MARKS.nameAt(initialPlan.points, initialPlan.names);
 // And their icons (2026-11-10).
 VIA_MARKS.iconAt(initialPlan.points, initialPlan.icons);
+// And their details (2026-12-13).
+VIA_MARKS.detailsAt(initialPlan.points, initialPlan.details);
 
 // Go or Plan (lib/appMode.ts; the owner's choices 1 and 2 of 2026-10-11): the tab's own view, else Plan for a
 // link with a plan in it on a wide screen, else by screen size: Plan on a computer, Go on a phone.
@@ -559,6 +565,11 @@ const OUTSIDE_NOTICE = t("That point is outside the area this map covers (the DC
 export function App() {
   // The parts loaded on first use start arriving once the first screen is up (app/later.tsx).
   usePreloadLater();
+  // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
+  // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).
+  useEffect(() => {
+    void RoadInfoDialog.load().catch(() => undefined);
+  }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
   const [preset, setPreset] = useState<PresetId>(GO_START_OWN?.preset ?? GO_START_RIDE ?? initialPlan.preset);
   const [dials, setDials] = useState<Dials>(() => GO_START_OWN?.dials ?? (GO_START_RIDE ? startDials(GO_START_RIDE) : initialPlan.dials));
@@ -1819,7 +1830,7 @@ export function App() {
       // A plan opened from a link opens drawn, in Plan as in Go (v0.7.0), and is not compared with the last one.
       forgetDrawn();
       setRouteAsk((n) => n + 1);
-      setPoints(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons));
+      setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -2715,12 +2726,13 @@ export function App() {
   // The road panel's Set as start / Set as end / Add as stop (OWNER-DECISIONS 441n): the spot
   // right-clicked or held (or the map's center by keyboard), as the search's choice places a
   // place: the coverage check, the cap, the loop; an edit like any other, undone and redone.
-  const placeSpot = useCallback((choice: PlaceChoice, spot: LonLat, asVia = false, name?: string, icon?: NoteIcon) => {
+  const placeSpot = useCallback((choice: PlaceChoice, spot: LonLat, asVia = false, name?: string, icon?: NoteIcon, details?: string) => {
     // A tapped trail's Route through this trail: a via point, which shapes the route and is never a stop. A stop
     // with a name (the rider's, or the place's it was picked from) keeps it on its own pair (2026-10-24).
-    const point: LonLat = asVia ? VIA_MARKS.via([spot[0], spot[1]]) : cleanStopName(name) || icon ? VIA_MARKS.named([spot[0], spot[1]], name) : spot;
-    // And its icon (2026-11-10), likewise on its own pair.
+    const point: LonLat = asVia ? VIA_MARKS.via([spot[0], spot[1]]) : cleanStopName(name) || icon || details ? VIA_MARKS.named([spot[0], spot[1]], name) : spot;
+    // And its icon (2026-11-10) and details (2026-12-13), likewise on its own pair.
     if (!asVia && icon) VIA_MARKS.setIcon(point, icon);
+    if (!asVia && details) VIA_MARKS.setDetails(point, details);
     cancelLocateNotice();
     if (!insideCoverage(point)) {
       setNotice(OUTSIDE_NOTICE);
@@ -3564,7 +3576,7 @@ export function App() {
   const renameStop = useCallback((index: number) => {
     const point = pointsRef.current[index];
     if (!point || namePoints(pointsRef.current, VIA_MARKS.isVia, loopVias)[index]?.role !== "stop") return;
-    setStopAsk({ mode: "rename", name: VIA_MARKS.nameOf(point) ?? "", icon: VIA_MARKS.iconOf(point), index });
+    setStopAsk({ mode: "rename", name: VIA_MARKS.nameOf(point) ?? "", icon: VIA_MARKS.iconOf(point), details: VIA_MARKS.detailsOf(point), index });
   }, [loopVias]);
   // Plan's route notes (lib/routeNotes.ts; 2026-11-10): Add note in the map's long-press menu asks for its kind and
   // words; a note's sign on the map opens it to change or remove. A change is no new route: the link is written again.
@@ -3608,25 +3620,20 @@ export function App() {
     setNotes(PAGE_NOTES.list.filter((_, i) => i !== ask.index));
     announce(noteSaid("removed"));
   };
-  const stopNamed = (name: string, icon: NoteIcon | undefined) => {
+  // In place: only a label changes, so no new route is asked for; the link is written again (namesVersion).
+  // The details must fit the route's link (lib/stopEdit.ts): the dialog stays open to shorten them.
+  const stopNamed = (name: string, icon: NoteIcon | undefined, details: string): string | null => {
     const ask = stopAsk;
+    if (!ask) return null;
+    const edit = editStop(ask, pointsRef.current, loopVias, name, icon, details);
+    if (edit.kind === "too-long") return edit.why;
     setStopAsk(null);
-    if (!ask) return;
-    if (ask.mode === "add" && ask.point) {
-      placeSpot("via", ask.point, false, name, icon);
-      return;
+    if (edit.kind === "add") placeSpot("via", edit.point, false, name, icon, edit.details);
+    if (edit.kind === "changed") {
+      setNamesVersion((v) => v + 1);
+      announce(edit.said);
     }
-    const current = pointsRef.current;
-    const point = ask.index === undefined ? undefined : current[ask.index];
-    if (!point) return;
-    const renamed = cleanStopName(name) !== VIA_MARKS.nameOf(point);
-    const iconChanged = icon !== VIA_MARKS.iconOf(point);
-    if (!renamed && !iconChanged) return;
-    // In place: only a label changes, so no new route is asked for; the link is written again (namesVersion).
-    if (renamed) VIA_MARKS.rename(point, name);
-    if (iconChanged) VIA_MARKS.setIcon(point, icon);
-    setNamesVersion((v) => v + 1);
-    announce([renamed ? stopNamedSaid(cleanStopName(name)) : "", iconChanged ? stopIconSaid(icon) : ""].filter(Boolean).join(" "));
+    return null;
   };
   // Reverse: in a loop the start stays and the stops go the other way around
   // (OWNER-DECISIONS 374); with a start and one stop that is no change, so a
@@ -5073,6 +5080,30 @@ export function App() {
     rideNote.current = switchSaid(verdict);
     beginRide(ridePrefs, true, { route, points });
     return null;
+  };
+  // The share bike's pick-up dock empty on the walk to it (lib/dockWatch.ts): the trip planned again from `riderAt` on
+  // its own ride type, so the server picks a start with a bike of its kind (a transit trip's own trip kept by its key,
+  // core/transit.py same_trip, which leaves its docks free), the drop-off pin kept as Ride the rest keeps it. Another
+  // start found: that ride begins, the change said as it starts. True then; false where nothing changed.
+  // `open`: the ride screen still walks to that dock (the bike not taken meanwhile), asked again at the answer.
+  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left = 0): Promise<boolean> => {
+    const start = rideNow.current.start;
+    const whole = start?.whole;
+    if (!start || !whole?.wholeTrip || whole.points.length < 2) return false;
+    const n = start.n;
+    const stillOn = () => open() && ridingNow.current && rideNow.current.start?.n === n;
+    const to = whole.points[whole.points.length - 1];
+    const tripPreset = (start.route.transit?.mode ?? start.route.preset) as PresetId;
+    const checking = tripCheck.current?.route === start.route ? tripCheck.current : null;
+    const dials = rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff }));
+    const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
+    if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
+    const points = [riderAt, to];
+    const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
+    if (!place) return false;
+    rideNote.current = pickupChangedSaid(was.name, bike, place, left);
+    beginRide(ridePrefs, true, { route: result.route, points });
+    return true;
   };
   const restPanelBusy = useRef(false);
   const rideRestFromPanel = () => {
@@ -7392,7 +7423,7 @@ export function App() {
           },
         }
       : null;
-  const goRides = (
+  const rideTypeChips = (
     <RideChips
       ids={goRideChips(myGo.ride, preset, favoriteRides)}
       preset={preset}
@@ -7404,6 +7435,15 @@ export function App() {
       changed={isCustom(preset, dials)}
       mine={ownInUse?.name ?? null}
     />
+  );
+  // The party on the share-bike ride types (PartySize.tsx; Stephen, 2026-12-12), under the ride type chips.
+  const goRides = offersParty(preset) ? (
+    <>
+      {rideTypeChips}
+      <PartySize party={partyOf(dials)} onChange={(n) => commitDials({ ...dials, party: n > 1 ? n : undefined })} />
+    </>
+  ) : (
+    rideTypeChips
   );
   const go = {
     peek: goSheet === "peek",
@@ -7691,6 +7731,8 @@ export function App() {
         onStopAt={onBike || reviewing || editsLocked || (goTapSetsEnd(mode) && points.length < 2) ? undefined : askStopAt}
         onRenameStop={onBike || reviewing || editsLocked ? undefined : renameStop}
         rideStops={riding ? (rideView?.stops ?? null) : null}
+        onRideStop={riding ? rideView?.onStop : undefined}
+        legFocus={riding ? (rideView?.legFocus ?? null) : null}
         // The route's notes: on the map in Plan, Go and a ride; in Plan each opens to change or remove it.
         routeNotes={reviewing || roaming ? null : notes}
         onNotePress={mode === "plan" && !onBike && !reviewing ? openNote : undefined}
@@ -8235,6 +8277,7 @@ export function App() {
           replans={rideStart.replans ?? null}
           onRideRest={(riderAt) => rideRest(riderAt, true)}
           onTripCheck={tripCheck.current?.route === rideStart.route ? checkTrip : undefined}
+          onNewPickup={newPickup}
           onNextLeg={tripStopsLeft.current ? nextLeg : undefined}
           dials={rideStart.dials}
           prefs={ridePrefs}
