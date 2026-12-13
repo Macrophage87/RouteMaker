@@ -5,6 +5,7 @@ admin's assistant can draft one (`draft_network_post`).
 
 Ride mode watches a share bike's planned docks with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
 Go's party size on the share-bike ride types (frontend PartySize.tsx; Stephen, 2026-12-12).
+Go starts on: one select at the top of the ride type list for Go's default (the owner, 2026-12-12).
 """
 
 import common
@@ -55,6 +56,14 @@ admins see.""", 1),
     ],
     # A share bike's planned docks watched with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
     "using": [
+        # One "Go starts on" select at the top of the ride type list, not a button under every card (the owner,
+        # 2026-12-12: "The extra spot for make go's default is making things more spread out").
+        ("""<li><strong>Make Go's default</strong> under a ride type's card, your own too, makes it what Go starts on; the
+button then reads <strong>Go's default</strong>, and pressed again, Go starts on Default. The ride summary offers Make
+Go's default too, for the ride type you rode, where it is not Go's already.""",
+         """<li><strong>Go starts on</strong>, at the top of the ride type list, picks what Go starts on: Default, a ride
+type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
+where it is not Go's already.""", 1),
         ("""Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again.</li>""",
          """Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
