@@ -17,9 +17,9 @@ import type { RideStopMark } from "./pointKinds.ts";
 export { stopPinName } from "./pointKinds.ts";
 import { t } from "./i18n.ts";
 
-/** The card map's zoom: a few blocks round the stop (about 1.9 m a pixel here; a 320 px map spans some 600 m). */
+/** The card map's zoom: a few blocks round the stop (about 1.9 m a pixel here; a 320 px map spans some 600 m). Our default, unmeasured. */
 export const STOP_CARD_ZOOM = 15;
-/** How far in from the map's edge the dot counts as inside, and the arrow sits (px): clear of the edge and the credit. */
+/** How far in from the map's edge the dot counts as inside, and the arrow sits (px): clear of the edge and the credit. Our default, unmeasured. */
 export const STOP_CARD_INSET_PX = 22;
 
 /** Web Mercator pixels at `zoom` (MapLibre's 512 px tiles). */
