@@ -6414,6 +6414,11 @@ dialog.plan-ride-settings h2:focus {
 }
 
 /* "Next: {stop}" on one line too: a long stop name ends in "…" inside the card, not past its side. */
+.ride-large .ride-togo .ride-togo-next {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .ride-large .ride-togo .ride-togo-next dt {
   max-width: 100%;
   overflow: hidden;
