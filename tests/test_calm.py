@@ -431,6 +431,19 @@ class TestOwnCost:
         lts3 = road(road_class="secondary", lanes=2, speed_limit_kph=48)
         assert quiet < own < calm.edge_factor(lts3, 3, u)
 
+    def test_a_sidewalk_rated_3_keeps_the_ridden_sidewalks_price(self) -> None:
+        """The rated-path penalty (the owner, 2026-12-13) skips sidewalks: a sidewalk edge rated
+        3 is priced as a road at the sidewalk speed with the mark, as before, not as a path."""
+        u = presets.use_roads_for(70)
+        for use in ("sidewalk", "footway"):
+            sidewalk = road(use=use, road_class="service_other")
+            rf = calm._road_factor(u)
+            stress = (1.0 + rf * calm.ROAD_CLASS_FACTOR.get("service_other", 0.5)) * (
+                calm._speed_penalty(calm.SIDEWALK_SPEED_KPH, u)
+            )
+            expected = 1.0 + (1.0 + 3.0 * (1.0 - u)) * stress
+            assert calm.edge_factor(sidewalk, 3, u) == pytest.approx(expected), use
+
     def test_a_ridden_sidewalk_costs_between_lts_3_and_lts_4(self) -> None:
         """routemaker.sidewalks: rated LTS 3 and priced as a road at the sidewalk speed with
         the stress mark, so it costs more than an LTS 3 street and less than a graded one."""

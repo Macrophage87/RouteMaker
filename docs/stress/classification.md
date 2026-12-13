@@ -104,9 +104,9 @@ recorded in `assumed` (`stress.py:135-137`).
    and a way already above 1 are left alone; the junctions are still priced by the road's
    own traffic (`intersections.traffic_level`). It runs after step 6 and after the ridden
    sidewalks are raised (`raise_ridden_sidewalks`), so a way either of those already moved
-   is not a flat LTS 1 and is left alone. Map,
-   road panel and route stress only: the router does not yet price trail-class ways by
-   their tier (`lua/routemaker_remap.lua`).
+   is not a flat LTS 1 and is left alone. The router prices a trail-class way rated LTS 3 or
+   more like an LTS 3 street (`lua/routemaker_remap.lua`), so a path this step raises to 3
+   costs more than a quiet trail; sidewalks are left out and keep their own prices.
 6. **Car-free for good** (`run.py:1484-`, called at `:2511`): a road closed to motor
    traffic outright, including by an approved `motor_vehicle=no` access row, becomes
    LTS 1 and a path, unless a curated stress row set its tier. A road closed to cars

@@ -399,7 +399,9 @@ def _path_factor(road: Road, u: float) -> float:
 def edge_factor(road: Road, tier: int, use_roads: float) -> float:
     """Valhalla's cost of a metre of the edge as a multiple of its time, grade and surface
     left out: `1 + accommodation x roadway stress`. The stress mark is the graph's from
-    LTS 3, on a path rated 3 or more too (the owner, 2026-12-13); a graded edge carries it
+    LTS 3, on a path rated 3 or more too (the owner, 2026-12-13) but never a sidewalk's or
+    crosswalk's edge, which keeps its own price below (the remap's rated-path penalty skips
+    sidewalks, `sidewalk_or_walk_derived`); a graded edge carries it
     whatever `tier` says (the two are written together, and a stress edit changes the tier
     before a rebuild), and only a road is graded."""
     u = min(max(use_roads, 0.0), 1.0)
