@@ -13,6 +13,17 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from test_route_api import (  # noqa: F401 - fixtures
+    STANDARD_EDGES,
+    VERTICES,
+    FakeRouter,
+    good_body,
+    post,
+    route_answer,
+    segments,
+    standard_router,
+    trace_answer,
+)
 
 from core import dedodge, ice_router, mtb, routing
 from routemaker import sidewalks
@@ -141,5 +152,169 @@ def test_no_ask_on_foot_nor_without_time(router):
 
 def test_only_the_plans_the_search_does_not_run_on_ask():
     """The search prices sidewalks itself (`refine.sidewalk_time_s`); a Mass Ride, a seek and
-    a drawn or followed line keep their own choice."""
-    assert routing.SIDEWALK_ROUTER_LIMITS == {"long_ride", "span", "quick"}
+    a drawn or followed line keep their own choice, and a quick answer is Go's first route."""
+    assert routing.SIDEWALK_ROUTER_LIMITS == {"long_ride", "span"}
+
+
+def test_no_ask_without_time_for_the_ask_and_both_traces_after_a_slow_first_call(router):
+    """The review of PR #1701: 11 s left after a slow long call left about 6 s to trace a
+    170 km route. The ask needs `SIDEWALK_ROUTER_CALLS` times the first call's time past the
+    answer's trace reserve."""
+    router.uses = ["sidewalk"] * 10
+    deadline = routing.Deadline(routing.clock() + 20.0, 10.0)
+    request = {"locations": [], "costing": "bicycle"}
+    trip, said = routing._sidewalks_router(
+        _trip(), request, "standard", HYBRID, deadline, {}, first_route_s=6.0
+    )
+    assert (trip, said) == (_trip(), "time") and router.asks == []
+    router.answers = [_trip(seconds=390.0)]
+    _trip_kept, said = routing._sidewalks_router(
+        _trip(), request, "standard", HYBRID, deadline, {}, first_route_s=1.0
+    )
+    assert said == "priced" and len(router.asks) == 1
+
+
+def _read(exposure: float = 0.0, lts4: float = 0.0, overlap: float = 0.0):
+    return SimpleNamespace(
+        rated_exposure_m=exposure, avoid_junction_m=0.0, red_m=0.0, events=[], top_m=lts4,
+        legs_top=[lts4], overlap=overlap,
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("answer_read", "ceiling_m", "loop_overlap", "kept", "said"),
+    [
+        (_read(exposure=100.0), None, None, True, "priced"),
+        (_read(exposure=5_000.0), None, None, False, "busier"),
+        (_read(exposure=100.0), 10.0, None, False, "ceiling"),
+        (_read(exposure=100.0, overlap=0.9), None, 0.1, False, "loop"),
+    ],
+)
+def test_the_answer_is_held_to_the_passes_guards(
+    router, monkeypatch, answer_read, ceiling_m, loop_overlap, kept, said
+):
+    """The review of PR #1701: the answer replaced the route unconditionally. It is kept only
+    where it is no busier, not past the ceiling and, on a loop, shares no more of its way back."""
+    from core import refine
+
+    router.uses = ["sidewalk"] * 10
+    off = _trip(seconds=380.0, cost=1000.0)
+    router.answers = [off]
+
+    def analyse(trip, ctx, deadline, with_events=True):
+        return answer_read if trip["summary"]["time"] == 380.0 else _read(exposure=100.0)
+
+    monkeypatch.setattr(refine, "analyse", analyse)
+    monkeypatch.setattr(refine, "top_by_leg", lambda read: read.legs_top)
+    monkeypatch.setattr(refine, "overlap_share", lambda read: read.overlap)
+    ctx = SimpleNamespace(
+        ceiling_m=ceiling_m, over_direct=None, loop_overlap=loop_overlap,
+        exposure=SimpleNamespace(hold_lts4=True),
+    )  # fmt: skip
+    deadline = routing.Deadline(routing.clock() + 30.0, 10.0)
+    trip, got = routing._sidewalks_router(
+        _trip(), {"locations": []}, "standard", HYBRID, deadline, {}, ctx=ctx
+    )
+    assert got == said
+    assert (trip["summary"]["time"] == 380.0) is kept
+
+
+# --- `_plan`'s wiring: which plans ask -------------------------------------------------------
+
+
+@pytest.fixture
+def sidewalk_pass(monkeypatch):
+    """Every call `_plan` makes to the sidewalk pass, which keeps the route."""
+    calls: list[dict] = []
+
+    def record(trip, request, *args, **kwargs):
+        calls.append(trip)
+        return trip, None
+
+    monkeypatch.setattr(routing, "_sidewalks_router", record)
+    return calls
+
+
+@pytest.fixture
+def router_api(monkeypatch, settings):
+    """test_route_api's `router` (this module has its own): the fake at `routing._transport`,
+    asked in turn."""
+    settings.ROUTER_PARALLEL_CALLS = 1
+
+    def install(fake: FakeRouter) -> FakeRouter:
+        monkeypatch.setattr(routing, "_transport", fake)
+        return fake
+
+    return install
+
+
+def _span(monkeypatch):
+    monkeypatch.setattr(routing, "_refine_limit", lambda *_a, **_k: "span")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock", "segments")
+class TestPlanWiring:
+    def test_a_plan_past_the_span_asks_with_the_routers_own_route(
+        self, client, router_api, sidewalk_pass, monkeypatch
+    ):
+        _span(monkeypatch)
+        router_api(standard_router())
+        assert post(client, good_body()).status_code == 200
+        assert len(sidewalk_pass) == 1
+
+    def test_a_loop_past_the_span_keeps_make_loops_way_back(
+        self, client, router_api, sidewalk_pass, monkeypatch
+    ):
+        """The review of PR #1701: re-asking the plan's request undid `refine.make_loop`'s
+        way back on a loop past 60 km, and `loop` described the old route."""
+        from core import refine
+
+        made = []
+
+        def make_loop(trip, ctx):
+            looped = {**trip, "summary": dict(trip.get("summary") or {})}
+            made.append(looped)
+            info = {"overlap_pct": None, "shared_m": None, "return_m": None, "excluded": 0}
+            return looped, {**info, "tried": 0, "fallback": None}
+
+        monkeypatch.setattr(refine, "make_loop", make_loop)
+        _span(monkeypatch)
+        back = list(reversed(VERTICES))
+        router_api(
+            FakeRouter(
+                {
+                    "route": route_answer(
+                        [(VERTICES, 2.2, [10.0, 20.0, 15.0, 30.0]), (back, 2.2, [10.0] * 4)]
+                    ),
+                    "trace_attributes": trace_answer(VERTICES, STANDARD_EDGES),
+                }
+            )
+        )
+        body = {**good_body(), "loop": True}
+        assert post(client, body).status_code == 200
+        assert made, "the loop's way back was made"
+        assert sidewalk_pass == [], "make_loop's route is not asked for again"
+
+    @pytest.mark.parametrize("body", [good_body("mass-ride"), {**good_body(), "quick": True}])
+    def test_a_mass_ride_or_a_quick_answer_never_asks(
+        self, client, router_api, sidewalk_pass, monkeypatch, body
+    ):
+        _span(monkeypatch)
+        router_api(standard_router())
+        assert post(client, body).status_code == 200
+        assert sidewalk_pass == []
+
+    def test_a_plan_the_ice_pass_runs_on_does_not_ask(
+        self, client, router_api, sidewalk_pass, monkeypatch
+    ):
+        """The ice pass asks the plan's request again with its own lines and would replace this
+        pass's answer: where it runs, the sidewalk pass does not (the two are not merged)."""
+        from core import refine
+
+        ran = []
+        monkeypatch.setattr(refine, "refine_ice", lambda trip, ctx: (ran.append(1), (trip, {}))[1])
+        _span(monkeypatch)
+        router_api(standard_router())
+        assert post(client, {**good_body(), "ice": "likely"}).status_code == 200
+        assert ran == [1] and sidewalk_pass == []

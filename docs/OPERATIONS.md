@@ -8567,11 +8567,16 @@ The router itself prices sidewalks at the owner's 6 mph (2026-12-10) too (the ow
 "Make sure the router properly prices sidewalk travel"). Valhalla 3.9.1 times a bicycle at the
 request's own speed on every edge (5.1 km/h only where it must dismount), so neither a costing
 option nor a remap tag can time a sidewalk at 6 mph. On a plan the calm search does not run on
-(past `REFINE_MAX_SPAN_M`, a long ride, a quick plan), whose route is the router's own, the router
+(past `REFINE_MAX_SPAN_M`, a long ride; never a quick plan or a Mass Ride), whose route is still
+the router's own answer (not a loop's way back, a long ride's fewer repeats or a route chosen
+from alternatives), with time left for the ask and two traces, and not where the ice pass runs
+(it asks again with its own lines; the two are not merged), the router
 is asked once more with each sidewalk run of that route (connectors and crosswalks in a run too)
 as a `linear_cost_factors` line at the ride's flat speed over 6 mph
 (`routing._sidewalks_router`, `sidewalks.router_factor`; at request time, no rebuild), and its
-answer is kept. That answer's cost comes back less what the lines added (as a plan for ice's,
+answer is kept where it is no busier, not past the ceiling and, on a loop, shares no more of
+its way back. One pass only: a sidewalk the new route rides that the first did not is not
+priced by the router (still timed at 6 mph below). That answer's cost comes back less what the lines added (as a plan for ice's,
 `ice_router.without_factors`), so any later reading prices its long sidewalk once, by
 `refine.sidewalk_time_s`, and the time shown slows its sidewalk meters once
 (`sidewalks.duration_s`). A plan the search runs on is priced by the search alone.
