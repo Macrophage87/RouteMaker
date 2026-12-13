@@ -319,7 +319,18 @@ class TestBesideRanks:
         assert routing.beside_ranks([], pieces, classes) == {}
 
 
-def raw(m, in_way, out_way, in_use="cycleway", out_use="cycleway", out_class=None, signal=False):
+def raw(
+    m,
+    in_way,
+    out_way,
+    in_use="cycleway",
+    out_use="cycleway",
+    out_class=None,
+    signal=False,
+    in_heading=180.0,
+    out_heading=180.0,
+):
+    """A node of 14th St NW's southbound track, the rider heading south unless told."""
     from routemaker.intersections import Movement
     from routemaker.trace_junctions import RawJunction
 
@@ -335,6 +346,8 @@ def raw(m, in_way, out_way, in_use="cycleway", out_use="cycleway", out_class=Non
         out_use=out_use,
         out_class=out_class,
         signal=signal,
+        in_heading=in_heading,
+        out_heading=out_heading,
     )
 
 
@@ -384,6 +397,37 @@ class TestAConnectorAtATracksEnd:
         end = raw(40.0, 88, 6, out_use="road", out_class="residential")
         found = self.ranks(monkeypatch, [entry, end])
         assert (end.lon, end.lat) not in found
+
+    def test_one_turning_onto_a_cross_road_of_the_same_rank_takes_nothing(self, monkeypatch):
+        """A short link off the southbound track onto U St NW (primary, as 14th St is): it
+        leaves heading west, across the road, so it takes none of 14th St's priority."""
+        entry = raw(20.0, 77, 88)
+        corner = raw(27.5, 88, 88, signal=True, out_heading=225.0)
+        end = raw(
+            40.0, 88, 6, out_use="road", out_class="primary", in_heading=250.0, out_heading=270.0
+        )
+        found = self.ranks(monkeypatch, [entry, corner, end])
+        assert (corner.lon, corner.lat) not in found
+        assert (end.lon, end.lat) not in found
+
+    def test_one_onto_a_cross_streets_side_path_takes_nothing(self, monkeypatch):
+        """A short link off the track onto the side path along a cross street (way 66, read as
+        roadside too): it turns east, off 14th St, and takes none of its priority."""
+        from core import routing
+
+        pieces = service_pieces(use="cycleway") + service_pieces(way_id=66, use="cycleway")
+        classes = [type("C", (), {"roadside": True, "sidewalk": False})()] * len(pieces)
+        monkeypatch.setattr(
+            beside_roads, "classes_of", lambda p, r, *a: {77: "primary", 66: "secondary"}
+        )
+        entry = raw(20.0, 77, 88)
+        end = raw(35.0, 88, 66, in_heading=120.0, out_heading=90.0)
+        found = routing.beside_ranks([entry, end], pieces, classes)
+        assert (end.lon, end.lat) not in found
+        # The same link onto a stretch of the track itself, ahead, does take it.
+        ahead = raw(35.0, 88, 77, in_heading=150.0, out_heading=180.0)
+        found = routing.beside_ranks([entry, ahead], pieces, classes)
+        assert (ahead.lon, ahead.lat) in found
 
     def test_a_park_trail_entered_from_no_track_is_left_as_it_was(self, monkeypatch):
         entry = raw(20.0, 99, 88)

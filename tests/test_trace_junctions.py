@@ -57,6 +57,22 @@ class TestJunctions:
         # The edge's middle vertex: a place to exclude it from.
         assert junction.approach == SHAPE[1]
 
+    @pytest.mark.parametrize(
+        ("allowed", "one_way"),
+        [("forward", True), ("backward", True), ("both", False), (None, False)],
+    )
+    def test_whether_the_way_in_is_one_way_by_bicycle(self, allowed, one_way) -> None:
+        """`edge.traversability`: a one-way track keeps no side-street price where its road
+        has the right of way; a two-way path, or one not read, keeps it
+        (`sidepath_crossings.with_road`)."""
+        fields = {} if allowed is None else {"traversability": allowed}
+        first = with_others(edge(1, 0, 2, 0.1, 90, 90, **fields), ("road", "primary", "both"))
+        trace = {"edges": [first, edge(1, 2, 4, 0.1, 90, 90)]}
+        (junction,) = t.junctions_of_trace(trace, SHAPE)
+        assert junction.in_traversability == allowed
+        assert junction.in_one_way is one_way
+        assert "edge.traversability" in t.TRACE_ATTRIBUTES
+
     def test_miles_are_read_as_miles(self) -> None:
         first = with_others(edge(1, 0, 2, 1.0, 90, 90), ("road", "primary", "both"))
         trace = {"edges": [first, edge(1, 2, 4, 0.1, 90, 90)], "units": "miles"}

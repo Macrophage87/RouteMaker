@@ -71,7 +71,12 @@ it here. A side street as busy as the road beside or busier keeps its price, and
 crossing of a path whose road is not read (a park trail, a roadside path `/locate` did not
 answer). Driveways, alleys, parking aisles and service roads keep theirs everywhere: they are
 not side streets, and the hook at a driveway (#1638's Naples side path: about 32 crossings,
-most of them driveways) does not depend on who has the right of way.
+most of them driveways) does not depend on who has the right of way. So does every crossing
+from a path a bicycle may ride both ways, or whose way of riding the router did not say
+(`RawJunction.in_one_way`): a rider against the road's own traffic on a two-way side path
+(Florida's, #1638's Naples path) is where a driver turning in does not look, a hook the
+road's right of way does not spare. Only a one-way track (14th St NW's, `oneway=yes`) rides
+with its road's traffic.
 
 Who reads it: `core.refine.Analysis` (the score every candidate is ranked by below the top of
 the slider, and the second stress figure the top of the slider and the direct guard rank by),
@@ -190,8 +195,14 @@ def with_road(
 ) -> bool:
     """Whether the rider crosses a side street here on the right of way of the road their path
     runs beside (see the docstring): a side street (not a driveway), the rider arriving on a
-    path whose road `beside` gives at this node, and every road crossed ranking below it."""
-    if not beside or kind == DRIVEWAY or junction.in_use not in PATH_USES:
+    one-way path whose road `beside` gives at this node, and every road crossed ranking below
+    it. A two-way path, or one whose way of riding is not read, keeps the price."""
+    if (
+        not beside
+        or kind == DRIVEWAY
+        or junction.in_use not in PATH_USES
+        or not junction.in_one_way
+    ):
         return False
     rank = beside.get((junction.lon, junction.lat))
     return rank is not None and crossed_rank(junction) > rank

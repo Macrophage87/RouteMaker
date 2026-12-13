@@ -5792,7 +5792,10 @@ def _connector_ranks(raws: Sequence, out: dict, ways: set) -> None:
     """A short connector at the end of a roadside track takes the track's road, in `out`
     (`beside_ranks`'): a path way entered from a path `out` ranks, left within
     CONNECTOR_MAX_M of where it was entered, either onto a road of that same rank (the
-    track's own road) or onto a roadside path (`ways`). Each of its junctions then has the
+    track's own road) or onto a roadside path (`ways`), leaving it on a heading parallel to
+    the one the rider rode the track on (`junction_delay.parallel`): a link onto a cross
+    street of the same rank (U St NW off 14th St's track), or onto a cross street's own side
+    path, turns off the road and takes none of its priority. Each of its junctions then has the
     track's rank where it has none of its own. Its bend into the road is often more than
     `beside_roads.BESIDE_ANGLE` off the road (14th St NW's southbound end at R St, about 39
     degrees), so neither `/locate` nor `junction_delay.beside_rank_at` reads its road, and its
@@ -5826,7 +5829,8 @@ def _connector_ranks(raws: Sequence, out: dict, ways: set) -> None:
             and junction_delay.road_rank(end.out_class) == rank
         )
         onto_track = end.out_use in sidepath_crossings.PATH_USES and end.out_way in ways
-        if onto_own_road or onto_track:
+        ahead = junction_delay.parallel(end.out_heading, entry.in_heading)
+        if (onto_own_road or onto_track) and ahead:
             for raw in along:
                 out.setdefault((raw.lon, raw.lat), rank)
 
