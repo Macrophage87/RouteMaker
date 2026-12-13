@@ -278,4 +278,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "{pct}% full": "đầy {pct}%",
   "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} hiện không cần xe ({fill}), nên không thể kết thúc Chuyến cân bằng xe. Hãy chọn trạm khác, hoặc để kế hoạch chọn.",
   "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} hiện không đông xe ({fill}), nên không thể bắt đầu Chuyến cân bằng xe. Hãy chọn trạm khác, hoặc để kế hoạch chọn.",
+  "doesn't have a bike for everyone in your party right now": "hiện không đủ xe cho mọi người trong nhóm của bạn",
+  "doesn't have a free slot for everyone in your party right now": "hiện không đủ chỗ trống cho mọi người trong nhóm của bạn",
+  "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Không trạm nào trong vòng {distance} quanh điểm xuất phát có {n} xe đạp điện lúc này. Hãy thử loại xe khác, hoặc dời điểm xuất phát.",
+  "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Không trạm nào trong vòng {distance} quanh điểm xuất phát có {n} xe đạp thường lúc này. Hãy thử loại xe khác, hoặc dời điểm xuất phát.",
+  "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Không trạm nào trong vòng {distance} quanh điểm đến còn {n} chỗ trống lúc này. Hãy dời điểm đến.",
 };

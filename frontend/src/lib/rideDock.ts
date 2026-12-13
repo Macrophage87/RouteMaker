@@ -124,10 +124,13 @@ export function dockButtonName(minutes: number | null): string {
   return `${DOCK_NAME}. ${t("Undocked about {time}.", { time: parts.join(" ") })}`;
 }
 
-/** Docks a bike can be left at: open, and with a free slot (or counts unknown, which may still have one). */
-export function docksWithRoom(docks: readonly DockInfo[]): NearestPlace[] {
+/**
+ * Docks a bike can be left at: open, and with a free slot (or counts unknown, which may still have one); for a party
+ * (lib/dials.ts `party`), a free slot for each.
+ */
+export function docksWithRoom(docks: readonly DockInfo[], room = 1): NearestPlace[] {
   return docks
-    .filter((d) => !d.closed && (d.docks === null || d.docks > 0))
+    .filter((d) => !d.closed && (d.docks === null || d.docks >= Math.max(1, room)))
     .map((d) => ({
       id: `dock-${d.id}`,
       kind: "dock" as const,
@@ -158,6 +161,8 @@ export interface DockDeps {
   docks: (path: string) => Promise<DocksAnswer | null>;
   /** POST /api/nearest on the ride's own settings: from one point to each place. */
   request: (from: LonLat, places: readonly NearestPlace[]) => Promise<NearestResult>;
+  /** The free slots wanted: one for each of the party (lib/dials.ts partyOf). Absent: 1. */
+  room?: number;
 }
 
 export type DockOutcome = { ok: true; dock: Nearby; said: string } | { ok: false; said: string };
@@ -168,14 +173,22 @@ export function dockSaid(dock: Nearby, way: DockWay = "closest", addedM: number 
   return [`${t("Riding to {dock}, {far}.", { dock: dock.place.title, far: howFar(dock) })}${added}`, ...dock.place.details].join(" ");
 }
 
+/**
+ * The same news short, for the screen mid-ride (the release review, v0.39.0): "Riding to 15th & P St NW, 0.2 mi (0.3 km)."
+ * The whole of dockSaid is still said, through the rider's outputs.
+ */
+export function dockShown(dock: Nearby): string {
+  return t("Riding to {dock}, {far}.", { dock: dock.place.title, far: formatDistance(dock.distanceM) });
+}
+
 /** The docks with room in the box around the rider: the near box first, then a wider one; null when unanswered. */
-async function docksNear(deps: Pick<DockDeps, "here" | "docks">, wide: boolean): Promise<NearestPlace[] | null> {
+async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room">, wide: boolean): Promise<NearestPlace[] | null> {
   let places: NearestPlace[] | null = null;
   for (const span of wide ? [WIDE_SPAN] : [NEAR_SPAN, WIDE_SPAN]) {
     const path = docksPath(around(deps.here, span), ZOOM, ["cabi"]);
     const answer = path ? await deps.docks(path) : null;
     if (!answer || answer.availability === "unavailable") continue;
-    places = docksWithRoom(answer.docks);
+    places = docksWithRoom(answer.docks, deps.room);
     if (places.length > 0) break;
   }
   return places;

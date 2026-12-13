@@ -156,6 +156,9 @@ API_IMAGE="ghcr.io/macrophage87/routemaker-api"
 #   route_post_photo                  app_user, saved_route_id -> saved_route, route_id -> shared_route;
 #                                     their photos (v0.12.4) post_id -> route_post.
 #                                     Written on the site that shows them, never shipped.
+#   network_post network_post_section Network and advocacy posts (v0.39.0; core.network_posts):
+#   network_post_figure               author_id -> app_user; their sections, figures and files
+#   network_post_file                 post_id -> network_post. As route_post: never shipped.
 #   core_signinidentity               user_id -> app_user: a rider's Google or Apple sign-in (a keyed
 #                                     digest of the provider's id; v0.27.0, core.models.SignInIdentity,
 #                                     Django's default table name). Never shipped.
@@ -179,6 +182,7 @@ EXCLUDED_TABLE_DATA=(
 	stress_suggestion_review assistant_key connector_client connector_grant connector_draft
 	report311_log garmin_link wahoo_link route_post route_post_section route_post_photo
 	core_signinidentity daily_usage survey_answer survey_done rerate_draft
+	network_post network_post_section network_post_figure network_post_file
 )
 # Tables the beta needs from home that also name a person or carry a rider's words: shipped with
 # those columns blanked, never whole. Each is left out of the dump and written instead as

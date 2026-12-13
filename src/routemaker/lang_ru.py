@@ -287,4 +287,10 @@ CATALOG: dict[str, str] = {
     "{pct}% full": "заполнена на {pct}%",
     "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} сейчас не нужны велосипеды ({fill}), поэтому там нельзя закончить Перебалансировку. Выберите другую или дайте плану выбрать.",
     "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} сейчас не переполнена ({fill}), поэтому с неё нельзя начать Перебалансировку. Выберите другую или дайте плану выбрать.",
+    # A party on share bikes (core/bikeshare.py `party`; Stephen, 2026-12-12).
+    "doesn't have a bike for everyone in your party right now": "сейчас не имеет велосипеда для каждого в вашей группе",
+    "doesn't have a free slot for everyone in your party right now": "сейчас не имеет свободного места для каждого в вашей группе",
+    "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Ни на одной станции в пределах {distance} от старта сейчас нет электровелосипедов в количестве {n}. Попробуйте другой тип велосипеда или переместите старт.",
+    "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Ни на одной станции в пределах {distance} от старта сейчас нет обычных велосипедов в количестве {n}. Попробуйте другой тип велосипеда или переместите старт.",
+    "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Ни на одной станции в пределах {distance} от пункта назначения сейчас нет свободных мест в количестве {n}. Переместите пункт назначения.",
 }

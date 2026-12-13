@@ -278,4 +278,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "{pct}% full": "plen {pct}%",
   "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} pa bezwen bisiklèt kounye a ({fill}), kidonk li pa ka fini yon Woulib pou rebalanse. Chwazi yon lòt, oswa kite plan an chwazi.",
   "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} pa plen kounye a ({fill}), kidonk li pa ka kòmanse yon Woulib pou rebalanse. Chwazi yon lòt, oswa kite plan an chwazi.",
+  "doesn't have a bike for everyone in your party right now": "pa gen yon bisiklèt pou chak moun nan gwoup ou a kounye a",
+  "doesn't have a free slot for everyone in your party right now": "pa gen yon plas lib pou chak moun nan gwoup ou a kounye a",
+  "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Okenn estasyon nan {distance} depa a pa gen {n} bisiklèt elektrik kounye a. Eseye lòt kalite bisiklèt la, oswa deplase depa a.",
+  "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Okenn estasyon nan {distance} depa a pa gen {n} bisiklèt klasik kounye a. Eseye lòt kalite bisiklèt la, oswa deplase depa a.",
+  "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Okenn estasyon nan {distance} destinasyon an pa gen {n} plas lib kounye a. Deplase destinasyon an.",
 };
