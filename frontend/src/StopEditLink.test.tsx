@@ -75,6 +75,7 @@ test("Edit stop: a new name, icon or details each write the page's link again", 
   assert.equal(link().names.get(1), "Market");
 
   await click(screen.button("Edit stop"));
+  await click(screen.button("+ Details"));
   await type(screen.get("textbox", "Details (optional)"), "Milk\nEggs");
   await click(screen.button("Save"));
   assert.equal(link().details.get(1), "Milk\nEggs", "the details in the link");
@@ -87,6 +88,7 @@ test("details too long for the link keep the dialog open for a newly added stop 
   const points = [p(-77.06), ...[1, 2, 3, 4].map((i) => VIA_MARKS.named(p(-77.06 + i / 100), `Stop ${i}`)), p(-77.0)];
   for (const stop of points.slice(1, -1)) VIA_MARKS.setDetails(stop, full);
   const { screen, link } = await plan(points, { mode: "add", name: "", point: p(-76.99) });
+  await click(screen.button("+ Details"));
   await type(screen.get("textbox", "Details (optional)"), full);
   await click(screen.button("Add stop"));
   assert.ok(screen.dialog("Name this stop"), "still open");

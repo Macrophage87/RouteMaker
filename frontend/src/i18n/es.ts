@@ -133,6 +133,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Skipped {name}.": "Se omitió {name}.",
   "Skipped stop {number}.": "Se omitió la parada {number}.",
   "Details (optional)": "Detalles (opcional)",
+  "+ Details": "+ Detalles",
   "A shopping list, an interval set: shown on the stop's card in Ride.": "Una lista de compras, una serie de intervalos: se muestra en la tarjeta de la parada en Ride.",
   "The stops' details are too long for the route's link. Shorten them.": "Los detalles de las paradas son demasiado largos para el enlace de la ruta. Acórtelos.",
   "Stop details saved.": "Detalles de la parada guardados.",

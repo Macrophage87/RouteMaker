@@ -38,7 +38,11 @@ async function dialogOn(ask: StopNameAsk, answer: (details: string) => string | 
 
 test("Plan's stop dialog takes details; the link carries them, and the dialog opened again from it shows them", async () => {
   const { screen, done } = await dialogOn({ mode: "rename", name: "Grocery" });
+  // A stop with no details has "+ Details" in place of the box (the 2026-12-13 review); pressed, the box shows, focused.
+  assert.deepEqual(screen.all("textbox", "Details (optional)"), []);
+  await click(screen.button("+ Details"));
   const box = screen.get("textbox", "Details (optional)") as HTMLTextAreaElement;
+  assert.equal(document.activeElement, box);
   assert.equal(box.tagName, "TEXTAREA", "several lines");
   assert.equal(box.maxLength, STOP_DETAILS_MAX);
   await type(box, LIST);
@@ -57,10 +61,12 @@ test("Plan's stop dialog takes details; the link carries them, and the dialog op
   const again = await dialogOn({ mode: "rename", name: reopened.nameOf(opened.points[1]) ?? "", details: reopened.detailsOf(opened.points[1]) });
   const shown = again.screen.get("textbox", "Details (optional)") as HTMLTextAreaElement;
   assert.equal(shown.value, LIST, "the list as typed, its line breaks too");
+  assert.deepEqual(again.screen.all("button", "+ Details"), [], "a stop with details opens with its box shown");
 });
 
 test("details too long for the route's link keep the dialog open, said, until shortened", async () => {
   const { screen, done } = await dialogOn({ mode: "rename", name: "Track" }, (details) => (details.length > 20 ? STOP_DETAILS_TOO_LONG : null));
+  await click(screen.button("+ Details"));
   const box = screen.get("textbox", "Details (optional)");
   await type(box, "4 x 4 min at threshold, 3 min easy between");
   await click(screen.button("Save"));
