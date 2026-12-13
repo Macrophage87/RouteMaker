@@ -7726,6 +7726,7 @@ export function App() {
         onStopAt={onBike || reviewing || editsLocked || (goTapSetsEnd(mode) && points.length < 2) ? undefined : askStopAt}
         onRenameStop={onBike || reviewing || editsLocked ? undefined : renameStop}
         rideStops={riding ? (rideView?.stops ?? null) : null}
+        onRideStop={riding ? rideView?.onStop : undefined}
         legFocus={riding ? (rideView?.legFocus ?? null) : null}
         // The route's notes: on the map in Plan, Go and a ride; in Plan each opens to change or remove it.
         routeNotes={reviewing || roaming ? null : notes}
