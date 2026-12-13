@@ -51,6 +51,7 @@ const BY_NAME = new Set([
   "RideGroup.tsx",
   "RoamMode.tsx",
   "RideSummaryCard.tsx",
+  "RideStopCard.tsx",
   "DepartureTimer.tsx",
   "StartOnComputerDialog.tsx",
   "PlaceSearch.tsx",

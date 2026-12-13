@@ -1207,8 +1207,9 @@ class TestSeekingHillsAtTheTop:
         fake = router(standard_router())
         post(client, goat_top(hills=50))
         routes = [p for url, p in fake.calls if url.endswith("/route")]
-        assert "alternates" not in routes[0]
-        assert [("alternates" in p) for p in routes[1:]].count(True) == 1
+        # The calm search's ask may start beside the first route, not after it (routing speed
+        # 2026-12-13), so it can arrive first: one ask in all carries alternatives.
+        assert [("alternates" in p) for p in routes].count(True) == 1
 
     def test_below_the_top_it_is_the_climb_search_as_before(self, client, segments, router) -> None:
         router(standard_router())
@@ -1245,7 +1246,9 @@ class TestFineWithHillsAtTheTop:
         assert body["hills_tolerate"]["chosen"] == 0
         assert body["hills_tolerate"]["discount_s"] == 0
         routes = [p for url, p in fake.calls if url.endswith("/route")]
-        assert "alternates" not in routes[0]
+        # The first route asks for none: the calm search's ask (which may arrive first, routing
+        # speed 2026-12-13) is the only one that does.
+        assert [("alternates" in p) for p in routes].count(True) == 1
 
 
 class TestTheHillFactorsCoefficientIsTheHillsSliders:

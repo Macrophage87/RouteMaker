@@ -738,6 +738,12 @@ WEEKLY_REBUILD_PAUSED = env_true(os.environ.get("WEEKLY_REBUILD_PAUSED"))
 # true builds without them anyway, with a warning, every way on the formula's tier.
 REBUILD_ALLOW_NO_AGENCY_LTS = env_true(os.environ.get("REBUILD_ALLOW_NO_AGENCY_LTS"))
 
+# The rebuild refuses to run without the NPS National Capital Region's road data in
+# REBUILD_REFERENCE_DIR/nps-roads.json (pipeline.nps_roads): without it the NPS rule (36 CFR
+# 4.30) reads only OSM's tags for which park roads are open to cars. 1 or true builds
+# without it anyway, with a warning.
+REBUILD_ALLOW_NO_NCR = env_true(os.environ.get("RM_ALLOW_NO_NCR"))
+
 # The rebuild refuses a REBUILD_REFERENCE_DIR/volume.json with fewer traffic counts
 # in longitude and latitude than this: an empty or misprojected file used to load and
 # leave every road uncounted. The 2026-10-11 install had 53,756 (MDOT SHA, VDOT and

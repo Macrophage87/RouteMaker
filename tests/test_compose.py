@@ -437,6 +437,8 @@ NOT_DELIVERED_TO_THE_API: dict[str, tuple[str, ...] | None] = {
     # Building without every agency's stress ratings (pipeline.agency_ratings), read
     # by the rebuild task alone.
     "REBUILD_ALLOW_NO_AGENCY_LTS": ("rebuild",),
+    # Building without the NPS road data (pipeline.nps_roads), read by the rebuild task alone.
+    "RM_ALLOW_NO_NCR": ("rebuild",),
     # Whether a road the owner called at another level refuses the build, read by the
     # rebuild task alone.
     "REBUILD_OWNER_CALLS_REFUSE": ("rebuild",),

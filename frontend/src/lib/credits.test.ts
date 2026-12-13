@@ -32,6 +32,8 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       // Southwest Florida, on for riders since 2026-12-08: FDOT's roadway inventory and Florida DEP's trail uses.
       "FDOT",
       "Florida DEP (Office of Greenways and Trails)",
+      // v0.40.0: which park roads are open to cars, for 36 CFR 4.30 (pipeline.nps_roads).
+      "National Park Service, National Capital Region",
       "Photon",
       "Capital Bikeshare",
       // DC's closures (v0.7.0 plan, "DC closures source"), the DDOT credit in the words the plan gives it.
