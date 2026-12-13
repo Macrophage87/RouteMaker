@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "다음으로 지정",
   "{name} is next.": "{name}이(가) 다음입니다.",
   "Stop {number} is next.": "정류 지점 {number}이(가) 다음입니다.",
-  "Press and hold for stop options": "길게 눌러 정류 지점 옵션 보기",
+  "Press and hold, or double-tap and hold, for stop options": "길게 누르거나 두 번 탭한 채로 눌러 정류 지점 옵션 보기",
   "You have reached stop {stop}.": "정류 지점 {stop}에 도착했습니다.",
   "In {distance}, {cue}": "{distance} 후 {cue}",
   "In about {distance}, {cue}": "약 {distance} 후 {cue}",

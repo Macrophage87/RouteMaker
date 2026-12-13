@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "ቀጣይ አድርግ",
   "{name} is next.": "{name} ቀጣዩ ነው።",
   "Stop {number} is next.": "ማቆሚያ {number} ቀጣዩ ነው።",
-  "Press and hold for stop options": "ለማቆሚያው አማራጮች ተጭነው ይያዙ",
+  "Press and hold, or double-tap and hold, for stop options": "ለማቆሚያው አማራጮች ተጭነው ይያዙ፣ ወይም ሁለቴ መታ አድርገው ይያዙ",
   "You have reached stop {stop}.": "ማቆሚያ {stop} ደርሰዋል።",
   "In {distance}, {cue}": "በ{distance} ውስጥ፣ {cue}",
   "In about {distance}, {cue}": "በግምት በ{distance} ውስጥ፣ {cue}",

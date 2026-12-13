@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "Sıradaki yap",
   "{name} is next.": "{name} artık sıradaki.",
   "Stop {number} is next.": "{number}. durak artık sıradaki.",
-  "Press and hold for stop options": "Durak seçenekleri için basılı tutun",
+  "Press and hold, or double-tap and hold, for stop options": "Durak seçenekleri için basılı tutun veya iki kez dokunup basılı tutun",
   "You have reached stop {stop}.": "{stop}. durağa vardınız.",
   "In {distance}, {cue}": "{distance} sonra, {cue}",
   "In about {distance}, {cue}": "Yaklaşık {distance} sonra, {cue}",

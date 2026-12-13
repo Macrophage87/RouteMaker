@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "راتلونکی یې کړئ",
   "{name} is next.": "{name} اوس راتلونکی دی.",
   "Stop {number} is next.": "تم ځای {number} اوس راتلونکی دی.",
-  "Press and hold for stop options": "د تمځای د انتخابونو لپاره کېکاږئ او ونیسئ",
+  "Press and hold, or double-tap and hold, for stop options": "د تمځای د انتخابونو لپاره کېکاږئ او ونیسئ، یا دوه ځله ټک ورکړئ او ونیسئ",
   "You have reached stop {stop}.": "تاسو تم ځای {stop} ته ورسېدئ.",
   "In {distance}, {cue}": "په {distance} کې، {cue}",
   "In about {distance}, {cue}": "په نږدې {distance} کې، {cue}",

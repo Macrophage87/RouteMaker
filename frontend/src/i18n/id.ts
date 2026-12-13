@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "Jadikan berikutnya",
   "{name} is next.": "{name} jadi berikutnya.",
   "Stop {number} is next.": "Perhentian {number} jadi berikutnya.",
-  "Press and hold for stop options": "Tekan lama untuk pilihan perhentian",
+  "Press and hold, or double-tap and hold, for stop options": "Tekan lama, atau ketuk dua kali dan tahan, untuk pilihan perhentian",
   "You have reached stop {stop}.": "Anda telah tiba di perhentian {stop}.",
   "In {distance}, {cue}": "Dalam {distance}, {cue}",
   "In about {distance}, {cue}": "Dalam sekitar {distance}, {cue}",

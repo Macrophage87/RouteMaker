@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "اجعلها التالية",
   "{name} is next.": "{name} هي التالية.",
   "Stop {number} is next.": "المحطة {number} هي التالية.",
-  "Press and hold for stop options": "اضغط مطولًا لخيارات المحطة",
+  "Press and hold, or double-tap and hold, for stop options": "اضغط مطولًا، أو انقر مرتين مع الاستمرار، لخيارات المحطة",
   "You have reached stop {stop}.": "لقد وصلت إلى المحطة {stop}.",
   "In {distance}, {cue}": "بعد {distance}، {cue}",
   "In about {distance}, {cue}": "بعد {distance} تقريبًا، {cue}",

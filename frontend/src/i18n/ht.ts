@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "Mete l pwochen",
   "{name} is next.": "{name} se pwochen an.",
   "Stop {number} is next.": "Arè {number} se pwochen an.",
-  "Press and hold for stop options": "Peze epi kenbe pou opsyon arè a",
+  "Press and hold, or double-tap and hold, for stop options": "Peze epi kenbe, oswa tape de fwa epi kenbe, pou opsyon arè a",
   "You have reached stop {stop}.": "Ou rive nan arè {stop}.",
   "In {distance}, {cue}": "Nan {distance}, {cue}",
   "In about {distance}, {cue}": "Nan anviwon {distance}, {cue}",

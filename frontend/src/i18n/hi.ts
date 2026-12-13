@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "अगला बनाएँ",
   "{name} is next.": "{name} अब अगला है।",
   "Stop {number} is next.": "पड़ाव {number} अब अगला है।",
-  "Press and hold for stop options": "पड़ाव के विकल्पों के लिए दबाकर रखें",
+  "Press and hold, or double-tap and hold, for stop options": "पड़ाव के विकल्पों के लिए दबाकर रखें, या दो बार टैप करके रखें",
   "You have reached stop {stop}.": "आप पड़ाव {stop} पर पहुँच गए हैं।",
   "In {distance}, {cue}": "{distance} में, {cue}",
   "In about {distance}, {cue}": "लगभग {distance} में, {cue}",

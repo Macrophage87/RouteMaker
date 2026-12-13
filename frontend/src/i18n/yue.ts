@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "設為下一站",
   "{name} is next.": "{name}而家係下一站。",
   "Stop {number} is next.": "停留點{number}而家係下一站。",
-  "Press and hold for stop options": "長按睇停站選項",
+  "Press and hold, or double-tap and hold, for stop options": "長按，或者㩒兩下再㩒住，睇停站選項",
   "You have reached stop {stop}.": "您已到達停留點{stop}。",
   "In {distance}, {cue}": "{distance}後，{cue}",
   "In about {distance}, {cue}": "大約{distance}後，{cue}",

@@ -23,7 +23,7 @@ async function pinned() {
   return { screen, opened, pin: screen.button("Stop 3, Botanic Garden. Open stop") };
 }
 
-const pointer = (type: string, x = 10, y = 10) => new window.PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, button: 0, clientX: x, clientY: y }) as unknown as Event;
+const pointer = (type: string, x = 10, y = 10, pointerType = "touch") => new window.PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, button: 0, clientX: x, clientY: y, pointerType }) as unknown as Event;
 const wait = (ms: number) => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
 /** A tap as a finger makes it: down, up, then the click it sends (detail 1). */
 async function tap(pin: Element) {
@@ -36,7 +36,7 @@ async function tap(pin: Element) {
 
 test("a stop's pin held opens its card; the lift after it opens nothing more", async () => {
   const { opened, pin } = await pinned();
-  assert.equal(pin.getAttribute("title"), "Press and hold for stop options", "the hint, read as its description");
+  assert.equal(pin.getAttribute("title"), "Press and hold, or double-tap and hold, for stop options", "the hint, read as its description");
   await act(async () => void pin.dispatchEvent(pointer("pointerdown")));
   await wait(LONG_PRESS_MS / 2);
   assert.equal(opened.length, 0, "not yet");
@@ -76,4 +76,29 @@ test("Enter or Space on the focused pin opens its card", async () => {
   assert.deepEqual(opened, [pin]);
   await press(pin, " ");
   assert.equal(opened.length, 2);
+});
+
+// 2026-12-13 review: TalkBack and VoiceOver may send their press as a click with detail 1, not 0.
+test("a screen reader's press, a click with no finger or mouse behind it, opens the card whatever its detail", async () => {
+  const { opened, pin } = await pinned();
+  await act(async () => void pin.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1 }) as unknown as Event));
+  assert.deepEqual(opened, [pin]);
+  await act(async () => void pin.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 0 }) as unknown as Event));
+  assert.equal(opened.length, 2);
+});
+
+test("a finger's quick tap or a mouse click still opens nothing, and a screen reader's press after it opens the card", async () => {
+  const { opened, pin } = await pinned();
+  await tap(pin);
+  await act(async () => {
+    pin.dispatchEvent(pointer("pointerdown", 10, 10, "mouse"));
+    pin.dispatchEvent(pointer("pointerup", 10, 10, "mouse"));
+    pin.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1 }) as unknown as Event);
+  });
+  await wait(LONG_PRESS_MS + 100);
+  assert.equal(opened.length, 0);
+  // Long after, a click with no press behind it: a screen reader's.
+  await wait(1100);
+  await act(async () => void pin.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1 }) as unknown as Event));
+  assert.deepEqual(opened, [pin]);
 });

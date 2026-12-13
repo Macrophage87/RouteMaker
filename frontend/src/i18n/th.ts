@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "ตั้งเป็นจุดถัดไป",
   "{name} is next.": "{name} เป็นจุดถัดไปแล้ว",
   "Stop {number} is next.": "จุดแวะ {number} เป็นจุดถัดไปแล้ว",
-  "Press and hold for stop options": "กดค้างเพื่อดูตัวเลือกของจุดแวะ",
+  "Press and hold, or double-tap and hold, for stop options": "กดค้าง หรือแตะสองครั้งค้างไว้ เพื่อดูตัวเลือกของจุดแวะ",
   "You have reached stop {stop}.": "คุณมาถึงจุดแวะ {stop} แล้ว",
   "In {distance}, {cue}": "ในอีก {distance} {cue}",
   "In about {distance}, {cue}": "ในอีกประมาณ {distance} {cue}",

@@ -35,3 +35,24 @@ test("the stops ahead with the one made next first, the rest as they were", () =
   assert.equal(madeNextSaid({ number: 3, name: "Botanic Garden" }), "Botanic Garden is next.");
   assert.equal(madeNextSaid({ number: 3 }), "Stop 3 is next.");
 });
+
+// A loop (the 2026-12-13 review): its plan's points end on the stop before home, the end its start (replanKept), so a
+// re-route ends on the start, which Make next's order holds second.
+test("on a loop, the re-route after Make next follows its order, ending on the start", () => {
+  const loop = [start, s1, s2, s3];
+  const order = madeNextOrder(loop, s3);
+  const rerouted = inOrder([here, s1, s2, s3, start], order);
+  assert.deepEqual(rerouted, [here, s3, s1, s2, start], "the start kept last");
+  assert.ok(followsOrder(rerouted, order), "Make next settles: its order let go");
+  assert.ok(!followsOrder([here, s1, s2, s3, start], order));
+});
+
+test("on a loop, Undo's plan order settles, from the loop's own plan or a re-route of it", () => {
+  const loop = [start, s1, s2, s3];
+  assert.ok(followsOrder(loop, loop, true), "nothing re-routed yet: already in order, the last stop counted");
+  assert.ok(!followsOrder([start, s1, s3, s2], loop, true));
+  const back = inOrder([here, s3, s1, s2, start], loop);
+  assert.deepEqual(back, [here, s1, s2, s3, start]);
+  assert.ok(followsOrder(back, loop), "the plan's order back: let go, so Best order and via skipping come back");
+  assert.ok(!followsOrder([here, s3, s1, s2, start], loop), "still Make next's: asked again");
+});

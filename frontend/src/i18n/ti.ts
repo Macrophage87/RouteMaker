@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "ቀጻሊ ግበሮ",
   "{name} is next.": "{name} ቀጻሊ እዩ።",
   "Stop {number} is next.": "መዕረፊ {number} ቀጻሊ እዩ።",
-  "Press and hold for stop options": "ንኣማራጺታት መዕረፊ ጠዊቕካ ሓዞ",
+  "Press and hold, or double-tap and hold, for stop options": "ንኣማራጺታት መዕረፊ ጠዊቕካ ሓዞ፡ ወይ ክልተ ግዜ ጠዊቕካ ሓዞ",
   "You have reached stop {stop}.": "መዕረፊ {stop} በጺሕኩም።",
   "In {distance}, {cue}": "ኣብ {distance}፣ {cue}",
   "In about {distance}, {cue}": "ኣብ ዳርጋ {distance}፣ {cue}",

@@ -477,8 +477,11 @@ interface DoneMark {
   order: readonly LonLat[];
   jumped: boolean;
   reorder: boolean;
-  /** Make next's (no stop passed over): the stop made next before it, and the order then due, to put back. */
-  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null };
+  /**
+   * Make next's (no stop passed over): the stop made next before it, and the order then due, to put back; `order`, the
+   * one it made due, so its Undo drops only a re-route asked in that order.
+   */
+  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null; order: readonly LonLat[] };
 }
 
 /**
@@ -1241,6 +1244,9 @@ export function RideMode({
   const statsRef = useRef<RideStats>(resumeStats ? statsPause(resumeStats) : statsStart(Date.now()));
   // Each re-plan's ticket: "Keep the planned route" or a newer re-plan voids an older one's answer.
   const replanTicket = useRef(0);
+  // The last re-route asked (its ticket) and the order it was asked in (orderDue then): Undo after Make next drops one
+  // still under way only where it is Make next's own.
+  const askedOrder = useRef<{ ticket: number; order: readonly LonLat[] | null } | null>(null);
   // The ticket of the automatic re-plan under way (off route, not asked for), voided once back on the planned route.
   const autoReplan = useRef<number | null>(null);
   // Where the last new route was asked from, until the rider is on its line (lib/navigate.ts replanHeld).
@@ -1709,6 +1715,7 @@ export function RideMode({
         return false;
       }
       const ticket = (replanTicket.current += 1);
+      askedOrder.current = { ticket, order };
       autoReplan.current = !asked && !via && !done ? ticket : null;
       // The re-route a stop reached out of order calls for: made once, and not voided by being on a line again (the rider
       // may stand on the one planned while they lingered, through the stop).
@@ -1926,9 +1933,11 @@ export function RideMode({
         return false;
       }
       plan.current = { points, loop: false };
-      // In the order Make next (or its Undo) asked: done with it, and the new line's first stop is the one named.
-      if (order && followsOrder(points, order)) {
-        if (orderDue.current === order) orderDue.current = null;
+      // In the order Make next (or its Undo) made due: done with it, and the new line's first stop is the one named. Also
+      // where a re-route asked before it (or in another order) happens to follow it.
+      const due = orderDue.current;
+      if (due && followsOrder(points, due)) {
+        orderDue.current = null;
         setMadeNext(null);
       }
       // Ridden in the quickest order now: a later re-route keeps it, until another stop is jumped.
@@ -3509,8 +3518,9 @@ export function RideMode({
     focusDue.current = "next";
     if (fixed || markDoneJumps(stops, stop) !== true) return;
     const said = madeNextSaid(stop);
-    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null } });
-    orderDue.current = madeNextOrder(plan.current.points, stop.point);
+    const made = madeNextOrder(plan.current.points, stop.point);
+    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null, order: made } });
+    orderDue.current = made;
     setMadeNext(stop.point);
     jumpedRef.current = false;
     reorderDue.current = true;
@@ -3534,18 +3544,19 @@ export function RideMode({
     focusDue.current = "next";
     if (mark.next) {
       // Make next undone: the Next line as it was at once; a re-route asked for it and still under way is dropped, and
-      // one already taken is followed by one in the plan's order then.
+      // one already taken is followed by one in the plan's order then. Another under way (asked before Make next, or
+      // not in its order: off the line, say) is left to come, and the plan's order is asked after it.
       setMadeNext(mark.next.made);
       orderDue.current = mark.next.due;
       jumpedRef.current = mark.jumped;
       reorderDue.current = mark.reorder;
-      if (gate.busy) {
+      if (gate.busy && askedOrder.current?.ticket === replanTicket.current && askedOrder.current.order === mark.next.order) {
         replanTicket.current += 1;
         autoReplan.current = null;
         setReplanning(false);
         setReplanNote("");
       }
-      if (followsOrder(plan.current.points, mark.order)) return;
+      if (followsOrder(plan.current.points, mark.order, plan.current.loop)) return;
       // Its route already taken: the stop that was next is named again at once, the line kept until the plan's order comes.
       setMadeNext(mark.next.was ?? mark.next.made);
       orderDue.current = mark.order;

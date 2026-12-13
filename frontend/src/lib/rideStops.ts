@@ -114,9 +114,14 @@ export function inOrder(points: readonly LonLat[], order: readonly LonLat[]): Lo
   return [points[0], ...middle, points[points.length - 1]];
 }
 
-/** Whether the stops of `points` (a plan's, its start first) already run in `order`'s sequence. */
-export function followsOrder(points: readonly LonLat[], order: readonly LonLat[]): boolean {
-  const seen = points.map((p) => order.indexOf(p)).filter((i) => i >= 0);
+/**
+ * Whether the stops of `points` (a plan's, its start first) already run in `order`'s sequence. Only the points between
+ * the ends count, as in `inOrder`: the start and the end are kept where they are. On a loop the end is the start, so
+ * a loop's re-route ends on the place `order` may hold anywhere (Make next puts it second: `madeNextOrder`), and a
+ * loop's own plan (`loop`, the end not among its points) has no end to leave out.
+ */
+export function followsOrder(points: readonly LonLat[], order: readonly LonLat[], loop = false): boolean {
+  const seen = points.slice(1, loop ? points.length : -1).map((p) => order.indexOf(p)).filter((i) => i >= 0);
   return seen.every((v, i) => i === 0 || seen[i - 1] < v);
 }
 

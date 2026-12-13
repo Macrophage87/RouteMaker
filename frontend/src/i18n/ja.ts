@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "次にする",
   "{name} is next.": "{name}を次にしました。",
   "Stop {number} is next.": "立ち寄り地点{number}を次にしました。",
-  "Press and hold for stop options": "長押しで立ち寄り先のオプション",
+  "Press and hold, or double-tap and hold, for stop options": "長押し、またはダブルタップして長押しで立ち寄り先のオプション",
   "You have reached stop {stop}.": "立ち寄り地点{stop}に到着しました。",
   "In {distance}, {cue}": "{distance}先、{cue}",
   "In about {distance}, {cue}": "約{distance}先、{cue}",

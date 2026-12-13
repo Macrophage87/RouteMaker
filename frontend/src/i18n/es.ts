@@ -139,7 +139,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Make next": "Hacer siguiente",
   "{name} is next.": "{name} es la siguiente.",
   "Stop {number} is next.": "La parada {number} es la siguiente.",
-  "Press and hold for stop options": "Mantenga pulsado para ver las opciones de la parada",
+  "Press and hold, or double-tap and hold, for stop options": "Mantenga pulsado, o toque dos veces y mantenga, para ver las opciones de la parada",
   "You have reached stop {stop}.": "Ha llegado a la parada {stop}.",
   "In {distance}, {cue}": "En {distance}, {cue}",
   "In about {distance}, {cue}": "En unos {distance}, {cue}",

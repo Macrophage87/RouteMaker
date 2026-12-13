@@ -92,8 +92,8 @@ the focus is on it.""",
          """The to-go line under the turn is read in full. Its Next line is a button, named "Next stop: Union Market,
 1.2 mi. Open stop" and described by its time ("about 8 min, arriving about 6:42 AM"), and To the end is read in both
 units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"). A stop's pin on the map is a button named
-"Stop 3, Botanic Garden. Open stop", described as "Press and hold for stop options"; a touch opens it by holding,
-and Enter or Space on the focused pin, or a screen reader's own press, opens it too. Either opens the stop's card, a dialog
+"Stop 3, Botanic Garden. Open stop", described as "Press and hold, or double-tap and hold, for stop options"; a touch opens it by holding,
+and Enter or Space on the focused pin, or a screen reader's own press (its double-tap), opens it too. Either opens the stop's card, a dialog
 whose heading is the stop's name; the focus moves to that heading. The card's map is a picture named "Map around the
 stop", and the line under it says where you are from the stop, such as "You are 0.6 mi southwest", whether the map
 shows you as a dot or an arrow. Close, Escape or Back closes it and puts the focus back on the button or pin that

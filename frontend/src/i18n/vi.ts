@@ -131,7 +131,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Make next": "Đặt làm điểm tiếp theo",
   "{name} is next.": "{name} là điểm tiếp theo.",
   "Stop {number} is next.": "Điểm dừng {number} là điểm tiếp theo.",
-  "Press and hold for stop options": "Nhấn giữ để xem tùy chọn điểm dừng",
+  "Press and hold, or double-tap and hold, for stop options": "Nhấn giữ, hoặc nhấn đúp và giữ, để xem tùy chọn điểm dừng",
   "You have reached stop {stop}.": "Bạn đã đến điểm dừng {stop}.",
   "In {distance}, {cue}": "Trong {distance}, {cue}",
   "In about {distance}, {cue}": "Trong khoảng {distance}, {cue}",
