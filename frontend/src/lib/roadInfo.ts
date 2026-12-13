@@ -89,6 +89,13 @@ export const TRAIL_LINK_SITES = [
   "https://www.nps.gov/",
   "https://myfwc.com/",
   "https://www.fdacs.gov/",
+  "https://jamesriverpark.org/",
+  "https://www.dcr.virginia.gov/",
+  "https://www.albemarle.org/",
+  "https://www.fm.virginia.edu/",
+  "https://www.jamescitycountyva.gov/",
+  "https://fcva.us/",
+  "https://fs.usda.gov/",
 ];
 
 /**

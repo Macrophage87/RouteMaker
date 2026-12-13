@@ -278,4 +278,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "{pct}% full": "{pct}% 滿",
   "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} 而家唔需要單車（{fill}），所以唔可以完成調配踩車。揀過另一個，或者由計劃揀。",
   "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} 而家唔多車（{fill}），所以唔可以開始調配踩車。揀過另一個，或者由計劃揀。",
+  "doesn't have a bike for everyone in your party right now": "而家冇足夠單車俾你哋全組人",
+  "doesn't have a free slot for everyone in your party right now": "而家冇足夠空位俾你哋全組人",
+  "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有 {n} 架電動單車。試吓另一種單車，或者移吓起點。",
+  "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有 {n} 架普通單車。試吓另一種單車，或者移吓起點。",
+  "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "目的地 {distance} 內而家冇站有 {n} 個空位。移吓目的地。",
 };

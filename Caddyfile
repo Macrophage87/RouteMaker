@@ -55,14 +55,16 @@
 
 	# Request bodies (v0.7.0): 1 MiB, but 5 MiB for a saved or shared route and the rest of
 	# the account's own paths (/api/me/...), whose routes are up to 4 MB
-	# (core.accounts.ROUTE_MAX_BYTES; Django reads at most 5 MiB, DATA_UPLOAD_MAX_MEMORY_SIZE).
+	# (core.accounts.ROUTE_MAX_BYTES; Django reads at most 5 MiB, DATA_UPLOAD_MAX_MEMORY_SIZE),
+	# and for a Network and advocacy post's figures and data files (core.network_posts, up to 4
+	# and 5 MB).
 	# The beta's nginx template sets the same two sizes on the same paths
 	# (tests/test_beta_overlay.py holds them equal).
-	@routes_body path_regexp ^/api/(shared-routes|me)(/|$)
+	@routes_body path_regexp ^/(api/(shared-routes|me)(/|$)|network/)
 	request_body @routes_body {
 		max_size 5MiB
 	}
-	@other_body not path_regexp ^/api/(shared-routes|me)(/|$)
+	@other_body not path_regexp ^/(api/(shared-routes|me)(/|$)|network/)
 	request_body @other_body {
 		max_size 1MiB
 	}

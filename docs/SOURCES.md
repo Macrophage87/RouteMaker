@@ -619,8 +619,9 @@ No credit: nothing from these is used.
   climb, the effort model and the Hills slider. Retrieved by each rebuild's ELEVATION
   stage, which records the tiles and their dates in its run's log; never fetched on the
   development host (docs/OPERATIONS.md says why).
-- Dataset: 3DEP 1/3 arc-second DEM (about 33 ft (10 m) a pixel), the four one-degree cells over the
-  coverage (n40w078, n40w077, n39w078, n39w077) at
+- Dataset: 3DEP 1/3 arc-second DEM (about 33 ft (10 m) a pixel), the one-degree cells over every box
+  of the areas a deployment serves (the home box first took n40w078, n40w077, n39w078, n39w077; the
+  plan lists them all, `scripts/build_contours.py --print-plan`) at
   <https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/> (listed 2026-10-11:
   370 to 500 MB each, last modified 2026-04-09 to 2026-05-12); the Topo lines map layer's contours,
   made by `scripts/build_contours.py` on the build host (docs/OPERATIONS.md, "Topo lines").
@@ -1742,3 +1743,9 @@ boundaries; core/report_log.py).
   North Port, Florida State Parks, the Florida Forest Service, the National Park Service, FWC),
   placed by the trail's names, else by the smallest preserve box (OpenStreetMap outlines, read
   2026-12-09) that holds it; `LAND_MANAGERS` in `src/routemaker/more_links.py`. Links only.
+- **Virginia trail land managers** (the owner, 2026-12-12, #1690): in Virginia beyond the DC
+  area, where MORE's guide does not reach, the panel links a mountain-bike trail to its land
+  manager's own page for it (Virginia State Parks, Friends of James River Park, Albemarle County,
+  UVA Facilities, James City County, Frederick County, the U.S. Forest Service), pages read
+  2026-12-12, matched by the trail's name only; `LAND_MANAGERS["virginia"]` in
+  `src/routemaker/more_links.py`. Links only.

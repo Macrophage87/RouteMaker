@@ -900,7 +900,7 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "R371-5 the route's ring is never shown",
         MG,
-        '  map.setPaintProperty("route-ring", "line-opacity", paint.haloOpacity);\n',
+        '  map.setPaintProperty("route-ring", "line-opacity", faded(paint.haloOpacity));\n',
         "",
         "ts",
         TS,
@@ -1038,7 +1038,7 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "W12 route unpaved mark never dimmed",
         MG,
-        '  map.setPaintProperty(ROUTE_UNPAVED_LAYER_ID, "line-opacity", paint.sectionOpacity);\n',
+        '  map.setPaintProperty(ROUTE_UNPAVED_LAYER_ID, "line-opacity", faded(paint.sectionOpacity));\n',
         "",
         "ts",
         TS,

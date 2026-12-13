@@ -5725,3 +5725,105 @@ class TestRedForTheHourAlone:
             timed_event(1500.0, 4000.0, 1.25), severity=model.ORANGE, max_severity=model.ORANGE
         )
         assert refine.avoidance_severity(capped) == model.RED
+
+
+class TestRoadsideTrackTiming:
+    """A roadside cycle track's junctions take the road beside's priority through `analyse`
+    (the owner, 2026-12-12), read once a way, and with no `/locate` without events (the review
+    of #1686)."""
+
+    WAY = 77
+
+    @pytest.fixture
+    def track(self, monkeypatch):
+        from core import beside_roads
+        from routemaker.trace_junctions import RawJunction
+
+        # A cycle track ridden east beside a primary road, a residential side street crossing
+        # it at 100 m.
+        pieces = [
+            routing.Piece(
+                self.WAY,
+                BASE[0] + i * 1e-3,
+                BASE[1],
+                100.0,
+                use="cycleway",
+                heading_in=90.0,
+                heading_out=90.0,
+            )
+            for i in range(3)
+        ]
+        crossing = RawJunction(
+            m=100.0,
+            lon=BASE[0] + 1e-3,
+            lat=BASE[1],
+            in_edge_id=None,
+            in_way=self.WAY,
+            out_way=self.WAY,
+            movement=Movement.STRAIGHT,
+            in_use="cycleway",
+            out_use="cycleway",
+            others=(("road", False), ("road", False)),
+            other_classes=("residential", "residential"),
+            in_heading=90.0,
+            other_headings=(0.0, 180.0),
+        )
+        roadside = type("Roadside", (tuple,), {"roadside": True, "sidewalk": False})
+
+        def reading(trace, shape, marks=False, own=None):
+            return trace_junctions.EdgeReading((100.0, 100.0, 100.0), ((0, crossing),), ())
+
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+        monkeypatch.setattr(routing, "pieces_of_trace", lambda trace, shape=None: pieces)
+        monkeypatch.setattr(
+            routing, "decode_polyline6", lambda s: [BASE, (BASE[0] + 3e-3, BASE[1])]
+        )
+        monkeypatch.setattr(
+            routing,
+            "classify",
+            lambda p, when, roadway_only=False: [roadside(("1", "path"))] * len(p),
+        )
+        monkeypatch.setattr(refine.trace_junctions, "read_edges", reading)
+        monkeypatch.setattr(refine, "events_of_raws", lambda raws, ctx, deadline: [])
+        asked: list = []
+
+        def locate(spots, timeout_s):
+            asked.append(timeout_s)
+            road = [(BASE[0] - 0.01, BASE[1] + 1e-4), (BASE[0] + 0.01, BASE[1] + 1e-4)]
+            return [
+                [
+                    {
+                        "correlated_lon": lon,
+                        "correlated_lat": BASE[1] + 1e-4,
+                        "distance": 11.0,
+                        "edge": {"classification": {"classification": "primary"}},
+                        "edge_info": {"way_id": 5, "shape": dedodge.encode_polyline6(road)},
+                    }
+                ]
+                for lon, _lat in spots
+            ]
+
+        monkeypatch.setattr(beside_roads, "_locate", locate)
+        return asked
+
+    @staticmethod
+    def trip(shape="x"):
+        return {"legs": [{"shape": shape}], "summary": {"length": 0.3, "time": 60.0, "cost": 1.0}}
+
+    def test_the_tracks_side_street_costs_what_it_costs_on_the_road(self, track) -> None:
+        ctx = context()
+        # Without events nothing is asked, and the track gives way as before.
+        before = refine.analyse(self.trip(), ctx, ctx.deadline, with_events=False)
+        assert track == []
+        assert before.junction_delay_s > 0
+        # With them, the road beside is read once, within the candidate's own deadline.
+        read = refine.analyse(self.trip(), ctx, ctx.deadline)
+        assert len(track) == 1 and track[0] <= ctx.deadline.per_call_s
+        # Along a primary road a residential side street costs nothing.
+        assert read.junction_delay_s == 0
+        # Another candidate over the same way (another shape): not asked again, and now read
+        # alike without events too.
+        again = refine.analyse(self.trip("y"), ctx, ctx.deadline)
+        quick = refine.analyse(self.trip("z"), ctx, ctx.deadline, with_events=False)
+        assert again.junction_delay_s == quick.junction_delay_s == 0
+        assert len(track) == 1

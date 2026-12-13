@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { ROUTE_TRAIL_LAYER_IDS, ROCK_EDGE_PX, ROCK_PX, ROCK_SPACING_PX, routeTrailFeatures, routeTrailLayers } from "./routeTrailLayers.ts";
 import { TRAIL_ROCK } from "./trailRocks.ts";
 import { ROUTE_LINE_WIDTH } from "./routeColours.ts";
+import { setRouteSections } from "./mapGlue.ts";
+import { focusedOpacity } from "./legFocus.ts";
 
 // Stephen, 2026-11-07, of the ribbon's trail colours and rocks: "Put that on the main track too", "and map, makes it
 // easy to tell you're on a mtb trail".
@@ -44,7 +46,25 @@ test("the stones sit either side of the route's width, one spacing in both layer
   // Drawn and kept current by the map, faded with the route's sections.
   const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
   assert.match(map, /for \(const layer of routeTrailLayers\(\)\) map\.addLayer\(layer as never\);/);
-  assert.match(map, /\?\.setData\(routeTrailFeatures\(stale \? null : route\) as never\);/);
-  const glue = readFileSync(new URL("./mapGlue.ts", import.meta.url), "utf8");
-  assert.match(glue, /for \(const id of ROUTE_TRAIL_LAYER_IDS\) if \(!map\.getLayer \|\| map\.getLayer\(id\)\) map\.setPaintProperty\(id, "line-opacity", paint\.sectionOpacity\);/);
+  assert.match(map, /\?\.setData\(focusFeatures\(routeTrailFeatures\(stale \? null : route\) as never, line, focus\) as never\);/);
+});
+
+test("the trail layers are faded with the route's sections: stale, and the later legs on a ride with stops", () => {
+  const paint: Array<[string, string, unknown]> = [];
+  const ids: readonly string[] = ROUTE_TRAIL_LAYER_IDS;
+  const map = {
+    getLayer: (id: string) => (ids.includes(id) ? { id } : undefined),
+    getSource: () => undefined,
+    setPaintProperty: (id: string, name: string, value: unknown) => void paint.push([id, name, value]),
+  };
+  const opacities = (id: string) => paint.filter(([layer, name]) => layer === id && name === "line-opacity").map(([, , value]) => value);
+  const focus = { fromM: 0, toM: 1112 };
+  setRouteSections(map as never, route as never, false);
+  setRouteSections(map as never, route as never, true);
+  setRouteSections(map as never, route as never, false, undefined, focus);
+  const sections = opacities("route-stress");
+  assert.equal(sections.length, 3);
+  assert.deepEqual(sections.slice(0, 2), [1, 0.45], "shown, then a stale route dimmed");
+  assert.deepEqual(sections[2], focusedOpacity(1, focus), "the later legs faded");
+  for (const id of ROUTE_TRAIL_LAYER_IDS) assert.deepEqual(opacities(id), sections, id);
 });

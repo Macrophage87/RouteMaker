@@ -206,7 +206,7 @@ would plan.</li>
 <li>Every route is a draft with a link to open it in the app. Nothing is saved until you say so. On the web,
 drafts are kept a week (our default) and listed in the app's Load route; an assistant's test plans are
 archived and left out.</li>
-<li>For riders, the connection on the web can add routes to My routes, read them, and tag, archive or restore them when you ask, but never rename them or delete one of its own accord. Instance admins can also have it write draft Featured routes posts.</li>
+<li>For riders, the connection on the web can add routes to My routes, read them, and tag, archive or restore them when you ask, but never rename them or delete one of its own accord. Instance admins can also have it write draft Featured routes and Network and advocacy posts.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> How the planner works: <a href="/about/routing.html">Routing</a>. How the site is built: <a href="/about/architecture.html">Architecture</a>.</p>
 </div>
@@ -407,7 +407,8 @@ sidewalk beside the trail it meant, and move it.</p>
 </div></details>
 <h2 id="tools">What an assistant can do</h2>
 <p>The assistant has twenty-four tools for planning routes, described here, and five for advocacy
-(<a href="#advocacy">below</a>); instance admins get five more on the web. Only <code>save_route</code> adds to My routes and only <code>organize_route</code> tags, archives or restores a saved route, each only when you ask, and <code>archive_draft</code> only hides the assistant's own drafts; an admin's <code>draft_route_post</code> writes a draft post that only admins see.</p>
+(<a href="#advocacy">below</a>); instance admins get six more on the web. Only <code>save_route</code> adds to My routes and only <code>organize_route</code> tags, archives or restores a saved route, each only when you ask, and <code>archive_draft</code> only hides the assistant's own drafts; an admin's <code>draft_route_post</code> and <code>draft_network_post</code> write draft posts that only
+admins see.</p>
 <p>In an assistant app that shows MCP Apps (Claude does), a planned route appears under the answer: a map colored
 by traffic stress, a stress ribbon over the elevation profile, and buttons to open it in the app, get its GPX file,
 get a picture (on the web) or ask to save it. On a Mass Ride the map and graphs show rider flow and the corkers
@@ -468,6 +469,9 @@ on its line offers Update route. Otherwise it saves the route by its via points 
 <tr><th scope="row"><code>route_picture</code></th><td>Through the connector on the web, when you ask for a picture: the draft's map and graphs (on a Mass Ride, its flow and corkers too) as one image, with a link to share that works while the draft is kept.</td></tr>
 <tr><th scope="row"><code>cue_cards</code></th><td>Through the connector on the web, when you ask for turn cues as images: phone-sized images, as Plan's cue sheet image, each row the miles, an arrow, the turn and the road, with stops by number or by the names you give. Dark images for a night ride if you ask. A long route takes several images, Part 1 of N; the last holds the credits.</td></tr>
 <tr><th scope="row"><code>draft_route_post</code></th><td>Instance admins only, on the web: writes a Featured routes post as a draft around a draft route or a line to follow, for an admin to publish (see <a href="#mcp-posts">below</a>).</td></tr>
+<tr><th scope="row"><code>draft_network_post</code></th><td>Instance admins only, on the web:
+writes a Network and advocacy post as a draft: an analysis with a summary, sections, maps and charts, and data
+files to download (CSV, GeoJSON or JSON), for an admin to publish (see <a href="#mcp-network-posts">below</a>).</td></tr>
 <tr><th scope="row"><code>mark_closed</code>, <code>extend_closure</code>, <code>end_closure</code> and
 <code>agent_closures</code></th><td>Instance admins only, on the web, for the park-closure agent: close a stretch
 named in a park agency's alert, extend it a day while the alert stays, end it once the alert is gone, and list the
@@ -752,6 +756,19 @@ spot it was taken when the file has none. A described photo it does not send wai
 photos already added stay.</li>
 <li>Disconnecting the assistant in Settings ends it.</li>
 </ul>
+<h3 id="mcp-network-posts">Network and advocacy posts, for instance admins</h3>
+<p>Network and advocacy, at /network/ on the site, is the blog for analyses of the bike network, such as
+which streets and crossings hold back the calm streets, grouped by region. The connector can write one as a draft
+with <code>draft_network_post</code>, under the same rules as Featured routes posts: always a draft, replace to
+rewrite it, and nothing once it has left draft.</p>
+<ul>
+<li>The assistant describes each map or chart (alt text, an optional caption, and the section it goes under) and
+each data file (its name and title), and gets an upload link for each. It sends a figure as a PNG or JPEG of at most
+4 MB, or a file as CSV, GeoJSON or JSON of at most 5 MB, once, within 24 hours, while the post is a draft. Text,
+dates and camera details in a picture are removed.</li>
+<li>A figure or file not sent waits on the draft's page, under <strong>For admins</strong>, for an admin to send
+it.</li>
+</ul>
 <h3 id="mcp-local">On your own computer (Claude Desktop, Claude Code and others)</h3>
 <p>The server needs Python 3.11 or later and a copy of the repository; it uses nothing beyond Python
 itself. Add the server to your assistant with these settings:</p>
@@ -780,7 +797,8 @@ the web, a few minutes on your own computer.</p>
 
 <ul>
 <li><strong>Coverage.</strong> Points outside the DC to Baltimore area and Southwest Florida are refused.</li>
-<li><strong>Time.</strong> Each plan of a long ride can take up to a minute. On the web a request
+<li><strong>Time.</strong> Each plan of a long ride can take up to a minute, or a minute and a half for one at
+Trailmaxxing's top. On the web a request
 answers within about a minute, so a long loop may be planned in fewer rounds; the answer says when it
 stopped early, and asking for a revision can still fix it. On your own computer, if the assistant gives
 up first, raise its tool timeout (Claude Code: <code>MCP_TOOL_TIMEOUT=600000</code>) or ask for fewer
@@ -805,7 +823,7 @@ planned.</li>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.38.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.39.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
