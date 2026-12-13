@@ -33,7 +33,14 @@ import {
   rideToRackText,
 } from "./bikeParking.ts";
 import { rackSpotRows } from "./spotNearby.ts";
-import type { LonLat } from "./geo.ts";
+import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, type Box, type LonLat } from "./geo.ts";
+
+// The served boxes: the home box with Virginia's boxes joined (src/config/areas/virginia.json at the repo root,
+// the owner, 2026-12-08), and Southwest Florida's.
+const virginia = JSON.parse(readFileSync(new URL("../../../src/config/areas/virginia.json", import.meta.url), "utf8")) as { boxes: Box[] };
+const SERVED_BOXES: readonly Box[] = [COVERAGE_BBOX, ...virginia.boxes, SOUTHWEST_FLORIDA_BBOX];
+const inServedBoxes = (lon: number, lat: number) =>
+  SERVED_BOXES.some(([west, south, east, north]) => lon >= west && lon <= east && lat >= south && lat <= north);
 
 // About 8.6 m per 0.0001 degree of longitude at this latitude, 11.1 m per 0.0001 of latitude.
 const SPOT: LonLat = [-77.03, 38.9];
@@ -64,7 +71,7 @@ test("the committed file reads, every rack inside the coverage box, DDOT's credi
   const racks = parseBikeParking(raw)!;
   assert.ok(racks.length > 3500, `${racks.length} racks`);
   assert.match(raw.source, /DDOT.*CC BY 4\.0/);
-  for (const r of racks) assert.ok(r.lon >= -78.05 && r.lon <= -76.02 && r.lat >= 38.2 && r.lat <= 39.72, r.id);
+  for (const r of racks) assert.ok(inServedBoxes(r.lon, r.lat), r.id);
 });
 
 test("racks near a spot: within 500 ft, nearest first, three at most", () => {

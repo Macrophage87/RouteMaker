@@ -1278,7 +1278,10 @@ street, as set out under Table B.</figcaption>
     only where nothing else connects. That holds where a rating calls the sidewalk a side path; where the map lets
     bikes use it, it is priced as a sidewalk, and the calm road still wins. Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep
     a link's price, not the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they
-    walk it to the street, and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h]. Fast, Group Ride and any ride planned faster than
+    walk it to the street, and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type on a bike counts that time
+    when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph
+    [10 km/h],
+    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra. Fast, Group Ride and any ride planned faster than
     15 mph [24 km/h] weigh a stretch of sidewalk longer than about 330 ft [100 m], crosswalks included, as they
     weigh an Avoid road when
     choosing a route, so they take one only where nothing better goes; shorter connectors are not counted. The sidewalk
@@ -1524,9 +1527,9 @@ case.</p>
       <li>A dashed line shows each stretch's own figure, so a short busy stretch still
       shows at its true level.</li>
       <li>Avoid stretches are magenta blocks marked "AVOID", or "A" where short. Just
-      above the stress chart, a rated junction is a small dot in its level's stress color, as on the map. A junction
-      no one has rated yet keeps the old marks: an orange triangle for a higher stress junction and a red diamond for a
-      very high stress junction. Other crossings count in the line but
+      above the stress chart, each marked junction is drawn in its level's stress color: a triangle for LTS 3 to 3.5
+      and a diamond for LTS 4 or more. It is filled where riders rated it, and hollow where no one has yet and the
+      planner estimated it. Ride's graph of the road ahead marks junctions the same way. Other crossings count in the line but
       have no marker.</li>
     </ul>
     <p>Without the picture: the chart is a slider named "Elevation and rolling stress
@@ -1701,7 +1704,7 @@ case.</p>
 <p class="next">Next: <a href="/about/routing.html">Routing</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.38.0.</p>
+  <p>Part of RouteMaker's documentation. It describes version 0.39.0.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
 </body>

@@ -6104,6 +6104,78 @@ dialog.plan-ride-settings h2:focus {
   white-space: nowrap;
 }
 
+/* Done on the Next line (Stephen 2026-12-13; "Make sure it's not crowding out the room"): a small outlined check at the
+   line's end. Its touch target is 44 px, but the negative margins give the line no more height than its text, so
+   the top panel keeps its height. */
+.ride .ride-stop-done,
+.ride .ride-stop-mark,
+.ride .ride-stop-offer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font: inherit;
+  line-height: 1;
+}
+
+.ride .ride-stop-done {
+  margin: -12px -12px -12px -10px;
+  color: var(--accent);
+}
+
+/* A flex box, so the line's text strut does not add to the check's height. */
+.ride-togo .ride-togo-done {
+  display: flex;
+  align-items: center;
+}
+
+.ride .ride-stop-done .icon {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+/* A stop's pin pressed: "Botanic Garden · ✓ Mark done ×" in the Next line's place, one line, no taller than it. */
+.ride-togo .ride-stop-offer dt {
+  color: inherit;
+  font-weight: 700;
+  min-width: 0;
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ride-togo .ride-stop-offer dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.ride .ride-stop-mark {
+  gap: 4px;
+  padding: 0 6px;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ride .ride-stop-offer-close {
+  color: var(--text-muted);
+  font-size: 22px;
+  margin-right: -10px;
+}
+
 .ride-actions button,
 .ride-notes button,
 .start-ride button {
@@ -6411,6 +6483,18 @@ dialog.plan-ride-settings h2:focus {
 
 .ride-large .ride-togo dt {
   white-space: nowrap;
+}
+
+/* "Next: {stop}" on one line too: a long stop name ends in "…" inside the card, not past its side. */
+.ride-large .ride-togo .ride-togo-next {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ride-large .ride-togo .ride-togo-next dt {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Where the turn's words do not fit at their smallest, To the end gives way to them (RideMode's fit); screen readers keep it. */
@@ -8019,13 +8103,6 @@ details.fold > summary .icon {
   line-height: 1.1;
 }
 
-/* Skip this stop: the stop's number under the skip mark. */
-.ride .ride-skip-stop {
-  font-size: 20px; /* the ride screen's smallest text */
-  font-weight: 700;
-  line-height: 1.1;
-}
-
 /* The dock button: the time undocked under the dock sign, in figures that do not jump. */
 .ride .ride-dock-button {
   width: 60px;
@@ -8071,6 +8148,25 @@ details.fold > summary .icon {
 .ride-toast p {
   margin: 0;
   white-space: pre-line;
+}
+
+/* Undo after Done (the 2026-12-13 review): at the note's end, in its line, so the note is no taller; its touch target
+   44px tall, reaching into the note's padding. */
+.ride-toast:has(.ride-toast-undo) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ride-toast:has(.ride-toast-undo) p {
+  flex: 1;
+}
+
+.ride-toast .ride-toast-undo {
+  flex: none;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 0 12px;
 }
 
 .ride-menu {
@@ -11612,7 +11708,8 @@ span.route-sketch {
 }
 
 /* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin, its name beside
-   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Not pressable. */
+   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Only the pin is
+   pressable, where Ride offers Mark done for it (2026-12-13); the name lets the map pan under it. */
 .ride-stop {
   display: flex;
   align-items: center;
@@ -11622,6 +11719,12 @@ span.route-sketch {
 .ride-stop .pin {
   cursor: default;
   flex: none;
+}
+.ride-stop button.pin {
+  position: relative;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
 }
 .ride-stop-name {
   font: 700 20px/1.2 var(--font);

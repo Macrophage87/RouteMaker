@@ -9,7 +9,7 @@ import type { BikesharePlan, RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import { DOCK_WATCH_MS, type WatchedDock } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
-import { readRidePrefs } from "./lib/rideOutput.ts";
+import { readRidePrefs, type CueOutput } from "./lib/rideOutput.ts";
 import { rideTripOf } from "./lib/rideTrip.ts";
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
@@ -73,7 +73,12 @@ const docksAnswer = (docks: Array<{ dock: WatchedDock; classic: number; docks: n
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** Ride mode on `route`, its dock watch every 40 ms, the server `serve`; fixes sent by hand. */
-async function shareRide(route: RouteResponse, serve: (url: string, body: { points?: LonLat[]; preset?: string } | null) => Response, onNewPickup?: (here: LonLat, was: WatchedDock) => Promise<boolean>) {
+async function shareRide(
+  route: RouteResponse,
+  serve: (url: string, body: { points?: LonLat[]; preset?: string } | null) => Response,
+  onNewPickup?: (here: LonLat, was: WatchedDock) => Promise<boolean>,
+  output: CueOutput = readRidePrefs(null).output,
+) {
   const asked: Array<{ points: LonLat[]; preset: string }> = [];
   const looked: string[] = [];
   const realFetch = globalThis.fetch;
@@ -99,7 +104,7 @@ async function shareRide(route: RouteResponse, serve: (url: string, body: { poin
       preset="default"
       dials={startDials("bikeshare")}
       trip={rideTripOf(route, points)}
-      prefs={readRidePrefs(null)}
+      prefs={{ ...readRidePrefs(null), output }}
       onPrefs={() => {}}
       follow
       onFollow={() => {}}
@@ -126,28 +131,41 @@ async function shareRide(route: RouteResponse, serve: (url: string, body: { poin
       at += ms;
       await new Promise((resolve) => setTimeout(resolve, ms));
     });
+  /** Waits a watch tick at a time until `holds`, for at most 100 ticks: a loaded machine runs the watch late. */
+  const until = async (holds: () => boolean) => {
+    for (let tick = 0; tick < 100 && !holds(); tick += 1) await wait(40);
+  };
   const done = () => {
     globalThis.fetch = realFetch;
     window.setInterval = realInterval;
     Date.now = realNow;
   };
-  return { screen, asked, looked, fix, wait, done };
+  return { screen, asked, looked, fix, wait, until, done };
 }
 
 test("riding to a drop-off dock that fills: said and shown once, and the bike leg ends at the closest dock with room, the walk on from there", async () => {
+  // The dock fills once the rider is under way: a watch tick before the first fix would find no position.
+  let full = false;
   const r = await shareRide(shareRoute(false), (url, body) => {
-    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: 0 }, { dock: ROOM, classic: 2, docks: 6 }]));
+    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
     if (url === "/api/route" && body?.points) {
       const [from, to] = body.points;
       if (body.preset === "walk") return json(lineRoute(from, to, "walk", { transit: { mode: "walk", key: "w", options: [], steps: [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }], departure: null, credits: [], notes: [] } as never }));
       return json(lineRoute(from, to, "default"));
     }
     return json({}, 404);
-  });
+  }, undefined, "neither");
   try {
     for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
-    await r.wait(300);
+    full = true;
+    await r.until(() => /Riding to 3rd & H St NE/.test(r.screen.text()) && r.asked.some((a) => a.preset === "walk"));
     const text = r.screen.text();
+    // On screen, short mid-ride: the full dock, the new one and how far; said whole (the polite region, "neither" chosen).
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^No free slots at Union Station now\. Riding to 3rd & H St NE, [\d.]+ mi \([\d.]+ km\)\.$/);
+    assert.ok(
+      r.screen.all("status").some((s) => /^No free slots at Union Station now\. Riding to 3rd & H St NE, [\d.]+ mi \([\d.]+ km\) in a straight line\. 6 open docks\.$/.test(s.textContent ?? "")),
+      "the whole news is still said",
+    );
     assert.match(text, /No free slots at Union Station now\./);
     assert.match(text, /Riding to 3rd & H St NE/);
     const ride = r.asked.find((a) => a.preset !== "walk");
@@ -162,10 +180,12 @@ test("riding to a drop-off dock that fills: said and shown once, and the bike le
     const end = ROOM.at;
     const from = along(900);
     for (let i = 1; i <= 12; i += 1) await r.fix([from[0] + ((end[0] - from[0]) * i) / 12, from[1] + ((end[1] - from[1]) * i) / 12], 70);
-    await r.wait(100);
+    await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
     assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
     assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
-    assert.equal((r.screen.text().match(/No free slots at Union Station now\./g) ?? []).length <= 1, true, "told once");
+    const toast = r.screen.container.querySelector(".ride-toast")?.textContent ?? "";
+    const said = r.screen.all("status").map((s) => s.textContent).join(" ");
+    for (const where of [toast, said]) assert.equal((where.match(/No free slots at Union Station now\./g) ?? []).length <= 1, true, "told once");
   } finally {
     r.done();
   }
@@ -173,9 +193,11 @@ test("riding to a drop-off dock that fills: said and shown once, and the bike le
 
 test("walking to a pick-up dock that runs out of classic bikes: the trip is asked again from where the rider is; with no other start, said and shown once", async () => {
   const askedFrom: Array<{ here: LonLat; was: WatchedDock }> = [];
+  // The bikes run out once the rider is under way: a watch tick before the first fix would find no position.
+  let out = false;
   const r = await shareRide(
     shareRoute(true),
-    (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }])) : json({}, 404)),
+    (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: out ? 0 : 4, docks: 9 }])) : json({}, 404)),
     async (here, was) => {
       askedFrom.push({ here, was });
       return false;
@@ -184,7 +206,8 @@ test("walking to a pick-up dock that runs out of classic bikes: the trip is aske
   try {
     await r.fix(along(0, -300), 0);
     await r.fix(along(0, -280), 0);
-    await r.wait(200);
+    out = true;
+    await r.until(() => askedFrom.length > 0 && /No classic bikes at 4th & E St NW now\./.test(r.screen.text()));
     assert.equal(askedFrom.length, 1, "asked once");
     assert.equal(askedFrom[0].was.name, PICKUP.name);
     assert.match(r.screen.text(), /No classic bikes at 4th & E St NW now\./);
@@ -209,6 +232,7 @@ test("a pick-up dock with bikes, or a docks feed that fails: nothing said, the t
     });
     try {
       await r.fix(along(0, -300), 0);
+      await r.until(() => r.looked.length > 0);
       await r.wait(200);
       assert.ok(r.looked.length > 0, "looked at");
       assert.equal(asked, 0);

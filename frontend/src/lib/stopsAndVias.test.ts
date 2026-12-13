@@ -46,13 +46,15 @@ import {
   RESTART_AUTO_SAID,
   detourButtonName,
   insteadName,
-  skipStopName,
+  markDoneJumps,
+  markDoneName,
+  markedDoneSaid,
   restartKept,
   restartReplanSaid,
   restartSaid,
   restartStops,
   restartUnchanged,
-  skippingSaid,
+  withStopBack,
   withoutStop,
 } from "./rideStops.ts";
 
@@ -274,8 +276,24 @@ test("a named stop is cued, said and drawn by its name; the stops ahead are draw
   assert.deepEqual(stopsAhead(model, 1000, points), [], "reached, it is no longer drawn");
   const mark = { point: points[2], number: 1, name: "Union Market" };
   assert.deepEqual(rideStopLabel(mark), { text: "1", said: "Stop 1, Union Market" });
-  assert.equal(skipStopName(mark), "Skip stop 1, Union Market");
-  assert.equal(skippingSaid(mark), "Skipping Stop 1, Union Market. Finding a new route.");
+  // Done on the Next line, and a pin's Mark done (Stephen 2026-12-13).
+  assert.equal(markDoneName(mark), "Mark Union Market done");
+  assert.equal(markDoneName({ number: 2 }), "Mark stop 2 done");
+  // Said at once: nothing waits on a new route (Stephen 2026-12-13: "skip triggers a reroute and takes a while").
+  assert.equal(markedDoneSaid(mark), "Marked Union Market done.");
+  assert.equal(markedDoneSaid({ number: 2 }), "Marked stop 2 done.");
+  // The next stop marked done jumps none; a later one jumps those before it; one not ahead is not marked.
+  const later = { point: points[4], number: 2 };
+  assert.equal(markDoneJumps([mark, later], mark), false);
+  assert.equal(markDoneJumps([mark, later], later), true);
+  assert.equal(markDoneJumps([later], mark), null);
+  // Undo after a re-route left it out: back where it sat in the plan's order, else before the end; never twice.
+  const [a, b, c, d, end, here] = [p(-77.01), p(-77.02), p(-77.03), p(-77.04), p(-77.05), p(-77.0)];
+  assert.deepEqual(withStopBack([here, b, d, end], c, [a, b, c, d, end]), [here, b, c, d, end]);
+  assert.deepEqual(withStopBack([here, d, b, end], c, [a, b, c, d, end]), [here, c, d, b, end], "before the first later one, as reordered");
+  assert.deepEqual(withStopBack([here, b, end], d, [a, b, c, d, end]), [here, b, d, end]);
+  assert.deepEqual(withStopBack([here, end], a, [a, end]), [here, a, end]);
+  assert.deepEqual(withStopBack([here, a, end], a, [a, end]), [here, a, end]);
   assert.equal(insteadName("Water fountain", mark), "Go to Water fountain instead of stop 1, Union Market");
   assert.equal(detourButtonName("Water or restroom", mark), "Detour: water or restroom, or change stop 1");
   assert.equal(detourButtonName("Water or restroom", null), "Detour: water or restroom");

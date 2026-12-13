@@ -1749,5 +1749,6 @@ boundaries; core/report_log.py).
   (Virginia State Parks, Albemarle County, the City of Charlottesville, UVA Facilities, James City
   County, Frederick County, the Friends of James River Park, the U.S. Forest Service and
   Massanutten Resort), placed by the trail's names, else by a box around the system's trails on
-  the PC's Virginia map (read 2026-12-12). A name another place shares (Belle Isle) or a long trail
+  the PC's Virginia map (pages and boxes read 2026-12-12; `LAND_MANAGERS["virginia"]` in
+  `src/routemaker/more_links.py`). A name another place shares (Belle Isle) or a long trail
   that leaves the manager's land (the Tuscarora) counts only inside its box. Links only.
