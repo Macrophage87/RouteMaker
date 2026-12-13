@@ -253,11 +253,14 @@ def long_calm_capped(cap_s: float) -> Iterator[None]:
 
 def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
     """The whole request's budget: the long calm ride's for a long ride planned leg by leg
-    (no more than `long_calm_capped` allows), the long ride's for any other long ride or long
-    calm plan, else the ordinary one."""
+    (no more than `long_calm_capped` allows, never under the long ride's), the long ride's for
+    any other long ride or long calm plan, else the ordinary one."""
     if long_ride and long_calm:
         cap_s = _long_calm_cap_s.get()
-        return LONG_CALM_RIDE_BUDGET_S if cap_s is None else min(LONG_CALM_RIDE_BUDGET_S, cap_s)
+        if cap_s is None:
+            return LONG_CALM_RIDE_BUDGET_S
+        # Never below any other long ride's budget: a capped caller keeps what it had before.
+        return min(LONG_CALM_RIDE_BUDGET_S, max(LONG_PLAN_BUDGET_S, cap_s))
     if long_ride or long_calm:
         return LONG_PLAN_BUDGET_S
     return PLAN_BUDGET_S

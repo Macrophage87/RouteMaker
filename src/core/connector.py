@@ -180,7 +180,7 @@ class InProcessApi:
         from . import routing
 
         # A long calm ride's plan counts from the /mcp request's start, and ends with
-        # AFTER_PLAN_S of the call's budget left (#1693).
+        # AFTER_PLAN_S of the call's budget left, but no shorter than any long ride's (#1693).
         with routing.long_calm_capped(CALL_BUDGET_S - AFTER_PLAN_S):
             return self._route(body)
 
