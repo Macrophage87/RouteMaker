@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
-import { RideMode } from "./RideMode.tsx";
+import { RideMode, rideVoice } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -887,6 +887,32 @@ test("the details close when the stop is marked done, and stay closed for a next
     assert.equal(nextOf(r.screen), "Next: Bike shop");
     assert.equal(r.screen.all("region", "Stop details").length, 0);
   } finally {
+    r.done();
+  }
+});
+
+test("once open, a stop's details stay open while the fix jitters back out past 500 ft, and are said once", async () => {
+  const points = [along(0), along(1000), along(2000)];
+  VIA_MARKS.setDetails(points[1], "Ring the bell at the gate");
+  const speak = rideVoice.speak;
+  const said: string[] = [];
+  rideVoice.speak = (text: string) => void said.push(text);
+  const r = await rideThrough(points, { 1: "Farm stand" });
+  const ahead = () => r.screen.all("region", "Stop details");
+  try {
+    for (let m = 0; m <= 800; m += 50) await r.fix(along(m), 90);
+    await r.fix(along(870), 90);
+    assert.equal(ahead().length, 1, "open within about 500 ft");
+    for (const m of [835, 860, 830, 845]) {
+      await r.fix(along(m), 90);
+      assert.equal(ahead().length, 1, `still open at ${1000 - m} m`);
+    }
+    await r.fix(along(880), 90);
+    assert.equal(said.filter((text) => text.includes("Ring the bell at the gate")).length, 1, "said once");
+    for (let m = 900; m <= 1150; m += 25) await r.fix(along(m), 90);
+    assert.equal(ahead().length, 0, "reached: closed");
+  } finally {
+    rideVoice.speak = speak;
     r.done();
   }
 });

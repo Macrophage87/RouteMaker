@@ -202,3 +202,23 @@ export function RideStopCard({
     </dialog>
   );
 }
+
+/**
+ * A stop's read-only card when viewing a route (Go, an opened link), opened from its pin (lockedStopPin.ts): Close puts
+ * the focus back on that pin.
+ */
+export function ViewStopCard({ stop, place, pin, line, onClose }: { stop: RideStopMark; place?: string; pin: HTMLElement; line: readonly LonLat[]; onClose: () => void }) {
+  return (
+    <RideStopCard
+      stop={stop}
+      next={false}
+      rider={null}
+      line={line}
+      place={place}
+      onClose={() => {
+        pin.focus();
+        onClose();
+      }}
+    />
+  );
+}

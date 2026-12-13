@@ -2,8 +2,10 @@
 // stop and get more details. Also, the stop name should always show up on the map, both when viewing and on the ride").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { click, render } from "./testSupport/render.ts";
-import { RideStopCard } from "./RideStopCard.tsx";
+import { act, useEffect, useRef, useState } from "react";
+import { click, press, render } from "./testSupport/render.ts";
+import { RideStopCard, ViewStopCard } from "./RideStopCard.tsx";
+import { lockStopPin } from "./lockedStopPin.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { STOP_LABEL_LAYER, STOP_LABEL_MAX, shortStopName, stopLabelFeatures, stopLabelLayer } from "./lib/stopLabels.ts";
 import { DARK_PAINT } from "./lib/darkPaint.ts";
@@ -56,4 +58,61 @@ test("the names read clearly and give way to the street names: Atkinson, 15 px o
   // Dark text on white on the light map; light text on the dark map's halo, put back when it turns light.
   assert.equal(DARK_PAINT[STOP_LABEL_LAYER]["text-color"], "#ffffff");
   assert.equal(overlayLightPaint().find((l) => l.id === STOP_LABEL_LAYER)?.paint?.["text-color"], "#0f172a");
+});
+
+/** Go's map as far as a stop's pin goes: the locked pin (lockedStopPin.ts) and the card it opens. */
+function GoPin({ locked }: { locked: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pin, setPin] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const element = document.createElement("div");
+    element.className = "pin pin-via";
+    element.textContent = "2";
+    lockStopPin(element, locked, { name: "Stop 2, Grocery. Open stop", open: () => setOpen(true) });
+    box.current?.append(element);
+    setPin(element);
+    return () => element.remove();
+  }, [locked]);
+  return (
+    <>
+      <div ref={box} />
+      {open && pin && <ViewStopCard stop={stop} pin={pin} line={[]} place="Stop 2 · 4.3 mi from the start" onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+const pointer = (type: string, x: number) => new window.PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, button: 0, clientX: x, clientY: 10, pointerType: "mouse" }) as unknown as Event;
+/** A mouse press from x0 to x1: down, up, and the click the browser sends at the lift. */
+async function mouse(el: Element, x0: number, x1: number) {
+  await act(async () => {
+    el.dispatchEvent(pointer("pointerdown", x0));
+    el.dispatchEvent(pointer("pointerup", x1));
+    el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1, clientX: x1, clientY: 10 }) as unknown as Event);
+  });
+}
+
+test("in Go a stop's pin is a button: a tap opens its card, Close puts the focus back on the pin", async () => {
+  let lockedSaid = 0;
+  const screen = await render(<GoPin locked={() => (lockedSaid += 1)} />);
+  const pin = screen.button("Stop 2, Grocery. Open stop");
+  await mouse(pin, 10, 11);
+  assert.ok(screen.dialog("Grocery"), "the card opens");
+  assert.equal(screen.get("region", "Stop details").textContent, "Milk\nEggs");
+  await click(screen.button("Close"));
+  assert.equal(screen.all("dialog").length, 0);
+  assert.equal(document.activeElement, pin, "the focus is back on the pin");
+  assert.equal(lockedSaid, 0, "not the locked route's note");
+});
+
+test("in Go Enter on a stop's pin opens its card; a pan of the map begun on the pin does not", async () => {
+  const screen = await render(<GoPin locked={() => {}} />);
+  const pin = screen.button("Stop 2, Grocery. Open stop");
+  await mouse(pin, 10, 60);
+  assert.equal(screen.all("dialog").length, 0, "a drag across the map opens nothing");
+  pin.focus();
+  await press(pin, "Enter");
+  assert.ok(screen.dialog("Grocery"));
+  await click(screen.button("Close"));
+  assert.equal(document.activeElement, pin);
 });

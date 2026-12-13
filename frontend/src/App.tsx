@@ -330,7 +330,7 @@ import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, 
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
 // A stop's read-only card in Go and an opened link (Stephen 2026-12-13), Ride's own card on first use.
-const StopCard = later(() => import("./RideStopCard.tsx").then((m) => m.RideStopCard));
+const StopCard = later(() => import("./RideStopCard.tsx").then((m) => m.ViewStopCard));
 const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMode));
 import type { ListKey } from "./lib/review.ts";
 import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
@@ -8002,17 +8002,7 @@ export function App() {
         }}
       />
       {viewStop && (
-        <StopCard
-          stop={viewStop.stop}
-          next={false}
-          rider={null}
-          line={(shown?.geometry.coordinates ?? []) as LonLat[]}
-          place={viewStop.place}
-          onClose={() => {
-            viewStop.pin.focus();
-            setViewStop(null);
-          }}
-        />
+        <StopCard stop={viewStop.stop} place={viewStop.place} pin={viewStop.pin} line={(shown?.geometry.coordinates ?? []) as LonLat[]} onClose={() => setViewStop(null)} />
       )}
       <StopNameDialog ask={stopAsk} onDone={stopNamed} onCancel={() => setStopAsk(null)} />
       <NoteDialog ask={noteAsk} onDone={noteDone} onRemove={noteRemoved} onCancel={() => setNoteAsk(null)} fallbackFocus={mapFocus} />

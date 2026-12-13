@@ -219,6 +219,7 @@ import {
 } from "./lib/closureMap.ts";
 import { ViaHold } from "./lib/viaHold.ts";
 import { rideStopPin } from "./rideStopPin.ts";
+import { lockStopPin } from "./lockedStopPin.ts";
 import { STOP_LABEL_LAYER, STOP_LABEL_SOURCE, STOP_LABEL_SIZE, stopLabelFeatures, stopLabelLayer, type StopLabel } from "./lib/stopLabels.ts";
 import { planLegLines, routeDrawnLines } from "./lib/planLegs.ts";
 import { browserCompassEnv, browserCompassLifetime, watchCompassAwhile } from "./lib/compassHeading.ts";
@@ -2041,25 +2042,10 @@ export function MapView(props: Props) {
       // dragging and clicking are the title's, for a pointer (review a11y-8).
       const locked = props.pointsLocked === true;
       element.setAttribute("aria-label", via && !locked ? t("{said} Remove it from the Points list.", { said }) : said);
-      // A locked route's stop opens its card (Go, an opened link; Stephen 2026-12-13), a key as well as a tap.
-      const card = locked && kind === "via" && callbacks.current.onStopPress ? () => callbacks.current.onStopPress?.(index, element) : null;
-      if (locked) {
-        element.classList.add("pin-locked");
-        element.addEventListener("click", () => (card ? card() : callbacks.current.onLockedPress?.()));
-      }
-      if (card) {
-        element.setAttribute("role", "button");
-        element.tabIndex = 0;
-        element.setAttribute("aria-label", stopPinName(named));
-        element.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          card();
-        });
-      }
-      element.title = card
-        ? stopPinName(named)
-        : locked
+      // A locked route's stop opens its card (Go, an opened link; Stephen 2026-12-13), a key as well as a tap (lockedStopPin.ts).
+      const card = locked && kind === "via" && callbacks.current.onStopPress ? { name: stopPinName(named), open: () => callbacks.current.onStopPress?.(index, element) } : null;
+      if (locked) lockStopPin(element, () => callbacks.current.onLockedPress?.(), card);
+      if (!card) element.title = locked
         ? t("{name} - open Edit route to change it", { name: named })
         : via
           ? t("{name} - drag to move; click, right-click or long-press for Remove; double-click to remove", { name: named })

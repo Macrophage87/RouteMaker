@@ -3722,8 +3722,14 @@ export function RideMode({
   cardShownRef.current = cardShown;
   // Coming up on the next stop (the owner, 2026-12-13: "when coming up on a stop, show the full description"): within a
   // turn's first-cue distance (ADVANCE_MIN_M, about 500 ft) its details open under the Next line, whole, never a pop-up
-  // over the map. They close when it is reached or marked done (Next moves on) or the rider is back out past it.
-  const approachDetails = shownStop?.details !== undefined && togo?.stop && togo.stop.metres <= ADVANCE_MIN_M ? shownStop.details : null;
+  // over the map. Once open they stay open until Next moves on (reached, marked done, skipped, another made next): a
+  // fix jittering back out past that distance would else open and close a box of a third of the screen, and the polite
+  // region would read it again each time (PR #1710 review).
+  const approachOpenFor = useRef<LonLat | null>(null);
+  const approachWithin = Boolean(togo?.stop && togo.stop.metres <= ADVANCE_MIN_M);
+  const approachKept = shownPoint !== undefined && approachOpenFor.current === shownPoint;
+  if (!approachKept) approachOpenFor.current = approachWithin && shownPoint ? shownPoint : null;
+  const approachDetails = shownStop?.details !== undefined && (approachWithin || approachKept) ? shownStop.details : null;
   // Said once per stop with the voice on (the screen reader reads the region below).
   const approachSaid = useRef<LonLat | null>(null);
   useEffect(() => {
