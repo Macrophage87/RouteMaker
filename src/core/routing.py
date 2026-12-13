@@ -39,7 +39,7 @@ Every request has one time budget, `PLAN_BUDGET_S` (`LONG_PLAN_BUDGET_S` for a
 long ride), counted from when Django's first middleware sees it
 (`core.middleware.RequestClockMiddleware`), so the other middleware, the count,
 the slots and the answer are inside it.
-gunicorn kills a worker at its 60 s timeout and Caddy then answers an empty
+gunicorn kills a worker at its 100 s timeout and Caddy then answers an empty
 502; the budget ends the request well before that. The router calls get the
 budget less `ANSWER_RESERVE_S`, kept back for the stress join and the
 answer, and each call's socket timeout is the smaller of its per-call limit
@@ -189,7 +189,7 @@ STOP_RADIUS_M = 15
 VIA_RADIUS_M = 0
 
 # The whole request's budget, from its arrival to its answer. gunicorn's
-# --timeout is 60 s (GUNICORN_TIMEOUT in docker/api-entrypoint.sh), and this is
+# --timeout is 100 s (GUNICORN_TIMEOUT in docker/api-entrypoint.sh), and this is
 # an answer well inside it rather than a killed worker.
 PLAN_BUDGET_S = 40
 
@@ -215,9 +215,32 @@ ROUTER_TIMEOUT_S = 35
 # straight line and 183 km routed, and the same request 9.5 s warm. Only one
 # long ride runs at a time in the whole api (core.ratelimit.
 # LONG_ROUTING_IN_FLIGHT), so the longer hold is one worker's. 50 s leaves
-# gunicorn's 60 s kill ten seconds.
+# gunicorn's kill (60 s then, 100 s since `LONG_CALM_RIDE_BUDGET_S`) ten seconds or more.
 LONG_ROUTER_TIMEOUT_S = 45
 LONG_PLAN_BUDGET_S = 50
+
+# A long ride that is also a long calm plan (`long_calm_for`: Trailmaxxing at the top of the
+# slider, planned leg by leg) has longer still: the owner, 2026-12-12: Trailmaxxing is what we
+# use for long rides, and DC to Richmond (past 150 km of straight line since Virginia was added)
+# had no calm search at all. 150 to 200 km of straight line is 13 to 17 legs of
+# `legsplit.LEG_TARGET_SPAN_M`, about half again a 30 to 150 km plan's; 90 s is our default,
+# unmeasured. Each router call keeps `LONG_ROUTER_TIMEOUT_S`, it still holds the one long slot
+# (core.ratelimit.LONG_ROUTING_IN_FLIGHT), and gunicorn's --timeout (100 s) leaves it ten
+# seconds. What the search does not reach in it keeps the router's own route, "time" limited
+# (`refine.refine_long`).
+LONG_CALM_RIDE_BUDGET_S = 90
+# The longest budget any plan has, which gunicorn's --timeout must stay ten seconds past.
+LONGEST_PLAN_BUDGET_S = max(PLAN_BUDGET_S, LONG_PLAN_BUDGET_S, LONG_CALM_RIDE_BUDGET_S)
+
+
+def plan_budget_s(long_ride: bool, long_calm: bool) -> int:
+    """The whole request's budget: the long calm ride's for a long ride planned leg by leg,
+    the long ride's for any other long ride or long calm plan, else the ordinary one."""
+    if long_ride and long_calm:
+        return LONG_CALM_RIDE_BUDGET_S
+    if long_ride or long_calm:
+        return LONG_PLAN_BUDGET_S
+    return PLAN_BUDGET_S
 
 
 def clock() -> float:
@@ -5225,8 +5248,10 @@ def long_calm_for(
     """Whether a plan is a long calm plan (OWNER-DECISIONS 256): the top of the
     stress slider on a ride type that plans past the calm search's working span
     leg by leg (`Preset.long_calm`, Trailmaxxing), for a start and an end and
-    stops that are past `refine.LONG_CALM_SPAN_M` of straight line and not a long
-    ride (past the confirm span, which has its own rules). The Hills slider seeking
+    stops that are past `refine.LONG_CALM_SPAN_M` of straight line, a long ride past
+    the confirm span too (the owner, 2026-12-12: Trailmaxxing is what we use for long
+    rides; it runs in `LONG_CALM_RIDE_BUDGET_S`, `long_ride` only setting which budget
+    the plan has, `plan_budget_s`). The Hills slider seeking
     climbs does not change it: at the top of the stress slider seeking hills keeps
     the stress order and the target (OWNER-DECISIONS 298(3)). Not with trails off
     ("Keep to roads, not trails"): the leg-by-leg search spends the long ride's
@@ -5239,7 +5264,6 @@ def long_calm_for(
         and presets.PRESETS[preset_name].long_calm
         and presets.maxcalm_for(stress)
         and len(points) >= 2
-        and not long_ride
         and straight_span_m(points) > refine.LONG_CALM_SPAN_M
     )
 
@@ -5272,7 +5296,8 @@ def _refine_limit(
         return "mass_ride"
     if len(points) < 2:
         return "points"
-    if long_ride:
+    # A long ride planned leg by leg (`long_calm_for`) is searched as any long calm plan.
+    if long_ride and not long_calm:
         return "long_ride"
     if seeking:
         return "seeking"
@@ -9219,10 +9244,9 @@ def _plan_twice(
 
 
 def _ride_budget_s(points, preset_name, long_ride, _started, dials) -> float:
-    """The budget the ride's own plan runs in (`_plan`): the long ride's for a long ride or a
+    """The budget the ride's own plan runs in (`_plan`, `plan_budget_s`): the long calm
+    ride's for a long ride planned leg by leg, the long ride's for any other long ride or a
     long calm plan, else the ordinary one."""
-    if long_ride:
-        return LONG_PLAN_BUDGET_S
     stress = (
         presets.stress_start(preset_name, dials.carrying) if dials.stress is None else dials.stress
     )
@@ -9230,7 +9254,7 @@ def _ride_budget_s(points, preset_name, long_ride, _started, dials) -> float:
     long_calm = not loop and long_calm_for(
         preset_name, loop_points(points, loop), stress, long_ride, trails_off=bool(dials.trails_off)
     )
-    return LONG_PLAN_BUDGET_S if long_calm else PLAN_BUDGET_S
+    return plan_budget_s(long_ride, bool(long_calm))
 
 
 def _own_fell_back(own: dict, preset_name: str, dials: Dials) -> bool:
@@ -10079,7 +10103,9 @@ def _plan(
     # limits: 50 s in all, under gunicorn's 60 s timeout, as the owner chose
     # for a long ride (2026-09-26). It is the same plan the ordinary budget
     # would cut short after its first legs, and no more than the router calls
-    # a long ride makes (docs/OPERATIONS.md, "Long calm plans").
+    # a long ride makes (docs/OPERATIONS.md, "Long calm plans"). A long ride planned so has
+    # `LONG_CALM_RIDE_BUDGET_S` (the owner, 2026-12-12: Trailmaxxing is what we use for long
+    # rides).
     long_calm = (
         not loop
         and not fixed
@@ -10087,10 +10113,8 @@ def _plan(
             preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
         )
     )
-    if long_ride or long_calm:
-        budget_s, per_call_s = LONG_PLAN_BUDGET_S, LONG_ROUTER_TIMEOUT_S
-    else:
-        budget_s, per_call_s = PLAN_BUDGET_S, ROUTER_TIMEOUT_S
+    budget_s = plan_budget_s(long_ride, long_calm)
+    per_call_s = LONG_ROUTER_TIMEOUT_S if long_ride or long_calm else ROUTER_TIMEOUT_S
     deadline = Deadline(started + budget_s - ANSWER_RESERVE_S - _deadline_held_s.get(), per_call_s)
     # The segment table's reads may run to the end of the whole budget, the answer's own
     # reserve included (`plan_cursor`).

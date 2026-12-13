@@ -491,10 +491,10 @@ test("a route request that never answers is given up on at its time limit and ca
   assert.deepEqual(JSON.parse(String(api.sent[1].init.body)), { plan_id: id });
 });
 
-test("every route request's own limit is above the server's 60 s worker timeout, a long ride's included", async (t) => {
+test("every route request's own limit is above the server's 100 s worker timeout, a long ride's included", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { ROUTE_TIME_LIMIT_MS } = await import("./api.ts");
-  assert.ok(ROUTE_TIME_LIMIT_MS > 60_000);
+  assert.ok(ROUTE_TIME_LIMIT_MS > 100_000);
   for (const confirmLong of [false, true]) {
     const api = hangingApi();
     let settled = false;
@@ -502,10 +502,10 @@ test("every route request's own limit is above the server's 60 s worker timeout,
       settled = true;
       return result;
     });
-    t.mock.timers.tick(60_000);
+    t.mock.timers.tick(100_000);
     await Promise.resolve();
-    assert.equal(settled, false, "still waited for at 60 s");
-    t.mock.timers.tick(ROUTE_TIME_LIMIT_MS - 60_000);
+    assert.equal(settled, false, "still waited for at 100 s");
+    t.mock.timers.tick(ROUTE_TIME_LIMIT_MS - 100_000);
     const result = await asked;
     assert.equal(result.ok, false);
     assert.equal(api.sent[1].url, "/api/route/cancel");

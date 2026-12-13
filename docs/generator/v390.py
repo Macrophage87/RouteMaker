@@ -31,6 +31,10 @@ it.</li>
 
 FIXES = {
     "assistants": [
+        # A long ride at Trailmaxxing's top has 90 s (core/routing.py LONG_CALM_RIDE_BUDGET_S).
+        ("""Each plan of a long ride can take up to a minute. On the web a request""",
+         """Each plan of a long ride can take up to a minute, or a minute and a half for one at
+Trailmaxxing's top. On the web a request""", 1),
         ("""instance admins get five more on the web.""",
          """instance admins get six more on the web.""", 1),
         ("""an admin's <code>draft_route_post</code> writes a draft post that only admins see.""",
@@ -79,6 +83,25 @@ dock, not at an e-bike outside one. On the ride, a planned dock left with fewer 
 treated as an empty or full one, and Ride to the nearest dock looks for room for all of you. It travels in the route's
 link.</p>""", 1),
     ],
+    # The chart's junction marks in their stress colors (frontend chartParts.tsx JunctionMark; the owner, 2026-12-12:
+    # "keep the true colors, basically LTS 3 and 3.5 get the triangle, LTS 4+ gets the diamond. I like the hollow.").
+    "stress": [
+        # Long sidewalk runs are ranked at the 6 mph they are timed at, on every ride type (core/refine.py
+        # `sidewalk_time_s`; the owner, 2026-12-12: "Why doesn't default count that time, that's the point of making
+        # it slower?").
+        (""" A route's time on a sidewalk is figured at 6 mph [10 km/h].""",
+         """ A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type counts that time
+    when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph,
+    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra.""", 1),
+        ("""Just
+      above the stress chart, a rated junction is a small dot in its level's stress color, as on the map. A junction
+      no one has rated yet keeps the old marks: an orange triangle for a higher stress junction and a red diamond for a
+      very high stress junction.""",
+         """Just
+      above the stress chart, each marked junction is drawn in its level's stress color: a triangle for LTS 3 to 3.5
+      and a diamond for LTS 4 or more. It is filled where riders rated it, and hollow where no one has yet and the
+      planner estimated it. Ride's graph of the road ahead marks junctions the same way.""", 1),
+    ],
     "architecture": [
         ("""Nothing about the reader is kept:
 the pages are the same for every reader.</li>""",
@@ -88,6 +111,11 @@ the pages are the same for every reader.</li>
 region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server as Featured routes' are, with
 no script. Each post's maps and charts are kept as PNG or JPEG with only what draws the picture, and its data files
 (CSV, GeoJSON or JSON) download as they were sent.</li>""", 1),
+        # A long ride at Trailmaxxing's top is refined leg by leg too (the owner, 2026-12-12:
+        # Trailmaxxing is what we use for long rides).
+        ("""is refined leg by leg past 19 mi [30 km]. A route can have 2 to 25""",
+         """is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. A route can have
+2 to 25""", 1),
     ],
 }
 

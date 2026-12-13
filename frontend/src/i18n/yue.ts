@@ -2327,6 +2327,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On your route": "喺你條路線上",
   "Ride here instead": "改為踩去呢度",
   "Avoid": "避開",
+  "Estimated LTS 3 to 3.5": "LTS 3 至 3.5(估計)",
+  "Estimated LTS 4 or more": "LTS 4 或以上(估計)",
   "Dirt": "泥路",
   "Unpaved": "未鋪砌",
   "{distance} from your route": "離你條路線 {distance}",

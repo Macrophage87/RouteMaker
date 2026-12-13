@@ -2327,6 +2327,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On your route": "Sou wout ou",
   "Ride here instead": "Ale la a bisiklèt pito",
   "Avoid": "Evite",
+  "Estimated LTS 3 to 3.5": "LTS 3 rive 3.5 (estimasyon)",
+  "Estimated LTS 4 or more": "LTS 4 oswa plis (estimasyon)",
   "Dirt": "Tè",
   "Unpaved": "Pa asfalte",
   "{distance} from your route": "{distance} de wout ou",

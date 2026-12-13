@@ -727,6 +727,14 @@ class Analysis:
     # walk-shared pace (`routemaker.walk_shared`; also in `cost_s`, as quiet riding).
     time_s: float = 0.0
     walk_shared_s: float = 0.0
+    # What its sidewalk runs longer than a connector add to the router's time at
+    # `sidewalks.SIDEWALK_SPEED_KMH`, seconds (`sidewalk_time_s`), and the same as metres of flat
+    # riding at the ride's own speed: the owner, 2026-12-12, "Why doesn't default count that
+    # time, that's the point of making it slower?". Counted, as the walk-shared seconds are, in
+    # `cost_s` (so `score`) and in `door_s`, and the metres in the charged distance
+    # (`charged_m`, so the top of the slider's `level3` and the worth rule) on every ride type.
+    sidewalk_s: float = 0.0
+    sidewalk_m: float = 0.0
     # The steep descents and bridges it rides (`routemaker.ice_spots.Spot`), read only on a
     # plan for possible ice or snow (`Context.ice`): priced in `ice_m`, and the search's
     # rounds look for a way round each (`ice_targets`). With snow priced, its long unpaved and
@@ -1244,7 +1252,7 @@ def charged_m(read: Analysis, ctx: Context) -> float:
     (OWNER-DECISIONS 298(3), "Seeking hills changes only the effort tiebreak"; the
     release re-check's S1: with the credit in, a longer, hillier route was charged
     nothing and any stress saving was worth it)."""
-    return read.length_m + read.hill_m + priced_ice_m(read, ctx) + read.descent_m
+    return read.length_m + read.hill_m + priced_ice_m(read, ctx) + read.descent_m + read.sidewalk_m
 
 
 def priced_ice_m(read: Analysis, ctx: Context) -> float:
@@ -2217,6 +2225,9 @@ def analyse(
     walk_shared_s = walk_shared.extra_s(
         walk_shared.metres(pieces), presets.planning_speed_kmh(ctx.costing)
     )
+    # Its sidewalk runs longer than a connector at 6 mph, as the time shown counts them
+    # (`sidewalk_time_s`), on every ride type.
+    sidewalk_s = sidewalk_time_s(trip, pieces, ctx)
     # A fast or group ride's sidewalk longer than a connector, at its own weight, flat and
     # never hill-weighted, so it is in `flat_exposure_m` too (`presets.sidewalk_weight`; the
     # owner, 2026-12-10).
@@ -2232,9 +2243,11 @@ def analyse(
     )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
-        cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * walk_shared_s,
+        cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * (walk_shared_s + sidewalk_s),
         time_s=float((trip.get("summary") or {}).get("time", 0.0)),
         walk_shared_s=walk_shared_s,
+        sidewalk_s=sidewalk_s,
+        sidewalk_m=sidewalk_s * flat_speed_ms(ctx.costing),
         exposure_m=sum(weights[tier] * stress[tier] for tier in weights)
         + half_exposure_m(halves, weights)
         + sidewalk_extra,
@@ -2312,6 +2325,27 @@ def analyse(
     if with_events:
         ctx.analyses[key] = result
     return result
+
+
+def sidewalk_time_s(trip: dict, pieces: Sequence, ctx: Context) -> float:
+    """What a route's sidewalk runs longer than a connector (`sidewalks.CONNECTOR_M`, crosswalks
+    within a run included) add to the router's time when they are timed at
+    `sidewalks.SIDEWALK_SPEED_KMH` (`sidewalks.duration_s`). The time shown
+    (`routing._sidewalks_timed`) slows every sidewalk metre, connectors included; the ranking
+    leaves connectors out, so a cut-through between cul-de-sacs never steers a route.
+    The owner, 2026-12-12: "Why doesn't default count that time,
+    that's the point of making it slower?": until then only Fast, Group Ride and a ride over
+    15 mph counted a long sidewalk in the ranking (at the Avoid weight, kept), and the route
+    chosen was timed at 6 mph only after it was chosen. A price in time, never a closure ("avoid
+    hard and fast rules and focus on moderating based on penalties and reasonable numbers"); a
+    connector is never priced. Only a bicycle's ride, as the time shown."""
+    if "bicycle" not in ctx.costing:
+        return 0.0
+    long_m = sidewalks.longer_than_connectors_m(pieces)
+    summary = trip.get("summary") or {}
+    router_s = float(summary.get("time", 0.0))
+    length_m = float(summary.get("length", 0.0)) * 1000.0
+    return sidewalks.duration_s(router_s, length_m, long_m) - router_s
 
 
 def _unpaved(cls) -> bool:
@@ -3684,8 +3718,9 @@ CROSSING_ROUND_ADDS_SHARE = 0.03
 
 def door_s(read: Analysis) -> float:
     """A reading's door-to-door time: the router's, its junction waits and what its opened
-    park walks add (`plan`'s `duration_s`, less a Novice walk's change)."""
-    return read.time_s + read.junction_delay_s + read.walk_shared_s
+    park walks and its long sidewalk runs add (`plan`'s `duration_s`, less a Novice walk's
+    change)."""
+    return read.time_s + read.junction_delay_s + read.walk_shared_s + read.sidewalk_s
 
 
 def crossing_round_refused(read: Analysis, first: Analysis, ctx: Context) -> bool:
@@ -5719,6 +5754,8 @@ def combine(reads: list[Analysis]) -> Analysis:
         turn_sharp=sum(r.turn_sharp for r in reads),
         time_s=sum(r.time_s for r in reads),
         walk_shared_s=sum(r.walk_shared_s for r in reads),
+        sidewalk_s=sum(r.sidewalk_s for r in reads),
+        sidewalk_m=sum(r.sidewalk_m for r in reads),
     )
 
 
