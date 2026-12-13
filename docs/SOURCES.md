@@ -376,6 +376,55 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
 
+## NPS National Capital Region road centerlines (36 CFR 4.30)
+
+- Credit: `National Park Service, National Capital Region`
+- Layer: **NCR Road Centerlines (Public View)**, ArcGIS item `b7f8cb2a84ee42c4bab76549a5d6ec86`
+  (<https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86>), service
+  <https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NCA_Road_Centerlines_(Public_View)/FeatureServer/0>.
+  Retrieved 2026-12-13 (1,905 lines, sha256 `9adb969d0c009a30f67e0df0939b280cd4d8e0fba9af25b02da34a3478340741`;
+  stored with its provenance README in `~/rmdata/datasets/federal/nps-ncr-road-centerlines/`).
+- Use: the field `OPENTOPUBLIC` (with `RDSTATUS`) says whether a park road in the region's units
+  (the C&O Canal, Rock Creek Park, the GW Memorial Parkway, Catoctin, Prince William Forest,
+  Manassas, Antietam, National Capital Parks-East ...) is open to the public's cars. The
+  National Park Service rule (36 CFR 4.30, `restricted_areas.nps_closures`) reads it over OSM's
+  tags for that one attribute (the owner, 2026-12-13): `Yes` (not temporarily closed or
+  decommissioned) opens an unpaved road, "No Public Vehicles | Yes Pedestrians and Bicycles"
+  opens it as designated for bicycles, `No` and "Authorized Vehicles Only" close it unless
+  something designates it, and `Unknown`/`Other`/blank leave it to the tags. A judged way
+  matches a line when half or more of it lies within 15 m of lines with the same answer, on the
+  same rough bearing (`pipeline.nps_roads`). The road panel's source line names it
+  (`segment_info.ATTR_SOURCES["nps-ncr-roads"]`).
+- Installed with `scripts/install_reference_data.py --nps-ncr-roads` as `nps-roads.json`;
+  optional: without it the rebuild warns and the rule reads the OSM tags alone.
+- Licence: the item's licence text is only an NPS disclaimer (no warranty; not a legal
+  document). A work of the US federal government, public domain (17 USC 105); credited all the
+  same.
+
+## National Park Service bike rules (36 CFR 4.30) and the parks' pages
+
+- 36 CFR 4.30 (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>): bicycles
+  in a National Park System unit only on park roads and parking areas open to the public's cars,
+  and on routes designated for bicycles. Facts and law, no credit; the road panel cites it.
+- Each park's designated routes, read from its own page on 2026-12-13
+  (`restricted_areas.NPS_PARK_RULES`): Shenandoah
+  (<https://www.nps.gov/shen/planyourvisit/biking.htm>: Skyline Drive and paved areas, and the
+  Rapidan Fire Road for about a mile to a signed turnaround), Everglades
+  (<https://www.nps.gov/ever/planyourvisit/bicycling.htm>: main park roads, the Shark Valley
+  tram road, the Old Ingraham Highway, the Long Pine Key Nature Trail, the Snake Bight and Rowdy
+  Bend trails; the page was last updated in 2018 and calls the last three not maintained) and
+  Big Cypress National Preserve (<https://www.nps.gov/bicy/planyourvisit/bicycling.htm>: the
+  Fire Prairie Trail, Bear Island Grade, Nobles Grade, established roads and the designated
+  off-road vehicle trails). No public Big Cypress ORV trail layer was found (2026-12-13); its
+  ORV trails are read from OSM's tags.
+- Pending: the NPS proposed rule "Bicycle Use in Park Areas", Federal Register document
+  2026-17902 (1 September 2026; comments closed 2 November 2026; no final rule known as of
+  2026-12-13). It would make it easier for parks to designate service roads, paths and, under
+  conditions, natural-surface trails for bicycles; Class 2 e-bikes are left out and Wilderness
+  is unchanged. It does not change the open-to-cars-or-designated test, but designations may
+  change: recheck it before each release (docs/OPERATIONS.md) and add new designations to the
+  park table.
+
 ## Maryland traffic counts (MDOT SHA)
 
 - Credit: `State of Maryland (MDOT SHA)`

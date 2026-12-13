@@ -40,6 +40,8 @@ from routemaker.trailaccess import HIKING_ROUTES, WayRoutes
 
 BICYCLE_ROUTES = frozenset({"bicycle"})
 MTB_ROUTES = frozenset({"mtb"})
+# Off-road vehicle routes (a preserve's designated ORV trails, `restricted_areas.nps_orv_trail`).
+ORV_ROUTES = frozenset({"atv", "ohv", "orv", "4wd", "offroad", "off_road"})
 
 
 def route_kinds(tags) -> tuple[bool, str | None]:
@@ -59,19 +61,28 @@ def is_mtb_route(tags) -> bool:
     return bool({part.strip() for part in (tags.get("route") or "").split(";")} & MTB_ROUTES)
 
 
+def is_orv_route(tags) -> bool:
+    """Whether a relation is an off-road vehicle route (`ORV_ROUTES`)."""
+    if tags.get("type") != "route":
+        return False
+    return bool({part.strip() for part in (tags.get("route") or "").split(";")} & ORV_ROUTES)
+
+
 class RouteRelations(osmium.SimpleHandler):
-    """The ways of every hiking, bicycle and mountain-bike route relation."""
+    """The ways of every hiking, bicycle, mountain-bike and off-road vehicle route relation."""
 
     def __init__(self) -> None:
         super().__init__()
         self.hiking: set[int] = set()
         self.bicycle: dict[int, set[str]] = defaultdict(set)
         self.mtb: set[int] = set()
+        self.orv: set[int] = set()
 
     def relation(self, r) -> None:  # noqa: N802 - osmium's callback name
         hiking, bicycle = route_kinds(r.tags)
         mtb = is_mtb_route(r.tags)
-        if not hiking and bicycle is None and not mtb:
+        orv = is_orv_route(r.tags)
+        if not hiking and bicycle is None and not mtb and not orv:
             return
         for member in r.members:
             if member.type != "w":
@@ -82,6 +93,8 @@ class RouteRelations(osmium.SimpleHandler):
                 self.bicycle[member.ref].add(bicycle)
             if mtb:
                 self.mtb.add(member.ref)
+            if orv:
+                self.orv.add(member.ref)
 
 
 def read_routes(pbf: str | Path) -> dict[int, WayRoutes]:
@@ -95,10 +108,11 @@ def routes_of(handler: RouteRelations) -> dict[int, WayRoutes]:
     """What a `RouteRelations` found, once its pass is over (its own, or a shared one:
     `pipeline.source_read`)."""
     routes: dict[int, WayRoutes] = {}
-    for way_id in handler.hiking | set(handler.bicycle) | handler.mtb:
+    for way_id in handler.hiking | set(handler.bicycle) | handler.mtb | handler.orv:
         routes[way_id] = WayRoutes(
             hiking=way_id in handler.hiking,
             bicycle_networks=frozenset(handler.bicycle.get(way_id, ())),
             mtb=way_id in handler.mtb,
+            orv=way_id in handler.orv,
         )
     return routes

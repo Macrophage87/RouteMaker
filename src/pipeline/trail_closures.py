@@ -9,11 +9,12 @@ which sidewalks, crosswalks and short footway links are ridden as a last resort
 spur. `pipeline.run` calls it from `classify_facilities` and writes the answers
 on the extract and the segment table.
 
-NPS units: 36 CFR 4.30, federal law, closes every unpaved or trail-class way in a
-unit of the National Park System that is not designated for bicycles
+NPS units: 36 CFR 4.30, federal law, closes every unpaved way, and every path, track
+or bridleway with no surface, in a unit of the National Park System that is not
+designated for bicycles (paved ways are never judged)
 (`restricted_areas.nps_closures`, `rm:no_bicycle=nps_unpaved`); `closures` gives the
 ways it names that reason. A park whose own published rule is stricter still (every
-unpaved road, Shenandoah) is listed in `restricted_areas.NPS_NO_UNPAVED_ROADS`.
+unpaved road, Shenandoah) and its designated routes are in `restricted_areas.NPS_PARK_RULES`.
 """
 
 from __future__ import annotations
@@ -51,9 +52,10 @@ from .restricted_areas import (
 from .variants import Variant
 
 # The hook for per-park rules (OWNER-DECISIONS 291(6): "Tags now, parks after
-# review"). The general NPS rule (36 CFR 4.30) now closes every unpaved or trail-class
-# way not designated for bicycles in every NPS unit (`restricted_areas.nps_closures`),
-# and a park's stricter published rule is `restricted_areas.NPS_NO_UNPAVED_ROADS`.
+# review"). The general NPS rule (36 CFR 4.30) now closes every unpaved way, and every
+# unsurfaced path, track or bridleway, not designated for bicycles in every NPS unit
+# (`restricted_areas.nps_closures`),
+# and a park's own published rule is `restricted_areas.NPS_PARK_RULES`.
 # Empty on purpose.
 PARK_RULES: Mapping[int, str] = {}
 

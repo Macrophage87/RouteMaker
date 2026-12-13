@@ -108,7 +108,9 @@ MDOT_ACCESS_SOURCE = f"{agency_lts.source_name('mdot-sha')}, Bicycle Level of Tr
 # The National Park Service's bicycle rule, federal law (`restricted_areas.nps_closures`).
 NPS_ACCESS_SOURCE = (
     "36 CFR 4.30 (National Park Service: bicycles on park roads, parking areas and routes"
-    " designated for bicycles), applied to OpenStreetMap by the RouteMaker classifier"
+    " designated for bicycles), applied to OpenStreetMap, the parks' published bike rules and,"
+    " in the National Capital Region, the National Park Service's road records, by the"
+    " RouteMaker classifier"
 )
 NEXT_UPDATE = "Available after the next data update"
 
@@ -170,6 +172,8 @@ ATTR_SOURCES = {
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
     "vdot": "VDOT posted speed limits and lane inventory",
+    # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
+    "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
 CITY_RECORDED = frozenset({"alexandria-transport-streets"})
@@ -1647,6 +1651,7 @@ ATTR_SHORT = {
     "alexandria-transport-streets": "City of Alexandria street record",
     "fdot-rci": "FDOT road record",
     "vdot": "VDOT road record",
+    "nps-ncr-roads": "National Park Service road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"

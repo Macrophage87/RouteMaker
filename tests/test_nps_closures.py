@@ -94,13 +94,11 @@ def test_other_areas_are_not_units(tags):
         {"highway": "track", "name": "Fork Mountain Fire Road", "tracktype": "grade3"},
         {"highway": "service", "surface": "gravel", "motor_vehicle": "no"},
         {"highway": "track", "surface": "ground", "foot": "designated"},
-        # Its trails, paved or not.
+        # Its unpaved trails, and a path, track or bridleway with no surface (err closed).
         {"highway": "path", "surface": "dirt", "name": "Appalachian Trail"},
         {"highway": "path"},
-        {"highway": "footway", "surface": "asphalt"},
-        {"highway": "footway", "footway": "sidewalk"},
+        {"highway": "footway", "surface": "ground"},
         {"highway": "bridleway"},
-        {"highway": "pedestrian", "surface": "paving_stones"},
         # A bicycle value that does not designate it is no designation.
         {"highway": "path", "bicycle": "dismount"},
         {"highway": "path", "access": "yes"},
@@ -113,8 +111,8 @@ def test_a_trail_or_fire_road_in_a_park_closes(tags):
 
 
 def test_every_unpaved_road_in_shenandoah_closes():
-    """Shenandoah's rule closes unpaved roads open to cars too (`NPS_NO_UNPAVED_ROADS`);
-    elsewhere 4.30(a) leaves them open."""
+    """Shenandoah's rule closes unpaved roads open to cars too
+    (`NPS_PARK_RULES[...].closes_unpaved_roads`); elsewhere 4.30(a) leaves them open."""
     gravel_road = {"highway": "unclassified", "surface": "gravel"}
     m = judged(gravel_road)
     assert m.closed and m.why == ra.WHY_NPS_UNPAVED_ROAD
@@ -128,9 +126,9 @@ def test_every_unpaved_road_in_shenandoah_closes():
     assert m.closed and m.why == ra.WHY_NPS
 
 
-def test_rapidan_fire_road_stays_open_only_if_tagged_for_bicycles():
+def test_rapidan_fire_road_far_from_big_meadows_opens_only_if_tagged_for_bicycles():
     rapidan = {"highway": "track", "name": "Rapidan Fire Road", "surface": "gravel"}
-    assert judged(rapidan).closed
+    assert judged(rapidan).closed  # some 4 mi from the gate at Skyline Drive
     m = judged({**rapidan, "bicycle": "yes"})
     assert not m.closed and m.why == ra.WHY_NPS_TAGGED_OPEN
 
@@ -222,6 +220,18 @@ def test_an_override_reopens_one():
         {"highway": "secondary", "name": "Skyline Drive", "surface": "asphalt"},
         {"highway": "unclassified"},
         {"highway": "service"},
+        # Paved stays untouched whatever its class (the owner, 2026-12-13): paved paths,
+        # footways, tracks and bridleways, sidewalks, a plaza.
+        {"highway": "path", "surface": "asphalt"},
+        {"highway": "path", "surface": "concrete", "name": "Appalachian Trail"},
+        {"highway": "footway", "surface": "asphalt"},
+        {"highway": "track", "surface": "paved", "tracktype": "grade1"},
+        {"highway": "bridleway", "surface": "paving_stones"},
+        {"highway": "pedestrian", "surface": "paving_stones"},
+        # A footway or pedestrian way with no surface: mostly sidewalks, left as they are.
+        {"highway": "footway"},
+        {"highway": "footway", "footway": "sidewalk"},
+        {"highway": "pedestrian"},
         # A crosswalk is ridden on the road's own surface.
         {"highway": "footway", "footway": "crossing"},
         # The tag rules close these already.
@@ -335,3 +345,271 @@ def test_the_road_panel_names_the_reason_and_cites_the_rule():
     assert "nps_unpaved" not in climb_layer.open_access_reasons()
     # Not on the District's Review list twice: the rebuild's nps-closures.csv lists it.
     assert bike_bans.reason({"highway": "path"}, "nps_unpaved", False) is None
+
+
+# --- the NPS National Capital Region's road data (`pipeline.nps_roads`) -------------------
+
+
+@pytest.mark.parametrize(
+    ("open_to_public", "status", "verdict"),
+    [
+        ("Yes", "Existing", ra.NCR_PUBLIC),
+        ("Yes", "Temporarily Closed", ra.NCR_NOT_PUBLIC),
+        ("Yes", "Decommissioned", ra.NCR_NOT_PUBLIC),
+        ("No", "Existing", ra.NCR_NOT_PUBLIC),
+        ("Authorized Vehicles Only", "Existing", ra.NCR_NOT_PUBLIC),
+        ("No Public Vehicles | Yes Pedestrians and Bicycles", "Existing", ra.NCR_BIKES),
+        ("Unknown", "Existing", None),
+        ("Other", "Existing", None),
+        (None, None, None),
+    ],
+)
+def test_what_an_ncr_line_says(open_to_public, status, verdict):
+    from pipeline import nps_roads
+
+    assert nps_roads.verdict(open_to_public, status) == verdict
+
+
+GRAVEL_ROAD = {"highway": "unclassified", "surface": "gravel"}
+GATED_GRAVEL = {"highway": "service", "surface": "gravel", "motor_vehicle": "no"}
+
+
+def test_ncr_open_to_public_opens_a_road_osm_shows_gated():
+    m = judged(GATED_GRAVEL, IN_CANAL)
+    assert m.closed and m.why == ra.WHY_NPS
+    m = judged(GATED_GRAVEL, IN_CANAL, ncr={1: ra.NCR_PUBLIC})
+    assert not m.closed and m.why == ra.WHY_NPS_NCR_PUBLIC
+    assert ra.nps_open_kind(m.why) == "NCR public"
+
+
+def test_ncr_not_public_closes_a_road_osm_shows_open():
+    assert not judged(GRAVEL_ROAD, IN_CANAL).closed
+    m = judged(GRAVEL_ROAD, IN_CANAL, ncr={1: ra.NCR_NOT_PUBLIC})
+    assert m.closed and m.why == ra.WHY_NPS_NCR_NOT_PUBLIC
+    # Unless something designates it for bicycles.
+    assert not judged(
+        {**GRAVEL_ROAD, "bicycle": "yes"}, IN_CANAL, ncr={1: ra.NCR_NOT_PUBLIC}
+    ).closed
+    assert not judged(GRAVEL_ROAD, IN_CANAL, ncr={1: ra.NCR_NOT_PUBLIC}, bicycle_routes={1}).closed
+
+
+def test_ncr_pedestrians_and_bicycles_opens_as_designated():
+    m = judged({"highway": "track", "surface": "dirt"}, IN_CANAL, ncr={1: ra.NCR_BIKES})
+    assert not m.closed and m.why == ra.WHY_NPS_NCR_BIKES
+    assert ra.nps_designated([m]) == {1}
+
+
+def test_ncr_unknown_falls_back_to_the_osm_tags():
+    # No entry (Unknown, Other, blank, or no line matched): the tags decide.
+    assert not judged(GRAVEL_ROAD, IN_CANAL, ncr={}).closed
+    assert judged(GATED_GRAVEL, IN_CANAL, ncr={2: ra.NCR_PUBLIC}).closed
+
+
+def _line(*points):
+    return [list(p) for p in points]
+
+
+def test_ncr_lines_match_a_way_along_them_only():
+    from pipeline import nps_roads
+
+    roads = nps_roads.from_rows(
+        [
+            # Along the way, about 5 m north of it.
+            {
+                "id": "a",
+                "open": "Yes",
+                "status": "Existing",
+                "coordinates": _line((-77.2410, 38.97005), (-77.2290, 38.97005)),
+            },
+            # Across it.
+            {
+                "id": "b",
+                "open": "No",
+                "status": "Existing",
+                "coordinates": _line((-77.2200, 38.9650), (-77.2200, 38.9750)),
+            },
+            # Along it but 45 m off.
+            {
+                "id": "c",
+                "open": "No",
+                "status": "Existing",
+                "coordinates": _line((-77.2410, 38.9704), (-77.2290, 38.9704)),
+            },
+        ]
+    )
+    along = [(-77.2400, 38.9700), (-77.2300, 38.9700)]
+    across = [(-77.2205, 38.9700), (-77.2195, 38.9700)]
+    elsewhere = [(-77.1000, 38.9000), (-77.0900, 38.9000)]
+    found = nps_roads.match([(1, along), (2, across), (3, elsewhere)], roads)
+    assert found == {1: ra.NCR_PUBLIC}
+
+
+def test_ncr_rows_are_installed_from_the_layer_as_fetched():
+    from pipeline import nps_roads
+
+    layer = {
+        "features": [
+            {
+                "properties": {
+                    "OBJECTID": 7,
+                    "OPENTOPUBLIC": "Yes",
+                    "RDSTATUS": "Existing",
+                    "RDSURFACE": "Gravel",
+                    "RDNAME": "Sandy Landing Road",
+                    "UNITCODE": "CHOH",
+                },
+                "geometry": {
+                    "type": "MultiLineString",
+                    "coordinates": [[[-77.1, 39.0], [-77.2, 39.1]], [[-77.3, 39.2]]],
+                },
+            },
+            {"properties": {"OBJECTID": 8}, "geometry": None},
+        ]
+    }
+    rows = nps_roads.rows(layer)
+    assert [r["id"] for r in rows] == ["nps-ncr-roads-7-0"]
+    assert rows[0]["open"] == "Yes" and rows[0]["unit"] == "CHOH"
+    roads = nps_roads.from_rows(rows)
+    assert roads.verdicts == {"nps-ncr-roads-7-0": ra.NCR_PUBLIC}
+
+
+def test_without_the_ncr_file_the_build_warns_and_reads_the_tags(tmp_path, caplog):
+    from pipeline import nps_roads
+
+    with caplog.at_level("WARNING"):
+        roads = nps_roads.load(tmp_path / nps_roads.FILE_NAME)
+    assert "is absent" in caplog.text and "--nps-ncr-roads" in caplog.text
+    assert roads.features == ()
+    assert nps_roads.match([(1, IN_CANAL)], roads) == {}
+    assert not judged(GRAVEL_ROAD, IN_CANAL, ncr=nps_roads.match([(1, IN_CANAL)], roads)).closed
+
+
+# --- each park's own rule (`NPS_PARK_RULES`) ----------------------------------------------
+
+BIG_MEADOWS = ra.named_area(
+    square(-78.47, 38.45, 0.1), "Shenandoah National Park", "r9", "", nps=True
+)
+GATE = (-78.4398, 38.5169)
+RAPIDAN = {"highway": "track", "name": "Rapidan Fire Road", "surface": "unpaved"}
+
+
+def at_big_meadows(tags, coords):
+    found = ra.nps_closures([(1, tags, coords)], [BIG_MEADOWS])
+    return found[0] if found else None
+
+
+def test_every_rule_names_its_source_and_the_date_it_was_checked():
+    assert set(ra.NPS_PARK_RULES) == {
+        "shenandoah national park",
+        "everglades national park",
+        "big cypress national preserve",
+    }
+    for key, rule in ra.NPS_PARK_RULES.items():
+        assert rule.name.lower() == key
+        assert rule.url.startswith("https://www.nps.gov/")
+        assert rule.checked == "2026-12-13"
+        assert rule.kind in ("park", "preserve")
+    assert ra.NPS_PARK_RULES["big cypress national preserve"].kind == "preserve"
+    assert ra.NPS_PARK_RULES["shenandoah national park"].closes_unpaved_roads
+
+
+def test_rapidan_fire_road_opens_within_a_mile_of_skyline_drive_only():
+    first_mile = at_big_meadows(RAPIDAN, [GATE, (-78.4350, 38.5140), (-78.4300, 38.5120)])
+    assert not first_mile.closed
+    assert first_mile.why.startswith(ra.WHY_NPS_PARK_ROUTE)
+    assert "nps.gov/shen" in first_mile.why and "2026-12-13" in first_mile.why
+    assert ra.nps_open_kind(first_mile.why) == "park table"
+    # OSM's way 1546028539 runs from the drive to about 1.05 mi off: it cannot be split, so
+    # it stays closed (err closed).
+    past_the_mile = at_big_meadows(RAPIDAN, [GATE, (-78.4300, 38.5120), (-78.4239, 38.5083)])
+    assert past_the_mile.closed and past_the_mile.why == ra.WHY_NPS
+    # Its lower end, by Camp Hoover, OSM names "Rapidan Road".
+    lower = at_big_meadows(
+        {"highway": "track", "name": "Rapidan Road", "surface": "unpaved"},
+        [(-78.4105, 38.4920), (-78.4064, 38.4882)],
+    )
+    assert lower.closed
+    # A way OSM already closes is the tag rules', not this rule's to open.
+    assert at_big_meadows({**RAPIDAN, "bicycle": "no"}, [GATE, (-78.4300, 38.5120)]) is None
+
+
+def test_skyland_fire_road_closes():
+    m = at_big_meadows(
+        {"highway": "track", "name": "Skyland Fire Road", "tracktype": "grade3"},
+        [GATE, (-78.4350, 38.5140)],
+    )
+    assert m.closed and m.why == ra.WHY_NPS
+
+
+def test_a_rapidan_way_in_another_park_is_not_shenandoahs():
+    m = judged(RAPIDAN, [(-77.24, 38.97), (-77.239, 38.97)])
+    assert m.closed
+
+
+EVERGLADES = ra.named_area(square(-80.80, 25.70), "Everglades National Park", "r10", "", nps=True)
+BIG_CYPRESS = ra.named_area(
+    square(-81.10, 25.90), "Big Cypress National Preserve", "r11", "", nps=True
+)
+IN_EVERGLADES = inside(EVERGLADES)
+IN_BIG_CYPRESS = inside(BIG_CYPRESS)
+FLORIDA = [EVERGLADES, BIG_CYPRESS, SHENANDOAH]
+
+
+def in_florida(tags, coords, **kwargs):
+    found = ra.nps_closures([(1, tags, coords)], FLORIDA, **kwargs)
+    return found[0] if found else None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Old Ingraham Highway",
+        "Shark Valley Tram Road",
+        "Snake Bight Trail",
+        "Rowdy Bend Trail",
+        "Long Pine Key Nature Trail",
+    ],
+)
+def test_an_everglades_named_route_opens(name):
+    m = in_florida({"highway": "track", "name": name, "surface": "unpaved"}, IN_EVERGLADES)
+    assert not m.closed and m.why.startswith(ra.WHY_NPS_PARK_ROUTE)
+    assert "nps.gov/ever" in m.why
+    # The same name elsewhere is no Everglades route.
+    assert judged({"highway": "track", "name": name, "surface": "unpaved"}, IN_CANAL).closed
+    # And an unnamed trail in the Everglades closes.
+    assert in_florida({"highway": "path"}, IN_EVERGLADES).closed
+
+
+@pytest.mark.parametrize("name", ["Fire Prairie Trail", "Bear Island Grade", "Nobles Grade"])
+def test_big_cypress_named_routes_open(name):
+    m = in_florida({"highway": "track", "name": name}, IN_BIG_CYPRESS)
+    assert not m.closed and ra.nps_open_kind(m.why) == "park table"
+
+
+@pytest.mark.parametrize(
+    ("tags", "kwargs"),
+    [
+        ({"highway": "track", "atv": "designated"}, {}),
+        ({"highway": "track", "ohv": "yes"}, {}),
+        ({"highway": "track", "4wd_only": "permissive"}, {}),
+        ({"highway": "track", "motor_vehicle": "designated"}, {}),
+        ({"highway": "track", "name": "Turner River ORV Trail"}, {}),
+        ({"highway": "track", "name": "Concho Billy Grade"}, {}),
+        ({"highway": "track"}, {"orv_routes": {1}}),
+    ],
+)
+def test_big_cypress_designated_orv_trails_open(tags, kwargs):
+    """The owner, 2026-12-13: "Yes, those are ORV trails. Keep in mind that national preserves
+    are more lenient for usage than national parks." The preserve's page lists its designated
+    ORV trails for bicycles."""
+    m = in_florida(tags, IN_BIG_CYPRESS, **kwargs)
+    assert not m.closed and m.why.startswith(ra.WHY_NPS_PRESERVE_ORV)
+    assert ra.nps_open_kind(m.why) == "preserve ORV"
+    assert ra.nps_designated([m]) == {1}
+    # Not in a park: an ORV tag designates nothing for bicycles in Shenandoah.
+    assert judged(tags, IN_SHENANDOAH, **kwargs).closed
+
+
+def test_a_big_cypress_track_that_is_no_orv_trail_closes():
+    assert in_florida({"highway": "track", "name": "Gator Hook"}, IN_BIG_CYPRESS).closed
+    assert in_florida({"highway": "path", "atv": "no"}, IN_BIG_CYPRESS).closed

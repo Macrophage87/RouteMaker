@@ -99,6 +99,7 @@ from . import (
     lts_sentinels,
     major_corridors,
     mass_capacity,
+    nps_roads,
     offline_network,
     offline_packs,
     offline_places,
@@ -610,6 +611,10 @@ class ReferenceData:
     # The land managers' trail-use lines (`pipeline.trail_uses`), from `trail-uses.json`.
     # Optional like `roadway.json`: without it no trail is opened by a manager's record.
     trail_use_features: tuple[conflation.RoadFeature, ...] = ()
+    # The NPS National Capital Region's road centerlines (`pipeline.nps_roads`), from
+    # `nps-roads.json`, for the 36 CFR 4.30 rule. Optional: without it the rule reads the OSM
+    # tags alone, and the load warns.
+    ncr_roads: nps_roads.NpsRoads = field(default_factory=nps_roads.NpsRoads)
 
     @classmethod
     def load(
@@ -754,6 +759,7 @@ class ReferenceData:
                 )
             ),
             trail_use_features=trail_uses.load(directory / trail_uses.FILE_NAME),
+            ncr_roads=nps_roads.load(directory / nps_roads.FILE_NAME),
         )
 
     @staticmethod
@@ -4469,6 +4475,18 @@ def build_handlers(
         # ours. Shenandoah's fire roads carried no bicycle=no and were open. But for the ways
         # the rules above judged; the curated grounds' walks (circle parks, the Capitol and
         # the Monument grounds) and a land manager's listed trails stay open.
+        # The NPS National Capital Region's road data says which park roads are open to the
+        # public's cars, and wins over OSM's tags for that (the owner, 2026-12-13); absent, the
+        # tags decide (`nps_roads.load` warns).
+        ncr_roads = getattr(context.reference, "ncr_roads", None) or nps_roads.NpsRoads()
+        ncr = nps_roads.match(
+            [
+                (way_id, coordinates)
+                for way_id, tags, coordinates in placed
+                if restricted_areas.nps_candidate(tags)
+            ],
+            ncr_roads,
+        )
         context.nps_ways = restricted_areas.nps_closures(
             placed,
             areas[restricted_areas.PARK],
@@ -4489,8 +4507,22 @@ def build_handlers(
                 )
             },
             bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
+            ncr=ncr,
+            orv_routes={w for w, r in routes.items() if getattr(r, "orv", False)},
         )
         nps_closed = {m.way_id for m in context.nps_ways if m.closed}
+        # A route a park designates (its table, a preserve's ORV trails, the NCR data's
+        # "Yes Pedestrians and Bicycles") that OSM is silent about for bicycles is given
+        # `bicycle=designated`, so the trail rules below ride it as the law allows.
+        designated = restricted_areas.nps_designated(context.nps_ways)
+        given = 0
+        for way in context.ways:
+            if way.osm_id in designated and "bicycle" not in way.tags:
+                way.tags["bicycle"] = "designated"
+                given += 1
+        logger.info(
+            "NPS designated routes: %d ways, %d given bicycle=designated", len(designated), given
+        )
         # And a farm or forest track with nothing that says the public may use it (owner
         # report 2026-10-21: rural tracks around Dickerson "likely private roads that we
         # can't legally use"), but for the ways the area rules judged. A track in a park,

@@ -182,6 +182,10 @@ class WayRoutes:
     # mountain-bike class where the hiking-route, park-path or natural-surface rule would
     # close the way
     mtb: bool = False
+    # in an off-road vehicle route relation (`pipeline.route_relations.ORV_ROUTES`): read
+    # only by the NPS rule, for a preserve's designated ORV trails
+    # (`restricted_areas.nps_orv_trail`)
+    orv: bool = False
 
     @property
     def bicycle_route(self) -> bool:
