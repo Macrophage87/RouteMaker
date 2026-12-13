@@ -9,6 +9,7 @@
  * instead (stressStyle.js DARK_MAP, routeColours.ts casingOnMap), as they are built from the tiers.
  */
 import { darkMapOn } from "../stressStyle.js";
+import { STOP_LABEL_DARK_PAINT, STOP_LABEL_LAYER } from "./stopLabels.ts";
 
 /** The Scenic casing's dark-map teal: 3:1 or more on every dark surface, and still no stress, rail or route colour. */
 export const SCENIC_DARK_COLOUR = "#2dd4bf";
@@ -40,6 +41,8 @@ export const DARK_PAINT: PaintTable = {
   // this file imports nothing of it): brighter for longer efforts.
   "intervals-line": { "line-color": INTERVALS_DARK_STEPS },
   "intervals-arrows": { "text-color": INTERVALS_DARK_STEPS, "text-halo-color": "#111827" },
+  // The stops' names (lib/stopLabels.ts): white on the dark map's halo.
+  [STOP_LABEL_LAYER]: STOP_LABEL_DARK_PAINT,
 };
 
 /** A layer as it is added now: its dark-map paint over its own while the dark map shows. */

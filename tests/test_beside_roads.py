@@ -319,6 +319,144 @@ class TestBesideRanks:
         assert routing.beside_ranks([], pieces, classes) == {}
 
 
+def raw(
+    m,
+    in_way,
+    out_way,
+    in_use="cycleway",
+    out_use="cycleway",
+    out_class=None,
+    signal=False,
+    in_heading=180.0,
+    out_heading=180.0,
+):
+    """A node of 14th St NW's southbound track, the rider heading south unless told."""
+    from routemaker.intersections import Movement
+    from routemaker.trace_junctions import RawJunction
+
+    return RawJunction(
+        m=m,
+        lon=-77.0320 + m * 1e-6,
+        lat=38.9127 - m * 1e-5,
+        in_edge_id=None,
+        in_way=in_way,
+        out_way=out_way,
+        movement=Movement.STRAIGHT,
+        in_use=in_use,
+        out_use=out_use,
+        out_class=out_class,
+        signal=signal,
+        in_heading=in_heading,
+        out_heading=out_heading,
+    )
+
+
+class TestAConnectorAtATracksEnd:
+    """14th St NW southbound (the owner, 2026-12-13): the track (here way 77) ends in a 30 m
+    `cycleway=crossing` (way 88) across R St that bends about 39 degrees into the roadway,
+    past `beside_roads.BESIDE_ANGLE`: its road was read neither way, so its junctions were
+    timed as a path coming out onto a primary road."""
+
+    def ranks(self, monkeypatch, raws):
+        from core import routing
+
+        pieces = service_pieces(use="cycleway")
+        classes = [type("C", (), {"roadside": True, "sidewalk": False})()] * len(pieces)
+        monkeypatch.setattr(beside_roads, "classes_of", lambda p, r, *a: {77: "primary"})
+        return routing.beside_ranks(raws, pieces, classes)
+
+    def test_it_takes_the_tracks_road_into_that_road(self, monkeypatch):
+        from routemaker.junction_delay import ROAD_RANK
+
+        before = raw(0.0, 77, 77)
+        entry = raw(20.0, 77, 88)
+        r_street = raw(27.5, 88, 88, signal=True)
+        end = raw(50.0, 88, 5, out_use="road", out_class="primary")
+        found = self.ranks(monkeypatch, [before, entry, r_street, end])
+        primary = ROAD_RANK["primary"]
+        assert {(j.lon, j.lat) for j in (r_street, end)} <= set(found)
+        assert found[(r_street.lon, r_street.lat)] == primary
+        assert found[(end.lon, end.lat)] == primary
+
+    def test_a_crossing_between_two_stretches_of_track_takes_it_too(self, monkeypatch):
+        entry = raw(20.0, 77, 88)
+        across = raw(32.0, 88, 77)
+        found = self.ranks(monkeypatch, [entry, across])
+        assert (across.lon, across.lat) in found
+
+    def test_a_long_way_is_no_connector(self, monkeypatch):
+        from core import routing
+
+        entry = raw(20.0, 77, 88)
+        far = raw(20.0 + routing.CONNECTOR_MAX_M + 5.0, 88, 5, out_use="road", out_class="primary")
+        found = self.ranks(monkeypatch, [entry, far])
+        assert (far.lon, far.lat) not in found
+
+    def test_one_coming_out_onto_another_road_is_left_as_it_was(self, monkeypatch):
+        entry = raw(20.0, 77, 88)
+        end = raw(40.0, 88, 6, out_use="road", out_class="residential")
+        found = self.ranks(monkeypatch, [entry, end])
+        assert (end.lon, end.lat) not in found
+
+    def test_one_turning_onto_a_cross_road_of_the_same_rank_takes_nothing(self, monkeypatch):
+        """A short link off the southbound track onto U St NW (primary, as 14th St is): it
+        leaves heading west, across the road, so it takes none of 14th St's priority."""
+        entry = raw(20.0, 77, 88)
+        corner = raw(27.5, 88, 88, signal=True, out_heading=225.0)
+        end = raw(
+            40.0, 88, 6, out_use="road", out_class="primary", in_heading=250.0, out_heading=270.0
+        )
+        found = self.ranks(monkeypatch, [entry, corner, end])
+        assert (corner.lon, corner.lat) not in found
+        assert (end.lon, end.lat) not in found
+
+    def test_one_onto_a_cross_streets_side_path_takes_nothing(self, monkeypatch):
+        """A short link off the track onto the side path along a cross street (way 66, read as
+        roadside too): it turns east, off 14th St, and takes none of its priority."""
+        from core import routing
+
+        pieces = service_pieces(use="cycleway") + service_pieces(way_id=66, use="cycleway")
+        classes = [type("C", (), {"roadside": True, "sidewalk": False})()] * len(pieces)
+        monkeypatch.setattr(
+            beside_roads, "classes_of", lambda p, r, *a: {77: "primary", 66: "secondary"}
+        )
+        entry = raw(20.0, 77, 88)
+        end = raw(35.0, 88, 66, in_heading=120.0, out_heading=90.0)
+        found = routing.beside_ranks([entry, end], pieces, classes)
+        assert (end.lon, end.lat) not in found
+        # The same link onto a stretch of the track itself, ahead, does take it.
+        ahead = raw(35.0, 88, 77, in_heading=150.0, out_heading=180.0)
+        found = routing.beside_ranks([entry, ahead], pieces, classes)
+        assert (ahead.lon, ahead.lat) in found
+
+    def test_a_park_trail_entered_from_no_track_is_left_as_it_was(self, monkeypatch):
+        entry = raw(20.0, 99, 88)
+        end = raw(40.0, 88, 5, out_use="road", out_class="primary")
+        found = self.ranks(monkeypatch, [entry, end])
+        assert (end.lon, end.lat) not in found
+
+    def test_its_side_street_signal_waits_the_roads_green(self, monkeypatch):
+        """The wait at R St: with the track's road, the rider waits 14th St's green (the
+        along wait), not R St's as a path crossing it."""
+        from dataclasses import replace
+
+        from routemaker import junction_delay
+
+        entry = raw(20.0, 77, 88)
+        r_street = replace(
+            raw(27.5, 88, 88, signal=True),
+            others=(("road", False), ("road", False)),
+            other_classes=("secondary", "secondary"),
+        )
+        end = raw(50.0, 88, 5, out_use="road", out_class="primary")
+        found = self.ranks(monkeypatch, [entry, r_street, end])
+        rank = junction_delay.beside_of(r_street, found)
+        assert rank == junction_delay.ROAD_RANK["primary"]
+        along = junction_delay.signal_wait(r_street, beside=rank)
+        alone = junction_delay.signal_wait(r_street)
+        assert along.seconds < alone.seconds
+
+
 def roadside(pieces):
     return [True] * len(pieces)
 

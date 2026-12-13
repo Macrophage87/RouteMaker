@@ -70,11 +70,14 @@ A lane painted on the road is part of that road's rating. A protected lane, side
 mapped as its own way is rated as its own stretch, with the facts of the road beside it and of what
 it crosses. Ask what the rider there actually has to deal with.
 
-**Between crossings.** Physical separation (a kerb, parked cars, a verge) takes the rider out of
+**Between crossings.** Physical separation (a curb, parked cars, a verge) takes the rider out of
 the traffic beside them, so a protected lane, side path or trail starts at 1 whatever the road
-carries (Furth). About 1.5 to 2 where only posts or a narrow kerb stand between the rider and
-traffic at 40 mph or more, or where the separation has gaps. A painted lane leaves the rider beside
-traffic: about 1.5 to 2 on a calm street and never above the same road with no lane, 2.5 on a busy
+carries (Furth). About 1.5 to 2 where only a narrow curb, or posts known to be in place, stand
+between the rider and traffic at 40 mph or more, or where the separation has gaps. An agency record
+of a "separated" or post-protected lane, with nothing on the map or from the spot showing a curb,
+parked cars, a barrier or posts in place, is usually rated as a buffered painted lane: posts are
+often knocked out. A painted lane leaves the
+rider beside traffic: about 1.5 to 2 on a calm street and never above the same road with no lane, 2.5 on a busy
 25 mph street or with two lanes each way, 3 at 35 to 40 mph or three lanes, 3.5 to 4 above that. A
 buffer or a wide lane helps by about half a level; a narrow lane in the door zone of parked cars,
 or one that is often blocked, costs about half a level. A bus-bike lane or a contraflow lane is
@@ -129,6 +132,23 @@ driveway-free sidewalk held at 2.5 to 3 for its width or walkers.
 **Trails in their own corridor** (rail trails, park paths): 1. Their road crossings are rated as
 junctions, not here. Unpaved or narrow is a surface fact to say in `why`, not stress.
 
+**Walkers on shared paths are not stress.** This is for shared paths only (walkers and riders on
+one surface, away from or set apart from a road), not a sidewalk (`footway=sidewalk`): a sidewalk
+keeps its own rule above, where walkers beside a road with its hooks do raise the level. Rate a
+shared path from its traffic as above, usually 1, whatever its name or how busy it is on foot. Record
+its walkers apart, as `walkers`, which slows the route's time there and leaves its colour alone:
+`crowded` where walkers fill it at ordinary times (a tourist waterfront, a station or stadium
+plaza, a shopping street); `steady` where steady foot traffic slows a rider (a widened downtown
+promenade mapped as a path); `few` otherwise. Tag the daytime load (9 AM to 9 PM weekdays, 11 AM to 9 PM weekends):
+outside those hours the planner counts every path as `few` by itself. With no walker facts on a downtown or waterfront stretch, take
+`steady`. The owner, 2026-12-13, of the Jones Falls Trail along President Street and Baltimore's
+Inner Harbor promenade: "Jones Falls for much of it is just an extended sidewalk and should be
+deprioritized", "It's also taking people away from areas useful for commuting to tourist paths
+with a lot of pedestrians". Say in `why` what brings the walkers. Add walkers alone, leaving
+the path's level as it stands, unless its traffic level is also wrong: such a row is a floor
+of 1 (`"tier": 1, "at_least": true`) with `walkers`, which every way already meets, so only
+the load is added (docs/stress/overrides.md, `walkers`).
+
 ## Reading the facts you are given
 
 - Rate the roadway itself. A protected lane or side path mapped as its own way is its own group,
@@ -176,6 +196,9 @@ A JSON array, one object per group id:
  "departed_from_starting_point": "",
  "second_look": false}
 ```
+
+On a shared path add `"walkers": "few"`, `"steady"` or `"crowded"` (see "Walkers on shared
+paths are not stress"); leave it out on a road.
 
 `why` is one or two plain sentences a rider can read. Fill `departed_from_starting_point` with the
 reason when you departed by a level or more. Set `second_look` true when you are torn by 1.5 levels
