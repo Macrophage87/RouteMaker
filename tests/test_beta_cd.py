@@ -1806,6 +1806,51 @@ def test_a_valhalla_runtime_change_restarts_exactly_the_four_routers(beta: Beta)
     _order(calls, "up -d api worker", f"restart {ROUTERS}", "smoke --local")
 
 
+# A stand-in for scripts/beta/warm-routers.sh in the release: logs its call, then exits with
+# STUB_WARM_RC (a warm step that fails, or one that never answers, may not fail the deploy).
+STUB_WARM = """#!/bin/sh
+echo "warm $*" >> "$STUB_LOG"
+echo "warm-routers: WARNING: stub warning"
+exit "${STUB_WARM_RC:-0}"
+"""
+
+
+@pytest.mark.parametrize("warm_rc", ["0", "1"])
+def test_restarted_routers_are_warmed_before_the_smoke_tests_and_never_fail_it(
+    beta: Beta, warm_rc: str
+) -> None:
+    beta.release(
+        "v0.2.0",
+        {
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            "scripts/beta/warm-routers.sh": STUB_WARM,
+        },
+    )
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_WARM_RC=warm_rc)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    calls = beta.calls()
+    _order(calls, f"restart {ROUTERS}", f"warm --data {beta.data} {ROUTERS}", "smoke --local")
+    # its warnings are notes in the report, never a failure
+    assert "note: warm-routers: WARNING: stub warning" in done.stdout
+
+
+def test_a_code_release_that_restarts_no_router_warms_none(beta: Beta) -> None:
+    beta.release("v0.2.0", {"src/core/a.py": "x = 2\n", "scripts/beta/warm-routers.sh": STUB_WARM})
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "warm " not in beta.calls()
+
+
+def test_a_release_without_the_warm_step_restarts_and_deploys(beta: Beta) -> None:
+    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "the routers are not warmed" in done.stdout
+
+
 def test_a_trail_router_without_its_tiles_is_never_named(beta: Beta) -> None:
     beta.release("v0.2.0", {"valhalla/valhalla-offroad.json": _vjson(logging__color=True)})
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")

@@ -4164,3 +4164,11 @@ def test_only_the_worker_binds_the_identity_token_and_only_read_only() -> None:
     writable = dict(token, read_only=False)
     assert beta.check_mounts({"worker": {"volumes": [writable]}}, "/data/x", semantics)
     assert beta.check_mounts({"api": {"volumes": [token]}}, "/data/x", semantics)
+
+
+def test_an_idle_database_connection_is_kept_five_minutes() -> None:
+    """The routing-speed review, 2026-12-13: on a quiet beta most plans came more than 60 s
+    apart, and each reconnected. 300 s keeps them; the api's connections stay well under
+    postgis's max_connections (docs/OPERATIONS.md, "Database connections")."""
+    assert BASE["x-django-env"]["DJANGO_CONN_MAX_AGE"] == "${DJANGO_CONN_MAX_AGE:-300}"
+    assert "- max_connections=40" in (REPO / "compose.beta.yaml").read_text()
