@@ -709,6 +709,8 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         + 72  # Patuxent Research Refuge closed area, one group (the owner, 2026-11-12)
         + 2  # Water Street NW, open until the count fix reaches it (the owner, 2026-11-13)
         + 26354  # the sidewalk re-rate (#1617, the owner's go 2026-12-10), each row fingerprinted
+        + 133  # the bridge-sidewalk re-rate (#1682, loaded 2026-12-12): 139 ways, 6 of them
+        # already fingerprinted by the 2026-12-10 file, which it retires
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 

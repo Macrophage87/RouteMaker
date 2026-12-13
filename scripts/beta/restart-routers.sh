@@ -19,7 +19,9 @@
 # release agent starts them. A router that is not running is left alone (starting one is the
 # deploy's or the owner's call), and so is everything while a deploy pass holds the agent's lock.
 # Restarts go one at a time, each once the one before answers: a few seconds of 502s each for
-# that ride type.
+# that ride type. Then the routers it restarted are warmed (scripts/beta/warm-routers.sh in
+# RM_SRC: their tiles.tar read on the host, one short route each), within what is left of the
+# unit's 15 minutes; warming never fails the pass, and a checkout without the script skips it.
 #
 # Settings: $RM_STATE/vars.sh, as auto-release.sh reads it (RM_VARS names another file):
 # RM_STATE, RM_SRC and RM_DATA. RM_ROUTER_SETTLE_S [300]. RM_ROUTER_WAIT_S [120]: the longest
@@ -82,6 +84,7 @@ wait_answer() {
 cmd_check() {
 	pass_start=$SECONDS
 	local router variant link changed now cid started started_s journal restarted=0 failed=0
+	local -a warm=()
 	if [ -f "$cd_dir/lock" ]; then
 		exec 9<"$cd_dir/lock"
 		flock -n 9 || { echo "restart-routers: a deploy pass is running; skipped"; return 0; }
@@ -116,6 +119,7 @@ cmd_check() {
 		echo "restart-routers: $router started before its map moved to $(readlink "$link"); restarting it"
 		if bc restart "$router" </dev/null; then
 			restarted=$((restarted + 1))
+			warm+=("$router")
 			wait_answer "$router"
 		else
 			echo "restart-routers: $router: the restart failed" >&2
@@ -123,7 +127,20 @@ cmd_check() {
 		fi
 	done
 	[ "$restarted" = 0 ] || echo "restart-routers: restarted $restarted router(s)"
+	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
 	[ "$failed" = 0 ]
+}
+
+# The restarted routers' tiles read on the host and one short route each (warm-routers.sh, which
+# always answers 0). Inside the unit's 15 minutes: at most what is left of 14 after the restarts.
+warm_routers() {
+	local warm_sh="$RM_SRC/scripts/beta/warm-routers.sh" left
+	[ -x "$warm_sh" ] || { echo "restart-routers: no $warm_sh in this checkout; the routers are not warmed"; return 0; }
+	left=$((840 - (SECONDS - pass_start)))
+	[ "$left" -le "${RM_WARM_S:-300}" ] || left=${RM_WARM_S:-300}
+	[ "$left" -gt 0 ] || { echo "restart-routers: no time left in the pass; the routers are not warmed"; return 0; }
+	RM_WARM_S=$left RM_WARM_COMPOSE="${RM_ROUTER_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" \
+		"$warm_sh" --data "$RM_DATA" "$@" </dev/null || true
 }
 
 cmd_install() {

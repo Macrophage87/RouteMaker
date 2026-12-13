@@ -52,7 +52,8 @@
 #   override and junction_override to home's and empties the beta's stress_edit history, as
 #   every data update does; the api and worker are never stopped), restarts the four routers
 #   one at a time (and starts the trail
-#   routers whose tiles are there, then writes the settings rows: sync_upstreams), starts the
+#   routers whose tiles are there, then writes the settings rows: sync_upstreams, then warms
+#   them: scripts/beta/warm-routers.sh), starts the
 #   stress-tile pre-draw in the background, and runs the local smoke test, retried while the
 #   app and routers start. Then run smoke-test.sh --public yourself. Rollback is the
 #   runbook's (rollback A for the tiles, the pre-update dump for the database).
@@ -77,7 +78,8 @@
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_RECEIVE, CLOUD_BETA_COMPOSE, CLOUD_SMOKE [the scripts/beta/ ones],
-# CLOUD_MEMINFO [/proc/meminfo, the --beta router gate's], RM_CD_PAVED_MIN_MIB [10172],
+# CLOUD_WARM [scripts/beta/warm-routers.sh], CLOUD_MEMINFO [/proc/meminfo, the --beta router
+# gate's], RM_CD_PAVED_MIN_MIB [10748],
 # CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer].
 set -Eeuo pipefail
 
@@ -220,7 +222,7 @@ if [ "$beta" = 1 ]; then
 	# Road Bike's two routers start only with room for their startup peak, the agent's own gate
 	# (scripts/beta/auto-release.sh, RM_CD_PAVED_MIN_MIB): available memory plus what this
 	# project's running containers hold. A running one is recreated whatever the reading.
-	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10172}
+	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10748}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
 	paved_room_mib() {
 		local avail ids held=0
@@ -262,6 +264,18 @@ if [ "$beta" = 1 ]; then
 	# (receive-data.sh runs it too, when the api is up; run again here, it changes nothing).
 	"$bcompose" exec -T api ./manage.py sync_upstreams </dev/null ||
 		note "WARNING: sync_upstreams failed; run it once the api is up: $bcompose exec -T api ./manage.py sync_upstreams"
+	# Warmed on the new graphs before the smoke test and the pre-draw (scripts/beta/warm-routers.sh:
+	# each router this swap restarted or started, its tiles.tar read on the host, outside its small
+	# cap, then one short route). After sync_upstreams, so the api the warm-up route goes through
+	# already names the new builds. It always answers 0: a router not warmed is warmed by its
+	# first rider.
+	warm_sh=${CLOUD_WARM:-$live_dir/scripts/beta/warm-routers.sh}
+	if [ -x "$warm_sh" ]; then
+		note "warming the routers on the new graphs"
+		RM_WARM_COMPOSE=$bcompose "$warm_sh" --data "$data_root" "${routers[@]}" ${trail[@]+"${trail[@]}"} </dev/null || true
+	else
+		note "no $warm_sh here; the routers are not warmed"
+	fi
 	note "drawing the stress tiles again, in the background: $beta_state/predraw.log"
 	mkdir -p "$beta_state"
 	# Not holding the deploy lock (fd 8) for the pre-draw's hour.

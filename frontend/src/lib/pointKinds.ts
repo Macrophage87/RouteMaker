@@ -36,6 +36,9 @@ export class ViaMarks {
   private readonly names = new WeakMap<LonLat, string>();
   // A stop's icon on the map (Stephen 2026-11-10: "Stops can have icons too"), the notes' set; none shows its number only.
   private readonly icons = new WeakMap<LonLat, NoteIcon>();
+  // A stop's details (Stephen 2026-12-13: "if you go to the grocery store give the shopping list", "Or for intervals,
+  // the prescription"): the rider's own words, shown on Ride's stop card; none for most stops.
+  private readonly details = new WeakMap<LonLat, string>();
 
   /** Whether this pair was made as a via point. */
   isVia = (point: LonLat): boolean => this.vias.has(point);
@@ -55,6 +58,22 @@ export class ViaMarks {
     else this.icons.delete(point);
   }
 
+  /** A stop's details, or undefined: none given. */
+  detailsOf = (point: LonLat): string | undefined => this.details.get(point);
+
+  /** Gives the stop its details in place (cleaned, cleanStopDetails; blank takes them away): a label only, as `rename`. */
+  setDetails(point: LonLat, details: string | undefined): void {
+    const clean = cleanStopDetails(details);
+    if (clean) this.details.set(point, clean);
+    else this.details.delete(point);
+  }
+
+  /** Gives the pairs a link or a saved route gives details to (`details`: index to text) theirs, and the list back. */
+  detailsAt<T extends LonLat[]>(points: T, details: ReadonlyMap<number, string>): T {
+    for (const [i, text] of details) if (points[i]) this.setDetails(points[i], text);
+    return points;
+  }
+
   /** Gives the pairs a link or a saved route gives icons to (`icons`: index to icon) theirs, and the list back. */
   iconAt<T extends LonLat[]>(points: T, icons: ReadonlyMap<number, NoteIcon>): T {
     for (const [i, icon] of icons) if (points[i]) this.icons.set(points[i], icon);
@@ -65,6 +84,7 @@ export class ViaMarks {
   private keepLabels(from: LonLat, to: LonLat): void {
     this.named(to, this.nameOf(from));
     this.setIcon(to, this.iconOf(from));
+    this.setDetails(to, this.detailsOf(from));
   }
 
   /** Names a pair just made (trimmed, at most STOP_NAME_MAX; blank is no name), and gives it back. */
@@ -516,22 +536,111 @@ export function decodeStopNames(values: readonly string[], count: number): Map<n
   return out;
 }
 
+// ---- A stop's details (Stephen 2026-12-13: "add the ability for the mcp server or user to add details. For instance if
+// you go to the grocery store give the shopping list." "Or for intervals, the prescription.") --------------------------
+
+/** The longest details a stop keeps, in characters (our default, unmeasured: a shopping list or an interval set). */
+export const STOP_DETAILS_MAX = 500;
+/**
+ * The details' share of the link, in characters as the address writes them (our default): with the most points and
+ * notes the whole link stays under the server's 8192 for a saved or shared route (core/accounts.py HASH_MAX). A line
+ * break takes three characters in the address, and a word in Chinese or Amharic nine a character.
+ */
+export const DETAILS_LINK_MAX = 2400;
+
+/**
+ * Details as kept: plain text, line breaks kept (at most one blank line in a row), each line's spaces squeezed, no other
+ * control characters, at most STOP_DETAILS_MAX characters; undefined when nothing is left. Never HTML: shown as text.
+ */
+export function cleanStopDetails(text: string | undefined | null): string | undefined {
+  const lines = String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    // Control characters other than the line break are what this takes out.
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim());
+  const clean = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const cut = Array.from(clean).slice(0, STOP_DETAILS_MAX).join("").trim();
+  return cut || undefined;
+}
+
+/** The stops' details by index, as `stopNames` gives their names: a via point has none. */
+export function stopDetails(points: readonly LonLat[], detailsOf: (p: LonLat) => string | undefined, isVia: (p: LonLat) => boolean, loop = false): Map<number, string> {
+  const out = new Map<number, string>();
+  points.forEach((point, i) => {
+    const text = detailsOf(point);
+    const last = i === points.length - 1;
+    if (text && isMiddle(i, points.length, loop) && (last || !isVia(point))) out.set(i, text);
+  });
+  return out;
+}
+
+/**
+ * An `sd` value's length in the address: "&" and the part as the link is written (URLSearchParams' encoding, then
+ * planHash.ts's commas and semicolons put back as "," and ";"). The connector counts the same way
+ * (mcp/routemaker_mcp.py `encode_stop_details`), so it never keeps details the page drops.
+ */
+function detailsLinkLength(value: string): number {
+  return 1 + new URLSearchParams({ sd: value }).toString().replaceAll("%2C", ",").replaceAll("%3B", ";").length;
+}
+
+/** The link's `sd` values: "2:Milk\nEggs", one per stop with details; those past the link's share (DETAILS_LINK_MAX) left out. */
+export function encodeStopDetails(details: ReadonlyMap<number, string>): string[] {
+  const out: string[] = [];
+  let used = 0;
+  for (const [i, text] of [...details].sort(([a], [b]) => a - b)) {
+    const clean = cleanStopDetails(text);
+    if (!clean) continue;
+    const value = `${i}:${clean}`;
+    used += detailsLinkLength(value);
+    if (used > DETAILS_LINK_MAX) break;
+    out.push(value);
+  }
+  return out;
+}
+
+/** Whether every stop's details fit the link (DETAILS_LINK_MAX): Plan's box asks for them shorter otherwise. */
+export function stopDetailsFit(details: ReadonlyMap<number, string>): boolean {
+  return encodeStopDetails(details).length === [...details.values()].filter((text) => cleanStopDetails(text)).length;
+}
+
+/** The `sd` values read back: the details of points that fit a plan of `count` points, cleaned again. */
+export function decodeStopDetails(values: readonly string[], count: number): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const value of values) {
+    const at = value.indexOf(":");
+    const i = Number(value.slice(0, at));
+    const text = cleanStopDetails(value.slice(at + 1));
+    if (at > 0 && Number.isInteger(i) && i > 0 && i < count && text) out.set(i, text);
+  }
+  return out;
+}
+
+/** The name dialog's details box (StopNameDialog.tsx), and what is said. */
+export const STOP_DETAILS_LABEL = t("Details (optional)");
+/** The button that shows the box on a stop with none yet (the 2026-12-13 review: not on every Add stop). */
+export const STOP_DETAILS_MORE = t("+ Details");
+export const STOP_DETAILS_HINT = t("A shopping list, an interval set: shown on the stop's card in Ride.");
+export const STOP_DETAILS_TOO_LONG = t("The stops' details are too long for the route's link. Shorten them.");
+export function stopDetailsSaid(details: string | undefined): string {
+  return details ? t("Stop details saved.") : t("Stop details removed.");
+}
+
 /** Said once a stop is named, or its name taken away. */
 export function stopNamedSaid(name: string | undefined): string {
   return name ? `Stop named ${name}.` : "Stop name removed.";
 }
 
-/** The name dialog's words (StopNameDialog.tsx). */
+/**
+ * The stop dialog's words (StopNameDialog.tsx). One "Edit stop" in a stop's point menu, for its name, icon and details
+ * alike, and the dialog it opens (the 2026-12-13 review); a new stop's is "Name this stop".
+ */
 export const STOP_NAME_HEADING = t("Name this stop");
+export const STOP_EDIT = t("Edit stop");
 export const STOP_NAME_LABEL = t("Name (optional)");
 export const STOP_NAME_ADD = t("Add stop");
-export const STOP_NAME_SAVE = t("Save name");
+export const STOP_NAME_SAVE = t("Save");
 export const STOP_NAME_CANCEL = "Cancel";
-
-/** A point menu's way to name or rename a stop. */
-export function renameLabel(named: boolean): string {
-  return named ? "Rename stop" : "Name this stop";
-}
 
 /** A stop drawn on the ride's map (2026-10-24: "Stops should appear on the map when riding"). */
 export interface RideStopMark {
@@ -540,6 +649,13 @@ export interface RideStopMark {
   number: number;
   /** Its own name, else the map's name for the spot; undefined with neither. */
   name?: string;
+  /** Its details (a shopping list, an interval set), the rider's own words, shown on its card; undefined with none. */
+  details?: string;
+}
+
+/** A stop's pin on the ride map, as a button that opens its card (RideStopCard.tsx): "Stop 2, Union Market. Open stop". */
+export function stopPinName(said: string): string {
+  return t("{stop}. Open stop", { stop: said });
 }
 
 /** What a ride stop's marker shows and says: "2" and "Stop 2, Union Market". */

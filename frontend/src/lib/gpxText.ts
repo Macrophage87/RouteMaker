@@ -113,7 +113,7 @@ export function elevationsAlong(
  * Mass Ride has no loop. `federal` is a Mass Ride's federal-land lines
  * (lib/federalStops.ts federalLines, item 239), carried in the description.
  */
-export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop = false, federal: readonly string[] = [], vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map()): GpxExport {
+export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop = false, federal: readonly string[] = [], vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map(), details: ReadonlyMap<number, string> = new Map()): GpxExport {
   const waits = route.dials ? fitWaitWeight(route.preset as PresetId, route.dials.wait_weight) : undefined;
   const sharp = route.dials ? fitSharpTurnWeight(route.preset as PresetId, route.dials.sharp_turn_weight) : undefined;
   const dials: ExportDials | undefined = route.dials
@@ -145,6 +145,7 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
     planPoints: points,
     ...(vias.length ? { vias } : {}),
     ...(names.size ? { stopNames: names } : {}),
+    ...(details.size ? { stopDetails: details } : {}),
     ...(loop && route.preset !== "mass-ride" ? { loop: true } : {}),
     geometry: route.geometry.coordinates,
     ...(route.profile ? { elevations: elevationsAlong(route.geometry.coordinates, route.profile) } : {}),

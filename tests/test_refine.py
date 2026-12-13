@@ -2014,6 +2014,16 @@ class TestRouterAlternates:
         # No time for the ask: none.
         short = routing.Deadline(routing.clock() + reserve + 0.5, 35)
         assert refine.ask_alternates_early("standard", request, short) is None
+        # Started beside the first route (before it is asked): the latest deadline the ask
+        # after the first route could have had, the plan's own reserve, so never earlier
+        # than that ask's, however long the first route takes; one call's limit as before.
+        seen.clear()
+        refine.ask_alternates_early("standard", request, deadline, beside_first=True).future.result(
+            timeout=5
+        )
+        assert seen[0][3].at == pytest.approx(deadline.at - reserve)
+        assert seen[0][3].per_call_s == min(35, routing.ALTERNATES_TIMEOUT_S)
+        assert seen[0][3].at >= routing.clock() + window
 
     @pytest.mark.parametrize(
         "error", [routing.RouterUnavailable("down"), routing.DeadlineExceeded(), RuntimeError()]
@@ -2242,7 +2252,12 @@ class TestTrailSeek:
     the line, each scored and guarded as every other candidate."""
 
     @pytest.fixture(autouse=True)
-    def trails(self, monkeypatch):
+    def trails(self, monkeypatch, settings):
+        # The worlds here answer the router's asks in the order they arrive, which on the
+        # pool (the proposals asked together, routing speed 2026-12-13) is the threads'
+        # order: asked one at a time, as the answers are read. The pooled path is checked
+        # with a world that answers by request (tests/test_speed_group1.py).
+        settings.ROUTER_PARALLEL_CALLS = 1
         self.asked: list[tuple] = []
         self.segments = trail_segments()
 
@@ -3620,6 +3635,7 @@ class TestSeekWiring:
             closure_when=None,
             raters=(),
             long_bike=False,
+            memo=None,
         ):
             junctions._ask(raws, range(len(raws)), junctions.LOCATE_RADIUS_M, locate, cut_short)
             return []

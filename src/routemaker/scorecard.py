@@ -218,8 +218,30 @@ def score(answer: dict, body: dict | None = None) -> dict:
         "detour_basis": detour.get("basis") or ("straight_line" if ratio is not None else None),
         "limited": calm.get("limited"),
         "graph": answer.get("variant"),
+        # What the calm search did and how long it took (the routing speed panel of
+        # 2026-12-13): report only, never compared or flagged (`search_report`).
+        "rounds": calm.get("rounds"),
+        "seek_asked": (calm.get("seek") or {}).get("asked"),
+        "search_s": calm.get("search_s"),
+        "early_stop": _early_stop_of(calm.get("early_stop")),
     }
     return row
+
+
+def _early_stop_of(early) -> dict | None:
+    """The calm search's early stop record (`core.refine.CALM_EARLY_STOP`), one shape for a
+    plain search (`at_round`) and a long plan's legs (`legs_at`): `fired`, whether its bound
+    held; `rounds_after`, the rounds run after it (those it saves when on); `later_won`,
+    whether one of them still took the best (it must never)."""
+    if not isinstance(early, dict):
+        return None
+    fired = early.get("at_round") is not None or bool(early.get("legs_at"))
+    return {
+        "on": bool(early.get("on")),
+        "fired": fired,
+        "rounds_after": int(early.get("rounds_after") or 0),
+        "later_won": bool(early.get("later_won")),
+    }
 
 
 # --- overlap -----------------------------------------------------------------------------
@@ -545,6 +567,43 @@ def table(run: dict, old: dict | None = None) -> str:
     return "\n".join(lines)
 
 
+def search_report(run: dict) -> list[str]:
+    """The calm search's work over a run's plans, in Markdown lines (report only): rounds,
+    seek proposals and search seconds, and the early stop's shadow record, whose bar for
+    switching it on is no plan where a later round won."""
+    rows = [r for r in run["rows"].values() if r.get("status") == 200 and "rounds" in r]
+    searched = [r for r in rows if r.get("rounds") is not None]
+    if not searched:
+        return []
+    seconds = sorted(r["search_s"] for r in searched if r.get("search_s") is not None)
+    out = [
+        "## Calm search (report only)",
+        "",
+        f"- {len(searched)} plans searched: {sum(r['rounds'] for r in searched)} rounds, "
+        f"{sum(r.get('seek_asked') or 0 for r in searched)} seek proposals asked.",
+    ]
+    if seconds:
+        median = seconds[len(seconds) // 2]
+        out.append(
+            f"- Search seconds: {sum(seconds):.1f} in all, median {median:.1f}, "
+            f"most {seconds[-1]:.1f}."
+        )
+    early = [r for r in searched if r.get("early_stop")]
+    if early:
+        fired = [r for r in early if r["early_stop"]["fired"]]
+        won = [r for r in fired if r["early_stop"]["later_won"]]
+        on = any(r["early_stop"]["on"] for r in early)
+        out.append(
+            f"- Early stop ({'on' if on else 'shadow'}): its bound held on {len(fired)} of "
+            f"{len(early)} plans, with {sum(r['early_stop']['rounds_after'] for r in fired)} "
+            f"rounds run after it; a later round still won on {len(won)}."
+        )
+        for r in won:
+            out.append(f"  - **later round won**: {r['trip']} · {r['preset']} · {r['variant']}")
+    out.append("")
+    return out
+
+
 def report(new: dict, old: dict | None = None) -> str:
     """The whole report in Markdown: findings first, then the checks, then the table."""
     meta = new.get("meta", {})
@@ -592,6 +651,7 @@ def report(new: dict, old: dict | None = None) -> str:
         for c in con:
             out.append(f"- {c['trip']}: {c['a']} and {c['b']} ({_pct(c['overlap'])})")
         out.append("")
+    out.extend(search_report(new))
     out.append("## Table")
     out.append("")
     out.append(table(new, old))
