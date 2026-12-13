@@ -117,12 +117,6 @@ import {
   kindSaid,
   kindSwitchedSaid,
   cleanStopName,
-  stopNamedSaid,
-  cleanStopDetails,
-  stopDetails,
-  stopDetailsFit,
-  stopDetailsSaid,
-  STOP_DETAILS_TOO_LONG,
   namePoints,
   middleCountSaid,
   stopAddedSaid,
@@ -378,9 +372,10 @@ import { canSendToGarmin, handGpx } from "./lib/sendToGarmin.ts";
 import { ResumeRideDialog } from "./ResumeRideDialog.tsx";
 import type { OnwardState } from "./lib/onward.ts";
 import { forgetLeftRide, keepLeftRide, keepLeftRideLeads, leftRide, leftRidePast, resumedBroadcast, resumesQuietly, type RideReplans } from "./lib/rideResume.ts";
-import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, stopIconSaid, type NoteAsk } from "./NoteDialog.tsx";
+import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } from "./NoteDialog.tsx";
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
+import { editStop } from "./lib/stopEdit.ts";
 import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
@@ -3625,34 +3620,19 @@ export function App() {
     setNotes(PAGE_NOTES.list.filter((_, i) => i !== ask.index));
     announce(noteSaid("removed"));
   };
+  // In place: only a label changes, so no new route is asked for; the link is written again (namesVersion).
+  // The details must fit the route's link (lib/stopEdit.ts): the dialog stays open to shorten them.
   const stopNamed = (name: string, icon: NoteIcon | undefined, details: string): string | null => {
     const ask = stopAsk;
     if (!ask) return null;
-    const current = pointsRef.current;
-    const point = ask.mode === "add" ? ask.point : ask.index === undefined ? undefined : current[ask.index];
-    // The stops' details must fit the route's link (pointKinds.ts DETAILS_LINK_MAX): the dialog stays open to shorten them.
-    const clean = cleanStopDetails(details);
-    if (point && clean) {
-      const others = stopDetails(current, VIA_MARKS.detailsOf, VIA_MARKS.isVia, loopVias);
-      const at = ask.mode === "add" ? -1 : (ask.index ?? -1);
-      if (!stopDetailsFit(new Map([...[...others].filter(([i]) => i !== at), [at === -1 ? current.length : at, clean]]))) return STOP_DETAILS_TOO_LONG;
-    }
+    const edit = editStop(ask, pointsRef.current, loopVias, name, icon, details);
+    if (edit.kind === "too-long") return edit.why;
     setStopAsk(null);
-    if (ask.mode === "add" && ask.point) {
-      placeSpot("via", ask.point, false, name, icon, clean);
-      return null;
+    if (edit.kind === "add") placeSpot("via", edit.point, false, name, icon, edit.details);
+    if (edit.kind === "changed") {
+      setNamesVersion((v) => v + 1);
+      announce(edit.said);
     }
-    if (!point) return null;
-    const renamed = cleanStopName(name) !== VIA_MARKS.nameOf(point);
-    const iconChanged = icon !== VIA_MARKS.iconOf(point);
-    const detailsChanged = clean !== VIA_MARKS.detailsOf(point);
-    if (!renamed && !iconChanged && !detailsChanged) return null;
-    // In place: only a label changes, so no new route is asked for; the link is written again (namesVersion).
-    if (renamed) VIA_MARKS.rename(point, name);
-    if (iconChanged) VIA_MARKS.setIcon(point, icon);
-    if (detailsChanged) VIA_MARKS.setDetails(point, clean);
-    setNamesVersion((v) => v + 1);
-    announce([renamed ? stopNamedSaid(cleanStopName(name)) : "", iconChanged ? stopIconSaid(icon) : "", detailsChanged ? stopDetailsSaid(clean) : ""].filter(Boolean).join(" "));
     return null;
   };
   // Reverse: in a loop the start stays and the stops go the other way around

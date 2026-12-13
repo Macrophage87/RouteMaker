@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "이 경유지 이름 정하기",
   "Name (optional)": "이름(선택)",
   "Add stop": "경유지 추가",
-  "Save name": "이름 저장",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "경유지 편집",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "클릭하면 통과 지점 추가, Ctrl+클릭(Mac은 Cmd+클릭)하면 이름 있는 경유지 추가.",
   "A tap on the map adds a via point.": "지도를 누르면 통과 지점이 추가됩니다.",
   "Tap a stop or via point to remove it or change its kind.": "경유지나 통과 지점을 누르면 삭제하거나 종류를 바꿉니다.",

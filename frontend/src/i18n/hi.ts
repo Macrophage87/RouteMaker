@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "इस पड़ाव का नाम रखें",
   "Name (optional)": "नाम (वैकल्पिक)",
   "Add stop": "पड़ाव जोड़ें",
-  "Save name": "नाम सहेजें",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "पड़ाव संपादित करें",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "क्लिक बीच का बिंदु जोड़ता है; Ctrl+क्लिक (Mac पर Cmd+क्लिक) नाम वाला पड़ाव जोड़ता है।",
   "A tap on the map adds a via point.": "नक्शे पर टैप बीच का बिंदु जोड़ता है।",
   "Tap a stop or via point to remove it or change its kind.": "हटाने या प्रकार बदलने के लिए पड़ाव या बीच के बिंदु पर टैप करें।",

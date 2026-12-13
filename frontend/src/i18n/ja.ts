@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "この立ち寄り先に名前を付ける",
   "Name (optional)": "名前（任意）",
   "Add stop": "立ち寄り先を追加",
-  "Save name": "名前を保存",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "立ち寄り先を編集",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "クリックで経由地を追加、Ctrl+クリック（Mac は Cmd+クリック）で名前付きの立ち寄り先を追加。",
   "A tap on the map adds a via point.": "地図をタップすると経由地を追加します。",
   "Tap a stop or via point to remove it or change its kind.": "立ち寄り先や経由地をタップすると、削除や種類の変更ができます。",

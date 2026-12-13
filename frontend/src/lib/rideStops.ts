@@ -13,7 +13,8 @@
  * Done took the place of Skip this stop in More, which left the stop out of the re-route in the same way.
  */
 import type { LonLat } from "./geo.ts";
-import { ARRIVE_M, type RideModel } from "./navigate.ts";
+import { haversineM } from "./geo.ts";
+import { ARRIVE_M, NEAR_STOP_M, pointAt, type RideModel } from "./navigate.ts";
 import type { RideStopMark } from "./pointKinds.ts";
 import { t } from "./i18n.ts";
 
@@ -40,6 +41,30 @@ export function markedDoneSaid(stop: Pick<RideStopMark, "number" | "name">): str
 export function markDoneJumps(ahead: readonly Pick<RideStopMark, "point">[], stop: Pick<RideStopMark, "point">): boolean | null {
   const at = ahead.findIndex((s) => s.point === stop.point);
   return at < 0 ? null : at > 0;
+}
+
+/** The line either side of a stop that Skip weighs (`skipOnLine`), in metres. Our default, unmeasured. */
+export const SKIP_SPAN_M = 200;
+/** How much longer than the straight way across that stretch the line may be and still not be a detour. Our default, unmeasured. */
+export const SKIP_DETOUR_RATIO = 1.5;
+
+/**
+ * Skip on the next stop (the 2026-12-13 review of "skip triggers a reroute and takes a while"): whether the line ridden
+ * now reaches the stop (`index`, its place in the plan's points) with no spur, so skipping it is Mark done's: Next moves
+ * on along the same line and nothing is asked. It does when its stop cue is on the line within NEAR_STOP_M of the stop
+ * (as viaOnLine places a via point), and the line from SKIP_SPAN_M before that cue to SKIP_SPAN_M after it is no more
+ * than SKIP_DETOUR_RATIO times the straight way between those two places: a line that goes out to the stop and doubles
+ * back, or bends far off its way for it, is longer, and a re-route without the stop is worth asking. A plain corner at
+ * the stop (about 1.41) is not a detour. A stop the line does not place is not on it.
+ */
+export function skipOnLine(model: Pick<RideModel, "coordinates" | "along" | "lengthM" | "cues">, index: number, stop: LonLat): boolean {
+  if (index < 0 || model.coordinates.length < 2) return false;
+  const cue = model.cues.find((c) => c.kind === "stop" && (c.point ?? c.stop) === index);
+  if (!cue || haversineM(pointAt(model, cue.atM), stop) > NEAR_STOP_M) return false;
+  const from = Math.max(0, cue.atM - SKIP_SPAN_M);
+  const to = Math.min(model.lengthM, cue.atM + SKIP_SPAN_M);
+  if (to - from <= 0) return true;
+  return to - from <= SKIP_DETOUR_RATIO * haversineM(pointAt(model, from), pointAt(model, to));
 }
 
 /**

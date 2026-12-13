@@ -349,7 +349,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Add stop": "Agregar parada",
   "Name this stop": "Nombrar esta parada",
   "Name (optional)": "Nombre (opcional)",
-  "Save name": "Guardar nombre",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "Editar parada",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.":
     "Un clic agrega un punto de paso; Ctrl+clic (Cmd+clic en una Mac) agrega una parada con nombre.",
   "Best order": "Mejor orden",

@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "এই থামার জায়গার নাম দিন",
   "Name (optional)": "নাম (ঐচ্ছিক)",
   "Add stop": "থামার জায়গা যোগ করুন",
-  "Save name": "নাম সংরক্ষণ করুন",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "থামার জায়গা সম্পাদনা করুন",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "ক্লিক একটি মধ্যবিন্দু যোগ করে; Ctrl+ক্লিক (Mac-এ Cmd+ক্লিক) নামসহ থামার জায়গা যোগ করে।",
   "A tap on the map adds a via point.": "মানচিত্রে ছোঁয়া মধ্যবিন্দু যোগ করে।",
   "Tap a stop or via point to remove it or change its kind.": "সরাতে বা ধরন বদলাতে থামার জায়গা বা মধ্যবিন্দু ছুঁন।",

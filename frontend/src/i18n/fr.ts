@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "Nommer cet arrêt",
   "Name (optional)": "Nom (facultatif)",
   "Add stop": "Ajouter l'arrêt",
-  "Save name": "Enregistrer le nom",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "Modifier l'arrêt",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "Un clic ajoute un point de passage ; Ctrl+clic (Cmd+clic sur Mac) ajoute un arrêt nommé.",
   "A tap on the map adds a via point.": "Toucher la carte ajoute un point de passage.",
   "Tap a stop or via point to remove it or change its kind.": "Touchez un arrêt ou un point de passage pour le retirer ou changer son type.",

@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "幫呢個中途站改名",
   "Name (optional)": "名稱（可選）",
   "Add stop": "加中途站",
-  "Save name": "儲存名稱",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "編輯中途站",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "撳一下加經過點；Ctrl+撳（Mac 係 Cmd+撳）加有名嘅中途站。",
   "A tap on the map adds a via point.": "撳地圖加經過點。",
   "Tap a stop or via point to remove it or change its kind.": "撳中途站或者經過點就可以刪除或者改類型。",

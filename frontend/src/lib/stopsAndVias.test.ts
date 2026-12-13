@@ -39,7 +39,7 @@ import {
   decodeStopNames,
   encodeStopNames,
   importedKinds,
-  renameLabel,
+  STOP_EDIT,
   rideStopLabel,
   stopNames,
 } from "./pointKinds.ts";
@@ -81,8 +81,7 @@ test("a stop's name is kept on its pair: through a move, a switch of kind and ba
   // A via point never shows a stop name it had before it was switched.
   assert.match(src("../usePlaceNames.ts"), /own: \(point\) => \(VIA_MARKS\.isVia\(point\) \? undefined : VIA_MARKS\.nameOf\(point\)\)/);
   assert.equal(cleanStopName("x".repeat(STOP_NAME_MAX + 9))?.length, STOP_NAME_MAX);
-  assert.equal(renameLabel(false), "Name this stop");
-  assert.equal(renameLabel(true), "Rename stop");
+  assert.equal(STOP_EDIT, "Edit stop", "one menu item for a stop's name, icon and details");
 });
 
 test("a link and a saved route carry each stop's name, and only stops between the ends", () => {
@@ -313,7 +312,6 @@ test("the map: a Ctrl+click asks for a stop, a stop's menu names it, and the rid
   const map = src("../MapView.tsx");
   assert.match(map, /const modified = \(event\.originalEvent as MouseEvent\)\.ctrlKey \|\| \(event\.originalEvent as MouseEvent\)\.metaKey;/);
   assert.match(map, /stopAt\(point\);\s*return;\s*\}\s*runClick\(/);
-  assert.match(map, /renamer\.textContent = renameLabel\(VIA_MARKS\.nameOf\(point\) !== undefined\);/);
   assert.match(map, /label\.className = "ride-stop-name";/);
   const app = src("../App.tsx");
   // The road panel's Add as stop asks for the name first; Route through this trail is still a via point at once.

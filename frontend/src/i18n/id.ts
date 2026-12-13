@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "Beri nama perhentian ini",
   "Name (optional)": "Nama (opsional)",
   "Add stop": "Tambah perhentian",
-  "Save name": "Simpan nama",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "Edit perhentian",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "Klik menambah titik lewat; Ctrl+klik (Cmd+klik di Mac) menambah perhentian bernama.",
   "A tap on the map adds a via point.": "Ketukan di peta menambah titik lewat.",
   "Tap a stop or via point to remove it or change its kind.": "Ketuk perhentian atau titik lewat untuk menghapusnya atau mengubah jenisnya.",

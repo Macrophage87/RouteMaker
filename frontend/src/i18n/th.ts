@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "ตั้งชื่อจุดแวะนี้",
   "Name (optional)": "ชื่อ (ไม่บังคับ)",
   "Add stop": "เพิ่มจุดแวะ",
-  "Save name": "บันทึกชื่อ",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "แก้ไขจุดแวะ",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "คลิกเพื่อเพิ่มจุดผ่าน Ctrl+คลิก (Cmd+คลิกบน Mac) เพิ่มจุดแวะที่มีชื่อ",
   "A tap on the map adds a via point.": "แตะแผนที่เพื่อเพิ่มจุดผ่าน",
   "Tap a stop or via point to remove it or change its kind.": "แตะจุดแวะหรือจุดผ่านเพื่อลบหรือเปลี่ยนประเภท",

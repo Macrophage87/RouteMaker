@@ -132,7 +132,7 @@ import { attachClimbInteraction } from "./climbInteraction.ts";
 import { climbCardAfterClose } from "./lib/climbCard.ts";
 import type { When } from "./lib/dials.ts";
 import { END_GLYPH, START_GLYPH } from "./lib/pointText.ts";
-import { VIA_MARKS, kindSwitchLabel, markerLabels, renameLabel, rideStopLabel, stopPinName, type RideStopMark } from "./lib/pointKinds.ts";
+import { STOP_EDIT, VIA_MARKS, kindSwitchLabel, markerLabels, rideStopLabel, stopPinName, type RideStopMark } from "./lib/pointKinds.ts";
 import { LongPress, isInfoKey, liftOpenedInfo, repeatsInfoAsk, type InfoRequest } from "./lib/roadInfo.ts";
 import { fetchMe } from "./lib/stressEditor.ts";
 import { JUNCTION_SUGGEST_TEXT } from "./lib/junctionSuggest.ts";
@@ -321,7 +321,7 @@ interface Props {
   onSwitchKind?: (index: number) => void;
   /** A Ctrl+click (Cmd+click on a Mac) on the map: a stop there, its name asked first (2026-10-24). Absent: a click. */
   onStopAt?: (point: LonLat) => void;
-  /** A stop's point menu's "Name this stop" or "Rename stop" (2026-10-24), for the point at `index`. */
+  /** A stop's point menu's "Edit stop" (2026-10-24; one name since the 2026-12-13 review), for the point at `index`. */
   onRenameStop?: (index: number) => void;
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
@@ -2095,7 +2095,7 @@ export function MapView(props: Props) {
           const renamer = document.createElement("button");
           renamer.type = "button";
           renamer.className = "via-remove point-kind";
-          renamer.textContent = renameLabel(VIA_MARKS.nameOf(point) !== undefined);
+          renamer.textContent = STOP_EDIT;
           renamer.addEventListener("click", (clicked) => {
             clicked.stopPropagation();
             closePopup(true);

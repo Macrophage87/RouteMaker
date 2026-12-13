@@ -575,9 +575,13 @@ export function stopDetails(points: readonly LonLat[], detailsOf: (p: LonLat) =>
   return out;
 }
 
-/** An `sd` value's length in the address ("&sd=" and the value as URLSearchParams writes it). */
+/**
+ * An `sd` value's length in the address: "&" and the part as the link is written (URLSearchParams' encoding, then
+ * planHash.ts's commas and semicolons put back as "," and ";"). The connector counts the same way
+ * (mcp/routemaker_mcp.py `encode_stop_details`), so it never keeps details the page drops.
+ */
 function detailsLinkLength(value: string): number {
-  return 4 + new URLSearchParams({ sd: value }).toString().length - 3;
+  return 1 + new URLSearchParams({ sd: value }).toString().replaceAll("%2C", ",").replaceAll("%3B", ";").length;
 }
 
 /** The link's `sd` values: "2:Milk\nEggs", one per stop with details; those past the link's share (DETAILS_LINK_MAX) left out. */
@@ -625,17 +629,16 @@ export function stopNamedSaid(name: string | undefined): string {
   return name ? `Stop named ${name}.` : "Stop name removed.";
 }
 
-/** The name dialog's words (StopNameDialog.tsx). */
+/**
+ * The stop dialog's words (StopNameDialog.tsx). One "Edit stop" in a stop's point menu, for its name, icon and details
+ * alike, and the dialog it opens (the 2026-12-13 review); a new stop's is "Name this stop".
+ */
 export const STOP_NAME_HEADING = t("Name this stop");
+export const STOP_EDIT = t("Edit stop");
 export const STOP_NAME_LABEL = t("Name (optional)");
 export const STOP_NAME_ADD = t("Add stop");
-export const STOP_NAME_SAVE = t("Save name");
+export const STOP_NAME_SAVE = t("Save");
 export const STOP_NAME_CANCEL = "Cancel";
-
-/** A point menu's way to name or rename a stop. */
-export function renameLabel(named: boolean): string {
-  return named ? "Rename stop" : "Name this stop";
-}
 
 /** A stop drawn on the ride's map (2026-10-24: "Stops should appear on the map when riding"). */
 export interface RideStopMark {

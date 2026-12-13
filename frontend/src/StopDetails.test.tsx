@@ -42,7 +42,7 @@ test("Plan's stop dialog takes details; the link carries them, and the dialog op
   assert.equal(box.tagName, "TEXTAREA", "several lines");
   assert.equal(box.maxLength, STOP_DETAILS_MAX);
   await type(box, LIST);
-  await click(screen.button("Save name"));
+  await click(screen.button("Save"));
   assert.deepEqual(done, [{ name: "Grocery", icon: undefined, details: LIST }]);
   assert.equal(screen.all("dialog").length, 0, "closed");
 
@@ -63,13 +63,13 @@ test("details too long for the route's link keep the dialog open, said, until sh
   const { screen, done } = await dialogOn({ mode: "rename", name: "Track" }, (details) => (details.length > 20 ? STOP_DETAILS_TOO_LONG : null));
   const box = screen.get("textbox", "Details (optional)");
   await type(box, "4 x 4 min at threshold, 3 min easy between");
-  await click(screen.button("Save name"));
-  assert.ok(screen.dialog("Name this stop"), "still open");
+  await click(screen.button("Save"));
+  assert.ok(screen.dialog("Edit stop"), "still open");
   assert.equal(screen.get("alert").textContent, STOP_DETAILS_TOO_LONG);
   assert.equal(box.getAttribute("aria-invalid"), "true");
   await type(box, "4 x 4 min");
   assert.equal(screen.get("alert").textContent, "", "the warning goes once the words change");
-  await click(screen.button("Save name"));
+  await click(screen.button("Save"));
   assert.equal(screen.all("dialog").length, 0);
   assert.equal(done.length, 2);
   // The page's own check: five full lists are more than one link holds.

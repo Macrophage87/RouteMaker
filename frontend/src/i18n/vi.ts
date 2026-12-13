@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "Đặt tên điểm dừng này",
   "Name (optional)": "Tên (tùy chọn)",
   "Add stop": "Thêm điểm dừng",
-  "Save name": "Lưu tên",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "Sửa điểm dừng",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "Nhấp để thêm điểm đi qua; Ctrl+nhấp (Cmd+nhấp trên Mac) thêm điểm dừng có tên.",
   "A tap on the map adds a via point.": "Chạm bản đồ để thêm điểm đi qua.",
   "Tap a stop or via point to remove it or change its kind.": "Chạm điểm dừng hoặc điểm đi qua để xóa hoặc đổi loại.",

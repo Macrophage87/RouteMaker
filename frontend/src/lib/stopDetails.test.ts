@@ -83,3 +83,20 @@ test("a GPX file carries a stop's details as its route point's description, esca
   assert.match(gpx, /<name>Grocery<\/name>\n\s*<desc>Milk &amp; &lt;eggs&gt;\nBread<\/desc>\n\s*<\/rtept>/);
   assert.equal(gpx.match(/<rtept[^>]*>\s*<name>[^<]*<\/name>\s*<desc>/g)?.length, 1, "only the stop with details");
 });
+
+// The same lists as tests/test_mcp_stop_details.py: the connector counts the link as the page does, commas as written.
+const AT_CAP = new Map([1, 2, 3, 4].map((i): [number, string] => [i, "a,".repeat(250)]).concat([[5, "a,".repeat(180)]]));
+
+test("the details' share counts the link as it is written, commas as ','; a comma-heavy list at the cap fits, one more does not", () => {
+  assert.equal(stopDetailsFit(AT_CAP), true);
+  assert.equal(stopDetailsFit(new Map([...AT_CAP, [5, `${"a,".repeat(180)}a`]])), false);
+  // What was counted is what the page writes: the `sd` parts of its own link, each with its "&", are exactly the share.
+  const points = [0, 1, 2, 3, 4, 5, 6].map((i) => p(-77.06 + i / 100));
+  const hash = encodePlan(points, "default", undefined, [], [], new Map(), "q", [], new Map(), AT_CAP);
+  const written = hash.slice(1).split("&").filter((part) => part.startsWith("sd="));
+  assert.equal(written.length, 5);
+  assert.equal(written.reduce((n, part) => n + 1 + part.length, 0), DETAILS_LINK_MAX);
+  assert.ok(written[0].includes(","), "commas written as ','");
+  // A key that is not a plain number is ignored.
+  assert.deepEqual(decodeStopDetails(["²:Milk", "1:Eggs"], 3), new Map([[1, "Eggs"]]));
+});

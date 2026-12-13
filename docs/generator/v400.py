@@ -55,9 +55,9 @@ stop's name. It has three buttons:""", 1),
         ("""A stop's menu has <strong>Name this stop</strong> (<strong>Rename stop</strong> once
 it has one), and the menu of any point between the start and the end turns a via point into a stop or
 back.</li>""",
-         """A stop's menu has <strong>Name this stop</strong> (<strong>Rename stop</strong> once
-it has one), and the menu of any point between the start and the end turns a via point into a stop or
-back.</li>
+         """A stop's menu has <strong>Edit stop</strong>, which opens the same dialog for its name, its icon and its
+details (<strong>Save</strong> keeps them), and the menu of any point between the start and the end turns a via
+point into a stop or back.</li>
 <li>The same dialog has a <strong>Details</strong> box of several lines, for whatever you want at that stop: a
 shopping list at the grocery store, the intervals to ride at the track. It is optional and holds up to 500
 characters. The details go with the stop in links, saved routes and GPX route points (as the point's description),

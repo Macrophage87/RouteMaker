@@ -75,6 +75,7 @@ import {
   restartSaid,
   restartStops,
   restartUnchanged,
+  skipOnLine,
   withStopBack,
   withoutStop,
   type RestartStop,
@@ -3440,10 +3441,13 @@ export function RideMode({
   };
   // Skip, on the stop card (Stephen 2026-12-13: "From there you can close, skip, or mark done"): the rider is not going
   // there. Passed over at once as Done does (Next, the leg in focus, the cues and the pins move on along the line ridden
-  // now, its arrival not said), and the stop is dropped from the route: a re-route without it is asked now in the
-  // background (reorderDue lifts the gap since the last one), the stops before and after it kept in the plan's order (no
-  // stop jumped, so no new order is asked), the rider riding the line they are on until it comes; held by one in flight
-  // or no fix yet, the next fix asks it. A fixed route keeps its line, and Next moves on. Undo as after Done.
+  // now, its arrival not said). The next stop the line reaches with no spur (skipOnLine) is then exactly Mark done's:
+  // the line already goes on to the following stop, so nothing is asked (Stephen, the same day: "skip triggers a
+  // reroute and takes a while"); off the line, the ride's own re-plan leaves it out. Where the line detours for it, or
+  // for a later stop, the stop is dropped from the route: a re-route without it is asked now in the background
+  // (reorderDue lifts the gap since the last one), the stops before and after it kept in the plan's order (no stop
+  // jumped, so no new order is asked), the rider riding the line they are on until it comes; held by one in flight or
+  // no fix yet, the next fix asks it. A fixed route keeps its line, and Next moves on. Undo as after Done.
   const skipStop = (stop: RideStopMark, shown = false) => {
     setCardStop(null);
     focusDue.current = "next";
@@ -3457,6 +3461,11 @@ export function RideMode({
     setReachedCount((n) => n + 1);
     sayDetour(said);
     if (fixed) return;
+    const next = shown || markDoneJumps(stops, stop) === false;
+    if (next && skipOnLine(modelRef.current, stopIndex(stop), stop.point)) {
+      if (gate.busy) reorderDue.current = true;
+      return;
+    }
     reorderDue.current = true;
     const here = rideRef.current.goodFix?.point;
     if (here && !gate.busy && !keepRef.current && !restartOpen.current) void replan(here, undefined, false, false, false, stopIndex(stop));

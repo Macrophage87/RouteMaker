@@ -1352,13 +1352,21 @@ def link_stop_details(details, count: int, vias, loop: bool) -> dict[int, str]:
     return out
 
 
+def stop_details_part(value: str) -> str:
+    """An `sd=` part exactly as the page writes it: URLSearchParams' form encoding (`*` kept, `~`
+    as %7E, a space as +), then planHash.ts's commas and semicolons put back as `,` and `;`."""
+    quoted = urllib.parse.quote_plus(value, safe="*").replace("~", "%7E")
+    return ("sd=" + quoted).replace("%2C", ",").replace("%3B", ";")
+
+
 def encode_stop_details(details: dict[int, str]) -> list[str]:
     """The link's `sd` parts (pointKinds.ts `encodeStopDetails`), as the page writes them; those
-    past the link's share (DETAILS_LINK_MAX) left out."""
+    past the link's share (DETAILS_LINK_MAX) left out, counted as the page counts them
+    (`detailsLinkLength`: "&" and the part), so the connector never keeps details the app drops."""
     out = []
     used = 0
     for i, text in sorted(details.items()):
-        part = urllib.parse.urlencode({"sd": f"{i}:{text}"}).replace("%2C", ",")
+        part = stop_details_part(f"{i}:{text}")
         used += 1 + len(part)
         if used > DETAILS_LINK_MAX:
             break
@@ -1372,7 +1380,7 @@ def decode_stop_details(values, count: int) -> dict[int, str]:
     for value in values or []:
         at, _, text = value.partition(":")
         clean = clean_stop_details(text)
-        if at.isdigit() and 0 < int(at) < count and clean:
+        if at.isdecimal() and 0 < int(at) < count and clean:
             out[int(at)] = clean
     return out
 
@@ -1382,7 +1390,7 @@ def stop_details_asked(asked, count: int, vias, loop: bool, kept=None) -> dict[i
     them away) over those `kept`, checked: each a stop of the route, all within the link's share."""
     out = dict(kept or {})
     for at, text in (asked or {}).items():
-        index = int(at) if str(at).isdigit() else -1
+        index = int(at) if str(at).isdecimal() else -1
         if not 0 < index < count - (0 if loop else 1) or index in vias:
             raise ToolError(f"point {at} is not a stop of the route, so it has no details")
         if text is not None and not isinstance(text, str):

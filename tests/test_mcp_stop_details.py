@@ -40,8 +40,8 @@ def test_the_link_writes_and_reads_details_as_the_app_does() -> None:
         {},
         details={1: LIST, 2: "a via point's", 3: "the end's"},
     )
-    # As URLSearchParams writes it: the words encoded, nothing of them bare in the address.
-    assert "&sd=1%3AMilk+%26+eggs%0A%3Cb%3EBread%3C%2Fb%3E%0A%232+coffee%3B+50%25+off&" in fragment
+    # As the page writes it: URLSearchParams' encoding, then planHash.ts's "," and ";" put back bare.
+    assert "&sd=1%3AMilk+%26+eggs%0A%3Cb%3EBread%3C%2Fb%3E%0A%232+coffee;+50%25+off&" in fragment
     assert fragment.count("sd=") == 1, "a stop's only: never a via point's or the end's"
     _, _, _, options = mcp.parse_fragment(fragment + "&sd=0%3AStart&sd=9%3APast")
     assert options["stop_details"] == {1: LIST}
@@ -112,3 +112,36 @@ def test_a_saved_route_keeps_the_details_in_its_link_and_my_routes_opens_them(
     saved = urllib.parse.parse_qs(kept[1]["inputs"]["hash"].lstrip("#"))
     assert saved["sd"] == [f"1:{LIST}"]
     assert _sd(tools.call("my_routes", {"route_id": 1})["link"]) == [f"1:{LIST}"]
+
+
+# The same lists as frontend/src/lib/stopDetails.test.ts: counted as the app counts its link.
+AT_CAP = {str(i): "a," * 250 for i in (1, 2, 3, 4)} | {"5": "a," * 180}
+
+
+def test_a_comma_heavy_list_at_the_cap_is_kept_and_one_more_refused_as_the_app_does() -> None:
+    kept = mcp.stop_details_asked(AT_CAP, 7, set(), False)
+    parts = mcp.encode_stop_details(kept)
+    assert len(parts) == 5
+    assert sum(1 + len(part) for part in parts) == mcp.DETAILS_LINK_MAX
+    assert "," in parts[0] and "%2C" not in parts[0]
+    over = AT_CAP | {"5": "a," * 180 + "a"}
+    try:
+        mcp.stop_details_asked(over, 7, set(), False)
+    except mcp.ToolError as error:
+        assert "too long for the route's link" in str(error)
+    else:
+        raise AssertionError("past the link's share: refused")
+
+
+def test_a_key_that_is_not_a_plain_number_is_refused_or_ignored() -> None:
+    try:
+        mcp.stop_details_asked({"²": "Milk"}, 3, set(), False)
+    except mcp.ToolError as error:
+        assert "not a stop of the route" in str(error)
+    else:
+        raise AssertionError("² is not a stop")
+    assert mcp.decode_stop_details(["²:Milk", "1:Eggs"], 3) == {1: "Eggs"}
+
+
+def test_a_part_is_encoded_as_urlsearchparams_writes_it() -> None:
+    assert mcp.stop_details_part("1:a b*~,;é") == "sd=1%3Aa+b*%7E,;%C3%A9"

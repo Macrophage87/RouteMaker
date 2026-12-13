@@ -1,7 +1,7 @@
 /**
  * A stop's name (Stephen 2026-10-24: a new stop "should also ask for a name"): the platform's modal <dialog>, as
  * Start ride on a computer's is. Asked as a stop is added (a Ctrl+click, or the road panel's Add as stop after a long
- * press) and from a stop's point menu (Name this stop, Rename stop). The name is optional: Add stop with the box empty
+ * press) and from a stop's point menu (Edit stop). The name is optional: Add stop with the box empty
  * adds the stop unnamed, and the map's name for the spot is shown, as before. Enter is the main button; Escape is
  * Cancel, which adds nothing; on close the focus goes back where it was. A stop can have an icon on the map too
  * (Stephen 2026-11-10: "Stops can have icons too"), the notes' set; none is the first choice and the default.
@@ -13,7 +13,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { IconChoices } from "./NoteDialog.tsx";
 import type { NoteIcon } from "./lib/routeNotes.ts";
-import { STOP_DETAILS_HINT, STOP_DETAILS_LABEL, STOP_DETAILS_MAX, STOP_NAME_ADD, STOP_NAME_CANCEL, STOP_NAME_HEADING, STOP_NAME_LABEL, STOP_NAME_MAX, STOP_NAME_SAVE } from "./lib/pointKinds.ts";
+import { STOP_DETAILS_HINT, STOP_DETAILS_LABEL, STOP_DETAILS_MAX, STOP_EDIT, STOP_NAME_ADD, STOP_NAME_CANCEL, STOP_NAME_HEADING, STOP_NAME_LABEL, STOP_NAME_MAX, STOP_NAME_SAVE } from "./lib/pointKinds.ts";
 
 export interface StopNameAsk {
   /** "add": the stop is added on the main button; "rename": an existing stop's name changes. */
@@ -83,7 +83,7 @@ export function StopNameDialog({
             setError(onDone(name, icon, details) || null);
           }}
         >
-          <h2 id={headingId}>{STOP_NAME_HEADING}</h2>
+          <h2 id={headingId}>{ask?.mode === "rename" ? STOP_EDIT : STOP_NAME_HEADING}</h2>
           <label htmlFor={inputId}>{STOP_NAME_LABEL}</label>
           <input
             id={inputId}

@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "دې تمځای ته نوم ورکړئ",
   "Name (optional)": "نوم (اختیاري)",
   "Add stop": "تمځای زیاتول",
-  "Save name": "نوم خوندي کړئ",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "تمځای سمول",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "کلیک د تېرېدو ټکی زیاتوي؛ Ctrl+کلیک (په Mac کې Cmd+کلیک) نوم لرونکی تمځای زیاتوي.",
   "A tap on the map adds a via point.": "پر نقشه کېکاږل د تېرېدو ټکی زیاتوي.",
   "Tap a stop or via point to remove it or change its kind.": "پر تمځای یا تېرېدو ټکي کېکاږئ چې لرې یې کړئ یا یې ډول بدل کړئ.",

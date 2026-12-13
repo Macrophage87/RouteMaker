@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "ነዚ መዕረፊ ስም ሃቦ",
   "Name (optional)": "ስም (ኣማራጺ)",
   "Add stop": "መዕረፊ ወስኽ",
-  "Save name": "ስም ዓቅብ",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "መዕረፊ ኣመዓራርይ",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "ጠውቕ መሕለፊ ነጥቢ ይውስኽ፤ Ctrl+ጠውቕ (ኣብ Mac Cmd+ጠውቕ) ስም ዘለዎ መዕረፊ ይውስኽ።",
   "A tap on the map adds a via point.": "ካርታ ምጥዋቕ መሕለፊ ነጥቢ ይውስኽ።",
   "Tap a stop or via point to remove it or change its kind.": "ንምእላይ ወይ ዓይነቱ ንምቕያር መዕረፊ ወይ መሕለፊ ነጥቢ ጠውቕ።",

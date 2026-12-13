@@ -430,11 +430,38 @@ test("after Mark done, off the line the ride's own re-route leaves the stop out"
   }
 });
 
-test("Skip drops the next stop: Next moves on at once, and the route without it comes in behind, the rest in order", async () => {
-  let answer: () => void = () => {};
+test("Skip on a next stop the line rides through moves Next on at once, as Mark done does, with no route asked", async () => {
   const r = await rideThrough(JUMP, JUMP_NAMES, twoFirst);
   try {
     for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    const before = r.routes.length;
+    await click(nextButton(r, "Sculpture Garden"));
+    await click(r.screen.button("Skip"));
+    assert.equal(r.screen.all("dialog").length, 0, "the card closes");
+    assert.equal(nextOf(r.screen), "Next: Union Market", "at once");
+    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Sculpture Garden"), "its pin is gone");
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Skipped Sculpture Garden\..*Undo$/);
+    // Riding on along the same line through where it was: no route asked, Next stays Union Market.
+    for (let m = 315; m <= 1400; m += 50) await r.fix(along(m), 90);
+    await r.settle();
+    assert.equal(r.routes.length, before, "no re-route: the line already goes on to Union Market");
+    assert.equal(r.orders.length, 0);
+    assert.equal(nextOf(r.screen), "Next: Union Market");
+  } finally {
+    r.done();
+  }
+});
+
+/** A next stop out on a spur: the line goes up to it and comes back down, so skipping it is worth a re-route. */
+const SPUR = [along(0), along(500, 1000), along(1000), along(2000)];
+const SPUR_NAMES = { 1: "Overlook", 2: "Union Market" };
+const upSpur = (m: number) => along(m * 0.447, m * 0.894);
+
+test("Skip on a next stop the line detours to reach drops it: Next moves on at once, and the route without it comes in behind", async () => {
+  let answer: () => void = () => {};
+  const r = await rideThrough(SPUR, SPUR_NAMES);
+  try {
+    for (let m = 0; m <= 300; m += 15) await r.fix(upSpur(m), 27);
     const before = r.routes.length;
     // The planner's answer held, to see what shows meanwhile.
     const realFetch = globalThis.fetch;
@@ -443,24 +470,20 @@ test("Skip drops the next stop: Next moves on at once, and the route without it 
       await held;
       return realFetch(url, init);
     }) as typeof fetch;
-    await click(nextButton(r, "Sculpture Garden"));
+    await click(nextButton(r, "Overlook"));
     await click(r.screen.button("Skip"));
     assert.equal(r.screen.all("dialog").length, 0, "the card closes");
     assert.equal(nextOf(r.screen), "Next: Union Market", "at once");
-    assert.ok(!r.views[r.views.length - 1].stops?.some((s) => s.name === "Sculpture Garden"), "its pin is gone");
-    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Skipped Sculpture Garden\..*Undo$/);
-    await r.fix(along(315), 90);
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Skipped Overlook\..*Undo$/);
+    await r.fix(upSpur(315), 27);
     assert.equal(nextOf(r.screen), "Next: Union Market", "riding the line meanwhile");
     globalThis.fetch = realFetch;
     answer();
     await r.settle();
     assert.equal(r.routes.length, before + 1, "one route asked");
     const last = r.routes[r.routes.length - 1];
-    assert.deepEqual(last.slice(1), [JUMP[2], JUMP[3], JUMP[4]], "without it, the rest in the plan's order, the end last");
+    assert.deepEqual(last.slice(1), [SPUR[2], SPUR[3]], "without it, the rest in the plan's order, the end last");
     assert.equal(r.orders.length, 0, "no new order asked: no stop jumped");
-    await r.fix(last[0], 90);
-    await r.settle();
-    assert.equal(nextOf(r.screen), "Next: Union Market");
   } finally {
     answer();
     r.done();

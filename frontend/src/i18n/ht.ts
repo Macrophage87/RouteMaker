@@ -1631,7 +1631,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Name this stop": "Bay arè sa a yon non",
   "Name (optional)": "Non (opsyonèl)",
   "Add stop": "Ajoute arè",
-  "Save name": "Anrejistre non an",
+  // Machine-drafted (the 2026-12-13 review: one "Edit stop" in a stop's menu, its button "Save"), for a native speaker's review.
+  "Edit stop": "Modifye arè a",
   "A click adds a via point; Ctrl+click (Cmd+click on a Mac) adds a named stop.": "Yon klik ajoute yon pwen pasaj; Ctrl+klik (Cmd+klik sou Mac) ajoute yon arè ak non.",
   "A tap on the map adds a via point.": "Peze kat la ajoute yon pwen pasaj.",
   "Tap a stop or via point to remove it or change its kind.": "Peze yon arè oswa yon pwen pasaj pou retire l oswa chanje kalite l.",
