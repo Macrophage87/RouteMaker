@@ -317,7 +317,9 @@ def test_reads_an_extract_and_writes_the_file(tmp_path):
     assert text.count("\n") == 5  # one point per line
 
 
-def test_bundled_file_is_well_formed():
+def test_bundled_file_is_well_formed(monkeypatch):
+    # The committed file is built for every served area (the 2026-12-11 Virginia build).
+    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia,southwest-florida")
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == "OpenStreetMap contributors, ODbL 1.0"
     west, south, east, north = mod.COVERAGE_BBOX
@@ -330,7 +332,7 @@ def test_bundled_file_is_well_formed():
         assert set(p.get("rs", "")) <= set("ptc")
         if p.get("bs"):
             assert p["n"].strip() and "w" not in p and "t" not in p
-        assert west <= p["x"] <= east and south <= p["y"] <= north
+        assert mod.in_coverage(p["x"], p["y"])
         assert p.get("op") in (None, "Throne")
         if p["id"].startswith("throne-"):
             assert p["op"] == "Throne" and p["t"] == "f"

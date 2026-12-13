@@ -480,4 +480,10 @@ ES: dict[str, str] = {
     "{pct}% full": "llena al {pct}%",
     "{place} doesn't need bikes right now ({fill}), so it can't end a Rebalance Ride. Choose another, or let the plan choose.": "{place} no necesita bicicletas ahora ({fill}), así que no puede terminar un Paseo de redistribución. Elija otra, o deje que el plan elija.",
     "{place} isn't crowded right now ({fill}), so it can't start a Rebalance Ride. Choose another, or let the plan choose.": "{place} no está llena ahora ({fill}), así que no puede empezar un Paseo de redistribución. Elija otra, o deje que el plan elija.",
+    # A party on share bikes (core/bikeshare.py `party`; Stephen, 2026-12-12).
+    "doesn't have a bike for everyone in your party right now": "no tiene una bicicleta para cada persona de su grupo ahora",
+    "doesn't have a free slot for everyone in your party right now": "no tiene un espacio libre para cada persona de su grupo ahora",
+    "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene {n} bicicletas eléctricas ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
+    "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene {n} bicicletas clásicas ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
+    "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Ninguna estación a menos de {distance} del destino tiene {n} espacios libres ahora. Mueva el destino.",
 }

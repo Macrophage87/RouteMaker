@@ -47,8 +47,10 @@ def service_pieces(way_id=77, use="service_road", n=6, metres=20.0, names=()):
 @pytest.fixture(autouse=True)
 def empty_cache():
     beside_roads._cache.clear()
+    beside_roads._class_cache.clear()
     yield
     beside_roads._cache.clear()
+    beside_roads._class_cache.clear()
 
 
 class TestRoadBeside:
@@ -244,3 +246,219 @@ class TestNamedPaths:
         pieces = service_pieces(use="cycleway", names=("Georgia Avenue",))
         names = beside_roads.names_of(pieces)
         assert routing._piece_names(pieces[0], names) == ("path beside Georgia Avenue",)
+
+
+class TestRoadClassBeside:
+    """The road a roadside path's junctions take their priority from (the owner, 2026-12-12:
+    a cycle track "with the same light cycle" as the road beside it)."""
+
+    def test_the_nearest_parallel_road_of_any_class(self):
+        edges = [
+            edge(77, [], cls="service_other", distance=0.0),
+            edge(5, ["East-West Highway"], cls="primary", distance=12.0),
+            edge(
+                8,
+                ["Side Street"],
+                cls="residential",
+                distance=4.0,
+                shape=[(-77.058, 38.990), (-77.058, 38.995)],
+            ),
+        ]
+        assert beside_roads.road_class_beside(edges, 77, 45.0) == "primary"
+
+    def test_none_where_no_road_runs_along_it(self):
+        cross = [(-77.058, 38.990), (-77.058, 38.995)]
+        edges = [edge(8, ["Side Street"], cls="residential", distance=4.0, shape=cross)]
+        assert beside_roads.road_class_beside(edges, 77, 45.0) is None
+
+
+class TestBesideRanks:
+    def test_a_roadside_track_s_junctions_take_the_road_s_rank(self, monkeypatch):
+        from core import routing
+        from routemaker import junction_delay
+        from routemaker.intersections import Movement
+        from routemaker.trace_junctions import RawJunction
+
+        pieces = service_pieces(use="cycleway")
+        classes = [type("C", (), {"roadside": True, "sidewalk": False})()] * len(pieces)
+        monkeypatch.setattr(beside_roads, "classes_of", lambda p, r, *a: {77: "primary"})
+        track = RawJunction(
+            m=50.0,
+            lon=-77.059,
+            lat=38.992,
+            in_edge_id=None,
+            in_way=77,
+            out_way=77,
+            movement=Movement.STRAIGHT,
+            in_use="cycleway",
+            out_use="cycleway",
+        )
+        trail = RawJunction(
+            m=90.0,
+            lon=-77.058,
+            lat=38.993,
+            in_edge_id=None,
+            in_way=99,
+            out_way=99,
+            movement=Movement.STRAIGHT,
+            in_use="cycleway",
+            out_use="cycleway",
+        )
+        found = routing.beside_ranks([track, trail], pieces, classes)
+        assert found == {(track.lon, track.lat): junction_delay.ROAD_RANK["primary"]}
+
+    def test_no_roadside_path_asks_nothing(self, monkeypatch):
+        from core import routing
+
+        def never(*_a):
+            raise AssertionError("asked")
+
+        monkeypatch.setattr(beside_roads, "classes_of", never)
+        pieces = service_pieces(use="cycleway")
+        classes = [type("C", (), {"roadside": False, "sidewalk": False})()] * len(pieces)
+        assert routing.beside_ranks([], pieces, classes) == {}
+
+
+def roadside(pieces):
+    return [True] * len(pieces)
+
+
+def primary_beside(spots, timeout_s):
+    return [[edge(5, ["East-West Highway"], cls="primary")] for _ in spots]
+
+
+class TestClassesOf:
+    """The road beside a roadside path is remembered by way id alone, and a failed ask is
+    not remembered (the review of #1686)."""
+
+    def test_a_way_is_asked_once_whatever_stretch_of_it_a_candidate_rides(self, monkeypatch):
+        asked = []
+
+        def locate(spots, timeout_s):
+            asked.append(spots)
+            return primary_beside(spots, timeout_s)
+
+        monkeypatch.setattr(beside_roads, "_locate", locate)
+        whole = service_pieces(use="cycleway")
+        assert beside_roads.classes_of(whole, roadside(whole)) == {77: "primary"}
+        # Another candidate rides only its first half: the run's middle moves, the way not.
+        half = whole[:3]
+        assert beside_roads.classes_of(half, roadside(half)) == {77: "primary"}
+        assert len(asked) == 1
+
+    def test_no_road_beside_is_remembered_too(self, monkeypatch):
+        asked = []
+
+        def locate(spots, timeout_s):
+            asked.append(spots)
+            return [[] for _ in spots]
+
+        monkeypatch.setattr(beside_roads, "_locate", locate)
+        pieces = service_pieces(use="cycleway")
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        assert len(asked) == 1
+
+    def test_a_failed_ask_is_not_remembered(self, monkeypatch):
+        pieces = service_pieces(use="cycleway")
+
+        def down(spots, timeout_s):
+            raise OSError("down")
+
+        monkeypatch.setattr(beside_roads, "_locate", down)
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        assert 77 not in beside_roads._class_cache
+        monkeypatch.setattr(beside_roads, "_locate", primary_beside)
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {77: "primary"}
+
+    def test_an_error_answer_or_an_unanswered_spot_is_not_remembered(self, monkeypatch):
+        from core import routing
+
+        pieces = service_pieces(use="cycleway")
+        # The router answers an error object, not a list of locations.
+        monkeypatch.setattr(routing, "_transport", lambda url, payload, t: {"error": "busy"})
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        # A list too short for the spots asked: that spot is unknown, not "no road".
+        monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [])
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        assert 77 not in beside_roads._class_cache
+        monkeypatch.setattr(beside_roads, "_locate", primary_beside)
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {77: "primary"}
+
+    def test_the_cache_holds_its_bound(self, monkeypatch):
+        monkeypatch.setattr(beside_roads, "CLASS_CACHE_MAX", 2)
+        monkeypatch.setattr(beside_roads, "_locate", primary_beside)
+        for way in (1, 2, 3):
+            pieces = service_pieces(way_id=way, use="cycleway")
+            beside_roads.classes_of(pieces, roadside(pieces))
+        assert list(beside_roads._class_cache) == [2, 3]
+
+    def test_without_ask_only_what_is_remembered_is_answered(self, monkeypatch):
+        def never(*_a):
+            raise AssertionError("asked")
+
+        monkeypatch.setattr(beside_roads, "_locate", never)
+        pieces = service_pieces(use="cycleway")
+        assert beside_roads.classes_of(pieces, roadside(pieces), ask=False) == {}
+        beside_roads._keep_class(77, "secondary")
+        assert beside_roads.classes_of(pieces, roadside(pieces), ask=False) == {77: "secondary"}
+
+
+class TestClassesOfTime:
+    def test_the_ask_keeps_within_the_candidates_own_deadline(self, monkeypatch):
+        from core import routing
+
+        limits = []
+
+        def locate(spots, timeout_s):
+            limits.append(timeout_s)
+            return primary_beside(spots, timeout_s)
+
+        monkeypatch.setattr(beside_roads, "_locate", locate)
+        pieces = service_pieces(use="cycleway")
+        # The plan has long left; the candidate 0.8 s, so a quarter of it, about 0.2 s.
+        token = routing._plan_ends.set(routing.clock() + 60.0)
+        try:
+            deadline = routing.Deadline(routing.clock() + 0.8, 5.0)
+            assert beside_roads.classes_of(pieces, roadside(pieces), deadline) == {77: "primary"}
+        finally:
+            routing._plan_ends.reset(token)
+        assert len(limits) == 1 and 0.05 < limits[0] <= 0.2
+
+    def test_the_most_one_call_may_take_bounds_it_too(self, monkeypatch):
+        from core import routing
+
+        limits = []
+
+        def locate(spots, timeout_s):
+            limits.append(timeout_s)
+            return primary_beside(spots, timeout_s)
+
+        monkeypatch.setattr(beside_roads, "_locate", locate)
+        pieces = service_pieces(use="cycleway")
+        beside_roads.classes_of(
+            pieces, roadside(pieces), routing.Deadline(routing.clock() + 30, 0.3)
+        )
+        assert limits == [0.3]
+
+    def test_a_candidate_out_of_time_does_not_ask(self, monkeypatch):
+        from core import routing
+
+        def never(*_a):
+            raise AssertionError("asked")
+
+        monkeypatch.setattr(beside_roads, "_locate", never)
+        pieces = service_pieces(use="cycleway")
+        deadline = routing.Deadline(routing.clock() + 0.1, 5.0)
+        assert beside_roads.classes_of(pieces, roadside(pieces), deadline) == {}
+
+    def test_a_router_timing_out_leaves_the_path_timed_as_before(self, monkeypatch):
+        from core import routing
+
+        def slow(url, payload, timeout):
+            raise routing.RouterTimedOut("timed out")
+
+        monkeypatch.setattr(routing, "_transport", slow)
+        pieces = service_pieces(use="cycleway")
+        assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        assert 77 not in beside_roads._class_cache

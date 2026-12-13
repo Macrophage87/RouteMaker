@@ -999,11 +999,15 @@ def test_the_favicon_location_serves_both_favicons_and_nothing_else() -> None:
         assert not covered.fullmatch(path), path
 
 
-def test_the_proxy_timeouts_are_at_least_sixty_seconds() -> None:
-    proxy = dict(locations(stage("full")))["/"]
-    for directive in ("proxy_send_timeout", "proxy_read_timeout"):
-        seconds = int(re.search(rf"{directive}\s+(\d+)s;", proxy).group(1))
-        assert seconds >= 60, directive
+def test_the_proxy_timeouts_are_past_gunicorns_hundred_seconds() -> None:
+    """The longest plan is 90 s (core/routing.py LONG_CALM_RIDE_BUDGET_S), gunicorn's kill 100 s:
+    nginx waits longer than both on every location a plan can come through."""
+    found = dict(locations(stage("full")))
+    for path in ("/", "/api/"):
+        for directive in ("proxy_send_timeout", "proxy_read_timeout"):
+            seconds = int(re.search(rf"{directive}\s+(\d+)s;", found[path]).group(1))
+            assert seconds > 100, (path, directive)
+    proxy = found["/"]
     assert "proxy_pass http://rmbeta_api;" in proxy
     assert "proxy_set_header X-Forwarded-Proto $scheme;" in proxy
     assert "proxy_set_header Host $host;" in proxy
@@ -1018,7 +1022,7 @@ def test_the_body_size_caps_agree_at_every_layer() -> None:
     from config import settings as config
     from core import accounts, shared_routes
 
-    pattern = "^/api/(shared-routes|me)(/|$)"
+    pattern = "^/(api/(shared-routes|me)(/|$)|network/)"
     big = dict(locations(stage("full")))[f"~ {pattern}"]
     assert "client_max_body_size 5m;" in big
     assert re.search(r"^\s*client_max_body_size 1m;", stage("full"), re.M)
@@ -1041,6 +1045,11 @@ def test_the_body_size_caps_agree_at_every_layer() -> None:
     ):
         assert re.match(pattern, path), path
     assert not re.match(pattern, "/api/meta") and not re.match(pattern, "/api/route")
+    # A Network and advocacy post's figures and files (up to 4 and 5 MB) reach Django whole.
+    from core import network_posts
+
+    assert re.match(pattern, "/network/a-post/figures/send/t")
+    assert network_posts.IMAGE_MAX_BYTES <= five_mib and network_posts.FILE_MAX_BYTES <= five_mib
 
 
 def test_json_is_gzipped() -> None:
