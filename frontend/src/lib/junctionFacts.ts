@@ -182,13 +182,36 @@ function mostOpposite(arms: readonly number[], from: number): number | null {
   return best;
 }
 
-/** The busiest road's arms (the first road's, and any other road of its name) and the rest. */
+/** Where a way in's dot sits: out along its arm, kept inside the drawing with room for the dot. */
+function wayDot(arm: number): Point {
+  const [ax, ay] = at([CX, CY], arm, ARROW_R + 6);
+  return [Math.min(W - 14, Math.max(14, ax)), Math.min(H - 14, Math.max(14, ay))];
+}
+
+/** Two ways in whose dots sit closer than this are one way in: each dot's 44 px tap area stays clear of the next. */
+const DOT_GAP = 44;
+
+/**
+ * The busiest road's arms (the first road's, and any other road of its name) and the rest. Arms whose dots would
+ * sit on top of each other (a street split into two ways with different facts, a cycle track beside its street,
+ * a road meeting at a sharp angle) are one way in, kept as the busier road's arm (the owner, 2026-12-13: "The
+ * Junctions look doubled up"; "If they are close together, they are hard to click on").
+ */
 export function junctionArms(roads: readonly JunctionRoad[]): { main: number[]; quiet: number[] } {
   const first = roads[0];
   if (!first) return { main: [], quiet: [] };
+  const isMain = (road: JunctionRoad) => road.name === first.name && road.path === first.path;
+  const kept: Point[] = [];
+  const keep = (into: number[], arm: number) => {
+    const dot = wayDot(arm);
+    if (kept.some(([x, y]) => Math.hypot(x - dot[0], y - dot[1]) < DOT_GAP)) return;
+    kept.push(dot);
+    into.push(arm);
+  };
   const main: number[] = [];
   const quiet: number[] = [];
-  for (const road of roads) (road.name === first.name && road.path === first.path ? main : quiet).push(...road.arms);
+  for (const road of roads) if (isMain(road)) for (const arm of road.arms) keep(main, arm);
+  for (const road of roads) if (!isMain(road)) for (const arm of road.arms) keep(quiet, arm);
   return { main, quiet };
 }
 
@@ -403,10 +426,7 @@ export function junctionDiagram(
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.from === String(from)));
   };
   for (const from of ways) {
-    // Kept inside the drawing, with room for the dot.
-    const [ax, ay] = at([CX, CY], from, ARROW_R + 6);
-    const x = Math.min(W - 14, Math.max(14, ax));
-    const y = Math.min(H - 14, Math.max(14, ay));
+    const [x, y] = wayDot(from);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "junction-way";
