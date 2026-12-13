@@ -5,9 +5,34 @@ admin's assistant can draft one (`draft_network_post`).
 
 Ride mode watches a share bike's planned docks with live counts (frontend lib/dockWatch.ts; Stephen, 2026-12-12).
 Go's party size on the share-bike ride types (frontend PartySize.tsx; Stephen, 2026-12-12).
+National parks close their trails and unpaved ways to bikes, as federal law (36 CFR 4.30) says
+(`pipeline.restricted_areas.nps_closures`).
 """
 
 import common
+
+# The National Park Service's bicycle rule, federal law (36 CFR 4.30; `pipeline.restricted_areas.nps_closures`).
+_NPS = common.next_map(
+    "0.39.0",
+    """<p>From the next map update, national parks follow the National Park Service's bike rule. It is federal
+law, not a choice of ours: 36 CFR 4.30 allows bikes in a national park only on its roads and parking areas open to
+cars, and on routes the park designates for bikes. So inside a National Park Service park, such as Shenandoah, the C&amp;O
+Canal, Rock Creek Park, the George Washington Memorial Parkway, Catoctin Mountain Park or Prince William Forest Park, a
+trail, a fire road or another unpaved way closes and leaves the map, unless the map marks it for bikes or it is part of
+a bike route. Paved park roads stay open, and so do the C&amp;O Canal towpath, the Mount Vernon Trail, the Rock Creek
+Trail and the Capital Crescent Trail, which are mapped as bike paths or bike routes. An unpaved road open to cars stays
+open too, except in Shenandoah, whose own rule closes every unpaved road but the Rapidan Fire Road. A short walkway that
+joins a street to one of these trails is walked. The road panel names the rule on each closed way.</p>""",
+    """<p>National parks follow the National Park Service's bike rule. It is federal law, not a choice of ours:
+36 CFR 4.30 allows bikes in a national park only on its roads and parking areas open to cars, and on routes the park
+designates for bikes. So inside a National Park Service park, such as Shenandoah, the C&amp;O Canal, Rock Creek Park,
+the George Washington Memorial Parkway, Catoctin Mountain Park or Prince William Forest Park, a trail, a fire road or
+another unpaved way is closed and left off the map, unless the map marks it for bikes or it is part of a bike route.
+Paved park roads stay open, and so do the C&amp;O Canal towpath, the Mount Vernon Trail, the Rock Creek Trail and the
+Capital Crescent Trail, which are mapped as bike paths or bike routes. An unpaved road open to cars stays open too,
+except in Shenandoah, whose own rule closes every unpaved road but the Rapidan Fire Road. A short walkway that joins a
+street to one of these trails is walked. The road panel names the rule on each closed way.</p>""",
+)
 
 _ROW = """<tr><th scope="row"><code>draft_network_post</code></th><td>Instance admins only, on the web:
 writes a Network and advocacy post as a draft: an analysis with a summary, sections, maps and charts, and data
@@ -29,6 +54,15 @@ it.</li>
 """
 
 FIXES = {
+    # National parks: 36 CFR 4.30 (`pipeline.restricted_areas.nps_closures`).
+    "routing": [
+        ("""A sidewalk leading into the
+campus stays closed.</p>
+""",
+         """A sidewalk leading into the
+campus stays closed.</p>
+""" + _NPS + "\n", 1),
+    ],
     "assistants": [
         # A long ride at Trailmaxxing's top has 90 s (core/routing.py LONG_CALM_RIDE_BUDGET_S).
         ("""Each plan of a long ride can take up to a minute. On the web a request""",

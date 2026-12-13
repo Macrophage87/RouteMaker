@@ -9021,6 +9021,41 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
+- National Park Service units: federal law, not a choice of ours. 36 CFR 4.30
+  (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>) allows bicycles in a
+  park of the National Park System only on park roads and in parking areas open to the public's
+  motor vehicles, and on routes the park designates for bicycles. Shenandoah's own page
+  (<https://www.nps.gov/shen/planyourvisit/biking.htm>): "Biking is not permitted on trails,
+  grassy areas, or unpaved roads, with the exception of Rapidan Fire Road". OSM seldom tags a
+  park's trails or fire roads `bicycle=no`, so they were open (Skyland Fire Road up Bushytop, the
+  Fork Mountain and Blakey Ridge fire roads). From the next rebuild an NPS unit is a
+  `boundary=national_park` or `protected_area` whose `operator` or `owner` names the National
+  Park Service (or whose `operator:wikidata`/`owner:wikidata` is Q308439;
+  `restricted_areas.nps_unit`), and every way half or more of whose length lies in one and that
+  is a footway (not a crosswalk), path, bridleway, track or pedestrian way, or is unpaved (a
+  `surface` that is no hard surface, or with no surface a `tracktype` other than grade1), is
+  closed on every graph (`restricted_areas.nps_closures`, `rm:no_bicycle=nps_unpaved`, the road
+  panel's "national park trail or unpaved way (36 CFR 4.30)", its source the regulation); a
+  closed road or track is hidden from the stress map. Open: an owner's override, a way whose own
+  `bicycle` is yes, designated or permissive, a `highway=cycleway`, a way in a bicycle route
+  relation, the curated grounds' walks (circle parks, the Capitol and Monument grounds) and a
+  land manager's listed trails, and an unpaved road open to the public's cars (a public road
+  class or a numbered road, or a service road or track tagged open to motor vehicles, with no
+  `access`/`vehicle`/`motor_vehicle` that keeps cars off; 4.30(a)), except in a park whose own
+  rule closes every unpaved road (`restricted_areas.NPS_NO_UNPAVED_ROADS`, by the unit's OSM
+  name: Shenandoah). Rapidan Fire Road stays open only where OSM tags it for bicycles. A paved
+  road, or one of unknown surface, is a park road and is not judged. A way whose own tags already
+  close it is the tag rules' and not listed; the military, secured, works and golf rules judge
+  first, and the track rule skips what this one judged. A short link (`routemaker.short_links`)
+  this rule closes is lifted only where it touches a trail, and always walked. Every judged way
+  is in `<DATA_ROOT>/rebuild/reports/nps-closures.csv` (`unit` column), and the rebuild log
+  counts the closed ways and miles per unit. Count them before a build with
+  `scripts/analysis/nps_closures_count.py --pbf <DATA_ROOT>/extracts/source.osm.pbf` (read
+  only). A park that designates more routes for bicycles than OSM shows is answered by an OSM
+  edit from the park's published rule, or an owner's `bicycle=yes` access override with it.
+  The climbs and intervals files read the live table's open ways (`climb_layer.read_segments`:
+  `bike_access_reason` must be open), so a closed way's climbs and intervals drop out when they
+  are next built after the rebuild.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

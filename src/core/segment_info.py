@@ -105,6 +105,11 @@ COUNTY_ADJUSTMENT_PREFIX = "moco-lts5-"
 COUNTY = agency_lts.source_name("moco")
 ROUTER = "OpenStreetMap, through RouteMaker's routing graph"
 MDOT_ACCESS_SOURCE = f"{agency_lts.source_name('mdot-sha')}, Bicycle Level of Traffic Stress (2022)"
+# The National Park Service's bicycle rule, federal law (`restricted_areas.nps_closures`).
+NPS_ACCESS_SOURCE = (
+    "36 CFR 4.30 (National Park Service: bicycles on park roads, parking areas and routes"
+    " designated for bicycles), applied to OpenStreetMap by the RouteMaker classifier"
+)
 NEXT_UPDATE = "Available after the next data update"
 
 # The step words (OWNER-DECISIONS 441i-441l; 441j: "5 is just avoid").
@@ -246,6 +251,13 @@ ACCESS_WORDS = {
         False,
         "Closed: a farm or forest track, likely private"
         " (closed unless there is evidence bikes are allowed)",
+    ),
+    # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).
+    "nps_unpaved": (
+        False,
+        "Closed: unpaved, or a trail, in a National Park Service park and not designated for"
+        " bikes. Federal law (36 CFR 4.30) allows bikes in national parks only on park roads,"
+        " parking areas and routes designated for bikes",
     ),
     "gated": (
         False,
@@ -1273,6 +1285,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason.startswith("override")
             else MDOT_ACCESS_SOURCE
             if reason == agency_lts.PROHIBITED_NO_BICYCLE
+            else NPS_ACCESS_SOURCE
+            if reason == "nps_unpaved"
             else (
                 CLASSIFIER
                 if reason
@@ -1338,6 +1352,7 @@ ACCESS_SHORT = {
     "works": "quarry, landfill or industrial site",
     "golf": "golf course",
     "track": "private farm track",
+    "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "gated": "gated community",
     "bicycle_no": "no-bike rule",
     agency_lts.PROHIBITED_NO_BICYCLE: "prohibited by MDOT SHA",

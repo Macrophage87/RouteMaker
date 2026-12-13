@@ -169,6 +169,9 @@ GOLF_REPORT_NAME = "golf-closures.csv"
 # Every farm or forest track the tag rules leave open, closed or left open (owner report
 # 2026-10-21; `restricted_areas.track_closures`), the same columns, `place` for `installation`.
 TRACK_REPORT_NAME = "track-closures.csv"
+# Every unpaved or trail-class way inside a National Park Service unit, closed or left open
+# (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
+NPS_REPORT_NAME = "nps-closures.csv"
 
 
 def write_reports(work_dir: Path, files: dict[str, str], what: str) -> None:
@@ -1196,6 +1199,9 @@ class RebuildContext:
     # Every farm or forest track the tag rules leave open, closed or left open
     # (`restricted_areas.track_closures`; owner report 2026-10-21; track-closures.csv).
     track_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
+    # Every unpaved or trail-class way inside a National Park Service unit, closed or left
+    # open (36 CFR 4.30; `restricted_areas.nps_closures`; nps-closures.csv).
+    nps_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     border_nodes_by_way: dict[int, list[borders.BorderNode]] = field(default_factory=dict)
     override_report: overrides.OverrideReport | None = None
     # The fixture ways an approved access override wrote a `bicycle`,
@@ -1287,6 +1293,7 @@ class RebuildContext:
             "works_ways",
             "golf_ways",
             "track_ways",
+            "nps_ways",
         ):
             setattr(self, name, type(getattr(self, name))())
         self.reference = None
@@ -4456,6 +4463,34 @@ def build_handlers(
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
         )
         golf_closed = {m.way_id for m in context.golf_ways if m.closed}
+        # And, inside a National Park Service unit, every unpaved way and every trail not
+        # designated for bicycles: federal law, 36 CFR 4.30 (bicycles on park roads and
+        # parking areas open to cars, and on routes designated for them), not a choice of
+        # ours. Shenandoah's fire roads carried no bicycle=no and were open. But for the ways
+        # the rules above judged; the curated grounds' walks (circle parks, the Capitol and
+        # the Monument grounds) and a land manager's listed trails stay open.
+        context.nps_ways = restricted_areas.nps_closures(
+            placed,
+            areas[restricted_areas.PARK],
+            reopened=(
+                context.bicycle_override_ways
+                | context.trail_use_ways
+                | context.circle_park_ways
+                | context.capitol_ways
+                | context.mall_ways
+            ),
+            skip={
+                m.way_id
+                for m in (
+                    *context.military_ways,
+                    *context.secured_ways,
+                    *context.works_ways,
+                    *context.golf_ways,
+                )
+            },
+            bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
+        )
+        nps_closed = {m.way_id for m in context.nps_ways if m.closed}
         # And a farm or forest track with nothing that says the public may use it (owner
         # report 2026-10-21: rural tracks around Dickerson "likely private roads that we
         # can't legally use"), but for the ways the area rules judged. A track in a park,
@@ -4471,6 +4506,7 @@ def build_handlers(
                     *context.secured_ways,
                     *context.works_ways,
                     *context.golf_ways,
+                    *context.nps_ways,
                 )
             },
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
@@ -4507,6 +4543,7 @@ def build_handlers(
                 *context.secured_ways,
                 *context.works_ways,
                 *context.golf_ways,
+                *context.nps_ways,
                 *context.track_ways,
             )
             if m.closed and m.highway not in restricted_areas.TRAIL_CLASS_HIGHWAY
@@ -4528,6 +4565,23 @@ def build_handlers(
         logger.info(
             "%s", restricted_areas.military_summary(context.track_ways, "farm and forest tracks")
         )
+        logger.info(
+            "%s",
+            restricted_areas.military_summary(
+                context.nps_ways, "National Park Service units (36 CFR 4.30)"
+            ),
+        )
+        for unit, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
+            context.nps_ways
+        ):
+            logger.info(
+                "NPS unit %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
+                unit,
+                closed_n,
+                closed_mi,
+                open_n,
+                open_mi,
+            )
         named_tracks = [m for m in context.track_ways if m.why == restricted_areas.WHY_TRACK_NAMED]
         logger.info(
             "named tracks left open for the owner to check (track-closures.csv): %d (%.1f mi)",
@@ -4570,6 +4624,7 @@ def build_handlers(
                 TRACK_REPORT_NAME: restricted_areas.military_report_csv(
                     context.track_ways, "place"
                 ),
+                NPS_REPORT_NAME: restricted_areas.military_report_csv(context.nps_ways, "unit"),
             },
             "military-closure",
         )
@@ -4596,6 +4651,7 @@ def build_handlers(
             works=works_closed,
             golf=golf_closed,
             tracks=track_closed,
+            nps=nps_closed,
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
         )

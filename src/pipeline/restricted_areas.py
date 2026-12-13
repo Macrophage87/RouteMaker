@@ -85,6 +85,18 @@ area assembly (multipolygon relations and closed ways alike):
   untagged `highway=path` inside one is closed to bicycles, and kept outside
   (OWNER-DECISIONS 291(1); `routemaker.trailaccess`). It is also the public land
   that keeps a farm track open (`track_closures`, below).
+- `nps` - a park area that is a unit of the National Park System (`nps_unit`:
+  `boundary=national_park` or `protected_area` with an `operator` or `owner` naming the
+  National Park Service). This is federal law, not a choice of ours: 36 CFR 4.30 lets a
+  bicycle use a park's roads and parking areas open to the public's cars, and elsewhere
+  only a route designated for bicycles. So every unpaved way and every trail-class way
+  (footway, path, bridleway, track) mostly inside one closes on every graph
+  (`nps_closures`, `rm:no_bicycle=nps_unpaved`) and leaves the map, unless its own tags
+  designate it for bicycles (`bicycle=yes|designated|permissive`, or a cycleway), it is in
+  a bicycle route relation, an owner's override reopens it, or it is an unpaved road open
+  to the public's cars (4.30(a)) in a park whose own rule does not close those too
+  (`NPS_NO_UNPAVED_ROADS`: Shenandoah's does). Paved roads stay open and are not listed.
+  Listed in the rebuild's `nps-closures.csv`.
 
 And one rule by class, not by area: a `highway=track` - OSM's farm or forest road - with
 no tag that opens it. The owner, 2026-10-21, of rural Montgomery County around Dickerson
@@ -351,13 +363,21 @@ class _NamedArea(tuple):
     name: str = ""
     osm: str = ""
     landuse: str = ""
+    # A unit of the National Park System (`nps_unit`), for the NPS rule (`nps_closures`).
+    nps: bool = False
 
 
 def named_area(
-    area: Area, name: str = "", osm: str = "", landuse: str = "", public: bool = True
+    area: Area,
+    name: str = "",
+    osm: str = "",
+    landuse: str = "",
+    public: bool = True,
+    nps: bool = False,
 ) -> _NamedArea:
     named = _NamedArea(area)
     named.name, named.osm, named.landuse, named.public = name, osm, landuse, public
+    named.nps = nps
     return named
 
 
@@ -375,6 +395,32 @@ def public_land(tags) -> bool:
     if tags.get("ownership") in PRIVATE_OWNERSHIP or tags.get("access") in PRIVATE_AREA_ACCESS:
         return False
     return "easement" not in (tags.get("protection_title") or "").lower()
+
+
+# The National Park Service's Wikidata item, which `operator:wikidata` / `owner:wikidata`
+# may carry where the name is spelled another way.
+NPS_WIKIDATA = "Q308439"
+NPS_NAMES = ("national park service",)
+NPS_ABBREVIATIONS = frozenset({"nps", "us nps", "u.s. nps"})
+
+
+def _names_nps(value: str | None) -> bool:
+    text = (value or "").strip().lower()
+    return text in NPS_ABBREVIATIONS or any(name in text for name in NPS_NAMES)
+
+
+def nps_unit(tags) -> bool:
+    """A unit of the National Park System, as OSM maps one: `boundary=national_park` or
+    `protected_area` whose `operator` or `owner` names the National Park Service
+    ("National Park Service", "United States National Park Service", "NPS"), or whose
+    `operator:wikidata` / `owner:wikidata` is the Service's item (`NPS_WIKIDATA`). A
+    county or state park, or a national forest (the Forest Service), is not one, whatever
+    its boundary tag says. The NPS rule reads it (`nps_closures`)."""
+    if tags.get("boundary") not in PARK_BOUNDARY:
+        return False
+    return any(_names_nps(tags.get(key)) for key in ("operator", "owner")) or any(
+        tags.get(key) == NPS_WIKIDATA for key in ("operator:wikidata", "owner:wikidata")
+    )
 
 
 class _Areas(osmium.SimpleHandler):
@@ -412,6 +458,7 @@ class _Areas(osmium.SimpleHandler):
                 osm,
                 a.tags.get("landuse") or a.tags.get("aeroway") or "",
                 public=kind != PARK or public_land(a.tags),
+                nps=kind == PARK and nps_unit(a.tags),
             )
         )
 
@@ -1623,6 +1670,220 @@ def track_closures(
             )
         )
     return out
+
+
+# --- National Park Service units: 36 CFR 4.30 ------------------------------------------
+#
+# Federal law, not a choice of ours. 36 CFR 4.30(a): "The use of a bicycle is permitted on
+# park roads and in parking areas that are otherwise open for motor vehicle use by the
+# public"; (b)-(d): elsewhere (a trail, an administrative road) only on a route the park has
+# designated for bicycles. OSM rarely tags a park's trails or fire roads `bicycle=no`, so the
+# tag rules left them open (Shenandoah's Skyland Fire Road up Bushytop, the Fork Mountain and
+# Blakey Ridge fire roads).
+
+# The `rm:no_bicycle` reason of a way the NPS rule closes.
+NPS_NO_BICYCLE = "nps_unpaved"
+NPS_RULE = "36 CFR 4.30"
+NPS_RULE_URL = "https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30"
+WHY_NPS = (
+    "closed: unpaved, or a trail, in a National Park Service unit and not designated for "
+    "bicycles (36 CFR 4.30)"
+)
+WHY_NPS_UNPAVED_ROAD = (
+    "closed: an unpaved road in a park whose own rule closes every unpaved road to "
+    "bicycles (36 CFR 4.30; the park's published rule)"
+)
+WHY_NPS_TAGGED_OPEN = (
+    "open: its own bicycle tag says bicycles may use it (bicycle=yes|designated|permissive)"
+)
+WHY_NPS_CYCLEWAY = "open: a cycleway, a route built and designated for bicycles"
+WHY_NPS_ROUTE = "open: part of a bicycle route relation"
+WHY_NPS_PUBLIC_ROAD = (
+    "open: an unpaved park road open to the public's motor vehicles (36 CFR 4.30(a))"
+)
+WHY_NPS_PARKING = "open: a parking area's aisle, open to the public's cars (36 CFR 4.30(a))"
+
+# A way that is never a park road under 4.30, whatever its surface: a trail of any kind
+# (a walkway, a path, a bridle path, a fire or farm road mapped as a track).
+NPS_TRAIL_HIGHWAY = frozenset({"footway", "path", "bridleway", "track", "pedestrian"})
+# A walkway that is part of a road: its crosswalk (`footway=crossing`) is ridden on the
+# road's own surface.
+NPS_ROAD_FOOTWAY = frozenset({"crossing"})
+# The classes that are a public road when no access key keeps the public's cars off.
+NPS_PUBLIC_ROAD_HIGHWAY = WORKS_PUBLIC_HIGHWAY - {"cycleway"} | {"unclassified"}
+# `access` / `vehicle` / `motor_vehicle` values that keep the public's motor vehicles off a
+# road: a gated fire road or an administrative road is no "park road open for motor vehicle
+# use by the public".
+NPS_CLOSED_TO_CARS = TRACK_CLOSED_ACCESS | frozenset(
+    {"no", "destination", "delivery", "official", "emergency", "permit"}
+)
+# The parks whose own published rule closes *every* unpaved road to bicycles, the ones open
+# to cars included, by the unit's OSM name (lower case), with the rule's source.
+# Shenandoah: "Biking is not permitted on trails, grassy areas, or unpaved roads, with the
+# exception of Rapidan Fire Road" (the exception rests on OSM tagging Rapidan Fire Road for
+# bicycles, as any other way does).
+NPS_NO_UNPAVED_ROADS = {
+    "shenandoah national park": "https://www.nps.gov/shen/planyourvisit/biking.htm",
+}
+# Bicycle values that open a way here (4.30: designated for bicycles).
+NPS_OPEN_BICYCLE = PUBLIC_BICYCLE
+
+
+def nps_unpaved(tags) -> bool:
+    """Unpaved, as far as the tags say: a `surface` that is no hard surface
+    (`routemaker.surfaces.is_paved_surface`: gravel, fine gravel, compacted, dirt, ground,
+    grass, sand, `unpaved`...), or, with no `surface`, a `tracktype` other than grade1.
+    A way with neither is not called unpaved here (a trail is judged by its class)."""
+    from routemaker import surfaces
+
+    surface = tags.get("surface")
+    if surface:
+        return not surfaces.is_paved_surface(surface)
+    tracktype = tags.get("tracktype")
+    return bool(tracktype) and tracktype != "grade1"
+
+
+def nps_candidate(tags) -> bool:
+    """A way the NPS rule judges: a trail-class way (`NPS_TRAIL_HIGHWAY`, but a crosswalk),
+    or any other highway that is unpaved (`nps_unpaved`). A paved road, or one of unknown
+    surface, is a park road and is not judged."""
+    highway = tags.get("highway")
+    if highway is None or highway in CLOSED_CLASSES:
+        return False
+    if highway in NPS_TRAIL_HIGHWAY:
+        return tags.get("footway") not in NPS_ROAD_FOOTWAY
+    return nps_unpaved(tags)
+
+
+def nps_public_road(tags) -> bool:
+    """An unpaved road 4.30(a) leaves open: a public road class (`NPS_PUBLIC_ROAD_HIGHWAY`)
+    or a numbered public road, or a service road or track whose own `motor_vehicle`,
+    `vehicle` or `access` lets the public drive it, and no `access`, `vehicle` or
+    `motor_vehicle` value that keeps the public's cars off (`NPS_CLOSED_TO_CARS`: a gated fire
+    road, an administrative road)."""
+    highway = tags.get("highway")
+    if any(tags.get(key) in NPS_CLOSED_TO_CARS for key in ("access", "vehicle", "motor_vehicle")):
+        return False
+    if highway in NPS_PUBLIC_ROAD_HIGHWAY or public_route(tags):
+        return True
+    if highway in ("service", "track"):
+        return (
+            tags.get("motor_vehicle") in PUBLIC_MOTOR_VEHICLE
+            or tags.get("vehicle") in PUBLIC_ACCESS
+            or tags.get("access") in PUBLIC_ACCESS
+        )
+    return False
+
+
+def nps_parking(tags) -> bool:
+    """A parking area's aisle (`service=parking_aisle`) no access key keeps the public's
+    cars off: 4.30(a) lets a bicycle use it, gravel or not, in every park."""
+    return (
+        tags.get("highway") == "service"
+        and tags.get("service") == "parking_aisle"
+        and not any(
+            tags.get(key) in NPS_CLOSED_TO_CARS for key in ("access", "vehicle", "motor_vehicle")
+        )
+    )
+
+
+def _strict_unit(area) -> bool:
+    return (getattr(area, "name", "") or "").strip().lower() in NPS_NO_UNPAVED_ROADS
+
+
+def nps_closures(
+    ways,
+    park_areas: Sequence[Area],
+    reopened: Collection[int] = frozenset(),
+    skip: Collection[int] = frozenset(),
+    bicycle_routes: Collection[int] = frozenset(),
+) -> list[MilitaryWay]:
+    """Every unpaved or trail-class way at least INSIDE_FRACTION of whose length lies in a
+    National Park Service unit (`park_areas` with `nps` set, `nps_unit`), closed or (with the
+    reason) left open, under 36 CFR 4.30: bicycles may use a park's roads and parking areas
+    open to the public's cars, and elsewhere only a route designated for bicycles.
+
+    Open: an override's bicycle permission, a way whose own `bicycle` tag is yes,
+    designated or permissive, a `highway=cycleway` (built and designated for bicycles: the
+    Mount Vernon Trail, the Capital Crescent), a way in a bicycle route relation
+    (`bicycle_routes`: the C&O Canal towpath on U.S. Bicycle Route 50), and an unpaved
+    road open to the public's cars (`nps_public_road`, 4.30(a)) but in a park whose own
+    rule closes every unpaved road (`NPS_NO_UNPAVED_ROADS`: Shenandoah). Everything else
+    judged closes: the trails, fire roads, tracks and footways. A paved road, or a road of
+    unknown surface, is a park road and is not judged (`nps_candidate`). A way whose own
+    tags already keep a bicycle off (`track_closed_by_tags`) is the tag rules' and is not
+    listed; `skip` are the ways the area rules before this one judged."""
+    units = [area for area in park_areas if getattr(area, "nps", False)]
+    if not units:
+        return []
+    shapes = _Shapes(units)
+    out: list[MilitaryWay] = []
+    for osm_id, tags, coords in ways:
+        if not coords or osm_id in skip or not nps_candidate(tags):
+            continue
+        if track_closed_by_tags(tags):
+            continue
+        share, area = shapes.share(coords)
+        if share < INSIDE_FRACTION or area is None:
+            continue
+        if osm_id in reopened and reopened_by_override(tags):
+            status, why = OPEN, WHY_OVERRIDE
+        elif tags.get("bicycle") in NPS_OPEN_BICYCLE:
+            status, why = OPEN, WHY_NPS_TAGGED_OPEN
+        elif tags.get("highway") == "cycleway":
+            status, why = OPEN, WHY_NPS_CYCLEWAY
+        elif osm_id in bicycle_routes:
+            status, why = OPEN, WHY_NPS_ROUTE
+        elif nps_parking(tags):
+            status, why = OPEN, WHY_NPS_PARKING
+        elif nps_public_road(tags):
+            if _strict_unit(area):
+                status, why = CLOSED, WHY_NPS_UNPAVED_ROAD
+            else:
+                status, why = OPEN, WHY_NPS_PUBLIC_ROAD
+        else:
+            status, why = CLOSED, WHY_NPS
+        out.append(
+            MilitaryWay(
+                osm_id,
+                getattr(area, "name", "") or getattr(area, "osm", "") or "NPS unit",
+                tags.get("highway") or "",
+                tags.get("name") or "",
+                round(_length_m(coords), 1),
+                status,
+                why,
+                _nps_shown_tags(tags),
+                round(share, 3),
+            )
+        )
+    return out
+
+
+def _nps_shown_tags(tags) -> str:
+    """The report's tags: the access keys, and the surface the rule read."""
+    surface = " ".join(f"{k}={tags[k]}" for k in ("surface", "tracktype") if tags.get(k))
+    return " ".join(part for part in (_shown_tags(tags), surface) if part)
+
+
+def nps_summary(found: Sequence[MilitaryWay]) -> list[tuple[str, int, float, int, float]]:
+    """Per NPS unit: (unit, ways closed, closed miles, ways left open, open miles), the
+    unit with the most closed miles first. The dry run prints it (scripts/analysis/
+    nps_closures_count.py) and the rebuild logs it."""
+    closed: Counter = Counter()
+    closed_m: Counter = Counter()
+    opened: Counter = Counter()
+    opened_m: Counter = Counter()
+    for m in found:
+        if m.closed:
+            closed[m.installation] += 1
+            closed_m[m.installation] += m.length_m
+        else:
+            opened[m.installation] += 1
+            opened_m[m.installation] += m.length_m
+    units = sorted({m.installation for m in found}, key=lambda u: (-closed_m[u], u))
+    return [
+        (u, closed[u], closed_m[u] / 1609.344, opened[u], opened_m[u] / 1609.344) for u in units
+    ]
 
 
 # Ways a bicycle may ride outside a base, for `through_networks`' entry points.
