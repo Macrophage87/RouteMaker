@@ -2000,7 +2000,7 @@ class InstanceAdminInline:
 class NetworkPostSectionInline(InstanceAdminInline, admin.StackedInline):
     model = NetworkPostSection
     extra = 1
-    fields = ("position", "heading", "body")
+    fields = ("position", "heading", "body", "marker", "shape")
 
 
 class NetworkPostFigureInline(InstanceAdminInline, admin.TabularInline):

@@ -11,7 +11,20 @@ only a new label), and `/network/feed.xml` is their Atom feed.
 
 The page frame, styles, states, notes and sign-in hint are Featured routes' (core.route_posts):
 draft (instance admins only), published (listed), unlisted (link only, noindex) and withdrawn
-(410). Bodies are plain text, escaped. No script: the page follows the phone's own theme.
+(410). Bodies are plain text, escaped, with two marks (`_body`): a line "## X" is a subheading
+and lines starting "- " a bulleted list. Each section has an anchor made from its heading
+(`section_ids`).
+
+The headline map (the owner, 2026-12-13: "Have the headline show all the sections, but make it a
+zoomable, clickable map that will take you to that particular section's info"): a section may
+carry a map shape (`clean_shape`: a point or a line, small) and a short marker label. When any
+does, the page names /post.js (frontend/src/post/networkPage.ts), which draws every shape with its
+marker on the site's own map under the summary; a click or tap goes to that section, which
+`:target` highlights. The list of sections under it ("In this post") holds the same links for
+keyboards, screen readers and pages without script, and the first figure under the summary, the
+link preview's picture, stands in for the map until it is drawn. A section with a shape and no
+figure of its own also gets a small still map of it; figures under a section (place n) are its
+own maps. Without a shape the page has no script and follows the phone's own theme.
 
 Posts are written in the admin (core.admin NetworkPostAdmin), where figures and files are
 described; their bytes come from the post's page (`upload`, an instance admin's form) or from an
@@ -30,10 +43,13 @@ import struct
 import zlib
 from datetime import UTC
 from html import escape
+from itertools import pairwise
 
 from django.http import HttpResponse, HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.utils import timezone
+from django.utils.html import json_script
+from django.utils.text import slugify
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_safe
 
@@ -77,6 +93,16 @@ SECTIONS_MAX = 20
 FIGURES_MAX = 20
 FILES_MAX = 10
 ALT_MAX, CAPTION_MAX = 300, 300
+# A section's map shape: a point, a line or several lines, of at most SHAPE_POINTS_MAX positions
+# (a stretch simplified to a few dozen is plenty), and its marker's label on the headline map.
+SHAPE_TYPES = ("Point", "LineString", "MultiLineString")
+SHAPE_POINTS_MAX = 500
+MARKER_MAX = 3
+CONTENTS_HEADING = "In this post"
+MAP_LABEL = "Map of the places in this post. The list under it links the same sections."
+BACK_TO_MAP = "Back to the map"
+# Ids the page itself uses, which a section's anchor never takes.
+PAGE_IDS = frozenset({"overview", "network-map", "network-data", "contents-h", "data-h", "admin-h"})
 KEY_RE = re.compile(r"[0-9a-f]{16}")
 IMAGE_TYPES = {"png": "image/png", "jpeg": "image/jpeg"}
 IMAGE_ENDINGS = {"png": "png", "jpeg": "jpg"}
@@ -104,6 +130,27 @@ STYLE = (
     ".region{margin-top:2rem}.card h3{margin:0;font-size:1.1rem;color:var(--accent)}"
     ".admin form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}"
     ".admin input{font:inherit;min-height:44px}"
+    # The headline map (frontend/src/post/networkPage.ts) and the list of sections under it.
+    ".network-map{height:min(65vh,26rem);margin:1rem 0 .5rem;border-radius:8px;overflow:hidden;"
+    "background:var(--card)}.network-map[hidden]{display:none}"
+    ".network-map.map-ready~.lead{display:none}"
+    ".mark{display:inline-grid;place-items:center;min-width:1.75rem;height:1.75rem;"
+    "padding:0 .35rem;margin-right:.5rem;border-radius:999px;background:var(--ink);"
+    "color:var(--bg);font-size:.95rem;font-weight:700;line-height:1}"
+    ".network-mark{min-width:30px;height:30px;margin:0;border:2px solid #fff;background:#1f2933;"
+    "color:#fff;text-decoration:none;cursor:pointer;box-shadow:0 1px 4px #0006}"
+    ".zoomed-out .network-mark.point{display:none}"
+    ".contents ol{list-style:none;padding:0;margin:.25rem 0}.contents li{margin:.15rem 0}"
+    ".contents a{display:inline-flex;align-items:center;min-height:44px}"
+    ".contents h2{margin-top:1rem}"
+    "section[id]{scroll-margin-top:.5rem}section[id]:target{outline:3px solid var(--accent);"
+    "outline-offset:.5rem;border-radius:4px}"
+    "@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}"
+    ".back{font-size:.95rem}"
+    # Shown, at its full size so the page does not jump, once the page's script runs.
+    ".section-inset{display:none}.maps-on .section-inset{display:block;aspect-ratio:16/9;"
+    "margin:.75rem 0;border-radius:8px;overflow:hidden;background:var(--card)}"
+    ".maps-on .section-inset[hidden]{display:none}"
 )
 
 
@@ -237,6 +284,143 @@ def keep_file(item, data: bytes, *, only_if=None) -> bool:
     return bool(only_if.update(data=data, size=len(data)))
 
 
+# ---- Sections: words, anchors and map shapes ----
+
+
+def _body(text: str) -> str:
+    """A section's plain text as HTML, escaped: a blank line ends a paragraph, a line "## X" is a
+    subheading (h3, under the section's h2), lines starting "- " make a bulleted list, and any
+    other single line break stays."""
+    out: list[str] = []
+    para: list[str] = []
+    items: list[str] = []
+
+    def end_para() -> None:
+        if para:
+            out.append("<p>" + "<br>".join(escape(line) for line in para) + "</p>")
+            para.clear()
+
+    def end_list() -> None:
+        if items:
+            out.append("<ul>" + "".join(f"<li>{escape(i)}</li>" for i in items) + "</ul>")
+            items.clear()
+
+    for raw in (text or "").replace("\r\n", "\n").split("\n"):
+        line = raw.strip()
+        if line.startswith("## ") and line[3:].strip():
+            end_para()
+            end_list()
+            out.append(f"<h3>{escape(line[3:].strip())}</h3>")
+        elif line.startswith("- ") and line[2:].strip():
+            end_para()
+            items.append(line[2:].strip())
+        elif line:
+            end_list()
+            para.append(line)
+        else:
+            end_para()
+            end_list()
+    end_para()
+    end_list()
+    return "".join(out)
+
+
+def section_ids(sections) -> list[str]:
+    """Each section's anchor, from its heading ("Calvert St NW bridge" is calvert-st-nw-bridge):
+    stable while the heading stays, never one the page uses, and each once."""
+    seen = set(PAGE_IDS)
+    out = []
+    for n, section in enumerate(sections, 1):
+        base = slugify(section.heading) or f"section-{n}"
+        anchor, k = base, 2
+        while anchor in seen:
+            anchor, k = f"{base}-{k}", k + 1
+        seen.add(anchor)
+        out.append(anchor)
+    return out
+
+
+def _position(raw) -> list[float] | None:
+    if not isinstance(raw, (list, tuple)) or len(raw) not in (2, 3):
+        return None
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in raw):
+        return None
+    lon, lat = float(raw[0]), float(raw[1])
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90):  # NaN fails both
+        return None
+    return [round(lon, 6), round(lat, 6)]
+
+
+def _line(raw) -> list[list[float]] | None:
+    if not isinstance(raw, list) or len(raw) < 2:
+        return None
+    points = [_position(p) for p in raw]
+    return None if any(p is None for p in points) else points
+
+
+def clean_shape(raw) -> tuple[dict | None, str | None]:
+    """A section's map shape as GeoJSON geometry kept to its type and coordinates (lon, lat,
+    rounded to 6 places, a height dropped), or why not: a Point, a LineString or a
+    MultiLineString of at most SHAPE_POINTS_MAX positions in all."""
+    if raw is None:
+        return None, None
+    why = (
+        "shape: a GeoJSON Point, LineString or MultiLineString in longitude and latitude, at"
+        f" most {SHAPE_POINTS_MAX} positions."
+    )
+    if not isinstance(raw, dict) or raw.get("type") not in SHAPE_TYPES:
+        return None, why
+    kind, coords = raw["type"], raw.get("coordinates")
+    if kind == "Point":
+        point = _position(coords)
+        return ({"type": kind, "coordinates": point}, None) if point else (None, why)
+    lines = [coords] if kind == "LineString" else coords
+    if not isinstance(lines, list) or not lines:
+        return None, why
+    if sum(len(line) if isinstance(line, list) else 0 for line in lines) > SHAPE_POINTS_MAX:
+        return None, why
+    made = [_line(line) for line in lines]
+    if any(line is None for line in made):
+        return None, why
+    return {"type": kind, "coordinates": made[0] if kind == "LineString" else made}, None
+
+
+def marker_at(shape: dict) -> list[float]:
+    """Where a shape's marker sits: a point's own place, else halfway along its longest line."""
+    if shape["type"] == "Point":
+        return shape["coordinates"]
+    lines = [shape["coordinates"]] if shape["type"] == "LineString" else shape["coordinates"]
+
+    def steps(line):
+        return [((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in pairwise(line)]
+
+    line = max(lines, key=lambda one: sum(steps(one)))
+    left = sum(steps(line)) / 2
+    for (a, b), step in zip(pairwise(line), steps(line), strict=True):
+        if step >= left and step > 0:
+            t = left / step
+            return [round(a[0] + (b[0] - a[0]) * t, 6), round(a[1] + (b[1] - a[1]) * t, 6)]
+        left -= step
+    return line[0]
+
+
+def map_data(sections, ids) -> dict | None:
+    """What the headline map draws (frontend/src/post/networkPage.ts): each section with a shape,
+    its anchor, heading, marker and the marker's place; None when no section has one."""
+    shown = [
+        {
+            "id": anchor,
+            "heading": s.heading,
+            "marker": s.marker,
+            "at": marker_at(s.shape),
+            "shape": s.shape,
+        }
+        for s, anchor in zip(sections, ids, strict=True)
+        if s.shape
+    ]
+    return {"sections": shown} if shown else None
+
+
 # ---- Drafts sent by an assistant ----
 
 
@@ -262,10 +446,12 @@ def _items(raw, label: str, most: int, fields) -> tuple[list[dict], str | None]:
 def write_draft(author, fields: dict):
     """Make or rewrite a draft post from what an assistant sent: (post, None) or (None, why).
 
-    `fields`: slug, title, summary, region, and optionally byline, sections ([{heading, body}]),
-    figures ([{place, alt_text, caption}]) and files ([{name, title}]), each waiting for its bytes,
-    and replace (true to rewrite the draft at the slug: sections are replaced; figures and files
-    still waiting are described again, those with their bytes stay)."""
+    `fields`: slug, title, summary, region, and optionally byline, sections ([{heading, body,
+    shape, marker}]: `clean_shape`, a label of at most MARKER_MAX characters), figures ([{place,
+    alt_text, caption}]) and files ([{name, title}]), each waiting for its bytes, and replace
+    (true to rewrite the draft at the slug: sections are replaced; figures and files still waiting
+    are described again, those with their bytes stay, unless drop_figures is true too, which
+    deletes every figure first so each can be sent again at a new place)."""
     from django.db import IntegrityError, transaction
 
     from .audit import record
@@ -294,10 +480,15 @@ def write_draft(author, fields: dict):
         fields.get("sections"),
         "section",
         SECTIONS_MAX,
-        (("heading", 120, True), ("body", 0, False)),
+        (("heading", 120, True), ("body", 0, False), ("marker", MARKER_MAX, False)),
     )
     if problem:
         return None, problem
+    for n, (item, raw) in enumerate(zip(sections, fields.get("sections") or [], strict=True), 1):
+        item["shape"], problem = clean_shape(raw.get("shape"))
+        if problem:
+            return None, f"section {n}, {problem}"
+    drop_figures = fields.get("drop_figures") is True
     figures, problem = _items(
         fields.get("figures"),
         "figure",
@@ -328,6 +519,8 @@ def write_draft(author, fields: dict):
             return None, NOT_A_DRAFT
         if post is not None and fields.get("replace") is not True:
             return None, SLUG_TAKEN
+        if post is not None and drop_figures:
+            post.figures.all().delete()
         kept_figures = post.figures.filter(image__isnull=False).count() if post else 0
         if fields.get("figures") is not None and kept_figures + len(figures) > FIGURES_MAX:
             return None, f"A post has at most {FIGURES_MAX} figures; this one has {kept_figures}."
@@ -451,11 +644,12 @@ def date_line(post) -> str:
 # ---- Pages ----
 
 
-def _figure(post, figure) -> str:
+def _figure(post, figure, lead: bool = False) -> str:
     src = escape(figure_path(post, figure))
     caption = f"<figcaption>{escape(figure.caption)}</figcaption>" if figure.caption else ""
     return (
-        f'<figure class="photo"><a href="{src}"><img src="{src}" alt="{escape(figure.alt_text)}"'
+        f'<figure class="photo{" lead" if lead else ""}"><a href="{src}">'
+        f'<img src="{src}" alt="{escape(figure.alt_text)}"'
         f' width="{figure.width}" height="{figure.height}" loading="lazy" decoding="async"></a>'
         f"{caption}</figure>"
     )
@@ -546,17 +740,34 @@ def post_html(request, post) -> str:
     elif post.status == NetworkPost.Status.UNLISTED:
         notes = f'<p class="note">{escape(UNLISTED_NOTE)}</p>'
     sections = list(post.sections.all())
+    ids = section_ids(sections)
+    shapes = map_data(sections, ids)
     figures = list(post.figures.defer("image"))
     files = list(post.files.defer("data"))
     by_place: dict[int, str] = {}
     for figure in figures:
         if figure.key:
             place = figure.place if figure.place <= len(sections) else 0
-            by_place[place] = by_place.get(place, "") + _figure(post, figure)
-    body = "".join(
-        f"<section><h2>{escape(s.heading)}</h2>{_paragraphs(s.body)}{by_place.get(n, '')}</section>"
-        for n, s in enumerate(sections, 1)
-    )
+            # The first under the summary stands in for the headline map till it is drawn.
+            lead = bool(shapes) and place == 0 and 0 not in by_place
+            by_place[place] = by_place.get(place, "") + _figure(post, figure, lead)
+    back = f'<p class="back"><a href="#overview">{BACK_TO_MAP}</a></p>'
+    body, shaped = "", 0
+    for n, (s, anchor) in enumerate(zip(sections, ids, strict=True), 1):
+        maps = by_place.get(n, "")
+        if s.shape:
+            # A section with a shape and no figure of its own gets a small map of it, drawn by
+            # the page's script (networkPage.ts showInset; `data-section` is its place in
+            # map_data), and a way back to the headline map.
+            if not maps:
+                maps = (
+                    f'<div class="section-inset" data-section="{shaped}" aria-hidden="true"></div>'
+                )
+            maps, shaped = maps + back, shaped + 1
+        body += (
+            f'<section id="{anchor}"><h2>{_mark(s.marker)}{escape(s.heading)}</h2>'
+            f"{_body(s.body)}{maps}</section>"
+        )
     ready = [f for f in files if f.size]
     data = ""
     if ready:
@@ -575,9 +786,47 @@ def post_html(request, post) -> str:
     html = (
         f"<article>{notes}<h1>{escape(post.title)}</h1>"
         f'<p class="meta">{escape(date_line(post))}</p>'
-        f"{_paragraphs(post.summary)}{by_place.get(0, '')}{body}{data}{byline}{admin}</article>"
+        f"{_paragraphs(post.summary)}{_overview(sections, ids, shapes, by_place.get(0, ''))}"
+        f"{body}{data}{byline}{admin}</article>"
     )
-    return _frame(f"{post.title} · {BRAND}", html, head=_tags(request, post, first), blog=BLOG)
+    if shapes:
+        html += json_script(shapes, "network-data")
+    return _frame(
+        f"{post.title} · {BRAND}",
+        html,
+        head=_tags(request, post, first),
+        blog=BLOG,
+        script=bool(shapes),
+    )
+
+
+def _mark(marker: str) -> str:
+    return f'<span class="mark">{escape(marker)}</span>' if marker else ""
+
+
+def _overview(sections, ids, shapes, lead_figures: str) -> str:
+    """Under the summary: the headline map's place (shown by its script, `hidden` till then), the
+    figures under the summary, and the list of sections (two or more), which is the map's
+    equivalent for a keyboard, a screen reader or a page without script."""
+    host = (
+        f'<div id="network-map" class="network-map" role="region" aria-label="{MAP_LABEL}" hidden>'
+        "</div>"
+        if shapes
+        else ""
+    )
+    nav = ""
+    if len(sections) >= 2:
+        items = "".join(
+            f'<li><a href="#{anchor}">{_mark(s.marker)}{escape(s.heading)}</a></li>'
+            for s, anchor in zip(sections, ids, strict=True)
+        )
+        nav = (
+            '<nav class="contents" aria-labelledby="contents-h">'
+            f'<h2 id="contents-h">{CONTENTS_HEADING}</h2><ol>{items}</ol></nav>'
+        )
+    if not host and not nav:
+        return lead_figures
+    return f'<div id="overview">{host}{lead_figures}{nav}</div>'
 
 
 # ---- Views ----

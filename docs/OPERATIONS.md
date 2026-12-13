@@ -4964,6 +4964,20 @@ region, built around maps, charts and data files rather than one route. Instance
 3. Set **Published** (listed, and in the feed) or **Unlisted** (link only). **Withdrawn** makes the
    link say so (410).
 
+**Sections (v0.41.0).** A body is plain text: a blank line starts a paragraph, a line `## X` is a
+subheading and lines starting `- ` a bulleted list. Each section's anchor comes from its heading
+(`#calvert-st-nw-bridge`), so renaming a heading changes its link. A section can carry a **shape**
+(a GeoJSON Point, LineString or MultiLineString, at most 500 positions) and a **marker** (up to 3
+characters, as `1` or `A`): when any section has one, the page shows a zoomable map under the summary
+with every shape and marker, and a click or tap goes to that section. The list of sections under it
+holds the same links for keyboards, screen readers and pages without script. The first figure under
+the summary stays the link preview's picture and shows until the map is drawn. Figures under a
+section (place 1 and on) are that section's own maps.
+
+**Moving a figure already sent.** `replace: true` keeps sent figures at their old place. Send
+`drop_figures: true` with it to delete every figure, describe them again with their new places, and
+send each file again to its new link; in the admin, change **Where** on the figure's row.
+
 Published posts are also in the Atom feed at `/network/feed.xml`, which the index and each post
 name in their `<head>`.
 

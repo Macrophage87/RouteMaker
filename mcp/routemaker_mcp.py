@@ -7660,8 +7660,11 @@ TOOLS = [
             " for the site's admin to read and publish in the admin. Offered only to an"
             " instance admin on the site's own connector. To revise it, send the same slug with"
             " replace: true (sections are replaced); a post that has left draft is refused."
-            " Bodies are plain text: a blank line starts a paragraph. Answers the draft page's"
-            " link and an upload_url for each figure and file described."
+            " Bodies are plain text: a blank line starts a paragraph, a line '## X' a"
+            " subheading, lines starting '- ' a bulleted list. A section with a map shape is"
+            " drawn on the post's headline map with its marker, linking to the section."
+            " Answers the draft page's link and an upload_url for each figure and file"
+            " described."
         ),
         "inputSchema": {
             "type": "object",
@@ -7692,7 +7695,32 @@ TOOLS = [
                         "type": "object",
                         "properties": {
                             "heading": {"type": "string", "minLength": 1, "maxLength": 120},
-                            "body": {"type": "string"},
+                            "body": {
+                                "type": "string",
+                                "description": (
+                                    "Plain text: a blank line starts a paragraph, '## X' a"
+                                    " subheading, '- ' a bullet. Short bullets, no walls of"
+                                    " text."
+                                ),
+                            },
+                            "shape": {
+                                "type": "object",
+                                "description": (
+                                    "Optional: the place this section is about, as a GeoJSON"
+                                    " geometry (Point, LineString or MultiLineString) in"
+                                    " longitude, latitude, at most 500 positions in all"
+                                    " (simplify a stretch to a few dozen). The headline map"
+                                    " draws it; a click on it goes to this section."
+                                ),
+                            },
+                            "marker": {
+                                "type": "string",
+                                "maxLength": 3,
+                                "description": (
+                                    "Optional: the shape's label on the map and beside the"
+                                    ' heading, as "1" or "A".'
+                                ),
+                            },
                         },
                         "required": ["heading"],
                     },
@@ -7745,7 +7773,17 @@ TOOLS = [
                     "default": False,
                     "description": (
                         "Rewrite the draft already at this slug. Figures and files still"
-                        " waiting are described again (new links); those already sent stay."
+                        " waiting are described again (new links); those already sent stay,"
+                        " at their old place, unless drop_figures is true."
+                    ),
+                },
+                "drop_figures": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "With replace: delete every figure first, sent or not, so the"
+                        " figures described here are all new (send each file again to its"
+                        " new upload_url). The way to move or remove a figure already sent."
                     ),
                 },
             },
@@ -7784,6 +7822,7 @@ NETWORK_POST_FIELDS = (
     "figures",
     "files",
     "replace",
+    "drop_figures",
 )
 
 
