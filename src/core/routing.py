@@ -10486,7 +10486,11 @@ def _plan(
     ):
         from . import refine
 
-        alternates_ahead = refine.ask_alternates_early(variant, request, deadline)
+        # Its deadline is no earlier than the ask made after the first route would have
+        # had (`ask_alternates_early`'s `beside_first`).
+        alternates_ahead = refine.ask_alternates_early(
+            variant, request, deadline, beside_first=True
+        )
         if alternates_ahead is not None:
             early.append(alternates_ahead.future)
     try:

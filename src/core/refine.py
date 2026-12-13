@@ -3467,7 +3467,7 @@ def _alternates_limit(variant: str, deadline: routing.Deadline) -> float:
 
 
 def ask_alternates_early(
-    variant: str, request: dict, deadline: routing.Deadline
+    variant: str, request: dict, deadline: routing.Deadline, beside_first: bool = False
 ) -> EarlyAlternates | None:
     """Start the search's ask for alternatives (`_router_alternates`) on the pool now,
     beside the reading of the first route, which it does not depend on (S2 of the
@@ -3475,13 +3475,22 @@ def ask_alternates_early(
     route wait. None where it is off or there is no time for the ask. The ask runs
     no longer than the search could wait for it (EARLY_ALTERNATES_READ_S), the search
     waits for it no longer than it would have for its own ask, and asks again as
-    before where the request has changed since."""
+    before where the request has changed since.
+
+    `beside_first`: started before the first route is asked (`routing._plan`'s
+    `alternates_ahead`, routing speed 2026-12-13, item 1), not after it. Its deadline is
+    then the latest the ask made after the first route could have had, the plan's own
+    reserve (`deadline.at` less REFINE_TRACE_RESERVE_S and ALTERNATES_ROUND_RESERVE_S),
+    so it is never earlier than that ask's: the time the first route and its reading will
+    take is not known here (`_route` may make two calls, and a fallback another graph's),
+    so the ask after it cannot be matched exactly. It still runs no longer than one call may
+    (`_alternates_limit`), as the ask after the first route would, and the search waits for
+    it no longer than for its own."""
     if not parallel.enabled():
         return None
-    search_stop = min(
-        deadline.at - REFINE_TRACE_RESERVE_S,
-        routing.clock() + REFINE_BUDGET_S + EARLY_ALTERNATES_READ_S,
-    )
+    search_stop = deadline.at - REFINE_TRACE_RESERVE_S
+    if not beside_first:
+        search_stop = min(search_stop, routing.clock() + REFINE_BUDGET_S + EARLY_ALTERNATES_READ_S)
     alt_stop = search_stop - ALTERNATES_ROUND_RESERVE_S
     if alt_stop - routing.clock() < ALTERNATES_MIN_S:
         return None

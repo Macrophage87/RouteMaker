@@ -2014,6 +2014,16 @@ class TestRouterAlternates:
         # No time for the ask: none.
         short = routing.Deadline(routing.clock() + reserve + 0.5, 35)
         assert refine.ask_alternates_early("standard", request, short) is None
+        # Started beside the first route (before it is asked): the latest deadline the ask
+        # after the first route could have had, the plan's own reserve, so never earlier
+        # than that ask's, however long the first route takes; one call's limit as before.
+        seen.clear()
+        refine.ask_alternates_early("standard", request, deadline, beside_first=True).future.result(
+            timeout=5
+        )
+        assert seen[0][3].at == pytest.approx(deadline.at - reserve)
+        assert seen[0][3].per_call_s == min(35, routing.ALTERNATES_TIMEOUT_S)
+        assert seen[0][3].at >= routing.clock() + window
 
     @pytest.mark.parametrize(
         "error", [routing.RouterUnavailable("down"), routing.DeadlineExceeded(), RuntimeError()]
