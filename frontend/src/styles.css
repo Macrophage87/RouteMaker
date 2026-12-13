@@ -6087,6 +6087,13 @@ dialog.plan-ride-settings h2:focus {
   content: ":";
 }
 
+/* "Next: Union Market · 0.8 mi": the stop's name says what the distance is to. */
+.ride-togo .ride-togo-next dt::after {
+  content: " ·";
+  /* Not read out: the name and the distance are two items already. */
+  content: " ·" / "";
+}
+
 .ride-togo dd {
   margin: 0;
   font-weight: 700;
@@ -6404,6 +6411,18 @@ dialog.plan-ride-settings h2:focus {
 
 .ride-large .ride-togo dt {
   white-space: nowrap;
+}
+
+/* "Next: {stop}" on one line too: a long stop name ends in "…" inside the card, not past its side. */
+.ride-large .ride-togo .ride-togo-next {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ride-large .ride-togo .ride-togo-next dt {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Where the turn's words do not fit at their smallest, To the end gives way to them (RideMode's fit); screen readers keep it. */
@@ -7764,6 +7783,30 @@ details.fold > summary .icon {
 .chip-row.ride-chips .chip {
   flex: none;
   white-space: nowrap;
+}
+
+/* Go's party size on the share-bike ride types (PartySize.tsx): − 👥 4 +, each button a 44 px chip. */
+.chip-row.party-size {
+  align-items: center;
+  margin-top: 4px;
+}
+
+.chip.party-step {
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.2rem;
+}
+
+.chip.party-step[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.party-count {
+  position: relative;
+  min-width: 3.5ch;
+  text-align: center;
+  font-weight: 700;
 }
 
 /* "(changed)": the sliders are not where the ride type starts them; muted on a chip, as on a pressed one. */
@@ -11597,6 +11640,21 @@ span.route-sketch {
   color: #0f172a;
   text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff;
   white-space: nowrap;
+}
+
+/* A ride with stops (lib/legFocus.ts): the next stop's pin stands out over the rest, the later ones' pins fade with
+   their legs (LATER_LEG_OPACITY, 0.35, our default). The next pin's ring is white inside a dark outline, so it shows on
+   the light map and the dark one alike. Only the later pins fade: their names stay at full strength, dark on a white
+   halo, so the words keep their contrast over any map. */
+.ride-stop-next {
+  z-index: 1;
+}
+.ride-stop-next .pin {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a, 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+.ride-stop-later .pin {
+  opacity: 0.35;
 }
 
 /* A map card's X, a finger's size (the owner, 2026-10-24: "Some of the various popups that you click on during a ride

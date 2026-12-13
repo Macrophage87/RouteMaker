@@ -361,7 +361,7 @@ test("424: the chart summary gives the narrowest on the flat and with the hills,
 test("the intersections table says each marker's shape and whether corkers are needed", () => {
   const { profile } = build("mass-ride", true);
   const rows = crossingRows(profile);
-  assert.deepEqual(rows[0], { mile: "Mile 0.5", street: "7th St", marker: "Higher stress (orange triangle)", corkers: "2 needed: 2 approaches, one-way not known; 1 each at the signal" });
+  assert.deepEqual(rows[0], { mile: "Mile 0.5", street: "7th St", marker: "Higher stress (hollow triangle)", corkers: "2 needed: 2 approaches, one-way not known; 1 each at the signal" });
   assert.deepEqual(rows[1], { mile: "Mile 1.3", street: "an unnamed street", marker: "Crosses a busy road (LTS 3), cross traffic stops (dot)", corkers: "2 needed: 2 approaches, one-way not known; lanes not known, 1 each" });
   const crossing = (profile.crossings as ProfileCrossing[])[0];
   assert.equal(corkerWords(crossing), "2 corkers needed");
@@ -761,7 +761,7 @@ test("a dot says why the junction is major: a busy road crossed or joined, and i
   assert.equal(crossingMarkerWords(base), "Joins a busy road (LTS 4), traffic signal (dot)");
   assert.equal(crossingMarkerWords({ ...base, kind: "crossing", control: "none", crossed_tier: 3 }), "Crosses a busy road (LTS 3), no signal or sign (dot)");
   assert.equal(crossingMarkerWords({ ...base, kind: undefined, control: "all_stop" }), "Crosses a busy road (LTS 4), all-way stop (dot)");
-  assert.equal(crossingMarkerWords({ ...base, severity: "red" }), "Very high stress (red diamond)");
+  assert.equal(crossingMarkerWords({ ...base, severity: "red" }), "Very high stress (hollow diamond)");
 });
 
 test("a dot names a half-step road as the route says it: LTS 3.5", () => {

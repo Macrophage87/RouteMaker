@@ -93,10 +93,11 @@ def test_the_home_area_keeps_its_more_links() -> None:
 
 
 def test_every_land_manager_lies_in_its_area_and_links_off_more() -> None:
-    from config.settings import KNOWN_COVERAGE_AREAS
+    from config.settings import KNOWN_COVERAGE_AREAS, KNOWN_JOINED_AREAS
 
     for area, managers in more_links.LAND_MANAGERS.items():
-        west, south, east, north = KNOWN_COVERAGE_AREAS[area]
+        assert area in KNOWN_COVERAGE_AREAS or area in KNOWN_JOINED_AREAS, area
+        west, south, east, north = KNOWN_COVERAGE_AREAS.get(area, (-180, -90, 180, 90))
         for m in managers:
             assert m.url.startswith("https://") and "more-mtb.org" not in m.url
             assert m.words and all(w == w.lower() for w in m.words)
@@ -165,3 +166,32 @@ def test_picayune_strand_links_the_forest_service() -> None:
     assert more_links.link_for(None, area=FL, point=(-81.60, 25.97))["system"] == (
         "Collier-Seminole State Park"
     )
+
+
+def test_a_virginia_trail_links_its_land_manager_never_more() -> None:
+    link = more_links.link_for("Buttermilk Trail", area="virginia")
+    assert link["url"] == "https://jamesriverpark.org/mountain-biking-in-the-james-river-park/"
+    assert link["system"] == "James River Park"
+    assert more_links.link_for("Lake Loop", "Pocahontas State Park", area="virginia")[
+        "url"
+    ].endswith("/state-parks/pocahontas")
+    # MORE's guide stops short of Virginia: a MORE system's name places nothing there.
+    assert more_links.link_for("Wakefield Park trail", area="virginia") is None
+    assert more_links.link_for("Loop 3", area="virginia") is None
+    # Belle Isle State Park (Northern Neck) is not Richmond's; "Pocahontas Trail" is no park.
+    assert more_links.link_for("Belle Isle State Park Trail", area="virginia") is None
+    assert more_links.link_for("Pocahontas Trail", area="virginia") is None
+
+
+def test_the_trail_panel_reads_virginia_as_its_own_area(settings) -> None:
+    """A joined area counts as home for routing, but its trails link to their managers."""
+    from config import settings as config_settings
+    from core import segment_info
+
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+    trail = {"bike_access_reason": "mtb", "mtb_only": True, "mtb_name": "Buttermilk Trail"}
+    richmond = {**trail, "on_lon": -77.47, "on_lat": 37.52}
+    assert segment_info.more_link(richmond, {})["system"] == "James River Park"
+    at_rosaryville = {**trail, "on_lon": -76.80, "on_lat": 38.78, "mtb_name": "Rosaryville Trail"}
+    assert segment_info.more_link(at_rosaryville, {})["system"] == "Rosaryville State Park"
