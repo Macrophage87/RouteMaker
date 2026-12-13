@@ -131,6 +131,8 @@ interface KeptPoints {
   names: [number, string][];
   /** The stops' icons (2026-11-10); absent where there are none. */
   icons?: [number, string][];
+  /** The stops' details (2026-12-13); absent where there are none. */
+  details?: [number, string][];
 }
 
 interface Kept {
@@ -174,17 +176,22 @@ function local(): Store | null {
 }
 
 /** Kept at Start ride: the plan's points with their kinds and names, which live on the pairs (lib/pointKinds.ts). */
-function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "isDrawn" | "nameOf"> & Partial<Pick<ViaMarks, "isShape" | "iconOf">>): KeptPoints {
+function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "isDrawn" | "nameOf"> & Partial<Pick<ViaMarks, "isShape" | "iconOf" | "detailsOf">>): KeptPoints {
   // A ride's own via points (a loop's way home, ViaMarks.shape) stay the ride's own when it is resumed.
   const shapes = marks.isShape ? points.flatMap((p, i) => (marks.isShape?.(p) ? [i] : [])) : [];
   const icons = marks.iconOf ? points.flatMap((p, i): [number, string][] => {
     const icon = marks.iconOf?.(p);
     return icon ? [[i, icon]] : [];
   }) : [];
+  const details = marks.detailsOf ? points.flatMap((p, i): [number, string][] => {
+    const text = marks.detailsOf?.(p);
+    return text ? [[i, text]] : [];
+  }) : [];
   return {
     points: points.map((p) => [p[0], p[1]]),
     ...(shapes.length ? { shapes } : {}),
     ...(icons.length ? { icons } : {}),
+    ...(details.length ? { details } : {}),
     vias: points.flatMap((p, i) => (marks.isVia(p) ? [i] : [])),
     drawn: points.flatMap((p, i) => (marks.isDrawn(p) ? [i] : [])),
     names: points.flatMap((p, i): [number, string][] => {
@@ -195,9 +202,10 @@ function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "
 }
 
 /** Kept points marked again as they were. */
-function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Partial<Pick<ViaMarks, "shape" | "setIcon">>): LonLat[] {
+function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Partial<Pick<ViaMarks, "shape" | "setIcon" | "setDetails">>): LonLat[] {
   const names = new Map(Array.isArray(kept.names) ? kept.names : []);
   const icons = new Map(Array.isArray(kept.icons) ? kept.icons : []);
+  const details = new Map(Array.isArray(kept.details) ? kept.details : []);
   return (kept.points ?? []).map(([lon, lat], i): LonLat => {
     let p: LonLat = [lon, lat];
     p = marks.named(p, names.get(i));
@@ -206,6 +214,8 @@ function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "
     if (kept.drawn?.includes(i)) p = marks.drawn(p);
     const icon = icons.get(i);
     if (isNoteIcon(icon)) marks.setIcon?.(p, icon);
+    const text = details.get(i);
+    if (typeof text === "string") marks.setDetails?.(p, text);
     return p;
   });
 }

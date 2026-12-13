@@ -24,6 +24,11 @@ psycopg2-binary==2.9.13
 # (`from psycopg import pq`, the worker's connection check). Pinned here rather
 # than left to procrastinate's resolution, since this code imports it.
 psycopg==3.3.6
+# Psycopg 3's compiled implementation, at psycopg's own version (it refuses any other). Django
+# 5.2's postgresql backend uses psycopg 3 wherever it imports, so without this every plan's
+# rows were decoded in pure Python: about 0.3-0.5 s of CPU on a 40 km plan (the v0.13.0
+# routing audit, S15; routing speed 2026-12-13, item 6). The same values, in the same types.
+psycopg-binary==3.3.6
 # The worker. Its Django integration ships the job schema as migrations, which
 # is why `migrate` is the only step that creates and upgrades it.
 procrastinate==3.9.0

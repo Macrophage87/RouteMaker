@@ -182,6 +182,19 @@ function mostOpposite(arms: readonly number[], from: number): number | null {
   return best;
 }
 
+/** Where a way in's dot sits: out along its arm, kept inside the drawing with room for the dot. */
+function wayDot(arm: number): Point {
+  const [ax, ay] = at([CX, CY], arm, ARROW_R + 6);
+  return [Math.min(W - 14, Math.max(14, ax)), Math.min(H - 14, Math.max(14, ay))];
+}
+
+/**
+ * Two ways in whose dots would sit closer than this share one dot, so each dot's 44 px tap area stays clear of the
+ * next (measured in the drawing's 300 px; a card narrower than that squeezes them a little). The owner, 2026-12-13:
+ * "The Junctions look doubled up"; "If they are close together, they are hard to click on".
+ */
+const DOT_GAP = 44;
+
 /** The busiest road's arms (the first road's, and any other road of its name) and the rest. */
 export function junctionArms(roads: readonly JunctionRoad[]): { main: number[]; quiet: number[] } {
   const first = roads[0];
@@ -190,6 +203,28 @@ export function junctionArms(roads: readonly JunctionRoad[]): { main: number[]; 
   const quiet: number[] = [];
   for (const road of roads) (road.name === first.name && road.path === first.path ? main : quiet).push(...road.arms);
   return { main, quiet };
+}
+
+/**
+ * The ways in, each with a dot: ways whose dots would sit on top of each other (a street split into two ways with
+ * different facts, a cycle track beside its street, a road meeting at a sharp angle) share the dot of the first,
+ * the busier road's, and a tap on it shows the moves from all of them, so no rated move is lost.
+ */
+export function junctionWays(roads: readonly JunctionRoad[], froms: readonly number[]): { from: number; all: number[] }[] {
+  const { main, quiet } = junctionArms(roads);
+  const order = [...main, ...quiet];
+  const rank = (from: number) => {
+    const i = order.findIndex((arm) => apart(arm, from) < 1);
+    return i < 0 ? order.length : i;
+  };
+  const out: { from: number; all: number[]; dot: Point }[] = [];
+  for (const from of [...new Set(froms)].sort((a, b) => rank(a) - rank(b))) {
+    const dot = wayDot(from);
+    const near = out.find((way) => Math.hypot(way.dot[0] - dot[0], way.dot[1] - dot[1]) < DOT_GAP);
+    if (near) near.all.push(from);
+    else out.push({ from, all: [from], dot });
+  }
+  return out.map(({ from, all }) => ({ from, all }));
 }
 
 /**
@@ -260,7 +295,10 @@ export function junctionDiagramSvg(
   parts.push(...roadNames(roads));
   const isRoute = (a: JunctionArrow) => !!routeArrow && a.from === routeArrow.from && a.to === routeArrow.to && a.move === routeArrow.move;
   const lifted = (a: JunctionArrow) => (routeArrow ? isRoute(a) : !!highlight && a.move === highlight);
-  const arrows = junctionArrows(roads, moves).sort(
+  const all = junctionArrows(roads, moves);
+  // The route's way in and any sharing its dot (junctionWays): their other moves are faded.
+  const routeWay = routeArrow ? (junctionWays(roads, all.map((a) => a.from)).find((w) => w.all.includes(routeArrow.from)) ?? null) : null;
+  const arrows = all.sort(
     (a, b) => Number(lifted(a)) - Number(lifted(b)) || (a.level ?? 0) - (b.level ?? 0),
   );
   for (const arrow of arrows) {
@@ -279,7 +317,7 @@ export function junctionDiagramSvg(
     const bold = lifted(arrow);
     // Faded: the other moves from the route's own way in (another way in, tapped, shows in full), or without a route
     // every move but the highlighted one.
-    const faded = !bold && (routeArrow ? arrow.from === routeArrow.from : !!highlight);
+    const faded = !bold && (routeArrow ? !!routeWay?.all.includes(arrow.from) : !!highlight);
     const width = bold ? 7 : 5;
     const fill = ratedDotFill(arrow.level);
     const tip = head(arrow).map(fmt).join(" ");
@@ -396,36 +434,43 @@ export function junctionDiagram(
       : null;
   figure.innerHTML = junctionDiagramSvg(roads, moves, routeFrom !== null ? null : highlight, routeArrow);
   const groups = [...figure.querySelectorAll<SVGGElement>(".junction-arrow")];
-  const ways = [...new Set(arrows.map((arrow) => arrow.from))];
+  const ways = junctionWays(roads, arrows.map((arrow) => arrow.from));
+  const wayOf = (from: number) => ways.find((way) => way.all.includes(from)) ?? null;
   const buttons: HTMLButtonElement[] = [];
   const show = (from: number | null) => {
-    for (const group of groups) group.setAttribute("display", from !== null && group.dataset.from === String(from) ? "inline" : "none");
-    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.from === String(from)));
+    const way = from === null ? null : wayOf(from);
+    for (const group of groups) group.setAttribute("display", way && way.all.map(String).includes(group.dataset.from ?? "") ? "inline" : "none");
+    for (const button of buttons) button.setAttribute("aria-pressed", String(!!way && button.dataset.from === String(way.from)));
   };
-  for (const from of ways) {
-    // Kept inside the drawing, with room for the dot.
-    const [ax, ay] = at([CX, CY], from, ARROW_R + 6);
-    const x = Math.min(W - 14, Math.max(14, ax));
-    const y = Math.min(H - 14, Math.max(14, ay));
+  for (const { from, all } of ways) {
+    const [x, y] = wayDot(from);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "junction-way";
     button.dataset.from = String(from);
     button.style.left = `${((x / W) * 100).toFixed(2)}%`;
     button.style.top = `${((y / H) * 100).toFixed(2)}%`;
-    const name = roads.find((road) => road.arms.some((arm) => apart(arm, from) < 1))?.name;
-    // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in.
+    // The drawing is hidden from screen readers, so the button says what it shows: the moves from this way in. Ways in
+    // close together share one dot (junctionWays): each says its own heading, road and moves, "; " between them.
     const main = busiestRoad(roads);
     const words = (move: RatedMove["move"]) => (main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]));
-    const shown = arrows
-      .filter((arrow) => arrow.from === from)
-      .map((arrow) =>
-        arrow.level === null
-          ? t("{move}: not possible here", { move: words(arrow.move) })
-          : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
-      );
-    const way = name ? `${headingWords(from)}, ${name}` : headingWords(from);
-    button.setAttribute("aria-label", shown.length ? `${way}: ${shown.join(", ")}` : way);
+    const said = (way: number) => {
+      const name = roads.find((road) => road.arms.some((arm) => apart(arm, way) < 1))?.name;
+      const heading = name ? `${headingWords(way)}, ${name}` : headingWords(way);
+      const shown = [
+        ...new Set(
+          arrows
+            .filter((arrow) => arrow.from === way)
+            .map((arrow) =>
+              arrow.level === null
+                ? t("{move}: not possible here", { move: words(arrow.move) })
+                : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
+            ),
+        ),
+      ];
+      return shown.length ? `${heading}: ${shown.join(", ")}` : heading;
+    };
+    button.setAttribute("aria-label", (all.length > 1 ? all : [from]).map(said).join("; "));
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => show(button.getAttribute("aria-pressed") === "true" ? null : from));
     buttons.push(button);

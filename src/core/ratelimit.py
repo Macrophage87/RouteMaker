@@ -602,7 +602,20 @@ ROOM_FOR_OTHERS = 2
 # keeps one route in flight and sends the next only when it has an answer, so a
 # single visitor never needs the second; it is there for several people behind
 # one address.
-ROUTING_IN_FLIGHT = InFlight(scope_id=1, per_client=2, total_setting="ROUTING_CONCURRENCY")
+#
+# A plan refused because every routing slot is taken is told to try again in
+# ROUTING_BUSY_RETRY_S, not DEPLOYMENT_BUSY_RETRY_S (routing speed 2026-12-13, item 5):
+# an ordinary plan holds its slot for about a second, so five seconds was mostly
+# waiting. Retry-After is whole seconds, so 2, not 1.5; it is the same pace as a
+# client's own busy refusal (CLIENT_BUSY_RETRY_S), and each retry is refused at once
+# for the price of the slot lock's queries, inside ROUTING's 60 a minute.
+ROUTING_BUSY_RETRY_S = 2
+ROUTING_IN_FLIGHT = InFlight(
+    scope_id=1,
+    per_client=2,
+    total_setting="ROUTING_CONCURRENCY",
+    deployment_retry_s=ROUTING_BUSY_RETRY_S,
+)
 
 # Go's More direct and Calmer (POST /api/route/neighbours): routing's own deployment slots,
 # at the lowest priority, so they never delay or refuse a plan or a ride's re-route (on a
