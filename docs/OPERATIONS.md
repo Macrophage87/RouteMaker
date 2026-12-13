@@ -9085,6 +9085,133 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
+- National Park Service units (v0.40.0): federal law, not a choice of ours. 36 CFR 4.30
+  (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>) allows bicycles in a
+  park of the National Park System only on park roads and in parking areas open to the public's
+  motor vehicles, and on routes the park designates for bicycles. OSM seldom tags a park's
+  trails or fire roads `bicycle=no`, so they were open (Skyland Fire Road up Bushytop, the Fork
+  Mountain and Blakey Ridge fire roads). From the next rebuild an NPS unit is a
+  `boundary=national_park` or `protected_area` whose `operator` or `owner` names the National
+  Park Service (or whose `operator:wikidata`/`owner:wikidata` is Q308439;
+  `restricted_areas.nps_unit`; Big Cypress National Preserve and Everglades are
+  `protected_area` with `operator:wikidata=Q308439`). By name (the owner, 2026-12-13):
+  Prince William Forest Park is a unit though OSM gives it no operator
+  (`NPS_UNITS_BY_NAME`; an OSM fix is drafted for the owner), and Harriet Tubman Underground
+  Railroad National Historical Park is left out until its OSM outline is checked
+  (`NPS_EXCLUDED_BY_NAME`). The Appalachian National Scenic Trail is a trail corridor unit
+  (`NPS_TRAIL_CORRIDOR_UNITS`): only the trail itself (a way whose name, or a hiking route
+  relation's, holds "Appalachian Trail") is judged there; the state park, national forest and
+  other land the corridor crosses is left alone (the owner: such land must not be affected;
+  PR 1699 review). A way in more than one unit (a wilderness inside Shenandoah) gets the rules
+  of every park table that holds any of it. **Judged** (`restricted_areas.nps_candidate`):
+  a way half or more of whose length lies in one and that is unpaved (a `surface` that is no
+  hard surface, or with no surface a `tracktype` other than grade1), or a path, track or
+  bridleway with no `surface` (err closed). **Never judged: paved** (the owner, 2026-12-13:
+  "Leave paved roads untouched"): a way with a hard surface (`surfaces.is_paved_surface`)
+  whatever its class, paved paths and footways included, a footway or pedestrian way with no
+  surface (mostly sidewalks), a crosswalk, a way with no surface whose `tracktype` is grade1
+  (paved), and a road of unknown surface; they stay as the
+  other rules leave them. A judged way closes on every graph (`restricted_areas.nps_closures`,
+  `rm:no_bicycle=nps_unpaved`, the road panel's "national park trail or unpaved way (36 CFR
+  4.30)", its source the regulation); a closed road or track is hidden from the stress map.
+  **Open**, first match: an owner's override (and the curated grounds' walks and a land
+  manager's listed trails, passed as overrides); a way whose own `bicycle` is yes, designated
+  or permissive, or a `highway=cycleway`; a way in a bicycle route relation; a route the park's
+  own rule designates (`restricted_areas.NPS_PARK_RULES`, below); in a preserve that opens them,
+  a designated off-road vehicle trail; then the **NPS National Capital Region's road data**
+  (below), which wins over OSM's tags for whether the public may drive a road; then a parking
+  aisle or an unpaved road the OSM tags open to the public's cars (a public road class or a
+  numbered road, or a service road or track tagged open to motor vehicles, with no
+  `access`/`vehicle`/`motor_vehicle` that keeps cars off; 4.30(a)). A road or parking aisle
+  open to cars closes all the same in a park whose rule closes every unpaved road (Shenandoah:
+  "all paved areas" only). A way whose own
+  tags already close it is the tag rules' and not listed (an OSM `bicycle=no` is never
+  reopened here); the military, secured, works and golf rules judge first, and the track rule
+  skips what this one judged. A designated route the rule opens with no `bicycle` tag (park
+  table, preserve ORV, NCR "Yes Pedestrians and Bicycles") is given `bicycle=designated`, so
+  the trail rules ride it. A short link (`routemaker.short_links`) this rule closes is lifted
+  only where it touches a trail, and always walked. Every judged way is in
+  `<DATA_ROOT>/rebuild/reports/nps-closures.csv` (`unit` column, the reason and its source in
+  `why`), and the rebuild log counts the closed ways and miles per unit. The climbs and
+  intervals files read the live table's open ways (`climb_layer.read_segments`:
+  `bike_access_reason` must be open), so a closed way's climbs and intervals drop out when they
+  are next built after the rebuild.
+  - **The park table** (`restricted_areas.NPS_PARK_RULES`, by the unit's OSM name, each with
+    its source URL and the date it was checked): Shenandoah
+    (<https://www.nps.gov/shen/planyourvisit/biking.htm>, 2026-12-13) closes every unpaved
+    road, the ones open to cars too, and designates only the Rapidan Fire Road "for
+    approximately one mile" to a signed turnaround from Big Meadows: a way named Rapidan Fire
+    Road or Rapidan Road opens only if every point of it lies within 1 mi (1.6 km) of the gate
+    at Skyline Drive (38.5169 N, 78.4398 W); a way that runs past it stays closed, as a way
+    cannot be split (err closed). Everglades
+    (<https://www.nps.gov/ever/planyourvisit/bicycling.htm>, 2026-12-13): the Shark Valley tram
+    road, the Old Ingraham Highway, the Long Pine Key Nature Trail, the Snake Bight and Rowdy
+    Bend trails, by name inside the park's box; its main roads are paved and not judged. Big
+    Cypress National Preserve (<https://www.nps.gov/bicy/planyourvisit/bicycling.htm>,
+    2026-12-13), kind `preserve` (the owner, 2026-12-13: "national preserves are more lenient
+    for usage than national parks"; 4.30 still applies, so a route opens only where the
+    preserve designates it): the Fire Prairie Trail, Bear Island Grade and Nobles Grade by
+    name, its established roads (open to cars, 4.30(a)), and its designated off-road vehicle
+    trails (`restricted_areas.nps_orv_trail`: `atv`, `motor_vehicle`, `ohv` or `4wd_only`
+    designated/yes/permissive, a member of an ORV route relation, or a name with "ORV" or
+    "Grade"), and every unnamed `highway=track` (the owner, 2026-12-13: "Open all of Big
+    Cypress's unnamed tracks as ORV trails, but keep the Florida Trail closed"; CSV `why`
+    "Big Cypress ORV trail (preserve designation)"). The Florida Trail stays closed: a way
+    named Florida Trail, Blue, Yellow or Red Trail, or in a hiking route relation named
+    Florida Trail (`NpsParkRule.keep_closed`), but for its levee sections. **SFWMD levees**
+    open in Big Cypress and Everglades (the owner, 2026-12-13: "Cyclists can follow the levees
+    built and maintained by the South Florida Water Management District and used by the
+    Florida Trail to connect to Lake Okeechobee", <https://floridahikes.com/biking-the-florida-trail/>,
+    checked 2026-12-13; `restricted_areas.nps_sfwmd_levee`, CSV `why` "SFWMD levee, open to
+    bicycles (owner 2026-12-13)"): a way whose name or ref starts "L-<number>" or holds
+    "Levee" or "Interceptor" (the L-28 Interceptor), whose `operator`/`owner` names the
+    District, or that carries `man_made=dyke` or `embankment=levee` itself (a dyke mapped as
+    its own way under the road is not read). The Florida Trail opens on a levee and stays
+    closed elsewhere. Other named ways are left to the rule; the dry run lists the named ways
+    it leaves closed and the levee miles it opens. The Service
+    publishes no ORV trail layer we found (2026-12-13), and keeps its secondary ORV trails
+    closed, which OSM may not show. **The park table is the place to add a park's designations**, with the page and the
+    date read; an owner's `bicycle=yes` access override or an OSM edit from the park's
+    published rule answers a single way.
+  - **The NPS National Capital Region's road data** (`pipeline.nps_roads`; docs/SOURCES.md):
+    NCR Road Centerlines (Public View), stored with its provenance README in
+    `~/rmdata/datasets/federal/nps-ncr-road-centerlines/` (1,905 lines, 2026-12-13). A judged
+    way matches when half or more of it lies within 15 m of lines with the same answer, on the
+    same rough bearing. `OPENTOPUBLIC` `Yes` (`RDSTATUS` not Temporarily Closed or
+    Decommissioned) opens it (CSV `why` "NPS NCR road data: open to public"), but only a road,
+    service road or track: a path, footway, bridleway, pedestrian way or cycleway beside a
+    public park road (along Beach Drive) is left to its own tags; "No Public
+    Vehicles | Yes Pedestrians and Bicycles" opens it as designated; `No` and "Authorized
+    Vehicles Only" close it unless a tag, a route relation, an override or the park table
+    designates it; `Unknown`, `Other` or blank leave it to the OSM tags. Install it into the
+    data root's reference folder before the rebuild (read only of the source file):
+
+    ```sh
+    scripts/install_reference_data.py --data-root <DATA_ROOT> --nps-ncr-roads ~/rmdata/datasets/federal/nps-ncr-road-centerlines/nps-ncr-road-centerlines.geojson
+    ```
+
+    It writes `<DATA_ROOT>/reference/nps-roads.json`. The cloud box gets it with the rest of
+    the reference folder: `scripts/cloud/send-inputs.sh` packs the whole of
+    `DATA_ROOT/reference` into `reference.tar` ("Rebuilding on the cloud box"), so install it
+    on the PC first; nothing else ships. **Without the file the rebuild refuses to run** (at
+    `load_reference_data`, "nps-roads.json is absent"). `RM_ALLOW_NO_NCR=1` in `.env` (then
+    recreate the rebuild service) builds without it, with a warning, the rule reading the OSM
+    tags alone; use it only knowingly.
+  - **Before each release, recheck the pending rule**: the NPS proposed rule "Bicycle Use in
+    Park Areas", Federal Register document 2026-17902 (1 September 2026; comments closed 2
+    November 2026; no final rule known as of 2026-12-13). It would make it easier for parks to
+    designate service roads, paths and, under conditions, natural-surface trails for bicycles
+    (Class 2 e-bikes excluded, Wilderness unchanged). It does not change the
+    open-to-cars-or-designated test, but designations may change soon: search the Federal
+    Register for a final rule, reread the three parks' pages, and put any new designation in
+    the park table with its date.
+  - **Before a build, count it** (read only): `scripts/analysis/nps_closures_count.py --pbf
+    <DATA_ROOT>/extracts/source.osm.pbf [--ncr <the GeoJSON>] [--live-access <TSV>]` prints, per
+    unit, the miles judged, closed and open by reason (NCR public, NCR bikes, tags, route, park
+    table, preserve ORV, ORV track, SFWMD levee, cars-open OSM), the miles today's live map
+    has open that the rule closes, the levee miles opened by name, the Appalachian Trail miles
+    judged, Big Cypress's named closed ways, every Rapidan way and every closed way named like a
+    trail that must stay open.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

@@ -7,6 +7,11 @@ opens the same card when held (Make next on a later stop's card puts it first). 
 Mark done offer are gone. A stop's details (a shopping list,
 an interval set; Stephen, 2026-12-13) show on its card, are typed in Plan's stop dialog or sent by an assistant. The anchors are the text as
 v390's layers leave it (its R_DONE).
+
+R_NPS (PR 1699): national parks close their trails and unpaved ways to bikes, as federal law (36 CFR 4.30) says
+(`pipeline.restricted_areas.nps_closures`). Paved ways are left as they are; the National Park Service's National
+Capital Region road data says which park roads are open to cars (`pipeline.nps_roads`); each park's own designated
+routes are a table (`restricted_areas.NPS_PARK_RULES`: Shenandoah, Everglades, Big Cypress).
 """
 
 import common
@@ -127,10 +132,83 @@ County, Frederick County, the U.S. Forest Service, Massanutten Resort)</th>""", 
 }
 
 
+# The National Park Service's bicycle rule, federal law (36 CFR 4.30; `pipeline.restricted_areas.nps_closures`).
+_RULE = """national parks follow the National Park Service's bike rule. It is federal law, not a choice of ours:
+36 CFR 4.30 allows bikes in a national park only on its roads and parking areas open to cars, and on routes the park
+designates for bikes."""
+_WHAT = """Inside a National Park Service park, such as Shenandoah, the C&amp;O Canal, Rock Creek Park, the George
+Washington Memorial Parkway, Catoctin Mountain Park, Prince William Forest Park, Everglades or Big Cypress, an
+unpaved trail, a fire road or another unpaved way, or a trail with no surface on the map, {closes} unless the map marks
+it for bikes, it is part of a bike route, or the park designates it for bikes. Paved roads, paths and sidewalks are
+left as they were. An unpaved road stays open where it is open to the public's cars: in the Washington area the
+National Park Service's own road records say so, and they count over the map's tags; elsewhere, or where a record
+says nothing, the road's own map tags must show it open to cars. Otherwise it closes. Shenandoah's own rule allows
+bikes on its paved areas only, so every unpaved road and parking area there closes, but for about the first mile of
+the Rapidan Fire Road from Skyline Drive at Big Meadows. Everglades lists the Shark Valley tram road, the Old
+Ingraham Highway, the Long Pine Key Nature Trail and the Snake Bight and Rowdy Bend trails. Big Cypress National
+Preserve lists the Fire Prairie Trail, Bear Island Grade, Nobles Grade, its roads and its off-road vehicle trails
+(its unnamed tracks among them). In both Everglades and Big Cypress, the South Florida Water Management District's
+levees are open to bikes; the Florida Trail in Big Cypress stays closed, but where it follows one of those levees.
+On the Appalachian Trail's corridor only the trail itself is the park's: the state park, national forest and other
+land around it is left as it was. The C&amp;O Canal towpath, the Mount Vernon Trail, the
+Rock Creek Trail and the Capital Crescent Trail stay open. A short walkway that joins a street to one of these
+trails is walked. The road panel names the rule on each closed way.</p>
+<p>The National Park Service has proposed a rule that would make it easier for parks to designate roads, paths and
+some natural-surface trails for bikes (Federal Register 2026-17902, September 2026; not final as of December 13,
+2026). It does not change the rule above, but parks may designate more routes soon; we add each one from the park's
+own page.</p>"""
+_NPS = common.next_map(
+    "0.40.0",
+    "<p>From the next map update, "
+    + _RULE
+    + " "
+    + _WHAT.format(closes="closes and leaves the map,"),
+    "<p>"
+    + _RULE[0].upper()
+    + _RULE[1:]
+    + " "
+    + _WHAT.format(closes="is closed and left off the map,"),
+)
+
+# The NPS National Capital Region's road records (`pipeline.nps_roads`), credited as every source is.
+_ACK = """<tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86">National
+Park Service, National Capital Region</a></th><td>Which park roads in the Washington area are open to cars, for the
+national park bike rule, from its NCR Road Centerlines layer</td><td>U.S. public domain (a federal work)</td></tr>
+"""
+
+R_NPS = {
+    "routing": [
+        (
+            """A sidewalk leading into the
+campus stays closed.</p>
+""",
+            """A sidewalk leading into the
+campus stays closed.</p>
+"""
+            + _NPS
+            + "\n",
+            1,
+        ),
+    ],
+    "acknowledgements": [
+        (
+            """which trails are open to bikes, from its Existing Trails layer</td><td>Florida public records, public
+domain</td></tr>
+""",
+            """which trails are open to bikes, from its Existing Trails layer</td><td>Florida public records, public
+domain</td></tr>
+"""
+            + _ACK,
+            1,
+        ),
+    ],
+}
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 40, 0):
         return html
-    for old, new, n in [e for layer in (R_CARD, R_VA_TRAILS) for e in layer.get(name, [])]:
+    layers = (R_CARD, R_VA_TRAILS, R_NPS)
+    for old, new, n in [e for layer in layers for e in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html
