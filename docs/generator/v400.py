@@ -6,7 +6,7 @@ The Next line is a button that opens the stop's card (frontend RideStopCard.tsx,
 opens the same card when held (Make next on a later stop's card puts it first). Done's check on the line and the pin's
 Mark done offer are gone. A stop's details (a shopping list,
 an interval set; Stephen, 2026-12-13) show on its card, are typed in Plan's stop dialog or sent by an assistant. The anchors are the text as
-v390's layers leave it (its R_DONE).
+R_DONE leaves it (below, moved here from v390.py).
 
 R_NPS (PR 1699): national parks close their trails and unpaved ways to bikes, as federal law (36 CFR 4.30) says
 (`pipeline.restricted_areas.nps_closures`). Paved ways are left as they are; the National Park Service's National
@@ -15,6 +15,96 @@ routes are a table (`restricted_areas.NPS_PARK_RULES`: Shenandoah, Everglades, B
 """
 
 import common
+
+# Moved from v390.py: merged after v0.39.0 was tagged, so they are this release's. Applied first, in the order they
+# were there (the anchors below are the text as they leave it).
+R_V39_LATE = {
+    "using": [
+        # One "Go starts on" select at the top of the ride type list, not a button under every card (the owner,
+        # 2026-12-12: "The extra spot for make go's default is making things more spread out").
+        ("""<li><strong>Make Go's default</strong> under a ride type's card, your own too, makes it what Go starts on; the
+button then reads <strong>Go's default</strong>, and pressed again, Go starts on Default. The ride summary offers Make
+Go's default too, for the ride type you rode, where it is not Go's already.""",
+         """<li><strong>Go starts on</strong>, at the top of the ride type list, picks what Go starts on: Default, a ride
+type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
+where it is not Go's already.""", 1),
+    ],
+    # The Climbs file of 2026-12-12 (Stephen: "Yes run it"): Virginia's climbs, none in Florida (#1697).
+    "trails": [
+        ("""<p>The climbs data built on November 9, 2026 has 3,820 climbs. Most are small: nine in ten are
+Category 5. The region's hills top out at Category 2; nothing reaches Category 1 or HC.</p>""",
+         """<p>The climbs data built on December 12, 2026 has 7,234 climbs. By where each starts: 3,942 around
+DC and Baltimore, 3,210 beyond them in Virginia and West Virginia's eastern panhandle, and 82 just past
+the map's edge. Southwest Florida has none: nothing there is long or steep enough for
+Category 5. Most are small: eight in ten are Category 5. One reaches Category 1, on the Blue Ridge;
+nothing reaches HC.</p>""", 1),
+        ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
+         """<tr><th scope="row">1</th><td class="num">1</td><td>Skyland Fire Road up Bushytop, Blue Ridge: 3.20 mi [5.15 km] at 12.6%, 2,136 ft [651 m]</td></tr>""", 1),
+        ("""<td class="num">2</td><td>From Thurmont up Catoctin Mountain""",
+         """<td class="num">40</td><td>Taylor Mountain Road, Blue Ridge: 2.85 mi [4.59 km] at 11.3%, 1,699 ft [518 m]; from Thurmont up Catoctin Mountain""", 1),
+        ("""<td class="num">55</td><td>Middlepoint Road""", """<td class="num">249</td><td>Middlepoint Road""", 1),
+        ("""<td class="num">385</td><td>Ilchester Road""", """<td class="num">962</td><td>Ilchester Road""", 1),
+        ("""<td class="num">3,378</td>""", """<td class="num">5,982</td>""", 1),
+        ("""<p>The two Category 2 climbs are both on Catoctin Mountain west of Frederick: one 7.5 mi
+[12.1 km] long from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and one 3.5 mi [5.7 km] long from the
+west edge of Frederick, gaining 1,073 ft [327 m] at 5.7%. All 55 Category 3 climbs are in the
+mountains west of Frederick and along the Blue Ridge.""",
+         """<p>Three of the 40 Category 2 climbs start around DC and Baltimore, in the mountains west of
+Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
+start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
+of the Shenandoah Valley. Of the 249 Category 3 climbs, 62 start around DC and Baltimore, in the
+mountains west of Frederick and along the Blue Ridge.""", 1),
+    ],
+}
+
+
+# Done (the owner, 2026-12-13: "sometimes the actual location might differ a little from the
+# point such as large areas and you'll be off that point. We should be able to mark it complete."): one button on Ride's
+# Next line marks the next stop reached where you are; a stop's pin offers Mark done, out of order too. Done took the
+# place of Skip this stop in More (frontend lib/rideStops.ts). The same day ("Make sure it's not crowding out the room.
+# Also skip triggers a reroute and takes a while"): Done is a small check, the pin's offer takes the Next line's place,
+# and nothing waits on a new route.
+R_DONE = {
+    "using": [
+        ("""with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM".""",
+         """with no name), in your first unit only. A screen reader hears both units: "Next: Union Market, 1.2 mi (1.9 km),
+about 8 min, arriving about 6:42 AM". At the end of the Next line, a small check (<strong>Done</strong>) marks
+that stop reached where you are, for a big place such as a park or a market whose pin is away from where you
+stopped: Next, the leg drawn at full strength and the turns move on at once to the following stop along the line you
+are riding, which already goes there, so nothing waits for a new route. If you leave the line, the new route it
+plans leaves that stop out. A screen reader hears the check as "Mark Union Market done". Pressing a stop's pin on the
+map puts its name with <strong>Mark done</strong> and Close in the Next line's place; Mark done on a later stop
+counts it reached out of order, as staying by it does (below): it is gone from the map at once and Next stays the
+plan's next stop, while the ride works out the quickest order of the stops left and switches to that route when it
+is ready. Either way a note says "Marked Union Market done." with <strong>Undo</strong> beside it for about 8
+seconds: Undo puts the stop back ahead, and if a new route had already left it out, plans again with it back in the
+plan's order.""", 1),
+        ("""hears the button as Detour with "or change stop 2" at the end; <strong>Skip this stop</strong> is in More.</li>""",
+         """hears the button as Detour with "or change stop 2" at the end.</li>""", 1),
+        (""" With a stop ahead, <strong>Skip this stop</strong> shows a skip mark with the
+stop's number under it. These three are hidden""",
+         """ These two are hidden""", 1),
+        ("""such as "Less traffic: plan again from here" and "Skip stop 2, Union Market",""",
+         """such as "Less traffic: plan again from here",""", 1),
+        ("""Skip this stop skips the start, and if no way there is found, it says so and the ride goes
+on as with Join from here.""",
+         """<strong>Done</strong> on the Next line marks the start reached where you are: Next moves on to stop 2, and
+once you leave the line the new route goes on from where you are without the start; if no way is found, it says so
+and the ride goes on as with Join from here.""", 1),
+    ],
+    "accessibility": [
+        ("""The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM".""",
+         """The to-go line under the turn is read in full: "Next: Union Market, 1.2 mi (1.9 km), about 8 min,
+arriving about 6:42 AM", and its check button as "Mark Union Market done". A stop's pin on the map is a button named
+for the stop ("Stop 3, Botanic Garden."); pressing it puts Mark done ("Mark Botanic Garden done") and Close in the
+Next line's place, moves the focus to Mark done and says its name. When the offer closes, the focus goes back to the
+Next line's check, or to Where am I? when no stop is left. The note after marking a stop holds its Undo button while
+the focus is on it.""", 1),
+    ],
+}
+
 
 R_CARD = {
     "using": [
@@ -31,47 +121,37 @@ is ready. Either way a note says "Marked Union Market done." with <strong>Undo</
 seconds: Undo puts the stop back ahead, and if a new route had already left it out, plans again with it back in the
 plan's order.""",
          """A screen reader hears the Next line as "Next stop: Union Market, 1.2 mi. Open stop", then "about 8
-min, arriving about 6:42 AM", and To the end in both units. The Next line has a thin border: it is a button, and
-pressing it opens the stop's card, so a stray press changes nothing. The card shows the stop's name and a small map
-around it, north up, with the route and the stop's pin in the middle. You are a blue dot when you are on that map, or
-else an arrow at its edge pointing your way with how far you are, such as "0.6 mi", and under the map in words: "You
-are 0.6 mi southwest". It has three buttons:
+min, arriving about 6:42 AM", and To the end in both units.
+<p>Press the Next line, or hold a stop's pin, for Close, Skip, Mark done and Make next. The Next line has a thin
+border: it is a button. Holding a stop's pin on the map for about 0.6 seconds opens the same card for that stop; a
+quick tap on a pin only says how, so a stray touch while riding changes nothing. The card shows the stop's name, its
+details if it has any (a shopping list, an interval set), and a small map around it, north up, with the route and the
+stop's pin in the middle. You are a blue dot on that map, or else an arrow at its edge pointing your way with how far
+you are; under the map it says where, such as "You are 0.6 mi (1.0 km) southwest". On the Next line, a small note
+mark follows the name of a stop with details.</p>
 <ul>
-<li><strong>Close</strong> (or a tap outside the card, or Back) closes it and changes nothing.</li>
-<li><strong>Mark done</strong> marks the stop reached where you are, for a big place such as a park or a market whose
-pin is away from where you stopped: Next, the leg drawn at full strength and the turns move on at once to the
-following stop along the line you are riding, which already goes there, so nothing waits for a new route. If you
-leave the line, the new route it plans leaves that stop out.</li>
-<li><strong>Skip</strong> means you are not going there: Next moves on at once in the same way, and the route is
-planned again without that stop in the background, the other stops in their order. You ride the line you are on
-until the new route is ready. On a route followed exactly, the line stays as it is and Next moves on.</li>
+<li><strong>Close</strong> (or a tap outside the card, or Back) changes nothing.</li>
+<li><strong>Skip</strong>: you are not going there. Next moves on at once, and the route is planned again without that
+stop in the background, the other stops in their order.</li>
+<li><strong>Mark done</strong>: the stop is reached where you are, for a big place such as a park whose pin is away
+from where you stopped. Next moves on at once along the line you are riding. On a later stop it counts as reached out
+of order, as staying by it does (below), and the stops left are put in the quickest order.</li>
+<li><strong>Make next</strong>, on a later stop's card only: go there first. Next names it at once, and the route is
+planned again with it first and the other stops after it in their planned order.</li>
 </ul>
-Pressing and holding a stop's pin on the map (about half a second) opens the same card for that stop; a quick tap on
-a pin does nothing, so a stray touch while riding changes nothing. Mark done on a later stop counts it reached out of
-order, as staying by it does (below): it is gone from the map at once and Next stays the plan's next stop, while the
-ride works out the quickest order of the stops left and switches to that route when it is ready. Skip on a later stop
-drops it and keeps the rest in their order. Either way a note says "Marked Union Market done." or "Skipped Union
-Market." with <strong>Undo</strong> beside it for about 8 seconds: Undo puts the stop back ahead, and if a new route
-had already left it out, plans again with it back in the plan's order.
-<p>A later stop's card also has <strong>Make next</strong>, for going there first: the Next line names that stop at
-once, and the route is planned again in the background with it first and the other stops after it in their planned
-order (not the quickest order: it is your choice). You ride the line you are on until the new route is ready. A
-note says "Botanic Garden is next." with <strong>Undo</strong>, which puts the stops back in their order. The next
-stop's card has no Make next, and on a route followed exactly there is none.</p>""", 1),
-        # A stop's details (Stephen, 2026-12-13: "if you go to the grocery store give the shopping list", "Or for
-        # intervals, the prescription"), on the card the entry above writes.
-        ("""are 0.6 mi southwest". It has three buttons:""",
-         """are 0.6 mi southwest". If the stop has details, such as a shopping list or an interval set, they show
-under its name, line by line, and a long list scrolls inside the card; on the Next line a small note mark follows the
-stop's name. It has three buttons:""", 1),
+<p>After each, a note such as "Marked Union Market done." has <strong>Undo</strong> beside it for about 8 seconds:
+Undo puts things back as they were, and plans again if a new route had already changed them. Until a new route is
+ready you ride the line you are on. On a route followed exactly, the line stays as it is, Next simply moves on, and
+there is no Make next.</p>""", 1),
         ("""A stop's menu has <strong>Name this stop</strong> (<strong>Rename stop</strong> once
 it has one), and the menu of any point between the start and the end turns a via point into a stop or
 back.</li>""",
          """A stop's menu has <strong>Edit stop</strong>, which opens the same dialog for its name, its icon and its
 details (<strong>Save</strong> keeps them), and the menu of any point between the start and the end turns a via
 point into a stop or back.</li>
-<li>The same dialog has a <strong>Details</strong> box of several lines, for whatever you want at that stop: a
-shopping list at the grocery store, the intervals to ride at the track. It is optional and holds up to 500
+<li>The same dialog has <strong>+ Details</strong>, which opens a box of several lines for whatever you want at
+that stop: a shopping list at the grocery store, the intervals to ride at the track. A stop that has details opens
+with the box shown. It is optional and holds up to 500
 characters. The details go with the stop in links, saved routes and GPX route points (as the point's description),
 and in Ride they show on the stop's card, as plain text. A link holds about 2,400 characters of details in all
 (a line break takes three); past that the dialog asks you to shorten them.</li>""", 1),
@@ -100,10 +180,11 @@ units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"). A s
 "Stop 3, Botanic Garden. Open stop", described as "Press and hold, or double-tap and hold, for stop options"; a touch opens it by holding,
 and Enter or Space on the focused pin, or a screen reader's own press (its double-tap), opens it too. Either opens the stop's card, a dialog
 whose heading is the stop's name; the focus moves to that heading. The card's map is a picture named "Map around the
-stop", and the line under it says where you are from the stop, such as "You are 0.6 mi southwest", whether the map
+stop", and the line under it says where you are from the stop, such as "You are 0.6 mi (1.0 km) southwest", whether the map
 shows you as a dot or an arrow. Close, Escape or Back closes it and puts the focus back on the button or pin that
 opened it; after Skip, Mark done or Make next (a later stop's card) the focus goes to the Next line, or to Where am I? when no stop is left. The note
-after skipping or marking a stop holds its Undo button while the focus is on it.""", 1),
+after skipping or marking a stop holds its Undo button while the focus is on it; what is said ends "Undo is on the
+note.", and Undo says the stop is back ("Union Market is back.").""", 1),
         ("""whose heading is the stop's name; the focus moves to that heading.""",
          """whose heading is the stop's name; the focus moves to that heading. A stop's details follow it as a
 region named "Stop details", read as plain text, and the Next line's name then ends "Open stop to see its details".
@@ -159,11 +240,11 @@ some natural-surface trails for bikes (Federal Register 2026-17902, September 20
 own page.</p>"""
 _NPS = common.next_map(
     "0.40.0",
-    "<p>From the next map update, "
+    '<p id="nps-bikes">From the next map update, '
     + _RULE
     + " "
     + _WHAT.format(closes="closes and leaves the map,"),
-    "<p>"
+    '<p id="nps-bikes">'
     + _RULE[0].upper()
     + _RULE[1:]
     + " "
@@ -204,10 +285,59 @@ domain</td></tr>
     ],
 }
 
+
+# The release review's documentation fixes (2026-12-13).
+_NPS_TRAILS = common.next_map(
+    "0.40.0",
+    """<li>from the next map update, unpaved trails and ways in a National Park Service park that the park does not
+designate for bikes (see <a href="/about/routing.html#nps-bikes">Routing</a>).</li>""",
+    """<li>unpaved trails and ways in a National Park Service park that the park does not designate for bikes (see
+<a href="/about/routing.html#nps-bikes">Routing</a>).</li>""",
+)
+R_FIXES = {
+    "architecture": [
+        # compose.beta.yaml runs memcached at -m 48; and each worker's router memo (core/router_memo.py, #1701).
+        ("""memcached kept only in memory (16 MB of answers); if it is down or slow, the route is simply planned again.""",
+         """memcached kept only in memory (48 MB of answers); if it is down or slow, the route is simply planned again.
+Each worker also keeps the router's own answers to the questions a plan asks it, up to 8 MB for 2 minutes, in its
+memory only and never on disk, so a repeat plan (a slider nudge, Undo, Go's full plan after its quick one) asks the
+router less.""", 1),
+    ],
+    "trails": [
+        ("""<li>dirt paths with no rating and no sign that bikes may use them. When it is unclear whether bikes
+are allowed, RouteMaker treats the way as closed.</li>
+</ul>""",
+         """<li>dirt paths with no rating and no sign that bikes may use them. When it is unclear whether bikes
+are allowed, RouteMaker treats the way as closed.</li>
+""" + _NPS_TRAILS + """
+</ul>""", 1),
+        # The unrated park path paragraph (v330.py) is open to the off-road types, but not in a national park.
+        ("""Mountain Bike, Gravel, Mountain Goat and Easy MTB trails, and off the other ride types. Such paths are most often
+narrow dirt trails.</p>""",
+         """Mountain Bike, Gravel, Mountain Goat and Easy MTB trails, and off the other ride types. Such paths are most often
+narrow dirt trails. In a National Park Service park such a path is closed to every ride type instead, unless the park
+designates it for bikes (above).</p>""", 1),
+        # Skyland Fire Road is an unpaved way in Shenandoah, closed by the NPS rule (R_NPS).
+        ("""One reaches Category 1, on the Blue Ridge;
+nothing reaches HC.</p>""",
+         """One reaches Category 1, on the Blue Ridge;
+nothing reaches HC. Climbs on ways the National Park Service's bike rule closes (see
+<a href="/about/routing.html#nps-bikes">Routing</a>), such as Skyland Fire Road
+in Shenandoah, leave the list when the climbs are next rebuilt.</p>""", 1),
+    ],
+    "stress": [
+        # Ways in close together share one dot (frontend lib/junctionFacts.ts junctionWays).
+        ("""compass rose, and a dot on each way in. Tap a dot to see the movements from that way in,""",
+         """compass rose, and a dot on each way in; ways in that meet close together share one dot, which shows the
+movements from all of them. Tap a dot to see the movements from that way in,""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 40, 0):
         return html
-    layers = (R_CARD, R_VA_TRAILS, R_NPS)
+    layers = (R_V39_LATE, R_DONE, R_CARD, R_VA_TRAILS, R_NPS, R_FIXES)
     for old, new, n in [e for layer in layers for e in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
