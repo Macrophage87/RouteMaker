@@ -150,6 +150,74 @@ class TestTheRule:
         }
 
 
+def ranked(*nodes: t.RawJunction, road: str = "primary") -> dict:
+    """`beside_ranks`' answer: each node's path runs beside a road of class `road`."""
+    from routemaker.junction_delay import ROAD_RANK
+
+    return {(n.lon, n.lat): ROAD_RANK[road] for n in nodes}
+
+
+SECONDARY = {"others": (("road", False), ("road", False)), "classes": ("secondary", "secondary")}
+PRIMARY = {"others": (("road", False), ("road", False)), "classes": ("primary", "primary")}
+
+
+class TestOnTheRoadsRightOfWay:
+    """The owner, 2026-12-13, on Fast keeping him off the 14th St NW cycle tracks "for no
+    reason": a side street crossed from a track that takes its road's priority (#1686,
+    `routing.beside_ranks`) costs no more than it costs a rider in that road, which is nothing
+    here."""
+
+    def test_a_side_street_quieter_than_the_road_beside_is_not_priced(self):
+        nodes = [junction(100), junction(200, **BUSY), junction(300, signal=True, **SECONDARY)]
+        tally: dict = {}
+        assert not sc.crossings(nodes, always, tally=tally, beside_rank=ranked(*nodes))
+        assert tally["with_road"] == 3
+        # Without the road beside: priced as before.
+        assert len(sc.crossings(nodes, always)) == 3
+
+    def test_a_side_street_as_busy_as_the_road_beside_keeps_its_price(self):
+        # U St NW (primary) across 14th St NW's track (beside a primary road).
+        node = junction(100, signal=True, **PRIMARY)
+        (found,) = sc.crossings([node], always, beside_rank=ranked(node))
+        assert found.price_s == pytest.approx(sc.BUSY_S * sc.SIGNAL_SHARE)
+        # A tertiary crossing beside a residential street is busier than it: priced too.
+        busy = junction(200, **BUSY)
+        assert sc.crossings([busy], always, beside_rank=ranked(busy, road="residential"))
+
+    def test_a_driveway_keeps_its_price(self):
+        node = junction(100, **DRIVEWAY)
+        (found,) = sc.crossings([node], always, beside_rank=ranked(node))
+        assert found.kind == sc.DRIVEWAY
+
+    def test_a_path_whose_road_is_not_read_keeps_its_price(self):
+        node, other = junction(100), junction(200)
+        found = sc.crossings([node, other], always, beside_rank=ranked(other))
+        assert [c.m for c in found] == [100]
+
+    def test_a_crosswalk_stub_keeps_its_price(self):
+        # Only a rider arriving on the path itself takes its road's rank (`beside_ranks`).
+        node = junction(100, in_use="pedestrian_crossing", out_use="pedestrian_crossing")
+        assert sc.crossings([node], always, beside_rank=ranked(node))
+
+    def test_the_route_passes_its_ranks_on(self):
+        pieces = [routing.Piece(10, -81.8, 26.2, 400.0, use="cycleway")]
+        classes = [routing.PieceClass("1", "path", roadside=True)]
+        nodes = [junction(100), junction(200, **DRIVEWAY), junction(300, **PRIMARY)]
+        found = routing.sidepath_crossings_of(nodes, pieces, classes, [], beside=ranked(*nodes))
+        assert [c.kind for c in found] == [sc.DRIVEWAY, sc.BUSY]
+
+    def test_naples_like_side_path_keeps_its_driveways(self):
+        """#1638's Naples side path, its road read beside it: its 30 driveways keep their
+        price, its 10 side streets (quieter than Tamiami Trail) are priced as from the road."""
+        pieces, classes, raws = [], [], []
+        for i in range(40):
+            pieces.append(routing.Piece(10, -81.8, 26.2, 100.0, use="cycleway"))
+            classes.append(routing.PieceClass("2", "path", roadside=True))
+            raws.append(junction(100.0 * (i + 1), **({} if i % 4 == 3 else DRIVEWAY)))
+        found = routing.sidepath_crossings_of(raws, pieces, classes, [], beside=ranked(*raws))
+        assert sum(c.price_s for c in found) == pytest.approx(30 * sc.DRIVEWAY_S)
+
+
 class TestOnTheRoute:
     def test_naples_like_side_path_is_priced(self):
         """A side path with a driveway every 100 m and a street every 400 m, as beside Tamiami
@@ -190,6 +258,7 @@ class TestOnTheRoute:
                 "path_nodes": 9,
                 "crossed": 9,
                 "not_beside": 9,
+                "with_road": 0,
                 "rated": 0,
                 "merged": 0,
                 "beside_m": 0,
@@ -205,6 +274,7 @@ class TestOnTheRoute:
             "path_nodes": 9,
             "crossed": 9,
             "not_beside": 0,
+            "with_road": 0,
             "rated": 1,
             "merged": 0,
             "beside_m": 1000,

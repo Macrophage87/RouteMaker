@@ -61,6 +61,18 @@ signal's wait (`junction_delay`) is time, which this is not, and is counted as b
 crossings within MERGE_M along the route (a divided driveway's way in and way out, a crosswalk
 split at a refuge) are one, at the dearer price.
 
+A side street crossed from a path that takes the road's priority there is not priced (the
+owner, 2026-12-13, on Fast keeping him off the 14th St NW cycle tracks "for no reason"):
+where the caller's `beside` (`core.routing.beside_ranks`, the test #1686 times a roadside
+track's junctions by) gives the road the path runs beside, and every road crossed at the node
+ranks below that road (`junction_delay.ROAD_RANK`), the rider crosses the side street on the
+road's own right of way and light cycle, as a rider in the roadway does, who pays nothing for
+it here. A side street as busy as the road beside or busier keeps its price, and so does every
+crossing of a path whose road is not read (a park trail, a roadside path `/locate` did not
+answer). Driveways, alleys, parking aisles and service roads keep theirs everywhere: they are
+not side streets, and the hook at a driveway (#1638's Naples side path: about 32 crossings,
+most of them driveways) does not depend on who has the right of way.
+
 Who reads it: `core.refine.Analysis` (the score every candidate is ranked by below the top of
 the slider, and the second stress figure the top of the slider and the direct guard rank by),
 `core.presets.fast_direct_reading` (Fast's direct candidates, by the answers' own
@@ -69,9 +81,10 @@ the slider, and the second stress figure the top of the slider and the direct gu
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from .junction_delay import road_rank
 from .trace_junctions import PATH_USES, RawJunction
 
 # Seconds of quiet riding a crossing along a side path costs, by what it crosses. Our
@@ -103,7 +116,7 @@ BUSY_TIER = 3
 # or the crosswalk where it crosses.
 PATH_OR_CROSSING_USES = PATH_USES | {"pedestrian_crossing"}
 # What `crossings` tallies of the nodes it read, in the order of its tests (`summary`'s `seen`).
-TALLY_KEYS = ("path_nodes", "crossed", "not_beside", "rated", "merged")
+TALLY_KEYS = ("path_nodes", "crossed", "not_beside", "with_road", "rated", "merged")
 # The other ways at a node that are never crossed traffic: paths, steps, the crosswalk itself.
 NOT_CROSSED_USES = PATH_OR_CROSSING_USES | {
     "steps",
@@ -159,6 +172,31 @@ def kind_of(junction: RawJunction) -> str | None:
     return found
 
 
+def crossed_rank(junction: RawJunction) -> int:
+    """The rank (`junction_delay.ROAD_RANK`) of the busiest road crossed at `junction`, of the
+    ways meeting it that are not paths; `junction_delay.NO_RANK` where none is ranked."""
+    return min(
+        (
+            road_rank(cls)
+            for (use, _one_way), cls in zip(junction.others, junction.other_classes, strict=False)
+            if use not in NOT_CROSSED_USES
+        ),
+        default=road_rank(None),
+    )
+
+
+def with_road(
+    junction: RawJunction, kind: str, beside: Mapping[tuple[float, float], int] | None
+) -> bool:
+    """Whether the rider crosses a side street here on the right of way of the road their path
+    runs beside (see the docstring): a side street (not a driveway), the rider arriving on a
+    path whose road `beside` gives at this node, and every road crossed ranking below it."""
+    if not beside or kind == DRIVEWAY or junction.in_use not in PATH_USES:
+        return False
+    rank = beside.get((junction.lon, junction.lat))
+    return rank is not None and crossed_rank(junction) > rank
+
+
 def along_path(junction: RawJunction) -> bool:
     """Whether the rider stays on a path, a sidewalk or a crosswalk through the node."""
     return junction.in_use in PATH_OR_CROSSING_USES and junction.out_use in PATH_OR_CROSSING_USES
@@ -175,6 +213,7 @@ def crossings(
     events: Sequence | None = None,
     signals: Collection[tuple[float, float]] = (),
     tally: dict | None = None,
+    beside_rank: Mapping[tuple[float, float], int] | None = None,
 ) -> list[Crossing]:
     """The route's crossings along a side path, each priced (see the docstring).
     `beside(m)`: whether the path at `m` metres along the route runs beside a road
@@ -185,7 +224,10 @@ def crossings(
     dropped, so a count of none explains itself (`summary`'s `seen`): the nodes the rider
     stays on a path through (`path_nodes`), those of them where something other than a path
     meets it (`crossed`), those of them not beside a road (`not_beside`), those the junction
-    model priced (`rated`), and those merged into a neighbour (`merged`)."""
+    model priced (`rated`), and those merged into a neighbour (`merged`). `beside_rank`: by
+    junction point, the rank of the road the rider's path runs beside there
+    (`core.routing.beside_ranks`); a side street crossed below it is not priced (`with_road`,
+    tallied as `with_road`). None: every crossing is priced, as before."""
     priced = [e for e in events or () if (getattr(e, "cost_ft", 0) or 0) > 0]
     tiers = [e for e in events or () if getattr(e, "crossed_tier", None) is not None]
     seen = {name: 0 for name in TALLY_KEYS}
@@ -200,6 +242,10 @@ def crossings(
         seen["crossed"] += 1
         if not beside(junction.m):
             seen["not_beside"] += 1
+            continue
+        if with_road(junction, kind, beside_rank):
+            # Crossed on the road's own right of way, as from the roadway: no price.
+            seen["with_road"] += 1
             continue
         if any(abs(e.m - junction.m) <= RATED_REACH_M for e in priced):
             # The junction model priced this junction: it does not pay twice.
