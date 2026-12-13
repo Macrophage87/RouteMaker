@@ -10641,6 +10641,9 @@ def _plan(
     # plan reads `clock()` exactly as often as it did before this timing was added.
     # A kept answer (`core.router_memo`) counts the time the router took for it, so a repeat
     # plan sizes its later rounds as the first did, not as if the router had answered at once.
+    # A fresh count: sibling plans (the weekend plan, `_fast_ahead`) share the context's
+    # list until each begins its own window, and their hits are not this route's time.
+    router_memo.begin_window()
     first_asked_at = timing.now()
     replayed_before = router_memo.replayed_s()
     try:

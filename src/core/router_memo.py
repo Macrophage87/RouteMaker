@@ -59,7 +59,9 @@ _stamps: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
     "router_memo_stamps", default=None
 )
 # The router time the plan running in this context was spared by kept answers (`replayed_s`):
-# one list per plan, shared with its pool calls (`core.parallel` copies the context).
+# one list per plan, shared with its pool calls (`core.parallel` copies the context). A plan
+# run beside others (`_plan_twice`'s weekend plan, `_fast_ahead`) takes its own list when it
+# starts timing its first route (`begin_window`), so its siblings' hits are not its own.
 _replayed: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar(
     "router_memo_replayed", default=None
 )
@@ -140,6 +142,13 @@ def key(variant: str, url: str, endpoint: str, payload: dict) -> str | None:
         return None
     digest = hashlib.sha256("\x1f".join((variant, stamp, url, endpoint, body)).encode()).hexdigest()
     return digest
+
+
+def begin_window() -> None:
+    """Count kept answers afresh from here, for this context and the pool calls it submits
+    after: a sibling plan copied from the same context keeps adding to the old list, not to
+    this one."""
+    _replayed.set([0.0])
 
 
 def replayed_s() -> float:

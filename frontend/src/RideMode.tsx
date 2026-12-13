@@ -487,7 +487,7 @@ interface DoneMark {
    * Make next's (no stop passed over): the stop made next before it, and the order then due, to put back; `order`, the
    * one it made due, so its Undo drops only a re-route asked in that order.
    */
-  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null; order: readonly LonLat[] };
+  next?: { made: LonLat | null; due: readonly LonLat[] | null; was: LonLat | null; wasStop: RideStopMark | null; order: readonly LonLat[] };
 }
 
 /**
@@ -3543,7 +3543,7 @@ export function RideMode({
     if (fixed || markDoneJumps(stops, stop) !== true) return;
     const said = madeNextSaid(stop);
     const made = madeNextOrder(plan.current.points, stop.point);
-    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, ticket: null, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null, order: made } });
+    setDoneMark({ stop, said, order: plan.current.points.slice(), jumped: jumpedRef.current, reorder: reorderDue.current, ticket: null, next: { made: madeNext, due: orderDue.current, was: shownPoint ?? null, wasStop: shownStop, order: made } });
     orderDue.current = made;
     setMadeNext(stop.point);
     jumpedRef.current = false;
@@ -3571,6 +3571,8 @@ export function RideMode({
       // one already taken is followed by one in the plan's order then. Another under way (asked before Make next, or
       // not in its order: off the line, say) is left to come, and the plan's order is asked after it.
       setMadeNext(mark.next.made);
+      // Said, as Done's and Skip's Undo say the stop back: the stop that was next is next again.
+      if (mark.next.wasStop) sayDetour(madeNextSaid(mark.next.wasStop));
       orderDue.current = mark.next.due;
       jumpedRef.current = mark.jumped;
       reorderDue.current = mark.reorder;
