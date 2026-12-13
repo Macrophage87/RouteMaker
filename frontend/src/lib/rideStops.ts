@@ -34,6 +34,14 @@ export function markedDoneSaid(stop: Pick<RideStopMark, "number" | "name">): str
   return stop.name ? t("Marked {name} done.", { name: stop.name }) : t("Marked stop {number} done.", { number: stop.number });
 }
 
+/** Said after Mark done, Skip or Make next, the note's Undo not being in the words read (the 2026-12-13 review). */
+export const UNDO_ON_NOTE = t("Undo is on the note.");
+
+/** Said on Undo after Mark done or Skip: the stop is ahead again. */
+export function stopBackSaid(stop: Pick<RideStopMark, "number" | "name">): string {
+  return stop.name ? t("{name} is back.", { name: stop.name }) : t("Stop {number} is back.", { number: stop.number });
+}
+
 /**
  * A stop marked done: whether it is a later one than the next (jumping the stops before it, so the re-route puts what is
  * left in the quickest order, as after a later stop lingered at). Null where it is not a stop still ahead.
@@ -112,6 +120,15 @@ export function inOrder(points: readonly LonLat[], order: readonly LonLat[]): Lo
   const sorted = slots.map((i) => middle[i]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   slots.forEach((slot, k) => (middle[slot] = sorted[k]));
   return [points[0], ...middle, points[points.length - 1]];
+}
+
+/**
+ * Whether Undo after Mark done or Skip drops the re-route under way: only the one that Done or Skip itself asked
+ * (`asked`, its ticket, null when it asked none), and only while it is still the latest (`current`). Another, such as
+ * an off-route re-plan asked since, is left to come (the 2026-12-13 review).
+ */
+export function undoDropsReplan(busy: boolean, asked: number | null, current: number): boolean {
+  return busy && asked !== null && asked === current;
 }
 
 /**

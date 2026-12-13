@@ -333,7 +333,8 @@ interface Props {
   /** The ride's stops still ahead, drawn while riding with their numbers and names (2026-10-24); null draws none. */
   rideStops?: readonly RideStopMark[] | null;
   /** A ride stop's pin pressed (Ride offers Mark done for it); without it the pins are pictures only. */
-  onRideStop?: (stop: RideStopMark, pin?: HTMLElement) => void;
+  /** `tapped`: a plain tap, not a hold (rideStopPin.ts): Ride says how to open the card instead. */
+  onRideStop?: (stop: RideStopMark, pin?: HTMLElement, tapped?: boolean) => void;
   /**
    * In a ride with stops, the leg to the next stop (lib/legFocus.ts): drawn at full strength, the later legs and the part
    * ridden faded, and the stops after the next one's pin faded. Null or absent: the route drawn as it always is.
@@ -2212,7 +2213,7 @@ export function MapView(props: Props) {
       const { text, said } = rideStopLabel(stop);
       const element = document.createElement("div");
       element.className = !stopsFocused ? "ride-stop" : i === 0 ? "ride-stop ride-stop-next" : "ride-stop ride-stop-later";
-      const pin = pressable ? rideStopPin(text, stopPinName(said), (held) => callbacks.current.onRideStop?.(stop, held)) : document.createElement("span");
+      const pin = pressable ? rideStopPin(text, stopPinName(said), (held) => callbacks.current.onRideStop?.(stop, held), undefined, undefined, () => callbacks.current.onRideStop?.(stop, undefined, true)) : document.createElement("span");
       if (!pressable) {
         pin.className = "pin pin-via";
         pin.textContent = text;

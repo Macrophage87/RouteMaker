@@ -160,6 +160,11 @@ test("ways in whose dots would sit on top of each other show one dot each (the o
     [...card.querySelectorAll(".junction-arrow")].filter((g) => g.getAttribute("display") !== "none").map((g) => g.getAttribute("data-from")),
   );
   assert.deepEqual([...shownFrom].sort(), ["2", "340"]);
+  // And says them way by way, each with its own heading and road (the 2026-12-13 review).
+  const said = north.getAttribute("aria-label")?.split("; ") ?? [];
+  assert.equal(said.length, 2, north.getAttribute("aria-label") ?? "");
+  assert.match(said[0], /^Heading south, 20th Street Northwest: /);
+  assert.match(said[1], /^Heading [a-z]+, Connecticut Avenue Northwest: /);
   card.remove();
 });
 

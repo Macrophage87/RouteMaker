@@ -122,6 +122,7 @@ export function RideStopCard({
 
   const mark = stop && rider ? riderOnCard(stop.point, rider, size.width, size.height) : null;
   const away = stop && rider ? riderAwaySaid(stop.point, rider) : null;
+  const cardLine = stop ? stopCardLine(stop, next) : null;
   return (
     <dialog
       ref={dialogRef}
@@ -143,7 +144,7 @@ export function RideStopCard({
           <h2 ref={headingRef} id={headingId} tabIndex={-1} dir="auto">
             {stopCardTitle(stop)}
           </h2>
-          <p className="ride-stop-card-line">{place ?? stopCardLine(stop, next)}</p>
+          {(place ?? cardLine) && <p className="ride-stop-card-line">{place ?? cardLine}</p>}
           {stop.details && (
             <div className="ride-stop-card-details" role="region" aria-label={STOP_DETAILS_REGION} tabIndex={0} dir="auto">
               {stop.details}

@@ -2,6 +2,7 @@
  * A ride stop's pin on the ride's map, as a button (MapView.tsx): held, it opens the stop's card (Stephen 2026-12-13:
  * "Long pressing on the stop within the map should allow you to see that and if not next, set it to next."). A plain
  * tap opens nothing, so a stray press while riding changes nothing; it is not a tap on the map either (it never was).
+ * It says how instead (`tapped`, the 2026-12-13 review: a tap with no answer reads as a broken pin).
  * The hold is the map's own long press (lib/roadInfo.ts LongPress: LONG_PRESS_MS, called off by a drift past its slop,
  * a lift or a second finger), for a finger, a pen or a mouse alike. A keyboard and a screen reader, which cannot hold,
  * open it with Enter or Space, or the screen reader's own press: a click with no press of a finger, pen or mouse just
@@ -20,7 +21,8 @@ export const PRESS_CLICK_MS = 1000;
 
 /**
  * The pin: `text` shown (the stop's number), `name` its name for a screen reader; `open` called on a hold, Enter or
- * Space. `schedule` and `cancel` are the timers (a test's own).
+ * Space; `tapped` on a tap or a mouse click that was not a hold (Ride shows STOP_PIN_HINT). `schedule` and `cancel` are
+ * the timers (a test's own).
  */
 export function rideStopPin(
   text: string,
@@ -28,6 +30,7 @@ export function rideStopPin(
   open: (pin: HTMLButtonElement) => void,
   schedule?: (run: () => void, ms: number) => ReturnType<typeof setTimeout>,
   cancel?: (timer: ReturnType<typeof setTimeout>) => void,
+  tapped?: () => void,
 ): HTMLButtonElement {
   const pin = document.createElement("button");
   pin.type = "button";
@@ -35,7 +38,12 @@ export function rideStopPin(
   pin.textContent = text;
   pin.setAttribute("aria-label", name);
   pin.title = STOP_PIN_HINT;
-  const hold = new LongPress(() => open(pin), schedule, cancel);
+  // Whether the press under way opened the card by its hold: the click after it is not a tap.
+  let held = false;
+  const hold = new LongPress(() => {
+    held = true;
+    open(pin);
+  }, schedule, cancel);
   let pointer: number | null = null;
   // A press of a finger, pen or mouse under way, or when the last was lifted: the click after it is its own.
   let pressing = false;
@@ -47,6 +55,7 @@ export function rideStopPin(
   };
   pin.addEventListener("pointerdown", (event) => {
     pressing = true;
+    held = false;
     if (!event.isPrimary || event.button !== 0) {
       hold.cancel();
       return;
@@ -80,7 +89,10 @@ export function rideStopPin(
     const own = pressing || performance.now() - liftedAt < PRESS_CLICK_MS;
     pressing = false;
     liftedAt = -Infinity;
+    const wasHeld = held;
+    held = false;
     if (event.detail === 0 || !own) open(pin);
+    else if (!wasHeld) tapped?.();
   });
   pin.addEventListener("dblclick", (event) => event.stopPropagation());
   return pin;

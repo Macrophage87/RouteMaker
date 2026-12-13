@@ -142,6 +142,14 @@ def test_a_key_that_is_not_a_plain_number_is_refused_or_ignored() -> None:
     else:
         raise AssertionError("² is not a stop")
     assert mcp.decode_stop_details(["²:Milk", "1:Eggs"], 3) == {1: "Eggs"}
+    # Nor another script's digit, which Python's int() reads but the app's Number() does not.
+    try:
+        mcp.stop_details_asked({"\u0661": "Milk"}, 3, set(), False)
+    except mcp.ToolError as error:
+        assert "not a stop of the route" in str(error)
+    else:
+        raise AssertionError("an Arabic-Indic 1 is not a stop")
+    assert mcp.decode_stop_details(["\u0661:Milk", "1:Eggs"], 3) == {1: "Eggs"}
 
 
 def test_a_part_is_encoded_as_urlsearchparams_writes_it() -> None:

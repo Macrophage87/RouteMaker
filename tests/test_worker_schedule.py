@@ -1115,12 +1115,20 @@ def test_a_cold_worker_runs_a_deferred_job() -> None:
     the schema has to be there from migrate, the app has to resolve, the task
     has to be registered, and the job has to reach the ORM without
     AppRegistryNotReady. The membership sweep is the job because it is the
-    cheapest one that touches the database and writes a run row."""
+    cheapest one that touches the database and writes a run row.
+
+    It goes on a queue of its own, and the worker takes that queue alone: on
+    `maintenance` the worker's periodic deferrer queues every tick of the last ten
+    minutes first, and a one-shot worker then runs them all, the work-zone and
+    closure feeds included, each with a deadline of minutes. One slow feed held
+    the process past this test's 120 s on CI (v0.40.0). The deferrer still runs;
+    its jobs wait on `maintenance` for no one."""
     from procrastinate.contrib.django.models import ProcrastinateJob
 
     from core.models import ScheduledRun
 
-    job_id = app.tasks["membership_sweep"].defer(timestamp=0)
+    queue = "cold-worker-check"
+    job_id = app.tasks["membership_sweep"].configure(queue=queue).defer(timestamp=0)
 
     env = {
         **os.environ,
@@ -1134,7 +1142,7 @@ def test_a_cold_worker_runs_a_deferred_job() -> None:
             "procrastinate",
             "worker",
             "--one-shot",
-            "--queues=maintenance",
+            f"--queues={queue}",
         ],
         cwd=REPO,
         env=env,
@@ -1145,14 +1153,9 @@ def test_a_cold_worker_runs_a_deferred_job() -> None:
     assert result.returncode == 0, result.stderr[-3000:]
 
     assert ProcrastinateJob.objects.get(id=job_id).status == "succeeded", result.stderr[-3000:]
-    # `filter().first()` rather than `get()`: the worker runs its own periodic
-    # deferrer before taking a job, and that deferrer queues any tick whose cron
-    # boundary is inside the last ten minutes (procrastinate.periodic.MAX_DELAY).
-    # The sweep's `0 */6 * * *` therefore produces a second run row whenever the
-    # suite runs in the ten minutes after 00:00, 06:00, 12:00 or 18:00 UTC, and
-    # `get()` raised MultipleObjectsReturned for four twenty-fourths of the day.
-    # Both rows are this worker's, and what is being asserted is that the cold
-    # process ran the job at all.
+    # The newest sweep run row is this worker's. (On `maintenance` the periodic deferrer's
+    # own `0 */6 * * *` tick made a second one in the ten minutes after 00:00, 06:00,
+    # 12:00 and 18:00 UTC; that tick now waits on `maintenance`, unrun.)
     run = ScheduledRun.objects.filter(task="membership_sweep").order_by("-started_at").first()
     assert run is not None and run.succeeded
     assert run.detail.startswith("purged ")
