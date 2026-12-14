@@ -692,6 +692,19 @@ No credit: nothing from these is used.
 - Licence: U.S. public domain.
 - Records: docs/OPERATIONS.md (the ELEVATION stage).
 
+## FHWA National Bridge Inventory (bridge sidewalk widths, v0.41.0)
+
+- Credit: none on the map, since nothing the rebuild reads comes from it; named on the about pages'
+  Acknowledgements.
+- Dataset: the National Bridge Inventory (<https://www.fhwa.dot.gov/bridge/nbi.cfm>), item 50
+  (curb or sidewalk widths), read only where the structure carries the walk's own road and item
+  42A allows pedestrians. Used for the widths in the reviewed ratings of bridge sidewalks outside
+  the District (#1709, `fixtures/overrides/2026-12-13-region-bridge-sidewalk-rerate.json`; method
+  in the project files, `reports/sidewalk-bridge-rerate-region-2026-12-13/SUMMARY.md`). Not read
+  by the rebuild.
+- Publisher: Federal Highway Administration, U.S. Department of Transportation.
+- Licence: U.S. public domain (a work of the U.S. Government).
+
 ## U.S. Census Bureau
 
 - Credit: `U.S. Census Bureau`
@@ -929,6 +942,9 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   without a road closure is a "Bike lane blocked" warning, not a closure. Lane-only travel
   closures are ignored. DDOT's own limits: one point a permit, start and end times unreliable,
   NPS and Park Police closures often missing; the card says "Permit: road closed until Oct 20".
+- Use (v0.41.0): a permit that allows closing the road for 30 days or more in all is also a survey
+  spot asking "Is this road closed?" while it is in force (`core.survey_spots`); an admin's Yes
+  closes the road until the permit ends.
 - Publisher: District Department of Transportation.
 - Licence: CC BY 4.0 (confirmed by the owner, 2026-10-15 20:22 UTC). Not legal advice.
 

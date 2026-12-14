@@ -614,12 +614,12 @@ busy road, that stretch is timed at walking pace.</li>
 Where our raters found walkers on a shared path, it is timed at no more than 10 mph [16 km/h] with
 steady foot traffic and 6 mph [9.7 km/h] where walkers fill it (a tourist waterfront, a station
 plaza). These are our own figures, not measured. A faster ride loses more time there, and that time
-counts when routes are compared: the planner also looks for a way round such a path when your
+counts when routes are compared: the planner also looks for a way around such a path when your
 speed is over its limit, and takes it only where it ranks better overall. Raters record the daytime
 crowd; before 9 AM or after 9 PM on a weekday, and before 11 AM or after 9 PM on a weekend, each such
 path counts as having few walkers, with no slowing, by your start time
 where you set one, else now or the ride time you chose. Those hours are our own guess, not measured.
-Walkers don't change a path's traffic stress or its colour on the map.</li>
+Walkers don't change a path's traffic stress or its color on the map.</li>
 </ul>
 <p>You can't set your own speed. Cargo Bike's Electric assist switch times the trip at 11.2 mph
 [18 km/h]; on Bikeshare, choosing an e-bike times it at 12.4 mph [20 km/h]. Your weight in Settings and

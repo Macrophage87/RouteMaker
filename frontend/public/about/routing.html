@@ -288,7 +288,7 @@ on Road Bike's own map, gravel, fine gravel and compacted all count as gravel. L
 gravel;dirt.</li>
 <li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a District stop sign
 ridden as a yield, 8 at other stops (at Default's 11.2 mph [18 km/h]; a faster ride loses more at each full stop
-and a slower one less, about a quarter second for each km/h, so 10 on Road Bike), 2 to 24 at a signal by place, road and ride time, and 12 to 30 waiting for a
+and a slower one less, about a quarter second for each km/h, so 10 on Road Bike), about 4 to 24 at a signal by place, road and ride time, and 12 to 30 waiting for a
 gap in a busier road
 (<a href="#junctions">Junctions</a>). When Road Bike chooses between routes, these waits count three times
 over, because a road rider loses their pace at every stop, and on Tandem twice, because both riders stop and
@@ -325,12 +325,12 @@ Mountain Goat time mountain-bike trails the same way (our default, the same for 
 Where our raters found walkers on a shared path, it is timed at no more than 10 mph [16 km/h] with
 steady foot traffic and 6 mph [9.7 km/h] where walkers fill it (a tourist waterfront, a station
 plaza). These are our own figures, not measured. A faster ride loses more time there, and that time
-counts when routes are compared: the planner also looks for a way round such a path when your
+counts when routes are compared: the planner also looks for a way around such a path when your
 speed is over its limit, and takes it only where it ranks better overall. Raters record the daytime
 crowd; before 9 AM or after 9 PM on a weekday, and before 11 AM or after 9 PM on a weekend, each such
 path counts as having few walkers, with no slowing, by your start time
 where you set one, else now or the ride time you chose. Those hours are our own guess, not measured.
-Walkers don't change a path's traffic stress or its colour on the map.</li>
+Walkers don't change a path's traffic stress or its color on the map.</li>
 </ul>
 <p>Riding speed, under Advanced in Ride settings, sets your own speed. Otherwise Cargo Bike's Electric assist switch times the trip at 11.2 mph
 [18 km/h]; on Bikeshare, choosing an e-bike times it at 12.4 mph [20 km/h]. Your weight in Settings and
@@ -620,7 +620,9 @@ at, counted as that much quiet riding: see <a href="#junction-time">Time lost at
 driveway, side street or road a side path or a sidewalk beside a road crosses counts as quiet riding, for the
 chance of a driver turning across it: 5 seconds for a driveway, alley or parking entrance, 15 for a neighborhood
 street, 30 for a busier road, and half that where a signal holds the crossing. A junction with its own cost (see
-<a href="#junctions">Junctions</a>) is not counted again, and a trail crossing a road away from one is left to the junction's own cost. The order is
+<a href="#junctions">Junctions</a>) is not counted again, and a trail crossing a road away from one is left to the junction's own cost. From a one-way cycle track, a
+side street quieter than the track's road is crossed on that road's right of way and costs nothing; driveways, and
+side paths ridden both ways, keep their price. The order is
 the owner's (driveways least, busy roads most); the seconds are our defaults, not measured.</li>
 <li><strong>Closures</strong>: see <a href="#closures">Closures</a>.</li>
 <li><strong>Exposure to busy roads</strong>, above 80 on the slider: a second search weighs each
@@ -784,9 +786,10 @@ route:</p>
 <thead><tr><th scope="col">At the junction</th><th scope="col">Time added</th></tr></thead>
 <tbody>
 <tr><th scope="row">A traffic signal</th><td>The average wait per pass, green lights included, measured on the
-project owner's rides. In the District, Baltimore City, Alexandria and Arlington: 12, 5 or 4 seconds where the
-busiest road there is big, secondary or other; at night 9, 4 or 2, at weekday rush 15, 6 or 6, weekday off-hours
-14, 6 or 4, and weekends 11, 4 or 4. Elsewhere: 24, 15 or 10, at any time</td></tr>
+project owner's rides. In the District, Baltimore City, Alexandria and Arlington: 17, 13 or 9 seconds crossing or
+turning onto the busiest road there where it is big, secondary or other, and 8, 6 or 9 riding along it; times 0.68 at
+night, 1.14 at weekday rush, 1.15 weekday off-hours and 1.01 at weekends. Elsewhere: 24, 15 or 10, at any
+time</td></tr>
 <tr><th scope="row">Giving way to a neighborhood street: crossing one as busy as yours, turning onto one, or coming off a path that runs beside no road (see below)</th><td>8 seconds, one stop and back up to speed<sup class="cite"><a href="#ref-13" aria-label="source 13">[13]</a></sup></td></tr>
 <tr><th scope="row">The same in the District</th><td>4 seconds: DC lets a rider take a stop sign as a yield<sup class="cite"><a href="#ref-14" aria-label="source 14">[14]</a></sup>, so it is a slow-and-roll; inferred</td></tr>
 <tr><th scope="row">Giving way to a busier road that does not stop</th><td>12, 20 or 30 seconds, waiting for a gap, by how busy the road is<sup class="cite"><a href="#ref-15" aria-label="source 15">[15]</a></sup>; inferred</td></tr>
@@ -800,8 +803,8 @@ ones, such as 30 seconds against 13.5 crossing at a signal, so the measured figu
 rank junctions within it.</p>
 <p>A big road is a trunk or primary road, or one with 4 or more lanes or a speed limit of 40 mph [64 km/h] or
 more. The city limits come from the Census Bureau's county boundaries. When routes are compared, a signal counts
-the wait at a red instead, also measured on the owner's rides: in the cities 30, 15 or 20 seconds at a big,
-secondary or other road; outside them 45 seconds crossing or turning onto a big road and 30 at any other, counted
+the wait at a red instead, also measured on the owner's rides: in the cities 29, 21 or 20 seconds crossing or
+turning onto a big, secondary or other road and 25, 20 or 20 riding along it, by the same ride-time factors; outside them 45 seconds crossing or turning onto a big road and 30 at any other, counted
 twice, because a long light is a pain (the owner's choice). A light where you may need to press a button is ranked
 as an ordinary signal on every ride type (the owner's choice, as most of them run on a timer). On
 Road Bike, which counts its waits three times, and on the ride types that count them twice, a wait counts at most five times the wait at a
@@ -1614,7 +1617,8 @@ nearest way is an unnamed alley behind its building is reached from the street t
 sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
 cycle track or a pedestrian street open to bikes, or else from the street beside it, and you walk the last few steps; a
 sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. A via point on a road
-stays on that road. To keep any point exactly where you put it, tick "Exact spot" on its row in Plan. A destination on the left across a busy
+stays on that road. A point moved this way shows an <strong>Exact spot</strong> box on its row in Plan; tick it to keep the
+point where you put it. A destination on the left across a busy
 (LTS 3 or more) two-way road with no bike facility is said early: "In 500 feet, the destination is across Georgia
 Avenue, on your left." A painted or protected bike lane that ends on a street rated LTS 3 or calmer, with no lane
 back within about 500 ft [150 m], is said at <strong>Full</strong>: "Bike lane ends on Connecticut Avenue Northwest." A turn onto an unnamed

@@ -411,7 +411,7 @@ class RouteIn(Schema):
         max_length=4,
         description=(
             "POST /api/route/neighbours only: which options to plan beside the rider's route."
-            " null: direct and calmer (Go's More direct and Trailmaxxed). fewer_turns and"
+            " null: direct and calmer (Go's More direct and Calmer). fewer_turns and"
             " paved are the same setting with `fewer_turns` or `paved` on. Ignored by"
             " POST /api/route."
         ),
@@ -5404,7 +5404,7 @@ class NeighbourOut(Schema):
     kind: Literal["direct", "calmer", "fewer_turns", "paved"] = Field(
         description=(
             "`direct`: two notches more traffic tolerant. `calmer`: the top of the slider"
-            " (Go's Trailmaxxed). `fewer_turns`, `paved`: the rider's own setting with"
+            " (Go's Calmer). `fewer_turns`, `paved`: the rider's own setting with"
             " `fewer_turns` or `paved` on (asked for with `options`)."
         )
     )
@@ -5495,7 +5495,7 @@ def route_neighbours(request, body: RouteIn):
         )
     ]
     # Each plan past the two the decorator counted is counted too (Go's More direct and
-    # Trailmaxxed, then Fewer turns and All paved): where the client has not the room, the
+    # Calmer, then Fewer turns and All paved): where the client has not the room, the
     # last ones are left out, never the request refused, and nothing is counted for them
     # (`ratelimit.take`), so the client's next plan is not refused for options it never got.
     # A plan of many points counts as several (`plan_cost`), each option alike.

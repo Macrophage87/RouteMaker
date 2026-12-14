@@ -42,12 +42,8 @@ R_PERMIT_SPOTS = {
 the spots you passed and have not answered.</li>""",
          """Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
 the spots you passed and have not answered.</li>
-<li>A DDOT permit that allows closing a road for 30 days or more in all is a survey spot too while it is in force,
-one for each block it names, with one question:
-<strong>Is this road closed?</strong> (Yes or No). It leaves the map when the permit ends. A Yes from a RouteMaker
-admin closes the road at once, until the permit ends; anyone else's Yes goes to an admin to confirm, so one person
-cannot close a road. A No hides the spot for you; an admin's No hides it for everyone for 14 days. These answers do
-not add to your count.</li>""", 1),
+<li>A long DDOT road-closure permit shows as a spot asking <strong>Is this road closed?</strong> (Yes or No); an
+admin confirms a Yes before routes change.</li>""", 1),
     ],
     "routing": [
         ("""coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
@@ -111,7 +107,8 @@ a bike way nearer than the street, keeps the point.""",
 sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
 cycle track or a pedestrian street open to bikes, or else from the street beside it, and you walk the last few steps; a
 sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. A via point on a road
-stays on that road. To keep any point exactly where you put it, tick "Exact spot" on its row in Plan.""", 1),
+stays on that road. A point moved this way shows an <strong>Exact spot</strong> box on its row in Plan; tick it to keep the
+point where you put it.""", 1),
     ],
 }
 
@@ -234,6 +231,53 @@ own formula's. The agencies' ratings are shown beside ours on the road panel, ne
 }
 
 
+# The docs review of v0.41.0, each checked against the code.
+R_DOCS_REVIEW = {
+    # Signal waits as routemaker.junction_delay has them (CITY_PASS_S, CITY_RED_S, CITY_HOUR_FACTOR): the
+    # shortest shown is about 4 s (riding along a secondary road at night, 6.4 x 0.68), the longest 24 s
+    # (SUBURBAN_PASS_S).
+    "routing": [
+        ("""2 to 24 at a signal by place, road and ride time""", """about 4 to 24 at a signal by place, road and ride time""", 1),
+        ("""In the District, Baltimore City, Alexandria and Arlington: 12, 5 or 4 seconds where the
+busiest road there is big, secondary or other; at night 9, 4 or 2, at weekday rush 15, 6 or 6, weekday off-hours
+14, 6 or 4, and weekends 11, 4 or 4. Elsewhere: 24, 15 or 10, at any time</td></tr>""",
+         """In the District, Baltimore City, Alexandria and Arlington: 17, 13 or 9 seconds crossing or
+turning onto the busiest road there where it is big, secondary or other, and 8, 6 or 9 riding along it; times 0.68 at
+night, 1.14 at weekday rush, 1.15 weekday off-hours and 1.01 at weekends. Elsewhere: 24, 15 or 10, at any
+time</td></tr>""", 1),
+        ("""in the cities 30, 15 or 20 seconds at a big,
+secondary or other road;""",
+         """in the cities 29, 21 or 20 seconds crossing or
+turning onto a big, secondary or other road and 25, 20 or 20 riding along it, by the same ride-time factors;""", 1),
+        # #1708 (routemaker.sidepath_crossings): from a one-way track, a side street quieter than its road is not priced.
+        ("""and a trail crossing a road away from one is left to the junction's own cost.""",
+         """and a trail crossing a road away from one is left to the junction's own cost. From a one-way cycle track, a
+side street quieter than the track's road is crossed on that road's right of way and costs nothing; driveways, and
+side paths ridden both ways, keep their price.""", 1),
+    ],
+    "acknowledgements": [
+        # The bridge-sidewalk re-rates (#1709) read the FHWA National Bridge Inventory's sidewalk widths (docs/SOURCES.md).
+        ("""<td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>""",
+         """<td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
+<tr><th scope="row"><a href="https://www.fhwa.dot.gov/bridge/nbi.cfm">FHWA National Bridge Inventory</a></th><td>Sidewalk widths on bridges, for reviewed bridge sidewalk ratings</td><td>U.S. public domain</td></tr>""", 1),
+        ("""DDOT TOPS permits</a></th><td>Plan's Potential closures layer</td>""",
+         """DDOT TOPS permits</a></th><td>Plan's Potential closures layer; a long permit that may close a road is a survey spot, "Is this road closed?"</td>""", 1),
+    ],
+    "using": [
+        ("""point into a stop or back.</li>""",
+         """point into a stop or back. A point Plan moves to a nearby bike way or street, off a sidewalk or an alley, shows an
+<strong>Exact spot</strong> box on its row in Plan; tick it to keep the point where you put it.</li>""", 1),
+    ],
+    "assistants": [
+        ("""answer the other routes its search found at the same settings, each as its own draft with its extra miles and
+minutes against the chosen route.</td></tr>""",
+         """answer the other routes its search found at the same settings, each as its own draft with its extra miles and
+minutes against the chosen route. <code>exact_points</code> ("start", "end", "vias" or a point's number) keeps those
+points exactly where they are, as Plan's Exact spot box does.</td></tr>""", 1),
+    ],
+}
+
+
 # Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
 # benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy", "make the button
 # one large color. Grey for more direct, green for calmer" and "Let's do more direct and calmer to make it clearer";
@@ -242,13 +286,12 @@ R_OPTION_STARTS = {
     "using": [
         ("""250 ft [80 m] off busy riding. Press a line, or its row, to choose it; your own setting doesn't
 change.</li>""",
-         """250 ft [80 m] off busy riding. In Go, <strong>More direct</strong> and <strong>Calmer</strong> are each a button
-of its own above <strong>Start ride</strong>, in one solid color: More direct grey, Calmer green. Each has the start
-symbol after its name and, under it, what it changes against your route, such as "−4 min, +0.6 mi busy" (minus is
-less, plus is more; kilometers if you chose metric units). One press chooses that route and starts the ride on it. You
-can also press a line on the map to choose it, and Start ride then rides that line. Your own setting doesn't change.
-Plan lists them under Other routes, each with a longer line; Go's routes chip lists the routes planned at the top of
-the traffic slider, and Fewer turns and All paved where they are offered.</li>""", 1),
+         """250 ft [80 m] off busy riding. In Go, <strong>More direct</strong> and <strong>Calmer</strong> sit above
+<strong>Start ride</strong> with what each changes against your route, such as "−4 min, +0.6 mi busy"; one press
+starts the ride on it. You can also press a line on the map to choose it, and Start ride then rides that line. Your
+own setting doesn't change. Plan shows Fewer turns and All paved under Other routes, each with a longer line; Go's
+routes chip lists the routes planned at the top of the traffic slider, and Fewer turns and All paved where they are
+offered.</li>""", 1),
     ],
     "ride-types": [
         ("""riding. Press a line or its row to ride it; your own setting stays as it was.</li>""",
@@ -299,6 +342,9 @@ def apply(name: str, html: str) -> str:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_OPTION_STARTS.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_DOCS_REVIEW.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     if common.V410:
