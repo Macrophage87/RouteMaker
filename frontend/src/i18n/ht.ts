@@ -1718,6 +1718,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Pi dirèk",
   "Fewer turns": "Mwens vire",
   "All paved": "Tout asfalte",
+  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "Start more direct route": "Kòmanse wout ki pi dirèk la",
+  "Start calmer route": "Kòmanse wout ki pi kalm lan",
+  "Start fewer-turns route": "Kòmanse wout ki gen mwens vire a",
+  "Start all-paved route": "Kòmanse wout ki tout asfalte a",
   "Nearest by bike from here": "Ki pi pre a an bisiklèt depi isit la",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Nou pa ka planifye okenn konbinezon Metro oswa bis isit la. Eseye fè tout wout la an bisiklèt.",
   "No bikeshare plan": "Pa gen plan bisiklèt pataje",

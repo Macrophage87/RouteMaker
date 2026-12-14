@@ -308,3 +308,45 @@ export function rideDials(planDials: Dials, shown: RouteResponse | null): Dials 
   }
   return dials;
 }
+
+/**
+ * Go's options as Start buttons (the owner, 2026-12-14: "When there's multiple routes such as default, have a separate
+ * button for those, which state the costs and benefits of those, basically a 'Start more direct route' or 'Start calmer
+ * route'"): one press chooses the option and starts the ride on it. Each button's name; its line is the option's own.
+ */
+export function startNeighbourLabel(kind: NeighbourKind): string {
+  switch (kind) {
+    case "direct":
+      return t("Start more direct route");
+    case "calmer":
+      return t("Start calmer route");
+    case "fewer_turns":
+      return t("Start fewer-turns route");
+    case "paved":
+      return t("Start all-paved route");
+  }
+}
+
+/** One option's Start: its row in the choice (0 is the rider's own route), its kind and its tradeoff line. */
+export interface NeighbourStart {
+  index: number;
+  kind: NeighbourKind;
+  line: string;
+}
+
+/** The options in `picked` (withNeighbours), in their order, each with its row in the choice; none without options. */
+export function neighbourStarts(picked: RouteResponse | null): NeighbourStart[] {
+  return (picked?.candidates ?? []).flatMap((route, i) =>
+    route.neighbour ? [{ index: i + 1, kind: route.neighbour.kind, line: route.neighbour.line }] : [],
+  );
+}
+
+/**
+ * `picked` without its options: Go's routes to choose from (the radio group) where the options are Start buttons of
+ * their own. The options come after the router's own routes (withNeighbours), so each row keeps its index. The same
+ * object where there are no options.
+ */
+export function withoutNeighbours(picked: RouteResponse | null): RouteResponse | null {
+  if (!picked?.candidates?.some((route) => route.neighbour)) return picked;
+  return { ...picked, candidates: picked.candidates.filter((route) => !route.neighbour) };
+}

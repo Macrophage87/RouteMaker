@@ -125,6 +125,29 @@ the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort.
 }
 
 
+# Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
+# benefits of those, basically a 'Start more direct route' or 'Start calmer route'"; app/RoutePanel.tsx NeighbourStarts).
+R_OPTION_STARTS = {
+    "using": [
+        ("""250 ft [80 m] off busy riding. Press a line, or its row, to choose it; your own setting doesn't
+change.</li>""",
+         """250 ft [80 m] off busy riding. In Go each is a button of its own under <strong>Start ride</strong>:
+<strong>Start more direct route</strong>, <strong>Start calmer route</strong> (Trailmaxxed),
+<strong>Start fewer-turns route</strong> and <strong>Start all-paved route</strong>, each with what it gains and then
+what it costs in small type, such as "4 min faster, 0.6 mi (1.0 km) more on busier streets". One press chooses that
+route and starts the ride on it. You can also press a line on the map to choose it, and Start ride then rides that
+line. Your own setting doesn't change. Plan lists them under Other routes; Go's routes chip lists only the routes
+planned at the top of the traffic slider.</li>""", 1),
+    ],
+    "ride-types": [
+        ("""riding. Press a line or its row to ride it; your own setting stays as it was.</li>""",
+         """riding. Press <strong>Start more direct route</strong> or <strong>Start calmer route</strong> under Start ride
+to ride one at once, each with what it gains and what it costs, or press its line on the map to choose it; your own
+setting stays as it was.</li>""", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 41, 0):
         return html
@@ -144,6 +167,9 @@ def apply(name: str, html: str) -> str:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_OPTION_STARTS.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

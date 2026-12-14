@@ -828,6 +828,11 @@ export const ES: Readonly<Record<string, string>> = {
   "More direct": "Más directa",
   "Fewer turns": "Menos giros",
   "All paved": "Todo pavimentado",
+  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "Start more direct route": "Iniciar ruta más directa",
+  "Start calmer route": "Iniciar ruta más tranquila",
+  "Start fewer-turns route": "Iniciar ruta con menos giros",
+  "Start all-paved route": "Iniciar ruta toda pavimentada",
   "1 alert": "1 alerta",
   "{count} alerts": "{count} alertas",
   "{count} routes": "{count} rutas",

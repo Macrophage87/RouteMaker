@@ -11226,6 +11226,39 @@ summary.closure-notices-heading {
   flex-basis: 100%;
 }
 
+/* Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts; the owner, 2026-12-14): a row of its own,
+   each a quiet outlined button, smaller than Start, its name then its gain and cost in small muted text; at least
+   44 px tall, wrapping on a narrow phone. */
+.go-start > .neighbour-starts {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel .neighbour-starts .neighbour-start {
+  flex: 1 1 10rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 6px 10px;
+  text-align: start;
+  font-size: 0.9rem;
+}
+
+.neighbour-start-name {
+  font-weight: 600;
+}
+
+.neighbour-start-line {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 /* Go's Start ride and Broadcast, last in the route and pinned to the sheet's bottom edge at half and full height,
    where a thumb reaches (the owner's P1, 2026-10-28): what scrolls passes under them. Out to the sheet's sides, so
    nothing shows beside or under them: the scroller's own 10 px at the foot (.panel-scroll) is covered too. */

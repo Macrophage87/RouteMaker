@@ -25,6 +25,7 @@ import { isCancelKey } from "../lib/sheet.ts";
 import { useStressStyle } from "../useStressStyle.ts";
 import { CandidatePicker } from "../lib/candidatePicker.ts";
 import { candidateRows } from "../lib/candidates.ts";
+import { neighbourStarts, startNeighbourLabel, withoutNeighbours } from "../lib/neighbours.ts";
 import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
 import { roadBikeNotice } from "../lib/roadBike.ts";
@@ -333,6 +334,8 @@ export interface RouteSectionProps {
   setScrubPoint: (point: LonLat | null) => void;
   choose: (index: number) => void;
   startRide: () => void;
+  /** Go's option Starts ("Start more direct route"): chooses that row of the choice and starts the ride on it. */
+  startChoice?: (index: number) => void;
   /** Start pressed before Ride mode's code is in (lib/rideCodeWait.ts): shown busy while it waits. */
   startBusy?: boolean;
   /** Broadcast, beside Start: Share ride's link (the sharer leads), then the ride. Null without a share sheet. */
@@ -401,8 +404,12 @@ export interface TransitControls {
 
 /** The planner's Route section: planning, the long-ride question, errors, the route summary and Start ride. */
 export const RouteSection = planScoped(function RouteSection(props: RouteSectionProps) {
-  const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
+  const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
   const goMode = mode === "go";
+  // Go's options (More direct, Trailmaxxed, Fewer turns, All paved) are Start buttons of their own under Start
+  // (RouteSummary), so Go's radio group holds only the router's own routes to choose from, where there are any.
+  const pickable = goMode ? withoutNeighbours(answer) : answer;
+  const pickerRows = candidateRows(pickable);
   return (
     <section key="route" aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
       <h2 id="route-heading" ref={routeHeadingRef} tabIndex={-1} className={goMode ? "visually-hidden" : undefined}>
@@ -472,12 +479,12 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           onSelectJunction={(index) => setJunctionFocus((f) => ({ index, nonce: (f?.nonce ?? 0) + 1 }))}
           onScrub={setScrubPoint}
           picker={
-            candidateRows(answer) === null ? null : (
-              <CandidatePicker answer={answer} choice={choice} onChoose={choose} colours={goMode ? choiceColours(answer) : null} />
+            pickerRows === null ? null : (
+              <CandidatePicker answer={pickable} choice={choice} onChoose={choose} colours={goMode ? choiceColours(pickable) : null} />
             )
           }
-          pickerCount={candidateRows(answer)?.length ?? 0}
-          ride={{ onStart: startRide, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef }}
+          pickerCount={pickerRows?.length ?? 0}
+          ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef }}
           rideSize={rideSizeOf({ rideSize })}
           onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
           water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
@@ -500,6 +507,45 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
         />
       )}
     </section>
+  );
+});
+
+/**
+ * Go's options as Start buttons under Start ride (the owner, 2026-12-14: "have a separate button for those, which state
+ * the costs and benefits of those, basically a 'Start more direct route' or 'Start calmer route'"): one per option kept,
+ * each named for it, with its line (what it gains, then what it costs, against the rider's own route) shown small under
+ * the name and as its description. One press chooses the option, as a press on its line on the map does, and starts
+ * the ride on it. Secondary buttons, so Start ride stays the one big button; nothing where there are no options.
+ */
+export const NeighbourStarts = planScoped(function NeighbourStarts({ answer, onStart, busy }: { answer: RouteResponse | null; onStart: (index: number) => void; busy: boolean }) {
+  const id = useId();
+  const starts = neighbourStarts(answer);
+  if (starts.length === 0) return null;
+  const colours = choiceColours(answer);
+  return (
+    <div className="neighbour-starts">
+      {starts.map(({ index, kind, line }) => (
+        <button
+          key={index}
+          type="button"
+          className="secondary neighbour-start"
+          onClick={() => onStart(index)}
+          aria-busy={busy || undefined}
+          aria-disabled={busy || undefined}
+          aria-labelledby={`${id}-name-${index}`}
+          aria-describedby={`${id}-line-${index}`}
+        >
+          <span className="neighbour-start-name" id={`${id}-name-${index}`}>
+            {/* Its line's colour on the map; decorative, as the name says which it is. */}
+            {colours?.[index] && <span className="candidate-swatch" aria-hidden="true" style={{ background: colours[index] }} />}
+            {startNeighbourLabel(kind)}
+          </span>
+          <span className="neighbour-start-line" id={`${id}-line-${index}`}>
+            {line}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 });
 
@@ -857,7 +903,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   federal: readonly string[];
   narrow: boolean;
   /** Ride mode's Start ride (WEB-NAV-plan.md Q1): offered beside the totals and with the directions. */
-  ride: { onStart: () => void; busy?: boolean; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
+  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
   onSelectJunction: (index: number) => void;
   /** The chart's scrub: the map point it reads, or null. */
   onScrub: (point: LonLat | null) => void;
@@ -1261,6 +1307,7 @@ export const RouteSummary = planScoped(function RouteSummary({
             box={actions.share.box}
             describedBy={actions.linkNote ? "go-link-note" : undefined}
           />
+          {!go.peek && start && ride.onStartChoice && <NeighbourStarts answer={answer} onStart={ride.onStartChoice} busy={ride.busy === true} />}
           {startHint}
         </div>
       </div>

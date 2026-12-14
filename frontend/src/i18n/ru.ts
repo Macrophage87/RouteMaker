@@ -1718,6 +1718,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Прямее",
   "Fewer turns": "Меньше поворотов",
   "All paved": "Только асфальт",
+  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "Start more direct route": "Начать более прямой маршрут",
+  "Start calmer route": "Начать более спокойный маршрут",
+  "Start fewer-turns route": "Начать маршрут с меньшим числом поворотов",
+  "Start all-paved route": "Начать маршрут только по асфальту",
   "Nearest by bike from here": "Ближайшая на велосипеде отсюда",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Здесь нельзя спланировать никакое сочетание Metro и автобуса. Попробуйте весь путь на велосипеде.",
   "No bikeshare plan": "Нет плана с велопрокатом",
