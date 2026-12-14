@@ -1249,6 +1249,128 @@ def test_the_rebuild_opens_the_island_so_the_trail_is_reached():
     assert 303 in result.sidewalk_rides
 
 
+# Corner sidewalks on the Capitol grounds: a crosswalk with no bicycle tag ends on a
+# sidewalk piece of a few metres, and the trail (a walk the grounds rule opens, or a
+# `bicycle=yes` sidewalk) starts at that piece's far end or meets it part way along. The
+# crosswalk runs north across a road along y=10 from (0, 0) to (0, 20); the corner
+# sidewalk leaves its south end.
+BIKE_SIDEWALK = {**SIDEWALK, "bicycle": "yes"}
+CAPITOL_WALK = {"highway": "footway", "bicycle": "yes"}
+
+
+def capitol(corner_points=((0.0, 0.0), (0.0, -3.0)), trail=CAPITOL_WALK, trail_points=None):
+    return [
+        placed(400, dict(CROSSWALK), [(0.0, 0.0), (0.0, 10.0), (0.0, 20.0)]),
+        placed(401, {"highway": "secondary"}, [(-100.0, 10.0), (0.0, 10.0), (100.0, 10.0)]),
+        placed(402, SIDEWALK, list(corner_points)),
+        placed(403, dict(trail), list(trail_points or [corner_points[-1], (0.0, -100.0)])),
+        placed(404, SIDEWALK, [(0.0, 20.0), (50.0, 20.0)]),
+    ]
+
+
+def test_a_trail_a_corner_sidewalk_joins_to_a_crosswalk_makes_it_a_trail_crossing():
+    """Crosswalk 911395953, ending on a 3 m sidewalk piece from a Capitol grounds walk."""
+    assert sw.trail_crossings(capitol()) == {400, 402}
+
+
+def test_a_corner_sidewalk_may_be_met_part_way_along():
+    """Crosswalk 905219427: a `bicycle=yes` sidewalk meets its 7 m corner sidewalk 3 m along."""
+    ways = capitol(
+        corner_points=((0.0, 0.0), (0.0, -3.0), (0.0, -7.0)),
+        trail=BIKE_SIDEWALK,
+        trail_points=[(0.0, -3.0), (-60.0, -3.0)],
+    )
+    assert sw.trail_crossings(ways) == {400, 402}
+
+
+def test_a_bicycle_open_sidewalk_at_a_corner_sidewalks_end_counts():
+    """Crosswalk 659986837: `bicycle=yes` sidewalks start at the end of its 6 m sidewalk."""
+    ways = capitol(corner_points=((0.0, 0.0), (0.0, -6.0)), trail=BIKE_SIDEWALK)
+    assert sw.trail_crossings(ways) == {400, 402}
+
+
+def test_a_few_corner_sidewalk_pieces_within_a_stub_count_together():
+    ways = capitol(
+        corner_points=((0.0, 0.0), (0.0, -2.0)), trail_points=[(0.0, -5.0), (0.0, -100.0)]
+    )
+    ways.append(placed(405, SIDEWALK, [(0.0, -2.0), (0.0, -5.0)]))
+    assert sw.trail_crossings(ways) == {400, 402, 405}
+    ways[-1] = placed(405, SIDEWALK, [(0.0, -2.0), (0.0, -2.0 - sw.STUB_M)])
+    ways[3] = placed(403, CAPITOL_WALK, [(0.0, -2.0 - sw.STUB_M), (0.0, -100.0)])
+    assert sw.trail_crossings(ways) == set(), "longer than a stub in all"
+
+
+def test_a_corner_sidewalk_joins_a_trail_to_a_crosswalk_already_found():
+    """Sidewalk 905219423 (2 m), between a `bicycle=yes` sidewalk and crosswalk 904658753,
+    which a trail meets at its other end."""
+    ways = capitol(corner_points=((0.0, 0.0), (0.0, -2.0)), trail=BIKE_SIDEWALK)
+    ways[4] = placed(404, SIDE_PATH, [(0.0, 20.0), (0.0, 200.0)])
+    assert sw.trail_crossings(ways) == {400, 402}
+
+
+def test_a_long_corner_sidewalk_stays_a_last_resort():
+    ways = capitol(corner_points=((0.0, 0.0), (0.0, -20.0)))
+    assert sw.trail_crossings(ways) == set()
+    ways = capitol(
+        corner_points=((0.0, 0.0), (0.0, -3.0), (0.0, -20.0)),
+        trail_points=[(0.0, -3.0), (-60.0, -3.0)],
+    )
+    assert sw.trail_crossings(ways) == set(), "met 3 m along, but the sidewalk is 20 m long"
+
+
+def test_a_corner_sidewalk_is_untagged_open_and_leads_to_a_trail():
+    assert sw.trail_crossings(capitol(trail=SIDEWALK)) == set(), "no trail beyond"
+    assert sw.trail_crossings(capitol(trail={"highway": "residential"})) == set(), "a road"
+    ways = capitol()
+    ways[2] = placed(402, {**SIDEWALK, "bicycle": "no"}, [(0.0, 0.0), (0.0, -3.0)])
+    assert sw.trail_crossings(ways) == set()
+    assert sw.trail_crossings(capitol(), closed={402}) == set()
+
+
+def test_a_cycle_track_the_crosswalk_crosses_is_not_met_through_a_corner_sidewalk():
+    """The pedestrian's crosswalk over a road and its cycle track stays a last resort even
+    where a short sidewalk at its end reaches the cycle track."""
+    ways = [
+        placed(210, SIDEWALK, [(-50.0, 0.0), (0.0, 0.0)]),
+        placed(211, CROSSWALK, [(0.0, 0.0), (0.0, 5.0), (0.0, 15.0), (0.0, 20.0)]),
+        placed(212, SIDE_PATH, [(-100.0, 5.0), (0.0, 5.0), (3.0, 5.0), (100.0, 5.0)]),
+        placed(213, {"highway": "secondary"}, [(-100.0, 15.0), (0.0, 15.0), (100.0, 15.0)]),
+        placed(214, SIDEWALK, [(0.0, 20.0), (50.0, 20.0)]),
+        placed(215, SIDEWALK, [(0.0, 0.0), (3.0, 0.0), (3.0, 5.0)]),
+    ]
+    assert sw.trail_crossings(ways) == set()
+
+
+def test_the_rebuild_prices_a_corner_sidewalk_and_its_crosswalk_as_links():
+    """The walk runs on east and west past the corner, so it is no dead end for `links`."""
+    from pipeline.run import last_resort_sidewalks
+
+    def rebuilt(corner_points):
+        ways = [
+            Way(osm_id, tags, nodes, coords, list(range(len(nodes))))
+            for osm_id, tags, nodes, coords in capitol(
+                corner_points=corner_points,
+                trail_points=[
+                    (-60.0, corner_points[-1][1]),
+                    corner_points[-1],
+                    (60.0, corner_points[-1][1]),
+                ],
+            )
+        ]
+        result = tc.closures(ways, {}, [])
+        tc.add_sidewalk_rides(result, ways)
+        return result, last_resort_sidewalks(
+            ways, {}, result.sidewalk_rides, result.sidewalk_links, roadless=set()
+        )
+
+    result, last = rebuilt(((0.0, 0.0), (0.0, -3.0)))
+    assert {400, 402} <= result.sidewalk_links
+    assert not {400, 402} & last
+    result, last = rebuilt(((0.0, 0.0), (0.0, -20.0)))
+    assert not {400, 402} & result.sidewalk_links
+    assert {400, 402} <= last, "a 20 m sidewalk: LTS 4"
+
+
 # The owner, 2026-12-10: "It tends to route me too much onto sidewalks along the mall ...
 # The roads are often fine." The Mall's walks beside Madison Drive carry bicycle=yes +
 # segregated=no, which priced them as a shared path below the 15 mph drive.

@@ -55,6 +55,10 @@ count them as the router prices them, not as a quiet trail.
   at least), priced as a link: the crossing's stress belongs to the junction (Little Falls
   Parkway, 2026-11-19). A crosswalk split at a refuge island that two crosswalks reach is one
   crossing: the trail may meet either end or the island (Powder Mill Road at Ammendale Road).
+  A trail may also meet it through a corner sidewalk: sidewalks with no bicycle tag, each at
+  most `STUB_M` long, leading from one of its ends to the trail within `STUB_M` in all, priced
+  as links with it (the Capitol grounds). A trail the crosswalk itself crosses part way over
+  is never met through one.
 - `stubs`: a plain footway with no bicycle tag, at most `STUB_M` long, joining a trail to a
   ridden crosswalk, sidewalk or another trail: the few metres a mapper draws at a
   corner, priced as a link (Ashburn Village Boulevard).
@@ -631,7 +635,8 @@ def links(
 
 
 def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> set[int]:
-    """The crosswalks to price as links (`TIER`), not as last-resort sidewalks: a
+    """The crosswalks (and the corner sidewalks joining a trail to them, below) to price as
+    links (`TIER`), not as last-resort sidewalks: a
     crosswalk (`footway=crossing`, a link candidate) at most `GAP_M` long that a
     trail-class bicycle-open way meets at one of its ends and that reaches another
     bicycle-open way (the road it crosses, or a way beyond: nearly always true, so the
@@ -657,10 +662,26 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
     1473534219). The island was closed (no bicycle tag, not a sidewalk), so the trail was
     cut off and routes turned left across Powder Mill Road and Old Gunpowder Road to reach
     it: "it missed an obvious trail, and expected a left turn on an extremely hazardous
-    road"."""
+    road".
+
+    A trail may meet the crosswalk through a corner sidewalk instead: a sidewalk with no
+    bicycle tag (a link candidate) at most `STUB_M` long, or a few of them, leading from one
+    of the crossing's ends to a trail-class bicycle-open way (a `bicycle=yes` sidewalk, a walk
+    the Capitol grounds rule opens) within `STUB_M` in all. Those sidewalks are returned with
+    the crossing, priced as links: a mapper splits the sidewalk at the kerb and at the
+    trail, and the few metres between were the last resort's LTS 4 wall between a trail and
+    its crossing. On the Capitol grounds, crosswalk 911395953 ends on 1 to 3 m sidewalk pieces
+    (1326267833 and its neighbours) from a walk the grounds rule opens (296116112); crosswalk
+    905219427 ends on a 7 m sidewalk (905219428) that a `bicycle=yes` sidewalk (297217097) meets
+    3 m along; and a 2 m piece (905219423) joins a `bicycle=yes` sidewalk (905219422) to a
+    crosswalk already found (904658753). A trail the crosswalk crosses part way over is no
+    trail met through a sidewalk (a cycle track beside the road keeps a pedestrian's crossing
+    at the last resort), and a sidewalk longer than `STUB_M` is never one."""
     trail_at: dict[int, set[int]] = defaultdict(set)
     open_at: dict[int, set[int]] = defaultdict(set)
     pieces: dict[int, tuple[Sequence[int], bool, float]] = {}
+    # The short sidewalks a corner join may run along: node -> (next node, metres, way).
+    corner: dict[int, list[tuple[int, float, int]]] = defaultdict(list)
     for osm_id, tags, node_ids, coords in ways:
         if osm_id in closed or len(node_ids) < 2:
             continue
@@ -671,6 +692,16 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
                     tags.get("footway") == "traffic_island",
                     _length(coords),
                 )
+            continue
+        if tags.get("footway") == "sidewalk" and is_link_candidate(tags):
+            if 0 < _length(coords) <= STUB_M:
+                for i in range(len(node_ids) - 1):
+                    a, b = coords[i], coords[i + 1]
+                    if a is None or b is None:
+                        continue
+                    step = _metres(a, b)
+                    corner[node_ids[i]].append((node_ids[i + 1], step, osm_id))
+                    corner[node_ids[i + 1]].append((node_ids[i], step, osm_id))
             continue
         if not bicycle_open(tags):
             continue
@@ -683,15 +714,62 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
     for crossing in _crossings_through_islands(pieces):
         # A trail at any piece's end: an outer end, or the island itself (a trail down a
         # median meets its crosswalks there).
-        trails = set().union(
-            *(trail_at.get(pieces[p][0][k], ()) for p in crossing for k in (0, -1))
-        )
+        piece_ends = {pieces[p][0][k] for p in crossing for k in (0, -1)}
+        trails = set().union(*(trail_at.get(node, ()) for node in piece_ends))
         reached = set().union(
             *(open_at.get(node, ()) for piece in crossing for node in pieces[piece][0])
         )
+        # Or a trail a short corner sidewalk joins to an end, unless the crosswalk itself
+        # crosses that trail part way over (a cycle track beside the road it crosses).
+        midway = set().union(
+            *(
+                trail_at.get(node, ())
+                for piece in crossing
+                for node in pieces[piece][0][1:-1]
+                if node not in piece_ends
+            )
+        )
+        joined: set[int] = set()
+        for end in piece_ends if corner else ():
+            for trail, used in _corner_joins(end, corner, trail_at):
+                if trail not in midway:
+                    trails.add(trail)
+                    joined |= used
         if trails and reached - trails:
             found.update(crossing)
+            found |= joined
     return found
+
+
+def _corner_joins(
+    start: int,
+    corner: dict[int, list[tuple[int, float, int]]],
+    trail_at: dict[int, set[int]],
+) -> list[tuple[int, set[int]]]:
+    """The trails reached from a crosswalk's end `start` along the short corner sidewalks
+    (`corner`, each at most `STUB_M`), within `STUB_M` in all, each with the sidewalks the
+    shortest walk to it takes. A walk stops at the first trail it meets: the trail carries
+    the rider on from there. None from an end a trail already meets."""
+    if trail_at.get(start) or start not in corner:
+        return []
+    best = {start: 0.0}
+    heap: list[tuple[float, int, frozenset[int]]] = [(0.0, start, frozenset())]
+    joins: dict[int, tuple[float, set[int]]] = {}
+    while heap:
+        metres, node, used = heapq.heappop(heap)
+        if metres > best.get(node, math.inf):
+            continue
+        if node != start and trail_at.get(node):
+            for trail in trail_at[node]:
+                if trail not in joins or metres < joins[trail][0]:
+                    joins[trail] = (metres, set(used))
+            continue
+        for nxt, step, way in corner.get(node, ()):
+            total = metres + step
+            if total <= STUB_M and total < best.get(nxt, math.inf):
+                best[nxt] = total
+                heapq.heappush(heap, (total, nxt, used | {way}))
+    return [(trail, used) for trail, (_metres, used) in joins.items()]
 
 
 def _crossings_through_islands(

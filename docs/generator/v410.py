@@ -94,6 +94,19 @@ gap. Junctions a few yards apart, such as the two halves of a divided road, coun
     "stress": [(_RATED_2_OLD, _RATED_2_NEW, 1)],
 }
 
+# A short corner sidewalk between a crosswalk and a trail is part of the trail's crossing (the Capitol grounds, where
+# 1 to 10 m sidewalk pieces left trail crossings at LTS 4; routemaker.sidewalks.trail_crossings).
+R_CORNER_SIDEWALK = {
+    "stress": [
+        ("""crosswalk at its corner.""",
+         """crosswalk at its corner. """
+         + common.next_map("0.41.0", "From the next map update, a", "A")
+         + """ sidewalk with no bike tag of up to 33 ft [10 m]
+between a crosswalk and a trail or a sidewalk open to bikes counts as part of the trail's crossing, so the crosswalk and
+that piece count as LTS 3 too (the Capitol grounds); a longer sidewalk stays a last resort.""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 41, 0):
@@ -105,6 +118,9 @@ def apply(name: str, html: str) -> str:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_OFFLINE_BACKUP.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_CORNER_SIDEWALK.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):
