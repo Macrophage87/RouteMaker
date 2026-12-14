@@ -155,6 +155,66 @@ class TestWalkShared:
         assert refine.door_s(read) == 1146.0
 
 
+class TestWalkerLoad:
+    """A rater's walker load on a shared path (the owner, 2026-12-13, of the Jones Falls Trail
+    downtown and the Inner Harbor promenade): a practical speed cap, never stress."""
+
+    FAST = 25.0
+    NOVICE = presets.NOVICE_PLANNING_SPEED_KMH
+
+    def test_crowded_and_steady_cap_a_fast_ride_and_few_does_not(self) -> None:
+        pieces = [routing.Piece(1, *ELSEWHERE, 1000.0, use="cycleway")]
+        crowded = walk_shared.shared_s(pieces, {0: "crowded"}, self.FAST)
+        steady = walk_shared.shared_s(pieces, {0: "steady"}, self.FAST)
+        # 1 km at 6 mph is 373 s, at 10 mph 224 s, at 25 km/h 144 s.
+        assert crowded == pytest.approx(1000 * 3.6 / (6 * 1.609344) - 144.0, abs=0.1)
+        assert steady == pytest.approx(1000 * 3.6 / (10 * 1.609344) - 144.0, abs=0.1)
+        assert walk_shared.shared_s(pieces, {0: "few"}, self.FAST) == 0.0
+        assert walk_shared.shared_s(pieces, None, self.FAST) == 0.0
+
+    def test_a_fast_ride_loses_more_than_a_novice(self) -> None:
+        # The novice preset plans at 18 km/h, just over the steady cap (16.1 km/h).
+        pieces = [routing.Piece(1, *ELSEWHERE, 1000.0, use="footway")]
+        novice_steady = walk_shared.shared_s(pieces, {0: "steady"}, self.NOVICE)
+        fast_steady = walk_shared.shared_s(pieces, {0: "steady"}, self.FAST)
+        assert 0.0 < 3 * novice_steady < fast_steady
+        novice = walk_shared.shared_s(pieces, {0: "crowded"}, self.NOVICE)
+        assert 0.0 < novice < walk_shared.shared_s(pieces, {0: "crowded"}, self.FAST)
+
+    def test_the_lower_cap_wins_on_a_park_walk(self) -> None:
+        walk = [routing.Piece(1, *CAPITOL, 600.0, use="footway")]
+        park = walk_shared.extra_s(600.0, self.FAST)
+        assert walk_shared.shared_s(walk, None, self.FAST) == pytest.approx(park)
+        assert walk_shared.shared_s(walk, {0: "steady"}, self.FAST) == pytest.approx(park)
+        assert walk_shared.shared_s(walk, {0: "crowded"}, self.FAST) > park
+
+    def test_a_sidewalk_keeps_its_own_time(self) -> None:
+        pieces = [
+            routing.Piece(1, *ELSEWHERE, 300.0, use="sidewalk"),
+            routing.Piece(2, *ELSEWHERE, 20.0, use="pedestrian_crossing"),
+        ]
+        assert walk_shared.shared_s(pieces, {0: "crowded", 1: "crowded"}, self.FAST) == 0.0
+
+    def test_only_the_pieces_with_a_load_are_slowed(self) -> None:
+        pieces = [
+            routing.Piece(1, *ELSEWHERE, 500.0, use="cycleway"),
+            routing.Piece(2, *ELSEWHERE, 500.0, use="cycleway"),
+        ]
+        one = walk_shared.shared_s(pieces[:1], {0: "crowded"}, self.FAST)
+        assert walk_shared.shared_s(pieces, {1: "crowded"}, self.FAST) == pytest.approx(one)
+
+    def test_joined_parts_keep_each_pieces_load(self) -> None:
+        a = replace(reading(), walkers={0: "steady"})
+        b = replace(reading(lts4_m=200.0), walkers={1: "crowded"})
+        assert refine._joined_walkers([a, b]) == {0: "steady", 2: "crowded"}
+        assert refine._joined_walkers([reading(), reading()]) is None
+        assert routing.walkers_read(routing.Classes([("1", "none")]), [None]) is None
+        found = routing.Classes([("1", "none")])
+        found.walkers = {0: "crowded"}
+        assert routing.walkers_read(found, [None]) == {0: "crowded"}
+        assert routing.walkers_read(found, [None, None]) is None
+
+
 def test_a_grounds_file_missing_leaves_full_pace_and_plans_on(monkeypatch) -> None:
     """The release's first PC re-test failed every bike plan with FileNotFoundError: the api
     image did not copy fixtures/cbd. A missing outline now keeps that grounds' walks at the

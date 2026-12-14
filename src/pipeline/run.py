@@ -5778,6 +5778,13 @@ def build_handlers(
                 overridden=way.osm_id in context.bicycle_override_ways,
                 side_path=way.osm_id in context.use_sidepath_paths,
             )
+            # On a `bicycle=use_sidepath` road, the side path it asks riders to use, for
+            # the road panel (review RL-1); on a trail, the street it runs beside.
+            side_name = (
+                context.use_sidepath_paths.get(way.osm_id)
+                if way.osm_id in context.use_sidepath_paths
+                else sidepath_names.get(way.osm_id)
+            )
             offline = offline_network.offline_way(
                 way.osm_id,
                 way.tags,
@@ -5790,16 +5797,13 @@ def build_handlers(
                 walk_bike=way.osm_id in context.walk_bike,
                 unpaved=inferred_unpaved(way.tags),
                 mtb_only=way.osm_id in context.mtb_only,
+                # Drawn as concrete on the phone, as the route line draws it (`sidewalk`).
+                sidewalk=offline_network.ridden_sidewalk(
+                    stress.rule, getattr(stress, "adjustment", None) is not None, side_name
+                ),
             )
             if offline is not None:
                 offline_ways.add(offline)
-            # On a `bicycle=use_sidepath` road, the side path it asks riders to use, for
-            # the road panel (review RL-1); on a trail, the street it runs beside.
-            side_name = (
-                context.use_sidepath_paths.get(way.osm_id)
-                if way.osm_id in context.use_sidepath_paths
-                else sidepath_names.get(way.osm_id)
-            )
             for ordinal, piece in extract.iter_segments(way):
                 segments.add(
                     writers.segment_row(

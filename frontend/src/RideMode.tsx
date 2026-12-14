@@ -91,7 +91,7 @@ import {
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
 import { STOP_PIN_HINT } from "./rideStopPin.ts";
-import { nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
+import { STOP_DETAILS_REGION, firstLine, nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
@@ -159,6 +159,7 @@ import {
   lingerStep,
   nextStopShown,
   nearStopsStep,
+  ADVANCE_MIN_M,
   type Linger,
   skippableVia,
   viaSkipLimitS,
@@ -219,6 +220,8 @@ import { FAILURE_SHOWN_AFTER_MS, WAITING_FOR_GPS, failureShown, handOver, readOn
 import { PAUSE_CHECK_MS, PausedFixes, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud } from "./lib/nativeShell.ts";
 import { cardAtM, noteCard, turnCard } from "./lib/turnCard.ts";
+import { transitTurnCard, type BoardingNext } from "./lib/transitCard.ts";
+import { RidePip, pageOutOfSight, useCornerWindow } from "./RidePip.tsx";
 import { cueMark } from "./lib/cueTone.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
 import {
@@ -1574,9 +1577,10 @@ export function RideMode({
     const output = prefsRef.current.output;
     // A jog's next turn (`after`) in the polite region, so it is read after the turn before rather than in place of it.
     if (toScreenReader(output)) (said.urgent && !said.after ? setAssertive : setPolite)((s) => ({ text: said.text, count: s.count + 1 }));
-    // The voice as chosen; in the phone app also "my screen reader" while the page is hidden (nativeShell.ts).
+    // The voice as chosen; in the phone app also "my screen reader" while the page is hidden or in the corner window
+    // (nativeShell.ts, RidePip.tsx pageOutOfSight).
     // A turn cue's tone goes with the voice (lib/cueTone.ts): a rider with the voice off hears neither.
-    if (speaksAloud(output, document.visibilityState === "hidden")) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark));
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark));
     // A turn's "now" buzzes for its side with any output but Neither (Stephen 2026-11-13: no new switches).
     if (output !== "neither" && (said.mark === "left" || said.mark === "right")) rideBuzz(said.mark);
   }, []);
@@ -3747,6 +3751,28 @@ export function RideMode({
   // The stop card, while its stop is still ahead (the Next line's, or one of the stops list's) and not once arrived.
   const cardShown = ride.arrived || cardStop === null ? null : cardStop.point === shownPoint ? cardStop : (stops.find((s) => s.point === cardStop.point) ?? null);
   cardShownRef.current = cardShown;
+  // Coming up on the next stop (the owner, 2026-12-13: "when coming up on a stop, show the full description"): within a
+  // turn's first-cue distance (ADVANCE_MIN_M, about 500 ft) its details open under the Next line, whole, never a pop-up
+  // over the map. Once open they stay open until Next moves on (reached, marked done, skipped, another made next): a
+  // fix jittering back out past that distance would else open and close a box of a third of the screen, and the polite
+  // region would read it again each time (PR #1710 review).
+  const approachOpenFor = useRef<LonLat | null>(null);
+  const approachWithin = Boolean(togo?.stop && togo.stop.metres <= ADVANCE_MIN_M);
+  const approachKept = shownPoint !== undefined && approachOpenFor.current === shownPoint;
+  if (!approachKept) approachOpenFor.current = approachWithin && shownPoint ? shownPoint : null;
+  const approachDetails = shownStop?.details !== undefined && (approachWithin || approachKept) ? shownStop.details : null;
+  // Said once per stop (the v0.41.0 review): the screen reader hears the stop and its details in the polite region, as
+  // a note is (the box below is no live region, so it is not read again); the voice says the stop and the details'
+  // first line only, so a long list does not hold up the next turn's cue; the rest is on the screen.
+  const approachSaid = useRef<LonLat | null>(null);
+  useEffect(() => {
+    if (approachDetails === null || !shownPoint || approachSaid.current === shownPoint) return;
+    approachSaid.current = shownPoint;
+    const output = prefsRef.current.output;
+    const name = nextStopShown(togo?.stop?.number ?? 0, shownStop?.name, stopCount.current);
+    if (toScreenReader(output) || output === "neither") setPolite((s) => ({ text: `${name}. ${approachDetails}`, count: s.count + 1 }));
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(`${name}. ${firstLine(approachDetails)}`, false);
+  });
   // A tick every 30 s keeps the clock times current while no fix comes (paused, in a tunnel); a fix renders sooner.
   const [, setClockTick] = useState(0);
   useEffect(() => {
@@ -4210,7 +4236,7 @@ export function RideMode({
       } else {
         // The voice only: a screen reader hears the dialog itself as the focus moves into it, named by the closure
         // (the v0.26.0 accessibility review: an alert as well said it twice).
-        if (speaksAloud(prefsRef.current.output, document.visibilityState === "hidden")) rideVoice.speak(said, true);
+        if (speaksAloud(prefsRef.current.output, pageOutOfSight())) rideVoice.speak(said, true);
         // Only a good fix now: an old one could already be RESTART_AUTO_M away, closing it unheard (none: the next good one).
         const fix = rideRef.current.fix;
         const at = fix && fix.accuracyM <= POOR_FIX_M ? fix.point : null;
@@ -4220,16 +4246,35 @@ export function RideMode({
   }, [watched, watchAt, suddenAsk, showToast]);
   // The lock screen's live turn card in the phone app (lib/turnCard.ts): its words change as the distance counts down
   // (and with the units); the notice skips an update that changes nothing. Off route, or asked about a closure just
-  // ahead, it says so in place of a turn that no longer counts down. Arrived, it goes (a walk or a train after the line
-  // has its own cues); End ride clears it with the watch.
+  // ahead, it says so in place of a turn that no longer counts down. Arrived, it goes (a walk after the line has its own
+  // cues), but for a train or bus to wait for or ride (below); End ride clears it with the watch.
   const estNow = ride.estM;
   const offNote = ride.off ? OFF_ROUTE_KEPT_SAID : null;
   const askNote = suddenAsk ? closedAheadSaid(suddenAsk.distance, suddenAsk.name) : null;
+  // On transit (lib/transitCard.ts transitTurnCard): waiting, the boarding card's "Next train" row (onNext) or a later
+  // boarding's planned departure, on the walk to it too; on board, the time and stops to the stop to get off. Kept
+  // current by the minute while shown.
+  const [boardingShown, setBoardingShown] = useState<BoardingNext | null>(null);
+  const transitShown = arrived && (onwardPart?.kind === "transit" || !!boardingLeg);
+  const [cardClock, setCardClock] = useState(() => Date.now());
   useEffect(() => {
+    if (!transitShown) return;
+    setCardClock(Date.now());
+    const timer = window.setInterval(() => setCardClock(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [transitShown]);
+  const cardNow = useMemo(() => {
+    if (arrived) return transitTurnCard(onwardParts, onward, boardingLeg ? { leg: boardingLeg, next: boardingShown } : null, cardClock);
     const note = offNote ?? askNote;
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
-    showTurnCard(arrived ? null : note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow)));
-  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote]);
+    return note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
+  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote, onwardParts, onward, boardingLeg, boardingShown, cardClock]);
+  useEffect(() => {
+    showTurnCard(cardNow);
+  }, [cardNow]);
+  // The app's corner window (RidePip.tsx): the same card alone; arrived, the finish flag and the arrival's words.
+  const inCorner = useCornerWindow();
   // Left unanswered while the rider rides on, it closes as Keep going (as Start first does, RESTART_AUTO_M): past the
   // closure, or that far from where it was asked (the v0.26.0 accessibility review).
   const fixNow = ride.goodFix ?? ride.fix;
@@ -4571,6 +4616,7 @@ export function RideMode({
   );
   return (
     <section ref={sectionRef} className={`ride${textSize === "large" ? " ride-large" : ""}`} aria-labelledby="ride-heading">
+      {inCorner ? <RidePip card={cardNow ?? (arrived ? { ...noteCard(t(ARRIVED_SAID)), arrow: "end" } : null)} /> : null}
       <LiveRegion said={polite} urgent={false} />
       <LiveRegion said={assertive} urgent />
       <div ref={cardRef} className="cue-card">
@@ -4676,7 +4722,7 @@ export function RideMode({
               <>
                 {/* Still to board the first train or bus: its line, way, stop to get off and next departure as rows. */}
                 {boardingLeg ? (
-                  <BoardingCard leg={boardingLeg} departure={boardingDeparture} note={onwardIndex === 0 ? (trip?.boardingNote ?? null) : null} />
+                  <BoardingCard leg={boardingLeg} departure={boardingDeparture} note={onwardIndex === 0 ? (trip?.boardingNote ?? null) : null} onNext={setBoardingShown} />
                 ) : onwardPart?.kind === "walk" && onwardIndex > 0 ? null : (
                   // Everything after the line done: arrived, never the line's end words again.
                   <p className="cue-text">{onwardDone ? (tripGoesOn && rest ? rest.text : arrivedShown(destinationName)) : (trip?.finish?.shown ?? arrivedShown(destinationName))}</p>
@@ -4833,6 +4879,10 @@ export function RideMode({
                 </span>
               </button>
             )}
+            {/* The details as the stop comes up, to read at leisure; not a live region (said once, above). Empty, not shown. */}
+            <div className="ride-togo-ahead" dir="auto" {...(approachDetails && { role: "region", "aria-label": STOP_DETAILS_REGION, tabIndex: 0 })}>
+              {approachDetails}
+            </div>
             {togo.stop && !shownStop && (
               <p className="ride-togo-next ride-togo-plain" dir="auto">
                 <span className="ride-togo-name">{nextStopShown(togo.stop.number, undefined, stopCount.current)}</span>

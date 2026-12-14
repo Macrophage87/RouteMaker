@@ -749,10 +749,13 @@ export function pointRows(
   loop = false,
   isVia?: (point: LonLat) => boolean,
 ): PointRow[] {
-  // With the points' kinds (v0.7.0, lib/pointKinds.ts): stops numbered among themselves, via points unnumbered.
+  // With the points' kinds (v0.7.0, lib/pointKinds.ts): stops numbered among themselves; two via points or more too,
+  // as lib/reach.ts has them, so no two rows (their Remove and Exact spot) read the same.
   const named = isVia ? namePoints(points, isVia, loop) : null;
+  const vias = named?.filter((n) => n.role === "via").length ?? 0;
+  let via = 0;
   return points.map((point, index) => ({
-    role: named ? named[index].name : pointName(index, points.length, loop),
+    role: !named ? pointName(index, points.length, loop) : vias > 1 && named[index].role === "via" ? t("Via point {number}", { number: (via += 1) }) : named[index].name,
     place: names.name(point),
     coords: coordinatesText(point),
   }));

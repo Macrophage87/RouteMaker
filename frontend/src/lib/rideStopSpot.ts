@@ -96,3 +96,8 @@ export function skippedSaid(stop: Pick<RideStopMark, "number" | "name">): string
 export function stopOfCount(number: number, count: number): string {
   return t("Stop {number} of {count}", { number, count: Math.max(number, count) });
 }
+
+/** A stop's details as the voice says them coming up: the first line with words, the rest left on the screen (v0.41.0 review). */
+export function firstLine(details: string): string {
+  return details.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== "") ?? "";
+}
