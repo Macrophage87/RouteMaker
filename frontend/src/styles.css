@@ -11226,6 +11226,54 @@ summary.closure-notices-heading {
   flex-basis: 100%;
 }
 
+/* Go's More direct and Calmer as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner,
+   2026-12-14: "make the button one large color. Grey for more direct, green for calmer"): side by side in one row (two
+   fit at 360 px), each one solid fill with white text, its name and the start icon on one line, its figures on the
+   next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, so the small figures
+   pass 4.5:1 too. Not Start ride's blue. Their lines on the map keep the route choice's own colours
+   (lib/routeChoice.ts), away from the stress tiers' greens. */
+.go-start > .neighbour-starts {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel .neighbour-starts .neighbour-start {
+  flex: 1 1 9rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 10px;
+  text-align: start;
+  font-size: 0.95rem;
+  color: #fff;
+  background: #4b5563;
+  border: 1px solid #4b5563;
+}
+
+.panel .neighbour-starts .neighbour-start-calmer {
+  background: #15803d;
+  border-color: #15803d;
+}
+
+.neighbour-start-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.neighbour-start-line {
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
 /* Go's Start ride and Broadcast, last in the route and pinned to the sheet's bottom edge at half and full height,
    where a thumb reaches (the owner's P1, 2026-10-28): what scrolls passes under them. Out to the sheet's sides, so
    nothing shows beside or under them: the scroller's own 10 px at the foot (.panel-scroll) is covered too. */

@@ -26,6 +26,7 @@ import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from 
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
+import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
 import {
@@ -775,15 +776,18 @@ export function App() {
     dials: Dials;
     options: NeighbourOption[];
     keepRouter: number;
+    /** Asked for in Go, where More direct and Calmer are Start buttons of their own and leave the routes chip its rows (S2). */
+    go: boolean;
   } | null>(null);
   const kept = useMemo(
     () =>
       neighbours && answer && neighbours.answer === answer
-        ? keptNeighbours(answer, neighbours.options, neighbours.preset, neighbours.dials, neighbours.keepRouter)
+        ? keptNeighbours(answer, neighbours.options, neighbours.preset, neighbours.dials, neighbours.keepRouter, neighbours.go)
         : [],
     [neighbours, answer],
   );
-  const picked = useMemo(() => withNeighbours(answer, kept), [answer, kept]);
+  const neighboursGo = neighbours?.go === true;
+  const picked = useMemo(() => withNeighbours(answer, kept, neighboursGo), [answer, kept, neighboursGo]);
   // The rider's own route stays the same object when the options come, so nothing keyed on it (the map's fit, its
   // sentence) runs again for them.
   const route = choice === 0 ? shownRoute(answer, 0, aroundAvoid) : shownRoute(picked, choice, aroundAvoid);
@@ -1688,7 +1692,7 @@ export function App() {
       // pressed or a ride is on, not for a long ride, and not on a ride type that offers neither.
       // Plan asks for the named options alone, Fewer turns and All paved (the backlog's "fewer turns" item, 2026-11-12),
       // where the route has the turns or the unpaved riding for one to be worth asking (lib/neighbours.ts neighbourKinds):
-      // Plan's traffic slider is its More direct and Trailmaxxed.
+      // Plan's traffic slider is its More direct and Calmer.
       after: (plan: Plan, final: RouteResult) => {
         const neighbours = neighboursAfter(plan, final);
         // A saved route just opened: its quiet requests first (openSaved), then the neighbours, one at a time.
@@ -1712,6 +1716,7 @@ export function App() {
           options: result.options,
           keepRouter:
             before && before.answer === answer ? before.keepRouter : Math.min(now.choice, answer.candidates?.length ?? 0),
+          go: modeRef.current === "go",
         }));
       },
     });
@@ -2372,7 +2377,7 @@ export function App() {
   useEffect(() => {
     if (kept.length === 0 || neighboursSaidFor.current === neighbours) return;
     neighboursSaidFor.current = neighbours;
-    announce(neighboursSaid(kept, displacedBy(answer, picked, kept)));
+    announce(neighboursSaid(kept, displacedBy(answer, picked, kept), neighbours?.go === true));
   }, [kept, neighbours, announce, answer, picked]);
   // Shows `shown` and says `said` in its place, in one announcement.
   const setNoticeSaying = (shown: string, said: string) => {
@@ -4858,6 +4863,11 @@ export function App() {
     return !!open && open.ride && !!open.lead && !open.own && open.answer === route;
   };
   const startRideChecked = () => sameRideFirst(() => startRideNoted(""), false, undefined, true);
+  // Go's More direct and Calmer as Start buttons (RoutePanel NeighbourStarts): the option chosen, as its line on
+  // the map chooses it (no setting changes), then Start ride on it, in the one press. Nothing at all while a start is
+  // under way (its closure check, the ride opening, or a question it asked), so its route is not changed under it.
+  const startPending = () => closureChecking.current || rideOpening !== null || closureAsk !== null || computerAsk !== null || sameRideAsk !== null;
+  const startChoice = useChooseThenStart(choose, startRideChecked, startPending);
   // `note`: what the ride screen says once up (rideStart.note): Broadcast's link copied, else nothing. Set by each press,
   // so a ride started any other way after a Broadcast that did not start one says nothing.
   const startRideNoted = (note: string) => {
@@ -7596,7 +7606,7 @@ export function App() {
         mode, actions, stations, go, transitControls,
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
-        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
+        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
         waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).

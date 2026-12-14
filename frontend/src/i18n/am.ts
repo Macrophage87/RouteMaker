@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ይበልጥ ቀጥተኛ",
   "Fewer turns": "ያነሱ መታጠፊያዎች",
   "All paved": "ሁሉም የተነጠፈ",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "{change} በተጨናነቀ መንገድ",
   "Nearest by bike from here": "ከዚህ በብስክሌት በጣም ቅርብ",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "እዚህ ምንም የMetro ወይም የአውቶቡስ ጥምረት ማቀድ አይቻልም። መንገዱን በሙሉ በብስክሌት ይሞክሩ።",
   "No bikeshare plan": "የጋራ ብስክሌት ዕቅድ የለም",
@@ -2645,4 +2647,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "በ{time} ውስጥ ይውረዱ",
   "Get off at next stop": "በሚቀጥለው ፌርማታ ይውረዱ",
+  "Via point {number}": "መተላለፊያ ነጥብ {number}",
 };

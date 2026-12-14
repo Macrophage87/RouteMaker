@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ตรงกว่า",
   "Fewer turns": "เลี้ยวน้อยกว่า",
   "All paved": "ทางลาดยางทั้งหมด",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "ถนนพลุกพล่าน {change}",
   "Nearest by bike from here": "ใกล้ที่สุดเมื่อปั่นจากที่นี่",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "วางแผนการต่อ Metro หรือรถบัสที่นี่ไม่ได้ ลองปั่นตลอดทาง",
   "No bikeshare plan": "ไม่มีแผนจักรยานสาธารณะ",
@@ -2645,4 +2647,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "ลงในอีก {time}",
   "Get off at next stop": "ลงที่ป้ายถัดไป",
+  "Via point {number}": "จุดผ่าน {number}",
 };
