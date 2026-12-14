@@ -39,9 +39,10 @@ export class ViaMarks {
   // A stop's details (Stephen 2026-12-13: "if you go to the grocery store give the shopping list", "Or for intervals,
   // the prescription"): the rider's own words, shown on Ride's stop card; none for most stops.
   private readonly details = new WeakMap<LonLat, string>();
-  // The start or the end asked for exactly where it is (Stephen 2026-12-14: "We should prefer the bike infrastructure,
-  // but there needs to be a mechanism to force a point"): Plan's "Exact spot", sent as `exact_points` by the ends'
-  // places now (exactIndices), so it stays right however points are added, removed or put in order.
+  // A point asked for exactly where it is (Stephen 2026-12-14: "We should prefer the bike infrastructure, but there
+  // needs to be a mechanism to force a point"; for vias, "Exact spot to pin, given that there's now an override"):
+  // Plan's "Exact spot", sent as `exact_points` by the points' places now (exactIndices), so it stays right however
+  // points are added, removed or put in order.
   private readonly exacts = new WeakSet<LonLat>();
 
   /** Whether this pair is planned from or to exactly where it sits (Plan's "Exact spot"). */
@@ -256,28 +257,23 @@ export function drawnLegs(points: readonly LonLat[], isDrawn: (p: LonLat) => boo
 }
 
 /**
- * The exact ends' indices, for the route request (`exact_points`) and the link (`ex`): the start, and the end where
- * there is one (a loop's last point is a stop), each where it is marked exact.
+ * The exact points' indices, for the route request (`exact_points`) and the link (`ex`): every point, start, stop, via
+ * or end, may be one (each one the server may move, core/street_front.py, can be pinned).
  */
-export function exactIndices(points: readonly LonLat[], isExact: (p: LonLat) => boolean = VIA_MARKS.isExact, loop = false): number[] {
-  return exactRows(points.length, loop).filter((i) => isExact(points[i]));
-}
-
-/** The rows of `count` points that offer "Exact spot": the start, and the end where there is one. */
-export function exactRows(count: number, loop: boolean): number[] {
-  return count === 0 ? [] : loop || count < 2 ? [0] : [0, count - 1];
+export function exactIndices(points: readonly LonLat[], isExact: (p: LonLat) => boolean = VIA_MARKS.isExact): number[] {
+  return points.flatMap((p, i) => (isExact(p) ? [i] : []));
 }
 
 /**
- * The link's `ex` field read back (`ex=0,3`, as the connector writes it, mcp/routemaker_mcp.py): the start and the end
- * of a plan of `count` points only, in order, each once.
+ * The link's `ex` field read back (`ex=0,2,3`, as the connector writes it, mcp/routemaker_mcp.py): the points of a plan
+ * of `count` points only, in order, each once.
  */
 export function decodeExact(value: string | null, count: number): number[] {
   const named = (value ?? "").split(",");
-  return exactRows(count, false).filter((i) => named.includes(String(i)));
+  return Array.from({ length: count }, (_, i) => i).filter((i) => named.includes(String(i)));
 }
 
-/** Plan's box on the start and the end, its (i)'s name and the one sentence it opens. */
+/** Plan's box on each point's row, its (i)'s name and the one sentence it opens. */
 export const EXACT_LABEL = "Exact spot";
 export const EXACT_INFO = "Route to this exact spot instead of the nearest bike lane or street.";
 

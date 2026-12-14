@@ -1209,6 +1209,8 @@ export interface RouteResponse {
   dirt_closed?: boolean;
   /** Trip points the planner moved: one inside the National Zoo goes to its bike racks; a Mass Ride's point on a street with rails in it goes to the nearest cross street (core/mass_rails.py). */
   moved_points?: { index: number; asked: LonLat; routed: LonLat; reason: "zoo_racks" | "rail_street" | "restricted_gate"; note: string }[];
+  /** Points asked on the bike way or street beside where they were put (core/street_front.py): Plan's Exact spot shows on these. */
+  fronted_points?: number[];
   /**
    * Notes on a stop or the end (core.api.PointNoteOut; the owner, 2026-10-29): one on a road not open to the public,
    * which the route still goes to. Shown and said as the moved points are (lib/summary.ts movedPointsNote).
@@ -1794,9 +1796,8 @@ export const FOLLOW_MAX_POINTS = 5000;
 export function routeRequestBody(points: readonly LonLat[], preset: PresetId, options: RouteRequestOptions = {}): string {
   // A Rebalance Ride plans from its start alone (core/bikeshare.py): an end kept from another ride type is not sent.
   const sent = preset === "rebalance" ? points.slice(0, 1) : points;
-  // The ends asked for exactly where they are, by their places in what is sent: a loop's last point is a stop.
-  const loop = options.dials?.loop === true && preset !== "mass-ride" && !twoPointsOnly(preset);
-  const exact = exactIndices(sent, VIA_MARKS.isExact, loop);
+  // The points asked for exactly where they are, by their places in what is sent.
+  const exact = exactIndices(sent, VIA_MARKS.isExact);
   // confirm_long only when the rider said yes to a long plan (LONG-RIDE
   // contract); the API asks anonymous riders first with a 409.
   return JSON.stringify({
@@ -1828,7 +1829,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
       : {}),
     // The legs drawn in Plan's manual mode, straight between their points. Never on a two-point ride type.
     ...(options.straight?.length && !twoPointsOnly(preset) ? { straight_legs: [...options.straight] } : {}),
-    // The start or end asked for exactly where it is: not moved onto the nearest bike way or street (core/street_front.py).
+    // The points asked for exactly where they are: not moved onto the nearest bike way or street (core/street_front.py).
     ...(exact.length ? { exact_points: exact } : {}),
     // The roads the rider marked closed on this ride (Ride's Road closed): sent with its re-plans only.
     ...(options.blocked?.length ? { blocked_lines: options.blocked.map((line) => line.map((p) => [p[0], p[1]])) } : {}),

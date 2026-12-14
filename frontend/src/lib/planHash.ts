@@ -68,8 +68,8 @@ export interface Plan {
   /** The legs drawn in Plan's manual mode (`line=0,2`: leg i runs from point i to i + 1); empty for an older link. */
   drawn: number[];
   /**
-   * The start or end asked for exactly where it is (`ex=0,3`, Stephen 2026-12-14: Plan's "Exact spot", the connector's
-   * `exact_points`), by index: 0 and the last point only; empty for an older link.
+   * The points asked for exactly where they are (`ex=0,3`, Stephen 2026-12-14: Plan's "Exact spot", the connector's
+   * `exact_points`), by index: any point, a via's or a stop's too; empty for an older link.
    */
   exact: number[];
   /** The stops' own names by index (`sn=2:Union Market`, Stephen 2026-10-24); empty for an older link. */
@@ -103,8 +103,8 @@ export function encodePlan(
   icons: ReadonlyMap<number, NoteIcon> = stopIcons(points, VIA_MARKS.iconOf, VIA_MARKS.isVia, dials?.loop === true),
   // The stops' details, likewise (2026-12-13).
   details: ReadonlyMap<number, string> = stopDetails(points, VIA_MARKS.detailsOf, VIA_MARKS.isVia, dials?.loop === true),
-  // The start or end asked for exactly where it is, likewise (2026-12-14), so a link, a saved route and a kept route's key carry it.
-  exact: readonly number[] = exactIndices(points, VIA_MARKS.isExact, dials?.loop === true),
+  // The points asked for exactly where they are, likewise (2026-12-14), so a link, a saved route and a kept route's key carry it.
+  exact: readonly number[] = exactIndices(points, VIA_MARKS.isExact),
 ): string {
   const params = new URLSearchParams();
   if (points.length) {
@@ -115,7 +115,7 @@ export function encodePlan(
   if (vias.length) params.set("via", vias.join(","));
   // The legs drawn in Plan's manual mode (v0.9.1): a new field an older link does not have, and means none.
   if (drawn.length) params.set("line", drawn.join(","));
-  // The start or end asked for exactly where it is (2026-12-14), as the connector writes it (`ex=0,3`); absent is none.
+  // The points asked for exactly where they are (2026-12-14), as the connector writes it (`ex=0,3`); absent is none.
   if (exact.length) params.set("ex", exact.join(","));
   // The stops' own names (2026-10-24): a new field an older link does not have, and means none.
   for (const value of encodeStopNames(names)) params.append("sn", value);

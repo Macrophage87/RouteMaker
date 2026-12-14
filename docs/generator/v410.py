@@ -94,17 +94,20 @@ gap. Junctions a few yards apart, such as the two halves of a divided road, coun
     "stress": [(_RATED_2_OLD, _RATED_2_NEW, 1)],
 }
 
-# A start or end by a last-resort sidewalk goes to a bike way first (the owner, 2026-12-14: "We should prefer the bike
-# infrastructure, but there needs to be a mechanism to force a point"; core.street_front.kerb_point, `exact_points`).
+# A start, stop, via or end by a last-resort sidewalk goes to a bike way first (the owner, 2026-12-14: "We should prefer
+# the bike infrastructure, but there needs to be a mechanism to force a point"; for vias, "Exact spot to pin, given that
+# there's now an override"; core.street_front.kerb_point, `exact_points`).
 R_BIKE_WAY_FIRST = {
     "routing": [
-        ("""sidewalk ridden only as a last resort is reached from the street beside it, within about 150 ft [45 m], and you walk
+        ("""In the same way a stop, the end or the start whose nearest way is a
+sidewalk ridden only as a last resort is reached from the street beside it, within about 150 ft [45 m], and you walk
 the last few steps; a sidewalk priced as a link (beside no road, or the only link between two trails), or one with
 a bike way nearer than the street, keeps the point.""",
-         """sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
+         """In the same way a stop, a via point, the end or the start whose nearest way is a
+sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
 cycle track or a pedestrian street open to bikes, or else from the street beside it, and you walk the last few steps; a
-sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. To keep the start
-or the end exactly where you put it, tick "Exact spot" on it in Plan.""", 1),
+sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. A via point on a road
+stays on that road. To keep any point exactly where you put it, tick "Exact spot" on its row in Plan.""", 1),
     ],
 }
 

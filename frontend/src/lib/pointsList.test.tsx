@@ -1,11 +1,12 @@
 // The panel's points list, rendered as the rider sees it (testSupport/render.ts; MERGE-SEARCH re-check R16), and Plan's
-// "Exact spot" box on the start and the end (Stephen 2026-12-14: "there needs to be a mechanism to force a point").
+// "Exact spot" box on a point the plan moved or one pinned (Stephen 2026-12-14: "there needs to be a mechanism to force a
+// point"; for vias, "Exact spot to pin, given that there's now an override").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, useState } from "react";
 import { click, render, nameOf, shown } from "../testSupport/render.ts";
 import { PointsList } from "./pointsList.ts";
-import { placeArea, type PointRow } from "./geocode.ts";
+import { placeArea, pointRows, type PointRow } from "./geocode.ts";
 import { VIA_MARKS, EXACT_INFO } from "./pointKinds.ts";
 import { routeRequestBody } from "./api.ts";
 import type { LonLat } from "./geo.ts";
@@ -65,13 +66,17 @@ test("the point being changed shows its search box in its own row, in place of i
 
 // ---- Exact spot -------------------------------------------------------------------------------------------------
 
-test("Exact spot is a box on the start's and the end's rows only, named for its point, with an (i) for its one sentence", async () => {
-  const screen = await render(<PointsList rows={ROWS} onRemove={noop} removeRef={noop} exact={{ loop: false, isExact: (i) => i === 2, onToggle: noop }} />);
+test("Exact spot is a box only on a row the plan moved or one pinned, named for its point, with an (i) for its one sentence", async () => {
+  // Start, two via points, a stop, the end: the plan moved the start and the second via; the end is pinned.
+  const points: LonLat[] = [[-77.05, 38.889], VIA_MARKS.via([-77.03, 38.895]), VIA_MARKS.via([-77.025, 38.9]), [-77.02, 38.9], [-77.007, 38.898]];
+  const rows = pointRows(points, { name: () => undefined }, false, VIA_MARKS.isVia);
+  const exact = { isExact: (i: number) => i === 4, shown: (i: number) => i === 0 || i === 2 || i === 4, onToggle: noop };
+  const screen = await render(<PointsList rows={rows} onRemove={noop} removeRef={noop} exact={exact} />);
   const boxes = screen.all("checkbox");
-  assert.deepEqual(boxes.map(nameOf), ["Exact spot, Start", "Exact spot, End"]);
-  assert.deepEqual(boxes.map((b) => (b as HTMLInputElement).checked), [false, true]);
-  const rows = [...screen.container.querySelectorAll("li")];
-  assert.equal(rows[1].querySelector("input"), null, "no box on a stop");
+  // Two via points are numbered, so no two boxes (nor Removes) read the same.
+  assert.deepEqual(boxes.map(nameOf), ["Exact spot, Start", "Exact spot, Via point 2", "Exact spot, End"]);
+  assert.deepEqual(boxes.map((b) => (b as HTMLInputElement).checked), [false, false, true]);
+  assert.ok(screen.button("Remove Via point 1") && screen.button("Remove Via point 2"));
   // The sentence is the box's description, shown under (i).
   const info = screen.get("button", "About Exact spot, Start");
   const sentence = document.getElementById(boxes[0].getAttribute("aria-describedby")!)!;
@@ -84,10 +89,7 @@ test("Exact spot is a box on the start's and the end's rows only, named for its 
   assert.ok(shown(sentence));
 });
 
-test("a loop has no end row: Exact spot on its start alone; Go (no exact prop) has none", async () => {
-  const loop = await render(<PointsList rows={ROWS} onRemove={noop} removeRef={noop} exact={{ loop: true, isExact: () => false, onToggle: noop }} />);
-  assert.deepEqual(loop.all("checkbox").map(nameOf), ["Exact spot, Start"]);
-  await loop.unmount();
+test("Go (no exact prop) has no Exact spot box", async () => {
   const go = await render(<PointsList rows={ROWS} onRemove={noop} removeRef={noop} />);
   assert.equal(go.all("checkbox").length, 0);
 });
@@ -103,8 +105,8 @@ function Harness({ start, onPoints }: { start: LonLat[]; onPoints: (points: LonL
       onRemove={noop}
       removeRef={noop}
       exact={{
-        loop: false,
         isExact: (i) => VIA_MARKS.isExact(points[i]),
+        shown: () => true,
         onToggle: (i) => setPoints(points.map((p, k) => (k === i ? VIA_MARKS.withExact(p, !VIA_MARKS.isExact(p)) : p))),
       }}
     />
@@ -113,7 +115,7 @@ function Harness({ start, onPoints }: { start: LonLat[]; onPoints: (points: LonL
 
 const sentExact = (points: readonly LonLat[]) => (JSON.parse(routeRequestBody(points, "default")) as { exact_points?: number[] }).exact_points;
 
-test("ticking Exact spot sends exact_points by the ends' places, right after stops are added, put in order or removed", async () => {
+test("ticking Exact spot sends exact_points by the points' places, right after stops are added, put in order or removed", async () => {
   let now: LonLat[] = [];
   let set: (next: LonLat[]) => void = noop;
   const a: LonLat = [-77.05, 38.889];
@@ -140,14 +142,17 @@ test("ticking Exact spot sends exact_points by the ends' places, right after sto
   // Unticked: the end is no longer sent.
   await click(screen.get("checkbox", "Exact spot, End"));
   assert.deepEqual(sentExact(now), [0]);
-  // A stop marked exact is never sent: only the start and the end are asked for exactly.
-  assert.deepEqual(sentExact([now[0], VIA_MARKS.exact([-77.03, 38.9]), now[1]]), [0]);
+  // A via or a stop ticked is sent by its place too, and stays with its point when another is added before it.
+  await click(screen.get("checkbox", "Exact spot, Stop 1"));
+  assert.deepEqual(sentExact(now), [0, 1]);
+  await act(async () => set([now[0], [-77.015, 38.905], now[1], now[2]]));
+  assert.deepEqual(sentExact(now), [0, 2]);
 });
 
-test("a loop sends its start alone; a Rebalance Ride, which sends its start alone, never an end beyond it", () => {
+test("a loop sends its last point too, a stop the route rides through; a Rebalance Ride, which sends its start alone, never a point beyond it", () => {
   const start = VIA_MARKS.exact([-77.05, 38.889]);
   const last = VIA_MARKS.exact([-77.02, 38.9]);
   const loop = JSON.parse(routeRequestBody([start, last], "default", { dials: { loop: true } as never })) as { exact_points?: number[] };
-  assert.deepEqual(loop.exact_points, [0]);
+  assert.deepEqual(loop.exact_points, [0, 1]);
   assert.deepEqual((JSON.parse(routeRequestBody([start, last], "rebalance")) as { exact_points?: number[] }).exact_points, [0]);
 });

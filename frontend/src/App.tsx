@@ -105,7 +105,6 @@ import { FINDING_ORDER_SAID, STILL_FINDING_ORDER_SAID, applyAnswer, bestOrderOff
 import {
   VIA_MARKS,
   drawnLegs,
-  exactRows,
   MANUAL_LABEL,
   MANUAL_OFF_SAID,
   MANUAL_ON_SAID,
@@ -3572,12 +3571,12 @@ export function App() {
     },
     [commit, announce, loopVias, namer],
   );
-  // Plan's "Exact spot" on the start or the end (Stephen 2026-12-14: "there needs to be a mechanism to force a point"):
+  // Plan's "Exact spot" on a point's row (Stephen 2026-12-14: "there needs to be a mechanism to force a point"):
   // a new pair at the same place, exact or not, one edit, so Undo takes it back. The mark is on the pair, so the
   // request's `exact_points` follow it however points are added, removed or put in order (lib/pointKinds.ts exactIndices).
   const toggleExact = (index: number) => {
     const current = pointsRef.current;
-    if (exactRows(current.length, loopVias).includes(index)) commit(current.map((p, i) => (i === index ? VIA_MARKS.withExact(p, !VIA_MARKS.isExact(p)) : p)));
+    if (current[index]) commit(current.map((p, i) => (i === index ? VIA_MARKS.withExact(p, !VIA_MARKS.isExact(p)) : p)));
   };
   // A stop's own name (Stephen 2026-10-24: a new stop "should also ask for a name"): a Ctrl+click on the map, or the
   // road panel's Add as stop (a long press), asks for one before the stop is added; a stop's point menu names it
@@ -7316,6 +7315,9 @@ export function App() {
         }}
       />
     ) : null;
+  // The points the last plan asked on the bike way or street beside them (the API's `fronted_points`), by place: Plan's
+  // Exact spot box shows on those rows and on a pinned one, not on every row (the owner: no clutter).
+  const fronted = (point: LonLat) => !!answer?.fronted_points?.some((i) => String(routedPoints[i]) === String(point));
   const pointsSection = (
     <PointsSection key="points"
       {...{
@@ -7324,7 +7326,7 @@ export function App() {
         searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials,
         dials, accessMode, namer, located: fromHere, removeAt, reorderPoint,
         // Plan's alone: Go keeps one control per feature, and still sends a mark from Plan or a link.
-        toggleExact: mode === "plan" ? toggleExact : undefined, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
+        toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
         undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", tips, setTips, tipsId,

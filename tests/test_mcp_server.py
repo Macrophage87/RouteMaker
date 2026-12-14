@@ -1950,6 +1950,80 @@ def test_a_links_exact_ends_are_read_back() -> None:
     ] == [0]
 
 
+def test_exact_vias_by_name_or_index_follow_their_points(tools) -> None:
+    """The owner, 2026-12-14: a via on a sidewalk goes to the bike way, "Exact spot to pin,
+    given that there's now an override"."""
+    points = [[-77.03, 38.9], [-77.025, 38.902], [-77.02, 38.905], [-76.99741, 38.90861]]
+    out = tools.call(
+        "plan_route", {"points": points, "via_points": [1, 2], "exact_points": ["vias"]}
+    )
+    assert StandIn.routes[-1]["exact_points"] == [1, 2]
+    assert "ex=1,2" in out["link"]
+    # By index: it stays with its point when one is added before it.
+    out = tools.call("plan_route", {"points": points, "via_points": [1, 2], "exact_points": [2]})
+    assert StandIn.routes[-1]["exact_points"] == [2]
+    tools.call(
+        "revise_route",
+        {"draft_id": out["draft_id"], "add_points": [{"after": 0, "point": [-77.028, 38.9]}]},
+    )
+    assert StandIn.routes[-1]["exact_points"] == [3]
+    # And is dropped with it.
+    tools.call("revise_route", {"draft_id": out["draft_id"], "remove_points": [2]})
+    assert "exact_points" not in StandIn.routes[-1]
+
+
+def test_a_metro_station_put_in_is_not_pinned_with_the_riders_vias(tools, monkeypatch) -> None:
+    """ "vias" in exact_points names the rider's via points: a station fix_metro_rounds puts in
+    as a via is not asked for exactly too, and the rider's vias after it keep their pins."""
+    points = [[-77.03, 38.9], [-77.025, 38.902], [-77.02, 38.905], [-76.99741, 38.90861]]
+
+    def fix(plan, stations):
+        return [*plan.points[:2], (-77.022, 38.903), *plan.points[2:]], [1, 2, 3], "Station"
+
+    monkeypatch.setattr(mcp, "with_metro_fix", fix)
+    tools.call(
+        "plan_route",
+        {
+            "points": points,
+            "via_points": [1, 2],
+            "exact_points": ["vias"],
+            "max_miles_from_metro": 3,
+            "fix_metro_rounds": 1,
+        },
+    )
+    assert StandIn.routes[0]["exact_points"] == [1, 2]
+    assert StandIn.routes[1]["via_points"] == [1, 2, 3]
+    assert StandIn.routes[1]["exact_points"] == [1, 3]
+
+
+def test_a_pinned_via_is_not_moved_to_its_spur_junction() -> None:
+    """A via the route reaches by an out-and-back moves to where the spur leaves the road, but
+    not one asked for exactly (`exact_points`): the rider pinned it there."""
+    tip = (-77.015, 38.905)
+    line = [[-77.03, 38.9], [-77.015, 38.9], [-77.015, 38.9025], [-77.015, 38.905]]
+    line += [[-77.015, 38.9025], [-77.015, 38.9], [-77.0, 38.9]]
+    answer = {"geometry": {"coordinates": line}}
+    points = [(-77.03, 38.9), tip, (-77.0, 38.9)]
+    free = mcp.Plan(points, [1], "default", answer, None, {"via_points": [1]})
+    moved, _vias, count = mcp.without_spurs(free)
+    assert count == 1 and moved[1] != tip
+    pinned = mcp.Plan(points, [1], "default", answer, None, {"exact_points": [1]})
+    assert mcp.without_spurs(pinned) is None
+
+
+def test_a_links_exact_vias_are_read_back() -> None:
+    fragment = (
+        "#p=-77.03000,38.90000;-77.02500,38.90200;-77.02000,38.90500;-76.99741,38.90861"
+        "&via=1,2&ex=0,2,3&preset=default&v=2"
+    )
+    points, vias, preset, options = mcp.parse_fragment(fragment)
+    assert options["exact_points"] == ["start", 2, "end"]
+    body = mcp.request_body(points, vias, preset, options)
+    assert body["exact_points"] == [0, 2, 3]
+    loop = mcp.parse_fragment(fragment.replace("&v=2", "&loop=1&v=2"))[3]
+    assert loop["exact_points"] == ["start", 2, 3]
+
+
 def test_a_loop_has_no_exact_end_of_its_own():
     """A loop's last point is a stop, as the app has it, so "end" names none there."""
     assert mcp.exact_indices(["start", "end"], 4, loop=True) == [0]

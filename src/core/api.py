@@ -824,8 +824,8 @@ class RouteIn(Schema):
         default_factory=list,
         max_length=MAX_POINTS,
         description=(
-            "v0.41.0: the indices into `points` asked for exactly where they are (the start or"
-            " the end the rider forced): never moved off a last-resort sidewalk onto a bike"
+            "v0.41.0: the indices into `points` asked for exactly where they are (a start, stop,"
+            " via or end the rider forced): never moved off a last-resort sidewalk onto a bike"
             " way or a street, nor from an alley to the street a building fronts. A point inside"
             " a closed site still goes to its gate. Absent: each point may be moved so."
         ),
@@ -3570,6 +3570,15 @@ class RouteBody(Schema):
     # without a second request and the merged sentences are worded in one place.
     description_overview: list[DescriptionEntryOut] | None = None
     moved_points: list[MovedPointOut] = Field(default_factory=list)
+    fronted_points: list[int] = Field(
+        default_factory=list,
+        description=(
+            "v0.41.0: the indices into `points` asked on the bike way or street beside a"
+            " last-resort sidewalk, or on the street a building fronts, not where they were put,"
+            " or that would be but for `exact_points` (Plan's Exact spot box shows on these)."
+            " Not told to the rider."
+        ),
+    )
     point_notes: list[PointNoteOut] = Field(default_factory=list)
     walk_in: WalkInOut | None = None
     # The Avoid-rated junctions it passes, in route order (FOLLOWUP-ISECT-AVOID, 307-310),
