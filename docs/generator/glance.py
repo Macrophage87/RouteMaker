@@ -16,12 +16,22 @@ def panel(fig: str, points: str, find: str) -> str:
 </div>"""
 
 
+# Who rates a road. Since 2026-11-13 the agencies' levels are shown beside ours, never used
+# (agency_lts.COMPARISON_ONLY); the pages say so from v0.41.0.
+STRESS_SOURCES = (
+    [("1. Community input", "corrections, the 2026 review"), ("2. LTS formula", "OpenStreetMap, street facts"),
+     ("Agency ratings", "shown beside ours, not used"), ("MDOT SHA's 5", "bikes banned: road closed")]
+    if common.V410 else
+    [("1. Community corrections", "approved by hand"), ("2. Local agency", "MoCo, DDOT"),
+     ("3. State agency", "MDOT SHA"), ("4. LTS formula", "OpenStreetMap, street facts")]
+)
+
+
 def stress() -> str:
     F = "glance-stress"
     g = []
     g.append(text(10, 20, "Who rates the road (first one wins)", "tb"))
-    srcs = [("1. Community corrections", "approved by hand"), ("2. Local agency", "MoCo, DDOT"),
-            ("3. State agency", "MDOT SHA"), ("4. LTS formula", "OpenStreetMap, street facts")]
+    srcs = STRESS_SOURCES
     for i, (a, b) in enumerate(srcs):
         g.append(box(10, 32 + i * 50, 230, 42, [a, b], "bxa" if i == 0 else "bx"))
     g.append(arrow(F, 244, 128, 300, 128))
@@ -35,11 +45,15 @@ def stress() -> str:
     g.append(box(510, 156, 240, 58, ["Sets routing costs", "busier roads count as longer"]))
     return figure(
         F, "Stress ratings at a glance",
-        "Four sources can rate a road, and the first that does wins: community corrections approved by hand, "
-        "a local agency (Montgomery County or DDOT), the state agency (Maryland's State Highway "
-        "Administration), then RouteMaker's own LTS formula from OpenStreetMap and street facts. Each road "
-        "gets one level: LTS 1, 2, 3, 4, 4.5 or Avoid. The level colors the map and sets what the road "
-        "costs when a route is chosen.",
+        ("A road's level comes from community input, corrections approved by hand and the 2026 review of "
+         "every road, and otherwise from RouteMaker's own LTS formula from OpenStreetMap and street facts. "
+         "Montgomery County's, DDOT's and Maryland SHA's ratings are shown beside ours, never used as the "
+         "level; Maryland SHA's 5 means bikes are banned, and closes the road. " if common.V410 else
+         "Four sources can rate a road, and the first that does wins: community corrections approved by hand, "
+         "a local agency (Montgomery County or DDOT), the state agency (Maryland's State Highway "
+         "Administration), then RouteMaker's own LTS formula from OpenStreetMap and street facts. ")
+        + "Each road gets one level: LTS 1, 2, 3, 4, 4.5 or Avoid. The level colors the map and sets what "
+        "the road costs when a route is chosen.",
         760, 240, "\n".join(g),
         "Where a rating comes from, and what it is used for.",
         narrow=stress_narrow(),
@@ -286,8 +300,7 @@ def stress_narrow() -> tuple[int, str]:
     F = "glance-stress-n"
     g = [_lines(10, 22, ["Who rates the road", "(first one wins)"], "tb")]
     y = 54
-    srcs = [("1. Community corrections", "approved by hand"), ("2. Local agency", "MoCo, DDOT"),
-            ("3. State agency", "MDOT SHA"), ("4. LTS formula", "OpenStreetMap, street facts")]
+    srcs = STRESS_SOURCES
     for i, (a, b) in enumerate(srcs):
         g.append(box(10, y, W, 54, [a, b], "bxa" if i == 0 else "bx", lh=NARROW_LH))
         y += 60

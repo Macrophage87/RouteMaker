@@ -141,6 +141,99 @@ you wait, then the time and stops to the stop to get off, and "Get off at next s
 }
 
 
+# Which rating wins, as the code has it since 2026-11-13 (routemaker.agency_lts COMPARISON_ONLY; chosen() drops
+# them): community input, else the formula. The agencies' levels are read and shown beside ours on the road panel,
+# never used as the level (the owner, 2026-11-13: "If the only row in why is agency, it's not a valid rating"); MDOT
+# SHA's 5, a ban, still closes the road. The figures are content.py's and glance.py's (common.V410).
+_RATING_SOURCE = """A road's level comes from community input: corrections approved by hand, and the 2026 review of
+every road. Where neither rates a road, RouteMaker's own formula does. Montgomery County's, DDOT's and Maryland SHA's
+ratings are read and shown beside ours on the road panel, but never used as the level; a road Maryland SHA rates 5
+(bicycles prohibited) is still closed to bikes."""
+R_WHICH_RATING = {
+    "how-it-works": [
+        ("""<p>A road's level comes from the first of these that rates it: community corrections, approved by hand;
+a local agency (Montgomery County or the District); a state agency (Maryland's State Highway
+Administration); then RouteMaker's own formula. DDOT's 2020 rating gives way to the formula where a bike lane or path
+is mapped and DDOT rated the road busier (a painted lane there is read by the traffic beside it). Every place publishes""",
+         "<p>" + _RATING_SOURCE + " Every place publishes", 1),
+        ("""reviewers. Agency ratings are evidence, not the final word, and where we keep a different level the road panel
+says why""",
+         """reviewers. Where an agency rates a road differently, the road panel shows both and says why""", 1),
+    ],
+    "stress": [
+        ("""<li>The first source that rates a road wins: an approved correction, then a local agency, then the state
+agency, then RouteMaker's own formula. Corrections include the owner's review's own reasoned ratings, so where one
+is approved it outranks the agency's level.</li>""",
+         """<li>A road's level is an approved correction's, the 2026 review of every road included, or else RouteMaker's
+own formula's. The agencies' ratings are shown beside ours on the road panel, never used as the level; Maryland SHA's
+5 (bicycles prohibited) still closes the road.</li>""", 1),
+        ("""<p>A road's level comes from the first of these that rates it: an approved
+    correction from the community (see <a href="#corrections">Corrections</a>); a local
+    agency's rating (Montgomery County Planning, or DDOT in the District); a state
+    agency's rating (Maryland DOT State Highway Administration); and otherwise
+    RouteMaker's own formula. Montgomery County's level 5 is
+    read as LTS 4.5, and a road Maryland rates 5 (bicycles prohibited) is closed to bikes. The page""",
+         """<p>A road's level comes from community input: an approved correction (see
+    <a href="#corrections">Corrections</a>), the 2026 review of every road included. Where neither
+    rates a road, RouteMaker's own formula does. Montgomery County's, DDOT's and Maryland SHA's
+    ratings are read and shown beside ours on the road panel, never used as the level; a road
+    Maryland SHA rates 5 (bicycles prohibited) is still closed to bikes. The page""", 1),
+        ("""<li><strong>Local agency ratings.</strong> Montgomery County Planning's Bicycle Level of Traffic
+      Stress<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup> and DDOT's Bicycle Level of Traffic Stress in the District<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>. A county
+      knows its roads better than a state does. DDOT's ratings date from 2020, before many of
+      the District's newer bike lanes, so where a bike lane or path is
+      mapped and DDOT rated the road busier than the formula does, the formula's rating is used.
+      On a painted lane, DDOT's rating is read again by the traffic beside the lane, since paint on
+      a busy road may still be stressful (the table below). The road panel says which rating is used
+      and why.</li>
+      <li><strong>State agency ratings.</strong> Maryland DOT State Highway Administration's statewide
+      ratings<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>, read from its adjusted score.</li>
+      """, "", 1),
+        ("""<a href="#review">2026 review of every road</a>, which outranks the agencies below.</li>""",
+         """<a href="#review">2026 review of every road</a>.</li>""", 1),
+        ("""      state line.</li>
+    </ol>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="How each agency&#x27;s levels are read">""",
+         """      state line.</li>
+    </ol>
+    <p>Montgomery County Planning's Bicycle Level of Traffic
+    Stress<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>, DDOT's Bicycle Level of Traffic Stress in the
+    District<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup> and Maryland DOT State Highway
+    Administration's statewide ratings<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup> are read and
+    shown beside ours on the road panel, for comparison; none of them sets a road's level (the owner, 13 November
+    2026, after finding some badly off: Maryland SHA rated a 50 mph road with 20,000 cars a day LTS 1). The one exception is
+    Maryland SHA's 5, which says bicycles are prohibited: that is about access, not stress, and closes the road. The
+    table shows how each agency's level is read for the panel.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="How each agency&#x27;s levels are read">""", 1),
+        ("""<td>Maryland state roads outside Montgomery County (inside it, the county's rating wins)</td>""",
+         """<td>Maryland state roads</td>""", 1),
+        ("""<h3 id="local-wins">Why the local agency wins</h3>
+    <p>Inside Montgomery County both the county and the state rate many of the same roads. They mostly
+    agree, but where they differ the county is usually the stricter one, and usually closer to how the
+    road feels:</p>""",
+         """<h3 id="local-wins">Where the county and the state differ</h3>
+    <p>Inside Montgomery County both the county and the state rate many of the same roads. They mostly
+    agree, but where they differ the county is usually the stricter one, and usually closer to how the
+    road feels. Neither sets the level; both show on the road panel:</p>""", 1),
+        ("""<li>Where Maryland is stricter, as on Beach Drive (Maryland 4, the county 2), the county's rating
+      still wins, and both show in the road panel.</li>""",
+         """<li>Maryland is sometimes the stricter, as on Beach Drive (Maryland 4, the county 2).</li>""", 1),
+        ("""The two are not independent. Where
+    Montgomery County, DDOT or Maryland SHA rates a road, the map uses the first of those that does, unless a
+    correction or one of the DDOT rules comes first (<a href="#which-rating">Which rating wins</a>), so much of the
+    agreement on those three charts is the map using the agency's level. Where they differ, the map's level
+    came from a correction, a DDOT rule or the formula. """,
+         """On the charts' date the two were
+    not independent: where Montgomery County, DDOT or Maryland SHA rated a road, the map used the first of those that
+    did, unless a correction or one of the DDOT rules came first, so much of the agreement on those three charts is
+    the map using the agency's level, and where they differed, the map's level came from a correction, a DDOT rule or
+    the formula. Since 13 November 2026 no agency's level is used (<a href="#which-rating">Which rating wins</a>). """, 1),
+        ("""not method. Inside the county the county's level is used in every case.</p>""",
+         """not method. Neither agency's level is used on the map; the road panel shows both.</p>""", 1),
+    ],
+}
+
+
 # Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
 # benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy", "make the button
 # one large color. Grey for more direct, green for calmer" and "Let's do more direct and calmer to make it clearer";
@@ -208,6 +301,10 @@ def apply(name: str, html: str) -> str:
     for old, new, n in R_OPTION_STARTS.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
+    if common.V410:
+        for old, new, n in R_WHICH_RATING.get(name, []):
+            assert html.count(old) == n, (name, old[:60], html.count(old))
+            html = html.replace(old, new)
     for old, new, n in R_CALMER_NAME.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

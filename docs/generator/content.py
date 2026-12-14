@@ -117,7 +117,12 @@ def make(c):
     # ---- Figure: priority ladder -------------------------------------------------------------
     F = "priority"
     pr = []
+    # Since 2026-11-13 no agency's level sets a road's (agency_lts.COMPARISON_ONLY); the pages say so
+    # from v0.41.0, with the agencies off the ladder.
     steps = [
+        ("1. Community input", "Approved corrections, and the 2026 review of every road"),
+        ("2. The LTS formula", "RouteMaker's own reading of the published LTS tables"),
+    ] if common.V410 else [
         ("1. Community input", "Corrections from riders and the owner, each approved by hand"),
         ("2. Local agency rating", "Montgomery County Planning; DDOT in the District"),
         ("3. State agency rating", "Maryland DOT State Highway Administration"),
@@ -127,13 +132,14 @@ def make(c):
         y = 14 + i * 70
         x = 20 + i * 36
         pr.append(box(x, y, 500, 52, [a, b], "bxa" if i == 0 else "bx"))
-        if i < 3:
+        if i < len(steps) - 1:
             pr.append(arrow(F, x + 250, y + 52, x + 250, y + 68))
     pr.append(text(660, 40, "Wins", "tb"))
-    pr.append(path_arrow(F, "M672,50 L672,215"))
-    pr.append(text(660, 240, "Used only when", "ts"))
-    pr.append(text(660, 255, "nothing above it", "ts"))
-    pr.append(text(660, 270, "rates the road", "ts"))
+    bottom = 10 + len(steps) * 70
+    pr.append(path_arrow(F, f"M672,50 L672,{bottom - 75}"))
+    pr.append(text(660, bottom - 50, "Used only when", "ts"))
+    pr.append(text(660, bottom - 35, "nothing above it", "ts"))
+    pr.append(text(660, bottom - 20, "rates the road", "ts"))
     n = [text(10, 22, "Wins", "tb")]
     y = 34
     for i, (a, b) in enumerate(steps):
@@ -149,15 +155,22 @@ def make(c):
     narrow_priority = (y, "\n".join(n))
     fig_priority = figure(
         F, "Which rating wins",
+        "Two sources of a rating, in order. First, community input: approved corrections, and the 2026 "
+        "review of every road. Second, RouteMaker's own formula from the published LTS tables, used only "
+        "when no community input rates the road." if common.V410 else
         "Four sources of a rating, in order. First, community input: corrections from riders and the owner, "
         "each approved by hand. Second, a local agency's rating: Montgomery County Planning, or DDOT in the "
         "District. Third, a state agency's rating: Maryland DOT State Highway Administration. Fourth, "
         "RouteMaker's own formula from the published LTS tables. A source lower down is used only when "
         "nothing above it rates the road.",
-        770, 290, "\n".join(pr),
-        "The first source that rates a road decides its level. The road panel lists every rating a road has "
-        "and says which one is used. " + (
-            "Two rules sit above the agency ratings and the formula: a rural road open to cars is at least LTS 2, "
+        770, bottom, "\n".join(pr),
+        ("The first source that rates a road decides its level. Montgomery County's, DDOT's and Maryland "
+         "SHA's ratings are shown beside ours on the road panel, never used as the level; a road Maryland SHA "
+         "rates 5 (bicycles prohibited) is closed to bikes. " if common.V410 else
+         "The first source that rates a road decides its level. The road panel lists every rating a road has "
+         "and says which one is used. ") + (
+            ("Two rules sit above the formula: " if common.V410 else
+             "Two rules sit above the agency ratings and the formula: ") + "a rural road open to cars is at least LTS 2, "
             "and an alley or other service road open to cars is at least LTS 1.5, unless a correction for that "
             "road sets its level." if common.V170 else
             "One rule sits above them all: a rural road open to cars is at least LTS 2, "
@@ -814,7 +827,7 @@ def make(c):
 
     agency = table(
         "How each agency's levels are read",
-        ["Agency", "Area", "Their level", "RouteMaker reads it as"],
+        ["Agency", "Area", "Their level", "Shown on the road panel as" if common.V410 else "RouteMaker reads it as"],
         [
             ["Montgomery County Planning" + c("moco"), "Montgomery County", "1 to 4, with half steps", "The same level"],
             ["Montgomery County Planning", "", "5", "LTS 4.5 (very high stress, but allowed), from the next map update; Avoid until then"],
