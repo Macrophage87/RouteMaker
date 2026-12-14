@@ -3,6 +3,9 @@ sections, but make it a zoomable, clickable map that will take you to that parti
 proper section headings and the like."). A section can carry a map shape and a marker (core.network_posts
 clean_shape; frontend/src/post/networkPage.ts), its body takes "## " subheadings and "- " bullets, and
 `drop_figures` lets a replace move figures already sent.
+
+Permit spots (the owner, 2026-12-14): a long DDOT permit that allows closing a road is a survey spot
+asking "Is this road closed?" (core.survey_spots).
 """
 
 import common
@@ -25,10 +28,44 @@ of sections under the map has the same links, for keyboards, screen readers and 
     ],
 }
 
+R_PERMIT_SPOTS = {
+    "using": [
+        ("""Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
+the spots you passed and have not answered.</li>""",
+         """Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
+the spots you passed and have not answered.</li>
+<li>A DDOT permit that allows closing a road for 30 days or more in all is a survey spot too while it is in force,
+one for each block it names, with one question:
+<strong>Is this road closed?</strong> (Yes or No). It leaves the map when the permit ends. A Yes from a RouteMaker
+admin closes the road at once, until the permit ends; anyone else's Yes goes to an admin to confirm, so one person
+cannot close a road. A No hides the spot for you; an admin's No hides it for everyone for 14 days. These answers do
+not add to your count.</li>""", 1),
+    ],
+    "routing": [
+        ("""coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
+has a Potential closures layer, off by default, for anyone who wants to look.</li>""",
+         """coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
+has a Potential closures layer, off by default, for anyone who wants to look. A permit that allows closing the road
+for 30 days or more (our default, not measured) is also a survey spot asking <strong>Is this road closed?</strong>
+A Yes from an admin makes it a reviewer closure until the permit ends, with the permit as its source; anyone
+else's Yes is a closure report for an admin to confirm.</li>""", 1),
+    ],
+    "assistants": [
+        ("""far away it is. An assistant can plan a route through them as via points; you answer in the app, on the spot's
+card.</td></tr>""",
+         """far away it is. A long DDOT permit that allows closing a road is a spot too: it asks only whether the road is
+closed, and gives the permit's link and last day. An assistant can plan a route through them as via points; you
+answer in the app, on the spot's card.</td></tr>""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 41, 0):
         return html
+    for old, new, n in R_PERMIT_SPOTS.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

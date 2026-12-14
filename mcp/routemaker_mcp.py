@@ -6563,7 +6563,9 @@ TOOLS = [
         "description": (
             "List the survey spots near a point, nearest first: road stretches whose stress"
             " rating was a low-confidence call, where a rider's answers on the spot (lanes, bike"
-            " lane, traffic, speed sign) help rate the road. Each has road, county, its level"
+            " lane, traffic, speed sign) help rate the road, and long DDOT permits that allow"
+            " closing a road, which ask only whether it is closed (permit: its link,"
+            " permit_until: its last day; level null). Each has road, county, its level"
             " now (low and high), [lon, lat], the questions it asks and away_mi. Spots the rider"
             " has answered are left out. To ride past them, plan_route through their points as"
             " via points (or a loop from home through them); answers are given in the app, on"

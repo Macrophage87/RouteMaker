@@ -93,6 +93,52 @@ test("a sent answer says thanks and hands back the rider's count; skipped questi
   assert.deepEqual(closed, [true], "Done after a send lets the next spot passed follow");
 });
 
+async function permitCard(reply: { done: string[]; count: number; closed?: boolean }) {
+  const permit: SurveySpot = { id: "permit-TN1", road: "Oak Street", lon: -77.03, lat: 38.9 };
+  const sent: unknown[] = [];
+  const fetcher = async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/questions")) {
+      const options = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+      return new Response(JSON.stringify({ questions: [{ key: "road_closed", text: "Is this road closed?", options }] }), { status: 200 });
+    }
+    sent.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify(reply), { status: 200 });
+  };
+  const screen = await render(<SurveyCard spot={permit} origin="" signedIn fetcher={fetcher} onSent={() => {}} onClose={() => {}} />);
+  await settle();
+  return { screen, sent };
+}
+
+async function answerPermit(screen: Awaited<ReturnType<typeof render>>, said: "Yes" | "No") {
+  await click(screen.get("radio", said));
+  await click(screen.button("Send"));
+  await settle();
+}
+
+test("a long road-closure permit's spot asks only whether the road is closed, and needs an answer", async () => {
+  const { screen, sent } = await permitCard({ done: ["permit-TN1"], count: 0 });
+  assert.match(screen.text(), /Is this road closed\?/);
+  assert.doesNotMatch(screen.text(), /When were you last here\?/);
+  await click(screen.button("Send"));
+  await settle();
+  assert.match(screen.text(), /Pick an answer\./);
+  assert.equal(sent.length, 0);
+  await answerPermit(screen, "Yes");
+  assert.deepEqual(sent, [{ spot: "permit-TN1", answers: { road_closed: "yes" } }]);
+  assert.match(screen.text(), /Thanks\. We'll check it\./, "a rider's Yes goes to an admin");
+});
+
+test("a permit spot's thanks: an admin's Yes says the road is closed now; a No just thanks", async () => {
+  const admin = await permitCard({ done: [], count: 0, closed: true });
+  await answerPermit(admin.screen, "Yes");
+  assert.match(admin.screen.text(), /Thanks\. It's closed for routing now\./);
+  await admin.screen.unmount();
+  const no = await permitCard({ done: ["permit-TN1"], count: 0 });
+  await answerPermit(no.screen, "No");
+  assert.match(no.screen.text(), /Thanks\./);
+  assert.doesNotMatch(no.screen.text(), /check it|closed for routing/);
+});
+
 test("Cancel closes as not sent, so a ride's remaining spots stop there", async () => {
   const { screen, closed } = await card();
   await click(screen.button("Cancel"));

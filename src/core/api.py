@@ -9799,7 +9799,7 @@ def survey_spots_near(request, params: Query[SurveyNearIn]):
 @decorate_view(ratelimit.rate_limited(ratelimit.SURVEY_SPOTS), same_site_only, errors_as_json)
 def survey_spot_questions(request, spot_id: str):
     try:
-        if spot_id not in survey_spots.spots():
+        if not survey_spots.known(spot_id):
             return _stress_error(404, "no such survey spot")
         return _private(JsonResponse({"questions": survey_spots.questions_for(spot_id)}))
     except survey_spots.Unavailable:

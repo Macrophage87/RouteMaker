@@ -1,7 +1,8 @@
 /**
  * A survey spot's card (lib/surveySpots.ts; the owner, 2026-11-25): the platform's modal <dialog>, as a route note's
  * (NoteDialog.tsx). "When were you last here?" first, then the spot's own one-tap questions, each with "Not sure".
- * Only "When" must be answered. Send keeps the answers and the spot leaves the rider's map; Cancel keeps nothing.
+ * Only "When" must be answered. A long DDOT permit's spot (the owner, 2026-12-14) asks only "Is this road closed?",
+ * which must be answered. Send keeps the answers and the spot leaves the rider's map; Cancel keeps nothing.
  * Signed out, the card says to sign in and asks nothing. Escape is Cancel; on close the focus goes back where it was.
  */
 import { useEffect, useId, useRef, useState } from "react";
@@ -13,9 +14,13 @@ import {
   SURVEY_DONE,
   SURVEY_FAILED,
   SURVEY_LOADING,
+  SURVEY_NEED_ANSWER,
   SURVEY_NEED_WHEN,
   SURVEY_SEND,
   SURVEY_SENT,
+  SURVEY_SENT_CHECK,
+  SURVEY_SENT_CLOSED,
+  SURVEY_SENT_NO,
   SURVEY_SIGN_IN,
   type Fetch,
   type SurveyMine,
@@ -85,8 +90,10 @@ export function SurveyCard({
 
   const send = async () => {
     if (!spot || sending) return;
-    if (!answers.when) {
-      setSaid(SURVEY_NEED_WHEN);
+    // "When" where the spot asks it; else (a permit's spot) every question.
+    const asksWhen = questions?.some((q) => q.key === "when") ?? true;
+    if (asksWhen ? !answers.when : questions?.some((q) => !answers[q.key])) {
+      setSaid(asksWhen ? SURVEY_NEED_WHEN : SURVEY_NEED_ANSWER);
       return;
     }
     setSending(true);
@@ -94,7 +101,8 @@ export function SurveyCard({
     setSending(false);
     if (result.ok) {
       setSent(true);
-      setSaid(SURVEY_SENT);
+      const permitSaid = answers.road_closed !== "yes" ? SURVEY_SENT_NO : result.mine.closed ? SURVEY_SENT_CLOSED : SURVEY_SENT_CHECK;
+      setSaid(asksWhen ? SURVEY_SENT : permitSaid);
       onSent(spot, result.mine);
     } else setSaid(result.said);
   };

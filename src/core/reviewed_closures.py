@@ -61,8 +61,10 @@ LINE_MAX_POINTS = 200
 LINE_MAX_M = 10_000.0
 # At most this many closures in force at once, so the router's limits are not swamped by entries.
 OPEN_MAX = 200
-# At most this many in force at once entered by one account.
+# At most this many in force at once entered by one account, not counting those an admin's Yes at
+# a permit's survey spot entered (their reason starts `PERMIT_REASON`; core.survey_spots).
 OPEN_PER_ACCOUNT = 20
+PERMIT_REASON = "Closed under DDOT permit "
 # Whether a guild reviewer role may review closures (off: instance admins only; PLAN.md).
 GUILD_REVIEWERS = False
 # At most this far ahead a closure may be entered to start or end (about two years).
@@ -328,7 +330,11 @@ def _make(
                 WORKER_OPEN_MAX
             ):
                 raise Conflict(f"The agent has {WORKER_OPEN_MAX} closures in force already.")
-        elif live.filter(created_by=user).count() >= OPEN_PER_ACCOUNT:
+        elif (
+            not reason.startswith(PERMIT_REASON)
+            and live.filter(created_by=user).exclude(reason__startswith=PERMIT_REASON).count()
+            >= OPEN_PER_ACCOUNT
+        ):
             raise Conflict(
                 f"You have {OPEN_PER_ACCOUNT} closures in force or to come. End one first."
             )
