@@ -2644,4 +2644,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "एक व्यक्ति कम",
   "Only {count} at {dock} now.": "{dock} पर अभी सिर्फ़ {count}।",
   "Only {count} at {dock} now: changed to {place}.": "{dock} पर अभी सिर्फ़ {count}: {place} में बदला गया।",
+  "Via point {number}": "बीच का पॉइंट {number}",
 };
