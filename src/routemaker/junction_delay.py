@@ -30,7 +30,9 @@ junction model asks `/locate` about. Stop and yield signs reach the router only 
   District's and Maryland's residential grids most such crossings are stop signs. Giving
   way to a neighbourhood street costs STOP_DELAY_S; to a busier road, which does not stop
   for the rider, more (GIVE_WAY_DELAY_S), the wait for a gap in its traffic (the owner,
-  2026-10-20: "a stop sign against a busy street without one probably costs more");
+  2026-10-20: "a stop sign against a busy street without one probably costs more"); where
+  the junction model reads an all-way stop (`all_way`: `intersections.all_way_points`), the
+  busier road stops too, and giving way to it is one stop, STOP_DELAY_S;
 - one where the rider is on the busier road (a side road joining from one side, a turn off
   their own road onto a street no busier at a T, a turn off onto a quieter street), or
   only meets driveways, parking aisles and service roads, costs nothing.
@@ -700,6 +702,7 @@ def waits(
     own_big: Collection[tuple[float, float]] = (),
     speed_kmh: float | None = None,
     beside: Mapping[tuple[float, float], int] | None = None,
+    all_way: Collection[tuple[float, float]] = (),
 ) -> list[Wait]:
     """Each run's wait: each junction's `delay_at`, the costing junctions within MERGE_M of
     the first of a run counted once, at the dearest or, where one of them is a signal, at
@@ -721,7 +724,9 @@ def waits(
     `speed_kmh`: the pace the ride is planned at on the flat, which a full stop's seconds
     grow with (`stop_speed_extra_s`); None: STOP_DELAY_S as it is. `beside`: by junction
     point, the rank of the road the rider's path runs beside there (`delay_at`;
-    `core.routing.beside_ranks`); None, or a point not in it: a path as before."""
+    `core.routing.beside_ranks`); None, or a point not in it: a path as before. `all_way`:
+    the points the junction model reads as all-way stops (`intersections.all_way_points`),
+    where giving way to a busier road is a stop, STOP_DELAY_S, not the wait for a gap."""
     out: list[Wait] = []
     run: Wait | None = None
     run_signal: SignalWait | None = None
@@ -751,6 +756,9 @@ def waits(
         cost = delay_at(junction, False, is_beacon, road_beside)
         if cost == STOP_DELAY_S and rolls is not None and rolls(*here):
             cost = delay_at(junction, True, is_beacon, road_beside)
+        if cost > STOP_DELAY_S and here in all_way and not (junction.signal and not is_beacon):
+            # Every approach stops: no gap to wait for, one stop (taken in full, District too).
+            cost = STOP_DELAY_S
         if cost <= 0:
             continue
         signal = None
