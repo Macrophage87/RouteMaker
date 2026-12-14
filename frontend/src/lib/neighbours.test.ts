@@ -11,6 +11,7 @@ import {
   differsEnough,
   displacedBy,
   keptNeighbours,
+  MAX_GO_OPTIONS,
   MAX_ROWS,
   MIN_MOVED_M,
   movedBetweenTiers,
@@ -18,6 +19,9 @@ import {
   neighbourDials,
   neighbourKinds,
   neighboursSaid,
+  neighbourStarts,
+  shortTradeoff,
+  startNeighbourLabel,
   offersNeighbours,
   rideDials,
   tradeoffLine,
@@ -25,6 +29,7 @@ import {
 } from "./neighbours.ts";
 import { RouteScheduler, type Timers } from "./routeScheduler.ts";
 import { announceRoute } from "./summary.ts";
+import { setUnitsForTest } from "./units.ts";
 
 const MILE = 1609.344;
 
@@ -104,10 +109,10 @@ test("an option the same as one of the routes to choose from is dropped, and the
   const pickedThree = withNeighbours(three, keptThree);
   assert.deepEqual(pickedThree?.candidates?.slice(0, 1), [r2]);
   assert.equal(displacedBy(three, pickedThree, keptThree), 1);
-  assert.equal(neighboursSaid(keptThree, 1), "More direct and Trailmaxxed replace the last route.");
+  assert.equal(neighboursSaid(keptThree, 1), "More direct and Calmer replace the last route.");
   assert.equal(displacedBy(four, picked, kept), 2);
-  assert.equal(neighboursSaid(kept, 2), "More direct and Trailmaxxed replace the last 2 routes.");
-  assert.equal(neighboursSaid(kept.slice(1), 1), "Trailmaxxed replaces the last route.");
+  assert.equal(neighboursSaid(kept, 2), "More direct and Calmer replace the last 2 routes.");
+  assert.equal(neighboursSaid(kept.slice(1), 1), "Calmer replaces the last route.");
   assert.equal(displacedBy(OWN, withNeighbours(OWN, keptThree), keptThree), 0, "room for them: none gives way");
 });
 
@@ -187,7 +192,7 @@ test("Go's route choice: the rider's own first, then More direct and Calmer, eac
   assert.equal(rows[0].name, `${YOUR_SETTING} 3.7 mi (6.0 km)`);
   assert.deepEqual(rows.slice(1), [
     { name: "More direct", line: "4 min faster, 0.6 mi (1.0 km) more on busier streets" },
-    { name: "Trailmaxxed", line: "0.6 mi (1.0 km) less on busy streets, 3 min longer" },
+    { name: "Calmer", line: "0.6 mi (1.0 km) less on busy streets, 3 min longer" },
   ]);
   assert.equal(candidatesHint(picked), `${NEIGHBOURS_HINT} The map shows the one chosen, and the route description below follows it.`);
   // The same radio group the routes to choose from use, the rider's own checked.
@@ -210,12 +215,12 @@ test("calm candidates keep their names, with More direct after them", () => {
 
 test("said once on arrival in a short line, and a choice is said by its name", () => {
   const kept = keptNeighbours(OWN, [option("direct", DIRECT), option("calmer", route({ duration_s: 1980, s: [4448, 2000, 0, 0] }))], "default");
-  assert.equal(neighboursSaid(kept), "More direct and Trailmaxxed added to the route choice.");
-  assert.equal(neighboursSaid(kept.slice(1)), "Trailmaxxed added to the route choice.");
+  assert.equal(neighboursSaid(kept), "More direct and Calmer added to the route choice.");
+  assert.equal(neighboursSaid(kept.slice(1)), "Calmer added to the route choice.");
   assert.equal(neighboursSaid([]), "");
   const picked = withNeighbours(OWN, kept);
-  assert.deepEqual(announceHow(picked, 2, true), { chosen: { rank: 3, of: 3, name: "Trailmaxxed" } });
-  assert.match(announceRoute(candidateRoute(picked, 2)!, [], announceHow(picked, 2, true)), /^Trailmaxxed route chosen: /);
+  assert.deepEqual(announceHow(picked, 2, true), { chosen: { rank: 3, of: 3, name: "Calmer" } });
+  assert.match(announceRoute(candidateRoute(picked, 2)!, [], announceHow(picked, 2, true)), /^Calmer route chosen: /);
   // The answer's own arrival sentence does not change when they come: it is said from the answer, not the picked list.
   assert.deepEqual(announceHow(OWN, 0, false), {});
 });
@@ -402,12 +407,12 @@ test("App: asked for before Start (Go's two in Go only), on the ride types that 
   const start = app.indexOf("const neighboursAfter = (plan: Plan, final: RouteResult)");
   const body = app.slice(start, app.indexOf("if (scheduler.current === null)", start));
   assert.ok(start > 0);
-  // Go asks for More direct and Trailmaxxed; both modes for the named ones the route warrants (neighbourKinds).
+  // Go asks for More direct and Calmer; both modes for the named ones the route warrants (neighbourKinds).
   assert.match(body, /final\.route\.provisional \|\| final\.route\.offline \|\| now\.riding\) return null;/);
   assert.match(body, /const kinds = neighbourKinds\(final\.route, modeRef\.current === "go"\);\s+if \(!kinds\) return null;/);
   assert.match(body, /requestNeighbours\(plan\.points, plan\.preset, \{ dials, kinds,/);
   assert.match(body, /!offersNeighbours\(plan\.preset\) \|\| plan\.confirmLong/);
-  assert.match(app, /announce\(neighboursSaid\(kept, displacedBy\(answer, picked, kept\)\)\)/);
+  assert.match(app, /announce\(neighboursSaid\(kept, displacedBy\(answer, picked, kept\), neighbours\?\.go === true\)\)/);
   // The routes kept in place are the answer's own: the rider's choice, held to their count, and kept for the same answer.
   assert.match(app, /before\.answer === answer \? before\.keepRouter : Math\.min\(now\.choice, answer\.candidates\?\.length \?\? 0\)/);
   // Ride mode starts with no options asked for: Start pressed or a ride on, none are.
@@ -470,7 +475,7 @@ test("All paved is kept only where it takes 0.1 mi or more of unpaved off; a nam
   assert.deepEqual(keptNeighbours({ ...own, candidates: [{ ...paved }] }, [option("paved", paved)], "default"), []);
 });
 
-test("the options come in their order, More direct and Trailmaxxed first, and a ride on a named one keeps its choice", () => {
+test("the options come in their order, More direct and Calmer first, and a ride on a named one keeps its choice", () => {
   const own = route({ description: turning(16), stress_spans: unpavedSpans(1000) });
   const fewer = route({ description: turning(8), duration_s: 1800 });
   const paved = route({ description: turning(16), stress_spans: unpavedSpans(0), distance_m: 6200 });
@@ -497,4 +502,87 @@ test("the request asks for the options in order of want, and reads the named one
   await requestNeighbours([[-77, 38.9], [-77.01, 38.91]], "default", { dials: { ...startDials("default"), fewerTurns: true }, fetchImpl });
   assert.equal(sent.options, undefined, "Go's request as before");
   assert.equal(sent.fewer_turns, true, "a ride on Fewer turns re-plans with it");
+});
+
+// Go's options as Start buttons (the owner, 2026-12-14: "Too many words. Do a "Direct <start icon>" then show - 4 min,
+// + 4 mi busy"): short signed figures, gains first, the rider's first unit alone.
+test("each option's short figures: signed with a real minus, gains first, no trail or road kind named", () => {
+  const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
+  assert.equal(shortTradeoff(OWN, DIRECT, "direct"), "−4 min, +0.6 mi busy");
+  assert.equal(shortTradeoff(OWN, calmer, "calmer"), "−0.6 mi busy, +3 min");
+  // More heavy traffic is still only "busy", and a trail is not named (tradeoffLine says those, in Plan's rows).
+  const heavy = route({ duration_s: 1500, s: [3000, 2000, 0, 1000], description: [stretch("Capital Crescent Trail", 0, 2000)] });
+  assert.equal(shortTradeoff(OWN, heavy, "direct"), "−5 min");
+  const own = route({ description: turning(16), stress_spans: unpavedSpans(1000) });
+  assert.equal(shortTradeoff(own, route({ description: turning(11) }), "fewer_turns"), "−5 turns", "under a minute: no time");
+  assert.equal(shortTradeoff(own, route({ description: turning(12), duration_s: 1800 + 120 }), "fewer_turns"), "−4 turns, +2 min");
+  assert.equal(shortTradeoff(own, route({ description: turning(15) }), "fewer_turns"), "−1 turn");
+  assert.equal(shortTradeoff(own, route({ stress_spans: unpavedSpans(0), duration_s: 1800 + 60 }), "paved"), "−0.6 mi unpaved, +1 min");
+});
+
+test("the short figures are in the rider's units: kilometres alone in metric", () => {
+  setUnitsForTest("metric");
+  try {
+    assert.equal(shortTradeoff(OWN, DIRECT, "direct"), "−4 min, +1.0 km busy");
+    const own = route({ stress_spans: unpavedSpans(1000) });
+    assert.equal(shortTradeoff(own, route({ stress_spans: unpavedSpans(0) }), "paved"), "−1.0 km unpaved");
+  } finally {
+    setUnitsForTest("us");
+  }
+});
+
+test("each option's Start: its row in the choice, its name and its short figures; none without options", () => {
+  const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
+  const other = route({ duration_s: 2400 });
+  const answer = { ...OWN, candidates: [other] };
+  const picked = withNeighbours(answer, keptNeighbours(answer, [option("direct", DIRECT), option("calmer", calmer)], "default", undefined, 0, true), true);
+  assert.deepEqual(
+    neighbourStarts(picked).map(({ index, kind, short }) => ({ index, kind, short })),
+    [
+      { index: 2, kind: "direct", short: "−4 min, +0.6 mi busy" },
+      { index: 3, kind: "calmer", short: "−0.6 mi busy, +3 min" },
+    ],
+  );
+  assert.equal(candidateRoute(picked, 3)?.neighbour?.kind, "calmer", "each index is that option's row");
+  assert.deepEqual(neighbourStarts(answer), []);
+  assert.deepEqual(neighbourStarts(null), []);
+  assert.equal(startNeighbourLabel("calmer"), "Start calmer route");
+  assert.equal(startNeighbourLabel("fewer_turns"), "Start fewer turns route", "holds the shown name, Fewer turns");
+  assert.equal(startNeighbourLabel("paved"), "Start all paved route");
+});
+
+test("Go: the options have their own room, and none of the router's own routes gives way to them (S2); said as above Start ride (S3)", () => {
+  const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
+  const both = [option("direct", DIRECT), option("calmer", calmer)];
+  const [r2, r3] = [route({ duration_s: 2400 }), route({ duration_s: 2600 })];
+  const three = { ...OWN, candidates: [r2, r3] };
+  const kept = keptNeighbours(three, both, "default", undefined, 0, true);
+  assert.deepEqual(kept.map((r) => r.neighbour?.kind), ["direct", "calmer"]);
+  const picked = withNeighbours(three, kept, true);
+  assert.deepEqual(picked?.candidates?.slice(0, 2), [r2, r3], "Route 2 and Route 3 stay");
+  assert.equal(picked?.candidates?.length, 4);
+  assert.equal(displacedBy(three, picked, kept), 0);
+  assert.equal(neighboursSaid(kept, 0, true), "More direct and Calmer added above Start ride.");
+  assert.equal(neighboursSaid(kept.slice(1), 0, true), "Calmer added above Start ride.");
+  // A route already chosen does not hold the options back in Go: they are not rows of the routes chip.
+  assert.equal(keptNeighbours(three, both, "default", undefined, 2, true).length, 2);
+  // At most MAX_GO_OPTIONS of them.
+  const own = route({ description: turning(16), stress_spans: unpavedSpans(1000) });
+  const four = [
+    option("direct", route({ description: turning(16), stress_spans: unpavedSpans(1000), duration_s: 1500, s: [3000, 1034, 1966, 0] })),
+    option("calmer", route({ description: turning(16), stress_spans: unpavedSpans(1000), duration_s: 1980, s: [4448, 2000, 0, 0] })),
+    option("fewer_turns", route({ description: turning(8), stress_spans: unpavedSpans(1000) })),
+    option("paved", route({ description: turning(16), stress_spans: unpavedSpans(0), distance_m: 6200 })),
+  ];
+  assert.equal(keptNeighbours(own, four, "default", undefined, 0, true).length, MAX_GO_OPTIONS);
+});
+
+test("a ride on an option chosen by its Start re-routes at that option's setting (S4)", () => {
+  const dials = startDials("default");
+  const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
+  const picked = withNeighbours(OWN, keptNeighbours(OWN, [option("direct", DIRECT), option("calmer", calmer, 100)], "default", undefined, 0, true), true);
+  const start = neighbourStarts(picked).find((s) => s.kind === "calmer")!;
+  assert.equal(rideDials(dials, candidateRoute(picked, start.index)).stress, 100);
+  const direct = neighbourStarts(picked).find((s) => s.kind === "direct")!;
+  assert.equal(rideDials(dials, candidateRoute(picked, direct.index)).stress, 40);
 });

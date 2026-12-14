@@ -1718,11 +1718,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Plus direct",
   "Fewer turns": "Moins de changements de direction",
   "All paved": "Tout goudronné",
-  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "Start more direct route": "Démarrer l'itinéraire plus direct",
   "Start calmer route": "Démarrer l'itinéraire plus calme",
-  "Start fewer-turns route": "Démarrer l'itinéraire avec moins de virages",
-  "Start all-paved route": "Démarrer l'itinéraire tout goudronné",
+  "Start fewer turns route": "Démarrer l'itinéraire avec moins de virages",
+  "Start all paved route": "Démarrer l'itinéraire tout goudronné",
+  "{change} busy": "{change} sur rues chargées",
+  "{change} unpaved": "{change} non goudronné",
+  "{change} turn": "{change} virage",
+  "{change} turns": "{change} virages",
   "Nearest by bike from here": "La plus proche à vélo d'ici",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Aucune combinaison de Metro ou de bus ne peut être planifiée ici. Essayez de faire tout le trajet à vélo.",
   "No bikeshare plan": "Pas de plan en vélo en libre-service",

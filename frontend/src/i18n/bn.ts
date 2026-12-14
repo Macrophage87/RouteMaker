@@ -1718,11 +1718,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "আরও সরাসরি",
   "Fewer turns": "কম বাঁক",
   "All paved": "সব পাকা রাস্তা",
-  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "Start more direct route": "আরও সরাসরি পথ শুরু করুন",
   "Start calmer route": "আরও শান্ত পথ শুরু করুন",
-  "Start fewer-turns route": "কম বাঁকের পথ শুরু করুন",
-  "Start all-paved route": "সব পাকা পথ শুরু করুন",
+  "Start fewer turns route": "কম বাঁকের পথ শুরু করুন",
+  "Start all paved route": "সব পাকা পথ শুরু করুন",
+  "{change} busy": "{change} ব্যস্ত রাস্তায়",
+  "{change} unpaved": "{change} কাঁচা রাস্তা",
+  "{change} turn": "{change} বাঁক",
+  "{change} turns": "{change} বাঁক",
   "Nearest by bike from here": "এখান থেকে সাইকেলে নিকটতম",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "এখানে Metro বা বাসের কোনো মিল পরিকল্পনা করা যায় না। পুরো পথ সাইকেলে চেষ্টা করুন।",
   "No bikeshare plan": "বাইকশেয়ার পরিকল্পনা নেই",

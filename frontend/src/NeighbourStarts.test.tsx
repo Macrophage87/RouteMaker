@@ -1,7 +1,8 @@
-// Go's options as Start buttons (the owner, 2026-12-14: "When there's multiple routes such as default, have a separate
-// button for those, which state the costs and benefits of those, basically a 'Start more direct route' or 'Start
-// calmer route'"): under Start ride, one secondary button per option, its gain and cost shown under its name and read as
-// its description; a press chooses that route and starts the ride on it. Plan keeps its routes to choose from.
+// Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
+// benefits of those", then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy" and "Let's do
+// more direct and calmer to make it clearer"): above Start ride, one solid button per option, its short name and the
+// start icon, its signed figures under it and read as its description; a press chooses that route and starts the ride
+// on it, and does nothing while a start is under way. Plan keeps its routes to choose from.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { useState } from "react";
@@ -9,6 +10,8 @@ import { click, render } from "./testSupport/render.ts";
 import { RouteSection, type RouteActionsProps, type RouteSectionProps } from "./app/RoutePanel.tsx";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { candidateRoute } from "./lib/candidates.ts";
+import { startDials } from "./lib/dials.ts";
+import { rideDials } from "./lib/neighbours.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
@@ -29,18 +32,27 @@ function route(duration_s: number, distance_m: number, extra: Partial<RouteRespo
 }
 
 const DIRECT_LINE = "4 min faster, 0.6 mi (1.0 km) more on busier streets";
-const CALMER_LINE = "0.9 mi (1.4 km) less on busy streets, 3 min longer";
-const OWN = route(1800, 8000);
-const DIRECT = route(1560, 7400, { neighbour: { kind: "direct", stress: 60, line: DIRECT_LINE } });
+const CALMER_LINE = "0.6 mi (1.0 km) less on busy streets, 3 min longer";
+// The rider's own route has 0.6 mi (966 m) busy; More direct has twice that, Calmer none.
+const OWN = route(1800, 8000, { stress_m: { "1": 7034, "3": 966 } });
+const DIRECT = route(1560, 7400, { stress_m: { "1": 5468, "3": 1932 }, neighbour: { kind: "direct", stress: 60, line: DIRECT_LINE } });
 const CALMER = route(1980, 8600, { neighbour: { kind: "calmer", stress: 100, line: CALMER_LINE } });
 const WITH_OPTIONS: RouteResponse = { ...OWN, candidates: [DIRECT, CALMER] };
 
 /** The route section as App passes it, holding the choice as App does: `started` gets the route each Start rode. */
-function Section({ mode, answer, started }: { mode: "go" | "plan"; answer: RouteResponse; started: RouteResponse[] }) {
+/**
+ * `holds`: each Start is left under way, as a closure check still running or a question it asked leaves it (App's
+ * startPending), so a second press comes while the first is pending. `busy`: the ride opening (App's startBusy).
+ */
+function Section({ mode, answer, started, holds = false, busy = false }: { mode: "go" | "plan"; answer: RouteResponse; started: RouteResponse[]; holds?: boolean; busy?: boolean }) {
   const [choice, setChoice] = useState(0);
+  const [pending, setPending] = useState(false);
   const shown = candidateRoute(answer, choice) as RouteResponse;
-  const startRide = () => started.push(shown);
-  const startChoice = useChooseThenStart(setChoice, startRide);
+  const startRide = () => {
+    started.push(shown);
+    if (holds) setPending(true);
+  };
+  const startChoice = useChooseThenStart(setChoice, startRide, () => pending);
   const noop = () => {};
   const actions: Omit<RouteActionsProps, "shown" | "routedPoints" | "federalRoute"> = {
     routedLoop: false, linkNote: "", shareImage: noop,
@@ -51,7 +63,7 @@ function Section({ mode, answer, started }: { mode: "go" | "plan"; answer: Route
     stale: false, routeHeadingRef: { current: null }, status: { kind: "ok" }, announcement: "", slow: false, preset: "default", dials: {},
     points: [[-77.03, 38.9], [-77.0, 38.92]], cancelLong: noop, planButtonRef: { current: null }, confirmLong: noop, errorRef: { current: null }, retry: noop,
     shown, answer, choice, aroundAvoid: false, setAroundAvoid: noop, routedPoints: [], federalRoute: [], narrow: true,
-    setJunctionFocus: noop, setScrubPoint: noop, choose: setChoice, startRide, startChoice, broadcastRide: null, startRideRef: { current: null },
+    setJunctionFocus: noop, setScrubPoint: noop, choose: setChoice, startRide, startChoice, startBusy: busy, broadcastRide: null, startRideRef: { current: null },
     rideSize: undefined, setDials: noop, waterStatus: "off", waterAlong: null, addWaterStop: noop, climbsOn: false, climbsStatus: "loading", climbsAlong: null,
     mode, actions, stations: null, go: { onGroupRideNoTrails: noop, peek: false, full: false, options: null },
     transitControls: { onPick: noop, announce: noop, onMissed: noop, onRideRest: noop }, light: [], arriveMs: null, weather: null, edited: null,
@@ -64,23 +76,32 @@ function Section({ mode, answer, started }: { mode: "go" | "plan"; answer: Route
   );
 }
 
-test("go: each option is a secondary Start under Start ride, its gain and cost shown and read as its description", async () => {
+const MINUS = "\u2212";
+const DIRECT_SHORT = `${MINUS}4 min, +0.6 mi busy`;
+const CALMER_SHORT = `${MINUS}0.6 mi busy, +3 min`;
+
+test("go: each option is a solid Start above Start ride: its short name and the start icon, then its signed figures, read as its description", async () => {
   const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={[]} />);
-  assert.ok(screen.button("Start ride").classList.contains("start-button"));
+  const startRide = screen.button("Start ride");
+  assert.ok(startRide.classList.contains("start-button"));
   const direct = screen.button("Start more direct route");
   const calmer = screen.button("Start calmer route");
-  for (const [button, line] of [[direct, DIRECT_LINE], [calmer, CALMER_LINE]] as const) {
-    assert.ok(button.classList.contains("secondary"), "visibly secondary, not a second big Start");
-    assert.ok(!button.classList.contains("start-button"));
-    assert.ok(button.textContent?.includes(line), "the line is shown in the button");
-    assert.equal(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent, line, "and is its description");
+  for (const [button, name, figures] of [[direct, "More direct", DIRECT_SHORT], [calmer, "Calmer", CALMER_SHORT]] as const) {
+    assert.ok(!button.classList.contains("start-button"), "not a second big blue Start");
+    assert.equal(button.textContent, `${name}${figures}`, "the short name, then the figures: no trail, no kind of road, no km");
+    assert.ok(button.querySelector("svg[aria-hidden='true']"), "the start icon, hidden from a screen reader");
+    assert.equal(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent, figures, "the figures are its description");
+    // Above Start ride, so Start ride does not move when they come in after the route (the review's B3).
+    assert.ok(button.compareDocumentPosition(startRide) & Node.DOCUMENT_POSITION_FOLLOWING, `${name} comes before Start ride`);
   }
+  assert.ok(direct.classList.contains("neighbour-start-direct") && calmer.classList.contains("neighbour-start-calmer"), "grey and green");
+  assert.doesNotMatch(screen.text(), /Trailmaxxed|heavy-traffic/);
   // The options are no longer radios in Go: with none of the router's own routes, no routes to choose from at all.
   assert.equal(screen.all("radio").length, 0);
   assert.equal(screen.all("button", /routes$/).length, 0, "no Routes chip for options that are buttons now");
 });
 
-test("go: Start more direct route chooses that route and starts the ride on it in one press", async () => {
+test("go: More direct's Start chooses that route and starts the ride on it in one press", async () => {
   const started: RouteResponse[] = [];
   const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={started} />);
   await click(screen.button("Start more direct route"));
@@ -91,6 +112,49 @@ test("go: Start more direct route chooses that route and starts the ride on it i
   // Start ride itself rides the route chosen, as before.
   await click(screen.button("Start ride"));
   assert.equal(started[1].duration_s, DIRECT.duration_s);
+});
+
+test("go: a second press while the first start is pending changes neither the route nor starts a second ride (B1)", async () => {
+  const started: RouteResponse[] = [];
+  const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={started} holds />);
+  await click(screen.button("Start more direct route"));
+  assert.equal(started.length, 1);
+  await click(screen.button("Start calmer route"));
+  assert.equal(started.length, 1, "no second ride");
+  assert.match(screen.text(), /Shown: 1560/, "the route the first start goes on is still the one chosen");
+});
+
+test("go: while the ride opens, a press does nothing, and only the button pressed is marked busy (B2)", async () => {
+  const started: RouteResponse[] = [];
+  const answer = WITH_OPTIONS;
+  const screen = await render(<Section mode="go" answer={answer} started={started} />);
+  await click(screen.button("Start calmer route"));
+  assert.equal(started.length, 1);
+  await screen.rerender(<Section mode="go" answer={answer} started={started} busy />);
+  const calmer = screen.button("Start calmer route");
+  const direct = screen.button("Start more direct route");
+  assert.equal(calmer.getAttribute("aria-busy"), "true", "the one pressed");
+  assert.equal(direct.getAttribute("aria-busy"), null, "not the other");
+  assert.equal(direct.getAttribute("aria-disabled"), "true");
+  await click(direct);
+  assert.equal(started.length, 1, "nothing started while busy");
+  assert.match(screen.text(), /Shown: 1980/, "and the route chosen is unchanged");
+});
+
+test("go: options that come after the route is shown each start their own route, at that option's setting (S4)", async () => {
+  const started: RouteResponse[] = [];
+  const screen = await render(<Section mode="go" answer={OWN} started={started} />);
+  assert.equal(screen.all("button", /^Start .* route$/).length, 0);
+  await screen.rerender(<Section mode="go" answer={WITH_OPTIONS} started={started} />);
+  await click(screen.button("Start calmer route"));
+  assert.equal(started[0].duration_s, CALMER.duration_s, "Calmer's own route");
+  assert.match(screen.text(), /Shown: 1980/);
+  // A ride's re-routes keep to the route chosen: Calmer's own traffic setting, from the route the ride started on.
+  const dials = startDials("default");
+  assert.equal(rideDials(dials, started[0]).stress, 100);
+  await click(screen.button("Start more direct route"));
+  assert.equal(started[1].duration_s, DIRECT.duration_s);
+  assert.equal(rideDials(dials, started[1]).stress, 60);
 });
 
 test("go: no option Starts where there are no options", async () => {
@@ -111,13 +175,14 @@ test("go: the router's own routes stay a choice, behind the Routes chip, beside 
   assert.ok(!radios.some((radio) => /More direct/.test(radio.closest("label")?.textContent ?? "")));
 });
 
-test("plan: the options stay in the routes to choose from, with no option Starts", async () => {
+test("plan: the options stay in the routes to choose from, by name, with no option Starts", async () => {
   const started: RouteResponse[] = [];
   const screen = await render(<Section mode="plan" answer={WITH_OPTIONS} started={started} />);
   assert.equal(screen.all("button", /^Start .* route$/).length, 0);
   const radios = screen.all("radio");
   assert.equal(radios.length, 3);
   assert.ok(screen.get("radio", /^More direct/));
+  assert.ok(screen.get("radio", /^Calmer/), "Calmer, not Trailmaxxed");
   await click(screen.get("radio", /^More direct/));
   assert.equal(started.length, 0, "choosing in Plan starts nothing");
 });

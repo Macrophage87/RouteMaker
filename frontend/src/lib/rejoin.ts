@@ -59,7 +59,7 @@ export function startsWayBack(kind: ErrorKind): boolean {
 
 /**
  * Whether the ride's route is one the rider chose over the first (routing audit D15): a route to choose from ranked 2
- * or lower, or Go's More direct or Trailmaxxed (lib/neighbours.ts), which join the choice after the rider's own. A way
+ * or lower, or Go's More direct or Calmer (lib/neighbours.ts), which join the choice after the rider's own. A way
  * back keeps its route's rank (joinRoutes), so the next re-route rejoins it too; a new plan's answer is ranked 1 or not
  * at all, the rider's new route.
  */

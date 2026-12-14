@@ -25,7 +25,7 @@ import { isCancelKey } from "../lib/sheet.ts";
 import { useStressStyle } from "../useStressStyle.ts";
 import { CandidatePicker } from "../lib/candidatePicker.ts";
 import { candidateRows } from "../lib/candidates.ts";
-import { neighbourStarts, startNeighbourLabel, withoutNeighbours } from "../lib/neighbours.ts";
+import { NEIGHBOUR_NAME, neighbourStarts, startNeighbourLabel, withoutNeighbours } from "../lib/neighbours.ts";
 import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
 import { roadBikeNotice } from "../lib/roadBike.ts";
@@ -406,7 +406,7 @@ export interface TransitControls {
 export const RouteSection = planScoped(function RouteSection(props: RouteSectionProps) {
   const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
   const goMode = mode === "go";
-  // Go's options (More direct, Trailmaxxed, Fewer turns, All paved) are Start buttons of their own under Start
+  // Go's options (More direct, Calmer, Fewer turns, All paved) are Start buttons of their own above Start
   // (RouteSummary), so Go's radio group holds only the router's own routes to choose from, where there are any.
   const pickable = goMode ? withoutNeighbours(answer) : answer;
   const pickerRows = candidateRows(pickable);
@@ -511,38 +511,46 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
 });
 
 /**
- * Go's options as Start buttons under Start ride (the owner, 2026-12-14: "have a separate button for those, which state
- * the costs and benefits of those, basically a 'Start more direct route' or 'Start calmer route'"): one per option kept,
- * each named for it, with its line (what it gains, then what it costs, against the rider's own route) shown small under
- * the name and as its description. One press chooses the option, as a press on its line on the map does, and starts
- * the ride on it. Secondary buttons, so Start ride stays the one big button; nothing where there are no options.
+ * Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
+ * benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy" and "make the
+ * button one large color. Grey for more direct, green for calmer"): one per option kept, side by side above Start ride,
+ * each one solid colour, its short name and the start icon, then its figures signed against the rider's own route
+ * (lib/neighbours.ts shortTradeoff), read as its description. Named "Start more direct route" and the like. One press
+ * chooses the option, as a press on its line on the map does, and starts the ride on it. Above Start ride, so Start
+ * ride does not move under the thumb when they come in after the route (the review's B3); nothing without options.
  */
 export const NeighbourStarts = planScoped(function NeighbourStarts({ answer, onStart, busy }: { answer: RouteResponse | null; onStart: (index: number) => void; busy: boolean }) {
   const id = useId();
+  // The one pressed, marked busy while the ride opens; the others are only unavailable.
+  const [pressed, setPressed] = useState<number | null>(null);
   const starts = neighbourStarts(answer);
   if (starts.length === 0) return null;
-  const colours = choiceColours(answer);
   return (
     <div className="neighbour-starts">
-      {starts.map(({ index, kind, line }) => (
+      {starts.map(({ index, kind, short }) => (
         <button
           key={index}
           type="button"
-          className="secondary neighbour-start"
-          onClick={() => onStart(index)}
-          aria-busy={busy || undefined}
+          className={`neighbour-start neighbour-start-${kind}`}
+          onClick={() => {
+            if (busy) return;
+            setPressed(index);
+            onStart(index);
+          }}
+          aria-busy={(busy && pressed === index) || undefined}
           aria-disabled={busy || undefined}
-          aria-labelledby={`${id}-name-${index}`}
-          aria-describedby={`${id}-line-${index}`}
+          aria-label={startNeighbourLabel(kind)}
+          aria-describedby={short ? `${id}-line-${index}` : undefined}
         >
-          <span className="neighbour-start-name" id={`${id}-name-${index}`}>
-            {/* Its line's colour on the map; decorative, as the name says which it is. */}
-            {colours?.[index] && <span className="candidate-swatch" aria-hidden="true" style={{ background: colours[index] }} />}
-            {startNeighbourLabel(kind)}
+          <span className="neighbour-start-name">
+            {NEIGHBOUR_NAME[kind]}
+            <Icon name="play" size={16} />
           </span>
-          <span className="neighbour-start-line" id={`${id}-line-${index}`}>
-            {line}
-          </span>
+          {short && (
+            <span className="neighbour-start-line" id={`${id}-line-${index}`}>
+              {short}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -1296,6 +1304,9 @@ export const RouteSummary = planScoped(function RouteSummary({
             is last on screen. */}
         {/* Always there, Start or not: Send link needs no ride (Share live comes with Start alone). */}
         <div className="actions start-ride go-start">
+          {/* Go's options (More direct, Calmer, ...) as Start buttons, above Start ride: they come in after the route,
+              and above it Start ride stays where it is, at the sheet's bottom edge (the 2026-12-14 review, B3). */}
+          {!go.peek && start && ride.onStartChoice && <NeighbourStarts answer={answer} onStart={ride.onStartChoice} busy={ride.busy === true} />}
           {start}
           {/* Go's one Share (the owner's call on the 2026-12-02 review, U1): Send link or Share live. */}
           <ShareMenu
@@ -1307,7 +1318,6 @@ export const RouteSummary = planScoped(function RouteSummary({
             box={actions.share.box}
             describedBy={actions.linkNote ? "go-link-note" : undefined}
           />
-          {!go.peek && start && ride.onStartChoice && <NeighbourStarts answer={answer} onStart={ride.onStartChoice} busy={ride.busy === true} />}
           {startHint}
         </div>
       </div>

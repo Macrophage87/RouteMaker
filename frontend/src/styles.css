@@ -11226,9 +11226,12 @@ summary.closure-notices-heading {
   flex-basis: 100%;
 }
 
-/* Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts; the owner, 2026-12-14): a row of its own,
-   each a quiet outlined button, smaller than Start, its name then its gain and cost in small muted text; at least
-   44 px tall, wrapping on a narrow phone. */
+/* Go's options as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner, 2026-12-14: "make the
+   button one large color. Grey for more direct, green for calmer"): side by side in one row (two fit at 360 px; three
+   or four wrap), each one solid fill with white text, its name and the start icon on one line, its figures on the
+   next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, #57534e 7.6:1, so the small figures
+   pass 4.5:1 too. Not Start ride's blue. Their lines on the map keep the route choice's own colours
+   (lib/routeChoice.ts), away from the stress tiers' greens. */
 .go-start > .neighbour-starts {
   flex-basis: 100%;
   display: flex;
@@ -11237,26 +11240,44 @@ summary.closure-notices-heading {
 }
 
 .panel .neighbour-starts .neighbour-start {
-  flex: 1 1 10rem;
+  flex: 1 1 9rem;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
-  gap: 2px;
+  gap: 1px;
   min-height: 44px;
-  padding: 6px 10px;
+  margin: 0;
+  padding: 5px 10px;
   text-align: start;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
+  color: #fff;
+  background: #4b5563;
+  border: 1px solid #4b5563;
+}
+
+.panel .neighbour-starts .neighbour-start-calmer {
+  background: #15803d;
+  border-color: #15803d;
+}
+
+.panel .neighbour-starts .neighbour-start-fewer_turns,
+.panel .neighbour-starts .neighbour-start-paved {
+  background: #57534e;
+  border-color: #57534e;
 }
 
 .neighbour-start-name {
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .neighbour-start-line {
-  color: var(--text-muted);
   font-size: 0.8rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 
 /* Go's Start ride and Broadcast, last in the route and pinned to the sheet's bottom edge at half and full height,

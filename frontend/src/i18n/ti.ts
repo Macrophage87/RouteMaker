@@ -1718,11 +1718,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ዝያዳ ቀጥታ",
   "Fewer turns": "ውሑዳት ምጥዋያት",
   "All paved": "ኩሉ ዝተነጸፈ",
-  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "Start more direct route": "ዝያዳ ቀጥታ መንገዲ ጀምር",
   "Start calmer route": "ዝያዳ ህዱእ መንገዲ ጀምር",
-  "Start fewer-turns route": "ውሑዳት ምጥዋያት ዘለዎ መንገዲ ጀምር",
-  "Start all-paved route": "ኩሉ ዝተነጸፈ መንገዲ ጀምር",
+  "Start fewer turns route": "ውሑዳት ምጥዋያት ዘለዎ መንገዲ ጀምር",
+  "Start all paved route": "ኩሉ ዝተነጸፈ መንገዲ ጀምር",
+  "{change} busy": "{change} ብዙሕ ትራፊክ ዘለዎ",
+  "{change} unpaved": "{change} ዘይተነጸፈ",
+  "{change} turn": "{change} ምጥዋይ",
+  "{change} turns": "{change} ምጥዋያት",
   "Nearest by bike from here": "ካብዚ ብብሽክለታ ዝቐረበ",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "ኣብዚ ዝኾነ ምትእስሳር Metro ወይ ኣውቶቡስ ክውጠን ኣይክእልን። ምሉእ መገዲ ብብሽክለታ ፈትኑ።",
   "No bikeshare plan": "መደብ ሓባር ብሽክለታ የለን",

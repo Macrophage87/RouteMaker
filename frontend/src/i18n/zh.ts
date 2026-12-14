@@ -1718,11 +1718,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "更直接",
   "Fewer turns": "更少转弯",
   "All paved": "全程铺装路",
-  // Go's option Starts under Start ride (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "Start more direct route": "开始更直接的路线",
   "Start calmer route": "开始更安静的路线",
-  "Start fewer-turns route": "开始转弯更少的路线",
-  "Start all-paved route": "开始全程铺装的路线",
+  "Start fewer turns route": "开始转弯更少的路线",
+  "Start all paved route": "开始全程铺装的路线",
+  "{change} busy": "繁忙路段 {change}",
+  "{change} unpaved": "未铺装 {change}",
+  "{change} turn": "转弯 {change}",
+  "{change} turns": "转弯 {change}",
   "Nearest by bike from here": "从这里骑车最近",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "此处无法规划任何Metro或公交组合。请尝试全程骑行。",
   "No bikeshare plan": "没有共享单车方案",

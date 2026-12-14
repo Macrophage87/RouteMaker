@@ -29,7 +29,7 @@ export const BUDGET_KB = {
   // 955 since 2026-12-12: the junction card as a popup on the screen (#1675) took it to 957.4 KB; the cue sheets' PDF
   // writer loading only when a sheet is made (lib/cueSheetDocument.ts) brought it to 954.4 KB. 956 since 2026-12-14: Go's
   // option Starts ("Start more direct route", app/RoutePanel.tsx NeighbourStarts: the buttons and their styles) took the
-  // release branch's 955.0 KB to 955.5 KB.
+  // release branch's 955.0 KB to 955.5 KB; their redesign (one solid colour, short figures, 2026-12-14) to 955.9 KB.
   firstLoad: 956,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
