@@ -297,6 +297,7 @@ import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
+import { watchPackUpdates } from "./lib/regionPack.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -687,6 +688,9 @@ export function App() {
     window.addEventListener(AVOID_STAIRS_EVENT, changed);
     return () => window.removeEventListener(AVOID_STAIRS_EVENT, changed);
   }, []);
+  // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
+  // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
+  useEffect(() => watchPackUpdates(window), []);
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
   const [runPace, setRunPace] = useState(() => readRunPace());
   useEffect(() => {
