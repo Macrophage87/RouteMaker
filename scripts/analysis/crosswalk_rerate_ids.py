@@ -122,8 +122,9 @@ def levels(export: Path, wanted: set[str]) -> dict[str, float | None]:
     return out
 
 
-def select(ratings: Path, export: Path, controls: set[str]) -> tuple[list[tuple], int]:
-    """The selected rows, sorted by id, and how many calm candidates the export lacked."""
+def select(ratings: Path, export: Path, controls: set[str]) -> tuple[list[tuple], int, int]:
+    """The selected rows, sorted by id, how many calm candidates the export lacked, and how
+    many it holds with no numeric road level."""
     calm = candidates(ratings, controls)
     level = levels(export, set(calm))
     rows = []
@@ -132,7 +133,8 @@ def select(ratings: Path, export: Path, controls: set[str]) -> tuple[list[tuple]
         if crossed is not None and crossed >= BUSY:
             rows.append((junction, entry, crossed))
     rows.sort(key=lambda r: r[0])
-    return rows, len(set(calm) - set(level))
+    no_level = sum(1 for j in calm if j in level and level[j] is None)
+    return rows, len(set(calm) - set(level)), no_level
 
 
 def fmt(value: float | None) -> str:
@@ -173,15 +175,25 @@ def main(argv: list[str] | None = None) -> int:
         print("FAILED: --controls is empty")
         return 1
     try:
-        rows, unmatched = select(ratings, export, controls)
-    except (ValueError, OSError, json.JSONDecodeError, csv.Error) as error:
+        rows, unmatched, no_level = select(ratings, export, controls)
+    except (ValueError, OSError, EOFError, json.JSONDecodeError, csv.Error) as error:
         print(f"FAILED: {error}")
         return 1
     if unmatched:
         print(f"FAILED: {unmatched} rated junctions are not in {export}; is it the run's export?")
         return 1
+    if no_level:
+        print(f"FAILED: {no_level} rated junctions have no numeric road level in {export}")
+        return 1
+    if not rows:
+        print("FAILED: no junctions selected; check the inputs")
+        return 1
     out = args.out.expanduser()
-    write(rows, out)
+    try:
+        write(rows, out)
+    except OSError as error:
+        print(f"FAILED: could not write {out}: {error}")
+        return 1
     print(f"PASSED: {len(rows)} junctions selected, written to {out}")
     return 0
 
