@@ -10,7 +10,7 @@ import { planScoped } from "./lib/planScope.ts";
  */
 export const ExactSpot = planScoped(function ExactSpot({ id, role, checked, onToggle }: { id: string; role: string; checked: boolean; onToggle: () => void }) {
   return (
-    <SettingRow className="point-exact" infoId={id} about={EXACT_LABEL} info={t(EXACT_INFO)}>
+    <SettingRow className="point-exact" infoId={id} about={`${t(EXACT_LABEL)}, ${role}`} info={t(EXACT_INFO)}>
       <label className="toggle">
         <input type="checkbox" checked={checked} aria-describedby={id} onChange={onToggle} />
         {t(EXACT_LABEL)}

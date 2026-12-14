@@ -73,7 +73,7 @@ test("Exact spot is a box on the start's and the end's rows only, named for its 
   const rows = [...screen.container.querySelectorAll("li")];
   assert.equal(rows[1].querySelector("input"), null, "no box on a stop");
   // The sentence is the box's description, shown under (i).
-  const info = screen.all("button", "About Exact spot")[0];
+  const info = screen.get("button", "About Exact spot, Start");
   const sentence = document.getElementById(boxes[0].getAttribute("aria-describedby")!)!;
   assert.equal(sentence.textContent, EXACT_INFO);
   assert.equal(info.getAttribute("aria-controls"), sentence.id);
@@ -150,6 +150,4 @@ test("a loop sends its start alone; a Rebalance Ride, which sends its start alon
   const loop = JSON.parse(routeRequestBody([start, last], "default", { dials: { loop: true } as never })) as { exact_points?: number[] };
   assert.deepEqual(loop.exact_points, [0]);
   assert.deepEqual((JSON.parse(routeRequestBody([start, last], "rebalance")) as { exact_points?: number[] }).exact_points, [0]);
-  // Given outright (a saved route's quiet requests), as given.
-  assert.deepEqual((JSON.parse(routeRequestBody([[-77, 38.9], [-77.1, 38.9]], "default", { exact: [1] })) as { exact_points?: number[] }).exact_points, [1]);
 });

@@ -36,10 +36,10 @@ m off ends on Neal Place NE, a pedestrian street 29 m off, at LTS 1). The street
 as before.
 
 The mechanism to force a point is the request's `exact_points` (the connector's `exact_points`
-on the start or the end; Plan has no control for it yet): a point named there is asked exactly where
-the rider put it, with no move to a street front, a kerb or a bike way. A point inside a closed
-site still goes to its gate (`routing.move_restricted_points`), which the router could not
-reach otherwise.
+on the start or the end; Plan's "Exact spot" box on the start's or the end's row): a point named
+there is asked exactly where the rider put it, with no move to a street front, a kerb or a bike
+way. A point inside a closed site still goes to its gate (`routing.move_restricted_points`),
+which the router could not reach otherwise.
 """
 
 from __future__ import annotations

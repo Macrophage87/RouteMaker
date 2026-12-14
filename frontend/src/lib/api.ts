@@ -12,7 +12,7 @@ import { formatRoughDistance, unitsFirstDeep } from "./format.ts";
 import { noteArrived } from "./departure.ts";
 import type { LonLat } from "./geo.ts";
 import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
-import { VIA_MARKS, exactIndices, exactRows } from "./pointKinds.ts";
+import { VIA_MARKS, exactIndices } from "./pointKinds.ts";
 import { readAvoidStairs } from "./avoidStairs.ts";
 import { paceKmh, readRunPace } from "./runPace.ts";
 import type { StressMetres } from "./stressBar.ts";
@@ -1767,11 +1767,6 @@ export interface RouteRequestOptions {
   followExact?: boolean;
   /** Plan's manual mode (v0.9.1): the legs drawn as straight lines, by index (lib/pointKinds.ts drawnLegs). */
   straight?: readonly number[];
-  /**
-   * The start or end asked for exactly where it is (`exact_points`, Plan's "Exact spot", 2026-12-14), by index; unset,
-   * the points' own marks (lib/pointKinds.ts exactIndices), so Go's and Ride's re-plans keep a mark made in Plan or a link.
-   */
-  exact?: readonly number[];
   /** v0.8.2, Ride's Road closed: the stretches the rider found closed on this ride, left out of the plan. */
   blocked?: readonly (readonly LonLat[])[];
   /** A ride's re-route: the rider's heading at the first point (degrees), so a U-turn is taken only where it saves half a mile. */
@@ -1801,8 +1796,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
   const sent = preset === "rebalance" ? points.slice(0, 1) : points;
   // The ends asked for exactly where they are, by their places in what is sent: a loop's last point is a stop.
   const loop = options.dials?.loop === true && preset !== "mass-ride" && !twoPointsOnly(preset);
-  const ends = exactRows(sent.length, loop);
-  const exact = options.exact ? ends.filter((i) => options.exact?.includes(i)) : exactIndices(sent, VIA_MARKS.isExact, loop);
+  const exact = exactIndices(sent, VIA_MARKS.isExact, loop);
   // confirm_long only when the rider said yes to a long plan (LONG-RIDE
   // contract); the API asks anonymous riders first with a 409.
   return JSON.stringify({

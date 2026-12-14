@@ -1883,10 +1883,10 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
     # The legs drawn in the app's manual mode (`line=0,2`, pointKinds.ts `decodeDrawn`), ridden
     # as drawn (POST /api/route's `straight_legs`), and the stops' own names (`sn=2:Union
     # Market`, `decodeStopNames`), carried to the next link.
-    drawn = {int(i) for i in (one("line") or "").split(",") if i.isdigit()}
+    drawn = {int(i) for i in (one("line") or "").split(",") if i.isascii() and i.isdigit()}
     options["straight_legs"] = sorted(i for i in drawn if i < len(points) - 1) or None
     # The start or end asked for exactly where it is (`ex=0,3`, 2026-12-14), as `exact_points`.
-    ends = {int(i) for i in (one("ex") or "").split(",") if i.isdigit()}
+    ends = {int(i) for i in (one("ex") or "").split(",") if i.isascii() and i.isdigit()}
     options["exact_points"] = [
         end for end, at in (("start", 0), ("end", len(points) - 1)) if at in ends
     ] or None
@@ -5140,18 +5140,18 @@ def request_body(points, vias, preset: str, options: dict) -> dict:
     )
     # The start and the end asked for exactly where they are, by their places now: the same
     # ends however stops are added, removed or put in order.
-    exact = exact_indices(options.get("exact_points"), len(points))
+    exact = exact_indices(options.get("exact_points"), len(points), bool(options.get("loop")))
     if exact:
         body["exact_points"] = exact
     return body
 
 
-def exact_indices(ends, count: int) -> list[int]:
-    """The indices of the ends named in `ends` ("start", "end") among `count` points."""
+def exact_indices(ends, count: int, loop: bool = False) -> list[int]:
+    """The indices of the ends named in `ends` ("start", "end") among `count` points. A loop
+    has no end of its own (its last point is a stop, as the app has it), so "end" is none there."""
     wanted = set(ends or ())
-    return sorted(
-        {at for end, at in (("start", 0), ("end", count - 1)) if end in wanted and count > 0}
-    )
+    named = (("start", 0),) if loop else (("start", 0), ("end", count - 1))
+    return sorted({at for end, at in named if end in wanted and count > 0})
 
 
 def plan_once(api, stations, points, vias, preset, options, limit_mi) -> Plan:

@@ -1948,3 +1948,9 @@ def test_a_links_exact_ends_are_read_back() -> None:
     assert mcp.request_body([(0, 0), (1, 1)], [], "default", {"exact_points": ["start"]})[
         "exact_points"
     ] == [0]
+
+
+def test_a_loop_has_no_exact_end_of_its_own():
+    """A loop's last point is a stop, as the app has it, so "end" names none there."""
+    assert mcp.exact_indices(["start", "end"], 4, loop=True) == [0]
+    assert mcp.exact_indices(["end"], 4) == [3]
