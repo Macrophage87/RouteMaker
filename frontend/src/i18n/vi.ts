@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Trực tiếp hơn",
   "Fewer turns": "Ít rẽ hơn",
   "All paved": "Toàn đường trải nhựa",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "{change} đường đông xe",
   "Nearest by bike from here": "Gần nhất bằng xe đạp từ đây",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Không thể lập kết hợp Metro hoặc xe buýt nào ở đây. Hãy thử đạp xe cả quãng đường.",
   "No bikeshare plan": "Không có kế hoạch xe đạp công cộng",

@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ይበልጥ ቀጥተኛ",
   "Fewer turns": "ያነሱ መታጠፊያዎች",
   "All paved": "ሁሉም የተነጠፈ",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "{change} በተጨናነቀ መንገድ",
   "Nearest by bike from here": "ከዚህ በብስክሌት በጣም ቅርብ",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "እዚህ ምንም የMetro ወይም የአውቶቡስ ጥምረት ማቀድ አይቻልም። መንገዱን በሙሉ በብስክሌት ይሞክሩ።",
   "No bikeshare plan": "የጋራ ብስክሌት ዕቅድ የለም",

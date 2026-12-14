@@ -75,7 +75,7 @@ export const ShareMenu = planScoped(function ShareMenu({
         // One choice (Go's route that can't be ridden: Send link only) runs at once, with no list to pick from.
         onClick={() => (choices.length === 1 ? choices[0].onPress() : setOpen(!open))}
       >
-        <Icon name="link" size={18} />
+        <Icon name="share" size={18} />
         {SHARE_MENU_LABEL()}
       </button>
       <div

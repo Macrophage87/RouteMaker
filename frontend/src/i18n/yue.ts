@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "更直接",
   "Fewer turns": "少啲轉彎",
   "All paved": "全程鋪裝路",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "繁忙路段 {change}",
   "Nearest by bike from here": "由呢度踩車最近",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "呢度規劃唔到任何Metro或者巴士組合。試下全程踩車。",
   "No bikeshare plan": "冇共享單車方案",

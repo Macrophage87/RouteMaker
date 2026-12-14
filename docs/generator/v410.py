@@ -125,6 +125,46 @@ the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort.
 }
 
 
+# Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
+# benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy", "make the button
+# one large color. Grey for more direct, green for calmer" and "Let's do more direct and calmer to make it clearer";
+# app/RoutePanel.tsx NeighbourStarts).
+R_OPTION_STARTS = {
+    "using": [
+        ("""250 ft [80 m] off busy riding. Press a line, or its row, to choose it; your own setting doesn't
+change.</li>""",
+         """250 ft [80 m] off busy riding. In Go, <strong>More direct</strong> and <strong>Calmer</strong> are each a button
+of its own above <strong>Start ride</strong>, in one solid color: More direct grey, Calmer green. Each has the start
+symbol after its name and, under it, what it changes against your route, such as "−4 min, +0.6 mi busy" (minus is
+less, plus is more; kilometers if you chose metric units). One press chooses that route and starts the ride on it. You
+can also press a line on the map to choose it, and Start ride then rides that line. Your own setting doesn't change.
+Plan lists them under Other routes, each with a longer line; Go's routes chip lists the routes planned at the top of
+the traffic slider, and Fewer turns and All paved where they are offered.</li>""", 1),
+    ],
+    "ride-types": [
+        ("""riding. Press a line or its row to ride it; your own setting stays as it was.</li>""",
+         """riding. In Go, press <strong>More direct</strong> or <strong>Calmer</strong> above Start ride to ride one at
+once; each shows what it changes, such as "−0.9 mi busy, +3 min". Or press its line on the map to choose it; your own
+setting stays as it was.</li>""", 1),
+    ],
+}
+
+# The option planned at the top of the traffic slider is named Calmer where riders see it (it was Trailmaxxed; the
+# owner, 2026-12-14: "Let's do more direct and calmer to make it clearer"). The Trailmaxxing ride type keeps its name.
+R_CALMER_NAME = {
+    "using": [
+        ("More direct in near-black, Trailmaxxed in teal", "More direct in near-black, Calmer in teal", 2),
+        (">Trailmaxxed</text>", ">Calmer</text>", 4),
+        ("<strong>Trailmaxxed</strong>", "<strong>Calmer</strong>", 1),
+        ("\nTrailmaxxed is planned at the top", "\nCalmer is planned at the top", 1),
+        ("Go's More direct or Trailmaxxed)", "Go's More direct or Calmer)", 1),
+    ],
+    "ride-types": [
+        ("<strong>Trailmaxxed</strong>", "<strong>Calmer</strong>", 1),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 41, 0):
         return html
@@ -146,4 +186,12 @@ def apply(name: str, html: str) -> str:
     for old, new, n in R_NETWORK_MAP.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
+    for old, new, n in R_OPTION_STARTS.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_CALMER_NAME.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    if name in R_CALMER_NAME:
+        assert "Trailmaxxed" not in html, name
     return html
