@@ -220,6 +220,7 @@ import { FAILURE_SHOWN_AFTER_MS, WAITING_FOR_GPS, failureShown, handOver, readOn
 import { PAUSE_CHECK_MS, PausedFixes, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud } from "./lib/nativeShell.ts";
 import { cardAtM, noteCard, turnCard } from "./lib/turnCard.ts";
+import { onBoardTurnCard, plannedNext, waitingCard, type BoardingNext } from "./lib/transitCard.ts";
 import { RidePip, pageOutOfSight, useCornerWindow } from "./RidePip.tsx";
 import { cueMark } from "./lib/cueTone.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
@@ -4240,17 +4241,35 @@ export function RideMode({
   }, [watched, watchAt, suddenAsk, showToast]);
   // The lock screen's live turn card in the phone app (lib/turnCard.ts): its words change as the distance counts down
   // (and with the units); the notice skips an update that changes nothing. Off route, or asked about a closure just
-  // ahead, it says so in place of a turn that no longer counts down. Arrived, it goes (a walk or a train after the line
-  // has its own cues); End ride clears it with the watch.
+  // ahead, it says so in place of a turn that no longer counts down. Arrived, it goes (a walk after the line has its own
+  // cues), but for a train or bus to wait for or ride (below); End ride clears it with the watch.
   const estNow = ride.estM;
   const offNote = ride.off ? OFF_ROUTE_KEPT_SAID : null;
   const askNote = suddenAsk ? closedAheadSaid(suddenAsk.distance, suddenAsk.name) : null;
+  // On transit (lib/transitCard.ts): waiting, the boarding card's "Next train" row (onNext) or a later boarding's planned
+  // departure; on board, the time and stops to the stop to get off. Kept current by the minute while shown.
+  const [boardingShown, setBoardingShown] = useState<BoardingNext | null>(null);
+  const transitLeg = onwardPart?.kind === "transit" ? onwardPart.leg : null;
+  const transitBoard = transitLeg && onward?.board?.boardedAt != null ? onward.board : null;
+  const transitShown = arrived && (!!transitLeg || !!boardingLeg);
+  const [cardClock, setCardClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!transitShown) return;
+    setCardClock(Date.now());
+    const timer = window.setInterval(() => setCardClock(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [transitShown]);
   const cardNow = useMemo(() => {
+    if (arrived) {
+      if (transitLeg && transitBoard) return onBoardTurnCard(transitLeg, transitBoard, cardClock);
+      if (boardingLeg) return waitingCard(boardingLeg, boardingShown);
+      return transitLeg ? waitingCard(transitLeg, plannedNext(transitLeg, cardClock)) : null;
+    }
     const note = offNote ?? askNote;
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
-    return arrived ? null : note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
+    return note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
-  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote]);
+  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote, transitLeg, transitBoard, boardingLeg, boardingShown, cardClock]);
   useEffect(() => {
     showTurnCard(cardNow);
   }, [cardNow]);
@@ -4597,7 +4616,7 @@ export function RideMode({
   );
   return (
     <section ref={sectionRef} className={`ride${textSize === "large" ? " ride-large" : ""}`} aria-labelledby="ride-heading">
-      {inCorner ? <RidePip card={arrived ? { ...noteCard(t(ARRIVED_SAID)), arrow: "end" } : cardNow} /> : null}
+      {inCorner ? <RidePip card={cardNow ?? (arrived ? { ...noteCard(t(ARRIVED_SAID)), arrow: "end" } : null)} /> : null}
       <LiveRegion said={polite} urgent={false} />
       <LiveRegion said={assertive} urgent />
       <div ref={cardRef} className="cue-card">
@@ -4703,7 +4722,7 @@ export function RideMode({
               <>
                 {/* Still to board the first train or bus: its line, way, stop to get off and next departure as rows. */}
                 {boardingLeg ? (
-                  <BoardingCard leg={boardingLeg} departure={boardingDeparture} note={onwardIndex === 0 ? (trip?.boardingNote ?? null) : null} />
+                  <BoardingCard leg={boardingLeg} departure={boardingDeparture} note={onwardIndex === 0 ? (trip?.boardingNote ?? null) : null} onNext={setBoardingShown} />
                 ) : onwardPart?.kind === "walk" && onwardIndex > 0 ? null : (
                   // Everything after the line done: arrived, never the line's end words again.
                   <p className="cue-text">{onwardDone ? (tripGoesOn && rest ? rest.text : arrivedShown(destinationName)) : (trip?.finish?.shown ?? arrivedShown(destinationName))}</p>

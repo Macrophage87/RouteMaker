@@ -9,7 +9,8 @@ we need a way to refresh our backup"): a kept map for no signal is checked in th
 the map was rebuilt, and the rough way back is drawn stretch by stretch, a sidewalk as concrete.
 
 The ride in a corner window (Android app): with a ride going, leaving the app shrinks it to a small window showing the
-turn card's words (mobile/android/.../RidePip.java, frontend/src/RidePip.tsx).
+turn card's words (mobile/android/.../RidePip.java, frontend/src/RidePip.tsx); on transit, the card and the window show
+the minutes to the next train or bus, then when to get off (Stephen, 2026-12-14; frontend/src/lib/transitCard.ts).
 
 Permit spots (the owner, 2026-12-14): a long DDOT permit that allows closing a road is a survey spot
 asking "Is this road closed?" (core.survey_spots).
@@ -133,7 +134,9 @@ R_CORNER_WINDOW = {
          """update. Off route it says "Off the planned route."</li>
 <li>With a ride going, leaving the app with Home (Android 8 or later, in an updated app) shrinks it to a small window
 in a corner that shows the same next turn; tap it to come back. Android's Picture-in-picture setting for RouteMaker
-turns it off.</li>""", 1),
+turns it off.</li>
+<li>On a train or bus trip, the lock screen's card and the corner window show the minutes to the next train or bus while
+you wait, then the time and stops to the stop to get off, and "Get off at next stop".</li>""", 1),
     ],
 }
 

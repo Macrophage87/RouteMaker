@@ -2642,4 +2642,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "Une personne de moins",
   "Only {count} at {dock} now.": "Seulement {count} à {dock} pour l'instant.",
   "Only {count} at {dock} now: changed to {place}.": "Seulement {count} à {dock} pour l'instant : remplacé par {place}.",
+  // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
+  "Get off in {time}": "Descendez dans {time}",
+  "Get off at next stop": "Descendez au prochain arrêt",
 };

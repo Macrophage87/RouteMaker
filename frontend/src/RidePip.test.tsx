@@ -43,6 +43,18 @@ test("arrived: the finish flag and the words", async () => {
   assert.equal(document.querySelector(".ride-pip-arrow")?.getAttribute("data-arrow"), "finish");
 });
 
+test("on a train: when to get off under a train, in the lock screen card's words", async () => {
+  await render(<RidePip card={{ title: "Get off in 6 min", body: "Union Station · 3 stops left", still: "Get off at Union Station", arrow: "train", index: -2 }} />);
+  assert.equal(windowText(), "Get off in 6 minUnion Station · 3 stops left");
+  assert.equal(document.querySelector(".ride-pip-arrow")?.getAttribute("data-arrow"), "train");
+});
+
+test("waiting for a bus: its minutes and line, then its way, under a bus", async () => {
+  await render(<RidePip card={{ title: "4 min · Bus 80", body: "Bus 80 toward Kennedy Center\nGet off at Union Station", still: "", arrow: "bus", index: -2 }} />);
+  assert.equal(windowText(), "4 min · Bus 80Bus 80 toward Kennedy Center");
+  assert.equal(document.querySelector(".ride-pip-arrow")?.getAttribute("data-arrow"), "bus");
+});
+
 interface Call {
   plugin: string;
   method: string;

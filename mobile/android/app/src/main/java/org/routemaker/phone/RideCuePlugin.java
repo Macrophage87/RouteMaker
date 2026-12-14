@@ -66,7 +66,7 @@ public class RideCuePlugin extends Plugin {
     static final long[] LEFT = {0, 450};
     static final long[] RIGHT = {0, 140, 120, 140};
 
-    /** The arrow drawables, by the page's arrow word; anything else gets the straight-on ride arrow. */
+    /** The arrow drawables, by the page's arrow word (a train or a bus on transit too); anything else gets the straight-on ride arrow. */
     static String arrowIcon(String arrow) {
         if (arrow == null) {
             return "ic_ride";
@@ -85,6 +85,10 @@ public class RideCuePlugin extends Plugin {
             case "stop":
             case "end":
                 return "rm_arrow_flag";
+            case "train":
+                return "rm_arrow_train";
+            case "bus":
+                return "rm_arrow_bus";
             default:
                 return "ic_ride";
         }

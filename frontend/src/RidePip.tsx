@@ -2,7 +2,8 @@
  * The ride in a corner window (picture-in-picture) in the Android app, as a navigation app does: with a ride going,
  * leaving the app (Home, or the home gesture) shrinks it to a small window in a corner (mobile/android/.../RidePip.java).
  * The window is too small for the ride's screen, so the page shows only the next turn there: its arrow, the distance and
- * the turn, and the street, in the lock screen's turn card's words (lib/turnCard.ts), so the two always agree. No map
+ * the turn, and the street, in the lock screen's turn card's words (lib/turnCard.ts), so the two always agree; on a
+ * train or bus, the next departure or the stop to get off (lib/transitCard.ts). No map
  * and no buttons: nothing in the window can be tapped but the window itself, which brings the app back.
  *
  * No new control: Android's own per-app "Picture-in-picture" setting turns it off. A browser, an iPhone and an app
@@ -10,7 +11,7 @@
  */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ARROW_STROKE, EDGE_STROKE, arrowShape, type CueArrow } from "./lib/cueArrow.ts";
+import { ARROW_STROKE, EDGE_STROKE, arrowShape, type ArrowShape, type CueArrow } from "./lib/cueArrow.ts";
 import { RIDE_CUE_PLUGIN, shell, type Shell } from "./lib/nativeShell.ts";
 import type { CardArrow, TurnCard } from "./lib/turnCard.ts";
 import "./ridePip.css";
@@ -59,8 +60,29 @@ export function useCornerWindow(found: Shell | null = shell): boolean {
   return on;
 }
 
+/**
+ * A train or a bus front on, for the card on transit (lib/transitCard.ts), in the cue images' 100 by 100 box and
+ * strokes. Here, not in lib/cueArrow.ts, as no cue image has one and that module loads with the first page.
+ */
+const VEHICLES: Record<"train" | "bus", ArrowShape> = {
+  // A tapered roof, the windscreen's foot, two lights, the rails.
+  train: {
+    strokes: [[[28, 10], [72, 10], [80, 22], [80, 70], [20, 70], [20, 22], [28, 10]]],
+    thin: [[[20, 40], [80, 40]], [[34, 78], [22, 94]], [[66, 78], [78, 94]]],
+    fills: [],
+    discs: [{ x: 35, y: 56, r: 6 }, { x: 65, y: 56, r: 6 }],
+  },
+  // A box, the windscreen's foot, two lights, two wheels.
+  bus: {
+    strokes: [[[18, 12], [82, 12], [82, 76], [18, 76], [18, 12]]],
+    thin: [[[18, 44], [82, 44]]],
+    fills: [[[26, 76], [40, 76], [40, 92], [26, 92]], [[60, 76], [74, 76], [74, 92], [60, 92]]],
+    discs: [{ x: 32, y: 62, r: 6 }, { x: 68, y: 62, r: 6 }],
+  },
+};
+
 /** The card's arrow as the cue sheet images draw it (lib/cueArrow.ts); a note (off route, a closure) a warning sign. */
-function pictureOf(arrow: CardArrow, note: boolean): CueArrow {
+function pictureOf(arrow: Exclude<CardArrow, "train" | "bus">, note: boolean): CueArrow {
   if (arrow === "end") return { kind: "finish" };
   if (note) return { kind: "caution" };
   if (arrow === "stop") return { kind: "stop", number: null };
@@ -69,9 +91,10 @@ function pictureOf(arrow: CardArrow, note: boolean): CueArrow {
 }
 
 function Picture({ arrow, note }: { arrow: CardArrow; note: boolean }) {
-  const picture = pictureOf(arrow, note);
-  const shape = arrowShape(picture);
-  const named = picture.kind === "turn" ? (picture.moves[0] ?? "straight") : picture.kind;
+  const vehicle = arrow === "train" || arrow === "bus";
+  const picture = vehicle ? null : pictureOf(arrow, note);
+  const shape = picture ? arrowShape(picture) : VEHICLES[arrow as keyof typeof VEHICLES];
+  const named = picture ? (picture.kind === "turn" ? (picture.moves[0] ?? "straight") : picture.kind) : arrow;
   const line = (points: readonly (readonly [number, number])[]) => points.map((p) => p.join(",")).join(" ");
   return (
     <svg className="ride-pip-arrow" viewBox="0 0 100 100" aria-hidden="true" focusable="false" data-arrow={named}>
