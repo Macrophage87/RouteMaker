@@ -2644,4 +2644,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "減一個人",
   "Only {count} at {dock} now.": "{dock} 而家得 {count}。",
   "Only {count} at {dock} now: changed to {place}.": "{dock} 而家得 {count}：已經改去 {place}。",
+  "Via point {number}": "經過點{number}",
 };
