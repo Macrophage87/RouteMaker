@@ -2748,6 +2748,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Survey: {road}": "Encuesta: {road}",
   "Thanks. Your answers will help rate this road.": "Gracias. Tus respuestas ayudarán a calificar esta calle.",
   "Say when you were last here.": "Di cuándo estuviste aquí por última vez.",
+  "Pick an answer.": "Elige una respuesta.",
+  "Thanks. We'll check it and route around it if it's closed.": "Gracias. Lo revisaremos y te llevaremos por otro camino si está cerrada.",
   "That didn't send. Try again shortly.": "No se envió. Inténtalo de nuevo en un momento.",
   "You've already answered this spot.": "Ya respondiste este punto.",
   "List spots near the map's centre": "Ver los puntos cerca del centro del mapa",

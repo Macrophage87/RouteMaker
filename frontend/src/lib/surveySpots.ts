@@ -24,6 +24,8 @@ const CANCEL = "Cancel";
 const DONE = "Done";
 const SENT = "Thanks. Your answers will help rate this road.";
 const NEED_WHEN = "Say when you were last here.";
+const NEED_ANSWER = "Pick an answer.";
+const SENT_PERMIT = "Thanks. We'll check it and route around it if it's closed.";
 const FAILED = "That didn't send. Try again shortly.";
 const ALREADY = "You've already answered this spot.";
 const NEAR = "List spots near the map's centre";
@@ -39,6 +41,8 @@ export const SURVEY_CANCEL = t(CANCEL);
 export const SURVEY_DONE = t(DONE);
 export const SURVEY_SENT = t(SENT);
 export const SURVEY_NEED_WHEN = t(NEED_WHEN);
+export const SURVEY_NEED_ANSWER = t(NEED_ANSWER);
+export const SURVEY_SENT_PERMIT = t(SENT_PERMIT);
 export const SURVEY_FAILED = t(FAILED);
 export const SURVEY_ALREADY = t(ALREADY);
 export const SURVEY_NEAR = t(NEAR);
@@ -137,7 +141,8 @@ export async function loadSurveyMine(origin: string, fetcher: Fetch = net): Prom
 
 export type SendResult = { ok: true; mine: SurveyMine } | { ok: false; said: string };
 
-/** Sends one spot's answers. Only a chosen answer is sent; "when" is required (the card asks it first). */
+/** Sends one spot's answers. Only a chosen answer is sent; the card checks the required ones ("when", or a permit
+ * spot's one question) before it sends. */
 export async function sendSurveyAnswers(
   origin: string,
   spot: string,
@@ -145,7 +150,6 @@ export async function sendSurveyAnswers(
   fetcher: Fetch = net,
   cookie: string = typeof document !== "undefined" ? document.cookie : "",
 ): Promise<SendResult> {
-  if (!answers.when) return { ok: false, said: SURVEY_NEED_WHEN };
   const csrf = csrfFromCookie(cookie);
   try {
     const r = await fetcher(`${origin}/api/survey/answer`, {
