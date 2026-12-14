@@ -101,9 +101,9 @@ R_CORNER_SIDEWALK = {
         ("""crosswalk at its corner.""",
          """crosswalk at its corner. """
          + common.next_map("0.41.0", "From the next map update, a", "A")
-         + """ sidewalk with no bike tag of up to 33 ft [10 m]
-between a crosswalk and a trail or a sidewalk open to bikes counts as part of the trail's crossing, so the crosswalk and
-that piece count as LTS 3 too (the Capitol grounds); a longer sidewalk stays a last resort.""", 1),
+         + """ few feet of sidewalk with no bike tag (up to 33 ft
+[10 m] in all) between a crosswalk and a trail or a sidewalk open to bikes is part of the trail's crossing, so it and
+the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort.""", 1),
     ],
 }
 

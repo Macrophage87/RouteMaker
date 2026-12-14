@@ -1327,6 +1327,23 @@ def test_a_corner_sidewalk_is_untagged_open_and_leads_to_a_trail():
     assert sw.trail_crossings(capitol(), closed={402}) == set()
 
 
+def test_a_corner_walk_does_not_run_on_past_a_driveway():
+    """A driveway across the corner sidewalk is a road: the walk stops there, as `stubs` does."""
+    ways = capitol(
+        corner_points=((0.0, 0.0), (0.0, -1.5), (0.0, -3.0)),
+    )
+    ways.append(placed(406, {"highway": "service"}, [(0.0, -1.5), (40.0, -1.5)]))
+    assert sw.trail_crossings(ways) == set()
+
+
+def test_a_corner_sidewalk_at_an_island_crossings_far_end_counts():
+    ways = powder_mill(far={"highway": "tertiary"})
+    ways[0] = placed(300, SIDEWALK, [(0.0, -100.0), (0.0, 0.0)])
+    ways.append(placed(450, SIDEWALK, [(0.0, 55.0), (3.0, 55.0)]))
+    ways.append(placed(451, CAPITOL_WALK, [(3.0, 55.0), (200.0, 55.0)]))
+    assert sw.trail_crossings(ways) == {301, 303, 304, 450}
+
+
 def test_a_cycle_track_the_crosswalk_crosses_is_not_met_through_a_corner_sidewalk():
     """The pedestrian's crosswalk over a road and its cycle track stays a last resort even
     where a short sidewalk at its end reaches the cycle track."""

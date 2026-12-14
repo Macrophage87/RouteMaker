@@ -682,6 +682,8 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
     pieces: dict[int, tuple[Sequence[int], bool, float]] = {}
     # The short sidewalks a corner join may run along: node -> (next node, metres, way).
     corner: dict[int, list[tuple[int, float, int]]] = defaultdict(list)
+    # Nodes a road (any bicycle-open way that is no trail) runs through.
+    road_at: set[int] = set()
     for osm_id, tags, node_ids, coords in ways:
         if osm_id in closed or len(node_ids) < 2:
             continue
@@ -710,6 +712,8 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
             open_at[node].add(osm_id)
             if trail:
                 trail_at[node].add(osm_id)
+            else:
+                road_at.add(node)
     found: set[int] = set()
     for crossing in _crossings_through_islands(pieces):
         # A trail at any piece's end: an outer end, or the island itself (a trail down a
@@ -730,8 +734,8 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
             )
         )
         joined: set[int] = set()
-        for end in piece_ends if corner else ():
-            for trail, used in _corner_joins(end, corner, trail_at):
+        for end in piece_ends:
+            for trail, used in _corner_joins(end, corner, trail_at, road_at):
                 if trail not in midway:
                     trails.add(trail)
                     joined |= used
@@ -745,11 +749,14 @@ def _corner_joins(
     start: int,
     corner: dict[int, list[tuple[int, float, int]]],
     trail_at: dict[int, set[int]],
+    road_at: Set[int],
 ) -> list[tuple[int, set[int]]]:
     """The trails reached from a crosswalk's end `start` along the short corner sidewalks
     (`corner`, each at most `STUB_M`), within `STUB_M` in all, each with the sidewalks the
     shortest walk to it takes. A walk stops at the first trail it meets: the trail carries
-    the rider on from there. None from an end a trail already meets."""
+    the rider on from there. None from an end a trail already meets. A walk never runs on
+    past a node a road meets (`road_at`, a driveway across the sidewalk): a nub onto a road
+    is no corner join, as `stubs` has it."""
     if trail_at.get(start) or start not in corner:
         return []
     best = {start: 0.0}
@@ -763,6 +770,8 @@ def _corner_joins(
             for trail in trail_at[node]:
                 if trail not in joins or metres < joins[trail][0]:
                     joins[trail] = (metres, set(used))
+            continue
+        if node != start and node in road_at:
             continue
         for nxt, step, way in corner.get(node, ()):
             total = metres + step
