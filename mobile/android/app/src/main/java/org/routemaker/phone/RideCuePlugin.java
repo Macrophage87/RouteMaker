@@ -21,6 +21,7 @@ import android.os.Vibrator;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -38,6 +39,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   to wind. The page calls it inside the voice's audio turn (VoiceFocusPlugin), and speaks when it answers.
  * - buzz: a vibration at a turn's "now" cue, one pattern for left and another for right. It follows the phone's own
  *   setting: a phone set to silent gets none (no switch in the app; the owner's pick).
+ *
+ * While the card is up the app also goes to a corner window when the rider leaves it (RidePip, MainActivity), and the
+ * page hears "pip" ({on}) as the window starts and ends, to show the card's words there in place of the full screen.
  *
  * Nothing is kept, logged or sent here: the card's words come from the page and are gone at clear.
  */
@@ -122,6 +126,7 @@ public class RideCuePlugin extends Plugin {
         String body = call.getString("body", "");
         String arrow = call.getString("arrow", "");
         Context context = getContext();
+        riding(true);
         try {
             makeChannel(context);
             int icon = context.getResources().getIdentifier(arrowIcon(arrow), "drawable", context.getPackageName());
@@ -154,8 +159,24 @@ public class RideCuePlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
+        riding(false);
         cancel(getContext());
         call.resolve();
+    }
+
+    /** The corner window is on offer while the card is up (RidePip). */
+    private void riding(boolean on) {
+        if (getActivity() instanceof MainActivity) {
+            MainActivity activity = (MainActivity) getActivity();
+            activity.runOnUiThread(() -> activity.setRiding(on));
+        }
+    }
+
+    /** The corner window started or ended (MainActivity.onPictureInPictureModeChanged): the page swaps its view. */
+    void pictureInPicture(boolean on) {
+        JSObject data = new JSObject();
+        data.put("on", on);
+        notifyListeners("pip", data);
     }
 
     @PluginMethod

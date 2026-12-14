@@ -220,6 +220,7 @@ import { FAILURE_SHOWN_AFTER_MS, WAITING_FOR_GPS, failureShown, handOver, readOn
 import { PAUSE_CHECK_MS, PausedFixes, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud } from "./lib/nativeShell.ts";
 import { cardAtM, noteCard, turnCard } from "./lib/turnCard.ts";
+import { RidePip, useCornerWindow } from "./RidePip.tsx";
 import { cueMark } from "./lib/cueTone.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
 import {
@@ -4243,11 +4244,17 @@ export function RideMode({
   const estNow = ride.estM;
   const offNote = ride.off ? OFF_ROUTE_KEPT_SAID : null;
   const askNote = suddenAsk ? closedAheadSaid(suddenAsk.distance, suddenAsk.name) : null;
-  useEffect(() => {
+  const cardNow = useMemo(() => {
     const note = offNote ?? askNote;
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
-    showTurnCard(arrived ? null : note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow)));
+    return arrived ? null : note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
   }, [model, progress, estNow, arrived, unitsNow, offNote, askNote]);
+  useEffect(() => {
+    showTurnCard(cardNow);
+  }, [cardNow]);
+  // The app's corner window (RidePip.tsx): the same card alone; arrived, the finish flag and the arrival's words.
+  const inCorner = useCornerWindow();
   // Left unanswered while the rider rides on, it closes as Keep going (as Start first does, RESTART_AUTO_M): past the
   // closure, or that far from where it was asked (the v0.26.0 accessibility review).
   const fixNow = ride.goodFix ?? ride.fix;
@@ -4589,6 +4596,7 @@ export function RideMode({
   );
   return (
     <section ref={sectionRef} className={`ride${textSize === "large" ? " ride-large" : ""}`} aria-labelledby="ride-heading">
+      {inCorner ? <RidePip card={arrived ? { ...noteCard(t(ARRIVED_SAID)), arrow: "end" } : cardNow} /> : null}
       <LiveRegion said={polite} urgent={false} />
       <LiveRegion said={assertive} urgent />
       <div ref={cardRef} className="cue-card">
