@@ -640,7 +640,10 @@ and straight on along it. Each movement has a stress level on the road scale and
 The movement your route makes sets the junction's cost in place of the figures here; a right turn keeps them.
 From the next map update, a left counts only where it turns off or onto the busiest road, and straight on counts as
 crossing it only where it does: a left off a side path beside a busy road is not that road's left. A
-movement rated below 2.5 costs nothing (the owner's choice). From 2.5 up it follows the same scale: about 0.15 calm
+movement rated below 2.5 costs nothing (the owner's choice), except a crossing or left rated 2 where you give way to
+traffic that does not stop: a stop sign or nothing on your side, a crosswalk alone included. That costs about 0.08 calm
+mi [400 ft], half a 2.5 (our default, unmeasured), so a signal or an all-way stop nearby can be worth a short way
+round. From 2.5 up it follows the same scale: about 0.15 calm
 mi [800 ft] at 2.5, 0.30 at 3, 0.53 at 3.5, 0.76 at 4 and 2 calm mi at 5; 4.5 sits halfway, about 1.4 calm mi (our
 default, unmeasured). Rush hour multiplies it as it does any junction. A divided road's crossing counts once, not at
 each half. A junction rating a rider suggested and a reviewer approved still comes first, and Mass Ride keeps its
@@ -812,7 +815,8 @@ road's right of way: its side streets cost what they cost a rider on the road, a
 traffic does, and riding straight on back into the road is no give-way (the owner, 2026-12-12: a cycle track runs
 "with the same light cycle" as its road). Crossing that road, a park trail, and a path whose road RouteMaker cannot
 read still give way. The seconds are the ones above; only which one applies changed.</p>
-<p>Junctions a few yards apart, such as the two halves of a divided road, count once, at the dearest.
+<p>At an all-way stop everyone stops, so crossing a busier road there is one stop, 8 seconds, not the wait for a
+gap. Junctions a few yards apart, such as the two halves of a divided road, count once, at the dearest.
 A flashing light is priced by who gives way, not as a signal, so crossing a busier road at one costs the
 wait for a gap, 12, 20 or 30 seconds by how busy that road is, rather than a signal's wait. This is time, not
 stress: a junction's cost for traffic is still the one above. The same time is shown in the route's time and
@@ -1346,7 +1350,10 @@ route's own closures show at any zoom): red where a way is closed, orange where 
 leaves the map once past its end.</li>
 <li><strong>DDOT TOPS permits</strong><sup class="cite"><a href="#ref-27" aria-label="source 27">[27]</a></sup> are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
-has a Potential closures layer, off by default, for anyone who wants to look.</li>
+has a Potential closures layer, off by default, for anyone who wants to look. A permit that allows closing the road
+for 30 days or more (our default, not measured) is also a survey spot asking <strong>Is this road closed?</strong>
+A Yes from an admin makes it a reviewer closure until the permit ends, with the permit as its source; anyone
+else's Yes is a closure report for an admin to confirm.</li>
 <li><strong>Planned work</strong><sup class="cite"><a href="#ref-28" aria-label="source 28">[28]</a></sup> is treated the same way: DDOT capital projects under
 construction and not past their estimated completion, DC Water work zones, and WSSC Water mains under
 construction in Montgomery and Prince George's. It is read every 6 hours. From DDOT's projects, work that leaves the road open,
@@ -1603,10 +1610,11 @@ seconds before, and "now" at the turn. When riding, a left or bear left off a ro
 [250 m], to leave time to look back and move over. Cues say the turn and the street, and a few things more. A stop gives its side of the street where the
 router knows it: "You have reached stop 2, Union Market. Destination on your left." A stop or the end whose
 nearest way is an unnamed alley behind its building is reached from the street the building fronts, within about
-150 ft [45 m]; a point on the alley itself stays. In the same way a stop, the end or the start whose nearest way is a
-sidewalk ridden only as a last resort is reached from the street beside it, within about 150 ft [45 m], and you walk
-the last few steps; a sidewalk priced as a link (beside no road, or the only link between two trails), or one with
-a bike way nearer than the street, keeps the point. A destination on the left across a busy
+150 ft [45 m]; a point on the alley itself stays. In the same way a stop, a via point, the end or the start whose nearest way is a
+sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
+cycle track or a pedestrian street open to bikes, or else from the street beside it, and you walk the last few steps; a
+sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. A via point on a road
+stays on that road. To keep any point exactly where you put it, tick "Exact spot" on its row in Plan. A destination on the left across a busy
 (LTS 3 or more) two-way road with no bike facility is said early: "In 500 feet, the destination is across Georgia
 Avenue, on your left." A painted or protected bike lane that ends on a street rated LTS 3 or calmer, with no lane
 back within about 500 ft [150 m], is said at <strong>Full</strong>: "Bike lane ends on Connecticut Avenue Northwest." A turn onto an unnamed
@@ -1787,7 +1795,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.40.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.41.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
