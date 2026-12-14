@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { onBoardLeg, onBoardStart, type OnBoardState } from "./onBoard.ts";
-import { boardingNext, onBoardTurnCard, plannedNext, waitingCard } from "./transitCard.ts";
+import { boardingNext, onBoardTurnCard, plannedNext, transitTurnCard, waitingCard } from "./transitCard.ts";
+import type { OnwardPart } from "./onward.ts";
 
 const north = (m: number): LonLat => [-77.0, 38.9 + m / 111_195];
 const NAMES = ["Takoma", "Fort Totten", "Brookland-CUA", "Rhode Island Ave", "NoMa-Gallaudet U", "Union Station"];
@@ -64,4 +65,22 @@ test("on board: the time and stops to the stop to get off, counting down; then '
   const near = onBoardTurnCard(LEG, { ...board, at: 4, left: 4, saidNext: true }, T0 + 520_000);
   assert.equal(near.title, "Get off at next stop");
   assert.equal(near.body, "Union Station");
+});
+
+test("a transfer: the card stays up on the walk between two trains, with the next one's departure; none after the last", () => {
+  const second = onBoardLeg({ ...STEP, mode: "bus", lines: ["Bus 80"], system: "Metrobus", toward: "Kennedy Center", every_min: 12 })!;
+  const walk = { kind: "walk", model: null, to: null, seconds: 300 } as unknown as OnwardPart;
+  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG }, walk, { kind: "transit", leg: second }, walk];
+  const onFirst = { index: 0, board: { ...onBoardStart(T0), boardedAt: T0, at: 1 } };
+  assert.equal(transitTurnCard(parts, onFirst, null, T0 + 120_000)?.title, "Get off in 8 min");
+  // Off the first, walking to the bus: the bus's planned departure, not no card (that took the corner window's offer away).
+  const transfer = transitTurnCard(parts, { index: 1, board: null }, null, T0 + 700_000);
+  assert.equal(transfer?.title, "every 12 min · Bus 80");
+  assert.equal(transfer?.arrow, "bus");
+  assert.equal(transitTurnCard(parts, { index: 2, board: onBoardStart(T0) }, null, T0 + 800_000)?.title, "every 12 min · Bus 80");
+  // The walk after the last one: no card (it has its own cues).
+  assert.equal(transitTurnCard(parts, { index: 3, board: null }, null, T0 + 900_000), null);
+  // Waiting for the first, its boarding card's row is the one shown.
+  const first = { line: "Red Line", toward: "Shady Grove", text: "4 min" };
+  assert.equal(transitTurnCard([walk, ...parts], { index: 0, board: null }, { leg: LEG, next: first }, T0)?.title, "4 min · Red Line");
 });

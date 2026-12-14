@@ -8,6 +8,7 @@
 import { formatDuration } from "./format.ts";
 import { t } from "./i18n.ts";
 import { boardingGroups, laterDepartureText, liveForBoarding, liveNextText, nextDepartureText, onBoardSecondsLeft, stopsLeftText, type LiveTrain, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import type { OnwardPart, OnwardState } from "./onward.ts";
 import type { TurnCard } from "./turnCard.ts";
 
 /** The boarding card's "Next train" row: which train and when, as the card shows it ("3 min", "every 5 min", "8:15 AM"). */
@@ -88,4 +89,25 @@ export function onBoardTurnCard(leg: OnBoardLeg, state: OnBoardState, nowMs: num
     arrow: arrowOf(leg),
     index: TRANSIT_CARD_INDEX,
   };
+}
+
+/**
+ * The card after the line's end on a transit trip (RideMode): on board, onBoardTurnCard; waiting for the first train or
+ * bus (and on the walk to it), the boarding card's "Next train" row (`boarding`); a later boarding, and the walk to it
+ * (a transfer), the plan's next departure; after the last train or bus, none (its walk has its own cues), so the card
+ * and the corner window's offer stay up from the first boarding to the last stop to get off.
+ */
+export function transitTurnCard(
+  parts: readonly OnwardPart[],
+  state: Pick<OnwardState, "index" | "board"> | null,
+  boarding: { leg: OnBoardLeg; next: BoardingNext | null } | null,
+  nowMs: number,
+): TurnCard | null {
+  const index = state?.index ?? 0;
+  const part = parts[index];
+  if (part?.kind === "transit" && state?.board && state.board.boardedAt !== null) return onBoardTurnCard(part.leg, state.board, nowMs);
+  if (boarding) return waitingCard(boarding.leg, boarding.next);
+  const after = parts[index + 1];
+  const ahead = part?.kind === "transit" ? part.leg : part?.kind === "walk" && after?.kind === "transit" ? after.leg : null;
+  return ahead ? waitingCard(ahead, plannedNext(ahead, nowMs)) : null;
 }

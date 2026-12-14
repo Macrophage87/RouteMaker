@@ -220,7 +220,7 @@ import { FAILURE_SHOWN_AFTER_MS, WAITING_FOR_GPS, failureShown, handOver, readOn
 import { PAUSE_CHECK_MS, PausedFixes, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud } from "./lib/nativeShell.ts";
 import { cardAtM, noteCard, turnCard } from "./lib/turnCard.ts";
-import { onBoardTurnCard, plannedNext, waitingCard, type BoardingNext } from "./lib/transitCard.ts";
+import { transitTurnCard, type BoardingNext } from "./lib/transitCard.ts";
 import { RidePip, pageOutOfSight, useCornerWindow } from "./RidePip.tsx";
 import { cueMark } from "./lib/cueTone.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
@@ -4246,12 +4246,11 @@ export function RideMode({
   const estNow = ride.estM;
   const offNote = ride.off ? OFF_ROUTE_KEPT_SAID : null;
   const askNote = suddenAsk ? closedAheadSaid(suddenAsk.distance, suddenAsk.name) : null;
-  // On transit (lib/transitCard.ts): waiting, the boarding card's "Next train" row (onNext) or a later boarding's planned
-  // departure; on board, the time and stops to the stop to get off. Kept current by the minute while shown.
+  // On transit (lib/transitCard.ts transitTurnCard): waiting, the boarding card's "Next train" row (onNext) or a later
+  // boarding's planned departure, on the walk to it too; on board, the time and stops to the stop to get off. Kept
+  // current by the minute while shown.
   const [boardingShown, setBoardingShown] = useState<BoardingNext | null>(null);
-  const transitLeg = onwardPart?.kind === "transit" ? onwardPart.leg : null;
-  const transitBoard = transitLeg && onward?.board?.boardedAt != null ? onward.board : null;
-  const transitShown = arrived && (!!transitLeg || !!boardingLeg);
+  const transitShown = arrived && (onwardPart?.kind === "transit" || !!boardingLeg);
   const [cardClock, setCardClock] = useState(() => Date.now());
   useEffect(() => {
     if (!transitShown) return;
@@ -4260,16 +4259,12 @@ export function RideMode({
     return () => window.clearInterval(timer);
   }, [transitShown]);
   const cardNow = useMemo(() => {
-    if (arrived) {
-      if (transitLeg && transitBoard) return onBoardTurnCard(transitLeg, transitBoard, cardClock);
-      if (boardingLeg) return waitingCard(boardingLeg, boardingShown);
-      return transitLeg ? waitingCard(transitLeg, plannedNext(transitLeg, cardClock)) : null;
-    }
+    if (arrived) return transitTurnCard(onwardParts, onward, boardingLeg ? { leg: boardingLeg, next: boardingShown } : null, cardClock);
     const note = offNote ?? askNote;
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
     return note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
-  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote, transitLeg, transitBoard, boardingLeg, boardingShown, cardClock]);
+  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote, onwardParts, onward, boardingLeg, boardingShown, cardClock]);
   useEffect(() => {
     showTurnCard(cardNow);
   }, [cardNow]);
