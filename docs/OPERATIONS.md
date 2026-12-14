@@ -6889,6 +6889,10 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   replaced, as the 2026-12-04 protected-left re-rate did), loaded with `load_junction_raters`
   on the owner's go, and their items stored with `store_junction_facts` so the next change is
   noticed.
+  For the crosswalk bullet of the lean brief (2026-12-14), `scripts/analysis/crosswalk_rerate_ids.py`
+  (on the PC, read only) picks the ids instead: `control_tagged` "crosswalk only", cross or left
+  below 2.5, the road crossed at level 3 or more. It writes `ids.tsv` and `ids.txt` (default
+  `~/routemaker-exports/junctions-run/crosswalk-rerate/`) for the two steps above.
 - **All-way stops (2026-12-11).** The map shows a junction from zoom 17 when it is rated 3 or
   more, signaled, or an all-way stop (the owner: "Rated 3+ plus signals, all-way stops"). The run
   tags a stop sign without its approaches, so `mark_all_way_stops` asks the router once for every
