@@ -2644,5 +2644,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "یک نفر کمتر",
   "Only {count} at {dock} now.": "الان فقط {count} در {dock}.",
   "Only {count} at {dock} now: changed to {place}.": "الان فقط {count} در {dock}: به {place} تغییر کرد.",
+  // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
+  "Get off in {time}": "{time} دیگر پیاده شوید",
+  "Get off at next stop": "در ایستگاه بعدی پیاده شوید",
   "Via point {number}": "نقطه گذر {number}",
 };

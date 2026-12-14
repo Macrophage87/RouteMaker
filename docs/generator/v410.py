@@ -8,6 +8,10 @@ The backup for no signal (the owner, 2026-12-14, after a ride's no-signal way ba
 we need a way to refresh our backup"): a kept map for no signal is checked in the background and downloaded again when
 the map was rebuilt, and the rough way back is drawn stretch by stretch, a sidewalk as concrete.
 
+The ride in a corner window (Android app): with a ride going, leaving the app shrinks it to a small window showing the
+turn card's words (mobile/android/.../RidePip.java, frontend/src/RidePip.tsx); on transit, the card and the window show
+the minutes to the next train or bus, then when to get off (Stephen, 2026-12-14; frontend/src/lib/transitCard.ts).
+
 Permit spots (the owner, 2026-12-14): a long DDOT permit that allows closing a road is a survey spot
 asking "Is this road closed?" (core.survey_spots).
 """
@@ -124,6 +128,18 @@ the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort.
     ],
 }
 
+R_CORNER_WINDOW = {
+    "accessibility": [
+        ("""update. Off route it says "Off the planned route."</li>""",
+         """update. Off route it says "Off the planned route."</li>
+<li>With a ride going, leaving the app with Home (Android 8 or later, in an updated app) shrinks it to a small window
+in a corner that shows the same next turn; tap it to come back. Android's Picture-in-picture setting for RouteMaker
+turns it off.</li>
+<li>On a train or bus trip, the lock screen's card and the corner window show the minutes to the next train or bus while
+you wait, then the time and stops to the stop to get off, and "Get off at next stop".</li>""", 1),
+    ],
+}
+
 
 # Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
 # benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy", "make the button
@@ -184,6 +200,9 @@ def apply(name: str, html: str) -> str:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_CORNER_WINDOW.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_OPTION_STARTS.get(name, []):

@@ -24,6 +24,12 @@ opens the live site in a WebView and gives Ride mode three native things while a
   Update (`POST_PROMOTED_NOTIFICATIONS`, a normal permission), shown in the status bar and on the always-on
   display where the phone allows it. An older app keeps `@capacitor/local-notifications`' silent "Latest cue"
   notification, now with the turn and street only (no stale distance), replaced when the turn changes.
+- **The ride in a corner window** (v0.41.0 site and app). While the turn card is up, leaving the app (Home or the
+  home gesture) shrinks it to a picture-in-picture window showing the card's arrow, distance and street
+  (`RidePip.java`, `frontend/src/RidePip.tsx`): on its own from Android 12, from `onUserLeaveHint` on Android 8 to 11.
+  On transit the card (so the window too) shows the next train or bus's minutes while waiting, then the time and stops
+  to the stop to get off (`frontend/src/lib/transitCard.ts`), with a train or bus picture (`rm_arrow_train`, `rm_arrow_bus`).
+  Android's per-app "Picture-in-picture" setting turns it off; no new permission.
 - **A tone and a buzz** (v0.27.0 site and app; the owner, 2026-11-13: "All three, no new switches"). The same
   plugin plays the phone's own short beep just before each spoken turn cue (two shorter beeps before
   "off route"), inside the
@@ -198,6 +204,11 @@ in the build environment):
   next turn) without unlocking, it clears at End ride, a tone comes before each turn cue, and a turn's "now"
   buzzes (one long left, two short right; none with the phone on silent); on Android 16 the card shows as a
   Live Update in the status bar;
+- on a v0.41.0 site and app, with a ride going, Home shrinks the app to a corner window with the next turn (no map,
+  no buttons), a tap brings the full ride back, and after End ride Home leaves the app as before; Send to Garmin (or a
+  share, a link, speech input) mid-ride opens that app with no corner window over it; with "My screen reader" the
+  app's voice says the cues while the corner window is up; waiting for a train or bus and on it, the card and the
+  window show its minutes, then "Get off in" and the stops left;
 - with an older app on a v0.27.0 site, the "Latest cue" notification shows the turn and street, with no
   distance, and changes with the turn;
 - battery: on a v0.17.0 site or later the service asks for high accuracy with a 4 m distance filter
