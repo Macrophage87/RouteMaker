@@ -116,11 +116,11 @@ harder than the same crossing at a plain four-way, more if the signal has long g
   distance you cross, and you are often not told them: assume a main road has them.
 - A tagged crosswalk (`highway=crossing`) is not traffic control: drivers on the main road do not
   have to stop for it, as they do at an all-way stop. Where the rider's road meets a busier road
-  that does not stop (a stop sign or nothing on the rider's side only), `cross` and `left` are a
-  wait for a gap in that road's traffic, usually near its own level. A well-marked crosswalk helps a
-  little, as paint helps against a protected lane: at most a half step easier. An all-way stop,
-  signal or cross-stop is what makes it much easier. Depart from this when the evidence says so,
-  and say why.
+  that does not stop (a stop sign or nothing on the rider's side only), `cross` and `left` start
+  from the wait for a gap in that road's traffic, usually near its own level. What the crossing has
+  then eases it by degrees, as protection does for a bike lane: faint paint barely, a well-marked
+  crosswalk a little, a refuge island, raised crossing or flashing beacon more; an all-way stop,
+  signal or cross-stop the most. Depart from this when the evidence says so, and say why.
 - A count may belong to another road, and a missing signal tag is common on small junctions. Say
   when the control is a guess.
 - Do not rate from crash records, and do not look at Street View.
