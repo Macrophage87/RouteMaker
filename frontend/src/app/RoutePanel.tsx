@@ -24,7 +24,7 @@ import { calmSearchNote, detourShort, detourView, paceText, stillPlanningSaid, m
 import { isCancelKey } from "../lib/sheet.ts";
 import { useStressStyle } from "../useStressStyle.ts";
 import { CandidatePicker } from "../lib/candidatePicker.ts";
-import { candidateRows } from "../lib/candidates.ts";
+import { candidateRoute, candidateRows } from "../lib/candidates.ts";
 import { isStartOption, NEIGHBOUR_NAME, neighbourStarts, withoutStartOptions } from "../lib/neighbours.ts";
 import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
@@ -407,8 +407,11 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
   const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
   const goMode = mode === "go";
   // Go's More direct and Calmer are Start buttons of their own above Start (RouteSummary), so Go's radio group holds
-  // the router's own routes to choose from and Fewer turns and All paved, where there are any.
-  const pickable = goMode ? withoutStartOptions(answer) : answer;
+  // the router's own routes to choose from and Fewer turns and All paved, where there are any. While one of them is the
+  // route chosen (a ride on it just ended, or its line pressed on the map), the group holds every route, so the chosen
+  // one shows checked (the v0.41.0 accessibility review, S1): none checked would say no route is chosen.
+  const startChosen = choice > 0 && isStartOption(candidateRoute(answer, choice)?.neighbour?.kind);
+  const pickable = goMode && !startChosen ? withoutStartOptions(answer) : answer;
   const pickerRows = candidateRows(pickable);
   return (
     <section key="route" aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>

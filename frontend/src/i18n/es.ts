@@ -520,7 +520,7 @@ export const ES: Readonly<Record<string, string>> = {
   Text: "Texto",
   "Share live": "En vivo",
   Dock: "Anclaje",
-  Calmer: "Más calma",
+  Calmer: "Más tranquila",
   Flatter: "Más plano",
   Skip: "Saltar",
   Topo: "Relieve",

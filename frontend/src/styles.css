@@ -11228,7 +11228,7 @@ summary.closure-notices-heading {
 
 /* Go's More direct and Calmer as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner,
    2026-12-14: "make the button one large color. Grey for more direct, green for calmer"): side by side in one row (two
-   fit at 360 px), each one solid fill with white text, its name and the start icon on one line, its figures on the
+   fit at 320 px), each one solid fill with white text, its name and the start icon on one line, its figures on the
    next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, so the small figures
    pass 4.5:1 too. Not Start ride's blue. Their lines on the map keep the route choice's own colours
    (lib/routeChoice.ts), away from the stress tiers' greens. */
@@ -11240,7 +11240,10 @@ summary.closure-notices-heading {
 }
 
 .panel .neighbour-starts .neighbour-start {
-  flex: 1 1 9rem;
+  /* Equal halves from nothing, and allowed to shrink below their words' width, so the two sit side by side even at
+     320 px (the v0.41.0 review, N3); the figures wrap inside instead. */
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -11259,6 +11262,12 @@ summary.closure-notices-heading {
 .panel .neighbour-starts .neighbour-start-calmer {
   background: #15803d;
   border-color: #15803d;
+}
+
+/* While a ride opens (aria-disabled): dimmed as Start route is, less than other buttons' 0.45, so the white words on
+   each fill stay legible (the v0.41.0 review, N1). */
+.panel .neighbour-starts .neighbour-start[aria-disabled="true"] {
+  opacity: 0.6;
 }
 
 .neighbour-start-name {

@@ -179,6 +179,22 @@ test("go: Fewer turns and All paved stay rows of the routes chip, not Starts", a
   assert.match(screen.text(), /Shown: 1830/, "its row chooses it");
 });
 
+test("go: with More direct or Calmer the route chosen (a ride on it ended), the routes chip shows that row checked (S1)", async () => {
+  const answer = { ...OWN, candidates: [FEWER, DIRECT, CALMER] };
+  const screen = await render(<Section mode="go" answer={answer} started={[]} />);
+  await click(screen.button(CALMER_NAME));
+  assert.match(screen.text(), /Shown: 1980/);
+  // The ride ended; Go is back with Calmer still the route on the map.
+  await click(screen.button("4 routes"));
+  const checked = screen.all("radio").filter((radio) => (radio as HTMLInputElement).checked);
+  assert.equal(checked.length, 1, "one route checked, never none");
+  assert.match(nameOf(checked[0]), /^Calmer/);
+  // Back on the rider's own route, the chip holds its rows alone again.
+  await click(screen.get("radio", /^Your setting|^Route 1/));
+  assert.match(screen.text(), /Shown: 1800/);
+  assert.equal(screen.all("radio").length, 2, "the chip, still open, holds the router's route and Fewer turns");
+});
+
 test("every language: each Start's name holds the name shown on it, first (WCAG 2.5.3 Label in Name)", async () => {
   try {
     for (const lang of LANGUAGES) {
