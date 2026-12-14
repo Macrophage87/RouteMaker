@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act } from "react";
-import { PIP_CLASS, RidePip, onCornerWindow, useCornerWindow } from "./RidePip.tsx";
-import { RIDE_CUE_PLUGIN, type CapacitorBridge, type Shell } from "./lib/nativeShell.ts";
+import { PIP_CLASS, RidePip, onCornerWindow, pageOutOfSight, useCornerWindow } from "./RidePip.tsx";
+import { RIDE_CUE_PLUGIN, speaksAloud, type CapacitorBridge, type Shell } from "./lib/nativeShell.ts";
 import { render, spokenText } from "./testSupport/render.ts";
 import type { TurnCard } from "./lib/turnCard.ts";
 
@@ -107,7 +107,13 @@ test("in the app, the window's view comes when the app goes to its corner window
   assert.equal(windowText(), "450 ft · LeftChurch St NW");
   // The page under it is hidden by styles.css while the class is on.
   assert.equal(document.documentElement.classList.contains(PIP_CLASS), true);
+  // TalkBack reads nothing in the window (the ride's live regions are hidden with the page): "My screen reader" cues
+  // are said by the app's voice, as with the phone locked.
+  assert.equal(pageOutOfSight(), true);
+  assert.equal(speaksAloud("screen-reader", pageOutOfSight(), fake.found), true);
   await act(async () => fake.send({ on: false }));
+  assert.equal(pageOutOfSight(), false);
+  assert.equal(speaksAloud("screen-reader", pageOutOfSight(), fake.found), false, "back in full: the screen reader alone");
   assert.equal(document.querySelector(".ride-pip-view"), null);
   assert.equal(document.documentElement.classList.contains(PIP_CLASS), false);
   assert.equal(screen.text(), "Full ride screen");

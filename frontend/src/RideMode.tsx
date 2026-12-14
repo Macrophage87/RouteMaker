@@ -220,7 +220,7 @@ import { FAILURE_SHOWN_AFTER_MS, WAITING_FOR_GPS, failureShown, handOver, readOn
 import { PAUSE_CHECK_MS, PausedFixes, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud } from "./lib/nativeShell.ts";
 import { cardAtM, noteCard, turnCard } from "./lib/turnCard.ts";
-import { RidePip, useCornerWindow } from "./RidePip.tsx";
+import { RidePip, pageOutOfSight, useCornerWindow } from "./RidePip.tsx";
 import { cueMark } from "./lib/cueTone.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
 import {
@@ -1576,9 +1576,10 @@ export function RideMode({
     const output = prefsRef.current.output;
     // A jog's next turn (`after`) in the polite region, so it is read after the turn before rather than in place of it.
     if (toScreenReader(output)) (said.urgent && !said.after ? setAssertive : setPolite)((s) => ({ text: said.text, count: s.count + 1 }));
-    // The voice as chosen; in the phone app also "my screen reader" while the page is hidden (nativeShell.ts).
+    // The voice as chosen; in the phone app also "my screen reader" while the page is hidden or in the corner window
+    // (nativeShell.ts, RidePip.tsx pageOutOfSight).
     // A turn cue's tone goes with the voice (lib/cueTone.ts): a rider with the voice off hears neither.
-    if (speaksAloud(output, document.visibilityState === "hidden")) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark));
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark));
     // A turn's "now" buzzes for its side with any output but Neither (Stephen 2026-11-13: no new switches).
     if (output !== "neither" && (said.mark === "left" || said.mark === "right")) rideBuzz(said.mark);
   }, []);
@@ -3764,7 +3765,7 @@ export function RideMode({
   useEffect(() => {
     if (approachDetails === null || !shownPoint || approachSaid.current === shownPoint) return;
     approachSaid.current = shownPoint;
-    if (speaksAloud(prefsRef.current.output, document.visibilityState === "hidden")) rideVoice.speak(`${nextStopShown(togo?.stop?.number ?? 0, shownStop?.name, stopCount.current)}. ${approachDetails}`, false);
+    if (speaksAloud(prefsRef.current.output, pageOutOfSight())) rideVoice.speak(`${nextStopShown(togo?.stop?.number ?? 0, shownStop?.name, stopCount.current)}. ${approachDetails}`, false);
   });
   // A tick every 30 s keeps the clock times current while no fix comes (paused, in a tunnel); a fix renders sooner.
   const [, setClockTick] = useState(0);
@@ -4229,7 +4230,7 @@ export function RideMode({
       } else {
         // The voice only: a screen reader hears the dialog itself as the focus moves into it, named by the closure
         // (the v0.26.0 accessibility review: an alert as well said it twice).
-        if (speaksAloud(prefsRef.current.output, document.visibilityState === "hidden")) rideVoice.speak(said, true);
+        if (speaksAloud(prefsRef.current.output, pageOutOfSight())) rideVoice.speak(said, true);
         // Only a good fix now: an old one could already be RESTART_AUTO_M away, closing it unheard (none: the next good one).
         const fix = rideRef.current.fix;
         const at = fix && fix.accuracyM <= POOR_FIX_M ? fix.point : null;

@@ -39,6 +39,15 @@ export function onCornerWindow(listen: (on: boolean) => void, found: Shell | nul
   return () => void bridge.nativePromise(RIDE_CUE_PLUGIN, "removeListener", { eventName: "pip", callbackId: id }).catch(() => undefined);
 }
 
+/**
+ * Whether the page is out of the rider's sight for a screen reader: hidden (locked, another app in front), or shrunk to
+ * the corner window, where the ride's live regions are hidden with the rest of the page and TalkBack reads nothing. The
+ * app's voice says the cue then for "My screen reader" (lib/nativeShell.ts speaksAloud), as with the phone locked.
+ */
+export function pageOutOfSight(doc: Document = document): boolean {
+  return doc.visibilityState === "hidden" || doc.documentElement.classList.contains(PIP_CLASS);
+}
+
 /** Whether the app is in its corner window now; marks the page with PIP_CLASS while it is. */
 export function useCornerWindow(found: Shell | null = shell): boolean {
   const [on, setOn] = useState(false);
