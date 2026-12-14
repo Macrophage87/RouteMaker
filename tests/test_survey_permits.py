@@ -10,7 +10,7 @@ import pytest
 from test_stress_edits import LAT, LON, WAY, addr, make_user, sign_in
 from test_suggestions import live, router
 
-from core import reviewed_closures, survey_spots, workzones
+from core import report_log, reviewed_closures, survey_spots, workzones
 from core.models import ReviewedClosure, StressSuggestion, SurveyAnswer, SurveyDone
 from routemaker import workzones as wz
 
@@ -164,8 +164,10 @@ def test_an_admins_no_hides_it_for_everyone_for_a_while(permits, client) -> None
     assert answer(admin, csrf, "no").status_code == 200
     assert shown(client) == []
     assert not SurveyDone.objects.exists()
+    # The hold counts Washington's days (`report_log.today`), not UTC's: a run in the evening
+    # there would else still be inside it.
     SurveyAnswer.objects.update(
-        day=datetime.now(UTC).date() - timedelta(days=survey_spots.PERMIT_NO_DAYS)
+        day=report_log.today() - timedelta(days=survey_spots.PERMIT_NO_DAYS)
     )
     assert shown(client) == ["permit-TN1"], "asked again once the hold is over"
 

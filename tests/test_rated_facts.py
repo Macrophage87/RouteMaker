@@ -298,17 +298,35 @@ def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
     covered = sum(1 for w, adj in pinned.items() if w in found and found[w].adjustment_id == adj)
     # The 2026-12-10 sidewalk re-rate (`rerate-sidewalks-…`) and the 2026-12-12 bridge-sidewalk
     # re-rate (`rerate-bridge-sidewalks-…`) were rated on sidewalk facts (width, railing,
-    # driveways, the road beside) that `FACT_KEYS` cannot hold, so they state none; their ways
-    # count only against the warning line below.
-    sidewalk_rerates = ("rerate-sidewalks-", "rerate-bridge-sidewalks-")
+    # driveways, the road beside) that `FACT_KEYS` cannot hold, so they state none; so was
+    # South President Street's separately mapped lane in the 2026-12-13 Baltimore re-rate
+    # (a highway=cycleway way rated on the facts of the road beside it). Their ways count only
+    # against the warning line below. The rest of that Baltimore re-rate states its facts
+    # (`rated-facts/2026-12-13-baltimore-separated-lane.json`).
+    unstated = (
+        "rerate-sidewalks-",
+        "rerate-bridge-sidewalks-",
+        "rerate-balt-separated-20261213-pres-cycleway-",
+    )
     rerate = [
-        w
-        for w, adj in pinned.items()
-        if adj.startswith("rerate-") and not adj.startswith(sidewalk_rerates)
+        w for w, adj in pinned.items() if adj.startswith("rerate-") and not adj.startswith(unstated)
     ]
     assert len(rerate) > 280_000
     assert all(w in found and found[w].adjustment_id == pinned[w] for w in rerate)
     assert covered >= (1 - rf.MISSING_WARN_SHARE) * len(pinned)
+
+
+def test_the_baltimore_separated_lane_rerate_keeps_the_facts_it_was_rated_on() -> None:
+    """The 2026-12-13 Baltimore separated-lane re-rate read the city's record
+    differently on the same road facts the 2026-11-13 re-rate gave its rater, so each of its
+    road rows carries the facts of the row it retires, and the nightly check keeps watching
+    those roads."""
+    found = rf.load(OVERRIDES)
+    covington = found[452789362]
+    assert covington.adjustment_id == "rerate-balt-separated-20261213-b0000"
+    assert covington.facts["highway"] == "residential" and covington.facts["speed_mph"] == 25
+    assert covington.facts["oneway"] and covington.facts["lanes_each_way"] == 1
+    assert 1387874780 not in found  # South President Street's own lane states none
 
 
 def test_every_way_the_rating_review_still_pins_has_its_facts() -> None:
