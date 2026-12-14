@@ -820,6 +820,16 @@ class RouteIn(Schema):
             " as before."
         ),
     )
+    exact_points: list[StrictInt] = Field(
+        default_factory=list,
+        max_length=MAX_POINTS,
+        description=(
+            "v0.41.0: the indices into `points` asked for exactly where they are (the start or"
+            " the end the rider forced): never moved off a last-resort sidewalk onto a bike"
+            " way or a street, nor from an alley to the street a building fronts. A point inside"
+            " a closed site still goes to its gate. Absent: each point may be moved so."
+        ),
+    )
     follow: str | None = Field(
         default=None,
         min_length=2,
@@ -920,6 +930,11 @@ class RouteIn(Schema):
                 raise ValueError(
                     "via_points are distinct indices of points between the start and the end"
                 )
+        if self.exact_points and (
+            len(set(self.exact_points)) != len(self.exact_points)
+            or any(not 0 <= index < len(self.points) for index in self.exact_points)
+        ):
+            raise ValueError("exact_points are distinct indices of points")
         if self.straight_legs:
             last = len(self.points) - 1
             if len(set(self.straight_legs)) != len(self.straight_legs) or any(
@@ -7422,6 +7437,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         mtb_preferred=None if _no_mtb_trails(body) else body.mtb_preferred,
         ride_size=body.ride_size if body.preset == "mass-ride" else None,
         vias=tuple(body.via_points),
+        exact=tuple(body.exact_points),
         follow=_follow_line(body),
         follow_exact=body.follow_exact,
         straight=tuple(body.straight_legs),

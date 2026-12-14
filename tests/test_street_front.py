@@ -53,7 +53,7 @@ def alley(distance, at, names=()):
 # in for by LAST_RESORT (`street_front.last_resort_ways`).
 SIDEWALK_WAY = 1000063844
 SOUTH_SIDEWALK_WAY = 1058295642  # the sidewalk across E St, a last resort too
-LAST_RESORT = frozenset({SIDEWALK_WAY})
+LAST_RESORT = frozenset({SIDEWALK_WAY, SOUTH_SIDEWALK_WAY})
 REAL_LAST_RESORT_WAYS = street_front.last_resort_ways
 E_ST_END = (-77.0017, 38.89622)
 SIDEWALK_AT = (-77.0017, 38.89619)
@@ -71,7 +71,7 @@ def _alleys_by_map_class(monkeypatch):
     monkeypatch.setattr(
         street_front,
         "last_resort_ways",
-        lambda ways: (LAST_RESORT | {SOUTH_SIDEWALK_WAY}) & set(ways),
+        lambda ways: LAST_RESORT & set(ways),
     )
 
 
@@ -143,13 +143,104 @@ class TestKerbPoint:
         far = [E_ST[0], edge("road", street_front.FRONT_M + 1, E_ST_AT, ["Far St"])]
         assert street_front.kerb_point(*E_ST_END, far, LAST_RESORT) is None
 
-    def test_only_a_street_takes_the_point(self):
-        others = [E_ST[0], edge("service_road", 8.0, E_ST_AT), edge("footway", 9.0, E_ST_AT)]
+    def test_a_service_road_or_a_last_resort_sidewalk_never_takes_the_point(self):
+        others = [
+            E_ST[0],
+            edge("service_road", 8.0, E_ST_AT),
+            edge("footway", 9.0, E_ST_AT, way_id=SOUTH_SIDEWALK_WAY),
+        ]
         assert street_front.kerb_point(*E_ST_END, others, LAST_RESORT) is None
 
-    def test_a_bike_way_nearer_than_the_street_keeps_the_point(self):
+
+class TestBikeWayFirst:
+    """The owner, 2026-12-14: "We should prefer the bike infrastructure". A point by a
+    last-resort sidewalk goes to the nearest bike way within FRONT_M before any street. The
+    figures are Union Market's end: the untagged sidewalk 17 m off, Neal Place NE (a pedestrian
+    street, bicycle=yes) 29 m off."""
+
+    END = (-76.99741, 38.90861)
+    SIDEWALK = edge("footway", 17.0, (-76.99741, 38.90876), way_id=1355233718)
+    NEAL_AT = (-76.99741, 38.90835)
+    NEAL = edge("pedestrian", 29.0, NEAL_AT, names=["Neal Place Northeast"], way_id=296969028)
+    STREET_AT = (-76.99761, 38.90861)
+    STREET = edge("road", 20.0, STREET_AT, names=["4th Street Northeast"], way_id=5)
+    LAST = frozenset({1355233718})
+
+    def test_a_bike_way_nearer_than_the_street_takes_the_point_on_its_line(self):
         track = edge("cycleway", 7.0, (-77.0017, 38.89616), way_id=77)
-        assert street_front.kerb_point(*E_ST_END, [*E_ST, track], LAST_RESORT) is None
+        got = street_front.kerb_point(*E_ST_END, [*E_ST, track], LAST_RESORT)
+        assert got == [-77.0017, 38.89616]
+
+    def test_a_bike_way_farther_than_the_street_still_comes_first(self):
+        edges = [self.SIDEWALK, self.STREET, self.NEAL]
+        assert street_front.kerb_point(*self.END, edges, self.LAST) == list(self.NEAL_AT)
+
+    def test_the_nearest_of_two_bike_ways(self):
+        trail = edge("path", 40.0, (-76.99741, 38.90825), way_id=9)
+        edges = [self.SIDEWALK, trail, self.NEAL]
+        assert street_front.kerb_point(*self.END, edges, self.LAST) == list(self.NEAL_AT)
+
+    def test_a_last_resort_path_is_never_chosen_the_street_is(self):
+        other_sidewalk = edge("footway", 18.0, self.NEAL_AT, way_id=1355233719)
+        edges = [self.SIDEWALK, other_sidewalk, self.STREET]
+        last = self.LAST | {1355233719}
+        assert street_front.kerb_point(*self.END, edges, last) == list(self.STREET_AT)
+
+    def test_a_bike_way_beyond_front_m_is_not_reached_the_street_is(self):
+        far = edge("cycleway", street_front.FRONT_M + 1, self.NEAL_AT, way_id=77)
+        edges = [self.SIDEWALK, far, self.STREET]
+        assert street_front.kerb_point(*self.END, edges, self.LAST) == list(self.STREET_AT)
+
+    def test_a_path_with_no_way_id_cannot_be_told_from_a_sidewalk(self):
+        unknown = {**self.NEAL, "edge_info": {"names": []}}
+        assert street_front.kerb_point(*self.END, [self.SIDEWALK, unknown], self.LAST) is None
+
+    def test_no_bike_way_nor_street_keeps_the_point(self):
+        assert street_front.kerb_point(*self.END, [self.SIDEWALK], self.LAST) is None
+        assert street_front.kerb_point(*self.END, [], self.LAST) is None
+
+    def test_a_point_nearest_a_bike_way_is_not_moved(self):
+        edges = [{**self.NEAL, "distance": 2.0}, self.SIDEWALK]
+        assert street_front.kerb_point(*self.END, edges, self.LAST) is None
+
+    def test_one_map_lookup_reads_every_path_within_reach(self, monkeypatch):
+        asked = []
+
+        def ways(ids):
+            asked.append(ids)
+            return self.LAST & set(ids)
+
+        monkeypatch.setattr(street_front, "last_resort_ways", ways)
+        monkeypatch.setattr(
+            routing,
+            "_transport",
+            lambda url, payload, t: [{"edges": [self.SIDEWALK, self.STREET, self.NEAL]}] * 2,
+        )
+        points, moved = street_front.to_street_fronts([list(self.END), list(self.END)], [1], [0])
+        assert moved == [0, 1]
+        assert points[1] == list(self.NEAL_AT)
+        assert asked == [[296969028, 1355233718]]
+
+
+class TestExact:
+    """The owner, 2026-12-14: "there needs to be a mechanism to force a point"."""
+
+    def test_an_exact_point_is_never_moved(self, monkeypatch):
+        monkeypatch.setattr(
+            routing,
+            "_transport",
+            lambda url, payload, t: [{"edges": E_ST} for _ in payload["locations"]],
+        )
+        points = [list(E_ST_END), list(E_ST_END), list(E_ST_END)]
+        got, moved = street_front.to_street_fronts(points, [1, 2], [0], exact=[0, 2])
+        assert moved == [1]
+        assert got[0] == list(E_ST_END) and got[2] == list(E_ST_END)
+        assert got[1] == list(E_ST_AT)
+
+    def test_an_exact_alley_point_is_not_sent_to_the_front(self, monkeypatch):
+        monkeypatch.setattr(routing, "_transport", lambda *a: pytest.fail("asked"))
+        points = [[-77.0436, 38.9172], list(PLACE)]
+        assert street_front.to_street_fronts(points, [1], exact=[1]) == (points, [])
 
     def test_a_point_on_the_street_line_is_asked_there(self):
         on = [
@@ -288,6 +379,37 @@ class TestAPlan:
         assert metres((first["lon"], first["lat"]), (start[0], start[1] - 0.0001)) < 0.1
         assert metres((last["lon"], last["lat"]), (end[0], end[1] - 0.0001)) < 0.1
         assert response.json()["moved_points"] == []
+
+    def by_the_sidewalk(self, p):
+        here = (p["lon"], p["lat"])
+        return [
+            edge("footway", 3.0, (here[0], here[1] - 0.00003), way_id=SIDEWALK_WAY),
+            edge("road", 11.0, (here[0], here[1] - 0.0001), names=["E St NE"], way_id=6056078),
+        ]
+
+    def test_exact_points_are_asked_where_the_rider_put_them(self, client, monkeypatch):
+        fake = self.install(monkeypatch, self.by_the_sidewalk)
+        response = post(client, {**good_body(), "exact_points": [0, 1]})
+        assert response.status_code == 200
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        first, last = routes[0]["locations"][0], routes[0]["locations"][-1]
+        assert [first["lon"], first["lat"]] == list(VERTICES[0])
+        assert [last["lon"], last["lat"]] == list(VERTICES[-1])
+
+    def test_exact_points_out_of_range_or_twice_are_refused(self, client, monkeypatch):
+        self.install(monkeypatch, self.by_the_sidewalk)
+        assert post(client, {**good_body(), "exact_points": [2]}).status_code == 400
+        assert post(client, {**good_body(), "exact_points": [1, 1]}).status_code == 400
+
+    def test_a_via_by_the_sidewalk_still_rides_where_it_sits(self, client, monkeypatch):
+        fake = self.install(monkeypatch, self.by_the_sidewalk)
+        start, end = VERTICES[0], VERTICES[-1]
+        via = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]
+        body = {**good_body(), "points": [list(start), via, list(end)], "via_points": [1]}
+        assert post(client, body).status_code == 200
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        middle = routes[0]["locations"][1]
+        assert [middle["lon"], middle["lat"]] == via
 
     def test_an_end_nearest_its_street_is_asked_as_put(self, client, monkeypatch):
         end = list(VERTICES[-1])

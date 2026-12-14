@@ -1915,3 +1915,36 @@ def test_the_summary_says_where_gravel_was_answered_on_the_standard_map() -> Non
     for fine in ({**gravel, "variant": "offroad"}, {**gravel, "variant": "weekend"},
                  {**gravel, "preset": "default"}):  # fmt: skip
         assert "off_road_map" not in mcp.summary(fine)
+
+
+def test_an_exact_end_is_sent_by_its_place_and_kept_in_the_link(tools) -> None:
+    """The owner, 2026-12-14: "there needs to be a mechanism to force a point"."""
+    out = tools.call(
+        "plan_route",
+        {
+            "points": [[-77.03, 38.9], [-77.02, 38.905], [-76.99741, 38.90861]],
+            "exact_points": ["end"],
+        },
+    )
+    assert StandIn.routes[-1]["exact_points"] == [2]
+    assert "ex=2" in out["link"]
+    # A stop added before it: the end is still the one asked for exactly.
+    tools.call(
+        "revise_route",
+        {"draft_id": out["draft_id"], "add_points": [{"after": 0, "point": [-77.025, 38.9]}]},
+    )
+    assert StandIn.routes[-1]["exact_points"] == [3]
+    # Set back: nothing is sent.
+    tools.call("revise_route", {"draft_id": out["draft_id"], "exact_points": []})
+    assert "exact_points" not in StandIn.routes[-1]
+
+
+def test_a_links_exact_ends_are_read_back() -> None:
+    fragment = (
+        "#p=-77.03000,38.90000;-77.02000,38.90500;-76.99741,38.90861&ex=0,2&preset=default&v=2"
+    )
+    assert mcp.parse_fragment(fragment)[3]["exact_points"] == ["start", "end"]
+    assert mcp.parse_fragment(fragment.replace("&ex=0,2", ""))[3]["exact_points"] is None
+    assert mcp.request_body([(0, 0), (1, 1)], [], "default", {"exact_points": ["start"]})[
+        "exact_points"
+    ] == [0]

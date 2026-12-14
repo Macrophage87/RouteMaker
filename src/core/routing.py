@@ -2129,6 +2129,10 @@ class Dials:
     # only shape the route. The router passes them without a U-turn or a stop
     # (`VIA_LOCATION_TYPE`); every other point is a stop ("break"), as before.
     vias: tuple[int, ...] = ()
+    # The points the rider asked for exactly where they put them (the request's `exact_points`;
+    # the owner, 2026-12-14: "there needs to be a mechanism to force a
+    # point"): never moved to a street front, a kerb or a bike way (`street_front`).
+    exact: tuple[int, ...] = ()
     # The pace the plan's costing rides at instead of the ride type's own (km/h); None: its
     # own. Set by the rider's Riding speed (`presets.rider_speed`), and by a transit trip's lines
     # priced as Novice on a share bike (`api._transit_body`, `novice_legs` on Bikeshare + Transit),
@@ -10371,8 +10375,9 @@ def _plan(
     # street the building fronts (`street_front`; Stephen, 2026-12-03), and one whose nearest way
     # is a last-resort sidewalk, the start too, from the street beside it (2026-12-09). After the
     # loop is decided, so the move never makes or unmakes one. Not a point already moved, nor a
-    # line the rider drew or opened, nor a ride's own position replanned. The rider's point
-    # stays as asked in the answer.
+    # line the rider drew or opened, nor a ride's own position replanned, nor a point the rider
+    # asked for exactly (`dials.exact`, 2026-12-14). The rider's point stays as asked in the
+    # answer.
     if not fixed:
         fronted = [
             i
@@ -10380,7 +10385,9 @@ def _plan(
             if i not in moved_indices
         ]
         start = [] if dials.ride_replan or 0 in moved_indices else [0]
-        points, _ = street_front.to_street_fronts(points, fronted, kerb_only=start)
+        points, _ = street_front.to_street_fronts(
+            points, fronted, kerb_only=start, exact=dials.exact
+        )
     points = loop_points(points, loop)
     # A long calm plan (Trailmaxxing at the top of the slider past the calm
     # search's working span, planned leg by leg) has the long ride's time

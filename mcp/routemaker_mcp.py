@@ -1606,6 +1606,10 @@ def plan_fragment(
     drawn = sorted({i for i in sent.get("straight_legs") or [] if 0 <= i < len(points) - 1})
     if drawn:
         parts.append("line=" + ",".join(str(i) for i in drawn))
+    # The start or end asked for exactly where it is (`exact_points`, 2026-12-14).
+    exact = sorted({i for i in sent.get("exact_points") or [] if 0 <= i < len(points)})
+    if exact:
+        parts.append("ex=" + ",".join(str(i) for i in exact))
     for i, name in link_stop_names(names, len(points), set(vias), bool(dials.get("loop"))).items():
         # As URLSearchParams writes it, with the page's commas left bare.
         parts.append(urllib.parse.urlencode({"sn": f"{i}:{name}"}).replace("%2C", ","))
@@ -1881,6 +1885,11 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
     # Market`, `decodeStopNames`), carried to the next link.
     drawn = {int(i) for i in (one("line") or "").split(",") if i.isdigit()}
     options["straight_legs"] = sorted(i for i in drawn if i < len(points) - 1) or None
+    # The start or end asked for exactly where it is (`ex=0,3`, 2026-12-14), as `exact_points`.
+    ends = {int(i) for i in (one("ex") or "").split(",") if i.isdigit()}
+    options["exact_points"] = [
+        end for end, at in (("start", 0), ("end", len(points) - 1)) if at in ends
+    ] or None
     names: dict[int, str] = {}
     for value in params.get("sn") or []:
         at, _, name = value.partition(":")
@@ -5123,10 +5132,26 @@ def request_body(points, vias, preset: str, options: dict) -> dict:
         {
             k: v
             for k, v in options.items()
-            if v is not None and v is not False and k not in LINK_ONLY_OPTIONS
+            if v is not None
+            and v is not False
+            and k not in LINK_ONLY_OPTIONS
+            and k != "exact_points"
         }
     )
+    # The start and the end asked for exactly where they are, by their places now: the same
+    # ends however stops are added, removed or put in order.
+    exact = exact_indices(options.get("exact_points"), len(points))
+    if exact:
+        body["exact_points"] = exact
     return body
+
+
+def exact_indices(ends, count: int) -> list[int]:
+    """The indices of the ends named in `ends` ("start", "end") among `count` points."""
+    wanted = set(ends or ())
+    return sorted(
+        {at for end, at in (("start", 0), ("end", count - 1)) if end in wanted and count > 0}
+    )
 
 
 def plan_once(api, stations, points, vias, preset, options, limit_mi) -> Plan:
@@ -5345,6 +5370,18 @@ POINT_SCHEMA = {
         },
         {"type": "string"},
     ],
+}
+# The start or the end asked for exactly where it is (the owner, 2026-12-14: "there needs to be
+# a mechanism to force a point"), POST /api/route's `exact_points` by the ends' places.
+EXACT_POINTS_SCHEMA = {
+    "type": "array",
+    "items": {"type": "string", "enum": ["start", "end"]},
+    "uniqueItems": True,
+    "description": (
+        "Ends to plan from or to exactly as given: not moved off a sidewalk onto the nearest"
+        " bike way or street (the default for a point by a last-resort sidewalk), nor from an"
+        " alley to the street a building fronts."
+    ),
 }
 STOP_DETAILS_SCHEMA = {
     "type": "object",
@@ -5750,6 +5787,7 @@ PASSED_OPTIONS = (
     "depart_at",
     "transit_option",
     "novice_legs",
+    "exact_points",
 )
 
 
@@ -6702,6 +6740,7 @@ TOOLS = [
                         " nearest: put it on the way meant."
                     ),
                 },
+                "exact_points": EXACT_POINTS_SCHEMA,
                 "stop_details": STOP_DETAILS_SCHEMA,
                 "loop": {
                     "type": "boolean",
@@ -7142,6 +7181,7 @@ TOOLS = [
                     "description": "Which points of the revised route are via points, numbered"
                     " after the additions and removals.",
                 },
+                "exact_points": EXACT_POINTS_SCHEMA,
                 "stop_icons": {
                     "type": "object",
                     "additionalProperties": {
@@ -9678,6 +9718,8 @@ class Server:
                 "follow_alternative",
                 "blocked_lines",
                 "trails_off",
+                # The ends asked for exactly where they are: the rider's, not the ride type's.
+                "exact_points",
                 # The rider's choices, as Keep to roads.
                 "fewer_turns",
                 "paved",
