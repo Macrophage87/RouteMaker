@@ -12,6 +12,7 @@ import { formatRoughDistance, unitsFirstDeep } from "./format.ts";
 import { noteArrived } from "./departure.ts";
 import type { LonLat } from "./geo.ts";
 import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
+import { VIA_MARKS, exactIndices, exactRows } from "./pointKinds.ts";
 import { readAvoidStairs } from "./avoidStairs.ts";
 import { paceKmh, readRunPace } from "./runPace.ts";
 import type { StressMetres } from "./stressBar.ts";
@@ -1766,6 +1767,11 @@ export interface RouteRequestOptions {
   followExact?: boolean;
   /** Plan's manual mode (v0.9.1): the legs drawn as straight lines, by index (lib/pointKinds.ts drawnLegs). */
   straight?: readonly number[];
+  /**
+   * The start or end asked for exactly where it is (`exact_points`, Plan's "Exact spot", 2026-12-14), by index; unset,
+   * the points' own marks (lib/pointKinds.ts exactIndices), so Go's and Ride's re-plans keep a mark made in Plan or a link.
+   */
+  exact?: readonly number[];
   /** v0.8.2, Ride's Road closed: the stretches the rider found closed on this ride, left out of the plan. */
   blocked?: readonly (readonly LonLat[])[];
   /** A ride's re-route: the rider's heading at the first point (degrees), so a U-turn is taken only where it saves half a mile. */
@@ -1791,11 +1797,16 @@ export const FOLLOW_MAX_POINTS = 5000;
 
 /** POST /api/route's body as JSON text: the same text for the same plan, so it also keys Go's early start. */
 export function routeRequestBody(points: readonly LonLat[], preset: PresetId, options: RouteRequestOptions = {}): string {
+  // A Rebalance Ride plans from its start alone (core/bikeshare.py): an end kept from another ride type is not sent.
+  const sent = preset === "rebalance" ? points.slice(0, 1) : points;
+  // The ends asked for exactly where they are, by their places in what is sent: a loop's last point is a stop.
+  const loop = options.dials?.loop === true && preset !== "mass-ride" && !twoPointsOnly(preset);
+  const ends = exactRows(sent.length, loop);
+  const exact = options.exact ? ends.filter((i) => options.exact?.includes(i)) : exactIndices(sent, VIA_MARKS.isExact, loop);
   // confirm_long only when the rider said yes to a long plan (LONG-RIDE
   // contract); the API asks anonymous riders first with a 409.
   return JSON.stringify({
-    // A Rebalance Ride plans from its start alone (core/bikeshare.py): an end kept from another ride type is not sent.
-    points: preset === "rebalance" ? points.slice(0, 1) : points,
+    points: sent,
     preset,
     // A Mass Ride keeps Make it a loop for the next ride type but has no
     // loop (OWNER-DECISIONS 374), so the flag is not sent; the API's
@@ -1823,6 +1834,8 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
       : {}),
     // The legs drawn in Plan's manual mode, straight between their points. Never on a two-point ride type.
     ...(options.straight?.length && !twoPointsOnly(preset) ? { straight_legs: [...options.straight] } : {}),
+    // The start or end asked for exactly where it is: not moved onto the nearest bike way or street (core/street_front.py).
+    ...(exact.length ? { exact_points: exact } : {}),
     // The roads the rider marked closed on this ride (Ride's Road closed): sent with its re-plans only.
     ...(options.blocked?.length ? { blocked_lines: options.blocked.map((line) => line.map((p) => [p[0], p[1]])) } : {}),
     // The way the rider is going, for a ride's re-route: the API weighs a U-turn against the way ahead.

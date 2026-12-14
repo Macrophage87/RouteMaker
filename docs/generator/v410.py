@@ -103,8 +103,8 @@ the last few steps; a sidewalk priced as a link (beside no road, or the only lin
 a bike way nearer than the street, keeps the point.""",
          """sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
 cycle track or a pedestrian street open to bikes, or else from the street beside it, and you walk the last few steps; a
-sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. An assistant
-planning for you can keep the start or the end exactly where you put it: ask it to.""", 1),
+sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. To keep the start
+or the end exactly where you put it, tick "Exact spot" on it in Plan.""", 1),
     ],
 }
 

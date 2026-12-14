@@ -105,6 +105,7 @@ import { FINDING_ORDER_SAID, STILL_FINDING_ORDER_SAID, applyAnswer, bestOrderOff
 import {
   VIA_MARKS,
   drawnLegs,
+  exactRows,
   MANUAL_LABEL,
   MANUAL_OFF_SAID,
   MANUAL_ON_SAID,
@@ -468,6 +469,8 @@ VIA_MARKS.nameAt(initialPlan.points, initialPlan.names);
 VIA_MARKS.iconAt(initialPlan.points, initialPlan.icons);
 // And their details (2026-12-13).
 VIA_MARKS.detailsAt(initialPlan.points, initialPlan.details);
+// And its start or end asked for exactly where it is (`ex`, 2026-12-14); an older link has none.
+VIA_MARKS.markExact(initialPlan.points, initialPlan.exact);
 
 // Go or Plan (lib/appMode.ts; the owner's choices 1 and 2 of 2026-10-11): the tab's own view, else Plan for a
 // link with a plan in it on a wide screen, else by screen size: Plan on a computer, Go on a phone.
@@ -1840,6 +1843,8 @@ export function App() {
       forgetDrawn();
       setRouteAsk((n) => n + 1);
       setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
+      // And its start or end asked for exactly where it is (`ex`, 2026-12-14), on the same pairs, before they are drawn.
+      VIA_MARKS.markExact(plan.points, plan.exact);
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -3567,6 +3572,13 @@ export function App() {
     },
     [commit, announce, loopVias, namer],
   );
+  // Plan's "Exact spot" on the start or the end (Stephen 2026-12-14: "there needs to be a mechanism to force a point"):
+  // a new pair at the same place, exact or not, one edit, so Undo takes it back. The mark is on the pair, so the
+  // request's `exact_points` follow it however points are added, removed or put in order (lib/pointKinds.ts exactIndices).
+  const toggleExact = (index: number) => {
+    const current = pointsRef.current;
+    if (exactRows(current.length, loopVias).includes(index)) commit(current.map((p, i) => (i === index ? VIA_MARKS.withExact(p, !VIA_MARKS.isExact(p)) : p)));
+  };
   // A stop's own name (Stephen 2026-10-24: a new stop "should also ask for a name"): a Ctrl+click on the map, or the
   // road panel's Add as stop (a long press), asks for one before the stop is added; a stop's point menu names it
   // again. The name is optional: none leaves the map's name for the spot, as before.
@@ -5171,7 +5183,7 @@ export function App() {
       // with (its points, ride type and sliders) and that very line answers it, in the mode it was followed in.
       const answer = saved.answer ?? null;
       const at = answer ? decodePlan(saved.inputs.hash) : null;
-      if (at) VIA_MARKS.markDrawn(at.points, at.drawn);
+      if (at) VIA_MARKS.markExact(VIA_MARKS.markDrawn(at.points, at.drawn), at.exact);
       const keepShown = () => {
         if (answer && at) savedShown.current = { key: keptPlanKey(at.points, at.preset, at.dials, at.vias), answer };
       };
@@ -7310,7 +7322,9 @@ export function App() {
         bikeLoop,
         pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate,
         searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials,
-        dials, accessMode, namer, located: fromHere, removeAt, reorderPoint, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
+        dials, accessMode, namer, located: fromHere, removeAt, reorderPoint,
+        // Plan's alone: Go keeps one control per feature, and still sends a mark from Plan or a link.
+        toggleExact: mode === "plan" ? toggleExact : undefined, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
         undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", tips, setTips, tipsId,
