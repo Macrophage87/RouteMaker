@@ -54,7 +54,7 @@ def alley(distance, at, names=()):
 SIDEWALK_WAY = 1000063844
 SOUTH_SIDEWALK_WAY = 1058295642  # the sidewalk across E St, a last resort too
 LAST_RESORT = frozenset({SIDEWALK_WAY, SOUTH_SIDEWALK_WAY})
-REAL_LAST_RESORT_WAYS = street_front.last_resort_ways
+REAL_PATH_WAYS = street_front.path_ways
 E_ST_END = (-77.0017, 38.89622)
 SIDEWALK_AT = (-77.0017, 38.89619)
 E_ST_AT = (-77.0017, 38.89612)
@@ -65,13 +65,18 @@ E_ST = [
 ]
 
 
+# A path the live map holds at LTS 4 or more (`street_front.path_ways`' second set): never a bike
+# way a point goes to.
+BUSY: set[int] = set()
+
+
 @pytest.fixture(autouse=True)
 def _alleys_by_map_class(monkeypatch):
     monkeypatch.setattr(street_front, "alley_ways", lambda ways: ALLEYS & set(ways))
     monkeypatch.setattr(
         street_front,
-        "last_resort_ways",
-        lambda ways: LAST_RESORT & set(ways),
+        "path_ways",
+        lambda ways: (LAST_RESORT & set(ways), frozenset(BUSY & set(ways))),
     )
 
 
@@ -197,6 +202,50 @@ class TestBikeWayFirst:
         edges = [self.SIDEWALK, across, self.STREET]
         assert street_front.kerb_point(*self.END, edges, self.LAST) == list(self.STREET_AT)
 
+    def test_a_footway_an_override_rated_4_nearer_than_the_street_is_no_bike_way(self):
+        """A sidewalk re-rated by an override keeps its adjustment, so the last-resort read leaves
+        it out; its live LTS 4 still keeps the point off it (the v0.41.0 review)."""
+        # 18.5 m off, beyond the untagged sidewalk (17 m) and nearer than 4th Street (20 m).
+        rated = edge("footway", 18.5, (-76.99741, 38.90878), way_id=1355233720)
+        edges = [self.SIDEWALK, rated, self.STREET]
+        assert street_front.kerb_point(*self.END, edges, self.LAST, {1355233720}) == list(
+            self.STREET_AT
+        )
+        # The same footway at a calmer level is a bike way, and comes first.
+        assert street_front.kerb_point(*self.END, edges, self.LAST) == [-76.99741, 38.90878]
+
+    def test_an_override_rated_footway_is_read_as_busy_through_the_plan(self, monkeypatch):
+        rated = edge("footway", 7.0, (-77.0017, 38.89616), way_id=1355233720)
+        monkeypatch.setattr(
+            routing, "_transport", lambda url, payload, t: [{"edges": [*E_ST, rated]}]
+        )
+        BUSY.add(1355233720)
+        try:
+            points, moved = street_front.to_street_fronts([list(E_ST_END)], [], [0])
+        finally:
+            BUSY.discard(1355233720)
+        assert moved == [0] and points[0] == list(E_ST_AT)
+
+    def test_a_tagged_sidewalk_ridden_as_a_last_resort_moves_the_point_too(self, monkeypatch):
+        """highway=footway + footway=sidewalk is the router's "sidewalk", which the plan never
+        read (the v0.41.0 review): a point by one stayed on it."""
+        tagged = [{**E_ST[0], "edge": {"classification": {"use": "sidewalk"}}}, *E_ST[1:]]
+        asked = []
+
+        def ways(ids):
+            asked.append(ids)
+            return LAST_RESORT & set(ids), frozenset()
+
+        monkeypatch.setattr(street_front, "path_ways", ways)
+        monkeypatch.setattr(routing, "_transport", lambda url, payload, t: [{"edges": tagged}])
+        points, moved = street_front.to_street_fronts([list(E_ST_END)], [], [0])
+        assert moved == [0] and points[0] == list(E_ST_AT)
+        assert SIDEWALK_WAY in asked[0]
+
+    def test_a_tagged_sidewalk_is_never_the_bike_way_a_point_goes_to(self):
+        tagged = edge("sidewalk", 7.0, (-77.0017, 38.89616), way_id=78)
+        assert street_front.kerb_point(*E_ST_END, [*E_ST, tagged], LAST_RESORT) == list(E_ST_AT)
+
     def test_a_path_with_no_way_id_cannot_be_told_from_a_sidewalk(self):
         unknown = {**self.NEAL, "edge_info": {"names": []}}
         assert street_front.kerb_point(*self.END, [self.SIDEWALK, unknown], self.LAST) is None
@@ -214,9 +263,9 @@ class TestBikeWayFirst:
 
         def ways(ids):
             asked.append(ids)
-            return self.LAST & set(ids)
+            return self.LAST & set(ids), frozenset()
 
-        monkeypatch.setattr(street_front, "last_resort_ways", ways)
+        monkeypatch.setattr(street_front, "path_ways", ways)
         monkeypatch.setattr(
             routing,
             "_transport",
@@ -273,7 +322,7 @@ class TestExact:
         def broken(ways):
             raise RuntimeError("database gone")
 
-        monkeypatch.setattr(street_front, "last_resort_ways", broken)
+        monkeypatch.setattr(street_front, "path_ways", broken)
         monkeypatch.setattr(
             routing,
             "_transport",
@@ -625,7 +674,7 @@ def test_last_resort_ways_reads_the_live_maps_rule(segment_schemas, monkeypatch)
 
     from routemaker import sidewalks
 
-    monkeypatch.setattr(street_front, "last_resort_ways", REAL_LAST_RESORT_WAYS)
+    monkeypatch.setattr(street_front, "path_ways", REAL_PATH_WAYS)
     live, _ = segment_schemas
     line = [SIDEWALK_AT, (SIDEWALK_AT[0] + 0.0005, SIDEWALK_AT[1])]
     insert(live, SIDEWALK_WAY, line, stress_tier=4, stress_rule=sidewalks.LAST_RESORT_RULE)
@@ -635,6 +684,13 @@ def test_last_resort_ways_reads_the_live_maps_rule(segment_schemas, monkeypatch)
     insert(live, 42, link, stress_tier=4, stress_rule=sidewalks.LAST_RESORT_RULE, trail_link=True)
     assert street_front.last_resort_ways([SIDEWALK_WAY, 6056078, 42]) == frozenset({SIDEWALK_WAY})
     assert street_front.last_resort_ways([]) == frozenset()
+    # A footway an override rated 4 is no last resort, but is busy: never a bike way to go to.
+    insert(live, 77, line, stress_tier=4, stress_rule="override", stress_adjustment_id="rerate-1")
+    assert street_front.path_ways([SIDEWALK_WAY, 6056078, 42, 77]) == (
+        frozenset({SIDEWALK_WAY}),
+        frozenset({SIDEWALK_WAY, 42, 77}),
+    )
+    assert street_front.path_ways([]) == (frozenset(), frozenset())
 
 
 def test_a_cancelled_plan_is_not_swallowed(monkeypatch):

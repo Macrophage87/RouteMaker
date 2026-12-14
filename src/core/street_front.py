@@ -20,16 +20,17 @@ building), and nothing where the router does not answer in time.
 The same holds for a sidewalk (the owner's report of a route that ended on a short stretch of
 sidewalk: "It's still showing sidewalks as lts4 and routing onto them for seemingly no reason"). A
 place's point, or a tap by the curb, is often nearest the sidewalk in front of the building. A
-sidewalk with no bicycle grant is ridden only as a last resort (LTS 4,
-`routemaker.sidewalks.LAST_RESORT_RULE`), so where a stop's, the end's, the start's or a via point's
-nearest way is one and a street is within FRONT_M, the router is given a point on that street's own
-line (`kerb_point`): the route arrives, passes or leaves on the street, and the rider walks the last
-few steps. A sidewalk the map prices as a link (no road beside it, a cut-through), or one drawn as
-the only link between two trails (`trail_link`), keeps the point.
+sidewalk with no bicycle grant, tagged as one (the router's "sidewalk") or not, is ridden only as a
+last resort (LTS 4, `routemaker.sidewalks.LAST_RESORT_RULE`), so where a stop's, the end's, the
+start's or a via point's nearest way is one and a street is within FRONT_M, the router is given a
+point on that street's own line (`kerb_point`): the route arrives, passes or leaves on the street,
+and the rider walks the last few steps. A sidewalk the map prices as a link (no road beside it, a
+cut-through), or one drawn as the only link between two trails (`trail_link`), keeps the point.
 
 A bike way comes before the street (the owner, 2026-12-14: "We should prefer the bike
 infrastructure, but there needs to be a mechanism to force a point"): where a cycle track, a
-trail, a pedestrian street or a footway that is not itself a last resort is within FRONT_M of
+trail, a pedestrian street or a footway that is not itself a last resort, nor at LTS 4 or more on
+the live map (a sidewalk an override rated 4 is no bike way), is within FRONT_M of
 such a point, the router is given a point on that way's line instead, the nearest of them, at
 any distance up to FRONT_M, before any street (an end at Union Market by an untagged sidewalk 17
 m off ends on Neal Place NE, a pedestrian street 29 m off, at LTS 1). The street is the fallback,
@@ -79,6 +80,13 @@ LOCATE_TIMEOUT_S = 2.0
 # which is beside the street, nor a service road, driveway or parking aisle.
 STREET_USES = frozenset({"road", "living_street", "bike_road"})
 PATH_USES = frozenset({"footway", "pedestrian", "path", "cycleway"})
+# The router's use of a way tagged highway=footway with footway=sidewalk. Read with the paths, so a
+# point by a tagged sidewalk ridden as a last resort moves as one by an untagged sidewalk does
+# (v0.41.0 review); never a bike way a point goes to.
+SIDEWALK_USES = frozenset({"sidewalk"})
+# A path at this live tier or above is never a bike way a point goes to: a sidewalk an override
+# rated (its adjustment keeps it out of the last-resort read), or any other busy way. LTS 4.
+BUSY_TIER = 4
 # An alley is told by its way's `map_class` on the live map (`routemaker.facility.map_class`), not
 # by the router's use: the graph takes `service=alley` off OSM's alleys and puts it on every Avoid
 # road for its entry charge (lua/routemaker_remap.lua, `M.AVOID_SERVICE`), so the router's
@@ -174,13 +182,18 @@ def front_point(
 
 
 def kerb_point(
-    lon: float, lat: float, edges: list[dict], last_resort: frozenset[int] | set[int] = frozenset()
+    lon: float,
+    lat: float,
+    edges: list[dict],
+    last_resort: frozenset[int] | set[int] = frozenset(),
+    busy: frozenset[int] | set[int] = frozenset(),
 ) -> list[float] | None:
     """Where the router is asked to start, pass or end for a point at (lon, lat) whose `/locate`
     edges are `edges`, when its nearest way is a sidewalk ridden only as a last resort
     (`last_resort`, `last_resort_ways`, which must hold every path way among `edges` that is one):
-    on the line of the nearest bike way within FRONT_M that is not a last resort itself (a cycle
-    track, a trail, a pedestrian street, a footway the map rides otherwise), else of the nearest
+    on the line of the nearest bike way within FRONT_M that is not a last resort itself nor `busy`
+    (at BUSY_TIER or above on the live map: a sidewalk an override rated 4, say), such as a cycle
+    track, a trail, a pedestrian street or a footway the map rides otherwise, else of the nearest
     street within FRONT_M, either side (a sidewalk runs beside its street). On the line itself,
     because the router still takes the sidewalk for a point a few metres off the street toward it
     (tried on real tiles, E St NE 2026-12-10), and a point beside a bike way toward the sidewalk
@@ -194,7 +207,10 @@ def kerb_point(
     bike_ways = [
         e
         for e in near
-        if _use(e) in PATH_USES and (way := _way(e)) is not None and way not in last_resort
+        if _use(e) in PATH_USES
+        and (way := _way(e)) is not None
+        and way not in last_resort
+        and way not in busy
     ]
     streets = [e for e in near if _use(e) in STREET_USES]
     # Never a bike way beyond a street, across it from the point: reaching it would cross the
@@ -246,23 +262,33 @@ def alley_ways(ways: list[int]) -> frozenset[int]:
         return frozenset(int(row[0]) for row in cursor.fetchall())
 
 
-def last_resort_ways(ways: list[int]) -> frozenset[int]:
-    """Which of `ways` the live map rides only as a last resort (LAST_RESORT_RULE, no adjustment),
-    leaving out a run drawn as the only link between two trails (`trail_link`, read through the
-    row so a table built before that column still answers), read as `alley_ways` is."""
+def path_ways(ways: list[int]) -> tuple[frozenset[int], frozenset[int]]:
+    """Of `ways`, in one read as `alley_ways` is: those the live map rides only as a last resort
+    (LAST_RESORT_RULE, no adjustment), leaving out a run drawn as the only link between two trails
+    (`trail_link`, read through the row so a table built before that column still answers); and
+    those with a piece at BUSY_TIER or above."""
     from .routing import plan_cursor
 
     if not ways:
-        return frozenset()
+        return frozenset(), frozenset()
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     with plan_cursor(LOCATE_TIMEOUT_S) as cursor:
         cursor.execute(
-            f"SELECT DISTINCT osm_way_id FROM {schema}.segment WHERE osm_way_id = ANY(%s::bigint[])"
-            " AND stress_rule = %s AND stress_adjustment_id IS NULL"
-            " AND NOT COALESCE((to_jsonb(segment) ->> 'trail_link')::boolean, false)",
-            [list(ways), LAST_RESORT_RULE],
+            "SELECT osm_way_id,"
+            " bool_or(stress_rule = %s AND stress_adjustment_id IS NULL"
+            " AND NOT COALESCE((to_jsonb(segment) ->> 'trail_link')::boolean, false)),"
+            " max(stress_tier) >= %s"
+            f" FROM {schema}.segment WHERE osm_way_id = ANY(%s::bigint[]) GROUP BY osm_way_id",
+            [LAST_RESORT_RULE, BUSY_TIER, list(ways)],
         )
-        return frozenset(int(row[0]) for row in cursor.fetchall())
+        rows = cursor.fetchall()
+    last_resort = frozenset(int(way) for way, last, _ in rows if last)
+    return last_resort, frozenset(int(way) for way, _, busy in rows if busy)
+
+
+def last_resort_ways(ways: list[int]) -> frozenset[int]:
+    """Which of `ways` the live map rides only as a last resort (`path_ways`)."""
+    return path_ways(ways)[0]
 
 
 def _locate(points: list[list[float]]) -> list[list[dict]]:
@@ -324,23 +350,25 @@ def to_street_fronts(
         return points, []
     # Every path way within reach, not the nearest alone: a bike way the point may go to is told
     # from a last-resort sidewalk by the same one read.
+    # A tagged sidewalk too (the router's "sidewalk"), so one ridden as a last resort moves a point.
+    path_uses = PATH_USES | SIDEWALK_USES
     paths = sorted(
-        {w for edges in found for e in edges if _use(e) in PATH_USES and (w := _way(e)) is not None}
+        {w for edges in found for e in edges if _use(e) in path_uses and (w := _way(e)) is not None}
     )
     try:
-        last_resort = last_resort_ways(paths)
+        last_resort, busy = path_ways(paths)
     except routing.PlanCancelled:
         raise
     except Exception:  # noqa: BLE001 - the alley moves stand; no sidewalk point moves
         logger.warning("the last-resort sidewalks by the stops could not be read", exc_info=True)
-        last_resort = frozenset()
+        last_resort, busy = frozenset(), frozenset()
     out = [list(p) for p in points]
     moved = []
     for i, edges in zip(asked, found, strict=True):
         lon, lat = points[i][0], points[i][1]
         front = front_point(lon, lat, edges, alleys) if i in alley_asked else None
         if front is None:
-            front = kerb_point(lon, lat, edges, last_resort)
+            front = kerb_point(lon, lat, edges, last_resort, busy)
         if front is not None:
             if i not in kept:
                 out[i] = [*front, *points[i][2:]]
