@@ -203,7 +203,9 @@ in the build environment):
   buzzes (one long left, two short right; none with the phone on silent); on Android 16 the card shows as a
   Live Update in the status bar;
 - on a v0.41.0 site and app, with a ride going, Home shrinks the app to a corner window with the next turn (no map,
-  no buttons), a tap brings the full ride back, and after End ride Home leaves the app as before;
+  no buttons), a tap brings the full ride back, and after End ride Home leaves the app as before; Send to Garmin (or a
+  share, a link, speech input) mid-ride opens that app with no corner window over it; with "My screen reader" the
+  app's voice says the cues while the corner window is up;
 - with an older app on a v0.27.0 site, the "Latest cue" notification shows the turn and street, with no
   distance, and changes with the turn;
 - battery: on a v0.17.0 site or later the service asks for high accuracy with a 4 m distance filter

@@ -28,7 +28,7 @@ public class MainActivity extends BridgeActivity {
     private SiteWebViewClient siteClient;
 
     /** A ride is going (the turn card is up, RideCuePlugin): leaving the app shrinks it to a corner window (RidePip). */
-    private boolean riding;
+    private volatile boolean riding;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -156,6 +156,18 @@ public class MainActivity extends BridgeActivity {
         } catch (IllegalStateException | IllegalArgumentException e) {
             // Turned off in Android's settings for this app: the ride goes on in the background as before.
         }
+    }
+
+    /**
+     * An app RouteMaker opens itself mid-ride (Send to Garmin, a share sheet, speech input, a link, a settings page) is
+     * not the rider leaving: no corner window over it. Every startActivity from here and its plugins comes through this;
+     * the flag stops onUserLeaveHint (Android 8 to 11) and the auto-enter (12+) for this one start.
+     */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        if (riding && intent != null) intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        super.startActivityForResult(intent, requestCode, options);
     }
 
     /** The corner window started or ended: the page shows the next turn alone in it, and the full ride again after. */
