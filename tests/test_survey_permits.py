@@ -21,17 +21,17 @@ LINE = ((LON + 0.0005, LAT), (LON + 0.001, LAT), (LON + 0.0015, LAT))
 URL = "https://maps2.dcgis.dc.gov/permit/TN1"
 
 
-def permit(pid="TN1", days=60, kind=wz.CLOSED, source="dc") -> wz.Zone:
+def permit(pid="TN1", days=60, kind=wz.CLOSED, source="dc", began=3, line=LINE) -> wz.Zone:
     now = datetime.now(UTC)
     return wz.Zone(
         zone_id=f"dc-{pid}",
         source=source,
         kind=kind,
         penalty_s=0.0,
-        line=LINE,
+        line=line,
         road="Oak Street",
         description=None,
-        start=now - timedelta(days=3),
+        start=now - timedelta(days=began),
         end=now + timedelta(days=days),
         url=URL,
     )
@@ -83,25 +83,54 @@ def test_only_long_road_closure_permits_are_spots(permits, client) -> None:
 
 
 @db
-def test_the_cut_is_thirty_days_and_an_ended_permit_goes(permits, client) -> None:
-    permits[:] = [permit(days=survey_spots.PERMIT_MIN_DAYS - 1)]
-    assert shown(client) == []
-    permits[:] = [permit(days=survey_spots.PERMIT_MIN_DAYS + 1)]
-    assert shown(client) == ["permit-TN1"]
-    permits[:] = [permit(days=-1)]
+def test_the_cut_is_the_permits_length_and_an_ended_permit_goes(permits, client) -> None:
+    days = survey_spots.PERMIT_MIN_DAYS
+    permits[:] = [permit(days=days - 2, began=1)]
+    assert shown(client) == [], "29 days in all"
+    permits[:] = [permit(days=days - 2, began=3)]
+    assert shown(client) == ["permit-TN1"], "31 days in all: still a spot with 28 left"
+    permits[:] = [permit(days=5, began=60)]
+    assert shown(client) == ["permit-TN1"], "a long permit stays a spot to its last days"
+    permits[:] = [permit(days=-1, began=60)]
     assert shown(client) == [], "a permit past its end is no spot"
+
+
+@db
+def test_a_two_point_block_is_asked_at_its_middle_not_a_corner(permits, client) -> None:
+    permits[:] = [permit(line=((LON, LAT), (LON + 0.002, LAT)))]
+    got = client.get("/api/survey/near", {"lat": LAT, "lon": LON, "miles": 1}, **addr()).json()
+    assert got["spots"][0]["lon"] == pytest.approx(LON + 0.001, abs=1e-6)
+    assert got["spots"][0]["lat"] == pytest.approx(LAT, abs=1e-6)
+
+
+@db
+def test_a_permit_on_several_blocks_is_a_spot_for_each(permits, client) -> None:
+    other = ((LON + 0.003, LAT), (LON + 0.004, LAT))
+    permits[:] = [permit(), permit(line=other)]
+    assert shown(client) == ["permit-TN1-1", "permit-TN1-2"]
 
 
 @db
 def test_an_admins_yes_closes_the_road_through_the_permits_end(permits, client) -> None:
     admin, csrf = client_for(admin=True)
-    assert answer(admin, csrf, "yes").status_code == 200
+    got = answer(admin, csrf, "yes")
+    assert got.status_code == 200 and got.json()["closed"] is True
     closure = ReviewedClosure.objects.get()
     assert closure.source_url == URL and "TN1" in closure.reason
     assert closure.end > datetime.now(UTC) + timedelta(days=58)
     assert [z.source for z in reviewed_closures.zones()] == [reviewed_closures.SOURCE]
     assert not StressSuggestion.objects.exists()
     assert shown(client) == [], "a closure on it: the spot no longer shows"
+
+
+@db
+def test_a_very_long_permit_closes_as_far_ahead_as_a_closure_may_go(permits, client) -> None:
+    permits[:] = [permit(days=2000)]
+    admin, csrf = client_for(admin=True)
+    assert answer(admin, csrf, "yes").status_code == 200
+    closure = ReviewedClosure.objects.get()
+    assert closure.end <= datetime.now(UTC) + reviewed_closures.AHEAD_MAX
+    assert closure.end > datetime.now(UTC) + reviewed_closures.AHEAD_MAX - timedelta(days=2)
 
 
 @db
@@ -146,4 +175,14 @@ def test_bad_permit_answers_are_refused(permits) -> None:
     rider, csrf = client_for(admin=False)
     assert answer(rider, csrf, "maybe").status_code == 400
     assert answer(rider, csrf, "yes", spot="permit-SHORT").status_code == 400
+    extra = {"road_closed": "yes", "reviewer": "yes"}
+    got = rider.post(
+        "/api/survey/answer",
+        json.dumps({"spot": "permit-TN1", "answers": extra}),
+        content_type="application/json",
+        HTTP_X_CSRFTOKEN=csrf,
+        **addr(),
+    )
+    assert got.status_code == 400, "a rider cannot pass as a reviewer"
+    assert not ReviewedClosure.objects.exists()
     assert not SurveyAnswer.objects.exists()

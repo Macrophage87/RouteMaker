@@ -34,7 +34,8 @@ R_PERMIT_SPOTS = {
 the spots you passed and have not answered.</li>""",
          """Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
 the spots you passed and have not answered.</li>
-<li>A DDOT permit that allows closing a road for 30 days or more from today is a survey spot too, with one question:
+<li>A DDOT permit that allows closing a road for 30 days or more in all is a survey spot too while it is in force,
+one for each block it names, with one question:
 <strong>Is this road closed?</strong> (Yes or No). It leaves the map when the permit ends. A Yes from a RouteMaker
 admin closes the road at once, until the permit ends; anyone else's Yes goes to an admin to confirm, so one person
 cannot close a road. A No hides the spot for you; an admin's No hides it for everyone for 14 days. These answers do

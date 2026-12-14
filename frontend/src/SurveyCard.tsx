@@ -18,7 +18,9 @@ import {
   SURVEY_NEED_WHEN,
   SURVEY_SEND,
   SURVEY_SENT,
-  SURVEY_SENT_PERMIT,
+  SURVEY_SENT_CHECK,
+  SURVEY_SENT_CLOSED,
+  SURVEY_SENT_NO,
   SURVEY_SIGN_IN,
   type Fetch,
   type SurveyMine,
@@ -99,7 +101,8 @@ export function SurveyCard({
     setSending(false);
     if (result.ok) {
       setSent(true);
-      setSaid(asksWhen ? SURVEY_SENT : SURVEY_SENT_PERMIT);
+      const permitSaid = answers.road_closed !== "yes" ? SURVEY_SENT_NO : result.mine.closed ? SURVEY_SENT_CLOSED : SURVEY_SENT_CHECK;
+      setSaid(asksWhen ? SURVEY_SENT : permitSaid);
       onSent(spot, result.mine);
     } else setSaid(result.said);
   };

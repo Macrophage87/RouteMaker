@@ -25,7 +25,9 @@ const DONE = "Done";
 const SENT = "Thanks. Your answers will help rate this road.";
 const NEED_WHEN = "Say when you were last here.";
 const NEED_ANSWER = "Pick an answer.";
-const SENT_PERMIT = "Thanks. We'll check it and route around it if it's closed.";
+const SENT_CLOSED = "Thanks. It's closed for routing now.";
+const SENT_CHECK = "Thanks. We'll check it.";
+const SENT_NO = "Thanks.";
 const FAILED = "That didn't send. Try again shortly.";
 const ALREADY = "You've already answered this spot.";
 const NEAR = "List spots near the map's centre";
@@ -42,7 +44,10 @@ export const SURVEY_DONE = t(DONE);
 export const SURVEY_SENT = t(SENT);
 export const SURVEY_NEED_WHEN = t(NEED_WHEN);
 export const SURVEY_NEED_ANSWER = t(NEED_ANSWER);
-export const SURVEY_SENT_PERMIT = t(SENT_PERMIT);
+/** After a permit spot's answer: an admin's Yes closed the road; anyone else's Yes is checked; a No. */
+export const SURVEY_SENT_CLOSED = t(SENT_CLOSED);
+export const SURVEY_SENT_CHECK = t(SENT_CHECK);
+export const SURVEY_SENT_NO = t(SENT_NO);
 export const SURVEY_FAILED = t(FAILED);
 export const SURVEY_ALREADY = t(ALREADY);
 export const SURVEY_NEAR = t(NEAR);
@@ -84,6 +89,8 @@ export interface SurveyQuestion {
 export interface SurveyMine {
   done: string[];
   count: number;
+  /** A permit spot's answer that closed the road (an admin's Yes). */
+  closed?: boolean;
 }
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;

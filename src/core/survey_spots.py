@@ -17,19 +17,20 @@ What is kept:
 Answers are evidence for the next re-rate, never a rating by themselves.
 
 Permit spots (the owner, 2026-12-14): a DDOT TOPS permit that allows closing the road is flagged,
-never routed round, as most close nothing. One that runs `PERMIT_MIN_DAYS` or more from today
-becomes a spot with one question, "Is this road closed?". They are read from the closure feed's
-copy each time (`core.workzones.snapshot`), so they come and go with the permits. An answer keeps
-no account, so one rider's Yes never closes a road by itself: an instance admin's Yes enters a
-reviewer closure at once, through the permit's last day, with the permit as its source; anyone
-else's Yes is a closure report for an admin to confirm (`core.reviewed_closures.open_reports`). A
-No hides the spot for that rider; an admin's No hides it for everyone for `PERMIT_NO_DAYS`. A spot
-with a reviewer closure on it is not shown.
+never routed round, as most close nothing. One in force now that runs `PERMIT_MIN_DAYS` or more
+in all becomes a spot for each block it names, with one question, "Is this road closed?". They are
+read from the closure feed's copy each time (`core.workzones.snapshot`), so they come and go with
+the permits. An answer keeps no account, so one rider's Yes never closes a road by itself: an
+instance admin's Yes enters a reviewer closure at once, through the permit's last day, with the
+permit as its source; anyone else's Yes is a closure report for an admin to confirm
+(`core.reviewed_closures.open_reports`). A No hides the spot for that rider; an admin's No hides
+it for everyone for `PERMIT_NO_DAYS`. A spot with a reviewer closure on it is not shown.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import math
 import threading
 from dataclasses import dataclass
@@ -38,11 +39,13 @@ from functools import cache
 from pathlib import Path
 
 from django.conf import settings
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 
 from pipeline.schema import validate_schema_name
 from routemaker import workzones as rules
 from routemaker.survey import QUESTIONS, ROAD_CLOSED, TIME, WHEN, answer_problems
+
+logger = logging.getLogger(__name__)
 
 SPOTS_FILE = Path(__file__).resolve().parents[2] / "fixtures" / "survey" / "spots.json"
 METRES_PER_MILE = 1609.344
@@ -54,8 +57,8 @@ MAX_RADIUS_MI = 15.0
 COUNTS_WHEN = "today"
 
 
-#: A road-closure permit becomes a spot when it runs this many days or more from today: our default,
-#: unmeasured (most permits that may close a road are short and close nothing).
+#: A road-closure permit becomes a spot when it runs this many days or more, start to end: our
+#: default, unmeasured (most permits that may close a road are short and close nothing).
 PERMIT_MIN_DAYS = 30
 #: An admin's No hides a permit spot from everyone for this many days, then it may be asked again
 #: (the work may start later): our default, unmeasured.
@@ -219,31 +222,53 @@ def _near_line(point, line, metres: float) -> bool:
     return False
 
 
+def _halfway(line) -> tuple[float, float]:
+    """The point halfway along the line by length (a 2-point block's middle, not a corner)."""
+    lat0 = line[0][1]
+    xy = [rules._xy(p[0], p[1], lat0) for p in line]
+    left = rules._length(xy) / 2
+    for a, b in zip(xy, xy[1:], strict=False):
+        step = math.dist(a, b)
+        if step >= left and step > 0:
+            f = left / step
+            return rules._lonlat(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), lat0)
+        left -= step
+    return line[-1]
+
+
 def permit_spots(now: datetime | None = None) -> dict[str, PermitSpot]:
     """The long road-closure permits in force now, as spots: DDOT's (source "dc", kind closed)
-    ending `PERMIT_MIN_DAYS` or more from now, less those an admin said No to lately and those a
-    reviewer closure already covers."""
+    running `PERMIT_MIN_DAYS` or more from their start, less those an admin said No to lately and
+    those a reviewer closure already covers."""
     from . import report_log
 
     now = now or _now()
-    found: dict[str, PermitSpot] = {}
+    blocks: dict[str, list[rules.Zone]] = {}
     for z in _permit_zones(now):
         if z.source != "dc" or z.kind != rules.CLOSED or z.end is None or len(z.line) < 2:
             continue
-        if z.end - now < timedelta(days=PERMIT_MIN_DAYS) or not rules.active(z, now):
+        # The permit's length, not the days left: a long permit stays a spot to its last day.
+        if z.end - (z.start or now) < timedelta(days=PERMIT_MIN_DAYS) or not rules.active(z, now):
             continue
-        spot_id = PERMIT_PREFIX + z.zone_id.removeprefix("dc-")
-        if len(spot_id) > 32 or spot_id in found:
-            continue
-        found[spot_id] = PermitSpot(
-            id=spot_id,
-            permit=z.zone_id.removeprefix("dc-"),
-            road=z.road or "Road",
-            point=z.line[len(z.line) // 2],
-            line=z.line,
-            end=z.end,
-            url=z.url or "",
-        )
+        blocks.setdefault(z.zone_id.removeprefix("dc-"), []).append(z)
+    found: dict[str, PermitSpot] = {}
+    for permit, zones in blocks.items():
+        # A permit on several blocks (one zone id): each block its own spot, numbered in a
+        # fixed order so an answer stays with its block.
+        zones.sort(key=lambda z: z.line)
+        for n, z in enumerate(zones, 1):
+            spot_id = PERMIT_PREFIX + permit + (f"-{n}" if len(zones) > 1 else "")
+            if len(spot_id) > 32 or spot_id in found:
+                continue
+            found[spot_id] = PermitSpot(
+                id=spot_id,
+                permit=permit,
+                road=z.road or "Road",
+                point=_halfway(z.line),
+                line=z.line,
+                end=z.end,
+                url=z.url or "",
+            )
     if not found:
         return found
     held = _held(report_log.today(now))
@@ -276,12 +301,18 @@ def _last_day(end: datetime):
     return (end - timedelta(seconds=1)).astimezone(ZONE).date()
 
 
+def _permits_or_none() -> dict[str, PermitSpot] | None:
+    """The permit spots, or None (logged) when the database could not be read."""
+    try:
+        return permit_spots()
+    except DatabaseError:
+        logger.warning("survey: the permit spots could not be read", exc_info=True)
+        return None
+
+
 def _everything() -> tuple[dict[str, tuple[float, float]], dict[str, PermitSpot]]:
     """The rated spots' points and the permit spots; Unavailable only when there are neither."""
-    try:
-        permits = permit_spots()
-    except Exception:  # noqa: BLE001 - the rated spots still stand
-        permits = {}
+    permits = _permits_or_none() or {}
     try:
         rated = points()
     except Unavailable:
@@ -340,7 +371,10 @@ def _q(q) -> dict:
 def known(spot_id: str) -> bool:
     """Whether the spot is one to answer now: a rated spot, or a permit spot shown now."""
     if spot_id.startswith(PERMIT_PREFIX):
-        return spot_id in permit_spots()
+        permits = _permits_or_none()
+        if permits is None:
+            raise Unavailable("the permit spots could not be read")
+        return spot_id in permits
     return spot_id in spots()
 
 
@@ -405,7 +439,9 @@ def record(spot_id: str, answers: object, user, day) -> tuple[str | None, dict |
 
 
 def _road_way(point: tuple[float, float]) -> int | None:
-    """The road way nearest a permit spot's point, within the permit placer's reach."""
+    """The road way a permit spot is on: the road nearest its point, halfway along the permit's
+    block, so the way running along the block rather than a cross street at its corner; within
+    the permit placer's reach, roads only (as `DatabasePlacer.permit_line`)."""
     from .closure_sources import DatabasePlacer
 
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
@@ -414,7 +450,8 @@ def _road_way(point: tuple[float, float]) -> int | None:
             f"""
             WITH spot AS (SELECT ST_SetSRID(ST_MakePoint(%s, %s), 4326) AS g)
             SELECT s.osm_way_id FROM spot, {schema}.segment AS s
-            WHERE s.geometry && ST_Expand(spot.g, 0.0005)
+            WHERE s.map_class = 'road'
+              AND s.geometry && ST_Expand(spot.g, 0.0005)
               AND ST_DWithin(s.geometry::geography, spot.g::geography, %s)
             ORDER BY s.geometry <-> spot.g LIMIT 1
             """,
@@ -424,9 +461,14 @@ def _road_way(point: tuple[float, float]) -> int | None:
     return None if row is None else int(row[0])
 
 
+#: pg_advisory_xact_lock(key, way): one rider's report at a time on one road, so two Yes answers
+#: at once do not both find no open report.
+REPORT_LOCK = 0x52535052  # "RSPR"
+
+
 def _report(s: PermitSpot) -> None:
     """A rider's Yes: a closure report on the permit's road for an admin to confirm, unless one is
-    open there already. No account on it: the answer is anonymous."""
+    open there already. No account on it: the answer is anonymous. Called in a transaction."""
     from . import stress_edits, suggestions
     from .models import StressSuggestion
     from .signed_out_suggestions import CLOSED, REASONS
@@ -434,6 +476,8 @@ def _report(s: PermitSpot) -> None:
     way = _road_way(s.point)
     if way is None:
         return
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [REPORT_LOCK, way % 2**31])
     open_ = (StressSuggestion.Status.PENDING, StressSuggestion.Status.SENT)
     if StressSuggestion.objects.filter(
         kind=StressSuggestion.Kind.CLOSURE, osm_way_id=way, status__in=open_
@@ -465,24 +509,33 @@ def _report(s: PermitSpot) -> None:
 
 
 def _close(user, s: PermitSpot) -> None:
-    """An admin's Yes: a reviewer closure on the permit's block through its last day."""
+    """An admin's Yes: a reviewer closure on the permit's block through its last day, or the
+    furthest a closure may be entered ahead, whichever is sooner. It is not one of the admin's
+    own `OPEN_PER_ACCOUNT`."""
+    from routemaker.ridetime import ZONE
+
     from . import reviewed_closures
 
+    furthest = (_now() + reviewed_closures.AHEAD_MAX).astimezone(ZONE).date() - timedelta(days=1)
     reviewed_closures.create(
         user,
         line=[[float(p[0]), float(p[1])] for p in s.line],
-        reason=f"Closed under DDOT permit {s.permit}, seen on the spot",
-        end=_last_day(s.end).isoformat(),
+        reason=f"{reviewed_closures.PERMIT_REASON}{s.permit}, seen on the spot",
+        end=min(_last_day(s.end), furthest).isoformat(),
         url=s.url,
     )
 
 
 def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None, dict | None]:
-    """One answer at a permit spot: {"road_closed": "yes" | "no"}. See the module's notes."""
+    """One answer at a permit spot: {"road_closed": "yes" | "no"}. See the module's notes. The
+    answer is `closed` when it closed the road (an admin's Yes)."""
     from . import reviewed_closures, stress_edits
     from .models import SurveyAnswer, SurveyDone
 
-    s = permit_spots().get(spot_id)
+    permits = _permits_or_none()
+    if permits is None:
+        raise Unavailable("the permit spots could not be read")
+    s = permits.get(spot_id)
     if s is None:
         return "no such survey spot", None
     if not isinstance(answers, dict) or set(answers) != {ROAD_CLOSED.key}:
@@ -490,22 +543,24 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
     said = answers[ROAD_CLOSED.key]
     if said not in {v for v, _ in ROAD_CLOSED.options}:
         return "road_closed: not one of the choices", None
-    admin = reviewed_closures.may_review(user)
-    if not admin:
-        try:
-            with transaction.atomic():
-                SurveyDone.objects.create(user=user, spot_id=spot_id, counted=False)
-        except IntegrityError:
-            return "you have already answered this spot", None
-    elif said == "yes":
+    if not reviewed_closures.may_review(user):
+        with transaction.atomic():
+            try:
+                with transaction.atomic():
+                    SurveyDone.objects.create(user=user, spot_id=spot_id, counted=False)
+            except IntegrityError:
+                return "you have already answered this spot", None
+            SurveyAnswer.objects.create(spot_id=spot_id, day=day, answers={ROAD_CLOSED.key: said})
+            if said == "yes":
+                _report(s)
+        return None, mine(user)
+    if said == "yes":
         try:
             _close(user, s)
         except stress_edits.EditRefused as refused:
             return str(refused), None
     with transaction.atomic():
-        kept = {ROAD_CLOSED.key: said, **({"reviewer": "yes"} if admin else {})}
-        SurveyAnswer.objects.create(spot_id=spot_id, day=day, answers=kept)
-    if said == "yes" and not admin:
-        with transaction.atomic():
-            _report(s)
-    return None, mine(user)
+        SurveyAnswer.objects.create(
+            spot_id=spot_id, day=day, answers={ROAD_CLOSED.key: said, "reviewer": "yes"}
+        )
+    return None, {**mine(user), "closed": said == "yes"}
