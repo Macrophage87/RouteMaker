@@ -30,7 +30,7 @@ STRESS_SOURCES = (
 def stress() -> str:
     F = "glance-stress"
     g = []
-    g.append(text(10, 20, "Who rates the road (first one wins)", "tb"))
+    g.append(text(10, 20, "Who rates the road" if common.V410 else "Who rates the road (first one wins)", "tb"))
     srcs = STRESS_SOURCES
     for i, (a, b) in enumerate(srcs):
         g.append(box(10, 32 + i * 50, 230, 42, [a, b], "bxa" if i == 0 else "bx"))
@@ -298,7 +298,7 @@ def _lines(x, y, rows, cls="ts", anchor="start", lh=NARROW_LH):
 
 def stress_narrow() -> tuple[int, str]:
     F = "glance-stress-n"
-    g = [_lines(10, 22, ["Who rates the road", "(first one wins)"], "tb")]
+    g = [_lines(10, 22, ["Who rates the road"] if common.V410 else ["Who rates the road", "(first one wins)"], "tb")]
     y = 54
     srcs = STRESS_SOURCES
     for i, (a, b) in enumerate(srcs):
