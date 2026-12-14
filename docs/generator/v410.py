@@ -4,6 +4,10 @@ proper section headings and the like."). A section can carry a map shape and a m
 clean_shape; frontend/src/post/networkPage.ts), its body takes "## " subheadings and "- " bullets, and
 `drop_figures` lets a replace move figures already sent.
 
+The backup for no signal (the owner, 2026-12-14, after a ride's no-signal way back drew a calm sidewalk path red: "Then
+we need a way to refresh our backup"): a kept map for no signal is checked in the background and downloaded again when
+the map was rebuilt, and the rough way back is drawn stretch by stretch, a sidewalk as concrete.
+
 Permit spots (the owner, 2026-12-14): a long DDOT permit that allows closing a road is a survey spot
 asking "Is this road closed?" (core.survey_spots).
 """
@@ -59,6 +63,20 @@ answer in the app, on the spot's card.</td></tr>""", 1),
     ],
 }
 
+R_OFFLINE_BACKUP = {
+    "using": [
+        ("""area's streets and named places. Each updates when the map does.""",
+         """area's streets and named places. Each is downloaded again when the map is rebuilt: with a signal, the phone checks
+in the background about twice a day (our default), and downloads only an area that changed; never on mobile data or
+with a data saver on, where the browser says so, though opening Settings still updates them.""", 1),
+        ("""offline."); it is planned again properly once the signal returns.""",
+         """offline."); it is planned again properly once the signal returns. The rough way back is drawn stretch by stretch
+in each one's stress color, so a calm path stays calm up to a busy crossing, and """
+         + common.next_map("0.41.0", "from the next map update ", "")
+         + """a sidewalk ridden as one is drawn as gray concrete, as on a planned route.""", 1),
+    ],
+}
+
 # A give-way crossing rated 2 costs a little; an all-way stop is timed as one stop (the owner, of Fairfax Rd's
 # zebra crossing of Wilson Ln beside Glenbrook Rd's all-way stop: "a 4 way stop is well protected").
 _RATED_2_OLD = """movement rated below 2.5 costs nothing (the owner's choice). From 2.5 up"""
@@ -84,6 +102,9 @@ def apply(name: str, html: str) -> str:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_RATED_GIVE_WAY.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_OFFLINE_BACKUP.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):
