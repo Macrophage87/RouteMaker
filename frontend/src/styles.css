@@ -1225,6 +1225,18 @@ button.secondary {
   white-space: nowrap;
 }
 
+/* Plan's "Exact spot" box (ExactSpot.tsx, a SettingRow) on a line of its own under the start or the end; its label is
+   a 44 px target as the row's buttons (.panel .toggle). */
+.points li:has(> .point-exact) {
+  flex-wrap: wrap;
+}
+
+.points .point-exact {
+  flex: 1 0 100%;
+  margin: 0;
+  padding-left: 60px;
+}
+
 /* A Mass Ride point on federal land (lib/federalStops.ts, item 239): its warning on a line of its own
    under the point, with a badge like the marker's so it is not told by colour. In the DOM it comes
    before Remove, so a screen reader reads it with the point. */

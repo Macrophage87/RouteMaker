@@ -94,6 +94,20 @@ gap. Junctions a few yards apart, such as the two halves of a divided road, coun
     "stress": [(_RATED_2_OLD, _RATED_2_NEW, 1)],
 }
 
+# A start or end by a last-resort sidewalk goes to a bike way first (the owner, 2026-12-14: "We should prefer the bike
+# infrastructure, but there needs to be a mechanism to force a point"; core.street_front.kerb_point, `exact_points`).
+R_BIKE_WAY_FIRST = {
+    "routing": [
+        ("""sidewalk ridden only as a last resort is reached from the street beside it, within about 150 ft [45 m], and you walk
+the last few steps; a sidewalk priced as a link (beside no road, or the only link between two trails), or one with
+a bike way nearer than the street, keeps the point.""",
+         """sidewalk ridden only as a last resort is reached from a bike way within about 150 ft [45 m], such as a trail, a
+cycle track or a pedestrian street open to bikes, or else from the street beside it, and you walk the last few steps; a
+sidewalk priced as a link (beside no road, or the only link between two trails) keeps the point. To keep the start
+or the end exactly where you put it, tick "Exact spot" on it in Plan.""", 1),
+    ],
+}
+
 # A short corner sidewalk between a crosswalk and a trail is part of the trail's crossing (the Capitol grounds, where
 # 1 to 10 m sidewalk pieces left trail crossings at LTS 4; routemaker.sidewalks.trail_crossings).
 R_CORNER_SIDEWALK = {
@@ -121,6 +135,9 @@ def apply(name: str, html: str) -> str:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_CORNER_SIDEWALK.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_BIKE_WAY_FIRST.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):

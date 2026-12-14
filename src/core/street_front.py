@@ -24,9 +24,22 @@ building. A sidewalk with no bicycle grant is ridden only as a last resort (LTS 
 `routemaker.sidewalks.LAST_RESORT_RULE`), so where a stop's, the end's or the start's nearest way
 is one and a street is within FRONT_M, the router is given a point on that street's own line
 (`kerb_point`): the route arrives, or leaves, on the street, and the rider walks the last few
-steps. A sidewalk the map prices as a link (no road beside it, a cut-through), one drawn as the
-only link between two trails (`trail_link`), or one with a bike way nearer than the street keeps
-the point.
+steps. A sidewalk the map prices as a link (no road beside it, a cut-through), or one drawn as
+the only link between two trails (`trail_link`), keeps the point.
+
+A bike way comes before the street (the owner, 2026-12-14: "We should prefer the bike
+infrastructure, but there needs to be a mechanism to force a point"): where a cycle track, a
+trail, a pedestrian street or a footway that is not itself a last resort is within FRONT_M of
+such a point, the router is given a point on that way's line instead, the nearest of them, at
+any distance up to FRONT_M, before any street (an end at Union Market by an untagged sidewalk 17
+m off ends on Neal Place NE, a pedestrian street 29 m off, at LTS 1). The street is the fallback,
+as before.
+
+The mechanism to force a point is the request's `exact_points` (the connector's `exact_points`
+on the start or the end; Plan's "Exact spot" box on the start's or the end's row): a point named
+there is asked exactly where the rider put it, with no move to a street front, a kerb or a bike
+way. A point inside a closed site still goes to its gate (`routing.move_restricted_points`),
+which the router could not reach otherwise.
 """
 
 from __future__ import annotations
@@ -161,29 +174,47 @@ def kerb_point(
 ) -> list[float] | None:
     """Where the router is asked to start or end for a point at (lon, lat) whose `/locate` edges
     are `edges`, when its nearest way is a sidewalk ridden only as a last resort (`last_resort`,
-    `last_resort_ways`): on the line of the nearest street within FRONT_M, either side (a sidewalk
-    runs beside its street). On the line itself, because the router still takes the sidewalk for
-    a point a few metres off the street toward it (tried on real tiles, E St NE 2026-12-10).
-    None where the point stays."""
+    `last_resort_ways`, which must hold every path way among `edges` that is one): on the line of
+    the nearest bike way within FRONT_M that is not a last resort itself (a cycle track, a
+    trail, a pedestrian street, a footway the map rides otherwise), else of the nearest street
+    within FRONT_M, either side (a sidewalk runs beside its street). On the line itself, because
+    the router still takes the sidewalk for a point a few metres off the street toward it (tried
+    on real tiles, E St NE 2026-12-10), and a point beside a bike way toward the sidewalk would
+    be matched to the sidewalk the same way. None where the point stays."""
     edges = [e for e in edges if isinstance(e, dict) and math.isfinite(_distance(e))]
     nearest = nearest_edge(edges)
     if nearest is None or _way(nearest) not in last_resort:
         return None
-    streets = [
+    near = [e for e in edges if _distance(e) <= FRONT_M and _offset(lon, lat, e) is not None]
+    # A way whose id the router does not give cannot be told from a last-resort sidewalk.
+    bike_ways = [
         e
-        for e in edges
-        if _use(e) in STREET_USES and _distance(e) <= FRONT_M and _offset(lon, lat, e) is not None
+        for e in near
+        if _use(e) in PATH_USES and (way := _way(e)) is not None and way not in last_resort
     ]
-    if not streets:
+    streets = [e for e in near if _use(e) in STREET_USES]
+    # Never a bike way beyond a street, across it from the point: reaching it would cross the
+    # road (a busy one, as often as not) to start or end the ride.
+    bike_ways = [e for e in bike_ways if not any(_beyond(lon, lat, e, st) for st in streets)]
+    if bike_ways:
+        to = min(bike_ways, key=_distance)
+    elif streets:
+        to = min(streets, key=_distance)
+    else:
         return None
-    street = min(streets, key=_distance)
-    # A cycle track or trail nearer than the street is the way meant: keep the point by it.
-    if any(
-        _use(e) in PATH_USES and _way(e) not in last_resort and _distance(e) < _distance(street)
-        for e in edges
-    ):
-        return None
-    return [round(float(street["correlated_lon"]), 7), round(float(street["correlated_lat"]), 7)]
+    return [round(float(to["correlated_lon"]), 7), round(float(to["correlated_lat"]), 7)]
+
+
+def _beyond(lon: float, lat: float, far: dict, street: dict) -> bool:
+    """Whether `far` lies across `street` from the point: its nearest spot, seen from the point,
+    is at least as far along the line to the street as the street is."""
+    f, s = _offset(lon, lat, far), _offset(lon, lat, street)
+    if f is None or s is None:
+        return False
+    gap = math.hypot(*s)
+    if gap <= 0:
+        return False
+    return (f[0] * s[0] + f[1] * s[1]) / gap >= gap
 
 
 def destinations(count: int, vias, loop: bool = False) -> list[int]:
@@ -258,16 +289,21 @@ def _locate(points: list[list[float]]) -> list[list[dict]]:
 
 
 def to_street_fronts(
-    points: list[list[float]], indices: list[int], kerb_only: list[int] | tuple[int, ...] = ()
+    points: list[list[float]],
+    indices: list[int],
+    kerb_only: list[int] | tuple[int, ...] = (),
+    exact: list[int] | tuple[int, ...] = (),
 ) -> tuple[list[list[float]], list[int]]:
     """`points` with each of `indices` whose nearest way is an alley moved to the street its
     building fronts (`front_point`), or whose nearest way is a last-resort sidewalk moved to the
-    street beside it (`kerb_point`); each of `kerb_only` (the start) for the sidewalk alone. The
+    bike way or the street beside it (`kerb_point`); each of `kerb_only` (the start) for the
+    sidewalk alone. Never one of `exact`, the points the rider asked for exactly as put. The
     indices moved, in order. `points` as given where the router does not answer."""
     from . import routing
 
-    alley_asked = {i for i in indices if 0 <= i < len(points)}
-    asked = sorted(alley_asked | {i for i in kerb_only if 0 <= i < len(points)})
+    kept = set(exact or ())
+    alley_asked = {i for i in indices if 0 <= i < len(points) and i not in kept}
+    asked = sorted(alley_asked | {i for i in kerb_only if 0 <= i < len(points) and i not in kept})
     if not asked:
         return points, []
     try:
@@ -280,7 +316,11 @@ def to_street_fronts(
     except Exception:  # noqa: BLE001 - the route is planned to the points as asked
         logger.warning("the street fronts of the stops could not be read", exc_info=True)
         return points, []
-    paths = sorted({_way(e) for e in nearest if e is not None and _use(e) in PATH_USES} - {None})
+    # Every path way within reach, not the nearest alone: a bike way the point may go to is told
+    # from a last-resort sidewalk by the same one read.
+    paths = sorted(
+        {w for edges in found for e in edges if _use(e) in PATH_USES and (w := _way(e)) is not None}
+    )
     try:
         last_resort = last_resort_ways(paths)
     except routing.PlanCancelled:

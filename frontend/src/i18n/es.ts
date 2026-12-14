@@ -371,6 +371,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Continuing with the stops as marked.": "Se sigue con las paradas tal como están marcadas.",
   "Already done?": "¿Ya terminó?",
   "Manual mode": "Modo manual",
+  "Exact spot": "Punto exacto",
+  "Route to this exact spot instead of the nearest bike lane or street.": "Ruta a este punto exacto en lugar del carril bici o la calle más cercanos.",
   "Manual mode off. New points are routed.": "Modo manual desactivado. Los puntos nuevos siguen las calles.",
   "Loop off.": "Circuito desactivado.",
   "Manual mode on. Each point you tap is the new end, joined by a straight line.":
