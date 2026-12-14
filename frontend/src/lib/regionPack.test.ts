@@ -15,6 +15,8 @@ import {
   lastPackCheck,
   packCheckDue,
   PACK_CHECK_EVERY_MS,
+  PACK_RETRY_AFTER_FAIL_MS,
+  packRetryWaiting,
   refreshKeptPacks,
   stalePacks,
   mapDateText,
@@ -395,4 +397,12 @@ test("with no signal or nothing kept, the background check asks nothing", async 
   assert.deepEqual(await refreshKeptPacks(offline, memoryStore(), Date.now(), null), []);
   assert.equal(asked.length, 1);
   assert.equal(lastPackCheck(), null, "not counted as checked, so it is asked again with a signal");
+});
+
+test("after a failed download the background check waits an hour, so a lasting failure never pulls a map on every return", () => {
+  const now = 1_000_000_000;
+  assert.equal(packRetryWaiting(null, now), false);
+  assert.equal(packRetryWaiting(now - 60_000, now), true);
+  assert.equal(packRetryWaiting(now - PACK_RETRY_AFTER_FAIL_MS, now), false);
+  assert.equal(packRetryWaiting(now + 60_000, now), false, "a clock that went back does not hold the check");
 });

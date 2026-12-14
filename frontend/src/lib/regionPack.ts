@@ -511,6 +511,7 @@ export function ridePacks(store: PackStore = indexedDbStore) {
 // ---- Keeping the kept maps current, quietly ------------------------------------------------------------------------
 
 const CHECKED_KEY = "routemaker.regionPacksChecked";
+const FAILED_KEY = "routemaker.regionPacksFailed";
 
 /**
  * How often the phone asks whether a kept map was rebuilt, when it has one and a signal: about twice a day. The list is
@@ -520,6 +521,12 @@ const CHECKED_KEY = "routemaker.regionPacksChecked";
 export const PACK_CHECK_EVERY_MS = 12 * 3_600_000;
 /** After the app opens, the check waits this long, so it never competes with the first map and route. Our default. */
 export const PACK_CHECK_DELAY_MS = 30_000;
+
+/**
+ * After a download failed, the next background try waits this long, so a lasting failure (a bad checksum, a missing
+ * file) never pulls a whole map on every return to the app. Settings' Manage still tries at once. Our default, unmeasured.
+ */
+export const PACK_RETRY_AFTER_FAIL_MS = 3_600_000;
 
 /** What the browser says of the connection (navigator.connection, where it is known). */
 export interface ConnectionHint {
@@ -550,6 +557,17 @@ export function stalePacks(kept: readonly KeptPack[], list: PackList): PackInfo[
   return out;
 }
 
+/** When a background download last failed; null: never (or storage not readable). */
+export function lastPackFailure(): number | null {
+  const at = read<number>(FAILED_KEY);
+  return typeof at === "number" ? at : null;
+}
+
+/** Whether a failed download is recent enough that the background check waits (PACK_RETRY_AFTER_FAIL_MS). */
+export function packRetryWaiting(lastFailedMs: number | null, nowMs: number): boolean {
+  return lastFailedMs != null && Number.isFinite(lastFailedMs) && lastFailedMs <= nowMs && nowMs - lastFailedMs < PACK_RETRY_AFTER_FAIL_MS;
+}
+
 /** When the kept maps were last checked against the list; null: never (or storage not readable). */
 export function lastPackCheck(): number | null {
   const at = read<number>(CHECKED_KEY);
@@ -566,6 +584,7 @@ export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store
   else
     void Promise.all(stale.map((pack) => downloadPack(pack, list, fetcher, store))).then((outcomes) => {
       if (!outcomes.includes("failed")) write(CHECKED_KEY, nowMs);
+      else write(FAILED_KEY, nowMs);
     });
   return stale;
 }
@@ -584,6 +603,7 @@ export async function refreshKeptPacks(
   connection: ConnectionHint | null = typeof navigator !== "undefined" ? ((navigator as Navigator & { connection?: ConnectionHint }).connection ?? null) : null,
 ): Promise<PackInfo[]> {
   if (!packCheckDue(keptPacks().length, lastPackCheck(), nowMs, connection)) return [];
+  if (packRetryWaiting(lastPackFailure(), nowMs)) return [];
   return updateKeptPacks(fetcher, store, nowMs);
 }
 

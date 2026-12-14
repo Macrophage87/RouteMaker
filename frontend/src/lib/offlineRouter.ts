@@ -508,14 +508,15 @@ function pathOf(g: CorridorGraph, pieces: Piece[]): Omit<OfflineWayBack, "durati
     if (movement) turns.push({ atM, movement, street: curName });
     atM += curM;
   }
+  const distanceM = pathM(line);
   return {
     line,
-    distanceM: pathM(line),
+    distanceM,
     turns,
     startStreet: nameOf(g, opening.e),
     startBearingDeg,
     worstLevel2: worst >= 0 ? worst : g.edges[pieces[0].e * EDGE_FIELDS + 3],
-    spans: spans.length ? spans : [{ fromM: 0, toM: 0, level2: g.edges[pieces[0].e * EDGE_FIELDS + 3], unpaved: !!(g.edges[pieces[0].e * EDGE_FIELDS + 4] & EDGE_UNPAVED) }],
+    spans: spans.length ? spans : [{ fromM: 0, toM: distanceM, level2: g.edges[pieces[0].e * EDGE_FIELDS + 3], unpaved: !!(g.edges[pieces[0].e * EDGE_FIELDS + 4] & EDGE_UNPAVED) }],
   };
 }
 
