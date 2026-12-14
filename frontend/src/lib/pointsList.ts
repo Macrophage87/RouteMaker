@@ -45,10 +45,11 @@ export interface PointsListProps {
   mover?: PointMover | null;
   slots?: readonly number[];
   /**
-   * Plan's "Exact spot" box on every point's row, a via's and a stop's too (Stephen 2026-12-14: "Exact spot to pin,
-   * given that there's now an override"). Absent (Go): no box.
+   * Plan's "Exact spot" box (Stephen 2026-12-14: "Exact spot to pin, given that there's now an override"): on a row
+   * where `shown`: one whose point the last plan moved, or one already pinned, so a pin can always be undone (Planner.tsx).
+   * Absent (Go): none.
    */
-  exact?: { isExact(index: number): boolean; onToggle(index: number): void } | null;
+  exact?: { isExact(index: number): boolean; shown(index: number): boolean; onToggle(index: number): void } | null;
 }
 
 export function PointsList({ rows, warnings, onRemove, removeRef, onChange, changeable, editor, mover, slots = [], exact }: PointsListProps): ReactElement {
@@ -77,7 +78,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
       const change = onChange && changeable?.(index);
       const slot = grips ? slots.indexOf(index) : -1;
       const shift = slot >= 0 && grips?.drag ? rowShift(slot, grips.drag) : 0;
-      const exactBox = exact
+      const exactBox = exact?.shown(index)
         ? h(ExactSpot, { id: `exact-info-${index}`, role, checked: exact.isExact(index), onToggle: () => exact.onToggle(index) })
         : null;
       const classes = [

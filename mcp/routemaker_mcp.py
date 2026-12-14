@@ -1606,7 +1606,7 @@ def plan_fragment(
     drawn = sorted({i for i in sent.get("straight_legs") or [] if 0 <= i < len(points) - 1})
     if drawn:
         parts.append("line=" + ",".join(str(i) for i in drawn))
-    # The start or end asked for exactly where it is (`exact_points`, 2026-12-14).
+    # The points asked for exactly where they are (`exact_points`, 2026-12-14): ends, stops, vias.
     exact = sorted({i for i in sent.get("exact_points") or [] if 0 <= i < len(points)})
     if exact:
         parts.append("ex=" + ",".join(str(i) for i in exact))
@@ -5169,6 +5169,16 @@ def exact_indices(asked, count: int, loop: bool = False, vias=()) -> list[int]:
     return sorted(out)
 
 
+def vias_pinned(options: dict, vias) -> dict:
+    """`options` with "vias" in `exact_points` as the indices of `vias`, the via points asked
+    for: a via put in after them (a Metro station, `with_metro_fix`) is not pinned too."""
+    asked = list(options.get("exact_points") or ())
+    if "vias" not in asked:
+        return options
+    rest = [a for a in asked if a != "vias"]
+    return {**options, "exact_points": rest + [i for i in vias if i not in rest]}
+
+
 def exact_renumbered(asked, new_index: dict) -> list | None:
     """`exact_points` with each point's index (a name stays a name) at its point's place in a
     changed list (`new_index`: old index to new); one whose point is gone is dropped."""
@@ -5309,10 +5319,14 @@ def spur_at(line, point) -> tuple[float, tuple[float, float]]:
 
 def without_spurs(plan: Plan) -> tuple[list, list[int], int] | None:
     """The points with each via point that the route reaches by an out-and-back longer than
-    SPUR_MI moved to where the spur leaves the loop, and how many moved; None where none."""
+    SPUR_MI moved to where the spur leaves the loop, and how many moved; None where none. Never
+    a via asked for exactly (`exact_points`): the rider pinned it there."""
     points = list(plan.points)
     moved = 0
+    pinned = set(plan.sent.get("exact_points") or ())
     for i in plan.vias:
+        if i in pinned:
+            continue
         length, junction = spur_at(plan.line, plan.points[i])
         if length >= SPUR_MI:
             points[i] = junction
@@ -9075,7 +9089,7 @@ class Server:
                 ),
                 len(plan.points),
             )
-            shifted = marks_with_point_at(current, at)
+            shifted = marks_with_point_at(vias_pinned(current, plan.vias), at)
             try:
                 again = self._plan(call, new_points, new_vias, preset, shifted, limit)
             except Cancelled:

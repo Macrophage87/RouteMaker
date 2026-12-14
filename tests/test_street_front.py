@@ -239,14 +239,15 @@ class TestExact:
         )
         points = [list(E_ST_END), list(E_ST_END), list(E_ST_END)]
         got, moved = street_front.to_street_fronts(points, [1, 2], [0], exact=[0, 2])
-        assert moved == [1]
+        # Each one that would move is named, for Plan's Exact spot box; only the free one moves.
+        assert moved == [0, 1, 2]
         assert got[0] == list(E_ST_END) and got[2] == list(E_ST_END)
         assert got[1] == list(E_ST_AT)
 
     def test_an_exact_alley_point_is_not_sent_to_the_front(self, monkeypatch):
-        monkeypatch.setattr(routing, "_transport", lambda *a: pytest.fail("asked"))
+        monkeypatch.setattr(routing, "_transport", lambda *a: [{"edges": EIGHTEENTH}])
         points = [[-77.0436, 38.9172], list(PLACE)]
-        assert street_front.to_street_fronts(points, [1], exact=[1]) == (points, [])
+        assert street_front.to_street_fronts(points, [1], exact=[1]) == (points, [1])
 
     def test_a_point_on_the_street_line_is_asked_there(self):
         on = [
@@ -448,8 +449,49 @@ class TestAPlan:
     def test_an_exact_via_stays_on_its_sidewalk(self, client, monkeypatch):
         fake = self.install(monkeypatch, self.by_the_sidewalk)
         via, body = self.via_body(exact_points=[1])
-        assert post(client, body).status_code == 200
+        response = post(client, body)
+        assert response.status_code == 200
         assert self.via_asked(fake, body) == via
+        # The answer names the points it moved, or would but for the pin, for Plan's Exact spot
+        # box: the pinned via's row keeps its box, so the pin can be taken off.
+        assert response.json()["fronted_points"] == [0, 1, 2]
+
+    def test_a_via_by_an_alley_is_not_sent_to_the_front_but_the_end_is(self, client, monkeypatch):
+        """The plan's own call keeps a via out of the street-front list: a via is no building."""
+
+        def edges_for(p):
+            here = (p["lon"], p["lat"])
+            return [
+                alley(17.0, (here[0] + 0.0002, here[1])),
+                edge("road", 26.0, (here[0] - 0.0003, here[1]), names=["18th Street Northwest"]),
+            ]
+
+        fake = self.install(monkeypatch, edges_for)
+        via, body = self.via_body()
+        response = post(client, body)
+        assert response.status_code == 200
+        assert self.via_asked(fake, body) == via
+        assert self.end_asked(fake) != list(VERTICES[-1])
+        assert response.json()["fronted_points"] == [2]
+
+    def test_a_loops_turnaround_via_on_a_last_resort_sidewalk_goes_to_the_street(
+        self, client, monkeypatch
+    ):
+        fake = self.install(monkeypatch, self.by_the_sidewalk)
+        start, turn = VERTICES[0], VERTICES[-1]
+        body = {
+            **good_body(),
+            "points": [list(start), list(turn), list(start)],
+            "via_points": [1],
+            "loop": True,
+        }
+        response = post(client, body)
+        assert response.status_code == 200
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        middle = routes[0]["locations"][1]
+        assert metres((middle["lon"], middle["lat"]), (turn[0], turn[1] - 0.0001)) < 0.1
+        assert middle["type"] == routing.VIA_LOCATION_TYPE
+        assert 1 in response.json()["fronted_points"]
 
     def test_a_via_on_a_road_stays_on_the_road(self, client, monkeypatch):
         """#1297: a via on a road beside a trail rides the road; only a last-resort sidewalk

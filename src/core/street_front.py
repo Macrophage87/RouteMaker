@@ -302,12 +302,14 @@ def to_street_fronts(
     building fronts (`front_point`), or whose nearest way is a last-resort sidewalk moved to the
     bike way or the street beside it (`kerb_point`); each of `kerb_only` (the start and the via
     points) for the sidewalk alone. Never one of `exact`, the points the rider asked for exactly
-    as put. The indices moved, in order. `points` as given where the router does not answer."""
+    as put. The indices moved, or that would be but for `exact` (Plan's Exact spot box shows on
+    those rows, so a pin can be taken off), in order. `points` as given where the router does not
+    answer."""
     from . import routing
 
     kept = set(exact or ())
-    alley_asked = {i for i in indices if 0 <= i < len(points) and i not in kept}
-    asked = sorted(alley_asked | {i for i in kerb_only if 0 <= i < len(points) and i not in kept})
+    alley_asked = {i for i in indices if 0 <= i < len(points)}
+    asked = sorted(alley_asked | {i for i in kerb_only if 0 <= i < len(points)})
     if not asked:
         return points, []
     try:
@@ -340,6 +342,7 @@ def to_street_fronts(
         if front is None:
             front = kerb_point(lon, lat, edges, last_resort)
         if front is not None:
-            out[i] = [*front, *points[i][2:]]
+            if i not in kept:
+                out[i] = [*front, *points[i][2:]]
             moved.append(i)
     return out, moved

@@ -1209,6 +1209,8 @@ export interface RouteResponse {
   dirt_closed?: boolean;
   /** Trip points the planner moved: one inside the National Zoo goes to its bike racks; a Mass Ride's point on a street with rails in it goes to the nearest cross street (core/mass_rails.py). */
   moved_points?: { index: number; asked: LonLat; routed: LonLat; reason: "zoo_racks" | "rail_street" | "restricted_gate"; note: string }[];
+  /** Points asked on the bike way or street beside where they were put (core/street_front.py): Plan's Exact spot shows on these. */
+  fronted_points?: number[];
   /**
    * Notes on a stop or the end (core.api.PointNoteOut; the owner, 2026-10-29): one on a road not open to the public,
    * which the route still goes to. Shown and said as the moved points are (lib/summary.ts movedPointsNote).

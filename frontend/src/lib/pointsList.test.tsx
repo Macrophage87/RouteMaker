@@ -1,12 +1,12 @@
 // The panel's points list, rendered as the rider sees it (testSupport/render.ts; MERGE-SEARCH re-check R16), and Plan's
-// "Exact spot" box on every point (Stephen 2026-12-14: "there needs to be a mechanism to force a point"; for vias,
-// "Exact spot to pin, given that there's now an override").
+// "Exact spot" box on a point the plan moved or one pinned (Stephen 2026-12-14: "there needs to be a mechanism to force a
+// point"; for vias, "Exact spot to pin, given that there's now an override").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, useState } from "react";
 import { click, render, nameOf, shown } from "../testSupport/render.ts";
 import { PointsList } from "./pointsList.ts";
-import { placeArea, type PointRow } from "./geocode.ts";
+import { placeArea, pointRows, type PointRow } from "./geocode.ts";
 import { VIA_MARKS, EXACT_INFO } from "./pointKinds.ts";
 import { routeRequestBody } from "./api.ts";
 import type { LonLat } from "./geo.ts";
@@ -66,12 +66,17 @@ test("the point being changed shows its search box in its own row, in place of i
 
 // ---- Exact spot -------------------------------------------------------------------------------------------------
 
-test("Exact spot is a box on every point's row, a via's and a stop's too, named for its point, with an (i) for its one sentence", async () => {
-  const rows = [ROWS[0], { role: "Via point", place: undefined, coords: "38.8950, -77.0300" }, ...ROWS.slice(1)];
-  const screen = await render(<PointsList rows={rows} onRemove={noop} removeRef={noop} exact={{ isExact: (i) => i === 1 || i === 3, onToggle: noop }} />);
+test("Exact spot is a box only on a row the plan moved or one pinned, named for its point, with an (i) for its one sentence", async () => {
+  // Start, two via points, a stop, the end: the plan moved the start and the second via; the end is pinned.
+  const points: LonLat[] = [[-77.05, 38.889], VIA_MARKS.via([-77.03, 38.895]), VIA_MARKS.via([-77.025, 38.9]), [-77.02, 38.9], [-77.007, 38.898]];
+  const rows = pointRows(points, { name: () => undefined }, false, VIA_MARKS.isVia);
+  const exact = { isExact: (i: number) => i === 4, shown: (i: number) => i === 0 || i === 2 || i === 4, onToggle: noop };
+  const screen = await render(<PointsList rows={rows} onRemove={noop} removeRef={noop} exact={exact} />);
   const boxes = screen.all("checkbox");
-  assert.deepEqual(boxes.map(nameOf), ["Exact spot, Start", "Exact spot, Via point", "Exact spot, Stop 1", "Exact spot, End"]);
-  assert.deepEqual(boxes.map((b) => (b as HTMLInputElement).checked), [false, true, false, true]);
+  // Two via points are numbered, so no two boxes (nor Removes) read the same.
+  assert.deepEqual(boxes.map(nameOf), ["Exact spot, Start", "Exact spot, Via point 2", "Exact spot, End"]);
+  assert.deepEqual(boxes.map((b) => (b as HTMLInputElement).checked), [false, false, true]);
+  assert.ok(screen.button("Remove Via point 1") && screen.button("Remove Via point 2"));
   // The sentence is the box's description, shown under (i).
   const info = screen.get("button", "About Exact spot, Start");
   const sentence = document.getElementById(boxes[0].getAttribute("aria-describedby")!)!;
@@ -101,6 +106,7 @@ function Harness({ start, onPoints }: { start: LonLat[]; onPoints: (points: LonL
       removeRef={noop}
       exact={{
         isExact: (i) => VIA_MARKS.isExact(points[i]),
+        shown: () => true,
         onToggle: (i) => setPoints(points.map((p, k) => (k === i ? VIA_MARKS.withExact(p, !VIA_MARKS.isExact(p)) : p))),
       }}
     />

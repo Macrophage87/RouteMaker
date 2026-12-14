@@ -7315,6 +7315,9 @@ export function App() {
         }}
       />
     ) : null;
+  // The points the last plan asked on the bike way or street beside them (the API's `fronted_points`), by place: Plan's
+  // Exact spot box shows on those rows and on a pinned one, not on every row (the owner: no clutter).
+  const fronted = (point: LonLat) => !!answer?.fronted_points?.some((i) => String(routedPoints[i]) === String(point));
   const pointsSection = (
     <PointsSection key="points"
       {...{
@@ -7323,7 +7326,7 @@ export function App() {
         searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials,
         dials, accessMode, namer, located: fromHere, removeAt, reorderPoint,
         // Plan's alone: Go keeps one control per feature, and still sends a mark from Plan or a link.
-        toggleExact: mode === "plan" ? toggleExact : undefined, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
+        toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
         undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", tips, setTips, tipsId,

@@ -10379,7 +10379,9 @@ def _plan(
     # an override"). After the loop is decided, so the move never makes or unmakes one. Not a
     # point already moved, nor a line the rider drew or opened, nor a ride's own position
     # replanned, nor a point the rider asked for exactly (`dials.exact`). The rider's point stays
-    # as asked in the answer.
+    # as asked in the answer, which says which were moved, or would be but for the rider's pin
+    # (`fronted_points`), for Plan's Exact spot box on those rows alone.
+    fronted_points: list[int] = []
     if not fixed:
         destinations = street_front.destinations(len(points), dials.vias, loop=loop)
         fronted = [i for i in destinations if i not in moved_indices]
@@ -10387,7 +10389,7 @@ def _plan(
         vias = [
             i for i in range(1, len(points)) if i not in destinations and i not in moved_indices
         ]
-        points, _ = street_front.to_street_fronts(
+        points, fronted_points = street_front.to_street_fronts(
             points, fronted, kerb_only=start + vias, exact=dials.exact
         )
     points = loop_points(points, loop)
@@ -12859,6 +12861,10 @@ def _plan(
             "description": described_full,
             "description_overview": described_overview,
             "moved_points": moved_points,
+            # The points asked on the bike way, street or front beside where they were put, or
+            # that would be but for Exact spot (`street_front`; 2026-12-14): said nowhere, Plan's
+            # Exact spot box shows on them.
+            "fronted_points": fronted_points,
             # A stop or the end on a road not open to the public (the owner, 2026-10-29).
             "point_notes": (
                 []
