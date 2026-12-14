@@ -352,6 +352,10 @@ arterial's junction never reads the arterial's crossing.
 
 Everything above is built. These points are not settled:
 
+- **All-way stops read from side streets:** a stop sign on the opposite side street with a
+  different name can be read as a cross stop, so a two-way stop there is timed as one stop and
+  skips the rated-2 give-way price. All-way stops on quiet streets (no event) still get the gap
+  wait, not the 8 s stop.
 - **The 116-route sample** (decision 468): a new run of the project's 116-route sample,
   with every junction counted, to show the owner before the change is merged. Stephen
   chose to run it after Valhalla 3.9.1 is deployed.
