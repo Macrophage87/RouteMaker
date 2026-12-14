@@ -91,7 +91,7 @@ import {
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
 import { STOP_PIN_HINT } from "./rideStopPin.ts";
-import { STOP_DETAILS_REGION, nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
+import { STOP_DETAILS_REGION, firstLine, nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
@@ -3761,12 +3761,17 @@ export function RideMode({
   const approachKept = shownPoint !== undefined && approachOpenFor.current === shownPoint;
   if (!approachKept) approachOpenFor.current = approachWithin && shownPoint ? shownPoint : null;
   const approachDetails = shownStop?.details !== undefined && (approachWithin || approachKept) ? shownStop.details : null;
-  // Said once per stop with the voice on (the screen reader reads the region below).
+  // Said once per stop (the v0.41.0 review): the screen reader hears the stop and its details in the polite region, as
+  // a note is (the box below is no live region, so it is not read again); the voice says the stop and the details'
+  // first line only, so a long list does not hold up the next turn's cue; the rest is on the screen.
   const approachSaid = useRef<LonLat | null>(null);
   useEffect(() => {
     if (approachDetails === null || !shownPoint || approachSaid.current === shownPoint) return;
     approachSaid.current = shownPoint;
-    if (speaksAloud(prefsRef.current.output, pageOutOfSight())) rideVoice.speak(`${nextStopShown(togo?.stop?.number ?? 0, shownStop?.name, stopCount.current)}. ${approachDetails}`, false);
+    const output = prefsRef.current.output;
+    const name = nextStopShown(togo?.stop?.number ?? 0, shownStop?.name, stopCount.current);
+    if (toScreenReader(output) || output === "neither") setPolite((s) => ({ text: `${name}. ${approachDetails}`, count: s.count + 1 }));
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(`${name}. ${firstLine(approachDetails)}`, false);
   });
   // A tick every 30 s keeps the clock times current while no fix comes (paused, in a tunnel); a fix renders sooner.
   const [, setClockTick] = useState(0);
@@ -4874,8 +4879,8 @@ export function RideMode({
                 </span>
               </button>
             )}
-            {/* Always there while the Next line is, so a screen reader reads the details as they come in; empty, not shown. */}
-            <div className="ride-togo-ahead" aria-live="polite" dir="auto" {...(approachDetails && { role: "region", "aria-label": STOP_DETAILS_REGION, tabIndex: 0 })}>
+            {/* The details as the stop comes up, to read at leisure; not a live region (said once, above). Empty, not shown. */}
+            <div className="ride-togo-ahead" dir="auto" {...(approachDetails && { role: "region", "aria-label": STOP_DETAILS_REGION, tabIndex: 0 })}>
               {approachDetails}
             </div>
             {togo.stop && !shownStop && (

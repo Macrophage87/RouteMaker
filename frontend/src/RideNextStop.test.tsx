@@ -59,7 +59,7 @@ const key = (p: LonLat) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`;
 const name = (p: LonLat) => NAMES.get(key(p));
 
 /** A ride through `points`, with what it asked the planner and what it drew. */
-async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[] | Promise<number[]>, fixed = false) {
+async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[] | Promise<number[]>, fixed = false, prefs = readRidePrefs(null)) {
   NAMES.clear();
   for (const [i, n] of Object.entries(names)) NAMES.set(key(points[Number(i)]), n);
   const routes: LonLat[][] = [];
@@ -87,7 +87,7 @@ async function rideThrough(points: LonLat[], names: Record<number, string> = {},
       loop={false}
       preset="default"
       dials={startDials("default")}
-      prefs={readRidePrefs(null)}
+      prefs={prefs}
       onPrefs={() => {}}
       follow
       onFollow={() => {}}
@@ -866,7 +866,8 @@ test("coming up on a stop with details, its whole text opens under the Next line
     const [shown] = ahead();
     assert.ok(shown, "within about 500 ft the details show");
     assert.equal(shown.textContent, list, "the whole text, line breaks kept, not cut short");
-    assert.equal(shown.getAttribute("aria-live"), "polite");
+    assert.equal(shown.closest("[aria-live]"), null, "not a live region: said once as it opens (below), never read again");
+    assert.equal(shown.getAttribute("tabindex"), "0", "a region the rider can move to and read");
     assert.equal(r.screen.all("dialog").length, 0, "no pop-up over the map");
     assert.equal(nextOf(r.screen), "Next: Grocery");
     for (let m = 900; m <= 1150; m += 25) await r.fix(along(m), 90);
@@ -890,6 +891,38 @@ test("the details close when the stop is marked done, and stay closed for a next
     assert.equal(r.screen.all("region", "Stop details").length, 0);
   } finally {
     r.done();
+  }
+});
+
+test("coming up on a stop with details, the voice says the stop and the first line only; a screen reader hears it all once", async () => {
+  const points = [along(0), along(1000), along(2000)];
+  const list = "Intervals: 4 x 3 min at threshold.\nThen milk, eggs and bread at the market on the corner.";
+  VIA_MARKS.setDetails(points[1], list);
+  const speak = rideVoice.speak;
+  const said: string[] = [];
+  rideVoice.speak = (text: string) => void said.push(text);
+  const voice = await rideThrough(points, { 1: "Grocery" });
+  try {
+    for (let m = 0; m <= 900; m += 50) await voice.fix(along(m), 90);
+    assert.deepEqual(said.filter((text) => text.includes("Intervals")), ["Next: Grocery. Intervals: 4 x 3 min at threshold."]);
+    assert.ok(!said.some((text) => text.includes("milk")), "the rest stays on the screen");
+    assert.ok(!voice.screen.all("status").some((s) => s.textContent?.includes("Intervals")), "the voice only: not the screen reader too");
+  } finally {
+    rideVoice.speak = speak;
+    voice.done();
+  }
+  said.length = 0;
+  rideVoice.speak = (text: string) => void said.push(text);
+  const reader = await rideThrough(points, { 1: "Grocery" }, undefined, false, { output: "screen-reader", verbosity: "full", chosen: true });
+  try {
+    for (let m = 0; m <= 900; m += 50) await reader.fix(along(m), 90);
+    const heard = reader.screen.all("status").filter((s) => s.textContent?.includes("Intervals"));
+    assert.equal(heard.length, 1, "one polite region says it");
+    assert.equal(heard[0].textContent?.trim(), `Next: Grocery. ${list}`);
+    assert.ok(!said.some((text) => text.includes("Intervals")), "no voice with the screen reader chosen");
+  } finally {
+    rideVoice.speak = speak;
+    reader.done();
   }
 });
 
