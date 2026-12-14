@@ -191,6 +191,12 @@ class TestBikeWayFirst:
         edges = [self.SIDEWALK, far, self.STREET]
         assert street_front.kerb_point(*self.END, edges, self.LAST) == list(self.STREET_AT)
 
+    def test_a_bike_way_across_the_street_is_not_reached_the_street_is(self):
+        """A cycle track on 4th Street's far side would have the ride cross the road first."""
+        across = edge("cycleway", 30.0, (-76.99776, 38.90861), way_id=78)
+        edges = [self.SIDEWALK, across, self.STREET]
+        assert street_front.kerb_point(*self.END, edges, self.LAST) == list(self.STREET_AT)
+
     def test_a_path_with_no_way_id_cannot_be_told_from_a_sidewalk(self):
         unknown = {**self.NEAL, "edge_info": {"names": []}}
         assert street_front.kerb_point(*self.END, [self.SIDEWALK, unknown], self.LAST) is None

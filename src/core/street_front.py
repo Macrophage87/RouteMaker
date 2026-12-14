@@ -193,6 +193,9 @@ def kerb_point(
         if _use(e) in PATH_USES and (way := _way(e)) is not None and way not in last_resort
     ]
     streets = [e for e in near if _use(e) in STREET_USES]
+    # Never a bike way beyond a street, across it from the point: reaching it would cross the
+    # road (a busy one, as often as not) to start or end the ride.
+    bike_ways = [e for e in bike_ways if not any(_beyond(lon, lat, e, st) for st in streets)]
     if bike_ways:
         to = min(bike_ways, key=_distance)
     elif streets:
@@ -200,6 +203,18 @@ def kerb_point(
     else:
         return None
     return [round(float(to["correlated_lon"]), 7), round(float(to["correlated_lat"]), 7)]
+
+
+def _beyond(lon: float, lat: float, far: dict, street: dict) -> bool:
+    """Whether `far` lies across `street` from the point: its nearest spot, seen from the point,
+    is at least as far along the line to the street as the street is."""
+    f, s = _offset(lon, lat, far), _offset(lon, lat, street)
+    if f is None or s is None:
+        return False
+    gap = math.hypot(*s)
+    if gap <= 0:
+        return False
+    return (f[0] * s[0] + f[1] * s[1]) / gap >= gap
 
 
 def destinations(count: int, vias, loop: bool = False) -> list[int]:
