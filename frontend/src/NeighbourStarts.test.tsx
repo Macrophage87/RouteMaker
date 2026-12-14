@@ -1,4 +1,4 @@
-// Go's options as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
+// Go's More direct and Calmer as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state the costs and
 // benefits of those", then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy" and "Let's do
 // more direct and calmer to make it clearer"): above Start ride, one solid button per option, its short name and the
 // start icon, its signed figures under it and read as its description; a press chooses that route and starts the ride
@@ -6,8 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { useState } from "react";
-import { click, render } from "./testSupport/render.ts";
-import { RouteSection, type RouteActionsProps, type RouteSectionProps } from "./app/RoutePanel.tsx";
+import { click, nameOf, render } from "./testSupport/render.ts";
+import { NeighbourStarts, RouteSection, type RouteActionsProps, type RouteSectionProps } from "./app/RoutePanel.tsx";
+import { LANGUAGES, loadLanguage, setLanguageForTest, t } from "./lib/i18n.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { candidateRoute } from "./lib/candidates.ts";
 import { startDials } from "./lib/dials.ts";
@@ -38,6 +39,7 @@ const OWN = route(1800, 8000, { stress_m: { "1": 7034, "3": 966 } });
 const DIRECT = route(1560, 7400, { stress_m: { "1": 5468, "3": 1932 }, neighbour: { kind: "direct", stress: 60, line: DIRECT_LINE } });
 const CALMER = route(1980, 8600, { neighbour: { kind: "calmer", stress: 100, line: CALMER_LINE } });
 const WITH_OPTIONS: RouteResponse = { ...OWN, candidates: [DIRECT, CALMER] };
+const FEWER = route(1830, 8100, { neighbour: { kind: "fewer_turns", stress: 80, line: "5 fewer turns" } });
 
 /** The route section as App passes it, holding the choice as App does: `started` gets the route each Start rode. */
 /**
@@ -79,16 +81,27 @@ function Section({ mode, answer, started, holds = false, busy = false }: { mode:
 const MINUS = "\u2212";
 const DIRECT_SHORT = `${MINUS}4 min, +0.6 mi busy`;
 const CALMER_SHORT = `${MINUS}0.6 mi busy, +3 min`;
+// Each Start's name: the name shown on it, then Start ride's own words, where the start icon is (WCAG 2.5.3).
+const DIRECT_NAME = "More direct Start ride";
+const CALMER_NAME = "Calmer Start ride";
+
+/** What a sighted rider reads on a button: its text, leaving out what is only for a screen reader. */
+function seen(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll(".visually-hidden, [aria-hidden='true']")) hidden.remove();
+  return copy.textContent ?? "";
+}
 
 test("go: each option is a solid Start above Start ride: its short name and the start icon, then its signed figures, read as its description", async () => {
   const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={[]} />);
   const startRide = screen.button("Start ride");
   assert.ok(startRide.classList.contains("start-button"));
-  const direct = screen.button("Start more direct route");
-  const calmer = screen.button("Start calmer route");
+  const direct = screen.button(DIRECT_NAME);
+  const calmer = screen.button(CALMER_NAME);
   for (const [button, name, figures] of [[direct, "More direct", DIRECT_SHORT], [calmer, "Calmer", CALMER_SHORT]] as const) {
     assert.ok(!button.classList.contains("start-button"), "not a second big blue Start");
-    assert.equal(button.textContent, `${name}${figures}`, "the short name, then the figures: no trail, no kind of road, no km");
+    assert.equal(seen(button), `${name}${figures}`, "the short name, then the figures: no trail, no kind of road, no km");
+    assert.ok(nameOf(button).startsWith(name), "its name starts with the name shown");
     assert.ok(button.querySelector("svg[aria-hidden='true']"), "the start icon, hidden from a screen reader");
     assert.equal(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent, figures, "the figures are its description");
     // Above Start ride, so Start ride does not move when they come in after the route (the review's B3).
@@ -104,7 +117,7 @@ test("go: each option is a solid Start above Start ride: its short name and the 
 test("go: More direct's Start chooses that route and starts the ride on it in one press", async () => {
   const started: RouteResponse[] = [];
   const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={started} />);
-  await click(screen.button("Start more direct route"));
+  await click(screen.button(DIRECT_NAME));
   assert.equal(started.length, 1);
   assert.equal(started[0].duration_s, DIRECT.duration_s, "the ride is on the More direct route");
   assert.equal(started[0].neighbour?.kind, "direct");
@@ -117,9 +130,9 @@ test("go: More direct's Start chooses that route and starts the ride on it in on
 test("go: a second press while the first start is pending changes neither the route nor starts a second ride (B1)", async () => {
   const started: RouteResponse[] = [];
   const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={started} holds />);
-  await click(screen.button("Start more direct route"));
+  await click(screen.button(DIRECT_NAME));
   assert.equal(started.length, 1);
-  await click(screen.button("Start calmer route"));
+  await click(screen.button(CALMER_NAME));
   assert.equal(started.length, 1, "no second ride");
   assert.match(screen.text(), /Shown: 1560/, "the route the first start goes on is still the one chosen");
 });
@@ -128,31 +141,77 @@ test("go: while the ride opens, a press does nothing, and only the button presse
   const started: RouteResponse[] = [];
   const answer = WITH_OPTIONS;
   const screen = await render(<Section mode="go" answer={answer} started={started} />);
-  await click(screen.button("Start calmer route"));
+  await click(screen.button(CALMER_NAME));
   assert.equal(started.length, 1);
   await screen.rerender(<Section mode="go" answer={answer} started={started} busy />);
-  const calmer = screen.button("Start calmer route");
-  const direct = screen.button("Start more direct route");
+  const calmer = screen.button(CALMER_NAME);
+  const direct = screen.button(DIRECT_NAME);
   assert.equal(calmer.getAttribute("aria-busy"), "true", "the one pressed");
   assert.equal(direct.getAttribute("aria-busy"), null, "not the other");
   assert.equal(direct.getAttribute("aria-disabled"), "true");
+  assert.equal(screen.button("Start ride").getAttribute("aria-busy"), null, "Start ride is not the one opening the ride");
   await click(direct);
   assert.equal(started.length, 1, "nothing started while busy");
   assert.match(screen.text(), /Shown: 1980/, "and the route chosen is unchanged");
+  // The ride opened (or did not): nothing is marked busy any more.
+  await screen.rerender(<Section mode="go" answer={answer} started={started} />);
+  assert.equal(screen.button(CALMER_NAME).getAttribute("aria-busy"), null);
+  assert.equal(screen.button("Start ride").getAttribute("aria-busy"), null);
+});
+
+test("go: Start ride on the rider's own route is the one marked busy while the ride opens", async () => {
+  const started: RouteResponse[] = [];
+  const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={started} />);
+  await click(screen.button("Start ride"));
+  await screen.rerender(<Section mode="go" answer={WITH_OPTIONS} started={started} busy />);
+  assert.equal(screen.button("Start ride").getAttribute("aria-busy"), "true");
+  assert.equal(screen.button(CALMER_NAME).getAttribute("aria-busy"), null);
+  assert.equal(screen.button(DIRECT_NAME).getAttribute("aria-busy"), null);
+});
+
+test("go: Fewer turns and All paved stay rows of the routes chip, not Starts", async () => {
+  // As App passes them in Go (lib/neighbours.ts withNeighbours): the rows first, More direct and Calmer last.
+  const screen = await render(<Section mode="go" answer={{ ...OWN, candidates: [FEWER, DIRECT, CALMER] }} started={[]} />);
+  assert.deepEqual(screen.all("button", / Start ride$/).map(nameOf), [DIRECT_NAME, CALMER_NAME]);
+  await click(screen.button("2 routes"));
+  assert.equal(screen.all("radio").length, 2);
+  await click(screen.get("radio", /^Fewer turns/));
+  assert.match(screen.text(), /Shown: 1830/, "its row chooses it");
+});
+
+test("every language: each Start's name holds the name shown on it, first (WCAG 2.5.3 Label in Name)", async () => {
+  try {
+    for (const lang of LANGUAGES) {
+      setLanguageForTest(lang);
+      await loadLanguage(lang);
+      const screen = await render(<NeighbourStarts answer={WITH_OPTIONS} choice={0} onStart={() => {}} busy={false} startLabel={t("Start ride")} />);
+      const buttons = screen.all("button");
+      assert.equal(buttons.length, 2, lang);
+      for (const [button, english] of [[buttons[0], "More direct"], [buttons[1], "Calmer"]] as const) {
+        const shown = seen(button.querySelector(".neighbour-start-name")!).trim();
+        assert.equal(shown, t(english), `${lang}: the name shown is ${english}'s, in the language`);
+        assert.ok(nameOf(button).startsWith(shown), `${lang}: "${nameOf(button)}" starts with "${shown}"`);
+        assert.ok(nameOf(button).includes(t("Start ride")), `${lang}: and says it starts the ride`);
+      }
+      await screen.unmount();
+    }
+  } finally {
+    setLanguageForTest("en");
+  }
 });
 
 test("go: options that come after the route is shown each start their own route, at that option's setting (S4)", async () => {
   const started: RouteResponse[] = [];
   const screen = await render(<Section mode="go" answer={OWN} started={started} />);
-  assert.equal(screen.all("button", /^Start .* route$/).length, 0);
+  assert.equal(screen.all("button", / Start ride$/).length, 0);
   await screen.rerender(<Section mode="go" answer={WITH_OPTIONS} started={started} />);
-  await click(screen.button("Start calmer route"));
+  await click(screen.button(CALMER_NAME));
   assert.equal(started[0].duration_s, CALMER.duration_s, "Calmer's own route");
   assert.match(screen.text(), /Shown: 1980/);
   // A ride's re-routes keep to the route chosen: Calmer's own traffic setting, from the route the ride started on.
   const dials = startDials("default");
   assert.equal(rideDials(dials, started[0]).stress, 100);
-  await click(screen.button("Start more direct route"));
+  await click(screen.button(DIRECT_NAME));
   assert.equal(started[1].duration_s, DIRECT.duration_s);
   assert.equal(rideDials(dials, started[1]).stress, 60);
 });
@@ -160,14 +219,14 @@ test("go: options that come after the route is shown each start their own route,
 test("go: no option Starts where there are no options", async () => {
   const screen = await render(<Section mode="go" answer={OWN} started={[]} />);
   assert.ok(screen.button("Start ride"));
-  assert.equal(screen.all("button", /^Start .* route$/).length, 0);
+  assert.equal(screen.all("button", / Start ride$/).length, 0);
 });
 
 test("go: the router's own routes stay a choice, behind the Routes chip, beside the option Starts", async () => {
   const other = route(1900, 8200);
   const screen = await render(<Section mode="go" answer={{ ...OWN, candidates: [other, DIRECT] }} started={[]} />);
   assert.ok(screen.button("2 routes"));
-  assert.ok(screen.button("Start more direct route"));
+  assert.ok(screen.button(DIRECT_NAME));
   // The radios are behind the chip (hidden until it is pressed); More direct is not among them.
   await click(screen.button("2 routes"));
   const radios = screen.all("radio");
@@ -178,7 +237,7 @@ test("go: the router's own routes stay a choice, behind the Routes chip, beside 
 test("plan: the options stay in the routes to choose from, by name, with no option Starts", async () => {
   const started: RouteResponse[] = [];
   const screen = await render(<Section mode="plan" answer={WITH_OPTIONS} started={started} />);
-  assert.equal(screen.all("button", /^Start .* route$/).length, 0);
+  assert.equal(screen.all("button", / Start ride$/).length, 0);
   const radios = screen.all("radio");
   assert.equal(radios.length, 3);
   assert.ok(screen.get("radio", /^More direct/));

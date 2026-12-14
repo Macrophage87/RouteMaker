@@ -1718,15 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Mais direta",
   "Fewer turns": "Menos conversões",
   "All paved": "Tudo pavimentado",
-  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
-  "Start more direct route": "Iniciar rota mais direta",
-  "Start calmer route": "Iniciar rota mais tranquila",
-  "Start fewer turns route": "Iniciar rota com menos conversões",
-  "Start all paved route": "Iniciar rota toda pavimentada",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} com trânsito",
-  "{change} unpaved": "{change} sem pavimento",
-  "{change} turn": "{change} conversão",
-  "{change} turns": "{change} conversões",
   "Nearest by bike from here": "A mais próxima de bicicleta daqui",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Nenhuma combinação de Metro ou ônibus pode ser planejada aqui. Tente ir de bicicleta o caminho todo.",
   "No bikeshare plan": "Sem plano de bicicleta compartilhada",

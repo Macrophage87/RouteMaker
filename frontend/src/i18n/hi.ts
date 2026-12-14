@@ -1718,15 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ज़्यादा सीधा",
   "Fewer turns": "कम मोड़",
   "All paved": "पूरी तरह पक्की सड़क",
-  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
-  "Start more direct route": "ज़्यादा सीधा रास्ता शुरू करें",
-  "Start calmer route": "ज़्यादा शांत रास्ता शुरू करें",
-  "Start fewer turns route": "कम मोड़ वाला रास्ता शुरू करें",
-  "Start all paved route": "पूरी तरह पक्का रास्ता शुरू करें",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} व्यस्त सड़क पर",
-  "{change} unpaved": "{change} कच्ची सड़क",
-  "{change} turn": "{change} मोड़",
-  "{change} turns": "{change} मोड़",
   "Nearest by bike from here": "यहाँ से साइकिल से सबसे पास",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "यहाँ Metro या बस का कोई मेल नहीं बन सकता। पूरा रास्ता साइकिल से आज़माएँ।",
   "No bikeshare plan": "बाइकशेयर योजना नहीं",

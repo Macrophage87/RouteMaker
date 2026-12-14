@@ -11226,10 +11226,10 @@ summary.closure-notices-heading {
   flex-basis: 100%;
 }
 
-/* Go's options as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner, 2026-12-14: "make the
-   button one large color. Grey for more direct, green for calmer"): side by side in one row (two fit at 360 px; three
-   or four wrap), each one solid fill with white text, its name and the start icon on one line, its figures on the
-   next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, #57534e 7.6:1, so the small figures
+/* Go's More direct and Calmer as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner,
+   2026-12-14: "make the button one large color. Grey for more direct, green for calmer"): side by side in one row (two
+   fit at 360 px), each one solid fill with white text, its name and the start icon on one line, its figures on the
+   next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, so the small figures
    pass 4.5:1 too. Not Start ride's blue. Their lines on the map keep the route choice's own colours
    (lib/routeChoice.ts), away from the stress tiers' greens. */
 .go-start > .neighbour-starts {
@@ -11259,12 +11259,6 @@ summary.closure-notices-heading {
 .panel .neighbour-starts .neighbour-start-calmer {
   background: #15803d;
   border-color: #15803d;
-}
-
-.panel .neighbour-starts .neighbour-start-fewer_turns,
-.panel .neighbour-starts .neighbour-start-paved {
-  background: #57534e;
-  border-color: #57534e;
 }
 
 .neighbour-start-name {

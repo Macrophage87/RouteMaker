@@ -776,7 +776,7 @@ export function App() {
     dials: Dials;
     options: NeighbourOption[];
     keepRouter: number;
-    /** Asked for in Go, where the options are Start buttons of their own and leave the routes chip its rows (S2). */
+    /** Asked for in Go, where More direct and Calmer are Start buttons of their own and leave the routes chip its rows (S2). */
     go: boolean;
   } | null>(null);
   const kept = useMemo(
@@ -4863,7 +4863,7 @@ export function App() {
     return !!open && open.ride && !!open.lead && !open.own && open.answer === route;
   };
   const startRideChecked = () => sameRideFirst(() => startRideNoted(""), false, undefined, true);
-  // Go's More direct, Calmer and the like as Start buttons (RoutePanel NeighbourStarts): the option chosen, as its line on
+  // Go's More direct and Calmer as Start buttons (RoutePanel NeighbourStarts): the option chosen, as its line on
   // the map chooses it (no setting changes), then Start ride on it, in the one press. Nothing at all while a start is
   // under way (its closure check, the ride opening, or a question it asked), so its route is not changed under it.
   const startPending = () => closureChecking.current || rideOpening !== null || closureAsk !== null || computerAsk !== null || sameRideAsk !== null;

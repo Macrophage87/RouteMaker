@@ -133,13 +133,13 @@ R_OPTION_STARTS = {
     "using": [
         ("""250 ft [80 m] off busy riding. Press a line, or its row, to choose it; your own setting doesn't
 change.</li>""",
-         """250 ft [80 m] off busy riding. In Go each is a button of its own above <strong>Start ride</strong>, in one
-solid color: <strong>More direct</strong> grey, <strong>Calmer</strong> green, <strong>Fewer turns</strong> and
-<strong>All paved</strong> a warm grey. Each has the start symbol after its name and, under it, what it changes against
-your route, such as "−4 min, +0.6 mi busy" (minus is less, plus is more; kilometers if you chose metric units). One
-press chooses that route and starts the ride on it. You can also press a line on the map to choose it, and Start ride
-then rides that line. Your own setting doesn't change. Plan lists them under Other routes, each with a longer line;
-Go's routes chip lists only the routes planned at the top of the traffic slider.</li>""", 1),
+         """250 ft [80 m] off busy riding. In Go, <strong>More direct</strong> and <strong>Calmer</strong> are each a button
+of its own above <strong>Start ride</strong>, in one solid color: More direct grey, Calmer green. Each has the start
+symbol after its name and, under it, what it changes against your route, such as "−4 min, +0.6 mi busy" (minus is
+less, plus is more; kilometers if you chose metric units). One press chooses that route and starts the ride on it. You
+can also press a line on the map to choose it, and Start ride then rides that line. Your own setting doesn't change.
+Plan lists them under Other routes, each with a longer line; Go's routes chip lists the routes planned at the top of
+the traffic slider, and Fewer turns and All paved where they are offered.</li>""", 1),
     ],
     "ride-types": [
         ("""riding. Press a line or its row to ride it; your own setting stays as it was.</li>""",

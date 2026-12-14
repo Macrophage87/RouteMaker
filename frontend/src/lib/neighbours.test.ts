@@ -20,8 +20,8 @@ import {
   neighbourKinds,
   neighboursSaid,
   neighbourStarts,
+  withoutStartOptions,
   shortTradeoff,
-  startNeighbourLabel,
   offersNeighbours,
   rideDials,
   tradeoffLine,
@@ -506,52 +506,41 @@ test("the request asks for the options in order of want, and reads the named one
 
 // Go's options as Start buttons (the owner, 2026-12-14: "Too many words. Do a "Direct <start icon>" then show - 4 min,
 // + 4 mi busy"): short signed figures, gains first, the rider's first unit alone.
-test("each option's short figures: signed with a real minus, gains first, no trail or road kind named", () => {
+test("More direct's and Calmer's short figures: signed with a real minus, gains first, no trail or road kind named", () => {
   const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
-  assert.equal(shortTradeoff(OWN, DIRECT, "direct"), "−4 min, +0.6 mi busy");
-  assert.equal(shortTradeoff(OWN, calmer, "calmer"), "−0.6 mi busy, +3 min");
+  assert.equal(shortTradeoff(OWN, DIRECT), "−4 min, +0.6 mi busy");
+  assert.equal(shortTradeoff(OWN, calmer), "−0.6 mi busy, +3 min");
   // More heavy traffic is still only "busy", and a trail is not named (tradeoffLine says those, in Plan's rows).
   const heavy = route({ duration_s: 1500, s: [3000, 2000, 0, 1000], description: [stretch("Capital Crescent Trail", 0, 2000)] });
-  assert.equal(shortTradeoff(OWN, heavy, "direct"), "−5 min");
-  const own = route({ description: turning(16), stress_spans: unpavedSpans(1000) });
-  assert.equal(shortTradeoff(own, route({ description: turning(11) }), "fewer_turns"), "−5 turns", "under a minute: no time");
-  assert.equal(shortTradeoff(own, route({ description: turning(12), duration_s: 1800 + 120 }), "fewer_turns"), "−4 turns, +2 min");
-  assert.equal(shortTradeoff(own, route({ description: turning(15) }), "fewer_turns"), "−1 turn");
-  assert.equal(shortTradeoff(own, route({ stress_spans: unpavedSpans(0), duration_s: 1800 + 60 }), "paved"), "−0.6 mi unpaved, +1 min");
+  assert.equal(shortTradeoff(OWN, heavy), "−5 min");
 });
 
 test("the short figures are in the rider's units: kilometres alone in metric", () => {
   setUnitsForTest("metric");
   try {
-    assert.equal(shortTradeoff(OWN, DIRECT, "direct"), "−4 min, +1.0 km busy");
-    const own = route({ stress_spans: unpavedSpans(1000) });
-    assert.equal(shortTradeoff(own, route({ stress_spans: unpavedSpans(0) }), "paved"), "−1.0 km unpaved");
+    assert.equal(shortTradeoff(OWN, DIRECT), "−4 min, +1.0 km busy");
   } finally {
     setUnitsForTest("us");
   }
 });
 
-test("each option's Start: its row in the choice, its name and its short figures; none without options", () => {
+test("each Start: its row in the choice, its name and its short figures; none without More direct or Calmer", () => {
   const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
   const other = route({ duration_s: 2400 });
   const answer = { ...OWN, candidates: [other] };
   const picked = withNeighbours(answer, keptNeighbours(answer, [option("direct", DIRECT), option("calmer", calmer)], "default", undefined, 0, true), true);
-  assert.deepEqual(
-    neighbourStarts(picked).map(({ index, kind, short }) => ({ index, kind, short })),
-    [
-      { index: 2, kind: "direct", short: "−4 min, +0.6 mi busy" },
-      { index: 3, kind: "calmer", short: "−0.6 mi busy, +3 min" },
-    ],
-  );
+  assert.deepEqual(neighbourStarts(picked), [
+    { index: 2, kind: "direct", short: "−4 min, +0.6 mi busy" },
+    { index: 3, kind: "calmer", short: "−0.6 mi busy, +3 min" },
+  ]);
   assert.equal(candidateRoute(picked, 3)?.neighbour?.kind, "calmer", "each index is that option's row");
+  assert.deepEqual(withoutStartOptions(picked)?.candidates, [other], "the routes chip: the router's own route");
   assert.deepEqual(neighbourStarts(answer), []);
   assert.deepEqual(neighbourStarts(null), []);
-  assert.equal(startNeighbourLabel("calmer"), "Start calmer route");
-  assert.equal(startNeighbourLabel("fewer_turns"), "Start fewer turns route", "holds the shown name, Fewer turns");
-  assert.equal(startNeighbourLabel("paved"), "Start all paved route");
+  assert.equal(withoutStartOptions(answer), answer);
 });
 
-test("Go: the options have their own room, and none of the router's own routes gives way to them (S2); said as above Start ride (S3)", () => {
+test("Go: More direct and Calmer have their own room; Fewer turns and All paved are rows, and none pushes out the router's own routes (S2); said as above Start ride (S3)", () => {
   const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
   const both = [option("direct", DIRECT), option("calmer", calmer)];
   const [r2, r3] = [route({ duration_s: 2400 }), route({ duration_s: 2600 })];
@@ -564,17 +553,35 @@ test("Go: the options have their own room, and none of the router's own routes g
   assert.equal(displacedBy(three, picked, kept), 0);
   assert.equal(neighboursSaid(kept, 0, true), "More direct and Calmer added above Start ride.");
   assert.equal(neighboursSaid(kept.slice(1), 0, true), "Calmer added above Start ride.");
-  // A route already chosen does not hold the options back in Go: they are not rows of the routes chip.
+  // A route already chosen does not hold the Starts back in Go: they are not rows of the routes chip.
   assert.equal(keptNeighbours(three, both, "default", undefined, 2, true).length, 2);
-  // At most MAX_GO_OPTIONS of them.
+  // All four: More direct and Calmer as Starts, at most MAX_GO_OPTIONS, and Fewer turns and All paved as rows.
   const own = route({ description: turning(16), stress_spans: unpavedSpans(1000) });
+  const fewer = route({ description: turning(8), stress_spans: unpavedSpans(1000) });
+  const paved = route({ description: turning(16), stress_spans: unpavedSpans(0), distance_m: 6200 });
   const four = [
     option("direct", route({ description: turning(16), stress_spans: unpavedSpans(1000), duration_s: 1500, s: [3000, 1034, 1966, 0] })),
     option("calmer", route({ description: turning(16), stress_spans: unpavedSpans(1000), duration_s: 1980, s: [4448, 2000, 0, 0] })),
-    option("fewer_turns", route({ description: turning(8), stress_spans: unpavedSpans(1000) })),
-    option("paved", route({ description: turning(16), stress_spans: unpavedSpans(0), distance_m: 6200 })),
+    option("fewer_turns", fewer),
+    option("paved", paved),
   ];
-  assert.equal(keptNeighbours(own, four, "default", undefined, 0, true).length, MAX_GO_OPTIONS);
+  const all = keptNeighbours(own, four, "default", undefined, 0, true);
+  assert.deepEqual(all.map((r) => r.neighbour?.kind), ["direct", "calmer", "fewer_turns", "paved"]);
+  const pickedAll = withNeighbours(own, all, true);
+  // The rows first, the Starts last, so the routes chip's rows keep their indices.
+  assert.deepEqual(pickedAll?.candidates?.map((r) => r.neighbour?.kind), ["fewer_turns", "paved", "direct", "calmer"]);
+  assert.equal(neighbourStarts(pickedAll).length, MAX_GO_OPTIONS);
+  assert.deepEqual(neighbourStarts(pickedAll).map((s) => s.index), [3, 4]);
+  assert.deepEqual(withoutStartOptions(pickedAll)?.candidates?.map((r) => r.neighbour?.kind), ["fewer_turns", "paved"]);
+  assert.equal(neighboursSaid(all, 0, true), "More direct and Calmer added above Start ride. Fewer turns and All paved added to the route choice.");
+  // With the router's own two, one row is left: Fewer turns has it, and Route 2 and Route 3 stay.
+  const withTwo = { ...own, candidates: [r2, r3] };
+  const keptTwo = keptNeighbours(withTwo, four, "default", undefined, 0, true);
+  assert.deepEqual(keptTwo.map((r) => r.neighbour?.kind), ["direct", "calmer", "fewer_turns"]);
+  assert.deepEqual(withNeighbours(withTwo, keptTwo, true)?.candidates?.slice(0, 3), [r2, r3, keptTwo[2]]);
+  // With three of its own, the rows are full: no Fewer turns or All paved, and the Starts still come.
+  const withThree = { ...own, candidates: [r2, r3, route({ duration_s: 2700 })] };
+  assert.deepEqual(keptNeighbours(withThree, four, "default", undefined, 0, true).map((r) => r.neighbour?.kind), ["direct", "calmer"]);
 });
 
 test("a ride on an option chosen by its Start re-routes at that option's setting (S4)", () => {

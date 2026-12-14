@@ -1718,15 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "더 직선적",
   "Fewer turns": "회전 적게",
   "All paved": "전부 포장도로",
-  // Go's option Starts above Start ride and their short figures (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
-  "Start more direct route": "더 직선적인 경로로 시작",
-  "Start calmer route": "더 한적한 경로로 시작",
-  "Start fewer turns route": "회전이 적은 경로로 시작",
-  "Start all paved route": "전부 포장도로인 경로로 시작",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "혼잡한 도로 {change}",
-  "{change} unpaved": "비포장 {change}",
-  "{change} turn": "회전 {change}",
-  "{change} turns": "회전 {change}",
   "Nearest by bike from here": "여기서 자전거로 가장 가까움",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "여기서는 Metro나 버스 조합을 계획할 수 없습니다. 전 구간 자전거로 시도해 보세요.",
   "No bikeshare plan": "공유 자전거 계획 없음",
