@@ -1950,6 +1950,41 @@ def test_a_links_exact_ends_are_read_back() -> None:
     ] == [0]
 
 
+def test_exact_vias_by_name_or_index_follow_their_points(tools) -> None:
+    """The owner, 2026-12-14: a via on a sidewalk goes to the bike way, "Exact spot to pin,
+    given that there's now an override"."""
+    points = [[-77.03, 38.9], [-77.025, 38.902], [-77.02, 38.905], [-76.99741, 38.90861]]
+    out = tools.call(
+        "plan_route", {"points": points, "via_points": [1, 2], "exact_points": ["vias"]}
+    )
+    assert StandIn.routes[-1]["exact_points"] == [1, 2]
+    assert "ex=1,2" in out["link"]
+    # By index: it stays with its point when one is added before it.
+    out = tools.call("plan_route", {"points": points, "via_points": [1, 2], "exact_points": [2]})
+    assert StandIn.routes[-1]["exact_points"] == [2]
+    tools.call(
+        "revise_route",
+        {"draft_id": out["draft_id"], "add_points": [{"after": 0, "point": [-77.028, 38.9]}]},
+    )
+    assert StandIn.routes[-1]["exact_points"] == [3]
+    # And is dropped with it.
+    tools.call("revise_route", {"draft_id": out["draft_id"], "remove_points": [2]})
+    assert "exact_points" not in StandIn.routes[-1]
+
+
+def test_a_links_exact_vias_are_read_back() -> None:
+    fragment = (
+        "#p=-77.03000,38.90000;-77.02500,38.90200;-77.02000,38.90500;-76.99741,38.90861"
+        "&via=1,2&ex=0,2,3&preset=default&v=2"
+    )
+    points, vias, preset, options = mcp.parse_fragment(fragment)
+    assert options["exact_points"] == ["start", 2, "end"]
+    body = mcp.request_body(points, vias, preset, options)
+    assert body["exact_points"] == [0, 2, 3]
+    loop = mcp.parse_fragment(fragment.replace("&v=2", "&loop=1&v=2"))[3]
+    assert loop["exact_points"] == ["start", 2, 3]
+
+
 def test_a_loop_has_no_exact_end_of_its_own():
     """A loop's last point is a stop, as the app has it, so "end" names none there."""
     assert mcp.exact_indices(["start", "end"], 4, loop=True) == [0]

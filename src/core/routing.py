@@ -186,8 +186,9 @@ STOP_RADIUS_M = 15
 # that road, and the cheapest way near it was the trail (Stephen, 2026-11-16: "When there's a
 # road that parallels a trail, it's currently difficult to have it prefer the road on that
 # stretch"). A via only shapes the route, so the ramp-beside-a-trail case above is a stop's.
-# The same holds for a sidewalk: a via on one rides it (Stephen, 2026-11-27: "If we intend for
-# the sidewalk though, then we should use it"), so a via meant for the street goes on the street.
+# A via on a last-resort sidewalk is asked on the bike way or the street beside it instead
+# (`street_front.kerb_point`), unless the rider pinned it with Exact spot (Stephen, 2026-12-14:
+# "Exact spot to pin, given that there's now an override"); a via on a road stays on that road.
 VIA_RADIUS_M = 0
 
 # The whole request's budget, from its arrival to its answer. gunicorn's
@@ -10373,20 +10374,21 @@ def _plan(
     loop = not fixed and loop_wanted(points, dials.loop, preset_name)
     # A stop or the end whose nearest way is an alley behind its building is reached from the
     # street the building fronts (`street_front`; Stephen, 2026-12-03), and one whose nearest way
-    # is a last-resort sidewalk, the start too, from the street beside it (2026-12-09). After the
-    # loop is decided, so the move never makes or unmakes one. Not a point already moved, nor a
-    # line the rider drew or opened, nor a ride's own position replanned, nor a point the rider
-    # asked for exactly (`dials.exact`, 2026-12-14). The rider's point stays as asked in the
-    # answer.
+    # is a last-resort sidewalk, the start and a via point too, from the bike way or the street
+    # beside it (2026-12-09; vias, Stephen 2026-12-14: "Exact spot to pin, given that there's now
+    # an override"). After the loop is decided, so the move never makes or unmakes one. Not a
+    # point already moved, nor a line the rider drew or opened, nor a ride's own position
+    # replanned, nor a point the rider asked for exactly (`dials.exact`). The rider's point stays
+    # as asked in the answer.
     if not fixed:
-        fronted = [
-            i
-            for i in street_front.destinations(len(points), dials.vias, loop=loop)
-            if i not in moved_indices
-        ]
+        destinations = street_front.destinations(len(points), dials.vias, loop=loop)
+        fronted = [i for i in destinations if i not in moved_indices]
         start = [] if dials.ride_replan or 0 in moved_indices else [0]
+        vias = [
+            i for i in range(1, len(points)) if i not in destinations and i not in moved_indices
+        ]
         points, _ = street_front.to_street_fronts(
-            points, fronted, kerb_only=start, exact=dials.exact
+            points, fronted, kerb_only=start + vias, exact=dials.exact
         )
     points = loop_points(points, loop)
     # A long calm plan (Trailmaxxing at the top of the slider past the calm

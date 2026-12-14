@@ -133,7 +133,7 @@ interface KeptPoints {
   icons?: [number, string][];
   /** The stops' details (2026-12-13); absent where there are none. */
   details?: [number, string][];
-  /** The start or end asked for exactly where it is (Plan's "Exact spot", 2026-12-14); absent where there is none. */
+  /** The points asked for exactly where they are (Plan's "Exact spot", 2026-12-14); absent where there is none. */
   exact?: number[];
 }
 

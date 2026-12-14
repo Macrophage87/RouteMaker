@@ -11,7 +11,6 @@ import { createElement as h, Fragment, type ReactElement } from "react";
 import { placeArea, type PointRow } from "./geocode.ts";
 import { ICON_PATHS } from "./iconPaths.ts";
 import { rowShift, type PointMover } from "./pointMover.ts";
-import { exactRows } from "./pointKinds.ts";
 import { ExactSpot } from "../ExactSpot.tsx";
 
 /** The grip's description, read after its name (lib/pointMover.ts says the three ways). */
@@ -46,15 +45,14 @@ export interface PointsListProps {
   mover?: PointMover | null;
   slots?: readonly number[];
   /**
-   * Plan's "Exact spot" box on the start's and the end's rows (Stephen 2026-12-14; lib/pointKinds.ts exactRows): `loop`
-   * has no end row. Absent (Go): no box.
+   * Plan's "Exact spot" box on every point's row, a via's and a stop's too (Stephen 2026-12-14: "Exact spot to pin,
+   * given that there's now an override"). Absent (Go): no box.
    */
-  exact?: { loop: boolean; isExact(index: number): boolean; onToggle(index: number): void } | null;
+  exact?: { isExact(index: number): boolean; onToggle(index: number): void } | null;
 }
 
 export function PointsList({ rows, warnings, onRemove, removeRef, onChange, changeable, editor, mover, slots = [], exact }: PointsListProps): ReactElement {
   const grips = mover && slots.length >= 2 && !editor ? mover : null;
-  const exactAt = exact ? exactRows(rows.length, exact.loop) : [];
   const list = h(
     "ol",
     { className: grips?.drag ? "points points-dragging" : "points" },
@@ -79,7 +77,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
       const change = onChange && changeable?.(index);
       const slot = grips ? slots.indexOf(index) : -1;
       const shift = slot >= 0 && grips?.drag ? rowShift(slot, grips.drag) : 0;
-      const exactBox = exact && exactAt.includes(index)
+      const exactBox = exact
         ? h(ExactSpot, { id: `exact-info-${index}`, role, checked: exact.isExact(index), onToggle: () => exact.onToggle(index) })
         : null;
       const classes = [

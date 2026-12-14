@@ -407,15 +407,73 @@ class TestAPlan:
         assert post(client, {**good_body(), "exact_points": [2]}).status_code == 400
         assert post(client, {**good_body(), "exact_points": [1, 1]}).status_code == 400
 
-    def test_a_via_by_the_sidewalk_still_rides_where_it_sits(self, client, monkeypatch):
-        fake = self.install(monkeypatch, self.by_the_sidewalk)
-        start, end = VERTICES[0], VERTICES[-1]
-        via = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]
-        body = {**good_body(), "points": [list(start), via, list(end)], "via_points": [1]}
-        assert post(client, body).status_code == 200
+    def via_asked(self, fake, body):
         routes = [p for url, p in fake.calls if url.endswith("/route")]
         middle = routes[0]["locations"][1]
-        assert [middle["lon"], middle["lat"]] == via
+        return [middle["lon"], middle["lat"]]
+
+    def via_body(self, **extra):
+        start, end = VERTICES[0], VERTICES[-1]
+        via = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]
+        return via, {
+            **good_body(),
+            "points": [list(start), via, list(end)],
+            "via_points": [1],
+            **extra,
+        }
+
+    def test_a_via_on_a_last_resort_sidewalk_goes_to_the_bike_way(self, client, monkeypatch):
+        """The owner, 2026-12-14: a via prefers bike infrastructure too, "Exact spot to pin,
+        given that there's now an override"."""
+
+        def edges_for(p):
+            here = (p["lon"], p["lat"])
+            return [
+                edge("footway", 3.0, (here[0], here[1] - 0.00003), way_id=SIDEWALK_WAY),
+                edge("cycleway", 9.0, (here[0], here[1] + 0.00008), way_id=777),
+                edge("road", 11.0, (here[0], here[1] - 0.0001), names=["E St NE"], way_id=6056078),
+            ]
+
+        fake = self.install(monkeypatch, edges_for)
+        via, body = self.via_body()
+        response = post(client, body)
+        assert response.status_code == 200
+        asked = self.via_asked(fake, body)
+        assert metres(asked, (via[0], via[1] + 0.00008)) < 0.1
+        # The rider is told of no move, and the via is still a via.
+        assert response.json()["moved_points"] == []
+        routes = [p for url, p in fake.calls if url.endswith("/route")]
+        assert routes[0]["locations"][1]["type"] == routing.VIA_LOCATION_TYPE
+
+    def test_an_exact_via_stays_on_its_sidewalk(self, client, monkeypatch):
+        fake = self.install(monkeypatch, self.by_the_sidewalk)
+        via, body = self.via_body(exact_points=[1])
+        assert post(client, body).status_code == 200
+        assert self.via_asked(fake, body) == via
+
+    def test_a_via_on_a_road_stays_on_the_road(self, client, monkeypatch):
+        """#1297: a via on a road beside a trail rides the road; only a last-resort sidewalk
+        moves a via."""
+
+        def edges_for(p):
+            here = (p["lon"], p["lat"])
+            return [
+                edge("road", 2.0, (here[0], here[1] - 0.00002), names=["Road"], way_id=55),
+                edge("cycleway", 9.0, (here[0], here[1] + 0.00008), way_id=777),
+            ]
+
+        fake = self.install(monkeypatch, edges_for)
+        via, body = self.via_body()
+        assert post(client, body).status_code == 200
+        assert self.via_asked(fake, body) == via
+
+    def test_a_via_is_never_sent_to_a_street_front(self, monkeypatch):
+        """An alley's front move is for a building's door: a via is not one."""
+        monkeypatch.setattr(
+            routing, "_transport", lambda url, payload, timeout: [{"edges": EIGHTEENTH}]
+        )
+        points = [[-77.0436, 38.9172], list(PLACE), [-77.04, 38.93]]
+        assert street_front.to_street_fronts(points, [], [1]) == (points, [])
 
     def test_an_end_nearest_its_street_is_asked_as_put(self, client, monkeypatch):
         end = list(VERTICES[-1])

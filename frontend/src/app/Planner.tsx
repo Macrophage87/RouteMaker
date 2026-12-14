@@ -71,7 +71,7 @@ export interface PointsSectionProps {
   located: readonly LonLat[];
   removeAt: (index: number) => void;
   /**
-   * Plan's "Exact spot" on the start or the end (point `index`): one edit, so Undo takes it back (App.tsx toggleExact).
+   * Plan's "Exact spot" on a point's row (point `index`): one edit, so Undo takes it back (App.tsx toggleExact).
    * Undefined in Go, which has no box (one control per feature); a mark from Plan or a link is still sent there.
    */
   toggleExact?: (index: number) => void;
@@ -430,7 +430,7 @@ const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
           warnings={pointWarnings}
           mover={mover}
           slots={slots}
-          exact={toggleExact ? { loop: loopVias, isExact: (index) => VIA_MARKS.isExact(points[index]), onToggle: toggleExact } : null}
+          exact={toggleExact ? { isExact: (index) => VIA_MARKS.isExact(points[index]), onToggle: toggleExact } : null}
           removeRef={(index, button) => {
             removeRefs.current[index] = button;
           }}

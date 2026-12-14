@@ -1,5 +1,5 @@
 // Plan's "Exact spot" (Stephen 2026-12-14: "We should prefer the bike infrastructure, but there needs to be a mechanism
-// to force a point"): the mark lives on the start's or end's pair and travels in the link (`ex=`, as the connector
+// to force a point"): the mark lives on a point's pair and travels in the link (`ex=`, as the connector
 // writes it), a saved route, a kept route's key, a stand-in's request and a ride left going.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { routeRequestBody, type RouteResponse } from "./api.ts";
 import { startDials, type Dials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
-import { VIA_MARKS, ViaMarks, decodeExact, exactIndices, exactRows } from "./pointKinds.ts";
+import { VIA_MARKS, ViaMarks, decodeExact, exactIndices } from "./pointKinds.ts";
 import { planSave } from "./savedRoutes.ts";
 import { keptPlanKey } from "./offlineRoutes.ts";
 import { askedKey, savedOpening } from "./standIn.ts";
@@ -25,20 +25,19 @@ test("the link's ex= holds the exact ends by index, as the connector writes it, 
   assert.deepEqual(decodePlan(encodePlan(endOnly, "default", startDials("default"))).exact, [1]);
   assert.doesNotMatch(encodePlan([[-77.05, 38.889], [-77.007, 38.898]], "default", startDials("default")), /ex=/);
   assert.deepEqual(decodePlan("#p=-77.05000,38.88900;-77.00700,38.89800&preset=default").exact, []);
-  // A loop's last point is a stop: its start alone.
-  assert.match(encodePlan(points, "default", { ...startDials("default"), loop: true }), /[#&]ex=0(&|$)/);
+  // A via pinned too (Stephen 2026-12-14: "Exact spot to pin, given that there's now an override"), on a loop as well.
+  const via: LonLat[] = [points[0], VIA_MARKS.exact(VIA_MARKS.via([-77.02, 38.9])), points[2]];
+  const withVia = encodePlan(via, "default", { ...startDials("default"), loop: true });
+  assert.match(withVia, /[#&]ex=0,1,2(&|$)/);
+  assert.deepEqual(decodePlan(withVia).exact, [0, 1, 2]);
 });
 
-test("a link's ex= keeps the start and the end only, each once", () => {
+test("a link's ex= keeps the plan's points only, each once, in order", () => {
   assert.deepEqual(decodeExact("0,2", 3), [0, 2]);
-  assert.deepEqual(decodeExact("2,0,0,1,9,x", 3), [0, 2], "a stop, a point past the end and junk are left out");
+  assert.deepEqual(decodeExact("2,0,0,1,9,x", 3), [0, 1, 2], "a point past the end and junk are left out");
   assert.deepEqual(decodeExact("0", 1), [0]);
   assert.deepEqual(decodeExact("", 3), []);
   assert.deepEqual(decodeExact(null, 3), []);
-  assert.deepEqual(exactRows(3, false), [0, 2]);
-  assert.deepEqual(exactRows(3, true), [0]);
-  assert.deepEqual(exactRows(1, false), [0]);
-  assert.deepEqual(exactRows(0, false), []);
 });
 
 test("the mark stays on its point: Reverse, a move or a kind switch keep it; a toggle is a new pair", () => {

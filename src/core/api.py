@@ -824,8 +824,8 @@ class RouteIn(Schema):
         default_factory=list,
         max_length=MAX_POINTS,
         description=(
-            "v0.41.0: the indices into `points` asked for exactly where they are (the start or"
-            " the end the rider forced): never moved off a last-resort sidewalk onto a bike"
+            "v0.41.0: the indices into `points` asked for exactly where they are (a start, stop,"
+            " via or end the rider forced): never moved off a last-resort sidewalk onto a bike"
             " way or a street, nor from an alley to the street a building fronts. A point inside"
             " a closed site still goes to its gate. Absent: each point may be moved so."
         ),
