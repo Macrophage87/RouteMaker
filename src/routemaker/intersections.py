@@ -518,6 +518,17 @@ RATER_COST_FT = {
     4.5: (STOPPED_CROSSING_FT[4] + 2 * FEET_PER_MILE) / 2,
     5.0: 2 * FEET_PER_MILE,
 }
+# A crossing or left rated 2 (up to RATER_FREE_BELOW) where the rider gives way and the cross
+# traffic does not stop (`rater_gives_way`) costs RATER_GIVE_WAY_FT, half the 2.5 price: the
+# scale's half step from nothing at 1.5, so the quiet-street stops of 1.5 and below stay free.
+# The owner, of a zebra crossing of Wilson Ln (MD 188) at Fairfax Rd, Bethesda, beside an
+# all-way stop 120 m on: "It's a quality crosswalk and a great step, but a 4 way stop is well
+# protected." A signal, an all-way stop or a stop for the cross traffic still costs nothing at
+# 2. Our default, unmeasured; no dot on the map (RATER_MARK_FROM).
+RATER_GIVE_WAY_FROM = 2.0
+RATER_GIVE_WAY_FT = RATER_COST_FT[2.5] / 2
+# The raters' controls (`RaterRating.control`) that stop the cross traffic.
+RATER_STOPPING_CONTROLS = frozenset({"signal", "all-way stop", "all_way_stop"})
 # How near a route's node must be to a rated node (metres): the same node, as the router
 # and the run's extract place it, with room for rounding. Every node of a junction carries
 # its rating (`JunctionRater`), so a divided road's far carriageway is matched directly; a
@@ -562,13 +573,28 @@ class RaterRating:
         return self.delay_s[RATER_MOVES.index(move)]
 
 
-def rater_cost_ft(level: float) -> float:
-    """The cost of a rated level (`RATER_COST_FT`): nothing below RATER_FREE_BELOW, the
-    level rounded down to a half step, 5 at most."""
+def rater_cost_ft(level: float, give_way: bool = False) -> float:
+    """The cost of a rated level (`RATER_COST_FT`): nothing below RATER_FREE_BELOW, but
+    RATER_GIVE_WAY_FT from RATER_GIVE_WAY_FROM where the rider gives way to traffic that
+    does not stop (`give_way`, `rater_gives_way`); the level rounded down to a half step,
+    5 at most."""
     if level < RATER_FREE_BELOW:
-        return 0.0
+        return RATER_GIVE_WAY_FT if give_way and level >= RATER_GIVE_WAY_FROM else 0.0
     step = min(5.0, int(level * 2) / 2)
     return RATER_COST_FT[step]
+
+
+def rater_gives_way(junction: Junction, move: str | None) -> bool:
+    """Whether the raters' crossing or left at `junction` is made giving way to traffic that
+    does not stop: the rider's approach has a stop sign or nothing mapped (GIVE_WAY_CONTROLS;
+    a crosswalk alone is nothing for the traffic), and the raters read no signal or all-way
+    stop there (RATER_STOPPING_CONTROLS)."""
+    control = (junction.rater.control if junction.rater is not None else "").strip().lower()
+    return (
+        move in ("cross", "left")
+        and junction.control in GIVE_WAY_CONTROLS
+        and control not in RATER_STOPPING_CONTROLS
+    )
 
 
 def rater_at(lon: float, lat: float, raters: Sequence[RaterRating]) -> RaterRating | None:
@@ -974,6 +1000,10 @@ class Event:
     # needing a beg button is held below a stop sign across the same road (the owner,
     # 2026-11-08: "still not as bad as a stop sign across the same road").
     stop_extra: tuple[tuple[tuple[float, float], float], ...] = field(default=(), compare=False)
+    # The points of the junction's nodes the model reads as an all-way stop (`_with_signal`),
+    # and of every node merged into it: the junction-delay model times a stop there, not the
+    # wait for a gap (`routemaker.junction_delay.waits`, `all_way_points`).
+    all_way: tuple[tuple[float, float], ...] = field(default=(), compare=False)
 
 
 def _untimed(event: Event) -> float:
@@ -1474,12 +1504,12 @@ def assess(junction: Junction, group: bool = False, when: str | None = None) -> 
         move = rater_move(junction)
         level = None if move is None else junction.rater.level(move)
         if level is not None:
-            if rater_cost_ft(level) > 0.0:
+            if rater_cost_ft(level, rater_gives_way(junction, move)) > 0.0:
                 return rater_event(junction, kind, about, level, when, move)
-            # Rated below RATER_FREE_BELOW: no stress cost. At a signal the model's event is
-            # kept at nothing, so the signal still carries its points to the delay model
-            # (`_with_signal`; v0.29.0 release review); elsewhere there is nothing to say.
-            if junction.control is not Control.SIGNAL:
+            # Rated below RATER_FREE_BELOW: no stress cost. At a signal or an all-way stop the
+            # model's event is kept at nothing, so it still carries its points to the delay
+            # model (`_with_signal`; v0.29.0 release review); elsewhere there is nothing to say.
+            if junction.control not in (Control.SIGNAL, Control.ALL_STOP):
                 return None
             model = assess(replace(junction, rater=None), group, when)
             if model is None:
@@ -1637,8 +1667,9 @@ def rater_event(
 ) -> Event | None:
     """The event at a junction the raters rated for the movement the route makes there:
     `rater_cost_ft` of the `level`, times the ride time's factor (`time_factor`), and the
-    colour that cost earns. None below RATER_FREE_BELOW (the owner, 2026-11-20)."""
-    base = rater_cost_ft(level)
+    colour that cost earns. None below RATER_FREE_BELOW (the owner, 2026-11-20), but for a
+    give-way crossing or left rated 2 (`rater_gives_way`)."""
+    base = rater_cost_ft(level, rater_gives_way(junction, move))
     if base <= 0.0:
         return None
     if kind == "neighbourhood" or about is None:
@@ -1889,6 +1920,7 @@ def merge_nearby(events: list[Event], long_bike: bool = False) -> list[Event]:
                 big_signals=tuple(dict.fromkeys(p for e in group for p in e.big_signals)),
                 own_big_signals=tuple(dict.fromkeys(p for e in group for p in e.own_big_signals)),
                 stop_extra=tuple(dict(pair for e in group for pair in e.stop_extra).items()),
+                all_way=tuple(dict.fromkeys(p for e in group for p in e.all_way)),
             )
         )
         group.clear()
@@ -2145,7 +2177,10 @@ def _with_signal(
     """The event with its junction's point in `signals` where its control is a signal, in
     `big_signals` where a road crossed or joined there is a big one (`big_road`), in
     `own_big_signals` where the rider's own road is, and its stop sign's extra cost in
-    `stop_extra` (`group`, `when`: as the event was assessed)."""
+    `stop_extra` (`group`, `when`: as the event was assessed); in `all_way` where its control
+    is an all-way stop."""
+    if event is not None and junction.control is Control.ALL_STOP:
+        return replace(event, all_way=((junction.lon, junction.lat),))
     if event is None or junction.control is not Control.SIGNAL:
         return event
     here = (junction.lon, junction.lat)
@@ -2199,6 +2234,12 @@ def signal_points(events: Sequence[Event] | None) -> frozenset[tuple[float, floa
     for `routemaker.junction_delay`: the junction model reads a signal up each road's arms
     (`core.junctions`), which the route's trace does not carry (hunt J5)."""
     return frozenset(point for event in events or () for point in event.signals)
+
+
+def all_way_points(events: Sequence[Event] | None) -> frozenset[tuple[float, float]]:
+    """The points of every node the events' junctions are all-way stops at (`Event.all_way`),
+    for `routemaker.junction_delay`, which reads no stop signs from the route's trace."""
+    return frozenset(point for event in events or () for point in event.all_way)
 
 
 def big_signal_points(events: Sequence[Event] | None) -> frozenset[tuple[float, float]]:

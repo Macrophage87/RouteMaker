@@ -5904,6 +5904,7 @@ def junction_waits(
         when=when,
         speed_kmh=speed_kmh,
         beside=beside,
+        all_way=intersections.all_way_points(events),
     )
     return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {}, beside)
 

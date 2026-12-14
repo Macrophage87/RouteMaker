@@ -59,11 +59,31 @@ answer in the app, on the spot's card.</td></tr>""", 1),
     ],
 }
 
+# A give-way crossing rated 2 costs a little; an all-way stop is timed as one stop (the owner, of Fairfax Rd's
+# zebra crossing of Wilson Ln beside Glenbrook Rd's all-way stop: "a 4 way stop is well protected").
+_RATED_2_OLD = """movement rated below 2.5 costs nothing (the owner's choice). From 2.5 up"""
+_RATED_2_NEW = """movement rated below 2.5 costs nothing (the owner's choice), except a crossing or left rated 2 where you give way to
+traffic that does not stop: a stop sign or nothing on your side, a crosswalk alone included. That costs about 0.08 calm
+mi [400 ft], half a 2.5 (our default, unmeasured), so a signal or an all-way stop nearby can be worth a short way
+round. From 2.5 up"""
+R_RATED_GIVE_WAY = {
+    "routing": [
+        (_RATED_2_OLD, _RATED_2_NEW, 1),
+        ("""<p>Junctions a few yards apart, such as the two halves of a divided road, count once, at the dearest.""",
+         """<p>At an all-way stop everyone stops, so crossing a busier road there is one stop, 8 seconds, not the wait for a
+gap. Junctions a few yards apart, such as the two halves of a divided road, count once, at the dearest.""", 1),
+    ],
+    "stress": [(_RATED_2_OLD, _RATED_2_NEW, 1)],
+}
+
 
 def apply(name: str, html: str) -> str:
     if common.RELEASE < (0, 41, 0):
         return html
     for old, new, n in R_PERMIT_SPOTS.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    for old, new, n in R_RATED_GIVE_WAY.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     for old, new, n in R_NETWORK_MAP.get(name, []):

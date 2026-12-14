@@ -41,8 +41,9 @@ def junction(**fields) -> Junction:
 
 
 def test_a_rated_crossing_below_two_and_a_half_costs_nothing() -> None:
-    for level in (1.0, 1.5, 2.0):
+    for level in (1.0, 1.5):
         assert m.assess(junction(rater=rater(cross=level))) is None
+    # A give-way crossing rated 2 costs a little (test_intersections, TestRaterGiveWay).
 
 
 def test_a_rated_crossing_costs_the_models_scale() -> None:
@@ -119,7 +120,7 @@ def test_a_divided_roads_far_carriageway_takes_the_near_nodes_rating() -> None:
     other = replace(BUSY, oneway=True, ways=frozenset({2}))
     near = junction(crossed=(side,))
     far = junction(m=25.0, lon=-76.9997, crossed=(other,))
-    for level, cost in ((2.0, None), (4.0, 4000.0)):
+    for level, cost in ((1.5, None), (2.0, m.RATER_GIVE_WAY_FT), (4.0, 4000.0)):
         built = m.with_raters([near, far], [rater(cross=level)])
         assert all(j.rater is not None for j in built)
         events = m.merge_nearby([e for e in map(m.assess, built) if e is not None])
