@@ -11312,11 +11312,11 @@ summary.closure-notices-heading {
 
 /* Under Go's stress bar: the route's share on a traffic-free path, then on a protected lane, in the rails' colours
    (lib/facilityBar.ts), the lane in blocks like posts so it reads without colour; lighter in dark mode, where the
-   rails' own purples are too dark to see. The rest of the strip is the route on neither. A .stress-bar, so it has
+   rails' own dark colours are too dark to see. The rest of the strip is the route on neither. A .stress-bar, so it has
    the bar's border, the accessibility switch's stronger one and its colours in forced colours. */
 .stress-main .stress-bar.calm-ways {
   --calm-path: #4c1d95; /* 10.9:1 on --bg */
-  --calm-protected: #a21caf; /* 6.3:1 on --bg */
+  --calm-protected: #115e59; /* 7.6:1 on --bg; dark teal, the map's rail (2026-12-15) */
   height: 8px;
   margin-top: 4px;
   background: var(--bg-soft);
@@ -11324,7 +11324,7 @@ summary.closure-notices-heading {
 
 :root.theme-dark .stress-main .stress-bar.calm-ways {
   --calm-path: #b9a3ff; /* 7.8:1 on --bg */
-  --calm-protected: #f08cf7; /* 7.8:1 on --bg */
+  --calm-protected: #2dd4bf; /* 9.0:1 on --bg; light teal (2026-12-15) */
 }
 
 .calm-way-path {

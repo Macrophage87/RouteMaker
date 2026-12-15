@@ -564,8 +564,9 @@ test("the colours are in one place: LTS 1 and 2 as they were, two readings of th
   // LTS 4, and red and black for Avoid." (74)
   const { blended, twotone } = PALETTES;
   for (const palette of [blended, twotone]) {
-    // LTS 1's edge is a softer dark green since OWNER-DECISIONS 357 (#17301f before).
-    assert.deepEqual(palette[1], { color: "#9ed3ac", casing: "#2f5d47" });
+    // LTS 1's edge is a softer dark green since OWNER-DECISIONS 357 (#17301f before). Two-tone's LTS 1 is a
+    // pale aqua since 2026-12-15 (a beta tester: LTS 1 and 1.5 were too similar), the warm palette's as it was.
+    assert.deepEqual(palette[1], { color: palette === twotone ? "#b3e6e0" : "#9ed3ac", casing: "#2f5d47" });
     // LTS 2's edge is a slate blue and its gaps a steel blue since OWNER-DECISIONS 356 ("a blue instead of black").
     assert.deepEqual(palette[2], { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" });
     assert.deepEqual(Object.keys(palette).sort(), ["1", "2", "3", "4", "5"]);

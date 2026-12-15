@@ -38,9 +38,9 @@ export const DEFAULT_CONFLICTS = {
    */
   unpavedSameTierClose: { twotone: ["LTS 1"], blended: ["LTS 1", "LTS 2", "LTS 4", "Avoid"], cvd: ["LTS 4"] } as Record<string, string[]>,
   /**
-   * Greyscale print: luminance no longer falls with stress. LTS 3's yellow (0.60) is the
-   * lightest tier, lighter than LTS 1 (0.57). (LTS 4's red, 0.18, is darker than LTS 2 since
-   * 2026-10-31.) Every neighbouring pair is still 1.4:1 or more apart. A ring does not change it.
+   * Greyscale print: luminance no longer falls with stress. LTS 3's yellow (0.60) is lighter
+   * than LTS 2 (0.28); LTS 1's pale aqua (0.72 since 2026-12-15) is the lightest. (LTS 4's red,
+   * 0.18, is darker than LTS 2 since 2026-10-31.) Every neighbouring pair is still 1.4:1 or more apart. A ring does not change it.
    */
   greyscaleOutOfOrder: ["LTS 3"],
   /**
@@ -54,11 +54,11 @@ export const DEFAULT_CONFLICTS = {
   /** Avoid against LTS 4: 13.2 CIEDE2000 under tritanopia (red against magenta), under the warm palette's 20 (the dash-dot, width and edge still differ). A ring does not change the lines. */
   avoidNearLts4: true,
   /**
-   * The bike-facility rails against Avoid's magenta (2026-10-31): the protected lane's violet
-   * (#a21caf) is 13.4 CIEDE2000 from it, under the rails' 15 (5.5 under protanopia). The rails'
-   * pattern (the protected lane's blocks) and their place beside the line, not on it, still differ.
+   * The bike-facility rails against Avoid's magenta: the protected lane's violet (#a21caf) was 13.4
+   * CIEDE2000 from it (5.5 under protanopia, 2026-10-31). None since 2026-12-15: the rail is a dark
+   * teal (#115e59), 41.7 from Avoid, 16.4 at worst (deuteranopia).
    */
-  railsNearAvoid: ["protected"] as string[],
+  railsNearAvoid: [] as string[],
   /**
    * Avoid against LTS 4 in grey: the magenta and the red are 1.07:1 apart in luminance (2026-10-31),
    * under the 1.8:1 the warm palette keeps. Their edges (white and a near-black ring against a
