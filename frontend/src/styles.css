@@ -7669,7 +7669,7 @@ details.fold > summary .icon {
 
 .note-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-height: 28px;
   margin: 2px 0;
@@ -7677,17 +7677,10 @@ details.fold > summary .icon {
   border-radius: 6px;
 }
 
+/* A note wraps, never cut off (the owner, 2026-12-15: "Having this text truncate doesn't make sense"). */
 .note-line .note-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A note shown short (RoutePanel's NoteLine `short`: the walks, a loop that returns the same way) wraps, never cut off. */
-.note-line.note-wrap .note-text {
-  white-space: normal;
-  overflow: visible;
+  overflow-wrap: anywhere;
 }
 
 /* Weather along the route (lib/weather.ts): the whole line wraps, so the NWS link is never cut off. */
