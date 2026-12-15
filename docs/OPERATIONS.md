@@ -1665,11 +1665,12 @@ LTS 1 and 2 are as they were in colour (their edges changed with items 356 and
 357: LTS 1 #2f5d47, LTS 2 a slate blue #1a2638 with steel-blue gaps #7a8fa3).
 Two readings were built for the owner to choose between, and since item 351
 ("2 tone is better", "Make two-tone the default") the default is `twotone` (the
-first colour as the line, the second as its casing: LTS 3 yellow #f2c21b on
+first colour as the line, the second as its casing: LTS 1 pale aqua #b3e6e0 since 2026-12-15
+(#9ed3ac before; a beta tester found LTS 1 and 1.5 too similar), LTS 3 yellow #f2c21b on
 orange #f28c28, ringed in near-black #1c1917 since item 371, which also lightened the yellow
 to #f3c81a; since 2026-10-31, "today's orange should be 3.5 with 4 at some sort of red and 4.5
 darkred": LTS 4 red #e3261c on a near-black red #560a0e, and Avoid the route's magenta #d6008f
-on white, ringed; the half steps have colours of their own, `HALF_PALETTES`: 1.5 #6fc48a,
+on white, ringed; the half steps have colours of their own, `HALF_PALETTES`: 1.5 #50d490 (#6fc48a before 2026-12-15),
 2.5 #9fb83a, 3.5 the old LTS 4's orange on red #c81e1e, ringed, 4.5 #560a0e on #e3261c, ringed),
 which needs no address parameter. `blended`, the default before (LTS 3 amber,
 #bf730b, over a dark amber-brown casing, #45290a; LTS 4 a saturated red,
@@ -4969,10 +4970,37 @@ subheading and lines starting `- ` a bulleted list. Each section's anchor comes 
 (`#calvert-st-nw-bridge`), so renaming a heading changes its link. A section can carry a **shape**
 (a GeoJSON Point, LineString or MultiLineString, at most 500 positions) and a **marker** (up to 3
 characters, as `1` or `A`): when any section has one, the page shows a zoomable map under the summary
-with every shape and marker, and a click or tap goes to that section. The list of sections under it
-holds the same links for keyboards, screen readers and pages without script. The first figure under
-the summary stays the link preview's picture and shows until the map is drawn. Figures under a
-section (place 1 and on) are that section's own maps.
+with every shape and marker (hidden from screen readers: the list of places beside it says the same).
+The first figure under the summary stays the link preview's picture and shows until the map is drawn.
+Figures under a section (place 1 and on) are that section's own maps, shown when it is opened.
+
+**Places and cards (v0.42.0).** A section with a marker or a shape is a **place**. With any place,
+the page shows the map with a ranked list of places beside it (under it on a phone), in the order
+the sections come, so rank them. Each place is a card with its marker, heading and, when given:
+**level** (up to 24 characters, how busy it is in plain words such as `Busy` or `Very busy`, shown
+exactly as given; avoid level numbers), **chips** (up to 6 short
+facts of at most 24 characters each, as `4 lanes`, `25 mph`, `21,000 cars/day`, `No bike lane`; in
+the admin one per line) and **trips** (up to 24 characters, as `+423 trips`). A tap on a card, shape
+or marker zooms the map to it and opens its body and figures in a sheet (phone) or beside the map
+(desktop), with Previous and Next; ✕, Esc or Back closes it. An optional **detour** line (up to 160
+characters, as `T St NW, +0.7 mi`) heads the opened place. A place with a shape also opens with a
+**Street View** link (Google's Maps URLs, a new tab), made from the shape alone: at a point, or where
+its marker sits halfway along its longest line, looking along the line there; nothing to write. Sections without a marker or shape (the
+method, caveats) become closed folds after the list; a post with no places keeps open sections and
+its "In this post" list. Without JavaScript each card is a closed `<details>` with the whole body.
+Chips are evidence: only what a cited source says (a count, a posted limit, the street record).
+
+**Writing for readers (v0.42.0).** Write for someone new to the project who just clicked the link
+(the owner, 2026-12-15: "written for a person without knowledge of the various jargon, or even
+what LTS is"). The summary's first sentence or two say what the post is. Explain **calm** (streets
+most people, kids and nervous riders included, would ride: quiet streets, trails, protected lanes)
+and **busy** once, then say calm or busy: no LTS numbers or half levels in the main text (a level
+may appear once in a place's folded detail, as "4 out of 4, the most stressful"). One number per
+place, said plainly ("about 1,478 trips would gain a calm route"); a second count goes once in the
+method fold. Most important first: a place opens with one line on what it is and why it matters,
+then short parts (what's there now, what would fix it, cheapest first, ways around it today, and
+how sure we are only where there's doubt), details and method in folds. Sources stay short and
+inline ("DDOT's 2024 count"); no jargon or internal names. The connector's post tools say the same.
 
 **Moving a figure already sent.** `replace: true` keeps sent figures at their old place. Send
 `drop_figures: true` with it to delete every figure, describe them again with their new places, and
@@ -6633,7 +6661,8 @@ the last day. What is read:
 | Anne Arundel County (`aacounty`) | `aacounty.org/recreation-parks/about-us/closings-cancellations` | one entry: badge, title, words |
 
 Not read yet (checked 2026-11-12): **Montgomery Parks** posts trail closures as news items and
-has no closures list page (its rainout-line status covers natural-surface trails only);
+has no closures list page (its rainout-line status covers natural-surface trails only; the
+closure agent below reads the park pages of its main paved trails since v0.42.0);
 **Arlington County**'s pages answer 403 to a script; **Prince George's** parks' alerts page is
 filled in the browser from Nixle. Each needs its own look before it can be watched.
 
@@ -6722,8 +6751,14 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 
 - **Pages** (`closure_agent.SOURCES`): NOVA Parks, the C&O conditions, Anne Arundel's closings
   (through their tested readers), the Fairfax County Park Authority's alerts, Montgomery Parks'
-  trail status, Rock Creek Park's alerts, Baltimore County's road closures and the City of
-  Laurel's road closures. Baltimore County's and Laurel's answered the beta's worker 403 on
+  trail status (its rainout line), Montgomery Parks' own pages for the parks of its main paved
+  trails (v0.42.0: Rock Creek Stream Valley and Rock Creek Regional, Sligo Creek, Northwest Branch, Paint Branch, Cabin John and Little
+  Falls stream valley parks), Rock Creek Park's alerts, Baltimore County's road closures and the
+  City of Laurel's road closures. Montgomery Parks' rainout line gives only open or closed for the
+  weather; it posts a trail's construction closures on the park's own page, so the Rock Creek
+  Trail bridge between Randolph Hills Park and Dewey Park (September to mid-December 2026) was
+  missed until v0.42.0. A park page with no notice is read too: an unchanged page costs nothing,
+  and a notice is caught when it goes up. Baltimore County's and Laurel's answered the beta's worker 403 on
   2026-11-28 (their bot screens; the agent says who it is and does not pose as a browser); the
   run line names any page that cannot be read. Arlington's long-term traffic alerts are left out:
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
@@ -6779,7 +6814,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   and a page past it keeps what was last drawn from it. The rows have no account (the worker's
   `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
-  left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
+  left alone. The run row's detail reads like "read 13 of 15 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
   trail is automatically marked closed or open have it post in closure-feed on routemaker"): each

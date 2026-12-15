@@ -1,7 +1,7 @@
 """Shared shell and drawing helpers for the /about/ documentation pages.
 
 Writes plain static HTML: no scripts (the site's CSP is script-src 'self'), inline SVG
-diagrams with a <title> and <desc> each, colours from CSS variables so both themes work.
+diagrams with a <title> and <desc> each, colors from CSS variables so both themes work.
 """
 import os
 import pathlib
@@ -82,6 +82,8 @@ V310 = RELEASE >= (0, 30, 3)  # the v0.30.3 patch carries all of release/v0.31.0
 V320 = RELEASE >= (0, 32, 0)
 # v0.41.0: "Which rating wins" as the code has it since 2026-11-13 (agency_lts.COMPARISON_ONLY).
 V410 = RELEASE >= (0, 41, 0)
+# v0.42.0 (a beta tester, 2026-12-15): LTS 1 pale aqua, 1.5 a brighter mint, protected rails teal.
+V420 = RELEASE >= (0, 42, 0)
 # #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
 RESUME_JOIN = V152
 # v0.13.0 (#570): Purple Line construction closures, read by hand.
@@ -178,6 +180,9 @@ LTS = {
 if V153:
     # #780: today's orange moves to 3.5; LTS 4 is red, 4.5 dark red, and Avoid the route's magenta.
     LTS.update({4: ("#e3261c", "#ffffff"), 4.5: ("#560a0e", "#ffffff"), 5: ("#d6008f", "#ffffff")})
+if V420:
+    # A beta tester, 2026-12-15: LTS 1 and 1.5 were too similar; LTS 1 is a pale aqua.
+    LTS[1] = ("#b3e6e0", "#1c1917")
 
 CSS = """
   :root {
@@ -310,7 +315,7 @@ def page(slug: str, title: str, description: str, body: str, refs: list[tuple[st
 </main>
 <footer>
   <p>Part of RouteMaker's documentation. It describes version {VERSION}. The code is
-  open source under the MIT licence:
+  open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
@@ -360,7 +365,7 @@ def marker(fid: str) -> str:
 
 
 def box(x, y, w, h, lines, cls="bx", bold_first=True, rx=6, text_cls=None, lh=16):
-    """A box with centred lines; a narrow layout passes lh=NARROW_LH for its larger type."""
+    """A box with centered lines; a narrow layout passes lh=NARROW_LH for its larger type."""
     out = [f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}"/>']
     n = len(lines)
     top = y + h / 2 - (n - 1) * lh / 2 + (5.5 if lh > 16 else 4.5)

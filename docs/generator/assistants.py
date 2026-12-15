@@ -335,7 +335,7 @@ search runs, which is slower on a long ride.</p>{NAMES_NEAR}
 by train. Distances to Metro are in a straight line, from the same station file the map uses{c('stations')}.</p>
 {fig_loop}
 <ul>
-<li>The loop is centred on DC unless you name another centre or a start.</li>
+<li>The loop is centered on DC unless you name another center or a start.</li>
 <li>On Default it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
 keep their own starting setting. Mass Ride and the two-point ride types do not plan loops.</li>
 <li>The site plans at most 124 mi [200 km] of straight lines between points, so past about 150 mi

@@ -112,6 +112,22 @@ export async function render(ui: ReactNode): Promise<Screen> {
   document.body.append(container);
   const root = createRoot(container);
   await act(async () => root.render(ui));
+  return screenOf(container, (next) => act(async () => root.render(next)), () => act(async () => root.unmount()));
+}
+
+/**
+ * Puts a server-drawn page's markup (a blog post's, core/network_posts.py) into a fresh container, for a script that
+ * enhances it, and returns the same ways to look at it. Removed after the test.
+ */
+export async function renderHtml(html: string): Promise<Screen> {
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.append(container);
+  const none = async () => {};
+  return screenOf(container, none, none);
+}
+
+function screenOf(container: HTMLElement, rerender: (ui: ReactNode) => Promise<void>, unmount: () => Promise<void>): Screen {
   const all = (role: string, name?: string | RegExp): HTMLElement[] => {
     const selector = ROLES[role] ?? `[role="${role}"]`;
     // A dialog lives where React put it, sometimes outside the container (a portal): look over the whole page.
@@ -129,10 +145,10 @@ export async function render(ui: ReactNode): Promise<Screen> {
     button: (name) => get("button", name),
     dialog: (name) => get("dialog", name),
     text: () => (container.textContent ?? "").replace(/\s+/g, " ").trim(),
-    rerender: async (next) => act(async () => root.render(next)),
+    rerender,
     unmount: async () => {
       if (!mounted.delete(screen)) return;
-      await act(async () => root.unmount());
+      await unmount();
       container.remove();
     },
   };

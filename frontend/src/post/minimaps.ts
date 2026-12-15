@@ -12,18 +12,15 @@ export const MINIMAP_FAR = "1600px 0px";
 export type Observe = (callback: (entries: { target: Element; isIntersecting: boolean }[]) => void, margin: string) => { observe(el: Element): void };
 
 /** Each section's small map, made when it nears the screen and let go when far from it. `make` draws one and
- * returns what lets it go; `stretches` are the page data's lines (or, on a Network and advocacy post, its sections:
- * networkPage.ts), which each host found by `selector` names by its data-section; one `usable` refuses is left alone. */
-export function showMinimaps<T = number[][]>(
+ * returns what lets it go; `stretches` are the page data's lines, which each host names by its data-section. */
+export function showMinimaps(
   doc: Pick<Document, "querySelectorAll">,
-  stretches: readonly T[],
-  make: (host: HTMLElement, stretch: T) => () => void,
+  stretches: readonly number[][][],
+  make: (host: HTMLElement, stretch: number[][]) => () => void,
   observe: Observe | null = typeof IntersectionObserver === "undefined" ? null : (callback, margin) => new IntersectionObserver(callback, { rootMargin: margin }),
-  selector = ".section-map[data-section]",
-  usable: (stretch: T | undefined) => boolean = (stretch) => Array.isArray(stretch) && stretch.length >= 2,
 ): void {
   const lineOf = (host: Element) => stretches[Number((host as HTMLElement).dataset.section)];
-  const hosts = [...doc.querySelectorAll<HTMLElement>(selector)].filter((host) => usable(lineOf(host)));
+  const hosts = [...doc.querySelectorAll<HTMLElement>(".section-map[data-section]")].filter((host) => (lineOf(host)?.length ?? 0) >= 2);
   const shown = new Map<Element, () => void>();
   const draw = (host: Element) => {
     if (shown.has(host)) return;

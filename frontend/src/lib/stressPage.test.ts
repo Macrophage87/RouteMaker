@@ -63,7 +63,7 @@ test("it has the landmarks a screen reader moves by, and a skip link to the cont
 
 // Each level's map colors in words, pinned verbatim (the mutation re-check's N6b).
 const MAP_WORDS = [
-  "On the map: a thin, solid light green line with a dark green edge.",
+  "On the map: a thin, solid pale aqua line with a dark green edge.",
   "On the map: long green dashes with a dark blue edge.",
   "On the map: short yellow dashes on orange, with a black edge.",
   "On the map: very long red dashes on a dark red edge, in a wider line.",

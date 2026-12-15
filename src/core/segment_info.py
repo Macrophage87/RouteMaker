@@ -316,6 +316,8 @@ OPTIONAL_COLUMNS = (
     "map_class",
     "road_speed_mph",
     "road_lanes",
+    "road_lanes_fewer",
+    "volume_check",
     "road_oneway",
     "attr_sources",
     "stress_adjustment_id",
@@ -1049,6 +1051,31 @@ def _speed_how(row: dict) -> str:
     return "recorded by the city" if _attr(row, "maxspeed") in CITY_RECORDED else "posted"
 
 
+def lanes_words(row: dict) -> str:
+    """A road's through lanes as read (`road_lanes`, the busier direction's): "2 each way",
+    "2 one way, 1 the other" where the quieter direction has fewer (`road_lanes_fewer`), "2 in
+    this direction" on a one-way street or one side of a divided road."""
+    lanes = row.get("road_lanes")
+    if row.get("road_oneway") is True:
+        return f"{lanes} in this direction"
+    fewer = row.get("road_lanes_fewer")
+    if fewer is not None and lanes is not None and fewer < lanes:
+        return f"{lanes} one way, {fewer} the other"
+    return f"{lanes} each way"
+
+
+# Said after a count that looks wrong (`segment.volume_check`, `pipeline.count_checks`):
+# information only, the count is used as it stands. A sentence of its own, not a bare middle
+# dot, which a screen reader reads as "dot" or skips (review of PR #1730).
+CHECK_MARK = ". Check: "
+
+
+def count_check(row: dict) -> str:
+    """ ". Check: 3.3 times the 2020 count (10,030)" after a flagged count; empty otherwise."""
+    check = row.get("volume_check")
+    return f"{CHECK_MARK}{check}" if check else ""
+
+
 def traffic_rows(row: dict) -> list[dict]:
     rows = []
     path = bool(row.get("is_trail_class"))
@@ -1062,7 +1089,7 @@ def traffic_rows(row: dict) -> list[dict]:
             value = (
                 f"{lanes} in this direction (a one-way street, or one side of a divided road)"
                 if oneway
-                else f"{lanes} each way"
+                else lanes_words(row)
             )
             rows.append(_row("Lanes", value, source))
         elif "lanes" in assumed:
@@ -1102,7 +1129,7 @@ def traffic_rows(row: dict) -> list[dict]:
         value = f"{int(aadt):,} vehicles a day (annual average)" + (
             f", {year} count" if year else ", year not known"
         )
-        rows.append(_row("Traffic volume", value, source))
+        rows.append(_row("Traffic volume", value + count_check(row), source))
     elif not path:
         rows.append(_row("Traffic volume", "No count", None))
     return rows
@@ -1539,7 +1566,7 @@ def _summary_rows(row: dict, router: dict, open_: bool | None) -> list[dict]:
         lanes = row.get("road_lanes")
         way = "in this direction" if row.get("road_oneway") is True else "each way"
         if lanes is not None:
-            add("lanes", "Lanes", f"{lanes} {way}")
+            add("lanes", "Lanes", lanes_words(row))
         elif "lanes" in assumed:
             add("lanes", "Lanes", f"1 {way}, assumed")
     aadt = row.get("volume_aadt")
@@ -1547,7 +1574,11 @@ def _summary_rows(row: dict, router: dict, open_: bool | None) -> list[dict]:
         who = VOLUME_SHORT.get(str(row.get("volume_source") or ""), "")
         year = row.get("volume_year")
         credit = " ".join(str(x) for x in (who, year) if x)
-        add("traffic", "Traffic", f"{int(aadt):,} a day" + (f" ({credit})" if credit else ""))
+        add(
+            "traffic",
+            "Traffic",
+            f"{int(aadt):,} a day" + (f" ({credit})" if credit else "") + count_check(row),
+        )
     facility = row.get("facility")
     against = " (against traffic only)" if row.get("facility_shown") else ""
     facility = row.get("facility_shown") or facility
@@ -1843,7 +1874,7 @@ def road_facts(row: dict) -> list[dict]:
             fact(
                 "traffic",
                 "Traffic",
-                f"{int(aadt):,} vehicles a day",
+                f"{int(aadt):,} vehicles a day" + count_check(row),
                 RECORD,
                 f"{who} count" if who else "Traffic count",
                 str(year) if year else None,
@@ -1870,7 +1901,7 @@ def road_facts(row: dict) -> list[dict]:
             fact(
                 "lanes",
                 "Through lanes",
-                f"{lanes} {way}",
+                lanes_words(row),
                 RECORD,
                 short,
                 detail=f"Source: {long}. {FACT_USE['lanes']}",
@@ -2007,6 +2038,11 @@ def with_facts(summary: list[dict], row: dict, facts: list[dict]) -> list[dict]:
 _COUNT_WORDS = {1: "One", 2: "Two", 3: "Three", 4: "Four"}
 
 
+def _number_words(text: str) -> str:
+    """ "one way, 1 the other" -> "one way, one the other"."""
+    return re.sub(r"\b[1-4]\b", lambda m: _COUNT_WORDS[int(m.group())].lower(), text)
+
+
 def plain_sentence(facts: list[dict]) -> str | None:
     """The road in one plain sentence from its facts: "Two lanes each way at 25 mph, about
     24,100 vehicles a day." Estimates are said as such; None with no facts."""
@@ -2021,14 +2057,14 @@ def plain_sentence(facts: list[dict]) -> str | None:
         count, _, rest = lanes["value"].partition(" ")
         n = int(count) if count.isdigit() else None
         noun = "lane" if n == 1 else "lanes"
-        parts.append(f"{_COUNT_WORDS.get(n, count)} {noun} {rest}")
+        parts.append(f"{_COUNT_WORDS.get(n, count)} {noun} {_number_words(rest)}")
     if speed and speed["kind"] == RECORD:
         mph = _SPEED.search(speed["value"])
         if mph:
             parts.append(f"at {mph.group(1)} mph")
     head = " ".join(parts)
     if traffic and traffic["kind"] == RECORD:
-        tail = f"about {traffic['value']}"
+        tail = f"about {traffic['value'].split(CHECK_MARK)[0]}"
     elif traffic:
         tail = "traffic not counted"
     else:
@@ -2044,7 +2080,7 @@ def _traffic_words(fact: dict | None) -> str | None:
     if fact is None:
         return None
     # An uncounted road says nothing of its traffic here: the facts and the best-guess line do.
-    return f"about {fact['value']}" if fact["kind"] == RECORD else None
+    return f"about {fact['value'].split(CHECK_MARK)[0]}" if fact["kind"] == RECORD else None
 
 
 def _lane_words(fact: dict | None, row: dict) -> str | None:
@@ -2056,7 +2092,7 @@ def _lane_words(fact: dict | None, row: dict) -> str | None:
     if n is None:
         return None
     noun = "lane" if n == 1 else "lanes"
-    return f"{_COUNT_WORDS.get(n, count).lower()} {noun} of traffic {rest}"
+    return f"{_COUNT_WORDS.get(n, count).lower()} {noun} of traffic {_number_words(rest)}"
 
 
 def _road_details(facts: list[dict], row: dict) -> str:

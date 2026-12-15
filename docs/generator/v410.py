@@ -38,9 +38,9 @@ of sections under the map has the same links, for keyboards, screen readers and 
 
 R_PERMIT_SPOTS = {
     "using": [
-        ("""Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
+        ("""Layers shows. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
 the spots you passed and have not answered.</li>""",
-         """Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
+         """Layers shows. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
 the spots you passed and have not answered.</li>
 <li>A long DDOT road-closure permit shows as a spot asking <strong>Is this road closed?</strong> (Yes or No); an
 admin confirms a Yes before routes change.</li>""", 1),

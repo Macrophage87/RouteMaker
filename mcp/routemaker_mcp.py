@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.41.0"
+SERVER_VERSION = "0.42.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -7656,6 +7656,9 @@ TOOLS = [
             " To revise it, send the same slug with replace: true (sections are replaced); a"
             " post that has left draft is refused. Refused too if the route starts, ends or"
             " stops in the admin's Home circle. Answers the draft page's link and its figures."
+            " Write short, for a newcomer who just clicked the link: the ride first; calm and"
+            " busy explained once, no LTS numbers or half levels in the main text; most"
+            " important first, details later; no jargon or internal names."
         ),
         "inputSchema": {
             "type": "object",
@@ -7753,8 +7756,14 @@ TOOLS = [
             " instance admin on the site's own connector. To revise it, send the same slug with"
             " replace: true (sections are replaced); a post that has left draft is refused."
             " Bodies are plain text: a blank line starts a paragraph, a line '## X' a"
-            " subheading, lines starting '- ' a bulleted list. A section with a map shape is"
-            " drawn on the post's headline map with its marker, linking to the section."
+            " subheading, lines starting '- ' a bulleted list. A section with a marker or map"
+            " shape is a place: a card in the ranked list beside the headline map (level,"
+            " chips, trips), which opens it with its body; a shape is drawn on the map."
+            " Write short, for a newcomer who just clicked the link: what the post is first;"
+            " calm (streets most people, kids and nervous riders included, would ride) and busy"
+            " explained once, no LTS numbers or half levels in the main text; one plain number"
+            " per place; most important first, details and method in folds; no jargon or"
+            " internal names."
             " Answers the draft page's link and an upload_url for each figure and file"
             " described."
         ),
@@ -7809,8 +7818,45 @@ TOOLS = [
                                 "type": "string",
                                 "maxLength": 3,
                                 "description": (
-                                    "Optional: the shape's label on the map and beside the"
-                                    ' heading, as "1" or "A".'
+                                    "Optional: the shape's label on the map and on its card,"
+                                    ' as "1" or "A". A section with a marker or a shape is a'
+                                    " place: a card in the ranked list beside the map, in"
+                                    " the order sent (rank them). Other sections are closed"
+                                    " folds after the list."
+                                ),
+                            },
+                            "level": {
+                                "type": "string",
+                                "maxLength": 24,
+                                "description": (
+                                    "Optional, a place's card: how busy it is, in plain words"
+                                    ' like "Busy" or "Very busy", shown as given; avoid level'
+                                    " numbers."
+                                ),
+                            },
+                            "chips": {
+                                "type": "array",
+                                "maxItems": 6,
+                                "items": {"type": "string", "minLength": 1, "maxLength": 24},
+                                "description": (
+                                    "Optional, a place's card: the facts behind its level,"
+                                    ' each short, as "4 lanes", "25 mph", "21,000 cars/day",'
+                                    ' "No bike lane". Only what a cited source says.'
+                                ),
+                            },
+                            "trips": {
+                                "type": "string",
+                                "maxLength": 24,
+                                "description": (
+                                    'Optional, a place\'s card: trips a fix gains, as "+423 trips".'
+                                ),
+                            },
+                            "detour": {
+                                "type": "string",
+                                "maxLength": 160,
+                                "description": (
+                                    "Optional, a place: the nearest calm detour in one line,"
+                                    ' as "T St NW, +0.7 mi", shown when the place is opened.'
                                 ),
                             },
                         },
