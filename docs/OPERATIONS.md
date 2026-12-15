@@ -6634,7 +6634,7 @@ the last day. What is read:
 
 Not read yet (checked 2026-11-12): **Montgomery Parks** posts trail closures as news items and
 has no closures list page (its rainout-line status covers natural-surface trails only; the
-closure agent below reads its Rock Creek park pages since v0.42.0);
+closure agent below reads the park pages of its main paved trails since v0.42.0);
 **Arlington County**'s pages answer 403 to a script; **Prince George's** parks' alerts page is
 filled in the browser from Nixle. Each needs its own look before it can be watched.
 
@@ -6723,8 +6723,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 
 - **Pages** (`closure_agent.SOURCES`): NOVA Parks, the C&O conditions, Anne Arundel's closings
   (through their tested readers), the Fairfax County Park Authority's alerts, Montgomery Parks'
-  trail status (its rainout line), Montgomery Parks' own pages for the parks of its main paved trails (v0.42.0: Rock Creek Stream
-  Valley and Rock Creek Regional, Sligo Creek, Northwest Branch, Paint Branch, Cabin John and Little
+  trail status (its rainout line), Montgomery Parks' own pages for the parks of its main paved
+  trails (v0.42.0: Rock Creek Stream Valley and Rock Creek Regional, Sligo Creek, Northwest Branch, Paint Branch, Cabin John and Little
   Falls stream valley parks), Rock Creek Park's alerts, Baltimore County's road closures and the
   City of Laurel's road closures. Montgomery Parks' rainout line gives only open or closed for the
   weather; it posts a trail's construction closures on the park's own page, so the Rock Creek
