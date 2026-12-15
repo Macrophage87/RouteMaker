@@ -45,7 +45,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
 6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes) and the release notes
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
-   says. No dry run first: ship-held makes every check before it changes anything.
+   says. No dry run first: ship-held makes every check before it changes anything. No tmux
+   needed: a dropped connection does not leave the site down (docs/BETA-RUNBOOK.md, ship-held).
 7. **After.** Make the next release branch from main; open pull requests target it. Once a map
    swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map

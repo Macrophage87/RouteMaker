@@ -33,6 +33,9 @@
 #                                     the owner's one command to put the previous map back (graphs and
 #                                     map tables trade places with the ones the last update replaced;
 #                                     run it again to undo it); "rollback-map" below says what it does
+#   Typed at a terminal, ship-held (but --map, whose swap asks for sudo there), rollback and
+#   rollback-map run on the server by themselves and the terminal follows them: a dropped connection
+#   does not stop them ("the owner's stack-changing commands" below).
 #   auto-release.sh set-report-url URL|none
 #
 # One pass (`run`), in order; anything but a deploy only reports and changes nothing:
@@ -730,9 +733,19 @@ in_progress_line() {
 }
 # TERM, INT or HUP during a pass: systemd stopping the unit (TimeoutStartSec, a reboot, the user
 # manager ending at logout without linger), or ^C. The steps done stay in $progress for the next pass.
+# A HUP to an owner's command still in the terminal (ship-held --map, RM_CD_DETACH=no) is his
+# connection dropping: the deploy is rolled back now, output to the run log, not left for a pass
+# that the pause would keep from it (v0.42.0, 2026-12-15).
+hup_rolls_back=0
 on_signal() { # signal-name exit-code
 	trap - TERM INT HUP
-	if [ -f "$progress" ]; then
+	if [ "$1" = HUP ] && [ "$hup_rolls_back" = 1 ] && [ -f "$progress" ] && [ -n "$deploy_tag" ]; then
+		trap '' HUP TERM INT
+		exec </dev/null >>"$run_log" 2>&1
+		printf 'interrupted=%s SIGHUP\n' "$(utc)" >>"$progress"
+		say "the terminal closed mid-deploy (SIGHUP): rolling back now"
+		recover && finish interrupted "${deploy_tag:-a deploy}: the terminal closed (SIGHUP) before the deploy touched the stack; nothing changed"
+	elif [ -f "$progress" ]; then
 		printf 'interrupted=%s SIG%s\n' "$(utc)" "$1" >>"$progress"
 		finish interrupted "${deploy_tag:-a deploy}: the pass was stopped (SIG$1) mid-deploy after steps ${done_steps:-none}; $(rolled_back_when) ($progress)"
 	elif [ -n "$map_importing" ]; then
@@ -1097,6 +1110,8 @@ prune() {
 	done
 	# shellcheck disable=SC2012
 	ls -1t "$cd_dir/runs"/*.log 2>/dev/null | tail -n +31 | while IFS= read -r f; do rm -f -- "$f"; done
+	# shellcheck disable=SC2012
+	ls -1t "$cd_dir/runs"/*.out 2>/dev/null | tail -n +11 | while IFS= read -r f; do rm -f -- "$f" "$f.rc" "$f.pid"; done
 	rm -rf "$cd_dir/build"; mkdir -p "$cd_dir/build"
 }
 
@@ -1376,6 +1391,49 @@ cmd_run() {
 	return "$rc"
 }
 
+# --- the owner's stack-changing commands outlive his connection -----------------------------------
+# ship-held, rollback and rollback-map typed at a terminal run on the server by themselves: a
+# transient systemd --user unit (setsid where no user manager answers), output only to
+# $cd_dir/runs/<stamp>-<command>.out, which the terminal follows to the result line. A dropped SSH
+# connection then stops only the following (v0.42.0, 2026-12-15: a HUP mid-snapshot left the site
+# down 20 min). RM_CD_DETACH=no keeps a command in the terminal; =setsid skips systemd-run.
+detach() { # command args...
+	local how=${RM_CD_DETACH:-auto} out wrapper
+	[ -z "${RM_CD_DETACHED:-}" ] && [ "$how" != no ] && { [ -t 1 ] || [ -t 2 ]; } || return 0
+	mkdir -p "$cd_dir/runs" && chmod 700 "$cd_dir" || die "cannot write $cd_dir/runs"
+	out="$cd_dir/runs/$(utc)-$1.out"; : >"$out" || die "cannot write $out"
+	# shellcheck disable=SC2016 # expanded by the detached bash: $0 is the output file
+	wrapper='echo $$ >"$0.pid"; "$@" </dev/null >>"$0" 2>&1; echo $? >"$0.rc.new" && mv -f "$0.rc.new" "$0.rc"'
+	# Without linger the user manager stops at logout and would TERM the unit: setsid instead.
+	if [ "$how" = auto ] && command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 \
+		&& [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; then
+		systemd-run --user --quiet --collect --unit="routemaker-$1-$(utc)" --setenv=RM_CD_DETACHED=1 \
+			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "$wrapper" "$out" bash "$self" "$@" \
+			</dev/null >/dev/null 2>&1 || die "systemd-run could not start $1; nothing has changed (RM_CD_DETACH=setsid tries without it)"
+	else
+		RM_CD_DETACHED=1 setsid bash -c "$wrapper" "$out" bash "$self" "$@" </dev/null >/dev/null 2>&1 &
+	fi
+	echo "auto-release: $1 runs on the server by itself; closing this window stops only this view (output: $out)"
+	follow "$out"
+	exit $?
+}
+follow() { # output-file: shown as it grows until the pass ends; returns the pass's exit status
+	local out=$1 shown=0 size rc pid waited=0
+	while :; do
+		rc=$(cat "$out.rc" 2>/dev/null)
+		size=$(stat -c %s "$out" 2>/dev/null || echo 0)
+		[ "$size" -le "$shown" ] || { tail -c +"$((shown + 1))" "$out" | head -c "$((size - shown))"; shown=$size; }
+		[ -z "$rc" ] || { rm -f "$out.rc" "$out.pid"; return "$rc"; }
+		pid=$(cat "$out.pid" 2>/dev/null)
+		if [ -n "$pid" ]; then
+			kill -0 "$pid" 2>/dev/null || [ -f "$out.rc" ] || { echo "auto-release: FAILED: the pass ended without a result; auto-release.sh status (output: $out)"; return 1; }
+		elif [ $((waited += 1)) -gt 30 ]; then
+			echo "auto-release: FAILED: the pass did not start; auto-release.sh status (output: $out)"; return 1
+		fi
+		sleep 1
+	done
+}
+
 # --- ship-held: a held release (one that carries a map) by the owner's one command ---------------
 # `auto-release.sh ship-held vX.Y.Z (--map RUN_URL | --no-map) [--allow-sha-mismatch] [--dry-run]`:
 # what the per-release hand-ship scripts did, checked in. For a tag the agent held because it
@@ -1536,7 +1594,7 @@ sudo_first() { # what needs it
 		</dev/null >/dev/null 2>&1 9>&- &
 }
 cmd_ship_held() {
-	local tag="" map="" no_map=0 allow="" dry=0 accept=0 stamp
+	local tag="" map="" no_map=0 allow="" dry=0 accept=0 stamp args=("$@")
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--map) [ $# -ge 2 ] || die "--map needs the run's s3:// address"; map=$2; shift ;;
@@ -1554,6 +1612,8 @@ cmd_ship_held() {
 	case "$map" in '' | s3://?*) ;; *) die "--map takes the cloud run's s3:// address" ;; esac
 	case "$map" in *[!A-Za-z0-9._~:/=+-]*) die "--map: an address with a character a run's address does not use" ;; esac
 	dry_run=$dry
+	# With --map it stays in the terminal: the swap's sudo is asked there (a HUP then rolls the code back).
+	[ "$dry" = 1 ] || [ -n "$map" ] || detach ship-held "${args[@]}"
 	mkdir -p "$cd_dir/hold" "$cd_dir/failed" "$cd_dir/backups" "$cd_dir/runs" "$cd_dir/build" && chmod 700 "$cd_dir" "$cd_dir/backups"
 	exec 9>"$cd_dir/lock"
 	flock -n 9 || die "a pass is running; wait for it (auto-release.sh pause --wait) and try again"
@@ -1570,6 +1630,7 @@ cmd_ship_held() {
 		trap 'on_signal TERM 143' TERM
 		trap 'on_signal INT 130' INT
 		trap 'on_signal HUP 129' HUP
+		hup_rolls_back=1
 		say "auto-release ship-held $tag at $stamp"
 	else
 		say "auto-release ship-held $tag at $stamp (dry run: changes nothing)"
@@ -1688,7 +1749,7 @@ rollback_pass() { # dry-run keep-db restore-db force
 }
 
 cmd_rollback() {
-	local dry=0 keep_db=0 restore_db=0 force=0 stamp
+	local dry=0 keep_db=0 restore_db=0 force=0 stamp args=("$@")
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--dry-run) dry=1 ;;
@@ -1701,6 +1762,7 @@ cmd_rollback() {
 	done
 	[ "$keep_db$restore_db" != 11 ] || die "rollback: --keep-db or --restore-db, not both"
 	dry_run=$dry
+	[ "$dry" = 1 ] || detach rollback "${args[@]}"
 	mkdir -p "$cd_dir" && chmod 700 "$cd_dir"
 	mkdir -p "$cd_dir/hold" "$cd_dir/failed" "$cd_dir/backups" "$cd_dir/runs" "$cd_dir/build"
 	chmod 700 "$cd_dir/backups"
@@ -1714,6 +1776,7 @@ cmd_rollback() {
 		trap 'on_signal TERM 143' TERM
 		trap 'on_signal INT 130' INT
 		trap 'on_signal HUP 129' HUP
+		hup_rolls_back=1
 		say "auto-release rollback at $stamp"
 	else
 		say "auto-release rollback at $stamp (dry run: changes nothing)"
@@ -1839,7 +1902,7 @@ map_signal() { # signal-name exit-code
 	exit "$2"
 }
 cmd_rollback_map() {
-	local dry=0 graphs_only=0 stamp
+	local dry=0 graphs_only=0 stamp args=("$@")
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--dry-run) dry=1 ;;
@@ -1849,6 +1912,7 @@ cmd_rollback_map() {
 		shift
 	done
 	dry_run=$dry
+	[ "$dry" = 1 ] || detach rollback-map "${args[@]}"
 	mkdir -p "$cd_dir/runs" && chmod 700 "$cd_dir"
 	exec 9>"$cd_dir/lock"
 	flock -n 9 || die "a pass is running; wait for it (auto-release.sh pause --wait) and try again"

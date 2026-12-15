@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -727,6 +728,7 @@ case "$*" in
   *pg_stat_activity*) echo 0 ;;
   *"migrate --check"*) [ -n "${STUB_PENDING:-}" ] && [ ! -f "$STUB_MIGRATED" ] && exit 1 ;;
   *"migrate --noinput"*) touch "$STUB_MIGRATED"
+    [ -n "${STUB_SLEEP_AT_MIGRATE:-}" ] && sleep "$STUB_SLEEP_AT_MIGRATE"
     # STUB_KILL_AT_*: the whole process group is signalled, as systemd stops a unit's cgroup
     [ -n "${STUB_KILL_AT_MIGRATE:-}" ] && kill -"$STUB_KILL_AT_MIGRATE" 0 ;;
   *sync_upstreams*) exit "${STUB_SYNC_RC:-0}" ;;
@@ -975,7 +977,17 @@ class Beta:
 
     def agent(self, *args: str, session: bool = False, **env: str) -> subprocess.CompletedProcess:
         # session: a process group of its own, so a stub can signal the whole pass (as systemd does)
-        full = {
+        return subprocess.run(
+            ["bash", str(AGENT), *args],
+            capture_output=True,
+            text=True,
+            env=self.env(**env),
+            check=False,
+            start_new_session=session,
+        )
+
+    def env(self, **env: str) -> dict[str, str]:
+        return {
             "PATH": f"{self.bin}:{os.environ['PATH']}",
             "HOME": str(self.tmp),
             "RM_VARS": str(self.vars),
@@ -991,14 +1003,6 @@ class Beta:
             "GIT_CONFIG_NOSYSTEM": "1",
             **env,
         }
-        return subprocess.run(
-            ["bash", str(AGENT), *args],
-            capture_output=True,
-            text=True,
-            env=full,
-            check=False,
-            start_new_session=session,
-        )
 
     def status(self) -> str:
         return (self.cd / "status").read_text()
@@ -3464,6 +3468,59 @@ def test_a_map_that_does_not_download_never_reaches_the_swap(beta: Beta) -> None
     assert "--swap" not in beta.calls()
     assert (beta.cd / "deployed-tag").read_text() == "v0.2.0\n"
     assert (beta.cd / "PAUSED").exists()
+
+
+def _until(what, seconds: float = 60) -> None:
+    deadline = time.time() + seconds
+    while not what():
+        assert time.time() < deadline, "timed out"
+        time.sleep(0.1)
+
+
+def test_ship_held_at_a_terminal_finishes_after_the_terminal_goes(beta: Beta) -> None:
+    # v0.42.0, 2026-12-15: the owner's SSH connection dropped mid-snapshot and the site stayed down.
+    sha = _map_release(beta, MIG)
+    master, slave = os.openpty()
+    env = beta.env(RM_CD_DETACH="setsid", STUB_SLEEP_AT_MIGRATE="3", STUB_PENDING="1", **UP)
+    view = subprocess.Popen(
+        ["bash", str(AGENT), "ship-held", "v0.2.0", "--no-map"],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=env,
+        start_new_session=True,
+    )
+    os.close(slave)
+    seen = b""
+    try:
+        _until(lambda: "migrate --noinput" in beta.calls())
+        while b"run log:" not in seen:  # the view shows the pass as it goes
+            seen += os.read(master, 65536)
+        view.send_signal(signal.SIGHUP)  # the connection drops: only the view goes
+        view.wait(10)
+    finally:
+        view.kill()
+        os.close(master)
+    assert b"runs on the server by itself" in seen and b"run log:" in seen, seen
+    _until(lambda: list(beta.cd.glob("runs/*-ship-held.out.rc")))
+    assert "deployed: v0.2.0" in beta.status()
+    assert beta.head() == sha and not (beta.cd / "in-progress").exists()
+    out = next(beta.cd.glob("runs/*-ship-held.out")).read_text()
+    assert "result: deployed: v0.2.0" in out
+    _order(beta.calls(), "stop api worker", "migrate --noinput", "up -d api worker", "smoke")
+
+
+def test_ship_held_with_a_map_rolls_back_when_its_terminal_closes(beta: Beta) -> None:
+    # It stays in the terminal (the swap's sudo is asked there), so a HUP rolls the code back now.
+    _map_release(beta, MIG)
+    run = {**UP, "STUB_PENDING": "1", "STUB_KILL_AT_MIGRATE": "HUP"}
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, session=True, **run)
+    assert done.returncode == 129, done.stdout + done.stderr
+    assert "rolled-back" in beta.status() and "stopped mid-deploy" in beta.status()
+    assert beta.head() == beta.v1 and not (beta.cd / "in-progress").exists()
+    assert (beta.cd / "deployed-tag").read_text() == "v0.1.0\n"
+    _order(beta.calls(), "migrate --noinput", "pg_restore", "up -d api worker")
+    assert "import" not in beta.calls()
 
 
 def test_ship_held_code_that_fails_rolls_back_and_installs_no_map(beta: Beta) -> None:

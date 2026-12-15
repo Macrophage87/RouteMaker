@@ -1475,6 +1475,9 @@ ships the same way (a data path's sudo line, printed in the refusal, goes first;
 sudo line is printed at the end). A compose image line, an odd file name, a removed migration and a
 migration that reads the map tables (it must run after the new map is in) are still shipped by hand. It also waits out a running pre-draw and the nightly backup's slot. If the map fails after the code is live, the code stays, the agent stays
 paused, and the report says what to run next.
+Typed over SSH, `ship-held` (but `--map`), `rollback` and `rollback-map` run on by themselves; a
+dropped connection stops only the view of them (`auto-release.sh status` then). With `--map` it
+stays in the terminal for sudo, and a dropped connection mid-deploy rolls the code back.
 
 ### The release workflow
 
