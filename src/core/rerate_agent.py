@@ -22,7 +22,9 @@ read by hand.
   flagged as looking wrong, its lanes differ by direction or its Why note disagrees with its
   facts (`fact_risks`), the skeptic is told to check those facts by name. A road of several
   ways (a survey spot's) is rated only with the ways whose counts are like its own
-  (`like_counts`), and the rater is given each way's count, never a range.
+  (`like_counts`), and the rater is given each way's count, never a range; the spot's other
+  ways are split off into items of their own by count (`count_groups`), each keyed by its
+  first way, so each is rated and none is lost (the count split off is logged).
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
   where not or where the answer could not be a loadable row (a closed road, or a note the loader
   refuses: `note_problem`). A newer draft supersedes the older open ones it wholly covers, and
@@ -204,7 +206,8 @@ COUNT_SPREAD = 0.15
 
 def like_counts(way: int, ways: list[int], counts: dict[int, int | None]) -> list[int]:
     """The ways of `ways` rated with `way`: those whose own count is within `COUNT_SPREAD` of
-    its count (uncounted with uncounted). The rest keep their level for a listing of their own."""
+    its count (uncounted with uncounted). The rest are rated in groups of their own
+    (`count_groups`)."""
     base = counts.get(way)
 
     def like(other: int | None) -> bool:
@@ -213,6 +216,19 @@ def like_counts(way: int, ways: list[int], counts: dict[int, int | None]) -> lis
         return max(base, other) <= min(base, other) * (1 + COUNT_SPREAD)
 
     return [w for w in ways if w == way or like(counts.get(w))]
+
+
+def count_groups(way: int, ways: list[int], counts: dict[int, int | None]) -> list[list[int]]:
+    """`ways` in groups of like counts (`like_counts`): the first is `way`'s, each other is
+    led by its first way, in `ways`' order. Every way is in exactly one group, so a way left out
+    of the spot's group is rated in a group of its own, not dropped."""
+    groups = [like_counts(way, ways, counts)]
+    left = [w for w in ways if w not in groups[0]]
+    while left:
+        group = like_counts(left[0], left, counts)
+        groups.append(group)
+        left = [w for w in left if w not in group]
+    return groups
 
 
 def fact_risks(road: Road) -> list[str]:
@@ -412,28 +428,54 @@ def survey_roads(schema: str, today, done: set) -> list[Road]:
         key = (
             f"s:{spot_id}:{every[0]['day']}:{SurveyAnswer.objects.filter(spot_id=spot_id).count()}"
         )
-        if key in done:
-            continue
-        way = int(spot["point_way"])
-        live = (
-            stress_review._way_rows(schema, "WHERE osm_way_id = %s", [way])
-            if (stress_review._table_exists(schema))
-            else []
-        )
-        out.append(
-            Road(
-                key=key,
-                source=RerateDraft.Source.SURVEY,
-                way=way,
-                ways=[int(w) for w in spot.get("ways") or [way]],
-                name=str(spot.get("road") or ""),
-                old_step=live[0]["step"] if live else None,
-                old_why=_old_why(_pinned(way)) or str(spot.get("why") or ""),
-                changed="riders answered the survey at this spot",
-                facts=[],
-                answers=every,
+        point = int(spot["point_way"])
+        ways = [int(w) for w in spot.get("ways") or [point]]
+        if point not in ways:
+            ways.insert(0, point)
+        counts: dict[int, int | None] = {}
+        table = stress_review._table_exists(schema)
+        if len(ways) > 1 and table:
+            from . import rated_facts_live
+
+            held = rated_facts_live.facts_now(schema, ways)
+            counts = {w: (held.get(w) or {}).get("count") for w in ways}
+        groups = count_groups(point, ways, counts) if counts else [ways]
+        if len(groups) > 1:
+            log.info(
+                "re-rate agent: survey spot %s: %d of its %d ways split off by count into %d "
+                "item(s) of their own",
+                spot_id,
+                len(ways) - len(groups[0]),
+                len(ways),
+                len(groups) - 1,
             )
-        )
+        for n, group in enumerate(groups):
+            # The spot's own group keeps the spot's key; a group split off by count is keyed by
+            # its first way, so it has its own draft and is listed until it does.
+            way = point if n == 0 else group[0]
+            group_key = key if n == 0 else f"{key}:w{way}"
+            if group_key in done:
+                continue
+            live = stress_review._way_rows(schema, "WHERE osm_way_id = %s", [way]) if table else []
+            out.append(
+                Road(
+                    key=group_key,
+                    source=RerateDraft.Source.SURVEY,
+                    way=way,
+                    ways=group,
+                    name=str(spot.get("road") or ""),
+                    old_step=live[0]["step"] if live else None,
+                    old_why=_old_why(_pinned(way))
+                    or (str(spot.get("why") or "") if n == 0 else ""),
+                    changed="riders answered the survey at this spot"
+                    if n == 0
+                    else "riders answered the survey at a spot on this road; this way's count "
+                    "is unlike the spot's, so it is rated on its own",
+                    facts=[],
+                    answers=every,
+                    way_counts={w: counts.get(w) for w in group} if counts else {},
+                )
+            )
     return out
 
 
@@ -531,13 +573,6 @@ def run(
                 continue
             road.edited = edited.date().isoformat()
         road.facts = stress_review._facts_of(schema, road.way)
-        if len(road.ways) > 1 and stress_review._table_exists(schema):
-            from . import rated_facts_live
-
-            held = rated_facts_live.facts_now(schema, road.ways)
-            counts = {w: (held.get(w) or {}).get("count") for w in road.ways}
-            road.ways = like_counts(road.way, road.ways, counts)
-            road.way_counts = {w: counts.get(w) for w in road.ways}
         asked += 1
         try:
             fields = rate(road, client, spend)

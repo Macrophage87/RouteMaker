@@ -32,7 +32,8 @@ What counts as a change, and the margins (our defaults, unmeasured):
   stored as `lanes_each_way` (the re-rate's), the through lanes a direction the classifier
   read (`StressResult.lanes`) are different;
 - count: a count now exists where the road had none, or is more than `COUNT_MARGIN` from the
-  way's own count when rated (`count`, where stored), else outside its stored band by more
+  way's own count when rated (`count`: stored only by a re-rate draft of one way,
+  `core.rerate_agent.stored_facts`), else outside its stored band by more
   than `COUNT_MARGIN` (a road that lost its count is not listed: the road did not change, the
   match did). The way's own count comes first: a band was a group's, and a batch re-rate that
   grouped a road's ways across a band lent the busy blocks' counts to the quiet ones and hid a
@@ -226,31 +227,6 @@ def read_sidecar(path: Path) -> dict[str, dict]:
     return {adjustment: table[i] for adjustment, i in document["groups"].items()}
 
 
-def read_way_counts(path: Path) -> dict[int, int]:
-    """{way: its own count when rated} from a facts file's optional `way_counts` (`{"<way
-    id>": count}`), compared before its group's band (`changes`); empty where it has none."""
-    document = json.loads(path.read_text())
-    out: dict[int, int] = {}
-    for way, count in (document.get("way_counts") or {}).items():
-        if isinstance(count, int) and not isinstance(count, bool) and str(way).isdigit():
-            out[int(way)] = count
-    return out
-
-
-def with_way_count(rated: Rated, count: int | None) -> Rated:
-    """`rated` with the way's own count when rated, where one is stored."""
-    if count is None:
-        return rated
-    return Rated(
-        {**rated.facts, "count": count},
-        rated.file,
-        rated.decided,
-        rated.reason,
-        rated.adjustment_id,
-        rated.note,
-    )
-
-
 def stated(facts: dict) -> dict:
     """`facts` without the values its file left unstated (`UNSTATED`)."""
     return {k: v for k, v in facts.items() if v != UNSTATED}
@@ -260,7 +236,6 @@ def stated(facts: dict) -> dict:
 def _load(directory: str, _signature: tuple) -> dict[int, Rated]:
     found: dict[int, Rated] = {}
     sidecars: dict[str, dict[str, dict]] = {}
-    way_counts: dict[str, dict[int, int]] = {}
     for item in override_manifest.live(directory):
         path = Path(directory) / item.file
         try:
@@ -270,9 +245,7 @@ def _load(directory: str, _signature: tuple) -> dict[int, Rated]:
         if item.facts and item.facts not in sidecars:
             # One facts file serves several files (the re-rate's six): read it once.
             sidecars[item.facts] = read_sidecar(Path(directory).parent / item.facts)
-            way_counts[item.facts] = read_way_counts(Path(directory).parent / item.facts)
         sidecar = sidecars.get(item.facts, {}) if item.facts else {}
-        counts = way_counts.get(item.facts, {}) if item.facts else {}
         if not isinstance(document, dict):
             continue
         decided = str(document.get("decided") or "")
@@ -313,7 +286,7 @@ def _load(directory: str, _signature: tuple) -> dict[int, Rated]:
                 continue
             for way in ways:
                 if isinstance(way, int) and not isinstance(way, bool):
-                    found[way] = with_way_count(rated, counts.get(way))
+                    found[way] = rated
     return found
 
 

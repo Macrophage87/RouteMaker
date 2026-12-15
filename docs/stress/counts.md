@@ -261,7 +261,7 @@ block's.
 ```mermaid
 flowchart TD
   C[Way's count] --> O{Far from the older count,<br/>past its lanes, or far<br/>above the street's?}
-  O -->|yes| F[Used as it stands;<br/>marked check: reason]
+  O -->|yes| F[Used as it stands;<br/>marked Check, with the reason]
   O -->|no| K[Used as it stands]
 ```
 
@@ -269,7 +269,7 @@ flowchart TD
 
 - Code: `pipeline/count_checks.py` (`flags`, `OLDER_RATIO` 1.75, `STREET_RATIO` 2,
   `PLAUSIBLE_AADT`), every threshold our default, unmeasured; written by the rebuild to
-  `segment.volume_check` (`pipeline.run`'s `volume_check_of`); the street's median is
+  `segment.volume_check` (`pipeline.run.volume_check`); the street's median is
   `aadt_smoothing.SmoothingReport.medians`. Shown by `core.segment_info.count_check`.
 - The block count: `agency_roads._typical_block` (weighted by each block's share of the way,
   lower value at a tie), in place of the highest.

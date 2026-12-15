@@ -57,7 +57,7 @@ BRIDGE = road(
     volume_source="ddot",
     volume_aadt=32_676,
     volume_year=2024,
-    volume_check="3.3x the 2020 count (10,030); over 20,000 a day on 3 through lanes",
+    volume_check="3.3 times the 2020 count (10,030); over 20,000 a day on 3 through lanes",
 )
 
 
@@ -65,7 +65,7 @@ def test_the_panel_says_lanes_by_direction_and_the_counts_check() -> None:
     facts = by_id(si.road_facts(BRIDGE))
     assert facts["lanes"]["value"] == "2 one way, 1 the other"
     assert facts["traffic"]["value"] == (
-        "32,676 vehicles a day · check: 3.3x the 2020 count (10,030); over 20,000 a day on 3 "
+        "32,676 vehicles a day. Check: 3.3 times the 2020 count (10,030); over 20,000 a day on 3 "
         "through lanes"
     )
     sentence = si.plain_sentence(list(facts.values()))
@@ -73,11 +73,11 @@ def test_the_panel_says_lanes_by_direction_and_the_counts_check() -> None:
     assert "check" not in sentence
     rows = {r["label"]: r["value"] for r in si.traffic_rows(BRIDGE)}
     assert rows["Lanes"] == "2 one way, 1 the other"
-    assert "check: 3.3x the 2020 count" in rows["Traffic volume"]
+    assert "Check: 3.3 times the 2020 count" in rows["Traffic volume"]
     summary = {r["id"]: r["value"] for r in si.summary_rows(BRIDGE, {}, None)}
     assert summary["lanes"] == "2 one way, 1 the other"
     assert summary["traffic"].endswith(
-        "· check: 3.3x the 2020 count (10,030); over 20,000 a day on 3 through lanes"
+        ". Check: 3.3 times the 2020 count (10,030); over 20,000 a day on 3 through lanes"
     )
 
 
@@ -93,10 +93,10 @@ def test_a_road_the_same_each_way_and_a_one_way_read_as_before() -> None:
 
 def test_the_download_carries_the_other_directions_lanes() -> None:
     out = open_data.road_row(seg(road_lanes=2, road_lanes_fewer=1), ACCESS)
-    assert (out["lanes"], out["lanes_other"]) == (2, 1)
-    assert ("lanes_other", "INTEGER") in open_data.ROAD_FIELDS
+    assert (out["lanes"], out["lanes_fewer"]) == (2, 1)
+    assert ("lanes_fewer", "INTEGER") in open_data.ROAD_FIELDS
     assert "busier direction" in open_data.FIELD_NOTES["lanes"]
-    assert open_data.road_row(seg(road_lanes=2), ACCESS)["lanes_other"] is None
+    assert open_data.road_row(seg(road_lanes=2), ACCESS)["lanes_fewer"] is None
 
 
 def _road(facts: list[dict], changed: str = "") -> rerate_agent.Road:
@@ -119,7 +119,7 @@ def test_the_skeptic_is_told_which_risky_facts_to_check() -> None:
     risks = rerate_agent.fact_risks(road_)
     assert risks == [
         "the lanes differ by direction (2 one way, 1 the other)",
-        "the count may be wrong (3.3x the 2020 count (10,030); over 20,000 a day on 3 through "
+        "the count may be wrong (3.3 times the 2020 count (10,030); over 20,000 a day on 3 through "
         "lanes)",
         "the earlier Why note disagrees with the facts",
     ]
@@ -159,3 +159,27 @@ def test_ways_rated_as_one_have_like_counts_and_the_rater_sees_each() -> None:
     road_ = _road([])
     road_.ways, road_.way_counts = [1, 2], {1: 10030, 2: None}
     assert "Each way's own count: way 1: 10,030 a day; way 2: no count." in road_.text()
+
+
+def test_a_one_way_drawn_against_its_traffic_reads_as_a_one_way() -> None:
+    """Review of PR #1730: `oneway=-1` (traffic against the way's drawing) is a one-way: no
+    quieter direction, and the panel says "in this direction", never "one way, ... the other"."""
+    against = {
+        "highway": "secondary",
+        "oneway": "-1",
+        "lanes": "2",
+        "lanes:backward": "2",
+        "maxspeed": "25 mph",
+    }
+    assert lanes_fewer_direction(against) is None
+    assert lanes_fewer_direction({**against, "lanes:forward": "1", "lanes": "3"}) is None
+    assert lanes_per_direction(against) == 2
+    result = classify(against, aadt=9000)
+    assert (result.lanes, result.lanes_fewer) == (2, None)
+    row = road(road_lanes=2, road_lanes_fewer=None, road_oneway=True)
+    assert by_id(si.road_facts(row))["lanes"]["value"] == "2 in this direction"
+    # Even a stale quieter-direction count on a one-way row is not said.
+    assert si.lanes_words({**row, "road_lanes_fewer": 1}) == "2 in this direction"
+    assert {r["label"]: r["value"] for r in si.traffic_rows(row)}["Lanes"].startswith(
+        "2 in this direction"
+    )

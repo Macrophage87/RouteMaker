@@ -20,7 +20,8 @@ What is compared: what the table holds of the rebuild's comparison (`rerate_agen
 reads the same columns): the speed and through lanes a direction the classifier read (null
 where assumed), the count, and a road's facility. The class and the `lanes` tag are not in the
 table and are left to the rebuild, as is a path's facility (the table's is the map's). A way's
-own count when rated is compared where it is stored, its group's band only where not. And the
+own count when rated is compared where its re-rate draft stores one (a draft of one way:
+`rerate_agent.stored_facts`), its group's band only where not. And the
 row's public Why note is read for the lanes and count it states (`pipeline.note_facts`): one
 that disagrees with the live facts is listed with the reason `NOTE_DISAGREES`.
 
@@ -74,14 +75,6 @@ def _sidecars(directory: Path = RATED_FACTS_DIR) -> dict[str, dict]:
     return out
 
 
-def _way_counts(directory: Path = RATED_FACTS_DIR) -> dict[int, int]:
-    """{way: its own count when rated} from the facts files that store one (`way_counts`)."""
-    out: dict[int, int] = {}
-    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
-        out.update(rated_facts.read_way_counts(path))
-    return out
-
-
 def _drafts() -> dict[str, dict]:
     """{adjustment id: facts} of the re-rate agent's exported drafts (`rerate_agent`'s file
     names each row `<ADJUSTMENT_PREFIX><day>-<draft id>`)."""
@@ -109,7 +102,6 @@ def stored() -> dict[int, rated_facts.Rated]:
     """{way: Rated} for the approved stress row applied on each way (the newest, as
     `rerate_agent._pinned` reads it) wherever its facts can be read (the module docstring)."""
     sidecars = _sidecars()
-    way_counts = _way_counts()
     drafts = _drafts()
     # One Rated a group: a group's ways share its adjustment id, its sentence and its note, so
     # some 280,000 ways hold a few tens of thousands of objects on the 2 GB worker. A row with
@@ -144,8 +136,7 @@ def stored() -> dict[int, rated_facts.Rated]:
                 else None
             )
         if by_group[key] is not None:
-            # The way's own count when rated, where its facts file stores one.
-            out[way] = rated_facts.with_way_count(by_group[key], way_counts.get(way))
+            out[way] = by_group[key]
     return out
 
 
@@ -214,6 +205,10 @@ def comparable(stored: dict, trail: bool) -> dict:
 # The reason a road whose Why note states other lanes or another count than its facts is listed
 # under (the 2026-12 look at Calvert St NW: "2 lanes each way" on a 2-and-1 bridge).
 NOTE_DISAGREES = "note disagrees with facts"
+# Our default, unmeasured: the most roads listed a night for their Why note alone. The 2026-12-12
+# export held some 1,000 such roads, against a re-rate agent that asks 150 a night
+# (`rerate_agent.ROADS_PER_NIGHT`); the backlog is for a one-off batch re-rate, not this queue.
+NOTE_ONLY_PER_NIGHT = 50
 
 
 def note_disagrees(note: str, now: dict) -> list[str]:
@@ -279,6 +274,18 @@ def check(schema: str | None = None) -> str:
         .values_list("osm_way_id", flat=True)
     )
     new = {w: listed for w, listed in found.items() if w not in listed_by_build}
+    # A road listed for its Why note alone (`NOTE_DISAGREES` its only reason): one this check
+    # listed before is listed again, so it stays until ruled on or re-rated; at most
+    # `NOTE_ONLY_PER_NIGHT` are added a night. A way the rebuild lists is not added (above).
+    listed_before = set(
+        ReviewItem.objects.filter(queue=QUEUE, details__report=REPORT).values_list(
+            "osm_way_id", flat=True
+        )
+    )
+    note_only = sorted(w for w, (what, _h) in new.items() if what.startswith(NOTE_DISAGREES))
+    fresh = [w for w in note_only if w not in listed_before]
+    held = set(fresh[NOTE_ONLY_PER_NIGHT:])
+    new = {w: listed for w, listed in new.items() if w not in held}
     current = (
         {
             r["way"]: r
@@ -314,8 +321,14 @@ def check(schema: str | None = None) -> str:
             state = ReviewQueueState.objects.filter(queue=QUEUE).first()
             if state is not None and state.note == stress_review.NO_REPORT:
                 stress_review.write_state(QUEUE, state.build_id)
+    on_build = len(found) - len(items) - len(held)
     return (
         f"{checked} pinned roads checked against the live map: {len(found)} with facts changed "
-        f"since rated, {len(items)} listed here ({len(found) - len(items)} already on the "
-        "rebuild's list)"
+        f"since rated, {len(items)} listed here ({on_build} already on the rebuild's list"
+        + (
+            f", {len(held)} held for the note-only cap of {NOTE_ONLY_PER_NIGHT} a night"
+            if held
+            else ""
+        )
+        + ")"
     )

@@ -2410,13 +2410,41 @@ def test_a_one_and_two_block_is_one_each_way_where_osm_maps_a_turn_lane() -> Non
     bay = facts(way="two", lanes={"ib": 1, "ob": 2})
     k_street = {"highway": "secondary", "turn:lanes:forward": "left|through;right"}
     assert A.osm_turn_lane(k_street)
-    assert A.turn_bay_block(bay, A.osm_turn_lane(k_street))
-    assert A.lanes_per_direction(bay, osm_turn_lane=True) == 1
+    assert A.osm_turn_directions(k_street) == {"forward"}
+    # The way runs with the block's line: its forward is DDOT's outbound, the two.
+    assert A.turn_bay_block(bay, A.osm_turn_directions(k_street), along=True)
+    assert A.lanes_per_direction(bay, turn_bay=True) == 1
     way = A.aggregate(
         [("600", facts(way="two", lanes={"ib": 1, "ob": 1}), True), ("700", bay, True)],
-        osm_turn_lane=True,
+        turn_directions=A.osm_turn_directions(k_street),
     )
     assert way.lanes_per_direction == way.lanes_forward == way.lanes_backward == 1
+
+
+def test_a_bay_on_the_one_lane_side_does_not_make_the_two_a_bay() -> None:
+    """The extra lane is DDOT's outbound; OSM's bay is in the other direction (review of PR
+    #1730): the block's one and two stand."""
+    block = facts(way="two", lanes={"ib": 1, "ob": 2})
+    tags = {"highway": "secondary", "turn:lanes:backward": "left|through"}
+    assert not A.turn_bay_block(block, A.osm_turn_directions(tags), along=True)
+    way = A.aggregate([("b", block, True)], turn_directions=A.osm_turn_directions(tags))
+    assert (way.lanes_per_direction, way.lanes_forward, way.lanes_backward) == (2, 2, 1)
+    # The same way drawn the other way along the block: now the bay is on the two-lane side.
+    assert A.turn_bay_block(block, A.osm_turn_directions(tags), along=False)
+    way = A.aggregate([("b", block, False)], turn_directions=A.osm_turn_directions(tags))
+    assert (way.lanes_per_direction, way.lanes_forward, way.lanes_backward) == (1, 1, 1)
+
+
+def test_a_bay_on_the_two_lane_side_triggers() -> None:
+    block = facts(way="two", lanes={"ib": 2, "ob": 1})
+    tags = {"highway": "secondary", "turn:lanes:backward": "left|through"}
+    way = A.aggregate([("b", block, True)], turn_directions=A.osm_turn_directions(tags))
+    assert (way.lanes_per_direction, way.lanes_forward, way.lanes_backward) == (1, 1, 1)
+
+
+def test_with_the_way_s_direction_along_the_block_unknown_no_bay_is_read() -> None:
+    block = facts(way="two", lanes={"ib": 1, "ob": 2})
+    assert not A.turn_bay_block(block, {"forward", "backward"}, along=None)
 
 
 def test_a_one_and_two_block_keeps_its_lanes_where_osm_maps_no_turn_lane() -> None:
@@ -2424,26 +2452,59 @@ def test_a_one_and_two_block_keeps_its_lanes_where_osm_maps_no_turn_lane() -> No
     bridge = facts(way="two", lanes={"ib": 1, "ob": 2})
     tags = {"highway": "secondary", "lanes": "3", "lanes:forward": "2", "lanes:backward": "1"}
     assert not A.osm_turn_lane(tags)
-    assert not A.turn_bay_block(bridge, A.osm_turn_lane(tags))
+    assert not A.turn_bay_block(bridge, A.osm_turn_directions(tags), along=True)
     assert A.lanes_per_direction(bridge) == 2
-    way = A.aggregate([("bridge", bridge, True)], osm_turn_lane=False)
+    way = A.aggregate([("bridge", bridge, True)])
     assert (way.lanes_per_direction, way.lanes_forward, way.lanes_backward) == (2, 2, 1)
     out = A.overlay(tags, way).tags
     assert (out["lanes:forward"], out["lanes:backward"]) == ("2", "1")
 
 
 @pytest.mark.parametrize(
-    ("tags", "turn"),
+    ("tags", "directions"),
     [
-        ({"turn:lanes:backward": "left|through"}, True),
-        ({"turn:lanes": "slight_left;left|right"}, True),
-        ({"turn:lanes:forward": "through|through;right"}, False),
-        ({"turn:lanes": "none|"}, False),
-        ({"lanes": "2"}, False),
+        ({"turn:lanes:backward": "left|through"}, {"backward"}),
+        ({"turn:lanes:forward": "left|through", "turn:lanes:backward": "right|"}, None),
+        # "through;left" is a shared lane, not turn-only.
+        ({"turn:lanes:forward": "through;left|through"}, set()),
+        ({"turn:lanes:forward": "through|through;right"}, set()),
+        # The centre turn lane is no bay in either direction.
+        ({"turn:lanes:both_ways": "left"}, set()),
+        # Plain `turn:lanes` has a direction only on a one-way.
+        ({"turn:lanes": "slight_left;left|right"}, set()),
+        ({"turn:lanes": "left|through", "oneway": "yes"}, {"forward"}),
+        ({"turn:lanes": "left|through", "oneway": "-1"}, {"backward"}),
+        ({"turn:lanes": "none|", "oneway": "yes"}, set()),
+        ({"lanes": "2"}, set()),
     ],
 )
-def test_a_turn_lane_is_a_lane_marked_for_turning_alone(tags, turn) -> None:
-    assert A.osm_turn_lane(tags) is turn
+def test_a_turn_lane_is_a_lane_marked_for_turning_alone(tags, directions) -> None:
+    expected = {"forward", "backward"} if directions is None else directions
+    assert A.osm_turn_directions(tags) == expected
+    assert A.osm_turn_lane(tags) is bool(expected)
+
+
+def test_a_bay_osm_split_off_as_its_own_way_counts_in_its_direction() -> None:
+    """A short way of the same name joined at either end of the matched way, carrying the
+    turn lane OSM split off (review of PR #1730)."""
+    bay = {"name": "K Street Northeast", "turn:lanes:forward": "left|through"}
+    # Runs on from the way's end: same direction.
+    assert A.split_bay_directions([1, 2, 3], "K Street Northeast", [(bay, [3, 4], 60.0)]) == {
+        "forward"
+    }
+    # Drawn head to head at the way's end: reversed.
+    assert A.split_bay_directions([1, 2, 3], "K Street Northeast", [(bay, [4, 3], 60.0)]) == {
+        "backward"
+    }
+    # Ends where the way starts: same direction.
+    assert A.split_bay_directions([1, 2, 3], "K Street Northeast", [(bay, [0, 1], 60.0)]) == {
+        "forward"
+    }
+    # Too long, another name, or not joined at an end: none.
+    assert not A.split_bay_directions([1, 2, 3], "K Street Northeast", [(bay, [3, 4], 400.0)])
+    assert not A.split_bay_directions([1, 2, 3], "L Street Northeast", [(bay, [3, 4], 60.0)])
+    assert not A.split_bay_directions([1, 2, 3], "K Street Northeast", [(bay, [2, 9], 60.0)])
+    assert not A.split_bay_directions([1, 2, 3], None, [(bay, [3, 4], 60.0)])
 
 
 @pytest.mark.parametrize(
@@ -2456,7 +2517,7 @@ def test_a_turn_lane_is_a_lane_marked_for_turning_alone(tags, turn) -> None:
     ],
 )
 def test_other_blocks_are_read_as_they_stand(block) -> None:
-    assert not A.turn_bay_block(facts(**block), osm_turn_lane=True)
+    assert not A.turn_bay_block(facts(**block), {"forward", "backward"}, along=True)
 
 
 def test_fdot_speed_and_lanes_are_read_by_side() -> None:

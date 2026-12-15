@@ -27,7 +27,8 @@ PLAUSIBLE_AADT = {1: 12_000, 2: 20_000, 3: 30_000, 4: 45_000, 5: 55_000, 6: 70_0
 
 
 def _times(count: int, other: int) -> str:
-    return f"{count / other:.1f}x"
+    """ "3.3 times": in words, as a screen reader says it (not "3.3x")."""
+    return f"{count / other:.1f} times"
 
 
 def through_lanes(lanes: int | None, lanes_fewer: int | None, oneway: bool | None) -> int | None:

@@ -346,3 +346,42 @@ def test_a_ways_own_count_is_compared_before_its_groups_band(segment_schemas, st
     live_check.check(schema)
     item = ReviewItem.objects.get(queue=QUEUE, osm_way_id=CALVERT)
     assert "count 10,030 -> 32,676 a day" in item.reason
+
+
+@db
+def test_note_only_listings_are_capped_a_night_and_kept_once_listed(
+    segment_schemas, stored, monkeypatch
+) -> None:
+    """Review of PR #1730: some 1,000 note-only mismatches against a 150-a-night agent. At most
+    `NOTE_ONLY_PER_NIGHT` are added a night; those listed stay listed; a way the rebuild lists
+    is not added."""
+    schema, _ = segment_schemas
+    monkeypatch.setattr(live_check, "NOTE_ONLY_PER_NIGHT", 2)
+    ways = [8201, 8202, 8203, 8204]
+    for way in ways:
+        make_segment(schema, way, 3, road_lanes=1, volume_aadt=9000, stress_adjustment_id="n")
+        pin_noted(way, "n", "Bridge, 2 lanes each way.")
+    # The rebuild already lists 8201.
+    ReviewItem.objects.create(
+        queue=QUEUE,
+        osm_way_id=8201,
+        build_id="b1",
+        reason="r",
+        details={"report": "b1.md"},
+        inputs="i",
+    )
+    line = live_check.check(schema)
+    listed = set(
+        ReviewItem.objects.filter(queue=QUEUE, details__report=live_check.REPORT).values_list(
+            "osm_way_id", flat=True
+        )
+    )
+    assert listed == {8202, 8203}
+    assert "1 held for the note-only cap of 2 a night" in line
+    live_check.check(schema)
+    listed = set(
+        ReviewItem.objects.filter(queue=QUEUE, details__report=live_check.REPORT).values_list(
+            "osm_way_id", flat=True
+        )
+    )
+    assert listed == {8202, 8203, 8204}

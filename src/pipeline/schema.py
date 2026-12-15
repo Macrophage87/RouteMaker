@@ -853,7 +853,7 @@ CREATE TABLE {schema}.segment (
     -- The quieter direction's through lanes on a two-way road whose directions differ
     -- (`StressResult.lanes_fewer`; `road_lanes` is the busier one's), so the panel, the
     -- download and the raters say "2 one way, 1 the other" rather than "2 each way". And a
-    -- count that looks wrong, in words (`pipeline.count_checks`: "3.3x the 2020 count"),
+    -- count that looks wrong, in words (`pipeline.count_checks`: "3.3 times the 2020 count"),
     -- information only: the count is used as it stands. Null otherwise. No migration: the
     -- table is created whole on every rebuild, and every reader checks for the columns.
     road_lanes_fewer smallint,

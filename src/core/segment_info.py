@@ -1065,12 +1065,13 @@ def lanes_words(row: dict) -> str:
 
 
 # Said after a count that looks wrong (`segment.volume_check`, `pipeline.count_checks`):
-# information only, the count is used as it stands.
-CHECK_MARK = " · check: "
+# information only, the count is used as it stands. A sentence of its own, not a bare middle
+# dot, which a screen reader reads as "dot" or skips (review of PR #1730).
+CHECK_MARK = ". Check: "
 
 
 def count_check(row: dict) -> str:
-    """ " · check: 3.3x the 2020 count (10,030)" after a flagged count; empty otherwise."""
+    """ ". Check: 3.3 times the 2020 count (10,030)" after a flagged count; empty otherwise."""
     check = row.get("volume_check")
     return f"{CHECK_MARK}{check}" if check else ""
 

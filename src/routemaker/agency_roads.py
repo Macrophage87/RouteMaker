@@ -1270,8 +1270,10 @@ def classifier_reversible(facts: RoadFacts, ended: frozenset[str] | None = None)
 # blank on every block, so a block approaching a junction with a turn bay records it as a second
 # lane that way: one lane one way and two the other on a two-way block (K Street NE's 700 block,
 # where OSM maps the second lane as `turn:lanes:forward=left|through;right`). Such a block reads
-# one lane each way - but only where the OSM way it is read for maps a turn-only lane
-# (`osm_turn_lane`), the evidence that the extra lane is a bay. Without it the block's one and
+# one lane each way - but only where the OSM way it is read for maps a turn-only lane in the
+# direction of the block's two (`osm_turn_directions`), or a short way of its name OSM split off
+# at either end does (`split_bay_directions`): the evidence that the extra lane is a bay. A centre
+# turn lane (`turn:lanes:both_ways`) is not one. Without it the block's one and
 # two stand: the 2026-12 look at Calvert St NW found the rule reading 469 DC blocks as one lane
 # each way, the mid-span Calvert bridge among them (2 lanes westbound, 1 eastbound in DDOT's
 # record and OSM's). A two-way block of two lanes or more each way, or one with reversible
@@ -1281,40 +1283,114 @@ TURN_ONLY = frozenset(
 )
 
 
-def osm_turn_lane(tags: Mapping[str, str]) -> bool:
-    """Whether OSM maps a turn-only lane on the way: a `turn:lanes*` value with a lane marked
-    for turning alone (`left`, `right;slight_right`; not `through`, `none` or blank)."""
-    for key, value in tags.items():
-        if not key.startswith("turn:lanes"):
-            continue
-        for lane in str(value).split("|"):
-            parts = {part.strip() for part in lane.split(";")}
-            if parts and parts <= TURN_ONLY:
-                return True
+# The OSM ways a turn bay may be split off as (`osm_turn_directions`' `joined`): a way of the same
+# name joined end to end with the matched way and no longer than this. Our default, not measured.
+SPLIT_BAY_MAX_M = 150.0
+
+
+def _turn_only(value: str) -> bool:
+    """Whether a `turn:lanes*` value marks any lane for turning alone (`left`,
+    `right;slight_right`; not `through;left`, `none` or blank)."""
+    for lane in str(value).split("|"):
+        parts = {part.strip() for part in lane.split(";")} - {""}
+        if parts and parts <= TURN_ONLY:
+            return True
     return False
 
 
-def turn_bay_block(facts: RoadFacts, osm_turn_lane: bool = False) -> bool:
-    """A two-way block whose lanes are one one way and two the other, on a way where OSM maps
-    a turn-only lane (`osm_turn_lane`; the note above)."""
+def osm_turn_directions(tags: Mapping[str, str]) -> frozenset[str]:
+    """The directions of the way, "forward" and "backward" (its digitising direction and
+    against it), in which OSM maps a turn-only lane (`_turn_only`).
+
+    `turn:lanes:forward` and `turn:lanes:backward` say which. `turn:lanes:both_ways` is the
+    shared centre turn lane, no bay in either direction, and is not read. A plain `turn:lanes`
+    is the direction of travel on a one-way (`oneway=-1`: backward); on a way OSM has two-way
+    the lane-tagging conventions give it no direction (they ask for `:forward` and
+    `:backward` there), so it is not read either: no direction is assumed (the PR #1730
+    review)."""
+    found: set[str] = set()
+    for key, value in tags.items():
+        if key in ("turn:lanes:forward", "turn:lanes:backward"):
+            if _turn_only(value):
+                found.add(key.rsplit(":", 1)[1])
+        elif key == "turn:lanes":
+            forward = osm_forward(tags)
+            if forward is not None and _turn_only(value):
+                found.add("forward" if forward else "backward")
+    return frozenset(found)
+
+
+def osm_turn_lane(tags: Mapping[str, str]) -> bool:
+    """Whether OSM maps a turn-only lane on the way in either direction
+    (`osm_turn_directions`)."""
+    return bool(osm_turn_directions(tags))
+
+
+def split_bay_directions(
+    node_ids: Sequence[int],
+    name: str | None,
+    joined: Iterable[tuple[Mapping[str, str], Sequence[int], float]],
+) -> frozenset[str]:
+    """The directions of a way, as `osm_turn_directions` gives them, in which a way OSM split
+    off it maps a turn-only lane: a way of the same `name` no longer than `SPLIT_BAY_MAX_M`
+    that starts or ends at either end of `node_ids`. `joined` is the candidate ways' (tags,
+    node ids, length in metres). A joined way that runs on in the same direction (it starts
+    where this way ends, or ends where it starts) keeps its forward; one that meets it head
+    to head or tail to tail has it reversed. A way with no name takes none."""
+    if not name or len(node_ids) < 2:
+        return frozenset()
+    first, last = node_ids[0], node_ids[-1]
+    found: set[str] = set()
+    for tags, nodes, length_m in joined:
+        if len(nodes) < 2 or tags.get("name") != name or length_m > SPLIT_BAY_MAX_M:
+            continue
+        if (nodes[0], nodes[-1]) in ((first, last), (last, first)):
+            continue
+        if nodes[0] == last or nodes[-1] == first:
+            same = True
+        elif nodes[0] == first or nodes[-1] == last:
+            same = False
+        else:
+            continue
+        for direction in osm_turn_directions(tags):
+            if same:
+                found.add(direction)
+            else:
+                found.add("backward" if direction == "forward" else "forward")
+    return frozenset(found)
+
+
+def turn_bay_block(
+    facts: RoadFacts, turn_directions: Collection[str] = (), along: bool | None = None
+) -> bool:
+    """A two-way block whose lanes are one one way and two the other, where OSM maps a
+    turn-only lane in the direction of the two (the note above). `turn_directions` is the
+    way's (`osm_turn_directions`) and `along` whether the way runs with the block's
+    digitising direction (`_labels`); with it unknown no bay is read."""
     lanes = facts.lanes
-    if not osm_turn_lane or facts.way == "one" or lanes.get("reversible"):
+    labels = _labels(along)
+    if not turn_directions or labels is None or facts.way == "one" or lanes.get("reversible"):
         return False
-    return sorted((lanes.get("ib", 0), lanes.get("ob", 0))) == [1, 2]
+    if sorted((lanes.get("ib", 0), lanes.get("ob", 0))) != [1, 2]:
+        return False
+    wider = "ib" if lanes.get("ib", 0) == 2 else "ob"
+    direction = "forward" if wider == labels[0] else "backward"
+    return direction in turn_directions
 
 
-def lanes_per_direction(facts: RoadFacts, osm_turn_lane: bool = False) -> int | None:
+def lanes_per_direction(facts: RoadFacts, turn_bay: bool = False) -> int | None:
     """The through lanes a rider meets in one direction on a block, at the
     busiest time: the more of its two directions' lanes, plus the lanes that
     reverse (`classifier_reversible`, OWNER-DECISIONS 425: counted in each
     direction, so one each way and two reversible is three; Connecticut Avenue's
     count as none, 405, 408, its lanes set by 412's override). The shared
     centre turn lane is not a through lane. A block that gives only a total is
-    half of it on a two-way street and all of it on a one-way."""
+    half of it on a two-way street and all of it on a one-way. `turn_bay` is
+    `turn_bay_block`'s reading of the block: one lane each way."""
     lanes = facts.lanes
     if not lanes:
         return None
-    if turn_bay_block(facts, osm_turn_lane):
+    if turn_bay:
         return 1
     directional = [count for label, count in lanes.items() if label in ("ib", "ob", "from", "to")]
     if directional and max(directional) > 0:
@@ -1348,14 +1424,14 @@ def _labels(along: bool | None) -> tuple[str, str] | None:
     return ("ob", "ib") if along else ("ib", "ob")
 
 
-def _directional_lanes(facts: RoadFacts, label: str, osm_turn_lane: bool = False) -> int | None:
+def _directional_lanes(facts: RoadFacts, label: str, turn_bay: bool = False) -> int | None:
     """Through lanes one direction of a block has at its busiest: its own lanes
     plus the reversible ones, counted in each direction (`classifier_reversible`,
     OWNER-DECISIONS 425). None where the block records none that way."""
     count = facts.lanes.get(label)
     if not count:
         return None
-    if turn_bay_block(facts, osm_turn_lane):
+    if turn_bay:
         return 1
     return count + classifier_reversible(facts)
 
@@ -1446,7 +1522,7 @@ def aggregate(
     osm_forward: bool | None = None,
     withheld: Mapping[str, Collection[str]] | None = None,
     directions: Mapping[str, str] | None = None,
-    osm_turn_lane: bool = False,
+    turn_directions: Collection[str] = (),
     shares: Sequence[float] | None = None,
 ) -> WayFacts:
     """`WayFacts` for a way from the (block id, facts[, along]) lying along it.
@@ -1459,7 +1535,8 @@ def aggregate(
     a withheld speed is left out of `speed_mph` and kept as
     `speed_withheld_mph`, for the report. `directions` is the owner's direction
     per block (`resolve_withheld`), read in place of the block's own.
-    `osm_turn_lane` is whether the way's OSM tags map a turn-only lane (`turn_bay_block`).
+    `turn_directions` is the directions of the way OSM maps a turn-only lane in
+    (`osm_turn_directions`, `split_bay_directions`), read by `turn_bay_block`.
     `shares` is how much of the way each block covers (`BlockShare.share`), the weights of
     the blocks' count (`_typical_block`); equal where not given.
     """
@@ -1484,7 +1561,10 @@ def aggregate(
     for f in facts:
         for label, count in f.lanes.items():
             lanes[label] = max(lanes.get(label, 0), count)
-    per_block = [lanes_per_direction(f, osm_turn_lane) for f in facts]
+    bays = [
+        turn_bay_block(f, turn_directions, along) for f, along in zip(facts, alongs, strict=True)
+    ]
+    per_block = [lanes_per_direction(f, bay) for f, bay in zip(facts, bays, strict=True)]
     known = [count for count in per_block if count]
     per_direction = max(known) if known else None
 
@@ -1496,10 +1576,10 @@ def aggregate(
     # that records only a total gives its per-direction reading both ways.
     forward: list[int] = []
     backward: list[int] = []
-    for f, along, fallback in zip(facts, alongs, per_block, strict=True):
+    for f, along, fallback, bay in zip(facts, alongs, per_block, bays, strict=True):
         labels = _labels(along)
-        ahead = _directional_lanes(f, labels[0], osm_turn_lane) if labels else None
-        behind = _directional_lanes(f, labels[1], osm_turn_lane) if labels else None
+        ahead = _directional_lanes(f, labels[0], bay) if labels else None
+        behind = _directional_lanes(f, labels[1], bay) if labels else None
         if ahead or behind:
             if ahead:
                 forward.append(ahead)
