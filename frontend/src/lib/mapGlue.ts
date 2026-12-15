@@ -18,6 +18,7 @@ import {
   stressLayers,
   drawPriority,
   BUSY_MIN_TIER,
+  overlayOpacities,
   stressOverlayLayers,
   mtbTrailPaint,
   mtbOverviewPaint,
@@ -214,6 +215,19 @@ export function setStressWhen(map: OverlayMap, when: When): void {
 export function onLaneSwitch(map: OverlayMap | null, loaded: boolean, when: When): void {
   if (!map || !loaded) return;
   setStressWhen(map, when);
+}
+
+/**
+ * A row of a map key was faded or shown again (stressStyle.js mapLevelFilter, FADED_OPACITY), or the Mountain Bike
+ * level changed (which trails the routable layers draw, and so fade): each fadeable overlay layer's opacity is set
+ * again in place. Paint only: the filters, and the route's own layers, are left as they are. Before the load there is
+ * nothing to set: the overlay is added faded as the keys are then (addStressOverlay).
+ */
+export function setStressFade(map: OverlayMap | null, loaded: boolean): void {
+  if (!map || !loaded) return;
+  for (const [id, name, value] of overlayOpacities() as Array<[string, string, unknown]>) {
+    if (map.getLayer(id)) map.setPaintProperty(id, name, value);
+  }
 }
 
 /**

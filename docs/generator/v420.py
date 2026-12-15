@@ -1,7 +1,32 @@
-"""v0.42.0: the closure agent reads Montgomery Parks' park pages (core.closure_agent SOURCES). Its
+"""v0.42.0 docs changes.
+
+v0.42.0: the closure agent reads Montgomery Parks' park pages (core.closure_agent SOURCES). Its
 rainout line gives only weather status; a trail's construction closures are posted on the park's own page, so the
 Rock Creek Trail bridge between Randolph Hills Park and Dewey Park (September to mid-December 2026) was missed.
+
+v0.42.0: the map key as a filter (beta feedback, 2026-12-15: a toggle for the LTS levels, to see only the protected
+routes). Each level in Go's Map key and in Plan's Traffic stress key, and each bike facility in Plan's, fades or shows
+that level (with its half step) or facility on the map (the owner, 2026-12-15: "Instead of hidden, reduce the alpha so
+the rest pop out"); a hold or Ctrl-click shows only that one, the rest faded (the owner, 2026-12-15); Show all brings
+everything back. The mountain-bike trails' legend under their switch in Layers too (the owner, 2026-12-15: "Do this
+for MTB trails"): each difficulty fades or shows its trails; the map's corner key stays a passive key. For this visit
+only, and each ride starts with everything shown (frontend/src/stressStyle.js mapLevelFilter, FADED_OPACITY).
 """
+
+import common
+
+R_KEY_FILTER = {
+    "using": [
+        ("""comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line.""",
+         """comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line. Tap a level in
+the key, in Go or in Plan's Traffic stress key, to fade it on the map (in Plan, a bike facility too, such as
+protected lanes), so the rest stand out, and tap it again or <strong>Show all</strong> to bring it back. Hold a row (or
+Ctrl-click it) to show only that one, such as only the protected lanes, with the rest faded, and do it again to show
+everything. The mountain-bike trails' key works the same way, under their switch in Layers: tap a difficulty, such as
+Level 4 (red), to fade those trails, or hold one to show only that difficulty. It all resets when you reload the page
+or start a ride.""", 1),
+    ],
+}
 
 R_MCPARKS_PAGES = {
     "routing": [
@@ -21,7 +46,13 @@ and Prince George's have no page the agent reads yet.</li>""", 1),
 
 
 def apply(name: str, html: str) -> str:
+    # Montgomery Parks pages: on the live pages already (#1727).
     for old, new, n in R_MCPARKS_PAGES.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    if common.RELEASE < (0, 42, 0):
+        return html
+    for old, new, n in R_KEY_FILTER.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html
