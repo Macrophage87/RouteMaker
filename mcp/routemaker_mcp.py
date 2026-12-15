@@ -7829,8 +7829,9 @@ TOOLS = [
                                 "type": "string",
                                 "maxLength": 24,
                                 "description": (
-                                    "Optional, a place's card: its stress level, as \"3.5 to"
-                                    ' 4"; shown as "LTS 3.5 to 4".'
+                                    "Optional, a place's card: how busy it is, in plain words"
+                                    ' like "Busy" or "Very busy", shown as given; avoid level'
+                                    " numbers."
                                 ),
                             },
                             "chips": {

@@ -34,7 +34,7 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 blank=True,
                 default="",
-                help_text='Its stress level, as "3.5 to 4" (LTS).',
+                help_text='How busy it is, in plain words like "Busy" or "Very busy", shown as given; avoid level numbers.',
                 max_length=24,
             ),
         ),

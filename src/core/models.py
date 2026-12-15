@@ -2877,7 +2877,13 @@ class NetworkPostSection(models.Model):
     )
     # What a place's card shows without reading its body (network_posts.place_card): each short.
     level = models.CharField(
-        max_length=24, blank=True, default="", help_text='Its stress level, as "3.5 to 4" (LTS).'
+        max_length=24,
+        blank=True,
+        default="",
+        help_text=(
+            'How busy it is, in plain words like "Busy" or "Very busy", shown as given; avoid'
+            " level numbers."
+        ),
     )
     chips = models.JSONField(
         default=list,

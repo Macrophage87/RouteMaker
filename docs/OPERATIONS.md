@@ -4976,7 +4976,8 @@ Figures under a section (place 1 and on) are that section's own maps, shown when
 **Places and cards (v0.42.0).** A section with a marker or a shape is a **place**. With any place,
 the page shows the map with a ranked list of places beside it (under it on a phone), in the order
 the sections come, so rank them. Each place is a card with its marker, heading and, when given:
-**level** (up to 24 characters, as `3.5 to 4`, shown as "LTS 3.5 to 4"), **chips** (up to 6 short
+**level** (up to 24 characters, how busy it is in plain words such as `Busy` or `Very busy`, shown
+exactly as given; avoid level numbers), **chips** (up to 6 short
 facts of at most 24 characters each, as `4 lanes`, `25 mph`, `21,000 cars/day`, `No bike lane`; in
 the admin one per line) and **trips** (up to 24 characters, as `+423 trips`). A tap on a card, shape
 or marker zooms the map to it and opens its body and figures in a sheet (phone) or beside the map

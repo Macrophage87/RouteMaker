@@ -18,7 +18,7 @@ interface Place {
 }
 
 const PLACES: Place[] = [
-  { id: "florida-ave-nw", marker: "1", name: "Florida Ave NW", level: "3.5 to 4", chips: ["4 lanes", "25 mph"], trips: "+684 trips", body: "<p>Four lanes and no bike lane.</p>" },
+  { id: "florida-ave-nw", marker: "1", name: "Florida Ave NW", level: "Very busy", chips: ["4 lanes", "25 mph"], trips: "+684 trips", body: "<p>Four lanes and no bike lane.</p>" },
   { id: "calvert-st-nw-bridge", marker: "2", name: "Calvert St NW bridge", trips: "+423 trips", look: "38.92300,-77.05000&amp;heading=90", body: "<p>The only way across the valley.</p>" },
   { id: "ri-ave-at-nj-ave", marker: "A", name: "R.I. Ave at N.J. Ave", body: "<p>A wide crossing.</p>" },
 ];
@@ -30,7 +30,7 @@ function page(places: Place[] = PLACES): string {
       ? `<p><a class="street-view" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${p.look}" ` +
         `target="_blank" rel="noopener noreferrer" aria-label="Street View of ${p.name} (Google, opens in a new tab)">Street View</a></p>`
       : "";
-    const chips = [...(p.level ? [`<span class="fact level">LTS ${p.level}</span>`] : []), ...(p.chips ?? []).map((c) => `<span class="fact">${c}</span>`)];
+    const chips = [...(p.level ? [`<span class="fact level">${p.level}</span>`] : []), ...(p.chips ?? []).map((c) => `<span class="fact">${c}</span>`)];
     return (
       `<li class="place" id="${p.id}"><details><summary class="place-btn"><span class="mark">${p.marker}</span> ` +
       `<span class="place-main"><span class="place-title">${p.name}</span>${chips.length ? ` <span class="facts">${chips.join(" ")}</span>` : ""}</span>` +
@@ -62,7 +62,7 @@ async function open(html = page()) {
 test("each place is a button with its marker, name, level, facts and trips, and its words wait unseen", async () => {
   const { screen } = await open();
   const card = screen.button(/^1 Florida Ave NW/);
-  assert.equal(nameOf(card), "1 Florida Ave NW LTS 3.5 to 4 4 lanes 25 mph +684 trips");
+  assert.equal(nameOf(card), "1 Florida Ave NW Very busy 4 lanes 25 mph +684 trips");
   assert.equal(card.getAttribute("aria-expanded"), "false");
   assert.equal(screen.all("button", /^\d|^A /).length, 3);
   assert.equal(screen.all("region").length, 0);

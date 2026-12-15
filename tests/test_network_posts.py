@@ -747,7 +747,7 @@ def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_fo
     post = make_post(summary="Nine places hold it back.")
     NetworkPostSection.objects.create(
         post=post, position=1, heading="Calvert St NW bridge", marker="1", shape=LINE,
-        body="## Nearest calm detour\n- None of any length.", level="3.5 to 4",
+        body="## Nearest calm detour\n- None of any length.", level="Very busy",
         chips=["4 lanes", "25 mph", "No <bike> lane"], trips="+423 trips",
         detour="Woodley Rd & Cathedral Ave, +2.8 mi",
     )  # fmt: skip
@@ -774,7 +774,7 @@ def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_fo
         '<section class="places" aria-labelledby="places-h"><h2 id="places-h">The places, ranked',
         '<li class="place" id="calvert-st-nw-bridge"><details><summary class="place-btn">'
         '<span class="mark">1</span> <span class="place-main"><span class="place-title">'
-        'Calvert St NW bridge</span> <span class="facts"><span class="fact level">LTS 3.5 to 4'
+        'Calvert St NW bridge</span> <span class="facts"><span class="fact level">Very busy'
         '</span> <span class="fact">4 lanes</span> <span class="fact">25 mph</span> '
         '<span class="fact">No &lt;bike&gt; lane</span></span></span> '
         '<span class="trips">+423 trips</span></summary>',
@@ -927,7 +927,7 @@ def test_an_assistant_sends_a_place_s_card_facts() -> None:
         "heading": "Florida Ave NW",
         "marker": "4",
         "shape": LINE,
-        "level": " 3.5 to 4 ",
+        "level": " Very busy ",
         "chips": ["4 lanes", " 25 mph", "21,000 cars/day", "No bike lane"],
         "trips": "+423 trips",
         "detour": "T St NW, +0.7 mi",
@@ -936,7 +936,7 @@ def test_an_assistant_sends_a_place_s_card_facts() -> None:
     assert not out["isError"], out
     first, method = NetworkPost.objects.get().sections.all()
     assert (first.level, first.chips, first.trips, first.detour) == (
-        "3.5 to 4",
+        "Very busy",
         ["4 lanes", "25 mph", "21,000 cars/day", "No bike lane"],
         "+423 trips",
         "T St NW, +0.7 mi",

@@ -102,7 +102,7 @@ ALT_MAX, CAPTION_MAX = 300, 300
 SHAPE_TYPES = ("Point", "LineString", "MultiLineString")
 SHAPE_POINTS_MAX = 500
 MARKER_MAX = 3
-# A place's card (`_card`): its level ("3.5 to 4", shown as "LTS 3.5 to 4"), up to CHIPS_MAX
+# A place's card (`_card`): its level in plain words ("Very busy"), shown as given, up to CHIPS_MAX
 # short facts ("4 lanes", "25 mph"), the trips a fix gains ("+423 trips") and a detour line.
 LEVEL_MAX, TRIPS_MAX, DETOUR_MAX = 24, 24, 160
 CHIPS_MAX, CHIP_MAX = 6, 24
@@ -949,9 +949,7 @@ def _card(section, anchor: str, words: str) -> str:
     server draws it, which works without script; networkPage.ts makes each a button that opens
     the place beside the map. The parts are
     spaced, as a screen reader runs a button's words together otherwise ("1Florida Ave")."""
-    chips = (
-        [f'<span class="fact level">LTS {escape(section.level)}</span>'] if section.level else []
-    )
+    chips = [f'<span class="fact level">{escape(section.level)}</span>'] if section.level else []
     chips += [f'<span class="fact">{escape(chip)}</span>' for chip in section.chips or ()]
     parts = [
         _mark(section.marker),
