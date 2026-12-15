@@ -704,7 +704,10 @@ def test_a_shape_is_a_small_point_or_line_in_longitude_and_latitude() -> None:
 def test_a_marker_sits_on_a_point_or_halfway_along_the_longest_line() -> None:
     at = network_posts.marker_at
     assert at({"type": "Point", "coordinates": [-77.0, 38.9]}) == [-77.0, 38.9]
-    assert at({"type": "LineString", "coordinates": [[0, 0], [2, 0], [2, 2]]}) == [2.0, 0.0]
+    assert at({"type": "LineString", "coordinates": [[0, 0], [0.02, 0], [0.02, 0.02]]}) == [
+        0.02,
+        0.0,
+    ]
     short_then_long = [[[0, 0], [0, 1]], [[5, 5], [9, 5]]]
     assert at({"type": "MultiLineString", "coordinates": short_then_long}) == [7.0, 5.0]
 
@@ -727,6 +730,13 @@ def test_street_view_looks_from_a_point_or_halfway_along_the_longest_line() -> N
     # Halfway falls inside the second of three steps, which heads north-east.
     bend = {"type": "LineString", "coordinates": [[0, 0], [1, 0], [2, 1], [3, 1]]}
     assert url(bend) == base + "0.50000,1.50000&heading=45"
+    # Halfway on a corner looks along the street the line turns onto.
+    corner = {"type": "LineString", "coordinates": [[0, 0], [0.01, 0], [0.01, 0.01]]}
+    assert url(corner) == base + "0.00000,0.01000&heading=0"
+    # Lengths are on the ground: at 60 degrees north a degree east is half a degree north, so
+    # halfway along 0.02 east then 0.01 north is where the line turns north.
+    turn = {"type": "LineString", "coordinates": [[10, 60], [10.02, 60], [10.02, 60.01]]}
+    assert url(turn) == base + "60.00000,10.02000&heading=0"
     # Several lines: the longest, whichever comes first.
     lines = {"type": "MultiLineString", "coordinates": [[[0, 0], [0, 1]], [[5, 5], [9, 5]]]}
     assert url(lines) == base + "5.00000,7.00000&heading=90"
@@ -773,7 +783,8 @@ def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_fo
         '<div class="place-body"><p><a class="street-view" href="https://www.google.com/maps/@?'
         'api=1&amp;map_action=pano&amp;viewpoint=38.92300,-77.05000&amp;heading=90"'
         ' target="_blank" rel="noopener noreferrer" aria-label="Street View of Calvert St NW'
-        ' bridge (Google, opens in a new tab)">Street View</a></p><p class="detour"><strong>Nearest calm detour:</strong>'
+        ' bridge (Google, opens in a new tab)">Street View</a></p>'
+        '<p class="detour"><strong>Nearest calm detour:</strong>'
         " Woodley Rd &amp; Cathedral Ave, +2.8 mi</p><h3>Nearest calm detour</h3>",
         "/figures/00000000000000aa.png",
         '<li class="place" id="ri-ave-at-nj-ave"><details><summary class="place-btn">'

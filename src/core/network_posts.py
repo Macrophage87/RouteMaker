@@ -480,22 +480,27 @@ def is_place(section) -> bool:
 
 
 def _midway(shape: dict) -> tuple[list[float], tuple[list[float], list[float]] | None]:
-    """A point's own place, or halfway along a shape's longest line with the step it falls on."""
+    """A point's own place, or halfway along a shape's longest line with the step it falls on (at
+    a corner, the step after it). Lengths are on the ground: a degree of longitude is shortened by
+    the cosine of the line's latitude."""
     if shape["type"] == "Point":
         return shape["coordinates"], None
     lines = [shape["coordinates"]] if shape["type"] == "LineString" else shape["coordinates"]
 
     def steps(line):
-        return [((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in pairwise(line)]
+        wide = math.cos(math.radians(sum(p[1] for p in line) / len(line)))
+        return [math.hypot((b[0] - a[0]) * wide, b[1] - a[1]) for a, b in pairwise(line)]
 
     line = max(lines, key=lambda one: sum(steps(one)))
-    left = sum(steps(line)) / 2
+    left, last = sum(steps(line)) / 2, None
     for (a, b), step in zip(pairwise(line), steps(line), strict=True):
-        if step >= left and step > 0:
+        if step > left:
             t = left / step
             return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], (a, b)
         left -= step
-    return line[0], None
+        last = (a, b) if step > 0 else last
+    # Rounding left halfway at the very end, or a line of one place repeated.
+    return (last[1], last) if last else (line[0], None)
 
 
 def marker_at(shape: dict) -> list[float]:
