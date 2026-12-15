@@ -243,6 +243,25 @@ class TestWholeRoute:
             == (d.GIVE_WAY_DELAY_S[2])
         )
 
+    def test_an_all_way_stop_is_a_stop_not_a_wait_for_a_gap(self) -> None:
+        """Glenbrook Rd across Wilson Ln (MD 188), Bethesda, stop=all: the junction model
+        reads the all-way stop (`intersections.all_way_points`), and crossing the secondary
+        road is one stop, not the gap wait, nor that wait scaled by the hour."""
+        wilson = (("road", "secondary"), ("road", "secondary"))
+        here = [junction(*wilson)]
+        point = {(-77.0, 38.9)}
+        assert d.delay_s(here) == d.GIVE_WAY_DELAY_S[3]
+        assert d.delay_s(here, all_way=point) == d.STOP_DELAY_S
+        rush = d.waits(here, all_way=point, when="weekday_rush")
+        assert [(w.seconds, w.ranked_s) for w in rush] == [(d.STOP_DELAY_S, d.STOP_DELAY_S)]
+        # Another junction's all-way stop is not this one's; a signal keeps its own wait.
+        assert d.delay_s(here, all_way={(-77.001, 38.9)}) == d.GIVE_WAY_DELAY_S[3]
+        lit = d.delay_s(here, signals=point)
+        assert d.delay_s(here, signals=point, all_way=point) == lit
+        # A quiet street's stop is as before, a yield in the District.
+        quiet = [junction(*CROSS_STREET)]
+        assert d.delay_s(quiet, lambda lon, lat: True, all_way=point) == d.YIELD_DELAY_S
+
 
 def edge(way, begin, end, length_km, **fields):
     return {

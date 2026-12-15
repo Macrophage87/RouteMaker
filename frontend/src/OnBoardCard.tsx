@@ -5,12 +5,13 @@
  * and the stop to get off are said through the ride's outputs, never by this card.
  */
 import { Fragment, useEffect, useState } from "react";
-import { boardingGroups, laterDepartureText, lineBadge, liveForBoarding, liveNextText, moreStopsText, type LiveTrain, nextDepartureText, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
+import { boardingGroups, lineBadge, liveNextText, moreStopsText, type LiveTrain, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
 import { arrivalClock } from "./lib/arrival.ts";
 import { formatDuration } from "./lib/format.ts";
 import { formatDurationSpoken } from "./lib/spokenFigures.ts";
 import { t } from "./lib/i18n.ts";
 import { requestStationTimes, TIMES_TTL_MS } from "./lib/stationTimes.ts";
+import { boardingNext, type BoardingNext } from "./lib/transitCard.ts";
 
 export function OnBoardCard({ leg, state }: { leg: OnBoardLeg; state: OnBoardState }) {
   const off = leg.stops[leg.stops.length - 1].name;
@@ -88,11 +89,14 @@ export function BoardingCard({
   leg,
   departure,
   note,
+  onNext,
 }: {
   leg: OnBoardLeg;
   departure: { departs: string; departs_at: string; next?: string | null; next_at?: string | null } | null;
   /** What comes first, short: "About 4 min into the station by the elevator." */
   note?: string | null;
+  /** The "Next train" row as shown, for the lock screen's card and the corner window (lib/transitCard.ts). */
+  onNext?: (next: BoardingNext | null) => void;
 }) {
   const off = leg.stops[leg.stops.length - 1].name;
   // The minutes to a timed departure, kept current.
@@ -131,9 +135,14 @@ export function BoardingCard({
   }, [leg.bus, at?.[0], at?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps -- the station's place
   const groups = boardingGroups(leg.trains?.length ? leg.trains : [{ line: leg.line, toward: leg.toward }], off);
   // The next two trains that make the ride, each named by its line; else the plan's times.
-  const [first, second] = liveForBoarding(live.trains, groups, leg.stops, { asOf: live.asOf, nowMs: now });
-  const next = nextDepartureText(leg, departure, now);
-  const later = laterDepartureText(departure, now);
+  const shown = boardingNext(leg, departure, live, now);
+  const [first, second] = shown.live;
+  const { next, later } = shown;
+  const nextKey = shown.first ? `${shown.first.line}|${shown.first.toward ?? ""}|${shown.first.text}` : "";
+  useEffect(() => {
+    onNext?.(shown.first);
+  }, [nextKey]); // eslint-disable-line react-hooks/exhaustive-deps -- reported as it changes
+  useEffect(() => () => onNext?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps -- gone with the card
   return (
     <div className="boarding">
       {note && <p className="cue-then boarding-note">{note}</p>}

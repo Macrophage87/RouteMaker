@@ -239,7 +239,7 @@ test("Ride mode: a re-plan that finds no route asks for the way back, not for a 
 
 // ---- D15: on a route the rider chose over the first, the way back first (the owner, 2026-10-27) -----------------
 
-test("D15: a route ranked 2 or lower, or Go's More direct or Trailmaxxed, is one the rider chose; the first is not", () => {
+test("D15: a route ranked 2 or lower, or Go's More direct or Calmer, is one the rider chose; the first is not", () => {
   assert.equal(ridesChosenRoute({ rank: 2 }), true);
   assert.equal(ridesChosenRoute({ rank: 3 }), true);
   assert.equal(ridesChosenRoute({ rank: 1 }), false);

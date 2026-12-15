@@ -13,15 +13,12 @@
 import type { DescriptionEntry, RouteResponse, StressSpan } from "./api.ts";
 import type { Dials } from "./dials.ts";
 import { offersStopsAndTurns, startDials } from "./dials.ts";
-import { METRES_PER_MILE } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { turnWords } from "./navigate.ts";
-import { offlineRoute, type CorridorGraph, type OfflinePath, type OfflineSpan } from "./offlineRouter.ts";
-import { OFFLINE_SPEED_MPS, OFFLINE_UNPAVED_FACTOR, OFFLINE_WALK_MPS } from "./offlineWayBack.ts";
+import { offlineRoute, type CorridorGraph, type OfflinePath } from "./offlineRouter.ts";
+import { OFFLINE_SPEED_MPS, OFFLINE_UNPAVED_FACTOR, OFFLINE_WALK_MPS, stressSpansOf, stretchesOf } from "./offlineWayBack.ts";
 import type { PresetId } from "./presets.ts";
 import { covers, keptPacks, openPack, packFor, storedAreas, type OpenedPack, type PackStore } from "./regionPack.ts";
-import { continueWords } from "./rejoin.ts";
 import type { StressMetres } from "./stressBar.ts";
 
 /** The one line Go shows with a route planned on the phone. */
@@ -79,20 +76,11 @@ export function releaseOfflinePack(): void {
 // The last route planned, by its points, so asking again with no signal does not search again.
 let last: { key: string; route: RouteResponse } | null = null;
 
-function tierOf(level2: number): { tier: number; half: boolean } {
-  const capped = Math.max(2, Math.min(10, level2));
-  return { tier: Math.floor(capped / 2), half: capped % 2 === 1 && capped < 10 };
-}
-
-function entry(fromM: number, toM: number, street: string | null, tier: number, turn: DescriptionEntry["turn"], text: string): DescriptionEntry {
-  return { kind: "stretch", from_m: fromM, to_m: toM, from_mi: fromM / METRES_PER_MILE, to_mi: toM / METRES_PER_MILE, street, tier, facility: null, turn, text };
-}
-
 /** The paths found for each leg, as a route the app shows and rides as it does the server's. */
 export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): RouteResponse {
   const coordinates: LonLat[] = [];
   const legEnds: number[] = [];
-  const spans: (OfflineSpan & { offset: number })[] = [];
+  const stressSpans: StressSpan[] = [];
   const description: DescriptionEntry[] = [];
   let offset = 0;
   let durationS = 0;
@@ -100,26 +88,11 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
     const pts = coordinates.length ? path.line.slice(1) : path.line;
     coordinates.push(...pts);
     legEnds.push(coordinates.length - 1);
-    for (const span of path.spans) spans.push({ ...span, offset });
-    const ends = [...path.turns.map((turn) => turn.atM), path.distanceM];
-    // Each stretch's level: the worst of the spans it rides.
-    const tierBetween = (from: number, to: number) =>
-      tierOf(path.spans.filter((s) => s.toM > from && s.fromM < to).reduce((worst, s) => Math.max(worst, s.level2), 0) || path.worstLevel2).tier;
-    let street = path.startStreet;
-    description.push(entry(offset, offset + ends[0], street, tierBetween(0, ends[0]), null, continueWords(street)));
-    path.turns.forEach((turn, i) => {
-      street = turn.street;
-      description.push(
-        entry(offset + ends[i], offset + ends[i + 1], street, tierBetween(ends[i], ends[i + 1]), { movement: turn.movement, onto: street, control: null, severity: null }, turnWords(turn.movement, street)),
-      );
-    });
+    stressSpans.push(...stressSpansOf(path.spans, offset));
+    description.push(...stretchesOf(path, offset));
     offset += path.distanceM;
     durationS += path.durationS;
   }
-  const stressSpans: StressSpan[] = spans.map((s) => {
-    const { tier, half } = tierOf(s.level2);
-    return { from_m: s.offset + s.fromM, to_m: s.offset + s.toM, tier, facility: null, unpaved: s.unpaved, ...(half ? { half: true } : {}) };
-  });
   const stressM: StressMetres = {};
   for (const s of stressSpans) {
     const key = String(s.tier) as keyof StressMetres;
