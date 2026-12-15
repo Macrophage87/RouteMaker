@@ -129,7 +129,9 @@ export const PALETTES = {
     5: { color: "#14040a", casing: "#ee3b2c" },
   },
   twotone: {
-    1: { color: "#9ed3ac", casing: "#2f5d47" },
+    // A beta tester, 2026-12-15: LTS 1 and 1.5 were too similar. LTS 1 a pale aqua (#9ed3ac before), 1.5 a
+    // brighter mint (HALF_PALETTES), 19 CIEDE2000 apart (12.4 for a tritanope; 8.0 before).
+    1: { color: "#b3e6e0", casing: "#2f5d47" },
     2: { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" },
     // 371: the yellow a shade lighter (#f2c21b before), so LTS 3 and LTS 4 are 1.4:1 apart for a deuteranope;
     // LTS 3 and LTS 4 ringed in near-black, so both are 3:1 on the base map; Avoid ringed in the legend only.
@@ -178,7 +180,7 @@ export const HALF_PALETTES = {
     4: { color: "#670d16", casing: "#ffffff" },
   },
   twotone: {
-    1: { color: "#6fc48a", casing: "#2f5d47" },
+    1: { color: "#50d490", casing: "#2f5d47" }, // a brighter mint (#6fc48a before; 2026-12-15, see PALETTES.twotone)
     2: { color: "#9fb83a", casing: "#1a2638" },
     3: { color: "#f28c28", casing: "#c81e1e", ring: "#1c1917" },
     4: { color: "#560a0e", casing: "#e3261c", ring: "#1c1917" },
@@ -2427,11 +2429,11 @@ export function casingWidth(tier) {
  * on three violets that were hard to tell apart (OWNER-DECISIONS 276), and
  * that "paint isn't protection and lots of maps overemphasize it" (277): shape
  * comes first and colour second. A path's rails are solid; a
- * protected lane's are bold and broken into short blocks like a row of posts;
+ * protected lane's are bold and broken into blocks like a row of curbs;
  * a painted lane's are the thinnest line on the map, a sparse dotted rail in
  * the palest colour that is still 3:1 from the base map, and drawn under the
  * other two. The colours are spread in hue and lightness as well (dark
- * indigo, magenta, light violet), clear of every stress colour and the
+ * indigo, dark teal, light violet), clear of every stress colour and the
  * route's blue (stressContrast.test.ts holds the separation). "none"
  * (sharrows included) draws nothing. FACILITIES is in the legend's order
  * (the real infrastructure first, painted last); FACILITY_DRAW_ORDER is the
@@ -2439,7 +2441,12 @@ export function casingWidth(tier) {
  */
 export const FACILITIES = [
   { facility: "path", short: "Path", label: "Off-road bike path", color: "#4c1d95", rail: 2.5, dash: null },
-  { facility: "protected", short: "Protected", label: "Protected bike lane", color: "#a21caf", rail: 4, dash: [0.3, 0.3] },
+  // A beta tester, 2026-12-15: the violet-magenta rail (#a21caf, [0.3, 0.3]) read like Avoid's magenta and its fine
+  // dash as a fuzz. A dark teal (16.4 CIEDE2000 from Avoid under every vision; 5.5 before) in longer curb blocks,
+  // the route's own lane marks' [1.2, 0.8]; drawn 60%, so a path's solid rail still has the more ink.
+  // `darkColor`: on the dark map the dark teal all but vanished (about 2:1 on its earth), so the rails there are a light
+  // cyan-teal, 6:1 on it and 14 CIEDE2000 or more from LTS 1 and Avoid under every vision but tritanopia's 1.5 (5.8).
+  { facility: "protected", short: "Protected", label: "Protected bike lane", color: "#115e59", darkColor: "#22b8cf", rail: 4, dash: [1.2, 0.8] },
     // `strongRail`: the painted rail with the accessibility switch on (a pixel
   // of 0.9 px dots fades to far under its colour's 3.26:1 once antialiased;
   // SF6 of the salience review). Still the thinnest rail; the default is the
@@ -2460,6 +2467,11 @@ export function facilityDashByZoom(facility) {
   const out = ZOOMED_OUT_FACILITY_DASH[facility.facility];
   if (!out) return facility.dash;
   return ["step", ["zoom"], ...zoomedOutStops(() => ["literal", out]), ["literal", facility.dash]];
+}
+
+/** A rail's colour on the map in use: its `darkColor` on the dark map where it has one, else its colour. */
+export function facilityColour(facility) {
+  return darkMapOn() && facility.darkColor ? facility.darkColor : facility.color;
 }
 
 /** The rails' drawing order, bottom first: painted under protected under path. */
@@ -2861,7 +2873,7 @@ export function facilityLayers(sourceId = "stress", when = DEFAULT_WHEN, showHig
   const ordered = FACILITY_DRAW_ORDER.map((name) => FACILITIES.find((f) => f.facility === name));
   return ordered.map((facility) => {
     const paint = {
-      "line-color": facility.color,
+      "line-color": facilityColour(facility),
       "line-width": facilityWidthAt(facility, when),
     };
     if (facility.dash) paint["line-dasharray"] = facilityDashByZoom(facility);
