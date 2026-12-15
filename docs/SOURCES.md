@@ -374,6 +374,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   "Hiking/Biking" or "Biking/Equestrian"), and "Multi-Use", opens the trail ways OSM is silent about
   for bicycles (`routemaker.trail_uses`; the owner, 2026-11-25, "Most of the trails that
   are advertised for biking are closed for biking"). A way's own `bicycle` tag wins.
+  `SURFACE` gives a trail way's hard surface where OSM has none.
 - Installed with `scripts/install_reference_data.py --fl-trail-uses` as
   `trail-uses.json`; fetched with `scripts/fetch_agency_layer.py` after the owner
   approves the download (2026-11-26: 5,732 records, project files
