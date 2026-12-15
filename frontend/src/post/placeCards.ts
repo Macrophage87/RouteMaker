@@ -12,7 +12,6 @@
 export interface PlaceCards {
   /** Opens a place by its anchor (a tap on the map); one not in the list is ignored. */
   select(id: string): void;
-  close(): void;
 }
 
 interface Place {
@@ -74,7 +73,8 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
   const panel = doc.createElement("section");
   panel.id = "place-panel";
   panel.className = "place-panel";
-  panel.setAttribute("role", "dialog");
+  // A labelled region, not a dialog: the page beside it stays in reach, as on a desk, where it sits in the list's place.
+  panel.setAttribute("role", "region");
   panel.setAttribute("aria-labelledby", "place-panel-h");
   panel.hidden = true;
   panel.innerHTML =
@@ -95,6 +95,8 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
   const [previous, next] = [...panel.querySelectorAll<HTMLButtonElement>(".panel-nav button")];
 
   let current = -1;
+  /** Set while the Back that closing asked for is on its way: its popstate is ours, and nothing opens meanwhile. */
+  let leaving = false;
 
   const show = (index: number, focus: "heading" | "keep") => {
     const place = places[index];
@@ -116,11 +118,13 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
     panel.hidden = false;
     panel.scrollTop = 0;
     layout.classList.add("open");
-    live.textContent = `${place.name}, ${index + 1} of ${places.length}`;
     onSelect(place.id);
-    // A button that just became disabled cannot keep focus: the heading takes it.
+    // A button that just became disabled cannot keep focus: the heading takes it, and is read. Focus kept on
+    // Previous or Next reads nothing new, so the live region names the place instead (once, not twice).
     const active = doc.activeElement as HTMLButtonElement | null;
-    if (focus === "heading" || !active || active.disabled || !panel.contains(active)) heading.focus({ preventScroll: true });
+    const moved = focus === "heading" || !active || active.disabled || !panel.contains(active);
+    live.textContent = moved ? "" : `${place.name}, ${index + 1} of ${places.length}`;
+    if (moved) heading.focus({ preventScroll: true });
   };
 
   const hide = (returnFocus: boolean) => {
@@ -136,10 +140,23 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
     if (returnFocus) place.card.focus();
   };
 
+  const linkedTo = () => {
+    try {
+      return decodeURIComponent(win.location.hash.slice(1));
+    } catch {
+      return ""; // A malformed address opens nothing.
+    }
+  };
+  const openFold = (id: string) => {
+    const fold = id ? doc.getElementById(id) : null;
+    if (fold instanceof win.HTMLDetailsElement) fold.open = true;
+  };
+
   const address = (id: string | null) => `${win.location.pathname}${win.location.search}${id ? `#${id}` : ""}`;
 
   /** Opens a place as a rider's choice: the first adds a history entry, so the phone's Back closes it again. */
   const choose = (index: number, focus: "heading" | "keep") => {
+    if (leaving) return;
     const state = opened(win.history.state);
     const entry: Opened = { place: places[index].id, pushed: state ? state.pushed : true };
     if (state) win.history.replaceState(entry, "", address(entry.place));
@@ -147,15 +164,15 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
     show(index, focus);
   };
 
+  /** Closes at once; the entry opening it added is taken back, so a second Esc or ✕ cannot step off the page. */
   const close = () => {
-    if (current < 0) return;
+    if (current < 0 || leaving) return;
     const state = opened(win.history.state);
-    // The popstate that follows closes it, and returns focus to its card.
-    if (state?.pushed) win.history.back();
-    else {
-      win.history.replaceState(null, "", address(null));
-      hide(true);
-    }
+    hide(true);
+    if (state?.pushed) {
+      leaving = true;
+      win.history.back();
+    } else win.history.replaceState(null, "", address(null));
   };
 
   places.forEach((place, index) => place.card.addEventListener("click", () => (current === index ? close() : choose(index, "heading"))));
@@ -172,36 +189,44 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
       close();
     }
   });
+  /** A new address typed or followed in the page (#a-place) has no state: it opens what it names, and its entry is
+   * the one Back takes away. Whether it named a place. */
+  const follow = (): number => {
+    const named = linkedTo();
+    const index = places.findIndex((p) => p.id === named);
+    if (index >= 0) win.history.replaceState({ place: named, pushed: true } satisfies Opened, "", address(named));
+    else openFold(named);
+    return index;
+  };
   win.addEventListener("popstate", (event) => {
     if (!layout.isConnected) return;
+    if (leaving) {
+      leaving = false;
+      return;
+    }
     const state = opened(event.state);
-    const index = state ? places.findIndex((p) => p.id === state.place) : -1;
+    const index = state ? places.findIndex((p) => p.id === state.place) : follow();
     if (index >= 0) show(index, "heading");
     else hide(true);
   });
+  // Some browsers say a new #address only by hashchange; one the popstate above took has its state by now.
+  win.addEventListener("hashchange", () => {
+    if (!layout.isConnected || leaving || win.history.state) return;
+    const index = follow();
+    if (index >= 0) show(index, "heading");
+  });
 
-  // A link to a place (#its-anchor) opens it, without a history entry of its own: closing it leaves the address
-  // bare rather than leaving the page. A link to a fold (the method, the caveats) opens that fold.
-  let hash = "";
-  try {
-    hash = decodeURIComponent(win.location.hash.slice(1));
-  } catch {
-    // A malformed address opens nothing.
-  }
+  const hash = linkedTo();
   const linked = places.findIndex((p) => p.id === hash);
   if (linked >= 0) {
     win.history.replaceState({ place: hash, pushed: false } satisfies Opened, "", address(hash));
     show(linked, "keep");
-  } else if (hash) {
-    const fold = doc.getElementById(hash);
-    if (fold instanceof win.HTMLDetailsElement) fold.open = true;
-  }
+  } else openFold(hash);
 
   return {
     select: (id) => {
       const index = places.findIndex((p) => p.id === id);
       if (index >= 0 && index !== current) choose(index, "heading");
     },
-    close,
   };
 }

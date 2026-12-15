@@ -186,7 +186,7 @@ STYLE = (
     ".place-body{padding:.25rem .75rem .5rem}"
     ".detour{margin:.75rem 0;padding:.35rem .75rem;border-left:4px solid var(--gain);"
     "background:var(--card)}"
-    ".post-fold>summary{display:flex;align-items:center;min-height:44px;margin:.5rem 0}"
+    ".post-fold>summary{display:list-item;min-height:44px;margin:.5rem 0;padding:.4rem 0}"
     ".post-fold>summary h2{display:inline;margin:0 0 0 .35rem;font-size:1.15rem}"
     # The opened place: a sheet over the page's lower part on a phone, beside the map on a desk.
     ".place-panel{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:60vh;"
@@ -946,19 +946,19 @@ def _overview(sections, ids, shapes, places, by_place, lead: str) -> str:
     linking each."""
     others = by_place.get(0, "")
     if places:
-        host = (
-            '<div id="network-map" class="network-map" aria-hidden="true" hidden></div>'
-            if shapes
-            else ""
-        )
         cards = "".join(
             _card(s, anchor, f"{_body(s.body)}{by_place.get(n, '')}") for n, s, anchor in places
         )
-        return (
-            f'<div id="overview" class="network-layout"><div class="map-side">{host}{lead}</div>'
+        listed = (
             f'<section class="places" aria-labelledby="places-h">'
-            f'<h2 id="places-h">{PLACES_HEADING}</h2><ol class="place-list">{cards}</ol>'
-            f"</section></div>{others}"
+            f'<h2 id="places-h">{PLACES_HEADING}</h2><ol class="place-list">{cards}</ol></section>'
+        )
+        if not shapes:  # no map to sit beside: the list alone, as wide as the words
+            return f'<div id="overview">{listed}</div>{others}'
+        return (
+            '<div id="overview" class="network-layout"><div class="map-side">'
+            '<div id="network-map" class="network-map" aria-hidden="true" hidden></div>'
+            f"{lead}</div>{listed}</div>{others}"
         )
     if len(sections) < 2:
         return others

@@ -798,6 +798,11 @@ def test_a_place_with_a_marker_and_no_shape_is_a_card_on_a_page_with_no_script()
     assert '<li class="place" id="one"><details><summary class="place-btn">' in html
     assert '<details class="post-fold" id="method">' in html
     assert "<script" not in html and 'id="network-map"' not in html
+    # No map to sit beside: the list alone, not an empty map column.
+    assert (
+        '<div id="overview"><section class="places"' in html
+        and 'class="network-layout"' not in html
+    )
 
 
 @db

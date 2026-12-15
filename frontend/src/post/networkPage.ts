@@ -111,6 +111,11 @@ function showMap(host: HTMLElement, sections: NetworkSection[], choose: (id: str
     map.on("zoom", zoomedOut);
     // The first figure under the summary stood in for the map till now (network_posts STYLE .lead).
     host.classList.add("map-ready");
+    // The map is hidden from screen readers (the list says the same), so nothing in it may take keyboard focus
+    // either: the canvas, the zoom buttons and the credits' links are for a pointer.
+    const unfocusable = () => host.querySelectorAll<HTMLElement>("canvas, a, button, [tabindex]").forEach((el) => (el.tabIndex = -1));
+    unfocusable();
+    map.once("idle", unfocusable);
     ready((id) => highlight(map, sections, markers, id));
   });
 }
