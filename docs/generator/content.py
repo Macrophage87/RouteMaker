@@ -31,7 +31,7 @@ def ntext(x, y, s, cls="ts", anchor="start", w=NARROW_W - 20, lh=20):
 
 
 def nbox(x, y, w, head, body=(), cls="bx", hcls="tb", bcls="ts", min_h=0):
-    """A box for a narrow drawing: a wrapped heading and wrapped body lines, centred; returns (svg, height).
+    """A box for a narrow drawing: a wrapped heading and wrapped body lines, centered; returns (svg, height).
     head and each body item may be a string (wrapped) or a list of lines (kept as given)."""
     lines = []
     for item, c in ([(head, hcls)] if head else []) + [(b, bcls) for b in body]:
@@ -66,7 +66,7 @@ def make(c):
     ov.append(box(10, 92, 170, 58, ["Agency ratings", "MoCo, DDOT, MDOT SHA"]))
     ov.append(box(10, 164, 170, 58, ["Street facts", "speeds, counts, lanes"]))
     ov.append(box(232, 78, 170, 86, ["Weekly rebuild", "rates every road", "LTS 1 to 4, 4.5, Avoid"], "bxa"))
-    ov.append(box(454, 40, 170, 58, ["Stress map", "colours and dashes"]))
+    ov.append(box(454, 40, 170, 58, ["Stress map", "colors and dashes"]))
     ov.append(box(454, 144, 170, 58, ["Routing graph", "Valhalla"]))
     ov.append(box(454, 248, 170, 58, ["Live closures", "work zones, police"]))
     ov.append(box(676, 144, 150, 58, ["Your route", "Go, Plan, Ride"], "bxa"))
@@ -93,7 +93,7 @@ def make(c):
     n.append(text(162, 274, "win over everything", "ts"))
     n.append(box(10, 290, 300, 74, ["Weekly rebuild", "rates every road", "LTS 1 to 4, 4.5, Avoid"], "bxa", lh=20))
     n.append('<path class="ar" d="M24,366 L24,473"/>')
-    n.append(box(42, 384, 268, 54, ["Stress map", "colours and dashes"], lh=20))
+    n.append(box(42, 384, 268, 54, ["Stress map", "colors and dashes"], lh=20))
     n.append(arrow(Fn, 24, 411, 40, 411))
     n.append(box(42, 446, 268, 54, ["Routing graph", "Valhalla"], lh=20))
     n.append(arrow(Fn, 24, 473, 40, 473))
@@ -725,7 +725,7 @@ def make(c):
         "and 11th Street: 4.4 miles [7.0 km].",
         1200, 1100, "\n".join(ex),
         "Both routes as RouteMaker's own route request planned them on 19 October 2026, drawn on the app's map of that week, "
-        "with the stress map underneath in its usual colours. North is up. Routes change as the map and the "
+        "with the stress map underneath in its usual colors. North is up. Routes change as the map and the "
         'ratings do. Base map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap '
         'contributors</a>, drawn with <a href="https://protomaps.com">Protomaps</a>.',
         narrow=(ey + 36, "\n".join(en)),
@@ -733,7 +733,7 @@ def make(c):
 
     # ---- Page body ---------------------------------------------------------------------------
     levels = table(
-        "The levels, their words and their map colours",
+        "The levels, their words and their map colors",
         ["Level", "What it means", "Examples"],
         [
             [f"{swatch(1)}LTS 1", "Comfortable for everyone, including children", "Trails, protected bike lanes with a curb, parked cars or a barrier, very quiet slow streets"],

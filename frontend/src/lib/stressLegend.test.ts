@@ -149,7 +149,8 @@ const legendHtml = (facilities: ReadonlySet<string> = ALL) =>
 
 /** The legend's SVG lines, list item by list item: each item's lines' attributes. */
 function swatches(html: string): Array<{ text: string; svgWidth: number; lines: Array<Record<string, string>> }> {
-  return [...html.matchAll(/<li>(<svg[^>]*>[\s\S]*?<\/svg>)([\s\S]*?)<\/li>/g)].map((m) => ({
+  // A level's or a facility's row is a toggle (legendFilter.test.tsx): its swatch is inside its button.
+  return [...html.matchAll(/<li(?: class="legend-toggle-row[^"]*")?>(?:<button[^>]*>)?(<svg[^>]*>[\s\S]*?<\/svg>)([\s\S]*?)<\/li>/g)].map((m) => ({
     text: m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     svgWidth: Number(/<svg width="([\d.]+)"/.exec(m[1])?.[1]),
     lines: [...m[1].matchAll(/<line ([^>]*?)\/?>/g)].map((l) => Object.fromEntries([...l[1].matchAll(/([a-z0-9-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]))),
@@ -346,7 +347,8 @@ test("the trails' key has a row for their line, in words, at every zoom, while t
           // Once in Layers: in the trails' own key under their switch, not again in the stress section's list.
           assert.doesNotMatch(stress, /mtb-trail|mtb-level/, `zoom ${zoom}, folded ${foldedZoom}: not in the stress list`);
           const list = html.slice(html.indexOf('aria-label="Mountain-bike trail legend"'), html.indexOf("</ul>"));
-          const row = /<li class="mtb-trail">([\s\S]*?)<\/li>/.exec(list);
+          // Each row a toggle since 2026-12-15: its swatch and name a button, the words beside it (legendFilter.test.tsx).
+          const row = /<li class="legend-toggle-row mtb-trail"><button [^>]*>([\s\S]*?)<\/li>/.exec(list);
           assert.ok(row, `zoom ${zoom}, folded ${foldedZoom}: the row is in the trails' key`);
           const text = row[1].replace(/<svg[\s\S]*?<\/svg>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
           assert.equal(text, `${MTB_LEGEND!.short} ${MTB_LEGEND!.label}`);
@@ -354,12 +356,12 @@ test("the trails' key has a row for their line, in words, at every zoom, while t
           assert.match(row[1], /^<svg [^>]*aria-hidden="true"/);
           assert.ok(!html.includes("mtb-hidden") && !html.includes("not shown on the map"), "452's line is gone");
           // A row a level after it (456), in the same list, each naming its number and colour in words.
-          let after = list.indexOf('class="mtb-trail"');
+          let after = list.indexOf('mtb-trail"');
           for (const shape of MTB_LEVELS) {
-            const at = list.indexOf(`class="mtb-level mtb-level-${shape.level}"`);
+            const at = list.indexOf(`class="legend-toggle-row mtb-level mtb-level-${shape.level}"`);
             assert.ok(at > after, `level ${shape.level}'s row follows, in order`);
             after = at;
-            const levelRow = new RegExp(`<li class="mtb-level mtb-level-${shape.level}">([\\s\\S]*?)<\\/li>`).exec(list)!;
+            const levelRow = new RegExp(`<li class="legend-toggle-row mtb-level mtb-level-${shape.level}"><button [^>]*>([\\s\\S]*?)<\\/li>`).exec(list)!;
             const words = levelRow[1].replace(/<svg[\s\S]*?<\/svg>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
             assert.equal(words, `${mtbLevelLegend(shape).short} ${mtbLevelLegend(shape).label}`);
             assert.match(words, new RegExp(`^Level ${shape.level} \\(${shape.name}\\) Mountain-bike trail rated ${shape.scale}: `));

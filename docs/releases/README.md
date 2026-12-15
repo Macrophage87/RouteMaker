@@ -53,3 +53,9 @@ A mismatch blocks the merge to `main` like a failing test. The pages are generat
 `docs/generator/build.py`, which builds every page for the version in pyproject.toml; never edit
 the HTML by hand, since the next build overwrites it. Run
 `pytest tests/test_about_pages.py tests/test_about_pages_build.py` on the result.
+
+## The simplicity lens
+
+The simplicity reviewer, on each pull request and each release, checks taps, scrolling and walls
+of text, and flags wordy new text and proposes the shorter wording (the owner, 2026-12-15: "We
+don't want a novel on a routing app"). The point first, the nuance behind a tap.

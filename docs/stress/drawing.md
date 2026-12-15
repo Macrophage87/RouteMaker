@@ -27,7 +27,7 @@ calm tiers' casings pushed to black or white (`STRONG_*`, `:202-203`; `tiersFor`
 
 | Tier | Two-tone (default since 351; link `twotone`) | Warm (`blended`; link `warm`) | Color-blind-friendly (`cvd`; link `cool`; the accessibility switch, labeled High contrast) |
 |---|---|---|---|
-| 1 | `#9ed3ac` on `#2f5d47` | `#9ed3ac` on `#2f5d47` | `#d2eafc` on `#0a1a2f` |
+| 1 | `#b3e6e0` on `#2f5d47` (`#9ed3ac` before 2026-12-15) | `#9ed3ac` on `#2f5d47` | `#d2eafc` on `#0a1a2f` |
 | 2 | `#57a06c` on `#1a2638`, gaps `#7a8fa3` | the same | `#5d99d2` on `#0a1a2f`, gaps `#a7b4c1` |
 | 3 | yellow `#f3c81a` on orange `#f28c28`, ringed `#1c1917` | amber `#bf730b` on `#45290a` | burnt orange `#cd4b0a` on `#0a1a2f` |
 | 4 | orange `#f28c28` on red `#c81e1e`, ringed `#1c1917` | red `#c80018` on white | dark red `#6a0a06` on white |
@@ -81,7 +81,7 @@ every tier line) in `frontend/src/stressStyle.js`.
   (`HALF_PALETTES`; the owner, 2026-10-30: "There's definitely room in the color spectrum where we
   are drawing routes to include half steps", and 2026-10-31: "today's orange should be 3.5 with 4 at
   some sort of red and 4.5 darkred"): its own line and edge over its lower level's width and
-  pattern, and its own ring where it has one. Default: 1.5 `#6fc48a` on `#2f5d47`, 2.5 `#9fb83a`
+  pattern, and its own ring where it has one. Default: 1.5 `#50d490` on `#2f5d47` (`#6fc48a` before 2026-12-15), 2.5 `#9fb83a`
   on `#1a2638`, 3.5 `#f28c28` on `#c81e1e` ringed (the old LTS 4 look), 4.5 `#560a0e` on
   `#e3261c` ringed (the reverse of LTS 4, `#e3261c` on `#560a0e`). An unpaved half step keeps
   its level's brown or grey, and a trail whose surface is not mapped keeps its dashes (376). The

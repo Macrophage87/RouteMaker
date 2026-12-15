@@ -868,7 +868,7 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   through ArcGIS Online's public search (`scripts/ddot_advisories.py watch`). The releases are
   read by a person; what a release closes to bicycles is kept as dates, a reason and links in
   `src/core/geodata/ddot-advisories.json`, its lines OpenStreetMap's (ODbL).
-- Use: closures routed round, whole days, gone after the last day (`routemaker.ddot_advisories`).
+- Use: closures routed around, whole days, gone after the last day (`routemaker.ddot_advisories`).
 - Publisher: District Department of Transportation. The facts of a press release (which block,
   which days) are used with a link to the release; no release text is republished.
 
@@ -879,7 +879,7 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   Transit Partners), with its linked PDF notices. Read by a person; what a closure shuts to
   bicycles is kept as dates, a reason and links in `src/core/geodata/purple-line-closures.json`,
   its lines OpenStreetMap's (ODbL).
-- Use: closures routed round, whole days, gone after the last day (`routemaker.purple_line`).
+- Use: closures routed around, whole days, gone after the last day (`routemaker.purple_line`).
 - The facts of a notice (which block, which days) are used with a link to the page; no notice
   text is republished.
 
@@ -903,7 +903,7 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   hourly closure agent (`core.closure_agent`, source `fcpa`) reads the page and closes what it
   can place, its lines OpenStreetMap's (ODbL), and from v0.33.1 a closed bridge, boardwalk,
   underpass or ford at one place too.
-- Use: closures routed round, whole days, gone after the last day (`routemaker.fcpa`).
+- Use: closures routed around, whole days, gone after the last day (`routemaker.fcpa`).
 - The facts of an alert (which trail or bridge, which days) are used with a link to the page; no
   alert text is republished.
 
@@ -923,10 +923,45 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   `src/core/geodata/park-closures.json`, its lines OpenStreetMap's (ODbL): the OSM ways, or for
   the C&O the towpath between the named mileposts cut from the trail mile lines
   (`trail-miles.json`, also OSM).
-- Use: closures routed round, whole days, gone after the last day (`routemaker.park_alerts`).
+- Use: closures routed around, whole days, gone after the last day (`routemaker.park_alerts`).
   Each closure names its agency and links its alert.
 - The facts of an alert (which trail, which miles, which days) are used with a link to the page;
   no alert text is republished. Not legal advice.
+
+### Montgomery Parks trail status and park pages (v0.42.0)
+
+- Cited in the map's credits as `Park agency trail alerts` (above), and named in that
+  Acknowledgements row.
+- Pages, each in words with no feed, read every hour by the closure agent (`core.closure_agent`
+  SOURCES):
+  - "Rainout Line: Trails Operating Status",
+    <https://www.montgomeryparks.org/activities/park-trails/rainoutline-trails-operating-status/>
+    (source `mcparks`): weather status only.
+  - Each stream valley park's own page, where a trail's construction closures are posted (from
+    v0.42.0, after the Rock Creek Trail bridge closure between Randolph Hills Park and Dewey Park
+    was missed):
+    - Rock Creek Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/rock-creek-stream-valley-park/> (`mcrcsv`)
+    - Rock Creek Regional Park,
+      <https://www.montgomeryparks.org/parks-and-trails/rock-creek-regional-park/> (`mcrcrp`)
+    - Sligo Creek Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/sligo-creek-stream-valley-park/> (`mcsligo`)
+    - Northwest Branch Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/northwest-branch-stream-valley-park/>
+      (`mcnwb`)
+    - Paint Branch Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/paint-branch-stream-valley-park/>
+      (`mcpaint`)
+    - Cabin John Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/cabin-john-stream-valley-park/>
+      (`mccabin`)
+    - Little Falls Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/little-falls-stream-valley-park/>
+      (`mclfalls`)
+- Use: a closure the agent can place is routed around, its lines OpenStreetMap's (ODbL); each
+  names Montgomery Parks and links the page it came from.
+- The facts of a notice (which trail, which stretch, which days) are used with a link to the
+  page; no notice text is republished. Not legal advice.
 
 ### DDOT occupancy permits (TOPS)
 
@@ -972,7 +1007,7 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   update ends the alert it follows. Only traffic and road items are read; every other alert type
   (crime first) is dropped before its text is read, and is never stored, logged or shown. The one
   exception (Stephen 2026-11-12) is a road closure whose title also names police activity or a
-  crime: only its closed streets are kept, routed round as one area about 1,000 ft round them
+  crime: only its closed streets are kept, routed around as one area about 1,000 ft around them
   (our default) and shown as "Police activity: streets closed near ...", with none of its other
   words. A closure that names a protest (protest, demonstration, First Amendment, rally, vigil,
   marchers) and no violence word anywhere in it is an ordinary closure instead: its streets are
@@ -996,7 +1031,7 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 ### Planned work: Potential closures (v0.17.0)
 
 Plan's Potential closures layer (off by default; `routemaker.planned_work`), beside DDOT's
-permits: never routed round, never in a route's words, a cue or the closure check.
+permits: never routed around, never in a route's words, a cue or the closure check.
 
 - **DDOT capital projects (ProTrack+)**. Credit: `DDOT capital projects (ProTrack+, CC BY 4.0)`.
   Layer: `maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1`, read every 6
@@ -1047,7 +1082,7 @@ permits: never routed round, never in a route's words, a cue or the closure chec
 Not a map credit: each notice names its agency and links its page (`routemaker.deer_closures`),
 and the ways are OpenStreetMap's (credited above). Shown as "Check before you go" notices on a
 route that runs along the closed roads or trails, only at a ride time inside a closure window;
-never routed round.
+never routed around.
 
 - **Rock Creek Park (NPS).** "Record of Determination for the Temporary Closure of Certain Park
   Roads and Park Areas for the 2025-2026 Implementation of the Rock Creek Park White-tailed Deer

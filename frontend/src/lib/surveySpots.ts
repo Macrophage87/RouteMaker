@@ -30,7 +30,7 @@ const SENT_CHECK = "Thanks. We'll check it.";
 const SENT_NO = "Thanks.";
 const FAILED = "That didn't send. Try again shortly.";
 const ALREADY = "You've already answered this spot.";
-const NEAR = "List spots near the map's centre";
+const NEAR = "List spots near the map's center";
 const PASSED = "You passed {n} survey spots. Answer them";
 const PASSED_ONE = "You passed 1 survey spot. Answer it";
 

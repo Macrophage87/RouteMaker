@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
-import { type NetworkSection, extentOf, markerLink, readNetworkData, shapeFeatures } from "./networkMap.ts";
+import { type NetworkSection, extentOf, markerOf, readNetworkData, shapeFeatures } from "./networkMap.ts";
 
 const CALVERT: NetworkSection = {
   id: "calvert-st-nw-bridge",
@@ -44,7 +44,7 @@ test("the map is fitted to every shape, points and lines together", () => {
   ]);
 });
 
-test("each shape names its section's anchor, which a click on it goes to", () => {
+test("each shape names its place's anchor, which a click on it opens", () => {
   const drawn = shapeFeatures([CALVERT, CROSSING]);
   assert.deepEqual(
     drawn.features.map((f) => [f.properties.id, f.geometry.type]),
@@ -55,16 +55,15 @@ test("each shape names its section's anchor, which a click on it goes to", () =>
   );
 });
 
-test("a marker links to its section with its label, out of the keyboard's order and the screen reader's reading", () => {
-  const link = markerLink(page(null), CALVERT);
-  assert.equal(link.getAttribute("href"), "#calvert-st-nw-bridge");
-  assert.equal(link.textContent, "1");
-  assert.equal(link.title, "Calvert St NW bridge");
-  assert.equal(link.tabIndex, -1);
-  assert.equal(link.getAttribute("aria-hidden"), "true");
+test("a marker shows its label and names its place, for a pointer only", () => {
+  const marker = markerOf(page(null), CALVERT);
+  assert.equal(marker.textContent, "1");
+  assert.equal(marker.title, "Calvert St NW bridge");
+  assert.equal(marker.dataset.id, "calvert-st-nw-bridge");
+  assert.equal(marker.tagName, "DIV");
 });
 
 test("a crossing's marker is marked as a point's, which the city-wide map leaves out", () => {
-  assert.match(markerLink(page(null), CROSSING).className, /\bpoint\b/);
-  assert.doesNotMatch(markerLink(page(null), CALVERT).className, /\bpoint\b/);
+  assert.match(markerOf(page(null), CROSSING).className, /\bpoint\b/);
+  assert.doesNotMatch(markerOf(page(null), CALVERT).className, /\bpoint\b/);
 });
