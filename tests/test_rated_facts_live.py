@@ -187,7 +187,19 @@ def test_the_facts_come_from_what_the_worker_has(k_street, stored) -> None:
         "lanes 2, two way, 8,000-11,999, facility none; r",
     )
     pin(8108, adjustment="hand-written")
+    # A draft of several ways: one way's count is not the group's, as the export leaves it out.
+    group = RerateDraft.objects.create(
+        key="f:2",
+        source="facts_changed",
+        osm_way_id=8109,
+        ways=[8109, 8110],
+        level="2",
+        status="exported",
+        facts={"speed_mph": 25, "count": 900},
+    )
+    pin(8109, adjustment=f"{ADJUSTMENT_PREFIX}2026-12-05-{group.pk}")
     found = live_check.stored()
+    assert found[8109].facts["speed_mph"] == 25 and "count" not in found[8109].facts
     assert found[K_ST].facts == STALE
     assert found[8106].facts["speed_mph"] == 25
     assert found[8107].facts["lanes"] == 2
@@ -232,6 +244,7 @@ def test_an_edit_stores_the_facts_it_was_made_on_and_is_checked_by_them(k_street
         "speed_mph": 20,
         "lanes_each_way": 1,
         "count_band": [12974, 12974],
+        "count": 12974,
         "facility": "lane",
     }
     # Nothing has moved under the edit: not listed.
@@ -281,3 +294,106 @@ def test_an_edits_facts_are_those_the_check_reads_after_the_change(k_street) -> 
     assert Override.objects.get(osm_way_id=EDITED).facts["count_band"] == [3000, 3000]
     live_check.check(k_street)
     assert not ReviewItem.objects.filter(queue=QUEUE, osm_way_id=EDITED).exists()
+
+
+# -- the 2026-12 look at Calvert St NW: a note's facts, and a way's own count -----------------
+
+CALVERT = 8107
+
+
+def pin_noted(way: int, adjustment: str, note: str) -> None:
+    Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=way,
+        value={"tier": 3, "adjustment_id": adjustment, "category": "other", "public_note": note},
+        reason="re-rate",
+        evidence=note,
+        approved=True,
+    )
+
+
+@db
+def test_a_note_that_disagrees_with_the_facts_is_listed(segment_schemas, stored) -> None:
+    """The Calvert St bridge: rated on "2 lanes each way" where the map has 2 and 1."""
+    schema, _ = segment_schemas
+    make_segment(
+        schema,
+        CALVERT,
+        3,
+        road_lanes=2,
+        road_lanes_fewer=1,
+        volume_aadt=20000,
+        facility="none",
+        stress_adjustment_id="rerate-dc-calvert",
+    )
+    # No stored facts: the note alone is compared.
+    pin_noted(CALVERT, "rerate-dc-calvert", "Bridge, 2 lanes each way, about 20,000 cars a day.")
+    live_check.check(schema)
+    item = ReviewItem.objects.get(queue=QUEUE, osm_way_id=CALVERT)
+    assert item.reason == (
+        "Facts changed since rated: note disagrees with facts (says 2 lanes each way, the map "
+        "has 2 one way, 1 the other)"
+    )
+    roads = rerate_agent.changed_roads(schema)
+    assert live_check.NOTE_DISAGREES in roads[0].changed
+    assert "the earlier Why note disagrees with the facts" in rerate_agent.fact_risks(roads[0])
+
+
+@db
+def test_a_note_that_agrees_with_the_facts_is_not_listed(segment_schemas, stored) -> None:
+    schema, _ = segment_schemas
+    make_segment(schema, CALVERT, 3, road_lanes=1, volume_aadt=9000, stress_adjustment_id="a")
+    pin_noted(CALVERT, "a", "One lane each way, 25 mph, about 9,500 cars a day.")
+    live_check.check(schema)
+    assert not ReviewItem.objects.filter(queue=QUEUE).exists()
+
+
+@db
+def test_a_ways_own_count_is_compared_before_its_groups_band(segment_schemas, stored) -> None:
+    """A band from a group of busy and quiet blocks hid the way's own count moving."""
+    schema, _ = segment_schemas
+    make_segment(schema, CALVERT, 3, road_lanes=1, volume_aadt=32676, stress_adjustment_id="g")
+    stored["g"] = {**STALE, "lanes_each_way": 1, "count_band": [9000, 30000], "count": 10030}
+    pin(CALVERT, adjustment="g")
+    live_check.check(schema)
+    item = ReviewItem.objects.get(queue=QUEUE, osm_way_id=CALVERT)
+    assert "count 10,030 -> 32,676 a day" in item.reason
+
+
+@db
+def test_note_only_listings_are_capped_a_night_and_kept_once_listed(
+    segment_schemas, stored, monkeypatch
+) -> None:
+    """Review of PR #1730: some 1,000 note-only mismatches against a 150-a-night agent. At most
+    `NOTE_ONLY_PER_NIGHT` are added a night; those listed stay listed; a way the rebuild lists
+    is not added."""
+    schema, _ = segment_schemas
+    monkeypatch.setattr(live_check, "NOTE_ONLY_PER_NIGHT", 2)
+    ways = [8201, 8202, 8203, 8204]
+    for way in ways:
+        make_segment(schema, way, 3, road_lanes=1, volume_aadt=9000, stress_adjustment_id="n")
+        pin_noted(way, "n", "Bridge, 2 lanes each way.")
+    # The rebuild already lists 8201.
+    ReviewItem.objects.create(
+        queue=QUEUE,
+        osm_way_id=8201,
+        build_id="b1",
+        reason="r",
+        details={"report": "b1.md"},
+        inputs="i",
+    )
+    line = live_check.check(schema)
+    listed = set(
+        ReviewItem.objects.filter(queue=QUEUE, details__report=live_check.REPORT).values_list(
+            "osm_way_id", flat=True
+        )
+    )
+    assert listed == {8202, 8203}
+    assert "1 held for the note-only cap of 2 a night" in line
+    live_check.check(schema)
+    listed = set(
+        ReviewItem.objects.filter(queue=QUEUE, details__report=live_check.REPORT).values_list(
+            "osm_way_id", flat=True
+        )
+    )
+    assert listed == {8202, 8203, 8204}

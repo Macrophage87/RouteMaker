@@ -472,7 +472,7 @@ export type RouteLaneFacility = "protected" | "lane";
  * The lane marks' rails (the owner, 2026-11-01: "See if you can mark pbls and painted lanes on the
  * highlighted route as well", and "Add it in" to the mockup): the map's own facility rails
  * (stressStyle.js FACILITIES), drawn either side of the route's section inside its white band, so the
- * route's stress colours are untouched. A protected lane's are its magenta posts, a painted lane's the
+ * route's stress colours are untouched. A protected lane's are its dark teal blocks, a painted lane's the
  * pale violet dots, thinner. A path needs none: it has its own colour on the route. Each rail keeps half a
  * pixel of white from the section's outer edge (its ring, or else its halo) and a pixel from the casing.
  */

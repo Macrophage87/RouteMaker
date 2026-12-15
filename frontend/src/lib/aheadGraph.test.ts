@@ -146,7 +146,7 @@ test("stress: half steps and Avoid, the bars taller with the level and labelled,
 });
 
 test("a bar's number is near-black on a light bar and white on a dark one", () => {
-  assert.equal(inkOn("#9ed3ac"), "#16181d");
+  assert.equal(inkOn("#b3e6e0"), "#16181d");
   assert.equal(inkOn("#560a0e"), "#ffffff");
   assert.equal(inkOn("#d6008f"), "#ffffff");
 });

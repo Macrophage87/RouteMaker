@@ -41,7 +41,7 @@ HAND = {
 
 
 # v0.14.0 (#608, the UI simplification): one name per thing, Settings in Go, Share live, Go round, the ride's
-# labelled buttons, popups, and the Help text that moved here. Applied after the hand edits above (HAND).
+# labeled buttons, popups, and the Help text that moved here. Applied after the hand edits above (HAND).
 FIXES = {
     "using": [
         # Go's Menu is Settings, the gear on Go's top bar; Save & load and Reports are at its top.
@@ -157,7 +157,7 @@ see the map.</p>""", 1),
         ("""download as text),""",
          """download as text, and the route's notices in one closed line before step 1, such as "8 alerts on this
 route"),""", 1),
-        # The ride screen (P4): Go round, the labelled rail, Reroute and Keep going, Done, Keep riding.
+        # The ride screen (P4): Go round, the labeled rail, Reroute and Keep going, Done, Keep riding.
         (">Road closed</text>", ">Go round</text>", 2),
         ("Start ride for turn cues, re-routes and the Road closed button.", "Start ride for turn cues, re-routes and the Go round button.", 2),
         ("End ride  |  Road closed", "End ride  |  Go round", 2),
@@ -299,7 +299,7 @@ riding settings are under Riding and the rest under Display.""",
 riding settings are under Riding and the rest under Display, and Account has your account.""", 1),
         ("in Go, it is the Menu.", "in Go, it is the Settings gear.", 2),
         (">Go: Menu</text>", ">Go: Settings</text>", 2),
-        # The ride's labelled buttons, Share live, Go round, Keep riding.
+        # The ride's labeled buttons, Share live, Go round, Keep riding.
         ("<strong>Large text</strong> button (Aa)", "<strong>Large text</strong> button (Text)", 1),
         ("A screen reader hears each <strong>Broadcast</strong> button", "A screen reader hears each <strong>Share live</strong> button", 1),
         ('"QR code for the broadcast link"', '"QR code for the live link"', 1),
