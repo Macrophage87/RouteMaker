@@ -166,7 +166,13 @@ export function withLoopWay(dials: Dials, way: LoopWay, implied: boolean): Dials
  * and Info.
  */
 export function loopNoteShort(route: Pick<RouteResponse, "loop">): string | null {
-  return route.loop?.fallback === "out_and_back" ? t("Loop returns the same way: no other fit.") : null;
+  const loop = route.loop;
+  if (!loop || loop.same_way) return null;
+  if (loop.fallback === "out_and_back") return t("Loop returns the same way: no other fit.");
+  // Fewer words, wrapped rather than cut off (the owner, 2026-12-15); the whole sentence stays in Details. English, as loopNote is.
+  if (loop.fallback) return "No time to look for another way back.";
+  if (loop.overlap_pct == null || loop.shared_m == null || loop.shared_m <= 0) return null;
+  return `${Math.round(loop.overlap_pct)}% of the way back, ${formatDistance(loop.shared_m)}, repeats the way out.`;
 }
 
 /** What the route summary says of a loop's way back, or null where the route is not a loop. */
