@@ -46,7 +46,7 @@ SEGMENT_COLUMNS = (
     "stress_half, mtb_level, mtb_name, stress_ratings, sidepath_name, "
     "scenic, hazard, "
     "facility_shown, trail_tags, stress_computed_half, button_operated, "
-    "pavement_pci, pavement_surveyed, walkers"
+    "pavement_pci, pavement_surveyed, walkers, road_lanes_fewer, volume_check"
 )
 
 
@@ -195,6 +195,8 @@ def _segment_values(row: dict) -> tuple:
         row.get("pavement_pci"),
         row.get("pavement_surveyed"),
         _walkers(row["stress"]),
+        getattr(row["stress"], "lanes_fewer", None),
+        row.get("volume_check"),
     )
 
 

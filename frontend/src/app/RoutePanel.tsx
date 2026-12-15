@@ -20,7 +20,7 @@ import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
 import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
 import { WeatherLines } from "../WeatherLines.tsx";
-import { calmSearchNote, detourShort, detourView, paceText, stillPlanningSaid, movedPointsNote, noviceWalksNote, walkInNote, walkInShort } from "../lib/summary.ts";
+import { calmSearchNote, detourLineShort, detourShort, detourView, paceText, stillPlanningSaid, movedPointsNote, noviceWalksNote, walkInNote, walkInShort } from "../lib/summary.ts";
 import { isCancelKey } from "../lib/sheet.ts";
 import { useStressStyle } from "../useStressStyle.ts";
 import { CandidatePicker } from "../lib/candidatePicker.ts";
@@ -680,7 +680,7 @@ function noteLines(
   if (outsideDc) lines.push({ key: "outside", className: "notice mass-outside-dc", icon: "warn", text: outsideDc });
   // Go has no Traffic slider to point to: its line is the short one ("2.3× as far, to skip 0.8 mi of busy roads.").
   const detour = goMode ? detourShort(route, points) : detourView(route, points);
-  if (detour) lines.push({ key: "detour", className: `notice detour detour-${detour.level}`, icon: "warn", text: detour.text });
+  if (detour) lines.push({ key: "detour", className: `notice detour detour-${detour.level}`, icon: "warn", text: detour.text, short: detourLineShort(route, points, goMode) });
   const calm = calmSearchNote(route, goMode);
   if (calm) lines.push({ key: "calm", className: "hint calm-search", icon: "info", text: calm });
   const loop = loopNote(route);
@@ -738,7 +738,7 @@ const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, aro
       {/* First in the route's warnings and announced first (335): the route goes through an Avoid-rated junction. */}
       {hasAvoid && answer && <AvoidNotice answer={answer} choice={choice} around={around} onAround={onAround} />}
       {notPublic && (
-        <p className="note-line note-wrap notice not-public-end">
+        <p className="note-line notice not-public-end">
           <Icon name="warn" size={16} />
           <span className="note-text">{notPublic}</span>
         </p>
@@ -1131,7 +1131,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     notes.length > 0 ? (
       <ul className="note-lines" role="list">
         {notes.map((note) => (
-          <li key={note.key} className={`note-line ${note.className}${note.short ? " note-wrap" : ""}`}>
+          <li key={note.key} className={`note-line ${note.className}`}>
             <Icon name={note.icon} size={16} />
             {note.short ? (
               <>
