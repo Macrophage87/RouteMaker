@@ -2355,7 +2355,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "Плотное быстрое движение",
   "Best avoided": "Лучше избегать",
   "Metro station: its colour is the line": "Станция метро: цвет — это линия",
-  "Tap to hide or show; hold to show only that one": "Нажмите, чтобы скрыть или показать; удерживайте, чтобы показать только его",
+  "Tap to fade or show; hold to show only that one": "Нажмите, чтобы сделать бледнее или показать; удерживайте, чтобы показать только его",
   "Show all": "Показать все",
   "Shift+Enter shows only this one": "Shift+Enter показывает только его",
   "Route locked. Open Edit route to change it.": "Маршрут закреплён. Откройте «Изменить маршрут», чтобы изменить его.",

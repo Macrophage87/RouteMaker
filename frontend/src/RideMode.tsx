@@ -1048,8 +1048,8 @@ export function RideMode({
   /** The rider's GPS position in small print in a corner (GpsMark.tsx), for screenshots sent with bug reports; beta builds. */
   gpsMark?: boolean;
 }) {
-  // A ride starts with every level, bike facility and trail difficulty on the map (stressStyle.js mapLevelFilter):
-  // a row hidden from a map key in Go or Plan would otherwise stay hidden in Ride mode, where no key shows it.
+  // A ride starts with every level, bike facility and trail difficulty at full strength on the map (stressStyle.js
+  // mapLevelFilter): a row faded from a map key in Go or Plan would otherwise stay faded in Ride mode, where no key shows it.
   // Once a ride (App keys RideMode by its start).
   useEffect(() => {
     showAllOnMap();

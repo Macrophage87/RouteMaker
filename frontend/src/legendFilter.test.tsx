@@ -1,24 +1,32 @@
 // The map key as a filter (beta feedback, 2026-12-15: "could you add a toggle (or slider) for the LTS levels? ... I
 // want to toggle to see all the protected routes as a map trace without seeing anything else highlighted";
 // stressStyle.js mapLevelFilter). Rendered and looked at as the rider sees it (testSupport/render.ts), and the map's
-// filters checked by what they draw. Layers' mountain-bike legend too, and the map's passive corner key (at the end).
+// opacities checked by what they draw: a row turned off is faded, not removed (the owner, 2026-12-15). Layers'
+// mountain-bike legend too, and the map's passive corner key.
 import { afterEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import * as spec from "@maplibre/maplibre-gl-style-spec";
 import { act } from "react";
 import { click, press, render } from "./testSupport/render.ts";
 import { GO_KEY_HINT, GoMapKey, HOLD_MS, MTB_MAP_KEY_HINT, MtbMapKey, MtbTrailLegend, StressLegend } from "./lib/stressLegend.ts";
-import { setStressWhen } from "./lib/mapGlue.ts";
+import { setStressFade } from "./lib/mapGlue.ts";
 import {
+  FADED_OPACITY,
   MTB_LABEL_LAYER_ID,
+  MTB_TICKS_LAYER_ID,
   MTB_UNRATED_KEY,
   TRAIL_LABEL_LAYER_ID,
+  fadeOverlayLayer,
   mapLevelFilter,
   setFacilityShown,
   setLevelShown,
   setMtbLevelShown,
   setMtbTrails,
+  setRoutableMtb,
   showAllOnMap,
+  showOnlyFacility,
+  showOnlyLevel,
+  showOnlyMtbLevel,
   stressFilters,
   stressOverlayLayers,
 } from "./stressStyle.js";
@@ -58,18 +66,18 @@ async function touch(el: HTMLElement, ms: number, { moveBy = 0 } = {}) {
   });
 }
 
-test("Go's key: each level is a toggle, pressed while it shows; a tap hides it, and Show all brings it back", async () => {
+test("Go's key: each level is a toggle, pressed while it shows; a tap fades it, and Show all brings it back", async () => {
   const screen = await render(<GoMapKey stations={false} stationColours={[]} />);
   const calm = screen.button("Calm: comfortable for everyone");
   const busy = screen.button("Busy, fast traffic");
   assert.equal(pressed(calm), "true");
-  assert.ok(screen.text().includes("Tap to hide or show; hold to show only that one"), "one line of hint");
+  assert.ok(screen.text().includes("Tap to fade or show; hold to show only that one"), "one line of hint");
   assert.equal(screen.all("button", "Show all").length, 0, "no Show all while every level shows");
 
   await click(busy);
   assert.equal(pressed(screen.button("Busy, fast traffic")), "false");
   assert.equal(pressed(screen.button("Calm: comfortable for everyone")), "true", "the other levels stay");
-  assert.ok(screen.button("Busy, fast traffic").closest("li")?.classList.contains("legend-hidden"), "the row looks hidden");
+  assert.ok(screen.button("Busy, fast traffic").closest("li")?.classList.contains("legend-faded"), "the row looks faded");
   assert.deepEqual(mapLevelFilter().levels, [4]);
 
   await click(screen.button("Show all"));
@@ -82,10 +90,10 @@ test("Go's key: each level is a toggle, pressed while it shows; a tap hides it, 
 test("Go's key with the stress layer off has no toggles and no hint", async () => {
   const screen = await render(<GoMapKey levels={false} stations stationColours={["#e51636"]} />);
   assert.equal(screen.all("button").length, 0);
-  assert.doesNotMatch(screen.text(), /Tap to hide/);
+  assert.doesNotMatch(screen.text(), /Tap to fade/);
 });
 
-test("Plan's legend: a level's row hides it and its half step; Avoid and the bike facilities toggle too", async () => {
+test("Plan's legend: a level's row fades it and its half step; Avoid and the bike facilities toggle too", async () => {
   const screen = await render(<StressLegend facilities={new Set(["path", "protected", "lane"])} zoom={15} shown />);
   const lts2 = screen.button(/^LTS 2$/);
   assert.equal(pressed(lts2), "true");
@@ -93,7 +101,7 @@ test("Plan's legend: a level's row hides it and its half step; Avoid and the bik
   await click(lts2);
   assert.equal(pressed(screen.button(/^LTS 2$/)), "false");
   const half = [...screen.container.querySelectorAll("li.half-step-row")].find((li) => li.textContent?.startsWith("LTS 2.5"));
-  assert.ok(half?.classList.contains("legend-hidden"), "LTS 2.5 follows LTS 2");
+  assert.ok(half?.classList.contains("legend-faded"), "LTS 2.5 follows LTS 2");
   await click(screen.button("Avoid"));
   await click(screen.button("Protected"));
   assert.deepEqual(mapLevelFilter(), { levels: [2, 5], facilities: ["protected"], mtb: [] });
@@ -102,7 +110,7 @@ test("Plan's legend: a level's row hides it and its half step; Avoid and the bik
   assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
 });
 
-test("Go and Plan share the state: a level hidden in one shows as hidden in the other", async () => {
+test("Go and Plan share the state: a level faded in one shows as faded in the other", async () => {
   const go = await render(<GoMapKey stations={false} stationColours={[]} />);
   const plan = await render(<StressLegend facilities={new Set()} zoom={15} shown />);
   await click(go.button("For experienced riders"));
@@ -119,7 +127,7 @@ test("show only this: Ctrl-click (or Cmd-click) on a level shows that level alon
   await clickWith(screen.button("For experienced riders"), { metaKey: true });
   assert.deepEqual(goShown(screen), GO_LEVELS, "again on the only one shown: all back");
   assert.equal(screen.all("button", "Show all").length, 0);
-  // From a key with some hidden: only that one shows, whatever was hidden before.
+  // From a key with some faded: only that one shows, whatever was faded before.
   await click(screen.button("Calm: comfortable for everyone"));
   await clickWith(screen.button("Busy, fast traffic"), { ctrlKey: true });
   assert.deepEqual(goShown(screen), ["Busy, fast traffic"]);
@@ -130,7 +138,7 @@ test("show only this on touch: a held level shows alone, and the click that ends
   try {
     const screen = await render(<GoMapKey stations={false} stationColours={[]} />);
     await touch(screen.button("Fine for most adults"), HOLD_MS);
-    assert.deepEqual(goShown(screen), ["Fine for most adults"], "held: only it, and the click after it did not hide it");
+    assert.deepEqual(goShown(screen), ["Fine for most adults"], "held: only it, and the click after it did not fade it");
     // A plain tap after the hold toggles as ever.
     await touch(screen.button("Calm: comfortable for everyone"), 100);
     assert.deepEqual(goShown(screen), ["Calm: comfortable for everyone", "Fine for most adults"]);
@@ -213,7 +221,7 @@ test("show only this from the keyboard: Shift+Enter, described on each toggle by
   const described = (calm.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
   // Not the visible tap and hold hint, which a screen reader reads once where it stands.
   assert.deepEqual(described, ["Shift+Enter shows only this one"]);
-  assert.ok(screen.text().includes("Tap to hide or show; hold to show only that one"));
+  assert.ok(screen.text().includes("Tap to fade or show; hold to show only that one"));
   await act(async () => {
     calm.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
   });
@@ -222,7 +230,7 @@ test("show only this from the keyboard: Shift+Enter, described on each toggle by
   assert.deepEqual(goShown(screen), ["Calm: comfortable for everyone"], "a plain Enter is the button's own click, no show-only");
 });
 
-test("Plan: only Protected hides every level and the other facilities; only a level keeps the facilities as they are", async () => {
+test("Plan: only Protected fades every level and the other facilities; only a level keeps the facilities as they are", async () => {
   const screen = await render(<StressLegend facilities={new Set(["path", "protected", "lane"])} zoom={15} shown />);
   assert.ok(screen.text().includes("hold it or Ctrl-click it to show only that one"));
   await clickWith(screen.button("Protected"), { ctrlKey: true });
@@ -237,50 +245,148 @@ test("Plan: only Protected hides every level and the other facilities; only a le
   assert.deepEqual(mapLevelFilter(), { levels: [1, 3, 4, 5], facilities: ["lane"], mtb: [] }, "the facility rails as they were");
 });
 
+// ---- the map: a faded row draws at FADED_OPACITY of its own opacity (the owner, 2026-12-15: "Instead of hidden,
+// reduce the alpha so the rest pop out"), by paint opacity alone; the filters stay as they were ----
+
+const WHEN = "weekday_offpeak";
+type Layer = { id: string; type: string; minzoom?: number; maxzoom?: number; paint?: Record<string, unknown> };
+type Opacities = Record<string, number>;
+
 function drawsWith(filter: unknown, properties: Record<string, unknown>, zoom = 15): boolean {
   const compiled = spec.featureFilter(filter as never, "filter").filter;
   return compiled({ zoom } as never, { type: 2, properties, geometry: [] } as never);
 }
 
-/** The ids of the overlay layers that would draw a feature at street zoom. */
-function drawnBy(properties: Record<string, unknown>): string[] {
-  const filters = stressFilters("weekday_offpeak", false, false, false) as Record<string, unknown>;
-  return (stressOverlayLayers("stress") as Array<{ id: string }>)
-    .filter((layer) => filters[layer.id] !== undefined && drawsWith(filters[layer.id], properties))
-    .map((layer) => layer.id);
+/** The opacity a layer draws a feature at, at a zoom: its line's, or a name's text (MapLibre's default 1 if it sets none). */
+function opacityAt(layer: Layer, properties: Record<string, unknown>, zoom: number): number {
+  const name = layer.type === "symbol" ? "text-opacity" : "line-opacity";
+  const value = layer.paint?.[name];
+  if (value === undefined) return 1;
+  const propertySpec = (layer.type === "symbol" ? spec.latest.paint_symbol : spec.latest.paint_line)[name as never];
+  const expression = spec.createPropertyExpression(value as never, "paint", propertySpec as never);
+  assert.equal(expression.result, "success", `${layer.id}: ${JSON.stringify(expression.value)}`);
+  return (expression.value as { evaluate(globals: object, feature: object): number }).evaluate({ zoom }, { type: 2, properties, geometry: [] });
 }
 
-test("a hidden level draws nothing on the map, its half step, casing and surface marks too; the rest draw as before", () => {
+/** Every overlay layer that draws a feature at a zoom (its filter and zooms), with the opacity it draws it at. */
+function drawing(properties: Record<string, unknown>, zoom = 15, routable: number | null = null): Opacities {
+  const filters = stressFilters(WHEN, false, false, routable ?? false) as Record<string, unknown>;
+  const out: Opacities = {};
+  for (const layer of stressOverlayLayers("stress", WHEN) as Layer[]) {
+    const filter = filters[layer.id];
+    if (filter === undefined || (layer.minzoom !== undefined && zoom < layer.minzoom) || (layer.maxzoom !== undefined && zoom >= layer.maxzoom)) continue;
+    if (drawsWith(filter, properties, zoom)) out[layer.id] = opacityAt(layer, properties, zoom);
+  }
+  return out;
+}
+
+/** The same layers draw it, each at FADED_OPACITY of what it was. */
+function assertFaded(after: Opacities, before: Opacities, what: string) {
+  assert.deepEqual(Object.keys(after), Object.keys(before), `${what}: the same layers still draw it`);
+  for (const [id, opacity] of Object.entries(before)) {
+    assert.ok(Math.abs(after[id] - opacity * FADED_OPACITY) < 1e-9, `${what}: ${id} at ${after[id]}, not ${FADED_OPACITY} x ${opacity}`);
+  }
+}
+
+const filtersNow = (routable: number | null = null) => JSON.stringify(stressFilters(WHEN, false, false, routable ?? false));
+
+test("the fade is one constant, between 0.15 and 0.25: the rows left on pop out and the faded roads stay as context", () => {
+  assert.ok(FADED_OPACITY >= 0.15 && FADED_OPACITY <= 0.25, String(FADED_OPACITY));
+});
+
+test("a faded level draws at the fade, its half step, casing and surface marks too; the other levels as before, and nothing is filtered out", () => {
   const halfTwo = { tier: 2, half: true, facility: "none", unpaved: false };
   const unpavedTwo = { tier: 2, facility: "none", unpaved: true };
   const three = { tier: 3, facility: "none" };
-  assert.ok(drawnBy(halfTwo).includes("stress-half-2"));
-  const before = drawnBy(three);
+  const filters = filtersNow();
+  const [half0, unpaved0, three0] = [drawing(halfTwo), drawing(unpavedTwo), drawing(three)];
+  assert.ok("stress-half-2" in half0 && "stress-casing-2" in half0 && "stress-2" in half0, Object.keys(half0).join());
+  assert.ok("stress-unpaved-2" in unpaved0);
+  assert.ok(Object.values(half0).some((o) => o > 0));
   setLevelShown(2, false);
-  assert.deepEqual(drawnBy(halfTwo), []);
-  assert.deepEqual(drawnBy(unpavedTwo), []);
-  assert.deepEqual(drawnBy(three), before);
+  assertFaded(drawing(halfTwo), half0, "LTS 2.5");
+  assertFaded(drawing(unpavedTwo), unpaved0, "unpaved LTS 2");
+  assert.deepEqual(drawing(three), three0, "LTS 3 as it was");
+  assert.equal(filtersNow(), filters, "the filters as they were: faded, not removed");
   setLevelShown(2, true);
-  assert.ok(drawnBy(halfTwo).includes("stress-half-2"));
+  assert.deepEqual(drawing(halfTwo), half0);
 });
 
-test("only the protected lanes: every level hidden, the protected rails still draw and nothing else does", () => {
-  for (const level of [1, 2, 3, 4, 5]) setLevelShown(level, false);
-  setFacilityShown("path", false);
-  setFacilityShown("lane", false);
-  const protectedLane = drawnBy({ tier: 2, facility: "protected" });
-  assert.ok(protectedLane.length > 0 && protectedLane.every((id) => id.includes("protected")), protectedLane.join());
-  assert.deepEqual(drawnBy({ tier: 1, trail: true, facility: "path", unpaved: false }), []);
-  assert.deepEqual(drawnBy({ tier: 2, facility: "lane" }), []);
-  assert.deepEqual(drawnBy({ tier: 1, facility: "none" }), []);
+test("only the protected lanes (show only Protected): their rails at full strength, every level and the other rails faded", () => {
+  const protectedLane = { tier: 2, facility: "protected" };
+  const others = { path: { tier: 1, trail: true, facility: "path", unpaved: false }, lane: { tier: 2, facility: "lane" }, street: { tier: 1, facility: "none" } };
+  const protected0 = drawing(protectedLane);
+  const others0 = Object.fromEntries(Object.entries(others).map(([k, p]) => [k, drawing(p)]));
+  showOnlyFacility("protected");
+  const after = drawing(protectedLane);
+  assert.deepEqual(Object.keys(after), Object.keys(protected0));
+  for (const [id, opacity] of Object.entries(protected0)) {
+    const expected = id.startsWith("facility-protected") ? opacity : opacity * FADED_OPACITY;
+    assert.ok(Math.abs(after[id] - expected) < 1e-9, `${id}: ${after[id]}, not ${expected}`);
+  }
+  assert.ok(Object.keys(after).some((id) => id.startsWith("facility-protected")), "the rails draw");
+  for (const [k, p] of Object.entries(others)) assertFaded(drawing(p), others0[k], k);
 });
 
-test("nothing hidden leaves the map's filters exactly as they were", () => {
-  const before = JSON.stringify(stressFilters("weekday_offpeak", false, false, false));
+test("Show all brings every layer back exactly; nothing faded leaves the overlay's style exactly as it was", () => {
+  const layers = stressOverlayLayers("stress", WHEN) as Layer[];
+  const before = JSON.stringify(layers);
+  const filters = filtersNow();
+  assert.ok(!before.includes(`["*",${FADED_OPACITY}`), "no fade in it");
+  // The mountain-bike lines set no opacity of their own, as before the key.
+  for (const layer of layers.filter((l) => l.id.startsWith("mtb-"))) assert.equal(layer.paint?.["line-opacity"], undefined, layer.id);
+  for (const layer of layers) assert.equal(fadeOverlayLayer(layer), layer, `${layer.id}: the same layer`);
   setLevelShown(3, false);
-  assert.notEqual(JSON.stringify(stressFilters("weekday_offpeak", false, false, false)), before);
+  setFacilityShown("lane", false);
+  setMtbLevelShown(2, false);
+  assert.notEqual(JSON.stringify(stressOverlayLayers("stress", WHEN)), before);
+  assert.equal(filtersNow(), filters);
   showAllOnMap();
-  assert.equal(JSON.stringify(stressFilters("weekday_offpeak", false, false, false)), before);
+  assert.equal(JSON.stringify(stressOverlayLayers("stress", WHEN)), before);
+});
+
+/** The overlay as a whole style, for MapLibre's own validator: a vector source for the tiles' layers, GeoJSON for the rest (the Mass Ride hazards). */
+function overlayStyle() {
+  const layers = stressOverlayLayers("stress", WHEN) as Array<Layer & { source: string; "source-layer"?: string }>;
+  const tiled = new Set(layers.filter((l) => l["source-layer"]).map((l) => l.source));
+  const vector = { type: "vector", tiles: ["https://example.invalid/{z}/{x}/{y}.pbf"] };
+  const geojson = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
+  const sources = Object.fromEntries([...new Set(layers.map((l) => l.source))].map((id) => [id, tiled.has(id) ? vector : geojson]));
+  return { version: 8, glyphs: "https://example.invalid/{fontstack}/{range}.pbf", sources, layers };
+}
+
+test("the faded overlay is a valid MapLibre style: each zoom curve stays outermost, in every ride type and with any row faded", () => {
+  const states: Array<[string, () => void]> = [
+    ["nothing faded", () => {}],
+    ["LTS 1", () => setLevelShown(1, false)],
+    ["LTS 3", () => setLevelShown(3, false)],
+    ["Avoid", () => setLevelShown(5, false)],
+    ["only LTS 2", () => showOnlyLevel(2)],
+    ["only Protected", () => showOnlyFacility("protected")],
+    ["painted lanes", () => setFacilityShown("lane", false)],
+    ["trail difficulties", () => {
+      setMtbLevelShown(MTB_UNRATED_KEY, false);
+      setMtbLevelShown(3, false);
+    }],
+    ["everything", () => {
+      showOnlyFacility("protected");
+      setFacilityShown("protected", false);
+      showOnlyMtbLevel(1);
+    }],
+  ];
+  try {
+    for (const routable of [null, 3]) {
+      setRoutableMtb(routable);
+      for (const [name, fade] of states) {
+        showAllOnMap();
+        fade();
+        const errors = spec.validateStyleMin(overlayStyle() as never).map((e: { message: string }) => e.message);
+        assert.deepEqual(errors, [], `${name}, Mountain Bike ${routable}`);
+      }
+    }
+  } finally {
+    setRoutableMtb(null);
+  }
 });
 
 // ---- the mountain-bike trails' keys (the owner, 2026-12-15: "Do this for MTB trails. For instance, some people might
@@ -310,15 +416,15 @@ test("the map's mountain-bike corner key stays a passive key: nothing to press, 
     assert.equal(key.container.querySelectorAll("button").length, 0, "no toggles in the corner key");
     assert.equal(MTB_MAP_KEY_HINT, "Tap a trail for details");
     assert.ok(key.text().includes(MTB_MAP_KEY_HINT));
-    // A difficulty hidden from Layers: the corner key still names every look, and still has nothing to press.
+    // A difficulty faded from Layers: the corner key still names every look, and still has nothing to press.
     await click(layers.button("Level 4 (red)"));
     assert.deepEqual(mapLevelFilter().mtb, [4]);
     assert.equal(key.container.querySelectorAll("li").length, MTB_ROWS.length);
-    assert.equal(key.container.querySelectorAll(".legend-hidden").length, 0);
+    assert.equal(key.container.querySelectorAll(".legend-faded").length, 0);
     assert.equal(key.container.querySelectorAll("button").length, 0);
   }));
 
-test("Layers' mountain-bike legend: each difficulty is a toggle; a tap hides it, Show all brings it back, and the stress key is left alone", () =>
+test("Layers' mountain-bike legend: each difficulty is a toggle; a tap fades it, Show all brings it back, and the stress key is left alone", () =>
   withMtbLayer(async () => {
     const screen = await render(<MtbTrailLegend />);
     const go = await render(<GoMapKey stations={false} stationColours={[]} />);
@@ -329,13 +435,13 @@ test("Layers' mountain-bike legend: each difficulty is a toggle; a tap hides it,
 
     await click(screen.button("Level 4 (red)"));
     assert.deepEqual(mtbShown(screen), MTB_ROWS.slice(0, 4));
-    assert.ok(screen.button("Level 4 (red)").closest("li")?.classList.contains("legend-hidden"), "the row looks hidden");
+    assert.ok(screen.button("Level 4 (red)").closest("li")?.classList.contains("legend-faded"), "the row looks faded");
     assert.ok(screen.button("Level 4 (red)").closest("li")?.textContent?.includes("S4 or above"), "the long words stay beside the button");
     assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [4] });
     await click(screen.button("Level 3 (black)"));
     assert.deepEqual(mapLevelFilter().mtb, [3, 4]);
     assert.equal(screenButtons(go.container, "Show all"), 0, "the stress key's Show all is for its own levels");
-    assert.deepEqual(goShown(go), GO_LEVELS, "no stress level hidden");
+    assert.deepEqual(goShown(go), GO_LEVELS, "no stress level faded");
 
     await click(showAllIn(screen.container));
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
@@ -343,7 +449,7 @@ test("Layers' mountain-bike legend: each difficulty is a toggle; a tap hides it,
     assert.equal(document.activeElement, screen.button("Mountain-bike trail"), "the focus goes to the key's first row");
   }));
 
-test("a stress key's Show all leaves the hidden trail difficulties hidden, and the trails' Show all the stress levels", () =>
+test("a stress key's Show all leaves the faded trail difficulties faded, and the trails' Show all the stress levels", () =>
   withMtbLayer(async () => {
     const mtb = await render(<MtbTrailLegend />);
     const go = await render(<GoMapKey stations={false} stationColours={[]} />);
@@ -361,7 +467,7 @@ test("show only one difficulty: Ctrl-click, a held finger or Shift+Enter; again,
     const screen = await render(<MtbTrailLegend />);
     await clickWith(screen.button("Level 1 (green)"), { ctrlKey: true });
     assert.deepEqual(mtbShown(screen), ["Level 1 (green)"]);
-    assert.deepEqual(mapLevelFilter().mtb, [0, 2, 3, 4], "the unrated trails hidden too");
+    assert.deepEqual(mapLevelFilter().mtb, [0, 2, 3, 4], "the unrated trails faded too");
     await clickWith(screen.button("Level 1 (green)"), { metaKey: true });
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
 
@@ -374,7 +480,7 @@ test("show only one difficulty: Ctrl-click, a held finger or Shift+Enter; again,
     mock.timers.enable({ apis: ["setTimeout"] });
     try {
       await touch(screen.button("Mountain-bike trail"), HOLD_MS);
-      assert.deepEqual(mtbShown(screen), ["Mountain-bike trail"], "held: only it, and the click after it did not hide it");
+      assert.deepEqual(mtbShown(screen), ["Mountain-bike trail"], "held: only it, and the click after it did not fade it");
       await touch(screen.button("Mountain-bike trail"), HOLD_MS);
       assert.deepEqual(mtbShown(screen), MTB_ROWS, "held again: all back");
     } finally {
@@ -393,77 +499,64 @@ test("Layers' mountain-bike toggles are described by the keyboard words alone, n
     assert.ok(layers.text().includes(GO_KEY_HINT), "the hint is still on the page, as plain text");
   }));
 
-/** Every filter the overlay sets (stressFilters: the stress layers, the mountain-bike layers, their names) that would draw a feature. */
-function everyLayerDrawing(properties: Record<string, unknown>, zoom: number, routable: number | null): string[] {
-  const filters = stressFilters("weekday_offpeak", false, false, routable ?? false) as Record<string, unknown>;
-  return Object.entries(filters)
-    .filter(([, filter]) => drawsWith(filter, properties, zoom))
-    .map(([id]) => id);
-}
-
-test("a hidden difficulty's trails draw in no layer: their line, white edge, ticks and name, the zoomed-out line, and the routable lines in Mountain Bike", () => {
+test("a faded difficulty's trails draw faded in every layer: line, white edge, ticks, name, the zoomed-out line, and the routable lines in Mountain Bike", () => {
   const black = { mtb: true, mtb_level: 3, tier: 1, facility: "none", unpaved: true, name: "Rocky Ridge" };
   const blue = { mtb: true, mtb_level: 2, tier: 1, facility: "none", unpaved: true, name: "Easy Loop" };
   const unrated = { mtb: true, tier: 1, facility: "none", unpaved: true, name: "Old Spur" };
+  const road = { tier: 2, facility: "lane" };
   // Every ride type but Mountain Bike (the not-for-routes look), and Mountain Bike at levels 2 and 4 (its trails up to
   // the level drawn in the routable layers), close in and zoomed out (the overview line, z7-11).
-  for (const routable of [null, 2, 4]) {
-    for (const zoom of [10, 15]) {
-      const before = everyLayerDrawing(blue, zoom, routable);
-      const drawsBlack = everyLayerDrawing(black, zoom, routable);
-      if (zoom === 15 || routable !== null) assert.ok(drawsBlack.length > 0, `level 3 draws at first (${routable}, z${zoom})`);
-      if (zoom === 15) assert.ok(drawsBlack.includes(MTB_LABEL_LAYER_ID), "its name too");
-      setMtbLevelShown(3, false);
-      assert.deepEqual(everyLayerDrawing(black, zoom, routable), [], `hidden: nothing draws level 3 (${routable}, z${zoom})`);
-      assert.deepEqual(everyLayerDrawing(blue, zoom, routable), before, "level 2 draws as before");
-      setMtbLevelShown(MTB_UNRATED_KEY, false);
-      assert.deepEqual(everyLayerDrawing(unrated, zoom, routable), [], "the unrated ones hide too");
-      showAllOnMap();
+  try {
+    for (const routable of [null, 2, 4]) {
+      setRoutableMtb(routable);
+      for (const zoom of [10, 15]) {
+        const where = `Mountain Bike ${routable}, z${zoom}`;
+        const filters = filtersNow(routable);
+        const [black0, blue0, unrated0, road0] = [black, blue, unrated, road].map((p) => drawing(p, zoom, routable));
+        if (zoom === 15 || routable !== null) assert.ok(Object.keys(black0).length > 0, `level 3 draws at first (${where})`);
+        if (zoom === 15) assert.ok(MTB_LABEL_LAYER_ID in black0, "its name too");
+        if (zoom === 15 && routable === null) assert.ok(MTB_TICKS_LAYER_ID in black0, "and its ticks");
+        setMtbLevelShown(3, false);
+        assertFaded(drawing(black, zoom, routable), black0, `level 3 (${where})`);
+        assert.deepEqual(drawing(blue, zoom, routable), blue0, `level 2 as before (${where})`);
+        assert.deepEqual(drawing(road, zoom, routable), road0, `a road as before (${where})`);
+        setMtbLevelShown(MTB_UNRATED_KEY, false);
+        assertFaded(drawing(unrated, zoom, routable), unrated0, `the unrated ones (${where})`);
+        assert.equal(filtersNow(routable), filters, "nothing filtered out");
+        showAllOnMap();
+      }
     }
-  }
-  // Mountain Bike at level 4: a level 3 trail draws in the routable layers; hidden, it draws in none of them.
-  assert.ok(everyLayerDrawing(black, 15, 4).some((id) => id.startsWith("stress-")));
-});
-
-test("a hidden difficulty leaves a road's filters as they were, and nothing hidden leaves every filter exactly as it was", () => {
-  const road = { tier: 2, facility: "lane" };
-  for (const routable of [null, 2]) {
-    const before = JSON.stringify(stressFilters("weekday_offpeak", false, false, routable ?? false));
-    const drawsRoad = everyLayerDrawing(road, 15, routable);
-    setMtbLevelShown(4, false);
-    assert.deepEqual(everyLayerDrawing(road, 15, routable), drawsRoad);
-    showAllOnMap();
-    assert.equal(JSON.stringify(stressFilters("weekday_offpeak", false, false, routable ?? false)), before);
+    // Mountain Bike at level 4: a level 3 trail draws in the routable layers, and fades there.
+    setRoutableMtb(4);
+    const routable0 = drawing(black, 15, 4);
+    assert.ok(Object.keys(routable0).some((id) => id.startsWith("stress-")));
+    setMtbLevelShown(3, false);
+    assertFaded(drawing(black, 15, 4), routable0, "level 3 in the routable layers");
+  } finally {
+    setRoutableMtb(null);
   }
 });
 
-test("the major trails' names: they stay while the trail still draws (LTS 1 or its path rails), and go once neither does", () => {
+test("the major trails' names stay drawn, and fade once both of what draws a named trail are faded (LTS 1 and the path rails)", () => {
   // The names' own tiles carry the name alone, no level (core/stress_tiles.py TRAIL_NAME_LAYER).
   const name = { trail_name: "Rock Creek Trail" };
-  const names = () => everyLayerDrawing(name, 12, null).includes(TRAIL_LABEL_LAYER_ID);
-  const trail = { tier: 1, trail: true, facility: "path", unpaved: false };
-  assert.ok(names(), "drawn at first");
+  const names = () => drawing(name, 12)[TRAIL_LABEL_LAYER_ID];
+  assert.equal(names(), 1, "drawn at full strength at first");
   setLevelShown(1, false);
-  assert.ok(everyLayerDrawing(trail, 12, null).length > 0, "LTS 1 hidden: the trail still draws as its path rails");
-  assert.ok(names(), "so its name stays");
+  assert.equal(names(), 1, "LTS 1 faded: the trail's path rails still at full strength, so its name too");
   setLevelShown(1, true);
   setFacilityShown("path", false);
-  assert.ok(names(), "the path rails hidden alone: LTS 1 still draws it, and names it");
+  assert.equal(names(), 1, "the path rails faded alone: LTS 1 still draws it");
   setLevelShown(1, false);
-  assert.deepEqual(everyLayerDrawing(trail, 12, null), [], "both hidden: the trail draws in no layer");
-  assert.ok(!names(), "and its name goes with it");
+  assert.equal(names(), FADED_OPACITY, "both faded: the name fades with them, still drawn");
   showAllOnMap();
-  // Only Protected (the beta request): every level and the path rails hidden, so no trail name.
-  for (const level of [1, 2, 3, 4, 5]) setLevelShown(level, false);
-  setFacilityShown("path", false);
-  setFacilityShown("lane", false);
-  assert.ok(!names());
+  showOnlyFacility("protected");
+  assert.equal(names(), FADED_OPACITY, "only Protected (the beta request)");
   showAllOnMap();
-  assert.ok(names(), "Show all: named again");
-  // A hidden trail difficulty or another level leaves them as they are.
+  assert.equal(names(), 1, "Show all: at full strength again");
   setLevelShown(3, false);
   setMtbLevelShown(4, false);
-  assert.ok(names());
+  assert.equal(names(), 1, "another level or a trail difficulty leaves them as they are");
 });
 
 test("showAllOnMap brings back every level, bike facility and trail difficulty at once", () => {
@@ -476,13 +569,29 @@ test("showAllOnMap brings back every level, bike facility and trail difficulty a
   assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
 });
 
-test("a planned route's line is never filtered: the key's filters touch only the overlay's layers, never the route's", () => {
+test("the map follows the key in place: the opacities set again, back to as they were on Show all, and a planned route's line never touched", () => {
+  const calls: Array<[string, string, unknown]> = [];
+  const map = {
+    getLayer: () => true,
+    setFilter: () => assert.fail("a fade sets no filter"),
+    setPaintProperty: (id: string, name: string, value: unknown) => calls.push([id, name, value]),
+    setLayoutProperty: () => {},
+  };
+  const opacity = (id: string) => calls.filter(([i, name]) => i === id && name.endsWith("-opacity")).at(-1)?.[2];
+  const layer = (id: string) => (stressOverlayLayers("stress", WHEN) as Layer[]).find((l) => l.id === id)!;
+  const plain = { stress2: layer("stress-2").paint!["line-opacity"], ticks: layer(MTB_TICKS_LAYER_ID).paint?.["line-opacity"] };
   for (const level of [1, 2, 3, 4, 5]) setLevelShown(level, false);
   for (const level of [MTB_UNRATED_KEY, 1, 2, 3, 4]) setMtbLevelShown(level, false);
   setFacilityShown("protected", false);
-  const set: string[] = [];
-  const map = { getLayer: () => true, setFilter: (id: string) => set.push(id), setPaintProperty: () => {}, setLayoutProperty: () => {} };
-  setStressWhen(map as never, "weekday_offpeak");
-  assert.ok(set.length > 0);
-  assert.deepEqual(set.filter((id) => id.startsWith("route")), []);
+  setStressFade(map as never, true);
+  assert.deepEqual(opacity("stress-2"), layer("stress-2").paint!["line-opacity"]);
+  assert.notDeepEqual(opacity("stress-2"), plain.stress2, "faded");
+  assert.deepEqual(opacity(MTB_TICKS_LAYER_ID), layer(MTB_TICKS_LAYER_ID).paint!["line-opacity"]);
+  assert.ok(calls.some(([id, name]) => id === TRAIL_LABEL_LAYER_ID && name === "text-opacity"));
+  assert.deepEqual(calls.map(([id]) => id).filter((id) => id.startsWith("route")), [], "never the route's layers");
+  showAllOnMap();
+  setStressFade(map as never, true);
+  assert.deepEqual(opacity("stress-2"), plain.stress2, "back as it was");
+  assert.equal(plain.ticks, undefined);
+  assert.equal(opacity(MTB_TICKS_LAYER_ID), undefined, "the ticks back to MapLibre's default, as they were");
 });

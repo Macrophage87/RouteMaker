@@ -2355,7 +2355,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "ګڼه او چټکه ترافیک",
   "Best avoided": "غوره ده ورڅخه ډډه وشي",
   "Metro station: its colour is the line": "د مټرو سټیشن: رنګ یې لیکه ده",
-  "Tap to hide or show; hold to show only that one": "د پټولو یا ښودلو لپاره ټک وکړئ؛ یوازې د هغه د ښودلو لپاره یې ونیسئ",
+  "Tap to fade or show; hold to show only that one": "د کمرنګه کولو یا ښودلو لپاره ټک وکړئ؛ یوازې د هغه د ښودلو لپاره یې ونیسئ",
   "Show all": "ټول وښایاست",
   "Shift+Enter shows only this one": "Shift+Enter یوازې دا ښيي",
   "Route locked. Open Edit route to change it.": "لاره بنده ده. د بدلولو لپاره د لارې سمون پرانیزئ.",

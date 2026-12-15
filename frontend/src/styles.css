@@ -12989,8 +12989,10 @@ dialog.plan-ride-settings .dial-ends {
 }
 
 /* The map key as a filter (beta feedback, 2026-12-15; stressStyle.js mapLevelFilter): a level's (or a bike facility's)
-   swatch and name are one button, pressed while it shows on the map. A hidden one is dimmed and its name struck
-   through, so the state is not in colour alone. The button keeps the row's columns: the swatch's, then the name's. */
+   swatch and name are one button, pressed while it shows at full strength on the map. A faded one (the owner,
+   2026-12-15: "reduce the alpha so the rest pop out") has its swatch dimmed, as its roads are on the map, and its name
+   greyed in italics: not struck through, as the roads are still there, and not in colour alone. The button keeps the
+   row's columns: the swatch's, then the name's. */
 .legend li.legend-toggle-row > .legend-toggle {
   grid-column: 1 / 3;
   display: grid;
@@ -13037,14 +13039,13 @@ dialog.plan-ride-settings .dial-ends {
   background: var(--border);
 }
 
-.legend li.legend-hidden svg,
-.legend li.legend-hidden .stress-label {
+.legend li.legend-faded svg,
+.legend li.legend-faded .stress-label {
   opacity: 0.35;
 }
 
-.legend li.legend-hidden .stress-name {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
+.legend li.legend-faded .stress-name {
+  font-style: italic;
   color: var(--text-muted);
 }
 
@@ -13070,7 +13071,7 @@ dialog.plan-ride-settings .dial-ends {
   }
 }
 
-/* Forced colours: a pressed toggle's ring (above) would ring every shown row; the struck-through name says which are hidden. */
+/* Forced colours: a pressed toggle's ring (above) would ring every shown row; the italic name says which are faded. */
 @media (forced-colors: active) {
   .legend .legend-toggle[aria-pressed="true"]:not(:focus-visible) {
     outline: none;

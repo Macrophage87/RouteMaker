@@ -33,7 +33,9 @@ export const BUDGET_KB = {
   // 957 since 2026-12-15: the map key as a filter (each level and bike facility row a toggle, Show all, and their
   // styles; stressStyle.js mapLevelFilter) took it to 956.8 KB. 958 since 2026-12-15: show only this (a held or
   // Ctrl-clicked key row, Shift+Enter; lib/stressLegend.ts ToggleRow, its keyboard words in every language) to 957.4 KB.
-  firstLoad: 958,
+  // 959 since 2026-12-15: a key row turned off fades on the map instead of hiding (stressStyle.js FADED_OPACITY,
+  // fadeOverlayLayer, lib/mapGlue.ts setStressFade) took it to 958.2 KB.
+  firstLoad: 959,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

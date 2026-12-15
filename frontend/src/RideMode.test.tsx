@@ -503,9 +503,9 @@ test("on a ride started with ice possible, the snowflake opens the levels and on
   }
 });
 
-// A level, bike facility or trail difficulty hidden from a map key in Go or Plan (stressStyle.js mapLevelFilter) does
+// A level, bike facility or trail difficulty faded from a map key in Go or Plan (stressStyle.js mapLevelFilter) does
 // not carry into the ride, where no key shows it: the ride starts with everything on the map.
-test("starting a ride brings back every level, bike facility and trail difficulty hidden from a map key", async () => {
+test("starting a ride brings back every level, bike facility and trail difficulty faded from a map key", async () => {
   setLevelShown(4, false);
   setFacilityShown("lane", false);
   setMtbLevelShown(3, false);

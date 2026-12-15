@@ -30,8 +30,8 @@ import {
   UNKNOWN_SURFACE_DASH,
   UNPAVED_DASH,
   accessibilityOn,
-  anyMtbHidden,
-  anyStressHidden,
+  anyMtbFaded,
+  anyStressFaded,
   currentTiers,
   halfStep,
   mtbTrailPaint,
@@ -431,8 +431,8 @@ const HOLD_SLOP_PX = 10;
 
 /**
  * A key row that is also a toggle (beta feedback, 2026-12-15; stressStyle.js mapLevelFilter): its swatch and name are
- * a button, pressed while the level or facility shows on the map; a hidden one's row is dimmed and its name struck
- * through, so the state is not in colour alone. The long words stay beside the button, out of its name.
+ * a button, pressed while the level or facility shows at full strength on the map; a faded one's row is dimmed and its
+ * name greyed and set in italics, so the state is not in colour alone (not struck out: the faded roads are still drawn). The long words stay beside the button, out of its name.
  * "Show only this" (the owner, 2026-12-15: "a control click or something to 'only select this'"): Ctrl- or Cmd-click,
  * a touch held HOLD_MS, or Shift+Enter (Ctrl+Enter) calls `onOnly`; the click that ends a hold does not also toggle.
  * While a finger holds it the button is `.holding` (a light fill, decoration only), until the hold fires or is let go.
@@ -479,7 +479,7 @@ function ToggleRow({
   };
   return h(
     "li",
-    { className: ["legend-toggle-row", shown ? null : "legend-hidden", className].filter(Boolean).join(" ") },
+    { className: ["legend-toggle-row", shown ? null : "legend-faded", className].filter(Boolean).join(" ") },
     h(
       "button",
       {
@@ -538,13 +538,13 @@ function ToggleRow({
   );
 }
 
-/** Go's hint under its key, and the reset that appears once anything is hidden. */
-export const GO_KEY_HINT = t("Tap to hide or show; hold to show only that one");
+/** Go's hint under its key, and the reset that appears once anything is faded. */
+export const GO_KEY_HINT = t("Tap to fade or show; hold to show only that one");
 export const GO_KEY_SHOW_ALL = t("Show all");
 /** The toggles' keyboard way to show only one, in their accessible description. */
 export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 /** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap a level or bike facility to hide or show it on the map; hold it or Ctrl-click it to show only that one.";
+export const PLAN_KEY_HINT = "Tap a level or bike facility to fade or show it on the map; hold it or Ctrl-click it to show only that one.";
 export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 
 /**
@@ -554,7 +554,7 @@ export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 const keysId = (id: string) => `${id}-keys`;
 
 /**
- * The hint, and "Show all" while anything of its key is hidden (`mtb`: the mountain-bike difficulties, else the stress
+ * The hint, and "Show all" while anything of its key is faded (`mtb`: the mountain-bike difficulties, else the stress
  * levels and bike facilities; each key's Show all brings back its own rows only). Show all moves the focus to the
  * first toggle beside it (the key's first row), as it goes itself once pressed. The keyboard's words are for screen
  * readers (each toggle's aria-describedby, keysId).
@@ -573,7 +573,7 @@ function LegendFilterBar({
   mtb?: boolean;
 }): ReactElement {
   const state = useMapLevelFilter();
-  const hidden = mtb ? anyMtbHidden(state) : anyStressHidden(state);
+  const faded = mtb ? anyMtbFaded(state) : anyStressFaded(state);
   const reset = (event: MouseEvent<HTMLButtonElement>) => {
     const first = event.currentTarget.closest(".legend-filter")?.parentElement?.querySelector<HTMLButtonElement>(".legend-toggle");
     if (mtb) showAllMtbOnMap();
@@ -585,17 +585,17 @@ function LegendFilterBar({
     { className: "hint legend-filter" },
     h("span", null, hint),
     h("span", { id: keysId(id), className: "visually-hidden" }, keys),
-    hidden ? h("button", { type: "button", className: "link legend-show-all", onClick: reset }, showAll) : null,
+    faded ? h("button", { type: "button", className: "link legend-show-all", onClick: reset }, showAll) : null,
   );
 }
 
 /**
  * The mountain-bike trail layer's rows (452a, 456): the unrated trails' brown dashes, then each level, in words.
  * Each is a toggle (the owner, 2026-12-15: "Do this for MTB trails"; stressStyle.js mapLevelFilter `mtb`): tap to
- * hide that difficulty's trails on the map, hold (Ctrl-click, Shift+Enter) to show only them.
+ * fade that difficulty's trails on the map, hold (Ctrl-click, Shift+Enter) to show only them at full strength.
  * Empty once the trails are routable.
  */
-function mtbRows(hidden: readonly number[], describedBy: string): ReactElement[] {
+function mtbRows(faded: readonly number[], describedBy: string): ReactElement[] {
   if (!MTB_LEGEND) return [];
   const strong = accessibilityOn();
   const toggle = (level: number, swatch: ReactElement, short: string, label: string, className: string) =>
@@ -604,7 +604,7 @@ function mtbRows(hidden: readonly number[], describedBy: string): ReactElement[]
       swatch,
       short,
       label,
-      shown: !hidden.includes(level),
+      shown: !faded.includes(level),
       onToggle: (on) => setMtbLevelShown(level, on),
       onOnly: () => showOnlyMtbLevel(level),
       describedBy,
@@ -628,14 +628,14 @@ function mtbRows(hidden: readonly number[], describedBy: string): ReactElement[]
 export function MtbTrailLegend(): ReactElement | null {
   useStressStyle();
   const on = useMtbTrails();
-  const hidden = useMapLevelFilter();
+  const faded = useMapLevelFilter();
   const id = useId();
   if (!MTB_LEGEND || !on) return null;
   // In Go's Layers too, so its one hint line is Go's own, translated (GO_KEY_HINT); Plan shows it in English.
   return h(
     "div",
     { className: "mtb-trail-legend" },
-    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(hidden.mtb, keysId(id))),
+    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(faded.mtb, keysId(id))),
     h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, showAll: GO_KEY_SHOW_ALL, mtb: true }),
   );
 }
@@ -660,7 +660,7 @@ export function StressLegend({
 }): ReactElement {
   useStressStyle();
   const showHighLanes = useHighStressLanes();
-  const hidden = useMapLevelFilter();
+  const faded = useMapLevelFilter();
   const id = useId();
   const describedBy = keysId(id);
   const tiers = currentTiers();
@@ -675,9 +675,9 @@ export function StressLegend({
       "ul",
       { className: "legend", "aria-label": "Traffic stress legend" },
       // Each level, then the half step above it (2026-10-30: half steps in colours of their own). A level's row is
-      // its toggle; its half step's follows it, hidden with it (stressStyle.js mapLevelFilter).
+      // its toggle; its half step's follows it, faded with it (stressStyle.js mapLevelFilter).
       ...tiers.flatMap((tier, i) => {
-        const shown = !hidden.levels.includes(tier.tier);
+        const shown = !faded.levels.includes(tier.tier);
         return [
           h(ToggleRow, {
             key: tier.tier,
@@ -689,7 +689,7 @@ export function StressLegend({
             onOnly: () => showOnlyLevel(tier.tier),
             describedBy,
           }),
-          ...(tier.tier < 5 ? [row(`${tier.tier}h`, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], shown ? "half-step-row" : "half-step-row legend-hidden")] : []),
+          ...(tier.tier < 5 ? [row(`${tier.tier}h`, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], shown ? "half-step-row" : "half-step-row legend-faded")] : []),
         ];
       }),
       row("gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND),
@@ -701,7 +701,7 @@ export function StressLegend({
     h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE),
     // What the tiles leave out as the map zooms out (core/stress_tiles.py).
     h(StressZoomNotes, { zoom, shown, folded: foldedZoom }),
-    (facilities.size > 0 || hidden.facilities.length > 0) &&
+    (facilities.size > 0 || faded.facilities.length > 0) &&
       h(
         Fragment,
         null,
@@ -709,13 +709,13 @@ export function StressLegend({
         h(
           "ul",
           { className: "legend", "aria-label": "Bike facility legend" },
-          ...FACILITIES.filter((facility) => facilities.has(facility.facility) || hidden.facilities.includes(facility.facility)).map((facility) =>
+          ...FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map((facility) =>
             h(ToggleRow, {
               key: facility.facility,
               swatch: h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }),
               short: facility.short,
               label: facility.label,
-              shown: !hidden.facilities.includes(facility.facility),
+              shown: !faded.facilities.includes(facility.facility),
               onToggle: (on) => setFacilityShown(facility.facility, on),
               onOnly: () => showOnlyFacility(facility.facility),
               describedBy,
@@ -744,7 +744,7 @@ export const GO_KEY_STATION = t("Metro station: its colour is the line");
 
 export function GoMapKey({ stations, stationColours, levels = true }: { stations: boolean; stationColours: readonly string[]; levels?: boolean }): ReactElement | null {
   useStressStyle();
-  const hidden = useMapLevelFilter();
+  const faded = useMapLevelFilter();
   const id = useId();
   if (!levels && !stations) return null;
   const tiers = levels ? currentTiers().filter((tier) => tier.tier in GO_KEY_WORDS) : [];
@@ -757,7 +757,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
     h(
       "ul",
       { className: "legend go-key" },
-      // Each level is a toggle (stressStyle.js mapLevelFilter): tap to hide it on the map, half step and all.
+      // Each level is a toggle (stressStyle.js mapLevelFilter): tap to fade it on the map, half step and all.
       // Hold it (Shift+Enter) to show only it.
       ...tiers.map((tier) =>
         h(ToggleRow, {
@@ -765,7 +765,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           swatch: h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }),
           short: GO_KEY_WORDS[tier.tier],
           label: GO_KEY_WORDS[tier.tier],
-          shown: !hidden.levels.includes(tier.tier),
+          shown: !faded.levels.includes(tier.tier),
           onToggle: (on) => setLevelShown(tier.tier, on),
           onOnly: () => showOnlyLevel(tier.tier),
           describedBy: keysId(id),

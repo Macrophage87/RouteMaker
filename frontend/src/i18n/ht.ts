@@ -2355,7 +2355,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "Anpil machin, vit",
   "Best avoided": "Pi bon pou evite",
   "Metro station: its colour is the line": "Estasyon Metro: koulè a se liy lan",
-  "Tap to hide or show; hold to show only that one": "Tape pou kache oswa montre; kenbe pou montre sèlman sa a",
+  "Tap to fade or show; hold to show only that one": "Tape pou fè l pal oswa montre l; kenbe pou montre sèlman sa a",
   "Show all": "Montre tout",
   "Shift+Enter shows only this one": "Shift+Enter montre sèlman sa a",
   "Route locked. Open Edit route to change it.": "Wout la fèmen. Louvri Modifye wout pou chanje l.",
