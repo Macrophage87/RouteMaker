@@ -48,7 +48,7 @@ test("the default is the two-tone palette, the warm one is still there, and the 
   assert.equal(PALETTE_LINK_NAMES.cvd, "cool");
   // The owner's colours, as 351 lists them; LTS 4 and Avoid as 2026-10-31 redrew them ("today's orange should
   // be 3.5 with 4 at some sort of red and 4.5 darkred"; Avoid the route's magenta).
-  assert.deepEqual(PALETTES.twotone[1], { color: "#9ed3ac", casing: "#2f5d47" }, "LTS 1's softer edge (357)");
+  assert.deepEqual(PALETTES.twotone[1], { color: "#b3e6e0", casing: "#2f5d47" }, "LTS 1's softer edge (357), a pale aqua (2026-12-15)");
   assert.deepEqual(PALETTES.twotone[2], { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" }, "LTS 2's blue edge and gaps (356)");
   // 371: the yellow #f3c81a (#f2c21b before), and the rings.
   assert.deepEqual(PALETTES.twotone[3], { color: "#f3c81a", casing: "#f28c28", ring: "#1c1917" });
@@ -98,7 +98,7 @@ test("held: every tier is 3:1 on the base map and the light panel, LTS 3 and LTS
   }
 });
 
-test("reported: greyscale order (LTS 3 the lightest, LTS 4 lighter than LTS 2), though every neighbour is still 1.4:1 apart (351)", (t) => {
+test("reported: greyscale order (LTS 3 lighter than LTS 2), though every neighbour is still 1.4:1 apart (351)", (t) => {
   const tiers = (tiersFor(DEFAULT_PALETTE) as Tier[]).filter((x) => x.tier <= 4);
   const lum = tiers.map((x) => relativeLuminance(x.color));
   t.diagnostic(tiers.map((x, i) => `${x.short} ${lum[i].toFixed(3)}`).join(", "));

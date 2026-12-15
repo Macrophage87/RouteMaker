@@ -39,7 +39,7 @@ LEVEL = {
     5: ("#14040a", "#ee3b2c"),
 }
 UNKNOWN = ("#9ca3af", "#374151")
-RAIL = {"path": "#4c1d95", "protected": "#a21caf", "lane": "#9370f0"}
+RAIL = {"path": "#4c1d95", "protected": "#115e59", "lane": "#9370f0"}
 RAIL_WORDS = {"path": "Trail or path", "protected": "Protected bike lane", "lane": "Painted lane"}
 FLOW_BANDS = (
     (0, "#d7191c", "bottleneck"),

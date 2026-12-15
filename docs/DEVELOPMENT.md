@@ -479,8 +479,7 @@ not something it changes.
 WCAG relative luminance between neighbours (greyscale order): `cvd` Y 0.796,
 0.298, 0.180, 0.033, 0.003, steps of 2.43, 1.51, 2.78 and 1.56 to 1; `blended`
 Y 0.568, 0.283, 0.234, 0.123, 0.003, steps of 1.86, 1.17, 1.64 and 3.30 to 1; `twotone`, the
-default since 351, does not fall: Y 0.568, 0.283, 0.575, 0.378, 0.151 (LTS 3 is the lightest
-tier and LTS 4 is lighter than LTS 2), reported in `defaultPalette.test.ts`.
+default since 351, does not fall: Y 0.716, 0.283, 0.604, 0.178, 0.163 (LTS 3 is lighter than LTS 2), reported in `defaultPalette.test.ts`.
 
 Contrast of a tier against the base map (every surface of `@protomaps/basemaps`'
 light flavour) and both panel themes, the worst case per tier, by the rule in
@@ -675,7 +674,7 @@ alone. Shape comes first and colour second:
 | Facility | Colour | Rail, each side | Pattern | Legend label |
 | --- | --- | --- | --- | --- |
 | Path | #4c1d95 | 2.5 px | solid | Off-road bike path |
-| Protected | #a21caf | 4 px | blocks like posts, [0.3, 0.3] | Protected bike lane |
+| Protected | #115e59 (dark map #22b8cf) | 4 px | blocks like curbs, [1.2, 0.8] | Protected bike lane |
 | Painted | #9370f0 | 1 px (1.5 px with the switch on) | sparse dots, [0.14, 0.4] | Painted lane (no separation) |
 
 - Painted is the weakest cue (277): it is the thinnest rail in both modes,
@@ -833,7 +832,7 @@ exactly these breaks (one more fails, and so does one fewer):
 
 | Tier | Line | Edge (casing) | Gaps | Harshness | Worst on the base map |
 | --- | --- | --- | --- | --- | --- |
-| LTS 1 | #9ed3ac | #2f5d47 | (solid) | 0 | 4.42:1 |
+| LTS 1 | #b3e6e0 | #2f5d47 | (solid) | 0 | 4.42:1 |
 | LTS 2 | #57a06c | #1a2638 | #7a8fa3 | 0.21 | 4.82:1 |
 | LTS 3 | #f3c81a | #f28c28, ringed #1c1917 | the edge | 0.25 | 7.13:1 |
 | LTS 4 | #e3261c | #560a0e | the edge | 0.35 | 3:1 by its edge |
