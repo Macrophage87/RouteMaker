@@ -89,6 +89,7 @@ from . import (
     checkpoint,
     chunks,
     conflation,
+    count_checks,
     dc_osm_newer,
     discrepancies,
     elevation,
@@ -2412,6 +2413,7 @@ def car_free_tier_1(way, stress_by_way: dict) -> bool:
         attr_sources=current.attr_sources,
         speed_mph=current.speed_mph,
         lanes=current.lanes,
+        lanes_fewer=current.lanes_fewer,
         oneway=current.oneway,
         graph_oneway=current.graph_oneway,
         default_speed_mph=current.default_speed_mph,
@@ -5677,6 +5679,36 @@ def build_handlers(
             return ()
         return facts.block_facts
 
+    def volume_check_of(osm_id: int, stress) -> str | None:
+        """A count that looks wrong, in words (`pipeline.count_checks`), or None. Information
+        only: the count stands."""
+        count = getattr(stress, "volume_aadt", None)
+        if not count:
+            return None
+        match = context.aadt_by_way.get(osm_id)
+        facts = context.road_facts_by_way.get(osm_id)
+        # The older record: a block's own count beside a count line's newer one.
+        older = (
+            facts
+            if facts is not None
+            and facts.aadt
+            and match is not None
+            and match.source != "inventory"
+            else None
+        )
+        # A report from a checkpoint written before `medians` has none.
+        medians = getattr(context.smoothing_report, "medians", None) or {}
+        found = count_checks.flags(
+            count,
+            lanes=getattr(stress, "lanes", None),
+            lanes_fewer=getattr(stress, "lanes_fewer", None),
+            oneway=getattr(stress, "oneway", None),
+            older=older.aadt if older else None,
+            older_year=older.aadt_year if older else None,
+            street_median=medians.get(osm_id),
+        )
+        return count_checks.check_text(found)
+
     def write_segments() -> None:
         from .schema import create_segment_indexes, schema_exists
 
@@ -5849,6 +5881,7 @@ def build_handlers(
                         road_urban=way.osm_id in reference.urban_way_ids,
                         **setting.panel_columns(reference.setting_by_way.get(way.osm_id)),
                         road_lanes=_smallint(getattr(stress, "lanes", None)),
+                        volume_check=volume_check_of(way.osm_id, stress),
                         mass_usable_width_m=massflow.usable_width_rounded(
                             way.tags,
                             getattr(stress, "lanes", None),

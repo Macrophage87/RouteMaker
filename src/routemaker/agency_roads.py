@@ -1217,6 +1217,7 @@ class WayFacts:
     # Whether every painted lane on the way runs beside a parking lane by the
     # agency's own record (DC's `BIKELANE_PARKINGLANE_ADJACENT`).
     lane_beside_parking: bool = False
+    # The count most of the way carries (`_typical_block`), not the busiest block's.
     aadt: int | None = None
     aadt_year: int | None = None
     names_agree: bool | None = None
@@ -1268,19 +1269,41 @@ def classifier_reversible(facts: RoadFacts, ended: frozenset[str] | None = None)
 # lane each way with the occasional turning lane"). DC's Roadway Block leaves its turn-lane fields
 # blank on every block, so a block approaching a junction with a turn bay records it as a second
 # lane that way: one lane one way and two the other on a two-way block (K Street NE's 700 block,
-# where OSM maps the second lane as `turn:lanes:forward=left|through;right`; 524 two-way ways in
-# DC carry the pattern). Such a block reads one lane each way. A two-way block of two lanes or
-# more each way, or one with reversible lanes, is read as it stands. Our reading of his words,
-# not measured.
-def turn_bay_block(facts: RoadFacts) -> bool:
-    """A two-way block whose lanes are one one way and two the other (`turn_bay_block`'s note)."""
+# where OSM maps the second lane as `turn:lanes:forward=left|through;right`). Such a block reads
+# one lane each way - but only where the OSM way it is read for maps a turn-only lane
+# (`osm_turn_lane`), the evidence that the extra lane is a bay. Without it the block's one and
+# two stand: the 2026-12 look at Calvert St NW found the rule reading 469 DC blocks as one lane
+# each way, the mid-span Calvert bridge among them (2 lanes westbound, 1 eastbound in DDOT's
+# record and OSM's). A two-way block of two lanes or more each way, or one with reversible
+# lanes, is read as it stands. Our reading of his words, not measured.
+TURN_ONLY = frozenset(
+    {"left", "right", "slight_left", "slight_right", "sharp_left", "sharp_right", "reverse"}
+)
+
+
+def osm_turn_lane(tags: Mapping[str, str]) -> bool:
+    """Whether OSM maps a turn-only lane on the way: a `turn:lanes*` value with a lane marked
+    for turning alone (`left`, `right;slight_right`; not `through`, `none` or blank)."""
+    for key, value in tags.items():
+        if not key.startswith("turn:lanes"):
+            continue
+        for lane in str(value).split("|"):
+            parts = {part.strip() for part in lane.split(";")}
+            if parts and parts <= TURN_ONLY:
+                return True
+    return False
+
+
+def turn_bay_block(facts: RoadFacts, osm_turn_lane: bool = False) -> bool:
+    """A two-way block whose lanes are one one way and two the other, on a way where OSM maps
+    a turn-only lane (`osm_turn_lane`; the note above)."""
     lanes = facts.lanes
-    if facts.way == "one" or lanes.get("reversible"):
+    if not osm_turn_lane or facts.way == "one" or lanes.get("reversible"):
         return False
     return sorted((lanes.get("ib", 0), lanes.get("ob", 0))) == [1, 2]
 
 
-def lanes_per_direction(facts: RoadFacts) -> int | None:
+def lanes_per_direction(facts: RoadFacts, osm_turn_lane: bool = False) -> int | None:
     """The through lanes a rider meets in one direction on a block, at the
     busiest time: the more of its two directions' lanes, plus the lanes that
     reverse (`classifier_reversible`, OWNER-DECISIONS 425: counted in each
@@ -1291,7 +1314,7 @@ def lanes_per_direction(facts: RoadFacts) -> int | None:
     lanes = facts.lanes
     if not lanes:
         return None
-    if turn_bay_block(facts):
+    if turn_bay_block(facts, osm_turn_lane):
         return 1
     directional = [count for label, count in lanes.items() if label in ("ib", "ob", "from", "to")]
     if directional and max(directional) > 0:
@@ -1325,14 +1348,14 @@ def _labels(along: bool | None) -> tuple[str, str] | None:
     return ("ob", "ib") if along else ("ib", "ob")
 
 
-def _directional_lanes(facts: RoadFacts, label: str) -> int | None:
+def _directional_lanes(facts: RoadFacts, label: str, osm_turn_lane: bool = False) -> int | None:
     """Through lanes one direction of a block has at its busiest: its own lanes
     plus the reversible ones, counted in each direction (`classifier_reversible`,
     OWNER-DECISIONS 425). None where the block records none that way."""
     count = facts.lanes.get(label)
     if not count:
         return None
-    if turn_bay_block(facts):
+    if turn_bay_block(facts, osm_turn_lane):
         return 1
     return count + classifier_reversible(facts)
 
@@ -1398,6 +1421,24 @@ def _owner_direction(facts: RoadFacts, direction: str | None) -> RoadFacts:
     )
 
 
+def _typical_block(counted: list[tuple[RoadFacts, float]]) -> RoadFacts | None:
+    """Of the counted blocks a way lies along, the one whose count is the median weighted by
+    how much of the way each covers, the lower one at a tie: the count most of the way
+    carries, as the count-line pass takes it (`pipeline.conflation._typical_count`). The
+    busiest block's count was taken until the 2026-12 look at the District's counts, which
+    lent a junction block's count to the whole way."""
+    if not counted:
+        return None
+    ranked = sorted(counted, key=lambda item: item[0].aadt)
+    total = sum(max(weight, 0.0) for _f, weight in ranked)
+    running = 0.0
+    for block, weight in ranked:
+        running += max(weight, 0.0)
+        if 2 * running >= total:
+            return block
+    return ranked[-1][0]
+
+
 def aggregate(
     blocks: list[tuple[str, RoadFacts]] | list[tuple[str, RoadFacts, bool | None]],
     names: bool | None = None,
@@ -1405,6 +1446,8 @@ def aggregate(
     osm_forward: bool | None = None,
     withheld: Mapping[str, Collection[str]] | None = None,
     directions: Mapping[str, str] | None = None,
+    osm_turn_lane: bool = False,
+    shares: Sequence[float] | None = None,
 ) -> WayFacts:
     """`WayFacts` for a way from the (block id, facts[, along]) lying along it.
 
@@ -1416,6 +1459,9 @@ def aggregate(
     a withheld speed is left out of `speed_mph` and kept as
     `speed_withheld_mph`, for the report. `directions` is the owner's direction
     per block (`resolve_withheld`), read in place of the block's own.
+    `osm_turn_lane` is whether the way's OSM tags map a turn-only lane (`turn_bay_block`).
+    `shares` is how much of the way each block covers (`BlockShare.share`), the weights of
+    the blocks' count (`_typical_block`); equal where not given.
     """
     if not blocks:
         raise ValueError("a way with no blocks has no facts")
@@ -1438,7 +1484,7 @@ def aggregate(
     for f in facts:
         for label, count in f.lanes.items():
             lanes[label] = max(lanes.get(label, 0), count)
-    per_block = [lanes_per_direction(f) for f in facts]
+    per_block = [lanes_per_direction(f, osm_turn_lane) for f in facts]
     known = [count for count in per_block if count]
     per_direction = max(known) if known else None
 
@@ -1452,8 +1498,8 @@ def aggregate(
     backward: list[int] = []
     for f, along, fallback in zip(facts, alongs, per_block, strict=True):
         labels = _labels(along)
-        ahead = _directional_lanes(f, labels[0]) if labels else None
-        behind = _directional_lanes(f, labels[1]) if labels else None
+        ahead = _directional_lanes(f, labels[0], osm_turn_lane) if labels else None
+        behind = _directional_lanes(f, labels[1], osm_turn_lane) if labels else None
         if ahead or behind:
             if ahead:
                 forward.append(ahead)
@@ -1500,8 +1546,9 @@ def aggregate(
         for f in facts
     )
 
-    counted = [f for f in facts if f.aadt and f.aadt > 0]
-    busiest = max(counted, key=lambda f: f.aadt) if counted else None
+    weights = list(shares) if shares is not None else [1.0] * len(facts)
+    counted = [(f, w) for f, w in zip(facts, weights, strict=True) if f.aadt and f.aadt > 0]
+    typical = _typical_block(counted)
 
     return WayFacts(
         agency=facts[0].agency,
@@ -1530,8 +1577,8 @@ def aggregate(
         parking_lanes=max(parking) if parking else None,
         parking_width_ft=min(parking_widths) if parking_widths else None,
         lane_beside_parking=lane_beside_parking,
-        aadt=busiest.aadt if busiest else None,
-        aadt_year=busiest.aadt_year if busiest else None,
+        aadt=typical.aadt if typical else None,
+        aadt_year=typical.aadt_year if typical else None,
         names_agree=names,
         block_facts=tuple(facts),
     )

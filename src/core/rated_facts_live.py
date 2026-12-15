@@ -19,7 +19,10 @@ rebuild rather than the one after.
 What is compared: what the table holds of the rebuild's comparison (`rerate_agent.stored_facts`
 reads the same columns): the speed and through lanes a direction the classifier read (null
 where assumed), the count, and a road's facility. The class and the `lanes` tag are not in the
-table and are left to the rebuild, as is a path's facility (the table's is the map's).
+table and are left to the rebuild, as is a path's facility (the table's is the map's). A way's
+own count when rated is compared where it is stored, its group's band only where not. And the
+row's public Why note is read for the lanes and count it states (`pipeline.note_facts`): one
+that disagrees with the live facts is listed with the reason `NOTE_DISAGREES`.
 
 Runs on the worker (`config.procrastinate.check_rated_facts`), where the re-rate agent runs and
 where there is no rebuild container (the beta's is parked). The api image does not carry the
@@ -45,7 +48,7 @@ from pathlib import Path
 
 from django.db import connection, transaction
 
-from pipeline import rated_facts
+from pipeline import note_facts, rated_facts
 
 from . import stress_edits, stress_review
 from .models import Override, RerateDraft, ReviewItem, ReviewQueueState
@@ -68,6 +71,14 @@ def _sidecars(directory: Path = RATED_FACTS_DIR) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
         out.update(rated_facts.read_sidecar(path))
+    return out
+
+
+def _way_counts(directory: Path = RATED_FACTS_DIR) -> dict[int, int]:
+    """{way: its own count when rated} from the facts files that store one (`way_counts`)."""
+    out: dict[int, int] = {}
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
+        out.update(rated_facts.read_way_counts(path))
     return out
 
 
@@ -98,10 +109,12 @@ def stored() -> dict[int, rated_facts.Rated]:
     """{way: Rated} for the approved stress row applied on each way (the newest, as
     `rerate_agent._pinned` reads it) wherever its facts can be read (the module docstring)."""
     sidecars = _sidecars()
+    way_counts = _way_counts()
     drafts = _drafts()
-    # One Rated a group: a group's ways share its adjustment id and its sentence, so some
-    # 280,000 ways hold a few tens of thousands of objects on the 2 GB worker.
-    by_group: dict[tuple[str, str], rated_facts.Rated | None] = {}
+    # One Rated a group: a group's ways share its adjustment id, its sentence and its note, so
+    # some 280,000 ways hold a few tens of thousands of objects on the 2 GB worker. A row with
+    # no stored facts but a public note is kept too, for the note-vs-facts check.
+    by_group: dict[tuple[str, str, str], rated_facts.Rated | None] = {}
     out: dict[int, rated_facts.Rated] = {}
     rows = (
         Override.objects.filter(
@@ -114,21 +127,25 @@ def stored() -> dict[int, rated_facts.Rated]:
         # Ordered by id within a way, so the newest row is the last one seen.
         out.pop(way, None)
         adjustment = str((value.get("adjustment_id") if isinstance(value, dict) else "") or "")
+        note = str((value.get("public_note") if isinstance(value, dict) else "") or "")
         if own and adjustment and not rated_facts.facts_problem(own):
             # The row's own facts (a road panel or Review edit, written at the change): each
             # way of a stretch has its own, so never shared through the group's.
-            out[way] = rated_facts.Rated(own, "", "", "", adjustment)
+            out[way] = rated_facts.Rated(own, "", "", "", adjustment, note)
             continue
-        key = (adjustment, evidence or "")
+        key = (adjustment, evidence or "", note)
         if key not in by_group:
             facts = sidecars.get(adjustment) or drafts.get(adjustment)
             if facts is None or rated_facts.facts_problem(facts):
                 facts = rated_facts.from_evidence(evidence or "")
             by_group[key] = (
-                rated_facts.Rated(facts, "", "", "", adjustment) if facts and adjustment else None
+                rated_facts.Rated(facts or {}, "", "", "", adjustment, note)
+                if (facts or note) and adjustment
+                else None
             )
         if by_group[key] is not None:
-            out[way] = by_group[key]
+            # The way's own count when rated, where its facts file stores one.
+            out[way] = rated_facts.with_way_count(by_group[key], way_counts.get(way))
     return out
 
 
@@ -137,20 +154,27 @@ def _live_facts(schema: str, ways: list[int]) -> dict[int, dict]:
     name and whether it is a trail-class way}, from the piece the re-rate agent's rater is shown
     and stores the facts of (`rerate_agent.stored_facts`: the highest level, then the first)."""
     out: dict[int, dict] = {}
-    step = stress_review._step_sql(stress_review._columns(schema))
+    columns = stress_review._columns(schema)
+    step = stress_review._step_sql(columns)
+    # Absent on a table built before it (`schema.SEGMENT_DDL`).
+    fewer = "road_lanes_fewer" if "road_lanes_fewer" in columns else "NULL::smallint"
     with connection.cursor() as cursor:
         for start in range(0, len(ways), CHUNK):
             cursor.execute(
                 "SELECT DISTINCT ON (osm_way_id) osm_way_id, road_speed_mph, road_lanes, "
+                f"{fewer}, road_oneway, "
                 "volume_aadt, facility, is_trail_class, stress_adjustment_id "
                 f"FROM {schema}.segment "
                 f"WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, {step} DESC NULLS LAST, ordinal",
                 [ways[start : start + CHUNK]],
             )
-            for way, speed, lanes, count, facility, trail, applied in cursor.fetchall():
+            for row in cursor.fetchall():
+                way, speed, lanes, lanes_fewer, oneway, count, facility, trail, applied = row
                 out[way] = {
                     "speed_mph": None if speed is None else int(speed),
                     "lanes_each_way": None if lanes is None else int(lanes),
+                    "lanes_fewer": None if lanes_fewer is None else int(lanes_fewer),
+                    "oneway": oneway is True,
                     "count": None if count is None else int(count),
                     "facility": facility or "none",
                     "trail": bool(trail),
@@ -171,6 +195,8 @@ def facts_now(schema: str, ways: list[int]) -> dict[int, dict]:
             "speed_mph": now["speed_mph"],
             "lanes_each_way": now["lanes_each_way"],
             "count_band": None if now["count"] is None else [now["count"], now["count"]],
+            # The way's own count, compared before any band (`rated_facts.changes`).
+            "count": now["count"],
         }
         if not now["trail"]:
             facts["facility"] = now["facility"]
@@ -183,6 +209,26 @@ def comparable(stored: dict, trail: bool) -> dict:
     table), nor a path's facility."""
     drop = {"highway", "lanes"} | ({"facility"} if trail else set())
     return {k: v for k, v in stored.items() if k not in drop}
+
+
+# The reason a road whose Why note states other lanes or another count than its facts is listed
+# under (the 2026-12 look at Calvert St NW: "2 lanes each way" on a 2-and-1 bridge).
+NOTE_DISAGREES = "note disagrees with facts"
+
+
+def note_disagrees(note: str, now: dict) -> list[str]:
+    """`NOTE_DISAGREES` and how, where the row's Why note states lanes or a count the way's
+    facts now do not (`pipeline.note_facts`); empty otherwise, and on a path."""
+    if not note or now.get("trail"):
+        return []
+    found = note_facts.disagreements(
+        note,
+        lanes=now.get("lanes_each_way"),
+        lanes_fewer=now.get("lanes_fewer"),
+        oneway=now.get("oneway"),
+        count=now.get("count"),
+    )
+    return [f"{NOTE_DISAGREES} ({'; '.join(found)})"] if found else []
 
 
 def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
@@ -201,6 +247,7 @@ def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
             continue
         try:
             what = rated_facts.changes(comparable(pinned[way].facts, now["trail"]), now)
+            what += note_disagrees(pinned[way].note, now)
         except (TypeError, ValueError, AttributeError):
             # Stored facts this check cannot read: not checked, and said so (as the rebuild's
             # compare does), never counted as checked and silently passed.

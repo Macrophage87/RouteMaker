@@ -123,6 +123,7 @@ from .tags import (
     has_shoulder,
     is_oneway,
     is_zone_maxspeed,
+    lanes_fewer_direction,
     lanes_per_direction,
     maxspeed_is_unitless,
     open_to_buses,
@@ -661,6 +662,11 @@ class StressResult:
     # reasons may state), and where the way is a trail or a motor-only class.
     speed_mph: float | None = None
     lanes: int | None = None
+    # The quieter direction's through lanes on a two-way road whose directions differ
+    # (`tags.lanes_fewer_direction`; `lanes` is the busier one's), for the road panel and the
+    # raters to say "2 one way, 1 the other". None where the two are the same, on a one-way,
+    # or where `lanes` was assumed. Never a stress input.
+    lanes_fewer: int | None = None
     # `oneway` is the classifier's reading for item 109's one-way relief: a
     # carriageway of a divided road is not a one-way street there, as the other
     # direction's traffic is across the median. `graph_oneway` is the way's own
@@ -2109,6 +2115,7 @@ def _classify(
         volume_year,
         speed_mph=None if "maxspeed" in assumed else speed_mph,
         lanes=None if "lanes" in assumed else lanes,
+        lanes_fewer=None if "lanes" in assumed else lanes_fewer_direction(tags),
         half=half,
         oneway=oneway,
         graph_oneway=is_oneway(tags),

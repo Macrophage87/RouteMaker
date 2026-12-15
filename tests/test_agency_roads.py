@@ -499,16 +499,21 @@ def test_the_facility_is_the_weakest_across_the_blocks() -> None:
     assert A.aggregate([("a", facts(bike=both)), ("b", facts(bike=one_side))]).bike == one_side
 
 
-def test_the_narrowest_lane_and_the_busiest_count_describe_the_way() -> None:
-    way = A.aggregate(
-        [
-            ("a", facts(bike_width_ft=5.0, aadt=900, aadt_year=2020, parking_lanes=0)),
-            ("b", facts(bike_width_ft=4.0, aadt=4000, aadt_year=2019, parking_lanes=2)),
-        ]
-    )
+def test_the_narrowest_lane_and_the_typical_count_describe_the_way() -> None:
+    blocks = [
+        ("a", facts(bike_width_ft=5.0, aadt=900, aadt_year=2020, parking_lanes=0)),
+        ("b", facts(bike_width_ft=4.0, aadt=4000, aadt_year=2019, parking_lanes=2)),
+    ]
+    way = A.aggregate(blocks)
     assert way.bike_width_ft == 4.0
-    assert (way.aadt, way.aadt_year) == (4000, 2019)
+    # Two blocks of equal weight: the lower of the two middle counts, as the count lines'.
+    assert (way.aadt, way.aadt_year) == (900, 2020)
     assert way.parking_lanes == 2
+    # The count most of the way carries, weighted by each block's share of it: not the
+    # busiest block's (the 2026-12 look at the District's counts).
+    assert A.aggregate(blocks, shares=[0.2, 0.8]).aadt == 4000
+    three = [*blocks, ("c", facts(aadt=30000, aadt_year=2020))]
+    assert A.aggregate(three, shares=[0.45, 0.45, 0.1]).aadt == 4000
 
 
 def test_a_way_with_no_blocks_is_refused() -> None:
@@ -2400,14 +2405,45 @@ def test_osm_side_ranks_read_each_side_by_its_precedence() -> None:
 # lane each way with the occasional turning lane") ------------------------------------------
 
 
-def test_a_two_way_block_of_one_lane_one_way_and_two_the_other_is_one_each_way() -> None:
+def test_a_one_and_two_block_is_one_each_way_where_osm_maps_a_turn_lane() -> None:
+    """K St NE's 700 block: OSM maps the second lane as a turn bay."""
     bay = facts(way="two", lanes={"ib": 1, "ob": 2})
-    assert A.turn_bay_block(bay)
-    assert A.lanes_per_direction(bay) == 1
+    k_street = {"highway": "secondary", "turn:lanes:forward": "left|through;right"}
+    assert A.osm_turn_lane(k_street)
+    assert A.turn_bay_block(bay, A.osm_turn_lane(k_street))
+    assert A.lanes_per_direction(bay, osm_turn_lane=True) == 1
     way = A.aggregate(
-        [("600", facts(way="two", lanes={"ib": 1, "ob": 1}), True), ("700", bay, True)]
+        [("600", facts(way="two", lanes={"ib": 1, "ob": 1}), True), ("700", bay, True)],
+        osm_turn_lane=True,
     )
     assert way.lanes_per_direction == way.lanes_forward == way.lanes_backward == 1
+
+
+def test_a_one_and_two_block_keeps_its_lanes_where_osm_maps_no_turn_lane() -> None:
+    """The mid-span Calvert St bridge: 2 lanes one way, 1 the other, no turn bay to read."""
+    bridge = facts(way="two", lanes={"ib": 1, "ob": 2})
+    tags = {"highway": "secondary", "lanes": "3", "lanes:forward": "2", "lanes:backward": "1"}
+    assert not A.osm_turn_lane(tags)
+    assert not A.turn_bay_block(bridge, A.osm_turn_lane(tags))
+    assert A.lanes_per_direction(bridge) == 2
+    way = A.aggregate([("bridge", bridge, True)], osm_turn_lane=False)
+    assert (way.lanes_per_direction, way.lanes_forward, way.lanes_backward) == (2, 2, 1)
+    out = A.overlay(tags, way).tags
+    assert (out["lanes:forward"], out["lanes:backward"]) == ("2", "1")
+
+
+@pytest.mark.parametrize(
+    ("tags", "turn"),
+    [
+        ({"turn:lanes:backward": "left|through"}, True),
+        ({"turn:lanes": "slight_left;left|right"}, True),
+        ({"turn:lanes:forward": "through|through;right"}, False),
+        ({"turn:lanes": "none|"}, False),
+        ({"lanes": "2"}, False),
+    ],
+)
+def test_a_turn_lane_is_a_lane_marked_for_turning_alone(tags, turn) -> None:
+    assert A.osm_turn_lane(tags) is turn
 
 
 @pytest.mark.parametrize(
@@ -2420,7 +2456,7 @@ def test_a_two_way_block_of_one_lane_one_way_and_two_the_other_is_one_each_way()
     ],
 )
 def test_other_blocks_are_read_as_they_stand(block) -> None:
-    assert not A.turn_bay_block(facts(**block))
+    assert not A.turn_bay_block(facts(**block), osm_turn_lane=True)
 
 
 def test_fdot_speed_and_lanes_are_read_by_side() -> None:

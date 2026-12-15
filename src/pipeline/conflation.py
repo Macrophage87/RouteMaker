@@ -1492,6 +1492,8 @@ def road_facts_by_way(
             osm_forward=agency_roads.osm_forward(tags_of.get(way_id, {})),
             withheld=withheld,
             directions=directions,
+            osm_turn_lane=agency_roads.osm_turn_lane(tags_of.get(way_id, {})),
+            shares=[share.share for share in shares],
         )
     return facts, result
 

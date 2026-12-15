@@ -428,3 +428,55 @@ def test_a_facts_file_named_in_the_manifest_is_read_for_groups_without_facts(tmp
 def test_the_report_says_how_many_pinned_roads_are_not_checked() -> None:
     text = rf.report_markdown([], 112, 282_000)
     assert "no stored facts (not checked): 281888" in text
+
+
+# -- a way's own count before its group's band (the 2026-12 look at Calvert St NW) ----------
+
+
+def test_a_ways_own_count_is_compared_before_the_band() -> None:
+    """A group's band of 9,000 to 30,000 hid one way's 10,030 going to 32,676."""
+    stored = {"count_band": [9000, 30000], "count": 10030}
+    assert rf.changes(stored, {"count": 32676}) == ["count 10,030 -> 32,676 a day"]
+    assert rf.changes(stored, {"count": 11500}) == []
+    # Only the band where no count of the way's own is stored.
+    assert rf.changes({"count_band": [9000, 30000]}, {"count": 32676}) == []
+    assert rf.facts_problem({"count": 10030}) is None
+    assert rf.facts_problem({"count": "10,030"}) == "facts.count is a whole number or null"
+
+
+def test_a_facts_files_way_counts_are_each_ways_own(tmp_path) -> None:
+    folder = tmp_path / "overrides"
+    folder.mkdir()
+    group = {
+        "kind": "stress",
+        "value": {"tier": 3, "adjustment_id": "run-a"},
+        "reason": "r",
+        "evidence": "a rater's sentence",
+        "ways": [10, 11],
+    }
+    (folder / "f.json").write_text(json.dumps({"version": 1, "groups": [group]}))
+    facts = ["secondary", True, 25, "posted", 1, False, [9000, 30000], "none"]
+    (tmp_path / "facts.json").write_text(
+        json.dumps(
+            {
+                "keys": list(rf.SIDECAR_KEYS),
+                "facts": [facts],
+                "groups": {"run-a": 0},
+                "way_counts": {"10": 29000, "11": 9500},
+            }
+        )
+    )
+    (tmp_path / "overrides-manifest.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "files": [{"file": "f.json", "state": "live", "note": "n", "facts": "facts.json"}],
+            }
+        )
+    )
+    assert rf.read_way_counts(tmp_path / "facts.json") == {10: 29000, 11: 9500}
+    found = rf.load(folder)
+    assert (found[10].facts["count"], found[11].facts["count"]) == (29000, 9500)
+    now = {"speed_mph": 25, "lanes_each_way": 1, "facility": "none", "count": 29000}
+    assert rf.changes(found[10].facts, now) == []
+    assert rf.changes(found[11].facts, now) == ["count 9,500 -> 29,000 a day"]

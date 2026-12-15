@@ -18,7 +18,11 @@ read by hand.
   every road was rated with) and the road: its level now and the reason it was given, what
   changed, the road panel's facts on the live map, and riders' survey answers. A second ask,
   the skeptic, reads the rater's answer against the same facts and agrees or gives its own
-  level. Both are blind to agency ratings (the owner, 2026-11-09).
+  level. Both are blind to agency ratings (the owner, 2026-11-09). Where the road's count is
+  flagged as looking wrong, its lanes differ by direction or its Why note disagrees with its
+  facts (`fact_risks`), the skeptic is told to check those facts by name. A road of several
+  ways (a survey spot's) is rated only with the ways whose counts are like its own
+  (`like_counts`), and the rater is given each way's count, never a range.
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
   where not or where the answer could not be a loadable row (a closed road, or a note the loader
   refuses: `note_problem`). A newer draft supersedes the older open ones it wholly covers, and
@@ -151,6 +155,8 @@ class Road:
     facts: list[dict]
     answers: list[dict] = field(default_factory=list)
     edited: str = ""
+    # Each way's own count, where the road has several ways (`like_counts`).
+    way_counts: dict[int, int | None] = field(default_factory=dict)
 
     def text(self) -> str:
         lines = [f"Road: {self.name or 'unnamed'} (OpenStreetMap way {self.way}"]
@@ -166,6 +172,15 @@ class Road:
         if self.facts:
             lines.append("The road's facts on the live map now:")
             lines += [f"- {fact_words(f)}" for f in self.facts]
+        if len(self.way_counts) > 1:
+            lines.append(
+                "Each way's own count: "
+                + "; ".join(
+                    f"way {w}: " + (f"{c:,} a day" if c is not None else "no count")
+                    for w, c in self.way_counts.items()
+                )
+                + "."
+            )
         if self.answers:
             lines.append("Riders' survey answers on this road (newest first):")
             lines += [
@@ -179,6 +194,46 @@ def fact_words(fact: dict) -> str:
     words = f"{fact.get('label') or fact.get('id')}: {fact.get('value')}"
     extra = [str(fact[k]) for k in ("kind", "source", "note") if fact.get(k)]
     return words + (f" ({'; '.join(extra)})" if extra else "")
+
+
+# Our default, unmeasured: ways rated as one may differ in count by this much. A batch re-rate
+# that grouped a road's ways across a count band and rated them all on a range lent the busy
+# blocks' counts to the quiet ones (the 2026-12 look at Calvert St NW).
+COUNT_SPREAD = 0.15
+
+
+def like_counts(way: int, ways: list[int], counts: dict[int, int | None]) -> list[int]:
+    """The ways of `ways` rated with `way`: those whose own count is within `COUNT_SPREAD` of
+    its count (uncounted with uncounted). The rest keep their level for a listing of their own."""
+    base = counts.get(way)
+
+    def like(other: int | None) -> bool:
+        if base is None or other is None:
+            return base is None and other is None
+        return max(base, other) <= min(base, other) * (1 + COUNT_SPREAD)
+
+    return [w for w in ways if w == way or like(counts.get(w))]
+
+
+def fact_risks(road: Road) -> list[str]:
+    """The facts of the road a wrong level most often rests on, which the skeptic is told to
+    check by name (the 2026-12 look at Calvert St NW): a count flagged as looking wrong
+    (`pipeline.count_checks`), lanes that differ by direction, and a Why note that disagrees
+    with the facts (`rated_facts_live.NOTE_DISAGREES`). Every road gets the skeptic; these
+    say where to look."""
+    from . import segment_info
+    from .rated_facts_live import NOTE_DISAGREES
+
+    risks = []
+    for fact in road.facts:
+        value = str(fact.get("value") or "")
+        if segment_info.CHECK_MARK in value:
+            risks.append(f"the count may be wrong ({value.split(segment_info.CHECK_MARK)[1]})")
+        if " the other" in value and "lane" in str(fact.get("label") or "").lower():
+            risks.append(f"the lanes differ by direction ({value})")
+    if NOTE_DISAGREES in road.changed:
+        risks.append("the earlier Why note disagrees with the facts")
+    return list(dict.fromkeys(risks))
 
 
 def step_of(level: str) -> float | None:
@@ -232,6 +287,13 @@ def rate(road: Road, client, spend: Spend) -> dict:
         f"{road.text()}\n\nThe rater's answer:\n<rating>\n"
         f"{json.dumps(rated, sort_keys=True)}\n</rating>"
     )
+    risks = fact_risks(road)
+    if risks:
+        # A second look by fact risk: the skeptic is told which facts to weigh by name.
+        said += (
+            "\n\nCheck the level against these facts in particular, and that the answer's "
+            "`why` states them as the facts above give them: " + "; ".join(risks) + "."
+        )
     checked, more = _ask(client, SKEPTIC_TASK, SKEPTIC_SCHEMA, said, SKEPTIC_EFFORT, spend)
     agreed = bool(checked.get("agree")) and checked.get("level") == rated["level"]
     why = rated["why"].strip()[:2000]
@@ -469,6 +531,13 @@ def run(
                 continue
             road.edited = edited.date().isoformat()
         road.facts = stress_review._facts_of(schema, road.way)
+        if len(road.ways) > 1 and stress_review._table_exists(schema):
+            from . import rated_facts_live
+
+            held = rated_facts_live.facts_now(schema, road.ways)
+            counts = {w: (held.get(w) or {}).get("count") for w in road.ways}
+            road.ways = like_counts(road.way, road.ways, counts)
+            road.way_counts = {w: counts.get(w) for w in road.ways}
         asked += 1
         try:
             fields = rate(road, client, spend)
@@ -638,7 +707,12 @@ def export(drafts, decided: str) -> dict:
             "ways": ways,
         }
         if draft.facts:
-            group["facts"] = draft.facts
+            # The way's own count is one way's: a group of several is compared on its band.
+            group["facts"] = (
+                draft.facts
+                if len(ways) == 1
+                else {k: v for k, v in draft.facts.items() if k != "count"}
+            )
         groups.append(group)
         for way in ways:
             row = _pinned(way)

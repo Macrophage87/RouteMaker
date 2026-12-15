@@ -130,6 +130,7 @@ def test_a_changed_road_is_rated_again_and_kept_as_an_agreed_draft(changed) -> N
         "speed_mph": 35,
         "lanes_each_way": 1,
         "count_band": [4200, 4200],
+        "count": 4200,
         "facility": "none",
     }
     # The rater saw what changed, why the road had its level, and the live map's facts.

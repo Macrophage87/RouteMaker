@@ -201,6 +201,7 @@ ROAD_FIELDS: tuple[tuple[str, str], ...] = (
     ("lit", "BOOLEAN"),
     ("speed_mph", "INTEGER"),
     ("lanes", "INTEGER"),
+    ("lanes_other", "INTEGER"),
     ("oneway", "BOOLEAN"),
     ("aadt", "INTEGER"),
     ("aadt_year", "INTEGER"),
@@ -244,6 +245,7 @@ def road_row(row: Mapping, access: Mapping[str, tuple[bool, str]]) -> dict:
         "lit": row.get("lit"),
         "speed_mph": row.get("road_speed_mph"),
         "lanes": row.get("road_lanes"),
+        "lanes_other": row.get("road_lanes_fewer"),
         "oneway": row.get("road_oneway"),
         "aadt": None if md_count else row.get("volume_aadt"),
         "aadt_year": None if md_count else row.get("volume_year"),
@@ -448,7 +450,10 @@ FIELD_NOTES = {
     "rough": "True where the surface is mapped as rough.",
     "lit": "Street lighting as mapped (blank where not mapped).",
     "speed_mph": "The speed limit read, mph (blank where none was posted).",
-    "lanes": "Through lanes each way, as read.",
+    "lanes": "Through lanes as read: in the busier direction of a two-way road (the same each "
+    "way unless lanes_other says otherwise), or in the one direction of a one-way road.",
+    "lanes_other": "Through lanes in the other direction of a two-way road, where it has fewer "
+    "than lanes (blank where the two are the same, or on a one-way road).",
     "oneway": "True for a one-way road.",
     "aadt": "Annual average daily traffic, both directions (blank where none, or Maryland's).",
     "aadt_year": "The year of that count.",

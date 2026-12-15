@@ -1,0 +1,110 @@
+"""A Why note's lanes and count against the way's facts (pipeline.note_facts; the 2026-12 look
+at Calvert St NW, rated 3 on "2 lanes each way" where the map has 2 lanes one way and 1 the
+other), and the export scan that lists them for a re-rate."""
+
+from __future__ import annotations
+
+import csv
+import sqlite3
+
+import pytest
+from rebuild_fixtures import REPO
+
+from pipeline import note_facts
+
+SCRIPT = REPO / "scripts" / "analysis" / "note_fact_mismatches.py"
+
+
+@pytest.mark.parametrize(
+    ("note", "said"),
+    [
+        ("Bridge, 2 lanes each way, 25 mph", {"lanes_each_way": (2,)}),
+        ("one lane each way, sharrows", {"lanes_each_way": (1,)}),
+        ("Two lanes in each direction, posted 30", {"lanes_each_way": (2,)}),
+        ("a lane each way plus a turn lane", {"lanes_each_way": (1,)}),
+        ("2 to 3 lanes each way", {"lanes_each_way": (2, 3)}),
+        ("Primary, 4 lanes, 35 mph", {"lanes_total": (4,)}),
+        ("A two-lane road through the park", {"lanes_total": (2,)}),
+        ("about 9,000 cars a day", {"count": (9000, 9000)}),
+        ("12k vehicles/day", {"count": (12000, 12000)}),
+        ("8,000 to 15,000 cars a day", {"count": (8000, 15000)}),
+        ("8-15k cars a day", {"count": (8000, 15000)}),
+        ("30,000+ a day", {"count": (30000, None)}),
+        # Not the rater's own statement of the road, or not a count.
+        ("map tags 4 lanes but the agency shows one", {}),
+        ("a single lane, 25 mph, 2020 rebuild", {}),
+    ],
+)
+def test_the_forms_raters_write_facts_in(note, said) -> None:
+    assert note_facts.stated(note) == said
+
+
+def test_lanes_each_way_on_a_road_whose_directions_differ_disagree() -> None:
+    assert note_facts.disagreements("Bridge, 2 lanes each way", lanes=2, lanes_fewer=1) == [
+        "says 2 lanes each way, the map has 2 one way, 1 the other"
+    ]
+    assert note_facts.disagreements("2 lanes each way", lanes=1) == [
+        "says 2 lanes each way, the map has 1 each way"
+    ]
+    assert note_facts.disagreements("2 lanes each way", lanes=2) == []
+    assert note_facts.disagreements("1 to 2 lanes each way", lanes=2, lanes_fewer=1) == []
+
+
+def test_lanes_in_all_are_read_either_way_and_called_wrong_only_when_neither_fits() -> None:
+    assert note_facts.disagreements("2 lanes", lanes=1) == []  # one each way
+    assert note_facts.disagreements("2 lanes", lanes=2) == []  # two a direction
+    assert note_facts.disagreements("3 lanes", lanes=2, lanes_fewer=1) == []
+    assert note_facts.disagreements("4 lanes", lanes=3) == ["says 4 lanes, the map has 3 each way"]
+    assert note_facts.disagreements("Two lanes one-way", lanes=1, oneway=True) == [
+        "says 2 lanes, the map has 1 in this direction"
+    ]
+
+
+def test_a_count_more_than_a_fifth_off_disagrees() -> None:
+    assert note_facts.disagreements("about 10,000 cars a day", lanes=1, count=32676) == [
+        "says 10,000 a day, the count is 32,676"
+    ]
+    assert note_facts.disagreements("about 10,000 cars a day", lanes=1, count=11900) == []
+    assert note_facts.disagreements("8,000 to 15,000 cars a day", lanes=1, count=17000) == []
+    assert note_facts.disagreements("30,000+ a day", lanes=2, count=90000) == []
+    # No count on the way, or none in the note: not compared.
+    assert note_facts.disagreements("about 10,000 cars a day", lanes=1) == []
+    assert note_facts.disagreements("busy", lanes=1, count=32676) == []
+
+
+def _export(path) -> None:
+    """A data export's `roads` layer, as much of it as the scan reads (`open_data.ROAD_FIELDS`)."""
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE roads (osm_way_id INTEGER, ordinal INTEGER, lts REAL, why TEXT, "
+        "lanes INTEGER, lanes_other INTEGER, oneway BOOLEAN, aadt INTEGER, trail BOOLEAN)"
+    )
+    db.executemany(
+        "INSERT INTO roads VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, 0, 3, "Bridge, 2 lanes each way, about 20,000 cars a day.", 2, 1, 0, 20000, 0),
+            (1, 1, 3, "Bridge, 2 lanes each way, about 20,000 cars a day.", 2, 1, 0, 20000, 0),
+            (2, 0, 2, "One lane each way, about 9,000 cars a day.", 1, None, 0, 9100, 0),
+            (3, 0, 2.5, "One lane each way, 10,030 cars a day.", 1, None, 0, 32676, 0),
+            (4, 0, 1, "Two lanes, a path.", 2, None, 0, None, 1),
+            (5, 0, 2, None, 3, None, 0, None, 0),
+        ],
+    )
+    db.commit()
+    db.close()
+
+
+def test_the_scan_lists_each_mismatched_way_once(tmp_path) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("note_fact_mismatches", SCRIPT)
+    scan = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scan)
+    gpkg, out = tmp_path / "roads.gpkg", tmp_path / "mismatches.tsv"
+    _export(gpkg)
+    assert scan.main([str(gpkg), "--out", str(out)]) == 0
+    rows = list(csv.DictReader(out.open(), delimiter="\t"))
+    assert [(r["osm_way_id"], r["mismatch"]) for r in rows] == [
+        ("1", "says 2 lanes each way, the map has 2 one way, 1 the other"),
+        ("3", "says 10,030 a day, the count is 32,676"),
+    ]
