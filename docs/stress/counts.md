@@ -240,6 +240,46 @@ flowchart TD
 
 </details>
 
+## Counts that look wrong
+
+Some counts are possible but look wrong for the road. Calvert St NW west of Connecticut Avenue
+carries DDOT's 32,676 cars a day, up from 10,030 in 2020, on a street with one lane each way and
+a turn lane. Such a count is still used as it stands; it is marked "check" beside the count in
+the road panel and in the facts the raters get, with the reason, so a person or a rater weighs it
+against the road. A count is marked where it is
+
+- more than 1.75 times the older count on the same way, or under 1/1.75 of it (DC's 2020 Roadway
+  Block count beside a newer count line);
+- more than the road's through lanes plausibly carry: 20,000 a day on one lane each way, 30,000
+  on three lanes in all, 45,000 on four (a small table);
+- more than twice the middle count of the same street within 400 m (the smoothing window below).
+
+A way that takes its count from the Roadway Block's own blocks (no count line reached it) now
+takes the count most of its length carries, as the count-line pass does, not its busiest
+block's.
+
+```mermaid
+flowchart TD
+  C[Way's count] --> O{Far from the older count,<br/>past its lanes, or far<br/>above the street's?}
+  O -->|yes| F[Used as it stands;<br/>marked Check, with the reason]
+  O -->|no| K[Used as it stands]
+```
+
+<details><summary>Full reasoning and citations (for review)</summary>
+
+- Code: `pipeline/count_checks.py` (`flags`, `OLDER_RATIO` 1.75, `STREET_RATIO` 2,
+  `PLAUSIBLE_AADT`), every threshold our default, unmeasured; written by the rebuild to
+  `segment.volume_check` (`pipeline.run.volume_check`); the street's median is
+  `aadt_smoothing.SmoothingReport.medians`. Shown by `core.segment_info.count_check`.
+- The block count: `agency_roads._typical_block` (weighted by each block's share of the way,
+  lower value at a tie), in place of the highest.
+- Information only: no level, rule or count changes on a flag. The raters' brief says to weigh
+  a flagged count against the road (docs/stress/briefs/RATER-BRIEF-LEAN.md, "Counts"), and the
+  nightly re-rate agent's skeptic is told to check it by name (`rerate_agent.fact_risks`).
+- Source: the 2026-12 look at how wrong lane counts and counts got into DC road ratings.
+
+</details>
+
 ## What is not done yet
 
 Two of the audit's count suggestions need a decision from the owner before they are built: how
@@ -248,8 +288,9 @@ marks as estimates. Until then every count counts the same, whatever its year or
 
 <details><summary>Full reasoning and citations (for review)</summary>
 
-- Count year: stored as `volume_year`, never compared (the methodology audit, area 04, 1.7;
-  skeptic s2 row 18).
+- Count year: stored as `volume_year`; read only to name the older count a newer one is
+  compared with ("Counts that look wrong"), never to weigh a count (the methodology audit, area
+  04, 1.7; skeptic s2 row 18).
 - Count quality: VDOT's `ADT_QUALITY` is not installed (audit area 04, suggestion 6).
 - A report of `rejected` and `unmatched_features` is not written yet (audit area 04,
   suggestion 8).

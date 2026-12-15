@@ -1997,10 +1997,38 @@ class InstanceAdminInline:
         return self._is_instance_admin(request)
 
 
+class NetworkPostSectionForm(forms.ModelForm):
+    """A place's chips as one per line (stored as a list, checked by the model's clean)."""
+
+    chips = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text='One short fact per line, up to 6 of at most 24 characters, as "4 lanes".',
+    )
+
+    class Meta:
+        model = NetworkPostSection
+        fields = (
+            "position", "heading", "body", "marker", "shape", "level", "chips", "trips", "detour",
+        )  # fmt: skip
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if isinstance(self.instance.chips, list):
+            self.initial["chips"] = "\n".join(self.instance.chips)
+
+    def clean_chips(self) -> list[str]:
+        return [line.strip() for line in self.cleaned_data["chips"].splitlines() if line.strip()]
+
+
 class NetworkPostSectionInline(InstanceAdminInline, admin.StackedInline):
+    """A section; one with a marker or a shape is a place, a card in the post's ranked list,
+    and its level, chips, trips and detour line show on the card and when it is opened."""
+
     model = NetworkPostSection
+    form = NetworkPostSectionForm
     extra = 1
-    fields = ("position", "heading", "body", "marker", "shape")
+    fields = ("position", "heading", "body", "marker", "shape", "level", "chips", "trips", "detour")
 
 
 class NetworkPostFigureInline(InstanceAdminInline, admin.TabularInline):

@@ -501,8 +501,9 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "F02b MapView's subscription forgets the switch",
         MV,
+        "      subscribeHighStressLanes(() => {\n"
         "        onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);\n",
-        "",
+        "      subscribeHighStressLanes(() => {\n",
         "ts",
         TS,
     ),
@@ -671,7 +672,7 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "L6 facility legend lists every rail",
         LEG,
-        "FACILITIES.filter((facility) => facilities.has(facility.facility)).map(",
+        "FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map(",
         "FACILITIES.map(",
         "ts",
         TS,
@@ -859,8 +860,8 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "G357-2 LTS 1's edge back to the near-black",
         SS,
-        '    1: { color: "#9ed3ac", casing: "#2f5d47" },\n    2: { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" },\n    // 371',
-        '    1: { color: "#9ed3ac", casing: "#17301f" },\n    2: { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" },\n    // 371',
+        '    1: { color: "#b3e6e0", casing: "#2f5d47" },\n    2: { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" },\n    // 371',
+        '    1: { color: "#b3e6e0", casing: "#17301f" },\n    2: { color: "#57a06c", casing: "#1a2638", gap: "#7a8fa3" },\n    // 371',
         "ts",
         TS,
     ),

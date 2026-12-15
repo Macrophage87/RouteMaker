@@ -7,6 +7,7 @@ import {
   calmSearchNote,
   climbsRiddenNote,
   detourNotice,
+  detourLineShort,
   detourShort,
   detourView,
   othersSaid,
@@ -429,4 +430,18 @@ test("a Novice route says the busy stretches it walks past on the sidewalk, and 
   assert.deepEqual(routeWalkFeatures(two).features.map((f) => f.properties.leg), ["past", "past"]);
   const app = appSource();
   assert.match(app, /if \(pastBusy\) lines\.push\(\{ key: "novice-walks"/);
+});
+
+test("the detour line under the route says it in few words; the whole notice stays in Details (the owner, 2026-12-15)", () => {
+  assert.equal(detourLineShort(direct(1.2, 4, "note", 0.8), [GEORGETOWN, ROSSLYN]), "1.3× as far, to skip 0.8 mi (1.3 km) of busy roads.");
+  assert.equal(
+    detourLineShort(direct(18, 11.25, "strong"), [GEORGETOWN, ROSSLYN]),
+    "2.6× as far as the direct route. Lower Traffic for a shorter route.",
+  );
+  // Go's line is already detourShort's.
+  assert.equal(detourLineShort(direct(18, 11.25, "strong"), [GEORGETOWN, ROSSLYN], true), null);
+  const straight = detourLineShort({ distance_m: 141_100, preset: "default" }, [GEORGETOWN, ROSSLYN]) ?? "";
+  assert.match(straight, /^[\d.]+× the straight line between points\. Moving a point may help\.$/);
+  assert.match(detourLineShort({ distance_m: 141_100, preset: "mass-ride" }, [GEORGETOWN, ROSSLYN]) ?? "", /Mass Ride keeps off trails/);
+  assert.equal(detourLineShort({ distance_m: 1500, preset: "default" }, [GEORGETOWN, ROSSLYN]), null);
 });

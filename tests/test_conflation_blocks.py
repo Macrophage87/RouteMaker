@@ -785,3 +785,28 @@ def test_a_side_lane_takes_no_block_count() -> None:
     lane = {"highway": "tertiary", "oneway": "yes"}
     assert block_count(1, lane, facts, result, counted=set(), side_lanes={1}) is None
     assert block_count(1, lane, facts, result, counted=set(), side_lanes={2}) is not None
+
+
+def test_a_turn_bay_osm_split_off_reaches_the_matched_way_s_facts() -> None:
+    """Review of PR #1730: a short way of the same name joined at the matched way's end,
+    carrying the turn-only lane, makes DDOT's one-and-two block one lane each way; without
+    it the one and two stand."""
+    bay_block = RoadFeature(
+        "700",
+        line((0, 0), (200, 0)),
+        RoadFacts(agency=DC_AGENCY, name="K ST NE", way="two", lanes={"ib": 1, "ob": 2}),
+    )
+    name = "K Street Northeast"
+    main = _Way(1, {"highway": "secondary", "name": name}, line((0, 0), (170, 0)))
+    main.node_ids = [10, 11]
+    split = _Way(
+        2,
+        {"highway": "secondary", "name": name, "turn:lanes:forward": "left|through"},
+        line((170, 0), (200, 0)),
+    )
+    split.node_ids = [11, 12]
+    entries = [(main.osm_id, main.coordinates, False)]
+    facts, _ = road_facts_by_way([main, split], entries, [bay_block])
+    assert facts[1].lanes_per_direction == 1
+    alone, _ = road_facts_by_way([main], entries, [bay_block])
+    assert alone[1].lanes_per_direction == 2

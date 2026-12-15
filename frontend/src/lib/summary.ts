@@ -95,7 +95,7 @@ export function detourView(
 /**
  * Go's detour line (the owner's P1, 2026-10-28): one line at the notice's level, "2.3× as far, to skip 0.8 mi (1.3 km)
  * of busy roads.", or "2.3× as far as the direct route." where it skips none. Go has no Traffic slider to move, so the
- * slider's advice is Plan's (detourView). The straight-line notice (no direct route to compare) is said in full.
+ * slider's advice is Plan's (detourView). The straight-line notice (no direct route to compare) is shown short (detourLineShort), whole in Details.
  */
 export function detourShort(
   route: Pick<RouteResponse, "distance_m" | "preset" | "detour" | "dials">,
@@ -281,6 +281,34 @@ function straightLineNotice(route: Pick<RouteResponse, "distance_m" | "preset">,
     );
   }
   return `${head} There may be no direct connection nearby; moving a point may help.`;
+}
+
+/**
+ * The detour notice in few words, for its one line under the route (the owner, 2026-12-15: "Having this text truncate
+ * doesn't make sense. Use fewer words if you can."). The whole notice stays in Details and for screen readers. Null in
+ * Go where its line is already `detourShort`'s. English, as the notice is.
+ */
+export function detourLineShort(
+  route: Pick<RouteResponse, "distance_m" | "preset" | "detour" | "dials">,
+  points: readonly LonLat[],
+  goMode = false,
+): string | null {
+  const view = detourView(route, points);
+  if (view === null) return null;
+  const found = route.detour;
+  if (found && found.basis === "direct_route" && route.preset !== "mass-ride") {
+    if (goMode) return null;
+    const ratio = ratioText(found.ratio ?? route.distance_m / Math.max(found.reference_m, 1), view.level);
+    const head =
+      found.avoided_m && found.avoided_m > 0
+        ? `${ratio}× as far, to skip ${formatDistance(found.avoided_m)} of busy roads.`
+        : `${ratio}× as far as the direct route.`;
+    return view.level === "note" ? head : `${head} Lower Traffic for a shorter route.`;
+  }
+  const ratio = (route.distance_m / Math.max(pathLengthM(points), 1)).toFixed(1);
+  return route.preset === "mass-ride"
+    ? `${ratio}× the straight line between points: Mass Ride keeps off trails and sidepaths.`
+    : `${ratio}× the straight line between points. Moving a point may help.`;
 }
 
 /** The notice's words alone (`detourView`'s text), or null. */

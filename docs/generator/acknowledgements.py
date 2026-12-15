@@ -2,7 +2,7 @@ import common
 from common import V11, page, table
 import glance
 
-# v0.11.0 (#352): the popular bike corridors are modelled from the trip history.
+# v0.11.0 (#352): the popular bike corridors are modeled from the trip history.
 TRIPS = "; trip history (from the next map update), for the popular bike corridors on the map" if V11 else ""
 
 
@@ -12,7 +12,7 @@ def a(url, label=None):
 
 data = table(
     "Map and road data",
-    ["Source", "What RouteMaker uses it for", "Licence"],
+    ["Source", "What RouteMaker uses it for", "License"],
     [
         [a("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors"), "Every road, path and place; the base of the whole map", a("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")],
         [a("https://download.geofabrik.de/", "Geofabrik"), "Daily OpenStreetMap extracts for DC, Maryland, Virginia and West Virginia", "ODbL (OpenStreetMap data)"],
@@ -33,7 +33,7 @@ data = table(
 
 live = table(
     "Live and transit data",
-    ["Source", "What RouteMaker uses it for", "Licence"],
+    ["Source", "What RouteMaker uses it for", "License"],
     [
         [a("https://capitalbikeshare.com/system-data", "Capital Bikeshare"), "Live docks, bikes and e-bikes" + TRIPS, a("https://capitalbikeshare.com/data-license-agreement", "Data License Agreement")],
         [a("https://developer.wmata.com/", "WMATA"), "Metro and Metrobus timetables, arrivals, incidents, elevator outages", a("https://developer.wmata.com/license", "Transit Data Terms of Use")],
@@ -43,12 +43,12 @@ live = table(
     ] + ([
         # v0.17.0 (#853): planned work for the Potential closures layer.
         [a("https://opendata.dc.gov/", "DDOT ProTrack+ capital projects"), "Plan's Potential closures layer", "CC BY 4.0"],
-        [a("https://www.dcwater.com/projects", "DC Water active work zones"), "Plan's Potential closures layer", "Public map service, no licence stated"],
-        [a("https://www.wsscwater.com/what-we-do/constructionin-your-neighborhood-map", "WSSC Water main construction"), "Plan's Potential closures layer", "Public map service, no licence stated"],
+        [a("https://www.dcwater.com/projects", "DC Water active work zones"), "Plan's Potential closures layer", "Public map service, no license stated"],
+        [a("https://www.wsscwater.com/what-we-do/constructionin-your-neighborhood-map", "WSSC Water main construction"), "Plan's Potential closures layer", "Public map service, no license stated"],
     ] if common.V170 else []) + [
     ] + ([
         # v0.17.0 (#857): county and town closures, routed round.
-        [a("https://data.imap.maryland.gov/datasets/maryland-road-closures", "Maryland Road Closure Reporter (MDOT SHA)"), "Road closures posted by Maryland's counties and towns", "Public MD iMAP service, no licence stated"],
+        [a("https://data.imap.maryland.gov/datasets/maryland-road-closures", "Maryland Road Closure Reporter (MDOT SHA)"), "Road closures posted by Maryland's counties and towns", "Public MD iMAP service, no license stated"],
     ] if common.V170 else []) + [
         [a("https://mpdc.dc.gov/newsroom", "Metropolitan Police Department"), "Traffic advisories and road closures", "Public notices"],
     # v0.12.4 (#500): DDOT's project advisories, read by hand.
@@ -66,10 +66,10 @@ live = table(
 
 software = table(
     "Open source software",
-    ["Project", "Role in RouteMaker", "Licence"],
+    ["Project", "Role in RouteMaker", "License"],
     [
         [a("https://github.com/valhalla/valhalla", "Valhalla"), "Routing engine and graph builder", "MIT"],
-        [a("https://www.postgresql.org/", "PostgreSQL") + " and " + a("https://postgis.net/", "PostGIS"), "Database, spatial queries, stress vector tiles", "PostgreSQL licence; GPL 2"],
+        [a("https://www.postgresql.org/", "PostgreSQL") + " and " + a("https://postgis.net/", "PostGIS"), "Database, spatial queries, stress vector tiles", "PostgreSQL license; GPL 2"],
         [a("https://www.djangoproject.com/", "Django") + " and " + a("https://django-ninja.dev/", "Django Ninja"), "App server and API", "BSD-3-Clause; MIT"],
         [a("https://procrastinate.readthedocs.io/", "Procrastinate"), "Background jobs and the weekly rebuild", "MIT"],
         [a("https://www.psycopg.org/", "Psycopg"), "Database driver", "LGPL 3"],
@@ -122,11 +122,11 @@ and the open source projects it is built from. Thank you.</p>
 <div class="glance">
 <h2 id="glance">At a glance</h2>
 {glance.acknowledgements()}
-<p>Every source below is listed with what RouteMaker uses it for and its licence. The full record, with
+<p>Every source below is listed with what RouteMaker uses it for and its license. The full record, with
 dataset ids, download dates and checksums, is in
 <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/SOURCES.md">docs/SOURCES.md</a>.
-The licence texts of the software bundled into the app are in
-<a href="/licenses.txt">Software licences</a>.</p>
+The license texts of the software bundled into the app are in
+<a href="/licenses.txt">Software licenses</a>.</p>
 <p class="find"><strong>Looking for something else?</strong> How the data is used: <a href="/about/how-it-works.html">How RouteMaker works</a> and <a href="/about/architecture.html">Architecture</a>.</p>
 </div>
 
@@ -152,7 +152,7 @@ The licence texts of the software bundled into the app are in
 <h2 id="software">Open source software</h2>
 <p>RouteMaker is built from open source projects: the router, the map library, the database and more.</p>
 {software}
-<p>RouteMaker itself is open source under the MIT licence:
+<p>RouteMaker itself is open source under the MIT license:
 <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
 
 <h2 id="research">Research</h2>
@@ -173,6 +173,6 @@ because it is not shown or used for routing.</li>
 
 html = page(
     "acknowledgements", "Acknowledgements",
-    "The data sources, open source projects and research RouteMaker is built on, with links and licences.",
+    "The data sources, open source projects and research RouteMaker is built on, with links and licenses.",
     body,
 )

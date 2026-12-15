@@ -338,7 +338,7 @@ test("the three rail colours differ pairwise, and from every stress colour, the 
       if (w.delta < worstSeen.delta) worstSeen = { name, delta: w.delta, vision: w.vision };
     }
     t.diagnostic(`${f.facility} ${f.color}: closest colour ${closest.name} ${closest.delta.toFixed(1)}; under any vision ${worstSeen.name} ${worstSeen.delta.toFixed(1)} (${worstSeen.vision})`);
-    // Reported, not held: the protected lane's violet against the default's magenta Avoid (2026-10-31).
+    // Reported, not held: a rail in DEFAULT_CONFLICTS.railsNearAvoid against the default's magenta Avoid (none since 2026-12-15).
     const reported = DEFAULT_CONFLICTS.railsNearAvoid.includes(f.facility) && closest.name === `${DEFAULT_PALETTE} Avoid`;
     if (reported) {
       assert.ok(closest.delta >= 13, `${f.facility} is ${closest.delta.toFixed(1)} from ${closest.name}`);

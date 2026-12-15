@@ -286,8 +286,8 @@ and one steeper than 8% a very steep grade. The grade is read in the direction y
 elevation chart reads it (across about 400 ft [120 m]), and a stretch shorter than 330 ft [100 m], about a
 city block, is left out, so a driveway ramp or a noisy elevation sample is not marked. A very steep pitch
 shorter than that stays part of its steep stretch, whose label then says at most 8%. Each steep grade costs
-route choice about 5 minutes for every 1,000 ft [300 m] of it (1 second a metre), and a very steep one about
-20 minutes (4 seconds a metre), on top of whatever the Hills setting charges for climbs and
+route choice about 5 minutes for every 1,000 ft [300 m] of it (1 second a meter), and a very steep one about
+20 minutes (4 seconds a meter), on top of whatever the Hills setting charges for climbs and
 descents, at any Hills setting and in the calm search. Like the hill penalty, it never shows in a time.
 The map marks each one (<a href="/about/using.html#layers">Layers</a>), and the route's announcement says how
 many there are and names the steepest. No other ride type is changed.</p>""" if common.STEEP else "")
@@ -819,7 +819,7 @@ short path links, costs much.</li>
 <li><strong>Not calmer elsewhere either.</strong> Past that block, the shorter route has more LTS 3
 than the longer one: 7.1% of the way against 5.5%.</li>
 <li><strong>The lesson.</strong> The cheapest route is not always the shortest: one short stretch on a
-busy road can be worth a detour of a third of a mile [half a kilometre] or more.</li>
+busy road can be worth a detour of a third of a mile [half a kilometer] or more.</li>
 </ul>
 
 <h2 id="closures">Closures</h2>

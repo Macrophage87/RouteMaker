@@ -65,6 +65,7 @@ ROAD_COLUMNS = (
     "lit",
     "road_speed_mph",
     "road_lanes",
+    "road_lanes_fewer",
     "road_oneway",
     "bike_access_reason",
     "car_free_when",

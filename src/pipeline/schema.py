@@ -850,6 +850,14 @@ CREATE TABLE {schema}.segment (
     -- migration: the table is created whole on every rebuild, and the route reads it only
     -- where the live table has it.
     walkers         text        CHECK (walkers IN ('few', 'steady', 'crowded')),
+    -- The quieter direction's through lanes on a two-way road whose directions differ
+    -- (`StressResult.lanes_fewer`; `road_lanes` is the busier one's), so the panel, the
+    -- download and the raters say "2 one way, 1 the other" rather than "2 each way". And a
+    -- count that looks wrong, in words (`pipeline.count_checks`: "3.3 times the 2020 count"),
+    -- information only: the count is used as it stands. Null otherwise. No migration: the
+    -- table is created whole on every rebuild, and every reader checks for the columns.
+    road_lanes_fewer smallint,
+    volume_check    text,
     -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN;
     -- `pipeline.bike_network`). Display only.
     overview        smallint    NOT NULL DEFAULT 0 CHECK (overview BETWEEN 0 AND 4),

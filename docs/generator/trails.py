@@ -24,7 +24,7 @@ LH = NARROW_LH
 
 
 def nbox(x, y, w, h, bold, small=(), cls="bx", rx=6):
-    """A narrow-layout box: some bold lines, then some small lines, centred."""
+    """A narrow-layout box: some bold lines, then some small lines, centered."""
     lines = [("tb", t) for t in bold] + [("ts", t) for t in small]
     out = [f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}"/>']
     top = y + h / 2 - (len(lines) - 1) * LH / 2 + 5.5

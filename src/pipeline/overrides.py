@@ -607,6 +607,7 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
             # The road is the same road whatever tier the owner gave it.
             speed_mph=getattr(current, "speed_mph", None),
             lanes=getattr(current, "lanes", None),
+            lanes_fewer=getattr(current, "lanes_fewer", None),
             oneway=getattr(current, "oneway", None),
             graph_oneway=getattr(current, "graph_oneway", None),
             default_speed_mph=getattr(current, "default_speed_mph", None),

@@ -2,7 +2,7 @@
 sunrise when the rider chose Always light (the owner, 2026-12-08). DC's plowed streets count as clear on a plan for
 ice (the owner, 2026-12-09, `routemaker.plowed`). A first route past 1.5 times the most direct one is weighed
 against it, on Novice and Nervous at Default's ratio, and so is every route the search finds after it, up to the
-ride type's own ceiling; sidewalks count as Avoid there; an off-road ride is exempt by the unpaved metres it rides
+ride type's own ceiling; sidewalks count as Avoid there; an off-road ride is exempt by the unpaved meters it rides
 (the 2026-12-10 route review, its residual and the all-types review, `routing._direct_guard`,
 `routing._over_direct`)."""
 
