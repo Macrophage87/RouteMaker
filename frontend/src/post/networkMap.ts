@@ -54,14 +54,13 @@ export function shapeFeatures(sections: readonly NetworkSection[]) {
   };
 }
 
-/** A marker: a link to its section, for a pointer only (the page's list is the keyboard's and screen reader's). */
-export function markerLink(doc: Document, section: NetworkSection): HTMLAnchorElement {
-  const link = doc.createElement("a");
-  link.href = `#${section.id}`;
-  link.className = section.shape.type === "Point" ? "mark network-mark point" : "mark network-mark";
-  link.textContent = section.marker || "•";
-  link.title = section.heading;
-  link.tabIndex = -1;
-  link.setAttribute("aria-hidden", "true");
-  return link;
+/** A marker: its label on the map, for a pointer only (the map is hidden from screen readers; the page's list of
+ * places is the keyboard's and the screen reader's way to each place). */
+export function markerOf(doc: Document, section: NetworkSection): HTMLElement {
+  const marker = doc.createElement("div");
+  marker.className = section.shape.type === "Point" ? "mark network-mark point" : "mark network-mark";
+  marker.textContent = section.marker || "•";
+  marker.title = section.heading;
+  marker.dataset.id = section.id;
+  return marker;
 }

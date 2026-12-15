@@ -59,7 +59,7 @@ import {
   ROUTE_BAND_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
-import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
+import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor } from "./lib/mapFlavour.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
@@ -87,6 +87,7 @@ import {
   setStressVisibility,
   setStressWhen,
   onLaneSwitch,
+  setStressFade,
   routeUnpavedLayer,
   routeAvoidLayer,
   routeDashLayers,
@@ -2525,9 +2526,19 @@ export function MapView(props: Props) {
   // The Mountain Bike ride type's level (slice 6): the trails up to it draw as routable, the harder ones
   // keep the not-for-routes look; the filters are set again in place, as for the lanes switch.
   useEffect(
-    () => subscribeRoutableMtb(() => onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when)),
+    () =>
+      subscribeRoutableMtb(() => {
+        onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);
+        // A trail difficulty faded from Layers fades in the routable layers too, for the trails they now draw.
+        setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route));
+      }),
     [],
   );
+
+  // A level, facility or trail difficulty faded or shown again from a map key (stressStyle.js, mapLevelFilter): the
+  // overlay's opacities are set again in place (lib/mapGlue.ts setStressFade), with the fade under the route showing
+  // and the ride's busy fade kept. The route's own line is never faded.
+  useEffect(() => subscribeMapLevelFilter(() => setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route))), []);
 
   // The "Mountain-bike trails" layer (OWNER-DECISIONS 454): shown or hidden in place, from the same tiles.
   useEffect(

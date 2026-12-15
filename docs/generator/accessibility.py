@@ -76,7 +76,7 @@ fig_where = figure(
     narrow=where_narrow,
 )
 
-# ---- Figure: the stress map without colour --------------------------------------------------
+# ---- Figure: the stress map without color --------------------------------------------------
 F = "a11y-dashes"
 g = []
 rows = [(1, "LTS 1", "solid, thinnest", None, 2.5), (2, "LTS 2", "dashed", "16 4", 3.25),
@@ -231,22 +231,22 @@ or key, and the map goes back to you. In accessibility mode nothing closes on it
 reading touches nothing. A menu that closes with the focus in it hands the focus to its button; a map card hands
 it to the map.</li>""" if common.V121 else "")
 RIDE_NAMES = ("""
-<li>In a ride, street and major-trail names are placed before shop and neighbourhood names and the water,
+<li>In a ride, street and major-trail names are placed before shop and neighborhood names and the water,
 restroom and repair icons, which give way to them, and are drawn over the route, so the streets around you,
 your route's own included, keep their names. Station names and hazard marks still come first.</li>""" if common.V121 else "")
 # v0.12.2 (#479): the route line carries the names of the streets and paths it follows.
 ROUTE_LINE_NAMES = ("""
-<li>The route line itself is named: each named street or path it follows is labelled along the line, in
+<li>The route line itself is named: each named street or path it follows is labeled along the line, in
 the street names' type and white outline (15 px, or 20 px and shortened in a ride), with paths in the
 major-trail names' purple, and darker in accessibility mode like the other names. A stretch with no
-name is left unlabelled. In a ride the route's names come before the other street names, so the street
+name is left unlabeled. In a ride the route's names come before the other street names, so the street
 you are on keeps its name. The labels are drawn on the map only; <strong>Directions</strong> with
 <strong>Full detail</strong> says every name in words, so a screen reader hears them there.</li>""" if common.V122 else "")
 CUE_CHOICE = ("""Start ride starts at once, in Plan and Go, with RouteMaker's
 voice saying every turn until you change them in Settings, Riding, or in """ + ("More, then the Settings gear," if common.V124 else "More") + """ during a ride.""" if common.V121 else
 """The first Start ride in Plan asks both (Go never asks);
 you can change them later in Settings, Riding, or in Ride settings during a ride.""")
-DCA = (" National Airport's station is labelled National Airport (DCA), and the base map's own airport\nnames are left off near the airport stations." if common.V12 else "")
+DCA = (" National Airport's station is labeled National Airport (DCA), and the base map's own airport\nnames are left off near the airport stations." if common.V12 else "")
 INTERSTATE = (" Interstate names and route shields wait for zoom 14, where every road is drawn at full strength;\nUS and state route numbers show as the base map has them." if V11 else "")
 STATION_NAMES = ' Metro and MARC station names are drawn larger than street names (18 px, 24 px while riding)\nand on top of the map\'s pins and route, from city zoom in. Where names crowd, the station with the\nmost lines keeps its name. Town names are in extra-bold type, and neighborhood names in\nextra-bold small capitals, both on the same white outline. Every other name on the map (parks, water,\ntrails, scenic spots, route numbers) is in the street names\' type and outline too.' if RELEASE >= (0, 10, 2) else ""
 
@@ -298,7 +298,7 @@ alone: each level has its own dash pattern and width.</p>
 {fig_dashes}
 <ul>
 <li><strong>High contrast</strong> (Settings, Display) draws the stress lines and their outlines
-bolder, makes the panel's borders and grey text stronger, darkens the street names on the map, and
+bolder, makes the panel's borders and gray text stronger, darkens the street names on the map, and
 switches the stress map to colors that don't rely on red and green. The dash patterns stay the same.
 It turns on by itself when your device asks for more contrast{c('contrast')} and you haven't chosen,
 and then says so; you can turn it off there. Map layers says where it is.</li>

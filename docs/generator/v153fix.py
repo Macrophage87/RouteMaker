@@ -169,7 +169,7 @@ full size. Off the route,""", 1),
     ],
     "routing": [
         # B6: #780, the screenshot predates the new palette.
-        ("with the stress map underneath in its usual colours.",
+        ("with the stress map underneath in its usual colors.",
          "with the stress map underneath in the colors it had then (before version 0.16.0, LTS 4 was drawn orange\non red, the look LTS 3.5 has now).", 1),
     ],
     "mass-ride": [
@@ -671,7 +671,7 @@ _V200 = {
 labels: street names, route numbers, parks and neighborhoods give way to it, while station names, the route
 and its stops stay on top. It can bend with a creek trail's curves. Close in, every path's name is purple too.""", 1),
         ("""US and state route numbers show as the base map has them.</li>""",
-         """US and state route numbers show in their shields in a quiet grey, quieter than the street names but still
+         """US and state route numbers show in their shields in a quiet gray, quieter than the street names but still
 easy to read: 7.6:1 on the light map's white shields and 8.3:1 on the dark map's black ones.</li>""", 1),
     ],
     "architecture": [
@@ -951,20 +951,20 @@ _V210.setdefault("acknowledgements", []).extend([
 <div class="more-body">
 <ul>
 <li>A new set comes with each map update. The GeoPackage opens in QGIS and ArcGIS Pro; each CSV opens in a spreadsheet
-(its first line is the licence, so skip one line); the GeoJSON files suit web maps (every layer but the roads, which
+(its first line is the license, so skip one line); the GeoJSON files suit web maps (every layer but the roads, which
 are too large for it). The README in each download explains every field.</li>
-<li>Licence: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
-credit the sources and share what you derive from it under the same licence.</li>
+<li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
+credit the sources and share what you derive from it under the same license.</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
-<li>Linked rather than included as data, because we have no licence to pass them on:
+<li>Linked rather than included as data, because we have no license to pass them on:
 <a href="https://www.arcgis.com/home/item.html?id=77010abe7558425997b4fcdab02e2b64">Maryland's state traffic counts</a>,
 <a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland's stress ratings</a> and
 <a href="https://www.arcgis.com/home/item.html?id=dc571b56e48a4f4292986c97a119e88a">Maryland's scenic byways</a>, Arlington's
 <a href="https://services1.arcgis.com/JrtUzVcH8S2wnzVH/arcgis/rest/services/Bike_Comfort_Index/FeatureServer/0">Bike
 Comfort Index</a>, Capital Bikeshare's trip data
-(<a href="https://capitalbikeshare.com/data-license-agreement">its licence</a> forbids it), and live closures, which
+(<a href="https://capitalbikeshare.com/data-license-agreement">its license</a> forbids it), and live closures, which
 change by the hour.</li>
 <li>Nothing from rides, riders or accounts is in it.</li>
 </ul>
@@ -1109,9 +1109,9 @@ miles."), naming a mountain-bike trail by its level ("Blue trail (level 2) in 0.
 ribbon shows the trail's color.""", 1),
     # #1016: US and state route shields from zoom 13; an interstate's still at 14.
     ("""Interstate names and route shields wait for zoom 14, where every road is drawn at full strength;
-US and state route numbers show in their shields in a quiet grey,""",
+US and state route numbers show in their shields in a quiet gray,""",
      """Interstate names and shields wait for zoom 14, where every road is drawn at full strength;
-US and state route numbers show from zoom 13, in their shields in a quiet grey,""", 1),
+US and state route numbers show from zoom 13, in their shields in a quiet gray,""", 1),
 ], "using": [
     # #1030: photos keep where they were taken (not in the author's Home circle); signed-out draft links offer Sign in.
     ("""Only the site's admins write them. A link to a post""",
@@ -1739,7 +1739,7 @@ its corners (our default, not measured); a route that starts or ends inside that
 goes round the closed junctions. One with no end of its own drops off after 3 hours (our default) or when an update
 reopens the roads. A crash or fire that closes one junction closes the junction itself.</li>""", 1),
     ("""<p>Some roads are open to bikes only at certain times""",
-     """<p>The map shades these sites grey, with a hatch and a dashed edge, and names each one of about 0.1 sq mi
+     """<p>The map shades these sites gray, with a hatch and a dashed edge, and names each one of about 0.1 sq mi
 [0.25 km²] or more with "No public access" (our default). A start, stop or end inside one, more than about 330 ft
 [100 m] from a way in it that stays open (our default), goes to the site's nearest gate, where a closed road meets
 one open to bikes, and the route says "Restricted site. Route ends at the gate." ("starts at" or "goes to" for a start
@@ -1796,7 +1796,7 @@ _V260C = {"using": [
     ("""<a href="/about/routing.html#closures">Closures</a>.</li>""",
      """<a href="/about/routing.html#closures">Closures</a>.</li>
 <li><strong>Closed sites</strong>, such as military bases, secured federal compounds and the closed part of the
-Patuxent Research Refuge, are shaded grey with a hatch, and the bigger ones are named with "No public access". A
+Patuxent Research Refuge, are shaded gray with a hatch, and the bigger ones are named with "No public access". A
 start, stop or end inside one goes to its nearest gate ("Restricted site. Route ends at the gate."). Big parks, such as
 Rock Creek Park and Greenbelt Park, are named on the map.</li>""", 1),
 ],
@@ -1905,7 +1905,7 @@ Montgomery County's own road closures""", 1),
 ],
     "acknowledgements": [
     ("""<tr><th scope="row"><a href="https://hsema.dc.gov/">DC HSEMA (AlertDC)</a></th>""",
-     """<tr><th scope="row">Montgomery County DOT road closures</th><td>Road closures on Montgomery County's roads</td><td>Public county map service, no licence stated</td></tr>
+     """<tr><th scope="row">Montgomery County DOT road closures</th><td>Road closures on Montgomery County's roads</td><td>Public county map service, no license stated</td></tr>
 <tr><th scope="row">Park agency trail alerts: <a href="https://www.novaparks.com/">NOVA Parks</a>, <a href="https://www.nps.gov/choh/planyourvisit/conditions.htm">C&amp;O Canal towpath conditions</a> and <a href="https://www.aacounty.org/recreation-parks/about-us/closings-cancellations">Anne Arundel County Recreation and Parks</a></th><td>Trail closures, read by hand from their alerts</td><td>Public notices; the C&amp;O's are public domain</td></tr>
 <tr><th scope="row"><a href="https://hsema.dc.gov/">DC HSEMA (AlertDC)</a></th>""", 1),
 ],
@@ -2052,8 +2052,8 @@ one step closer, and a smaller piece, such as the Marine Barracks' blocks, only 
 to the whole city, the hatch alone shows them.""", 1),
 ],
     "using": [
-    ("""are shaded grey with a hatch, and the bigger ones are named with "No public access".""",
-     """are shaded grey with a hatch and, zoomed in, named with "No public access".""", 1),
+    ("""are shaded gray with a hatch, and the bigger ones are named with "No public access".""",
+     """are shaded gray with a hatch and, zoomed in, named with "No public access".""", 1),
     ("""Big parks, such as
 Rock Creek Park and Greenbelt Park, are named on the map.</li>""",
      """Every named green place is named on
@@ -3421,7 +3421,7 @@ lane, each with Not sure. Only When must be answered, and you need to be signed 
 spot leaves your map; Cancel keeps nothing. The answers are evidence for the next rating of that road, never a
 rating by themselves. An answer keeps the spot, the day, your answers and the time-of-day range, never the time and
 no account; your account keeps only which spots you answered and whether you said Today, for your count, which
-Layers shows. Layers also has <strong>List spots near the map's centre</strong>, and after a ride the summary offers
+Layers shows. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
 the spots you passed and have not answered.</li>""", 1),
         ("""Where they would crowd each other, as downtown, some wait until you zoom in.""",
          """Where they would crowd each other, as downtown, some wait until you zoom in. A drinking fountain
@@ -3586,7 +3586,7 @@ crossing it only where it does: a left off a side path beside a busy road is not
     ],
     "acknowledgements": [
         ("""<tr><th scope="row"><a href="https://www.fairfaxcounty.gov/parks/park-alerts">""",
-         """<tr><th scope="row"><a href="https://services1.arcgis.com/ioennV6PpG5Xodq0/arcgis/rest/services/Bicycle_Route_Classification/FeatureServer/0">Fairfax County bike map</a></th><td>Where to put survey spots: stretches where the county shows a bike lane and our map has none. Never a rating or map edit by itself</td><td>Linked; no licence published</td></tr>
+         """<tr><th scope="row"><a href="https://services1.arcgis.com/ioennV6PpG5Xodq0/arcgis/rest/services/Bicycle_Route_Classification/FeatureServer/0">Fairfax County bike map</a></th><td>Where to put survey spots: stretches where the county shows a bike lane and our map has none. Never a rating or map edit by itself</td><td>Linked; no license published</td></tr>
 <tr><th scope="row"><a href="https://www.fairfaxcounty.gov/parks/park-alerts">""", 1),
     ],
 }

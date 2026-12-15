@@ -110,7 +110,7 @@ function halfDash(level: number | null): { dash: string; outline: string } {
 
 /** The ribbon with its rails, top to bottom. */
 const RIBBON_BLOCK = RAIL_H + RAIL_GAP + RIBBON_H + RAIL_GAP + RAIL_H;
-/** The rails' dashes at this size, the map's look (stressStyle.js FACILITIES): trail solid, protected in posts, painted in dots. */
+/** The rails' dashes at this size, the map's look (stressStyle.js FACILITIES): trail solid, protected in blocks, painted in dots. */
 const RAIL_DASH: Record<FacilityStretch["facility"], string | undefined> = { path: undefined, protected: "5 3", lane: "2 3" };
 /** Each graph: its name, then its plot. */
 const LABEL_H = 14;

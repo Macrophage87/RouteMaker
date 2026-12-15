@@ -130,6 +130,7 @@ def test_a_changed_road_is_rated_again_and_kept_as_an_agreed_draft(changed) -> N
         "speed_mph": 35,
         "lanes_each_way": 1,
         "count_band": [4200, 4200],
+        "count": 4200,
         "facility": "none",
     }
     # The rater saw what changed, why the road had its level, and the live map's facts.
@@ -414,3 +415,40 @@ def test_the_last_road_ends_inside_the_task_deadline() -> None:
     from config.procrastinate import RERATE_AGENT_TIMEOUT_S
 
     assert agent.BUDGET_S + 2 * 2 * agent.ASK_TIMEOUT_S < RERATE_AGENT_TIMEOUT_S
+
+
+def test_ways_of_unlike_counts_are_grouped_so_none_is_left_out() -> None:
+    counts = {1: 10030, 2: 11000, 3: 32676, 4: None, 5: 33000}
+    assert agent.count_groups(1, [1, 2, 3, 4, 5], counts) == [[1, 2], [3, 5], [4]]
+    assert agent.count_groups(1, [1, 2], {1: 900, 2: 950}) == [[1, 2]]
+
+
+@db
+def test_a_survey_spot_s_ways_of_unlike_counts_are_rated_in_items_of_their_own(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    """Review of PR #1730: the ways `like_counts` leaves out of the spot's item are split off,
+    each group keyed by its first way, and listed until each has its own draft."""
+    from core import rated_facts_live, stress_review
+
+    spots = tmp_path / "spots.json"
+    spot = {"id": "s-1", "point_way": 11, "ways": [11, 12, 13], "road": "Calvert St NW"}
+    spots.write_text(json.dumps({"spots": [spot]}))
+    monkeypatch.setattr(survey_spots, "SPOTS_FILE", spots)
+    monkeypatch.setattr(stress_review, "_table_exists", lambda schema: True)
+    monkeypatch.setattr(stress_review, "_way_rows", lambda schema, where, params: [])
+    counts = {11: 10030, 12: 32676, 13: 10500}
+    monkeypatch.setattr(
+        rated_facts_live, "facts_now", lambda schema, ways: {w: {"count": counts[w]} for w in ways}
+    )
+    SurveyAnswer.objects.create(spot_id="s-1", day=NOW.date(), answers={"traffic": "steady"})
+    with caplog.at_level("INFO", logger=agent.__name__):
+        roads = agent.survey_roads("live", NOW.date(), set())
+    assert [(r.way, r.ways) for r in roads] == [(11, [11, 13]), (12, [12])]
+    assert roads[1].key == f"{roads[0].key}:w12"
+    assert roads[0].way_counts == {11: 10030, 13: 10500}
+    assert "1 of its 3 ways split off by count" in caplog.text
+    # The spot's own item rated: the split-off one is still listed, under its own key.
+    again = agent.survey_roads("live", NOW.date(), {roads[0].key})
+    assert [(r.key, r.ways) for r in again] == [(roads[1].key, [12])]
+    assert agent.survey_roads("live", NOW.date(), {roads[0].key, roads[1].key}) == []

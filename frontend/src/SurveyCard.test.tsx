@@ -192,7 +192,7 @@ test("the Layers list reaches a spot without the map: the nearest spots as butto
     <SurveySection on onChange={() => {}} status="" count="" near={() => spotsNear([-77.02, 38.87], [far, near])} onPick={(s) => picked.push(s.id)} />,
   );
   await click(screen.button("Survey spots layers"));
-  await click(screen.button("List spots near the map's centre"));
+  await click(screen.button("List spots near the map's center"));
   await click(screen.button("Water Street Southwest"));
   assert.deepEqual(picked, ["near"]);
   await screen.rerender(
