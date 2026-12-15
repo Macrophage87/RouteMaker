@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { LonLat } from "./geo.ts";
-import { mercatorPx, nextStopButtonName, riderAwaySaid, riderOnCard, skippedSaid, stopCardLine, stopCardTitle, stopPinName } from "./rideStopSpot.ts";
+import { firstLine, mercatorPx, nextStopButtonName, riderAwaySaid, riderOnCard, skippedSaid, stopCardLine, stopCardTitle, stopPinName } from "./rideStopSpot.ts";
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
 /** `east` metres east and `north` metres north of a stop at -77.05, 38.9. */
@@ -66,4 +66,10 @@ test("the card's words: the Next button, a pin, the heading, the arrow's sentenc
   assert.equal(riderAwaySaid(STOP, at(-700, -700)), "You are 0.6 mi (1.0 km) southwest");
   assert.equal(skippedSaid({ number: 2, name: "Union Market" }), "Skipped Union Market.");
   assert.equal(skippedSaid({ number: 2 }), "Skipped stop 2.");
+});
+
+test("coming up on a stop, the voice says its details' first line with words only (the v0.41.0 review)", () => {
+  assert.equal(firstLine("Milk\nBread\nEggs"), "Milk");
+  assert.equal(firstLine("\n  \r\n  Back door, ring twice  \r\nCode 1234"), "Back door, ring twice");
+  assert.equal(firstLine("   "), "");
 });

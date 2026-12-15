@@ -14,6 +14,10 @@
  * writes them as text, never HTML, its line breaks kept by the style; a link in them is words, not a link; a long list
  * scrolls inside the card.
  *
+ * Viewing a route outside Ride (Go, an opened link; Stephen 2026-12-13: "press the stop and get more details"), the
+ * same card is read-only: a tap on a stop's pin opens it with `place` (how far along the route) under the name, and
+ * Close alone, as nothing there changes the ride.
+ *
  * Its map is a still one, made only while the card is open (rideStopMap.ts, loaded on first use); the stop's pin and the
  * rider's dot or arrow are drawn over it here, placed by lib/rideStopSpot.ts, so they show even with no map.
  */
@@ -45,6 +49,7 @@ export function RideStopCard({
   onSkip,
   onDone,
   onMakeNext,
+  place,
   children,
 }: {
   /** The stop shown; null: closed. */
@@ -55,8 +60,11 @@ export function RideStopCard({
   /** The route's line, drawn on the map. */
   line: readonly LonLat[];
   onClose: () => void;
-  onSkip: (stop: RideStopMark) => void;
-  onDone: (stop: RideStopMark) => void;
+  /** Skip and Mark done; both absent: the read-only card, Close only. */
+  onSkip?: (stop: RideStopMark) => void;
+  onDone?: (stop: RideStopMark) => void;
+  /** The line under the name in place of "Stop 2": the read-only card's "Stop 2 · 4.3 mi from the start". */
+  place?: string;
   /** Make next, on a later stop's card (absent: not offered, as on a fixed route). */
   onMakeNext?: (stop: RideStopMark) => void;
   /** The ride's live regions, heard from in here while the modal makes the page's own inert. */
@@ -136,7 +144,7 @@ export function RideStopCard({
           <h2 ref={headingRef} id={headingId} tabIndex={-1} dir="auto">
             {stopCardTitle(stop)}
           </h2>
-          {cardLine && <p className="ride-stop-card-line">{cardLine}</p>}
+          {(place ?? cardLine) && <p className="ride-stop-card-line">{place ?? cardLine}</p>}
           {stop.details && (
             <div className="ride-stop-card-details" role="region" aria-label={STOP_DETAILS_REGION} tabIndex={0} dir="auto">
               {stop.details}
@@ -174,12 +182,16 @@ export function RideStopCard({
             <button type="button" className="secondary" onClick={onClose}>
               {STOP_CLOSE}
             </button>
-            <button type="button" className="secondary" onClick={() => onSkip(stop)}>
-              {STOP_SKIP}
-            </button>
-            <button type="button" className="primary" onClick={() => onDone(stop)}>
-              {MARK_DONE}
-            </button>
+            {onSkip && (
+              <button type="button" className="secondary" onClick={() => onSkip(stop)}>
+                {STOP_SKIP}
+              </button>
+            )}
+            {onDone && (
+              <button type="button" className="primary" onClick={() => onDone(stop)}>
+                {MARK_DONE}
+              </button>
+            )}
             {!next && onMakeNext && (
               <button type="button" className="secondary" onClick={() => onMakeNext(stop)}>
                 {MAKE_NEXT}
@@ -189,5 +201,25 @@ export function RideStopCard({
         </div>
       )}
     </dialog>
+  );
+}
+
+/**
+ * A stop's read-only card when viewing a route (Go, an opened link), opened from its pin (lockedStopPin.ts): Close puts
+ * the focus back on that pin.
+ */
+export function ViewStopCard({ stop, place, pin, line, onClose }: { stop: RideStopMark; place?: string; pin: HTMLElement; line: readonly LonLat[]; onClose: () => void }) {
+  return (
+    <RideStopCard
+      stop={stop}
+      next={false}
+      rider={null}
+      line={line}
+      place={place}
+      onClose={() => {
+        pin.focus();
+        onClose();
+      }}
+    />
   );
 }

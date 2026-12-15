@@ -58,6 +58,8 @@ export function standingIn<R>(stand: StandIn<R> | null, linkKey: string, asked: 
 export function savedOpening(hash: string) {
   const plan = decodePlan(hash);
   VIA_MARKS.markDrawn(plan.points, plan.drawn);
+  // Its points asked for exactly where they are (`ex`), on these pairs, so the key and the quiet requests carry it.
+  VIA_MARKS.markExact(plan.points, plan.exact);
   return {
     plan,
     key: keptPlanKey(plan.points, plan.preset, plan.dials, plan.vias),

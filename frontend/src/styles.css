@@ -1225,6 +1225,18 @@ button.secondary {
   white-space: nowrap;
 }
 
+/* Plan's "Exact spot" box (ExactSpot.tsx, a SettingRow) on a line of its own under the start or the end; its label is
+   a 44 px target as the row's buttons (.panel .toggle). */
+.points li:has(> .point-exact) {
+  flex-wrap: wrap;
+}
+
+.points .point-exact {
+  flex: 1 0 100%;
+  margin: 0;
+  padding-left: 60px;
+}
+
 /* A Mass Ride point on federal land (lib/federalStops.ts, item 239): its warning on a line of its own
    under the point, with a badge like the marker's so it is not told by colour. In the DOM it comes
    before Remove, so a screen reader reads it with the point. */
@@ -6152,6 +6164,26 @@ dialog.plan-ride-settings h2:focus {
 .ride-togo .ride-togo-figures {
   font-weight: 700;
 }
+/* Coming up on a stop with details (2026-12-13): the whole text under the Next line, a third of the screen at most,
+   then scrolled inside; empty (not near one), not shown. */
+.ride-togo .ride-togo-ahead {
+  display: block;
+  flex-basis: 100%;
+  margin: 0 -9px;
+  max-height: 33dvh;
+  overflow-y: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 20px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ride-togo .ride-togo-ahead:empty {
+  display: none;
+}
 /* A stop with details (2026-12-13): a small note mark after its name, in the line's own height; the words are on its card. */
 .ride-togo .ride-togo-details {
   margin-inline-start: 4px;
@@ -6274,6 +6306,10 @@ dialog.plan-ride-settings h2:focus {
 /* With Make next (a later stop's card): two by two, each wide enough for its word at 390 px. */
 .ride-stop-card-actions-four {
   grid-template-columns: 1fr 1fr;
+}
+/* The read-only card (Go, an opened link): Close alone, the card's width. */
+.ride-stop-card-actions > :only-child {
+  grid-column: 1 / -1;
 }
 .ride-stop-card-actions button {
   min-height: 48px;
@@ -11190,6 +11226,63 @@ summary.closure-notices-heading {
   flex-basis: 100%;
 }
 
+/* Go's More direct and Calmer as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner,
+   2026-12-14: "make the button one large color. Grey for more direct, green for calmer"): side by side in one row (two
+   fit at 320 px), each one solid fill with white text, its name and the start icon on one line, its figures on the
+   next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, so the small figures
+   pass 4.5:1 too. Not Start ride's blue. Their lines on the map keep the route choice's own colours
+   (lib/routeChoice.ts), away from the stress tiers' greens. */
+.go-start > .neighbour-starts {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel .neighbour-starts .neighbour-start {
+  /* Equal halves from nothing, and allowed to shrink below their words' width, so the two sit side by side even at
+     320 px (the v0.41.0 review, N3); the figures wrap inside instead. */
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 10px;
+  text-align: start;
+  font-size: 0.95rem;
+  color: #fff;
+  background: #4b5563;
+  border: 1px solid #4b5563;
+}
+
+.panel .neighbour-starts .neighbour-start-calmer {
+  background: #15803d;
+  border-color: #15803d;
+}
+
+/* While a ride opens (aria-disabled): dimmed as Start route is, less than other buttons' 0.45, so the white words on
+   each fill stay legible (the v0.41.0 review, N1). */
+.panel .neighbour-starts .neighbour-start[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+.neighbour-start-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.neighbour-start-line {
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
 /* Go's Start ride and Broadcast, last in the route and pinned to the sheet's bottom edge at half and full height,
    where a thumb reaches (the owner's P1, 2026-10-28): what scrolls passes under them. Out to the sheet's sides, so
    nothing shows beside or under them: the scroller's own 10 px at the foot (.panel-scroll) is covered too. */
@@ -11816,9 +11909,8 @@ span.route-sketch {
   height: 24px;
 }
 
-/* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin, its name beside
-   it at the ride's street-name size (20 px), in the app's font, haloed to read over any map. Only the pin is
-   pressable, where Ride offers Mark done for it (2026-12-13); the name lets the map pan under it. */
+/* The ride's stops ahead (2026-10-24: "Stops should appear on the map when riding"): the stop's pin; its name is the
+   map's own label beside it (lib/stopLabels.ts). Only the pin is pressable, where Ride offers its card (2026-12-13). */
 .ride-stop {
   display: flex;
   align-items: center;
@@ -11838,12 +11930,6 @@ span.route-sketch {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-}
-.ride-stop-name {
-  font: 700 20px/1.2 var(--font);
-  color: #0f172a;
-  text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff;
-  white-space: nowrap;
 }
 
 /* A ride with stops (lib/legFocus.ts): the next stop's pin stands out over the rest, the later ones' pins fade with
@@ -13038,4 +13124,9 @@ button.weather-lead.weather-lead-quiet {
   border-radius: 999px;
   border: 1px solid currentColor;
   margin-top: 1px;
+}
+
+/* A locked route's stop pin opens its read-only card (Go, an opened link; Stephen 2026-12-13). */
+.pin.pin-locked[role="button"] {
+  cursor: pointer;
 }

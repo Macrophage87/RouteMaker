@@ -126,6 +126,11 @@ TIME = Question(
     ),
 )
 
+#: A long DDOT road-closure permit's one question (core.survey_spots permit spots; the owner,
+#: 2026-12-14: "Maybe a permit closure could be a survey spot that if is marked yes turns it on").
+#: Asked alone: no "When", no time of day.
+ROAD_CLOSED = Question("road_closed", "Is this road closed?", (("yes", "Yes"), ("no", "No")))
+
 _ORDER = ("bike_lane", "side_path", "lanes", "traffic", "speed_sign", "shoulder", "bikes_allowed")
 
 

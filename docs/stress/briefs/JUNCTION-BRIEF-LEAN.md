@@ -114,7 +114,11 @@ harder than the same crossing at a plain four-way, more if the signal has long g
   lane is no easier to cross: judge crossing from its lanes, speed and traffic.
 - The lane count is through lanes only. Turn bays, centre turn lanes and slip lanes add to the
   distance you cross, and you are often not told them: assume a main road has them.
-- A tagged crosswalk says paint, not that traffic stops.
+- A marked crosswalk (`control_tagged` "crosswalk only") is not a stop: main-road traffic keeps
+  moving unless someone is in it, so start from the gap search above. Protection comes by degrees:
+  faint paint helps barely, a well-marked crosswalk a little (as a painted bike lane does next to a
+  protected one), an island or beacon more (see above). Only an all-way stop or a signal stops
+  traffic.
 - A count may belong to another road, and a missing signal tag is common on small junctions. Say
   when the control is a guess.
 - Do not rate from crash records, and do not look at Street View.

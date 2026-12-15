@@ -42,6 +42,9 @@ TRACE_ATTRIBUTES = (
     # junction does not pass through it (`separated_line`, the 2026-11-08 hunt, J6).
     "edge.bridge",
     "edge.tunnel",
+    # Which ways a bicycle may ride each edge ("forward", "backward" or "both"): a two-way
+    # side path keeps its side streets' price (`sidepath_crossings.with_road`).
+    "edge.traversability",
 )
 
 # The road classes (Valhalla's, from OSM `highway`) on which a way can be LTS 3
@@ -147,6 +150,15 @@ class RawJunction:
     # (a U-turn included) past the arms between (`intersections.ROUNDABOUT_FACTOR_ONTO`;
     # hunt J4). None elsewhere, and where the route ends on the ring.
     ring_movement: Movement | None = None
+    # Which ways a bicycle may ride the edge the route arrives by (the router's
+    # `edge.traversability`: "forward", "backward" or "both"); None where not asked.
+    in_traversability: str | None = None
+
+    @property
+    def in_one_way(self) -> bool:
+        """The rider arrives on an edge a bicycle may ride one way only, as the router reads
+        it; False where it may be ridden both ways, or where that was not read."""
+        return self.in_traversability in ("forward", "backward")
 
     @property
     def slip_lane(self) -> bool:
@@ -378,6 +390,7 @@ def read_edges(
                     signal=_signal_at(edges, index, to_metres),
                     other_headings=other_headings,
                     ring_movement=_ring_movement(edges, index),
+                    in_traversability=here.get("traversability"),
                 ),
             )
         )

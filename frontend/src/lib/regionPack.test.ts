@@ -12,6 +12,13 @@ import {
   downloads,
   fetchPackList,
   keptPacks,
+  lastPackCheck,
+  packCheckDue,
+  PACK_CHECK_EVERY_MS,
+  PACK_RETRY_AFTER_FAIL_MS,
+  packRetryWaiting,
+  refreshKeptPacks,
+  stalePacks,
   mapDateText,
   openPack,
   packFor,
@@ -314,4 +321,88 @@ test("a later map area (Southwest Florida) is its own pack: the whole map neithe
   assert.ok(!covers("rest", naples), "the rest of the home map does not reach Florida");
   assert.equal(packFor(naples), "southwest-florida");
   assert.equal(packFor([-76.6, 38.5]), "all");
+});
+
+// Keeping the backup current (the owner, 2026-12-14: "Then we need a way to refresh our backup"): a kept map rebuilt
+// since it was downloaded is downloaded again in the background when due, with no control to press.
+
+test("the check is due with a map kept, at most twice a day, and never on a data saver or mobile data", () => {
+  const now = Date.UTC(2026, 11, 14, 12);
+  assert.equal(packCheckDue(0, null, now), false, "nothing kept: nothing to refresh");
+  assert.equal(packCheckDue(1, null, now), true, "never checked");
+  assert.equal(packCheckDue(1, now - 60_000, now), false, "checked a minute ago");
+  assert.equal(packCheckDue(1, now - PACK_CHECK_EVERY_MS, now), true);
+  assert.equal(packCheckDue(1, now + 3_600_000, now), true, "the clock went back");
+  assert.equal(packCheckDue(1, null, now, { saveData: true }), false);
+  assert.equal(packCheckDue(1, null, now, { type: "cellular" }), false);
+  assert.equal(packCheckDue(1, null, now, { type: "wifi" }), true);
+});
+
+test("a stale kept map is the same area with another checksum", async () => {
+  const list = await listed();
+  const kept = [
+    { id: "beltway", name: "B", buildId: "20261101T000000Z", bytes: 1, sha256: "old", levelFactor: [], key: "beltway" },
+    { id: "nova", name: "N", buildId: "20261115T125405Z", bytes: 1, sha256: SHA2, levelFactor: [], key: "nova" },
+    { id: "gone", name: "G", buildId: "20261101T000000Z", bytes: 1, sha256: "x", levelFactor: [], key: "gone" },
+  ];
+  assert.deepEqual(
+    stalePacks(kept, list).map((p) => p.id),
+    ["beltway"],
+  );
+});
+
+test("a kept map rebuilt on the server is downloaded again in the background, and not again until due", async () => {
+  const store = memoryStore();
+  // Kept from an older map: another checksum than the list's.
+  const older = gzipSync(JSON.stringify({ ...GRAPH, names: ["Before the retag"] }));
+  const olderSha = createHash("sha256").update(older).digest("hex");
+  await downloadPack({ ...pack(await listed(), "beltway"), sha256: olderSha }, { ...(await listed()), buildId: "20261101T000000Z" }, async () => new Response(older), store);
+  assert.equal(keptPacks()[0].sha256, olderSha);
+  items.delete("routemaker.regionPacksChecked");
+  const asked: string[] = [];
+  const server = (async (u: string) => {
+    asked.push(u);
+    return u.startsWith("/api/offline/packs") ? json(LISTED) : served(u);
+  }) as unknown as typeof fetch;
+  const now = Date.UTC(2026, 11, 14, 12);
+  const started = await refreshKeptPacks(server, store, now, { type: "wifi" });
+  assert.deepEqual(
+    started.map((p) => p.id),
+    ["beltway"],
+  );
+  // Wait for the download's turn to finish.
+  while (downloads().active) await new Promise((r) => setTimeout(r, 1));
+  await new Promise((r) => setTimeout(r, 1));
+  assert.equal(keptPacks()[0].sha256, SHA);
+  assert.equal(keptPacks()[0].buildId, "20261115T125405Z");
+  assert.deepEqual(asked, ["/api/offline/packs?preset=default", url("beltway")]);
+  assert.equal(lastPackCheck(), now);
+  // Within the half day: no request at all.
+  assert.deepEqual(await refreshKeptPacks(server, store, now + 60_000, { type: "wifi" }), []);
+  assert.equal(asked.length, 2);
+  // Due again, the map unchanged: the list only, nothing downloaded.
+  assert.deepEqual(await refreshKeptPacks(server, store, now + PACK_CHECK_EVERY_MS, { type: "wifi" }), []);
+  assert.equal(asked.length, 3);
+});
+
+test("with no signal or nothing kept, the background check asks nothing", async () => {
+  const asked: string[] = [];
+  const offline = (async (u: string) => {
+    asked.push(u);
+    throw new TypeError("Failed to fetch");
+  }) as unknown as typeof fetch;
+  assert.deepEqual(await refreshKeptPacks(offline, memoryStore(), Date.now(), null), []);
+  assert.deepEqual(asked, [], "nothing kept");
+  items.set("routemaker.regionPacks", JSON.stringify([{ id: "beltway", name: "B", buildId: "x", bytes: 1, sha256: "old", levelFactor: [], key: "beltway" }]));
+  assert.deepEqual(await refreshKeptPacks(offline, memoryStore(), Date.now(), null), []);
+  assert.equal(asked.length, 1);
+  assert.equal(lastPackCheck(), null, "not counted as checked, so it is asked again with a signal");
+});
+
+test("after a failed download the background check waits an hour, so a lasting failure never pulls a map on every return", () => {
+  const now = 1_000_000_000;
+  assert.equal(packRetryWaiting(null, now), false);
+  assert.equal(packRetryWaiting(now - 60_000, now), true);
+  assert.equal(packRetryWaiting(now - PACK_RETRY_AFTER_FAIL_MS, now), false);
+  assert.equal(packRetryWaiting(now + 60_000, now), false, "a clock that went back does not hold the check");
 });
