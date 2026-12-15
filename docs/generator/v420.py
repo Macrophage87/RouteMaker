@@ -1,4 +1,10 @@
-"""v0.42.0: the map key as a filter (beta feedback, 2026-12-15: a toggle for the LTS levels, to see only the protected
+"""v0.42.0 docs changes.
+
+v0.42.0: the closure agent reads Montgomery Parks' park pages (core.closure_agent SOURCES). Its
+rainout line gives only weather status; a trail's construction closures are posted on the park's own page, so the
+Rock Creek Trail bridge between Randolph Hills Park and Dewey Park (September to mid-December 2026) was missed.
+
+v0.42.0: the map key as a filter (beta feedback, 2026-12-15: a toggle for the LTS levels, to see only the protected
 routes). Each level in Go's Map key and in Plan's Traffic stress key, and each bike facility in Plan's, hides or shows
 that level (with its half step) or facility on the map; a hold or Ctrl-click shows only that one (the owner,
 2026-12-15); Show all brings everything back. The mountain-bike trails' keys too (the owner, 2026-12-15: "Do this for
@@ -19,8 +25,28 @@ those trails, or hold one to show only that difficulty. It all resets when you r
     ],
 }
 
+R_MCPARKS_PAGES = {
+    "routing": [
+        ("""<li><strong>Other park agencies' trail alerts</strong>: NOVA Parks (the W&amp;OD Trail), the C&amp;O Canal National
+Historical Park (by towpath milepost) and Anne Arundel County Recreation and Parks (the B&amp;A Trail) post trail
+closures only as words.""",
+         """<li><strong>Other park agencies' trail alerts</strong>: NOVA Parks (the W&amp;OD Trail), the C&amp;O Canal National
+Historical Park (by towpath milepost), Anne Arundel County Recreation and Parks (the B&amp;A Trail) and Montgomery
+Parks (on each park's own page: Rock Creek, Sligo Creek, Northwest Branch, Paint Branch, Cabin John and Little
+Falls) post trail closures only as words.""", 1),
+        ("""fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. Montgomery
+Parks, Arlington and Prince George's have no page a script can read yet.</li>""",
+         """fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. Arlington
+and Prince George's have no page the agent reads yet.</li>""", 1),
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
+    # Montgomery Parks pages: on the live pages already (#1727).
+    for old, new, n in R_MCPARKS_PAGES.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
     if common.RELEASE < (0, 42, 0):
         return html
     for old, new, n in R_KEY_FILTER.get(name, []):
