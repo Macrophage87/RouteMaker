@@ -4988,6 +4988,18 @@ method, caveats) become closed folds after the list; a post with no places keeps
 its "In this post" list. Without JavaScript each card is a closed `<details>` with the whole body.
 Chips are evidence: only what a cited source says (a count, a posted limit, the street record).
 
+**Writing for readers (v0.42.0).** Write for someone new to the project who just clicked the link
+(the owner, 2026-12-15: "written for a person without knowledge of the various jargon, or even
+what LTS is"). The summary's first sentence or two say what the post is. Explain **calm** (streets
+most people, kids and nervous riders included, would ride: quiet streets, trails, protected lanes)
+and **busy** once, then say calm or busy: no LTS numbers or half levels in the main text (a level
+may appear once in a place's folded detail, as "4 out of 4, the most stressful"). One number per
+place, said plainly ("about 1,478 trips would gain a calm route"); a second count goes once in the
+method fold. Most important first: a place opens with one line on what it is and why it matters,
+then short parts (what's there now, what would fix it, cheapest first, ways around it today, and
+how sure we are only where there's doubt), details and method in folds. Sources stay short and
+inline ("DDOT's 2024 count"); no jargon or internal names. The connector's post tools say the same.
+
 **Moving a figure already sent.** `replace: true` keeps sent figures at their old place. Send
 `drop_figures: true` with it to delete every figure, describe them again with their new places, and
 send each file again to its new link; in the admin, change **Where** on the figure's row.
