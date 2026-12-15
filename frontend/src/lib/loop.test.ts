@@ -96,7 +96,10 @@ test("a loop with no other way back says it is an out-and-back", () => {
   assert.match(loopNote(route({ overlap_pct: 50, shared_m: 1, return_m: 2, fallback: "time" })) ?? "", /could not look for another way back in time/);
   // The note line shows it short, so a phone's line does not cut it at "so this loop retu…" (the audit's P14).
   assert.equal(loopNoteShort(route({ overlap_pct: 100, shared_m: 8000, return_m: 8000, fallback: "out_and_back" })), "Loop returns the same way: no other fit.");
-  assert.equal(loopNoteShort(route({ overlap_pct: 18.4, shared_m: 1500, return_m: 8150 })), null);
+  // Shorter still, not cut off (the owner, 2026-12-15: "Use fewer words if you can").
+  assert.equal(loopNoteShort(route({ overlap_pct: 18.4, shared_m: 1500, return_m: 8150 })), "18% of the way back, 0.9 mi (1.5 km), repeats the way out.");
+  assert.equal(loopNoteShort(route({ overlap_pct: 50, shared_m: 1, return_m: 2, fallback: "time" })), "Usual way back: the search ran out of time.");
+  assert.equal(loopNoteShort(route({ overlap_pct: 0, shared_m: 0, return_m: 8000 })), null);
 });
 
 test("a screen reader hears the loop's note with the route, once", () => {

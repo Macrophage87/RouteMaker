@@ -16,15 +16,18 @@ and lines starting "- " a bulleted list. Each section has an anchor made from it
 (`section_ids`).
 
 The headline map (the owner, 2026-12-13: "Have the headline show all the sections, but make it a
-zoomable, clickable map that will take you to that particular section's info"): a section may
-carry a map shape (`clean_shape`: a point or a line, small) and a short marker label. When any
-does, the page names /post.js (frontend/src/post/networkPage.ts), which draws every shape with its
-marker on the site's own map under the summary; a click or tap goes to that section, which
-`:target` highlights. The list of sections under it ("In this post") holds the same links for
-keyboards, screen readers and pages without script, and the first figure under the summary, the
-link preview's picture, stands in for the map until it is drawn. A section with a shape and no
-figure of its own also gets a small still map of it; figures under a section (place n) are its
-own maps. Without a shape the page has no script and follows the phone's own theme.
+zoomable, clickable map that will take you to that particular section's info") and its ranked
+places (the owner chose "map plus ranked cards", 2026-12-15). A section with a map shape
+(`clean_shape`: a point or a line, small) or a short marker label is a place (`is_place`): a card
+in the ranked list under the summary (`_card`), in the sections' order, with its level, chips,
+trips and words, and, with a shape, a link to Google Street View there (`street_view_url`).
+When any has a shape, the page names /post.js (frontend/src/post/networkPage.ts, placeCards.ts),
+which draws every shape with its marker beside the list and makes each card a button: a tap on a
+card or the map opens the place in a sheet or side panel and zooms the map to it. Without script
+each card is a closed <details> holding the same words. The map is hidden from screen readers, as
+the list says the same; the first figure under the summary, the link preview's picture, stands in
+for it until it is drawn. Every other section is a closed fold after the list. A post with no
+places keeps open sections and a list linking each ("In this post"), and no script.
 
 Posts are written in the admin (core.admin NetworkPostAdmin), where figures and files are
 described; their bytes come from the post's page (`upload`, an instance admin's form) or from an
@@ -38,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import struct
 import zlib
@@ -98,11 +102,30 @@ ALT_MAX, CAPTION_MAX = 300, 300
 SHAPE_TYPES = ("Point", "LineString", "MultiLineString")
 SHAPE_POINTS_MAX = 500
 MARKER_MAX = 3
+# A place's card (`_card`): its level in plain words ("Very busy"), shown as given, up to CHIPS_MAX
+# short facts ("4 lanes", "25 mph"), the trips a fix gains ("+423 trips") and a detour line.
+LEVEL_MAX, TRIPS_MAX, DETOUR_MAX = 24, 24, 160
+CHIPS_MAX, CHIP_MAX = 6, 24
 CONTENTS_HEADING = "In this post"
-MAP_LABEL = "Map of the places in this post. The list under it links the same sections."
-BACK_TO_MAP = "Back to the map"
+PLACES_HEADING = "The places, ranked"
+DETOUR_LABEL = "Nearest calm detour:"
+# A place's Street View link (`street_view_url`, `_card`): Google's documented Maps URLs form.
+STREET_VIEW = "https://www.google.com/maps/@?api=1&map_action=pano"
+STREET_VIEW_TEXT = "Street View"
 # Ids the page itself uses, which a section's anchor never takes.
-PAGE_IDS = frozenset({"overview", "network-map", "network-data", "contents-h", "data-h", "admin-h"})
+PAGE_IDS = frozenset(
+    {
+        "overview",
+        "network-map",
+        "network-data",
+        "contents-h",
+        "places-h",
+        "data-h",
+        "admin-h",
+        "place-panel",
+        "place-panel-h",
+    }
+)
 KEY_RE = re.compile(r"[0-9a-f]{16}")
 IMAGE_TYPES = {"png": "image/png", "jpeg": "image/jpeg"}
 IMAGE_ENDINGS = {"png": "png", "jpeg": "jpg"}
@@ -130,27 +153,74 @@ STYLE = (
     ".region{margin-top:2rem}.card h3{margin:0;font-size:1.1rem;color:var(--accent)}"
     ".admin form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}"
     ".admin input{font:inherit;min-height:44px}"
-    # The headline map (frontend/src/post/networkPage.ts) and the list of sections under it.
-    ".network-map{height:min(65vh,26rem);margin:1rem 0 .5rem;border-radius:8px;overflow:hidden;"
+    # The headline map (frontend/src/post/networkPage.ts) and the ranked places beside it.
+    ":root{--gain:#15803d}"
+    "@media (prefers-color-scheme:dark){:root:not(.theme-light){--gain:#4ade80}}"
+    ":root.theme-dark{--gain:#4ade80}"
+    ".network-map{height:min(40vh,24rem);margin:1rem 0 .5rem;border-radius:8px;overflow:hidden;"
     "background:var(--card)}.network-map[hidden]{display:none}"
     ".network-map.map-ready~.lead{display:none}"
-    ".mark{display:inline-grid;place-items:center;min-width:1.75rem;height:1.75rem;"
+    ".mark{display:inline-grid;place-items:center;flex:none;min-width:1.75rem;height:1.75rem;"
     "padding:0 .35rem;margin-right:.5rem;border-radius:999px;background:var(--ink);"
     "color:var(--bg);font-size:.95rem;font-weight:700;line-height:1}"
     ".network-mark{min-width:30px;height:30px;margin:0;border:2px solid #fff;background:#1f2933;"
     "color:#fff;text-decoration:none;cursor:pointer;box-shadow:0 1px 4px #0006}"
-    ".zoomed-out .network-mark.point{display:none}"
+    ".network-mark.selected{background:#c2410c;transform:scale(1.2)}"
+    ".zoomed-out .network-mark.point:not(.selected){display:none}"
     ".contents ol{list-style:none;padding:0;margin:.25rem 0}.contents li{margin:.15rem 0}"
     ".contents a{display:inline-flex;align-items:center;min-height:44px}"
     ".contents h2{margin-top:1rem}"
-    "section[id]{scroll-margin-top:.5rem}section[id]:target{outline:3px solid var(--accent);"
-    "outline-offset:.5rem;border-radius:4px}"
-    "@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}"
-    ".back{font-size:.95rem}"
-    # Shown, at its full size so the page does not jump, once the page's script runs.
-    ".section-inset{display:none}.maps-on .section-inset{display:block;aspect-ratio:16/9;"
-    "margin:.75rem 0;border-radius:8px;overflow:hidden;background:var(--card)}"
-    ".maps-on .section-inset[hidden]{display:none}"
+    ".places h2{margin:1rem 0 .5rem}"
+    ".place-list{list-style:none;padding:0;margin:0;display:grid;gap:.5rem}"
+    ".place-btn{display:flex;align-items:flex-start;gap:.75rem;width:100%;min-height:44px;"
+    "padding:.75rem;border:1px solid var(--rule);border-radius:10px;background:var(--card);"
+    "color:var(--ink);font:inherit;text-align:left;cursor:pointer;list-style:none}"
+    ".place-btn::-webkit-details-marker{display:none}"
+    '.place-btn[aria-expanded="true"],details[open]>.place-btn{border-color:var(--accent);'
+    "box-shadow:inset 0 0 0 1px var(--accent)}"
+    ".place-btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}"
+    ".place-btn .mark{margin:0}"
+    ".place-main{flex:1;min-width:0;display:grid;gap:.35rem}"
+    ".place-title{font-weight:700;line-height:1.3}"
+    ".facts{display:flex;flex-wrap:wrap;gap:.3rem}"
+    ".fact{padding:0 .5rem;border:1px solid var(--rule);border-radius:999px;font-size:.9rem}"
+    ".fact.level{border-color:transparent;background:var(--badge);color:var(--badge-ink);"
+    "font-weight:700}"
+    ".trips{flex:none;font-weight:700;color:var(--gain);white-space:nowrap}"
+    ".place-body{padding:.25rem .75rem .5rem}"
+    ".street-view{display:inline-flex;align-items:center;min-height:44px;font-weight:700}"
+    ".detour{margin:.75rem 0;padding:.35rem .75rem;border-left:4px solid var(--gain);"
+    "background:var(--card)}"
+    ".post-fold>summary{display:list-item;min-height:44px;margin:.5rem 0;padding:.4rem 0}"
+    ".post-fold>summary h2{display:inline;margin:0 0 0 .35rem;font-size:1.15rem}"
+    # The opened place: a sheet over the page's lower part on a phone, beside the map on a desk.
+    ".place-panel{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:60vh;"
+    "overflow:auto;overscroll-behavior:contain;padding:1rem 1rem 0;background:var(--bg);"
+    "border-top:1px solid var(--rule);border-radius:16px 16px 0 0;box-shadow:0 -4px 24px #0005}"
+    ".place-panel[hidden]{display:none}"
+    ".panel-head{display:flex;align-items:flex-start;gap:.5rem}"
+    ".panel-head h2{flex:1;margin:.1rem 0 0;font-size:1.2rem;line-height:1.3}"
+    ".panel-head h2:focus{outline:none}"
+    ".panel-head h2:focus-visible{outline:3px solid var(--accent)}"
+    ".panel-close{flex:none;width:44px;height:44px;border:1px solid var(--rule);"
+    "border-radius:999px;"
+    "background:var(--card);color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer}"
+    ".panel-facts{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.5rem 0}"
+    ".panel-nav{position:sticky;bottom:0;display:grid;grid-template-columns:1fr auto 1fr;"
+    "align-items:center;gap:.5rem;padding:.5rem 0 .75rem;background:var(--bg)}"
+    ".panel-nav button{min-height:44px;border:2px solid var(--accent);border-radius:8px;"
+    "background:var(--bg);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}"
+    ".panel-nav button:disabled{opacity:.45;cursor:default}"
+    ".panel-nav span{color:var(--muted);font-size:.95rem}"
+    "@media (min-width:64rem){main:has(.network-layout){max-width:76rem}"
+    "article:has(.network-layout)>:not(.network-layout){max-width:46rem}"
+    ".network-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.5rem;"
+    "align-items:start}.map-side{position:sticky;top:1rem}"
+    ".network-map{height:calc(100vh - 2rem);max-height:44rem;margin:0}"
+    ".network-layout.open .places{display:none}"
+    ".place-panel{position:sticky;top:1rem;grid-column:2;grid-row:1;z-index:auto;"
+    "max-height:calc(100vh - 2rem);border:1px solid var(--rule);border-radius:12px;"
+    "box-shadow:none}}"
 )
 
 
@@ -388,23 +458,74 @@ def clean_shape(raw) -> tuple[dict | None, str | None]:
     return {"type": kind, "coordinates": made[0] if kind == "LineString" else made}, None
 
 
-def marker_at(shape: dict) -> list[float]:
-    """Where a shape's marker sits: a point's own place, else halfway along its longest line."""
+def clean_chips(raw) -> tuple[list[str], str | None]:
+    """A card's chips: at most CHIPS_MAX strings of 1 to CHIP_MAX characters, trimmed, or why
+    not. None is none."""
+    if raw is None:
+        return [], None
+    why = f"chips: a list of at most {CHIPS_MAX} short texts, each at most {CHIP_MAX} characters."
+    if not isinstance(raw, list) or len(raw) > CHIPS_MAX:
+        return [], why
+    out = []
+    for chip in raw:
+        if not isinstance(chip, str) or not chip.strip() or len(chip.strip()) > CHIP_MAX:
+            return [], why
+        out.append(chip.strip())
+    return out, None
+
+
+def is_place(section) -> bool:
+    """Whether a section is about a place (a marker or a shape): a card in the ranked list."""
+    return bool(section.marker or section.shape)
+
+
+def _midway(shape: dict) -> tuple[list[float], tuple[list[float], list[float]] | None]:
+    """A point's own place, or halfway along a shape's longest line with the step it falls on (at
+    a corner, the step after it). Lengths are on the ground: a degree of longitude is shortened by
+    the cosine of the line's latitude."""
     if shape["type"] == "Point":
-        return shape["coordinates"]
+        return shape["coordinates"], None
     lines = [shape["coordinates"]] if shape["type"] == "LineString" else shape["coordinates"]
 
     def steps(line):
-        return [((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in pairwise(line)]
+        wide = math.cos(math.radians(sum(p[1] for p in line) / len(line)))
+        return [math.hypot((b[0] - a[0]) * wide, b[1] - a[1]) for a, b in pairwise(line)]
 
     line = max(lines, key=lambda one: sum(steps(one)))
-    left = sum(steps(line)) / 2
+    left, last = sum(steps(line)) / 2, None
     for (a, b), step in zip(pairwise(line), steps(line), strict=True):
-        if step >= left and step > 0:
+        if step > left:
             t = left / step
-            return [round(a[0] + (b[0] - a[0]) * t, 6), round(a[1] + (b[1] - a[1]) * t, 6)]
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], (a, b)
         left -= step
-    return line[0]
+        last = (a, b) if step > 0 else last
+    # Rounding left halfway at the very end, or a line of one place repeated.
+    return (last[1], last) if last else (line[0], None)
+
+
+def marker_at(shape: dict) -> list[float]:
+    """Where a shape's marker sits: a point's own place, else halfway along its longest line."""
+    at, _ = _midway(shape)
+    return [round(at[0], 6), round(at[1], 6)]
+
+
+def street_view_url(shape: dict) -> str:
+    """Google Street View at a place (Google's Maps URLs, map_action=pano): at a point, or where
+    its marker sits on a line (`marker_at`), looking along the line there. Only the shape goes
+    in it."""
+    (lon, lat), step = _midway(shape)
+    url = f"{STREET_VIEW}&viewpoint={lat:.5f},{lon:.5f}"
+    if step:
+        (lon1, lat1), (lon2, lat2) = (map(math.radians, p) for p in step)
+        bearing = math.degrees(
+            math.atan2(
+                math.sin(lon2 - lon1) * math.cos(lat2),
+                math.cos(lat1) * math.sin(lat2)
+                - math.sin(lat1) * math.cos(lat2) * math.cos(lon2 - lon1),
+            )
+        )
+        url += f"&heading={round(bearing) % 360}"
+    return url
 
 
 def map_data(sections, ids) -> dict | None:
@@ -450,7 +571,8 @@ def write_draft(author, fields: dict):
     """Make or rewrite a draft post from what an assistant sent: (post, None) or (None, why).
 
     `fields`: slug, title, summary, region, and optionally byline, sections ([{heading, body,
-    shape, marker}]: `clean_shape`, a label of at most MARKER_MAX characters), figures ([{place,
+    shape, marker, level, chips, trips, detour}]: `clean_shape`, a label of at most MARKER_MAX
+    characters, a place card's short texts and `clean_chips`), figures ([{place,
     alt_text, caption}]) and files ([{name, title}]), each waiting for its bytes, and replace
     (true to rewrite the draft at the slug: sections are replaced; figures and files still waiting
     are described again, those with their bytes stay, unless drop_figures is true too, which
@@ -483,12 +605,21 @@ def write_draft(author, fields: dict):
         fields.get("sections"),
         "section",
         SECTIONS_MAX,
-        (("heading", 120, True), ("body", 0, False), ("marker", MARKER_MAX, False)),
+        (
+            ("heading", 120, True),
+            ("body", 0, False),
+            ("marker", MARKER_MAX, False),
+            ("level", LEVEL_MAX, False),
+            ("trips", TRIPS_MAX, False),
+            ("detour", DETOUR_MAX, False),
+        ),
     )
     if problem:
         return None, problem
     for n, (item, raw) in enumerate(zip(sections, fields.get("sections") or [], strict=True), 1):
         item["shape"], problem = clean_shape(raw.get("shape"))
+        if not problem:
+            item["chips"], problem = clean_chips(raw.get("chips"))
         if problem:
             return None, f"section {n}, {problem}"
     drop_figures = fields.get("drop_figures") is True
@@ -751,29 +882,30 @@ def post_html(request, post) -> str:
     figures = list(post.figures.defer("image"))
     files = list(post.files.defer("data"))
     by_place: dict[int, str] = {}
+    lead = ""
     for figure in figures:
         if figure.key:
             place = figure.place if figure.place <= len(sections) else 0
-            # The first under the summary stands in for the headline map till it is drawn.
-            lead = bool(shapes) and place == 0 and 0 not in by_place
-            by_place[place] = by_place.get(place, "") + _figure(post, figure, lead)
-    back = f'<p class="back"><a href="#overview">{BACK_TO_MAP}</a></p>'
-    body, shaped = "", 0
+            if shapes and place == 0 and not lead:
+                # The first under the summary stands in for the headline map till it is drawn.
+                lead = _figure(post, figure, True)
+            else:
+                by_place[place] = by_place.get(place, "") + _figure(post, figure)
+    places = [
+        (n, s, a) for n, (s, a) in enumerate(zip(sections, ids, strict=True), 1) if is_place(s)
+    ]
+    body = ""
     for n, (s, anchor) in enumerate(zip(sections, ids, strict=True), 1):
-        maps = by_place.get(n, "")
-        if s.shape:
-            # A section with a shape and no figure of its own gets a small map of it, drawn by
-            # the page's script (networkPage.ts showInset; `data-section` is its place in
-            # map_data), and a way back to the headline map.
-            if not maps:
-                maps = (
-                    f'<div class="section-inset" data-section="{shaped}" aria-hidden="true"></div>'
-                )
-            maps, shaped = maps + back, shaped + 1
-        body += (
-            f'<section id="{anchor}"><h2>{_mark(s.marker)}{escape(s.heading)}</h2>'
-            f"{_body(s.body)}{maps}</section>"
-        )
+        words = f"{_body(s.body)}{by_place.get(n, '')}"
+        if not places:
+            body += f'<section id="{anchor}"><h2>{escape(s.heading)}</h2>{words}</section>'
+        elif not is_place(s):
+            # Beside the ranked places, every other section (the method, the caveats) is a
+            # closed fold after the list, so the places come first.
+            body += (
+                f'<details class="post-fold" id="{anchor}"><summary><h2>{escape(s.heading)}</h2>'
+                f"</summary>{words}</details>"
+            )
     ready = [f for f in files if f.size]
     data = ""
     if ready:
@@ -792,7 +924,8 @@ def post_html(request, post) -> str:
     html = (
         f"<article>{notes}<h1>{escape(post.title)}</h1>"
         f'<p class="meta">{escape(date_line(post))}</p>'
-        f"{_paragraphs(post.summary)}{_overview(sections, ids, shapes, by_place.get(0, ''))}"
+        f"{_paragraphs(post.summary)}"
+        f"{_overview(sections, ids, shapes, places, by_place, lead)}"
         f"{body}{data}{byline}{admin}</article>"
     )
     if shapes:
@@ -810,29 +943,76 @@ def _mark(marker: str) -> str:
     return f'<span class="mark">{escape(marker)}</span>' if marker else ""
 
 
-def _overview(sections, ids, shapes, lead_figures: str) -> str:
-    """Under the summary: the headline map's place (shown by its script, `hidden` till then), the
-    figures under the summary, and the list of sections (two or more), which is the map's
-    equivalent for a keyboard, a screen reader or a page without script."""
-    host = (
-        f'<div id="network-map" class="network-map" role="region" aria-label="{MAP_LABEL}" hidden>'
-        "</div>"
-        if shapes
+def _card(section, anchor: str, words: str) -> str:
+    """A place's card in the ranked list: its marker, heading, level, chips and trips, and under
+    them its words, headed by a Street View link when it has a shape. A closed <details> as the
+    server draws it, which works without script; networkPage.ts makes each a button that opens
+    the place beside the map. The parts are
+    spaced, as a screen reader runs a button's words together otherwise ("1Florida Ave")."""
+    chips = [f'<span class="fact level">{escape(section.level)}</span>'] if section.level else []
+    chips += [f'<span class="fact">{escape(chip)}</span>' for chip in section.chips or ()]
+    parts = [
+        _mark(section.marker),
+        '<span class="place-main"><span class="place-title">'
+        + escape(section.heading)
+        + "</span>"
+        + (f' <span class="facts">{" ".join(chips)}</span>' if chips else "")
+        + "</span>",
+        f'<span class="trips">{escape(section.trips)}</span>' if section.trips else "",
+    ]
+    detour = (
+        f'<p class="detour"><strong>{DETOUR_LABEL}</strong> {escape(section.detour)}</p>'
+        if section.detour
         else ""
     )
-    nav = ""
-    if len(sections) >= 2:
-        items = "".join(
-            f'<li><a href="#{anchor}">{_mark(s.marker)}{escape(s.heading)}</a></li>'
-            for s, anchor in zip(sections, ids, strict=True)
+    look = (
+        f'<p><a class="street-view" href="{escape(street_view_url(section.shape))}"'
+        ' target="_blank" rel="noopener noreferrer"'
+        f' aria-label="{STREET_VIEW_TEXT} of {escape(section.heading)}'
+        ' (Google, opens in a new tab)">'
+        f"{STREET_VIEW_TEXT}</a></p>"
+        if section.shape
+        else ""
+    )
+    return (
+        f'<li class="place" id="{anchor}"><details><summary class="place-btn">'
+        f"{' '.join(p for p in parts if p)}</summary>"
+        f'<div class="place-body">{look}{detour}{words}</div></details></li>'
+    )
+
+
+def _overview(sections, ids, shapes, places, by_place, lead: str) -> str:
+    """Under the summary. With places: the headline map's place (shown by its script, `hidden`
+    till then, and hidden from screen readers, as the list beside it says the same) with the
+    figure standing in for it, the ranked list of places, each a card (`_card`), then the other
+    figures under the summary. Without: those figures, and a list of the sections (two or more)
+    linking each."""
+    others = by_place.get(0, "")
+    if places:
+        cards = "".join(
+            _card(s, anchor, f"{_body(s.body)}{by_place.get(n, '')}") for n, s, anchor in places
         )
-        nav = (
-            '<nav class="contents" aria-labelledby="contents-h">'
-            f'<h2 id="contents-h">{CONTENTS_HEADING}</h2><ol>{items}</ol></nav>'
+        listed = (
+            f'<section class="places" aria-labelledby="places-h">'
+            f'<h2 id="places-h">{PLACES_HEADING}</h2><ol class="place-list">{cards}</ol></section>'
         )
-    if not host and not nav:
-        return lead_figures
-    return f'<div id="overview">{host}{lead_figures}{nav}</div>'
+        if not shapes:  # no map to sit beside: the list alone, as wide as the words
+            return f'<div id="overview">{listed}</div>{others}'
+        return (
+            '<div id="overview" class="network-layout"><div class="map-side">'
+            '<div id="network-map" class="network-map" aria-hidden="true" hidden></div>'
+            f"{lead}</div>{listed}</div>{others}"
+        )
+    if len(sections) < 2:
+        return others
+    items = "".join(
+        f'<li><a href="#{anchor}">{escape(s.heading)}</a></li>'
+        for s, anchor in zip(sections, ids, strict=True)
+    )
+    return (
+        f'<div id="overview">{others}<nav class="contents" aria-labelledby="contents-h">'
+        f'<h2 id="contents-h">{CONTENTS_HEADING}</h2><ol>{items}</ol></nav></div>'
+    )
 
 
 # ---- Views ----

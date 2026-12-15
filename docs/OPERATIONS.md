@@ -4970,10 +4970,37 @@ subheading and lines starting `- ` a bulleted list. Each section's anchor comes 
 (`#calvert-st-nw-bridge`), so renaming a heading changes its link. A section can carry a **shape**
 (a GeoJSON Point, LineString or MultiLineString, at most 500 positions) and a **marker** (up to 3
 characters, as `1` or `A`): when any section has one, the page shows a zoomable map under the summary
-with every shape and marker, and a click or tap goes to that section. The list of sections under it
-holds the same links for keyboards, screen readers and pages without script. The first figure under
-the summary stays the link preview's picture and shows until the map is drawn. Figures under a
-section (place 1 and on) are that section's own maps.
+with every shape and marker (hidden from screen readers: the list of places beside it says the same).
+The first figure under the summary stays the link preview's picture and shows until the map is drawn.
+Figures under a section (place 1 and on) are that section's own maps, shown when it is opened.
+
+**Places and cards (v0.42.0).** A section with a marker or a shape is a **place**. With any place,
+the page shows the map with a ranked list of places beside it (under it on a phone), in the order
+the sections come, so rank them. Each place is a card with its marker, heading and, when given:
+**level** (up to 24 characters, how busy it is in plain words such as `Busy` or `Very busy`, shown
+exactly as given; avoid level numbers), **chips** (up to 6 short
+facts of at most 24 characters each, as `4 lanes`, `25 mph`, `21,000 cars/day`, `No bike lane`; in
+the admin one per line) and **trips** (up to 24 characters, as `+423 trips`). A tap on a card, shape
+or marker zooms the map to it and opens its body and figures in a sheet (phone) or beside the map
+(desktop), with Previous and Next; ✕, Esc or Back closes it. An optional **detour** line (up to 160
+characters, as `T St NW, +0.7 mi`) heads the opened place. A place with a shape also opens with a
+**Street View** link (Google's Maps URLs, a new tab), made from the shape alone: at a point, or where
+its marker sits halfway along its longest line, looking along the line there; nothing to write. Sections without a marker or shape (the
+method, caveats) become closed folds after the list; a post with no places keeps open sections and
+its "In this post" list. Without JavaScript each card is a closed `<details>` with the whole body.
+Chips are evidence: only what a cited source says (a count, a posted limit, the street record).
+
+**Writing for readers (v0.42.0).** Write for someone new to the project who just clicked the link
+(the owner, 2026-12-15: "written for a person without knowledge of the various jargon, or even
+what LTS is"). The summary's first sentence or two say what the post is. Explain **calm** (streets
+most people, kids and nervous riders included, would ride: quiet streets, trails, protected lanes)
+and **busy** once, then say calm or busy: no LTS numbers or half levels in the main text (a level
+may appear once in a place's folded detail, as "4 out of 4, the most stressful"). One number per
+place, said plainly ("about 1,478 trips would gain a calm route"); a second count goes once in the
+method fold. Most important first: a place opens with one line on what it is and why it matters,
+then short parts (what's there now, what would fix it, cheapest first, ways around it today, and
+how sure we are only where there's doubt), details and method in folds. Sources stay short and
+inline ("DDOT's 2024 count"); no jargon or internal names. The connector's post tools say the same.
 
 **Moving a figure already sent.** `replace: true` keeps sent figures at their old place. Send
 `drop_figures: true` with it to delete every figure, describe them again with their new places, and
