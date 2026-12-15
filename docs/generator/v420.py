@@ -37,6 +37,14 @@ everything. The mountain-bike trails' key works the same way, under their switch
 Level 4 (red), to fade those trails, or hold one to show only that difficulty. It all resets when you reload the page
 or start a ride.""", 1),
     ],
+    "accessibility": [
+        ("""compass shows only while the map is turned away from north.</p>
+<h3>Screen-reader detail</h3>""",
+         """compass shows only while the map is turned away from north.</p>
+<p>Each level in the map key is a button you can press to fade or show it; Shift+Enter shows only that one. A faded
+row is dimmed and set in italics, not only recolored.</p>
+<h3>Screen-reader detail</h3>""", 1),
+    ],
 }
 
 R_STRESS_COLOURS = {
@@ -76,10 +84,22 @@ Parks, Arlington and Prince George's have no page a script can read yet.</li>"""
          """fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. Arlington
 and Prince George's have no page the agent reads yet.</li>""", 1),
     ],
+    # The Acknowledgements' park alerts row (v153fix.py) names the agency the agent now reads too.
+    "acknowledgements": [
+        ("""C&amp;O Canal towpath conditions</a> and <a href="https://www.aacounty.org/recreation-parks/about-us/closings-cancellations">Anne Arundel County Recreation and Parks</a></th>""",
+         """C&amp;O Canal towpath conditions</a>, <a href="https://www.aacounty.org/recreation-parks/about-us/closings-cancellations">Anne Arundel County Recreation and Parks</a> and <a href="https://www.montgomeryparks.org/parks-and-trails/">Montgomery Parks</a> (its trail status line and each stream valley park's page)</th>""", 1),
+    ],
 }
 
 
 R_PLACE_CARDS = {
+    # v390.py said the Network and advocacy pages have no script; the headline map and the cards are one.
+    "architecture": [
+        ("""Its pages are made whole by the server as Featured routes' are, with
+no script.""",
+         """Its pages are made whole by the server as Featured routes' are and read
+without JavaScript; a script then draws the headline map and turns the places into cards that open beside it.""", 1),
+    ],
     "assistants": [
         ("""opens with a map you can zoom, showing every such place with its marker; choosing one goes to its section. The list
 of sections under the map has the same links, for keyboards, screen readers and pages without JavaScript.</li>""",

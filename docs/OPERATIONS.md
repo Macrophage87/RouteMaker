@@ -6814,7 +6814,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   and a page past it keeps what was last drawn from it. The rows have no account (the worker's
   `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
-  left alone. The run row's detail reads like "read 8 of 10 pages, asked 1; entered 2, extended
+  left alone. The run row's detail reads like "read 13 of 15 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
   trail is automatically marked closed or open have it post in closure-feed on routemaker"): each

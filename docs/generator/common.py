@@ -1,7 +1,7 @@
 """Shared shell and drawing helpers for the /about/ documentation pages.
 
 Writes plain static HTML: no scripts (the site's CSP is script-src 'self'), inline SVG
-diagrams with a <title> and <desc> each, colours from CSS variables so both themes work.
+diagrams with a <title> and <desc> each, colors from CSS variables so both themes work.
 """
 import os
 import pathlib
@@ -315,7 +315,7 @@ def page(slug: str, title: str, description: str, body: str, refs: list[tuple[st
 </main>
 <footer>
   <p>Part of RouteMaker's documentation. It describes version {VERSION}. The code is
-  open source under the MIT licence:
+  open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
@@ -365,7 +365,7 @@ def marker(fid: str) -> str:
 
 
 def box(x, y, w, h, lines, cls="bx", bold_first=True, rx=6, text_cls=None, lh=16):
-    """A box with centred lines; a narrow layout passes lh=NARROW_LH for its larger type."""
+    """A box with centered lines; a narrow layout passes lh=NARROW_LH for its larger type."""
     out = [f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}"/>']
     n = len(lines)
     top = y + h / 2 - (n - 1) * lh / 2 + (5.5 if lh > 16 else 4.5)

@@ -928,6 +928,41 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 - The facts of an alert (which trail, which miles, which days) are used with a link to the page;
   no alert text is republished. Not legal advice.
 
+### Montgomery Parks trail status and park pages (v0.42.0)
+
+- Cited in the map's credits as `Park agency trail alerts` (above), and named in that
+  Acknowledgements row.
+- Pages, each in words with no feed, read every hour by the closure agent (`core.closure_agent`
+  SOURCES):
+  - "Rainout Line: Trails Operating Status",
+    <https://www.montgomeryparks.org/activities/park-trails/rainoutline-trails-operating-status/>
+    (source `mcparks`): weather status only.
+  - Each stream valley park's own page, where a trail's construction closures are posted (from
+    v0.42.0, after the Rock Creek Trail bridge closure between Randolph Hills Park and Dewey Park
+    was missed):
+    - Rock Creek Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/rock-creek-stream-valley-park/> (`mcrcsv`)
+    - Rock Creek Regional Park,
+      <https://www.montgomeryparks.org/parks-and-trails/rock-creek-regional-park/> (`mcrcrp`)
+    - Sligo Creek Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/sligo-creek-stream-valley-park/> (`mcsligo`)
+    - Northwest Branch Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/northwest-branch-stream-valley-park/>
+      (`mcnwb`)
+    - Paint Branch Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/paint-branch-stream-valley-park/>
+      (`mcpaint`)
+    - Cabin John Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/cabin-john-stream-valley-park/>
+      (`mccabin`)
+    - Little Falls Stream Valley Park,
+      <https://www.montgomeryparks.org/parks-and-trails/little-falls-stream-valley-park/>
+      (`mclfalls`)
+- Use: a closure the agent can place is routed round, its lines OpenStreetMap's (ODbL); each
+  names Montgomery Parks and links the page it came from.
+- The facts of a notice (which trail, which stretch, which days) are used with a link to the
+  page; no notice text is republished. Not legal advice.
+
 ### DDOT occupancy permits (TOPS)
 
 - Credit: `Road closures: DDOT (TOPS permits), CC BY 4.0`

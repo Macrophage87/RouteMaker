@@ -17,8 +17,8 @@ change, with the change rated at the level you give (stress level 1 unless you s
 as today: miles, minutes, miles on stress level 3 and up and on 4 and up, before and after. It also says what the
 stretch rates today, and what the numbers do not show. It is the best case by design: the change's own junctions are
 taken as crossable at its level. A trip the change does not help says so. Asked for, it also draws one picture
-to share or print (on the web): the change in green, each trip's calm route today in grey and with the change in
-blue (dashed grey and solid blue, so they read apart in black and white), a line of figures a trip, and the
+to share or print (on the web): the change in green, each trip's calm route today in gray and with the change in
+blue (dashed gray and solid blue, so they read apart in black and white), a line of figures a trip, and the
 best-case caveat. Nothing is kept as a draft.</td></tr>
 <tr><th scope="row"><code>corridor_report</code></th><td>Reads a street block by block, in each direction: the
 road, its stress level and the bike facility you have on it (none, lane, protected or path), counting a one-way
