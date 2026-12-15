@@ -4981,7 +4981,9 @@ facts of at most 24 characters each, as `4 lanes`, `25 mph`, `21,000 cars/day`, 
 the admin one per line) and **trips** (up to 24 characters, as `+423 trips`). A tap on a card, shape
 or marker zooms the map to it and opens its body and figures in a sheet (phone) or beside the map
 (desktop), with Previous and Next; ✕, Esc or Back closes it. An optional **detour** line (up to 160
-characters, as `T St NW, +0.7 mi`) heads the opened place. Sections without a marker or shape (the
+characters, as `T St NW, +0.7 mi`) heads the opened place. A place with a shape also opens with a
+**Street View** link (Google's Maps URLs, a new tab), made from the shape alone: at a point, or where
+its marker sits halfway along its longest line, looking along the line there; nothing to write. Sections without a marker or shape (the
 method, caveats) become closed folds after the list; a post with no places keeps open sections and
 its "In this post" list. Without JavaScript each card is a closed `<details>` with the whole body.
 Chips are evidence: only what a cited source says (a count, a posted limit, the street record).

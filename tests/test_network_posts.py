@@ -709,6 +709,29 @@ def test_a_marker_sits_on_a_point_or_halfway_along_the_longest_line() -> None:
     assert at({"type": "MultiLineString", "coordinates": short_then_long}) == [7.0, 5.0]
 
 
+def test_street_view_looks_from_a_point_or_halfway_along_the_longest_line() -> None:
+    url = network_posts.street_view_url
+    base = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="
+    # A point: its own place, to 5 decimals, and no heading.
+    point = {"type": "Point", "coordinates": [-77.0123456, 38.9123456]}
+    assert url(point) == base + "38.91235,-77.01235"
+    # A line: halfway along, looking along it (east, then north, then west, then south).
+    east = {"type": "LineString", "coordinates": [[-77.06, 38.9], [-77.04, 38.9]]}
+    assert url(east) == base + "38.90000,-77.05000&heading=90"
+    north = {"type": "LineString", "coordinates": [[-77.0, 38.9], [-77.0, 38.91], [-77.0, 38.92]]}
+    assert url(north) == base + "38.91000,-77.00000&heading=0"
+    west = {"type": "LineString", "coordinates": [[-77.04, 38.9], [-77.06, 38.9]]}
+    assert url(west) == base + "38.90000,-77.05000&heading=270"
+    south = {"type": "LineString", "coordinates": [[-77.0, 38.92], [-77.0, 38.9]]}
+    assert url(south) == base + "38.91000,-77.00000&heading=180"
+    # Halfway falls inside the second of three steps, which heads north-east.
+    bend = {"type": "LineString", "coordinates": [[0, 0], [1, 0], [2, 1], [3, 1]]}
+    assert url(bend) == base + "0.50000,1.50000&heading=45"
+    # Several lines: the longest, whichever comes first.
+    lines = {"type": "MultiLineString", "coordinates": [[[0, 0], [0, 1]], [[5, 5], [9, 5]]]}
+    assert url(lines) == base + "5.00000,7.00000&heading=90"
+
+
 @db
 def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_folds() -> None:
     post = make_post(summary="Nine places hold it back.")
@@ -745,14 +768,22 @@ def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_fo
         '</span> <span class="fact">4 lanes</span> <span class="fact">25 mph</span> '
         '<span class="fact">No &lt;bike&gt; lane</span></span></span> '
         '<span class="trips">+423 trips</span></summary>',
-        # ...and its words, detour first, then its own figures.
-        '<div class="place-body"><p class="detour"><strong>Nearest calm detour:</strong>'
+        # ...and its words, a Street View link first (escaped, a new tab, named for the place),
+        # then the detour, then its own figures.
+        '<div class="place-body"><p><a class="street-view" href="https://www.google.com/maps/@?'
+        'api=1&amp;map_action=pano&amp;viewpoint=38.92300,-77.05000&amp;heading=90"'
+        ' target="_blank" rel="noopener noreferrer" aria-label="Street View of Calvert St NW'
+        ' bridge (Google, opens in a new tab)">Street View</a></p><p class="detour"><strong>Nearest calm detour:</strong>'
         " Woodley Rd &amp; Cathedral Ave, +2.8 mi</p><h3>Nearest calm detour</h3>",
         "/figures/00000000000000aa.png",
         '<li class="place" id="ri-ave-at-nj-ave"><details><summary class="place-btn">'
         '<span class="mark">A</span> <span class="place-main"><span class="place-title">'
         "R.I. Ave &lt;at&gt; N.J. Ave</span></span></summary>"
-        '<div class="place-body"></div></details></li></ol></section></div>',
+        '<div class="place-body"><p><a class="street-view" href="https://www.google.com/maps/@?'
+        'api=1&amp;map_action=pano&amp;viewpoint=38.91200,-77.01500" target="_blank"'
+        ' rel="noopener noreferrer" aria-label="Street View of R.I. Ave &lt;at&gt; N.J. Ave'
+        ' (Google, opens in a new tab)">Street View</a></p></div></details></li></ol></section>'
+        "</div>",
         '<figure class="photo"><a href="/network/dc-barriers/figures/fedcba9876543210.png"',
         '<details class="post-fold" id="how-we-measured-it"><summary><h2>How we measured it</h2>'
         "</summary></details>",
@@ -798,6 +829,8 @@ def test_a_place_with_a_marker_and_no_shape_is_a_card_on_a_page_with_no_script()
     assert '<li class="place" id="one"><details><summary class="place-btn">' in html
     assert '<details class="post-fold" id="method">' in html
     assert "<script" not in html and 'id="network-map"' not in html
+    # No shape, so nowhere to look: no Street View link.
+    assert "Street View" not in html
     # No map to sit beside: the list alone, not an empty map column.
     assert (
         '<div id="overview"><section class="places"' in html

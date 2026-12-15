@@ -12,23 +12,29 @@ interface Place {
   level?: string;
   chips?: string[];
   trips?: string;
+  /** Where its Street View link looks (`viewpoint=...`), drawn at the top of its words when it has a shape. */
+  look?: string;
   body: string;
 }
 
 const PLACES: Place[] = [
   { id: "florida-ave-nw", marker: "1", name: "Florida Ave NW", level: "3.5 to 4", chips: ["4 lanes", "25 mph"], trips: "+684 trips", body: "<p>Four lanes and no bike lane.</p>" },
-  { id: "calvert-st-nw-bridge", marker: "2", name: "Calvert St NW bridge", trips: "+423 trips", body: "<p>The only way across the valley.</p>" },
+  { id: "calvert-st-nw-bridge", marker: "2", name: "Calvert St NW bridge", trips: "+423 trips", look: "38.92300,-77.05000&amp;heading=90", body: "<p>The only way across the valley.</p>" },
   { id: "ri-ave-at-nj-ave", marker: "A", name: "R.I. Ave at N.J. Ave", body: "<p>A wide crossing.</p>" },
 ];
 
 /** The page as core/network_posts.py draws it: each place a closed <details>, and a fold after the list. */
 function page(places: Place[] = PLACES): string {
   const card = (p: Place) => {
+    const look = p.look
+      ? `<p><a class="street-view" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${p.look}" ` +
+        `target="_blank" rel="noopener noreferrer" aria-label="Street View of ${p.name} (Google, opens in a new tab)">Street View</a></p>`
+      : "";
     const chips = [...(p.level ? [`<span class="fact level">LTS ${p.level}</span>`] : []), ...(p.chips ?? []).map((c) => `<span class="fact">${c}</span>`)];
     return (
       `<li class="place" id="${p.id}"><details><summary class="place-btn"><span class="mark">${p.marker}</span> ` +
       `<span class="place-main"><span class="place-title">${p.name}</span>${chips.length ? ` <span class="facts">${chips.join(" ")}</span>` : ""}</span>` +
-      `${p.trips ? ` <span class="trips">${p.trips}</span>` : ""}</summary><div class="place-body">${p.body}</div></details></li>`
+      `${p.trips ? ` <span class="trips">${p.trips}</span>` : ""}</summary><div class="place-body">${look}${p.body}</div></details></li>`
     );
   };
   return (
@@ -79,6 +85,23 @@ test("a tap on a card opens its place beside the map, says which, and moves focu
   assert.equal(screen.container.querySelector("[aria-live]")?.textContent, "");
   // Its words are in the panel only, not twice on the page.
   assert.equal(screen.text().split("The only way across the valley.").length, 2);
+});
+
+test("an opened place links to Google Street View there, in a new tab, named for the place", async () => {
+  const { screen } = await open();
+  // Closed, its link waits unseen with its words.
+  assert.equal(screen.all("link", /Street View/).length, 0);
+  await click(screen.button(/^2 Calvert/));
+  const panel = screen.get("region", "Calvert St NW bridge");
+  const link = screen.get("link", "Street View of Calvert St NW bridge (Google, opens in a new tab)");
+  assert.ok(panel.contains(link));
+  assert.equal(link.textContent, "Street View");
+  assert.equal(link.getAttribute("href"), "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.92300,-77.05000&heading=90");
+  assert.equal(link.getAttribute("target"), "_blank");
+  assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+  // A place with no shape has nowhere to look from.
+  await click(screen.button("Next ›"));
+  assert.equal(screen.all("link", /Street View/).length, 0);
 });
 
 test("Next and Previous walk the ranking, and stop at its ends", async () => {

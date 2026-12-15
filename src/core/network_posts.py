@@ -20,7 +20,7 @@ zoomable, clickable map that will take you to that particular section's info") a
 places (the owner chose "map plus ranked cards", 2026-12-15). A section with a map shape
 (`clean_shape`: a point or a line, small) or a short marker label is a place (`is_place`): a card
 in the ranked list under the summary (`_card`), in the sections' order, with its level, chips,
-trips and words.
+trips and words, and, with a shape, a link to Google Street View there (`street_view_url`).
 When any has a shape, the page names /post.js (frontend/src/post/networkPage.ts, placeCards.ts),
 which draws every shape with its marker beside the list and makes each card a button: a tap on a
 card or the map opens the place in a sheet or side panel and zooms the map to it. Without script
@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import struct
 import zlib
@@ -108,6 +109,9 @@ CHIPS_MAX, CHIP_MAX = 6, 24
 CONTENTS_HEADING = "In this post"
 PLACES_HEADING = "The places, ranked"
 DETOUR_LABEL = "Nearest calm detour:"
+# A place's Street View link (`street_view_url`, `_card`): Google's documented Maps URLs form.
+STREET_VIEW = "https://www.google.com/maps/@?api=1&map_action=pano"
+STREET_VIEW_TEXT = "Street View"
 # Ids the page itself uses, which a section's anchor never takes.
 PAGE_IDS = frozenset(
     {
@@ -184,6 +188,7 @@ STYLE = (
     "font-weight:700}"
     ".trips{flex:none;font-weight:700;color:var(--gain);white-space:nowrap}"
     ".place-body{padding:.25rem .75rem .5rem}"
+    ".street-view{display:inline-flex;align-items:center;min-height:44px;font-weight:700}"
     ".detour{margin:.75rem 0;padding:.35rem .75rem;border-left:4px solid var(--gain);"
     "background:var(--card)}"
     ".post-fold>summary{display:list-item;min-height:44px;margin:.5rem 0;padding:.4rem 0}"
@@ -474,10 +479,10 @@ def is_place(section) -> bool:
     return bool(section.marker or section.shape)
 
 
-def marker_at(shape: dict) -> list[float]:
-    """Where a shape's marker sits: a point's own place, else halfway along its longest line."""
+def _midway(shape: dict) -> tuple[list[float], tuple[list[float], list[float]] | None]:
+    """A point's own place, or halfway along a shape's longest line with the step it falls on."""
     if shape["type"] == "Point":
-        return shape["coordinates"]
+        return shape["coordinates"], None
     lines = [shape["coordinates"]] if shape["type"] == "LineString" else shape["coordinates"]
 
     def steps(line):
@@ -488,9 +493,34 @@ def marker_at(shape: dict) -> list[float]:
     for (a, b), step in zip(pairwise(line), steps(line), strict=True):
         if step >= left and step > 0:
             t = left / step
-            return [round(a[0] + (b[0] - a[0]) * t, 6), round(a[1] + (b[1] - a[1]) * t, 6)]
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], (a, b)
         left -= step
-    return line[0]
+    return line[0], None
+
+
+def marker_at(shape: dict) -> list[float]:
+    """Where a shape's marker sits: a point's own place, else halfway along its longest line."""
+    at, _ = _midway(shape)
+    return [round(at[0], 6), round(at[1], 6)]
+
+
+def street_view_url(shape: dict) -> str:
+    """Google Street View at a place (Google's Maps URLs, map_action=pano): at a point, or where
+    its marker sits on a line (`marker_at`), looking along the line there. Only the shape goes
+    in it."""
+    (lon, lat), step = _midway(shape)
+    url = f"{STREET_VIEW}&viewpoint={lat:.5f},{lon:.5f}"
+    if step:
+        (lon1, lat1), (lon2, lat2) = (map(math.radians, p) for p in step)
+        bearing = math.degrees(
+            math.atan2(
+                math.sin(lon2 - lon1) * math.cos(lat2),
+                math.cos(lat1) * math.sin(lat2)
+                - math.sin(lat1) * math.cos(lat2) * math.cos(lon2 - lon1),
+            )
+        )
+        url += f"&heading={round(bearing) % 360}"
+    return url
 
 
 def map_data(sections, ids) -> dict | None:
@@ -910,8 +940,9 @@ def _mark(marker: str) -> str:
 
 def _card(section, anchor: str, words: str) -> str:
     """A place's card in the ranked list: its marker, heading, level, chips and trips, and under
-    them its words. A closed <details> as the server draws it, which works without script;
-    networkPage.ts makes each a button that opens the place beside the map. The parts are
+    them its words, headed by a Street View link when it has a shape. A closed <details> as the
+    server draws it, which works without script; networkPage.ts makes each a button that opens
+    the place beside the map. The parts are
     spaced, as a screen reader runs a button's words together otherwise ("1Florida Ave")."""
     chips = (
         [f'<span class="fact level">LTS {escape(section.level)}</span>'] if section.level else []
@@ -931,10 +962,19 @@ def _card(section, anchor: str, words: str) -> str:
         if section.detour
         else ""
     )
+    look = (
+        f'<p><a class="street-view" href="{escape(street_view_url(section.shape))}"'
+        ' target="_blank" rel="noopener noreferrer"'
+        f' aria-label="{STREET_VIEW_TEXT} of {escape(section.heading)}'
+        ' (Google, opens in a new tab)">'
+        f"{STREET_VIEW_TEXT}</a></p>"
+        if section.shape
+        else ""
+    )
     return (
         f'<li class="place" id="{anchor}"><details><summary class="place-btn">'
         f"{' '.join(p for p in parts if p)}</summary>"
-        f'<div class="place-body">{detour}{words}</div></details></li>'
+        f'<div class="place-body">{look}{detour}{words}</div></details></li>'
     )
 
 

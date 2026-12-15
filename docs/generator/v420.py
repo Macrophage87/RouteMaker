@@ -1,5 +1,7 @@
 """v0.42.0: a Network and advocacy post's places are ranked cards beside its map (the owner chose "map plus ranked
-cards", 2026-12-15; core/network_posts.py, frontend/src/post/placeCards.ts).
+cards", 2026-12-15; core/network_posts.py, frontend/src/post/placeCards.ts). A place with a shape opens with a
+Google Street View link there (the owner, 2026-12-15: "add links to Google Streetview for each of these locations";
+network_posts.street_view_url, from the shape alone).
 
 v0.42.0: the closure agent reads Montgomery Parks' park pages (core.closure_agent SOURCES). Its
 rainout line gives only weather status; a trail's construction closures are posted on the park's own page, so the
@@ -29,8 +31,8 @@ R_PLACE_CARDS = {
 of sections under the map has the same links, for keyboards, screen readers and pages without JavaScript.</li>""",
          """opens with a map you can zoom, showing every such place with its marker, and beside it the places ranked in the
 order sent, each a card with its level, up to six short facts (lanes, speed, cars a day) and the trips a fix gains.
-Choosing a card or a marker zooms the map to that place and opens its words; other sections are closed folds after
-the list.</li>""", 1),
+Choosing a card or a marker zooms the map to that place and opens its words, with a link to Google Street View
+there; other sections are closed folds after the list.</li>""", 1),
     ],
 }
 
