@@ -138,9 +138,8 @@ class Source:
 # read. Arlington's long-term traffic alerts are left out: its site refuses the beta's address.
 # Montgomery Parks' rainout line gives only weather status; it posts a trail's construction
 # closures on the park's own page (v0.42.0: the Rock Creek Trail bridge between Randolph Hills
-# and Dewey parks, Sept to Dec 2026, was missed). Its stream-valley and regional parks with a main
-# paved trail are read where the page listed trail notices on 2026-12-15; Sligo Creek's, Northwest
-# Branch's, Cabin John's, Little Falls' and Paint Branch's pages listed none that day.
+# and Dewey parks, Sept to Dec 2026, was missed). The parks of its main paved trails are read: an
+# unchanged page costs nothing, so a quiet one is read too and caught when a notice goes up.
 SOURCES = (
     Source("nova", "NOVA Parks", pa.NOVA.page, "Virginia"),
     Source("choh", "NPS, C&O Canal", pa.CHOH.page, "Maryland"),
@@ -167,6 +166,36 @@ SOURCES = (
         "mcrcrp",
         "Montgomery Parks, Rock Creek Regional Park",
         "https://www.montgomeryparks.org/parks-and-trails/rock-creek-regional-park/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mcsligo",
+        "Montgomery Parks, Sligo Creek Stream Valley Park",
+        "https://www.montgomeryparks.org/parks-and-trails/sligo-creek-stream-valley-park/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mcnwb",
+        "Montgomery Parks, Northwest Branch Stream Valley Park",
+        "https://www.montgomeryparks.org/parks-and-trails/northwest-branch-stream-valley-park/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mcpaint",
+        "Montgomery Parks, Paint Branch Stream Valley Park",
+        "https://www.montgomeryparks.org/parks-and-trails/paint-branch-stream-valley-park/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mccabin",
+        "Montgomery Parks, Cabin John Stream Valley Park",
+        "https://www.montgomeryparks.org/parks-and-trails/cabin-john-stream-valley-park/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mclfalls",
+        "Montgomery Parks, Little Falls Stream Valley Park",
+        "https://www.montgomeryparks.org/parks-and-trails/little-falls-stream-valley-park/",
         "Montgomery County, Maryland",
     ),
     Source(

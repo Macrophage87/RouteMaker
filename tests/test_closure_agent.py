@@ -168,7 +168,11 @@ def test_each_page_has_its_own_short_key_and_montgomery_parks_park_pages_are_rea
     assert len(agent.BY_KEY) == len(pages), sorted(agent.BY_KEY)
     assert all(k.isalnum() and len(k) <= 8 for k in agent.BY_KEY), sorted(agent.BY_KEY)
     # The rainout line gives only weather status; construction closures are on each park's page.
-    for park in ("rock-creek-stream-valley-park", "rock-creek-regional-park"):
+    for park in (
+        "rock-creek-stream-valley-park",
+        "rock-creek-regional-park",
+        "sligo-creek-stream-valley-park",
+    ):
         assert f"https://www.montgomeryparks.org/parks-and-trails/{park}/" in pages
 
 

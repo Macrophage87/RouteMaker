@@ -6723,15 +6723,14 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 
 - **Pages** (`closure_agent.SOURCES`): NOVA Parks, the C&O conditions, Anne Arundel's closings
   (through their tested readers), the Fairfax County Park Authority's alerts, Montgomery Parks'
-  trail status (its rainout line), Montgomery Parks' Rock Creek Stream Valley Park and Rock Creek
-  Regional Park pages (v0.42.0), Rock Creek Park's alerts, Baltimore County's road closures and
-  the City of Laurel's road closures. Montgomery Parks' rainout line gives only open or closed for
-  the weather; it posts a trail's construction closures on the park's own page, so the Rock Creek
-  Trail bridge between Randolph Hills Park and Dewey Park (September to mid-December 2026) and
-  the Lakeside Trail's closures were missed until v0.42.0. Its park pages are read where the page
-  listed trail notices on 2026-12-15 (keys `mcrcsv` and `mcrcrp`); Sligo Creek's, Northwest
-  Branch's, Cabin John's, Little Falls' and Paint Branch's stream-valley park pages, on the same
-  layout, listed none that day and are one `Source` line each to add when one does. Baltimore County's and Laurel's answered the beta's worker 403 on
+  trail status (its rainout line), Montgomery Parks' own pages for the parks of its main paved trails (v0.42.0: Rock Creek Stream
+  Valley and Rock Creek Regional, Sligo Creek, Northwest Branch, Paint Branch, Cabin John and Little
+  Falls stream valley parks), Rock Creek Park's alerts, Baltimore County's road closures and the
+  City of Laurel's road closures. Montgomery Parks' rainout line gives only open or closed for the
+  weather; it posts a trail's construction closures on the park's own page, so the Rock Creek
+  Trail bridge between Randolph Hills Park and Dewey Park (September to mid-December 2026) was
+  missed until v0.42.0. A park page with no notice is read too: an unchanged page costs nothing,
+  and a notice is caught when it goes up. Baltimore County's and Laurel's answered the beta's worker 403 on
   2026-11-28 (their bot screens; the agent says who it is and does not pose as a browser); the
   run line names any page that cannot be read. Arlington's long-term traffic alerts are left out:
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
