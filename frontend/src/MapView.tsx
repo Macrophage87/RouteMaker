@@ -2530,14 +2530,15 @@ export function MapView(props: Props) {
       subscribeRoutableMtb(() => {
         onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);
         // A trail difficulty faded from Layers fades in the routable layers too, for the trails they now draw.
-        setStressFade(mapRef.current, loaded.current);
+        setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route));
       }),
     [],
   );
 
   // A level, facility or trail difficulty faded or shown again from a map key (stressStyle.js, mapLevelFilter): the
-  // overlay's opacities are set again in place (lib/mapGlue.ts setStressFade). The route's own line is never faded.
-  useEffect(() => subscribeMapLevelFilter(() => setStressFade(mapRef.current, loaded.current)), []);
+  // overlay's opacities are set again in place (lib/mapGlue.ts setStressFade), with the fade under the route showing
+  // and the ride's busy fade kept. The route's own line is never faded.
+  useEffect(() => subscribeMapLevelFilter(() => setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route))), []);
 
   // The "Mountain-bike trails" layer (OWNER-DECISIONS 454): shown or hidden in place, from the same tiles.
   useEffect(

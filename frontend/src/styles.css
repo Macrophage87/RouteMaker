@@ -13032,12 +13032,14 @@ dialog.plan-ride-settings .dial-ends {
   background: var(--border);
 }
 
-.legend li.legend-faded svg,
-.legend li.legend-faded .stress-label {
+/* A faded row: only its swatch is dimmed. Its words stay readable (--text-muted, 4.5:1 or more) and go italic, so the
+   state is not shown by color alone (WCAG 1.4.3, 1.4.1). */
+.legend li.legend-faded svg {
   opacity: 0.35;
 }
 
-.legend li.legend-faded .stress-name {
+.legend li.legend-faded .stress-name,
+.legend li.legend-faded .stress-label {
   font-style: italic;
   color: var(--text-muted);
 }

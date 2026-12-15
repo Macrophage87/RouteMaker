@@ -9,7 +9,8 @@ import * as spec from "@maplibre/maplibre-gl-style-spec";
 import { act } from "react";
 import { click, press, render } from "./testSupport/render.ts";
 import { GO_KEY_HINT, GoMapKey, HOLD_MS, MTB_MAP_KEY_HINT, MtbMapKey, MtbTrailLegend, StressLegend } from "./lib/stressLegend.ts";
-import { setStressFade } from "./lib/mapGlue.ts";
+import { RIDE_BUSY_FADE, fadedOpacity, setRideFocus, setStressFade } from "./lib/mapGlue.ts";
+import { ROUTE_OVERLAY_FADE } from "./lib/routeColours.ts";
 import {
   FADED_OPACITY,
   MTB_LABEL_LAYER_ID,
@@ -29,6 +30,7 @@ import {
   showOnlyMtbLevel,
   stressFilters,
   stressOverlayLayers,
+  subscribeMapLevelFilter,
 } from "./stressStyle.js";
 
 afterEach(() => showAllOnMap());
@@ -594,4 +596,53 @@ test("the map follows the key in place: the opacities set again, back to as they
   assert.deepEqual(opacity("stress-2"), plain.stress2, "back as it was");
   assert.equal(plain.ticks, undefined);
   assert.equal(opacity(MTB_TICKS_LAYER_ID), undefined, "the ticks back to MapLibre's default, as they were");
+});
+
+// ---- The key's fade with the route's and the ride's (release review of v0.42.0): one place composes the three. ----
+
+/** A map that records each opacity set on it, with every overlay layer present. */
+function recordingMap() {
+  const set: Record<string, unknown> = {};
+  const map = {
+    getLayer: () => true,
+    setFilter: () => {},
+    setPaintProperty: (id: string, name: string, value: unknown) => {
+      if (name.endsWith("-opacity")) set[id] = value;
+    },
+    setLayoutProperty: () => {},
+  };
+  return { map, set };
+}
+const ownOpacity = (id: string) => (stressOverlayLayers("stress", WHEN) as Layer[]).find((l) => l.id === id)!.paint?.["line-opacity"];
+
+test("a key row tapped with a route showing keeps the route's fade on the other levels, and on the faded one", async () => {
+  const { map, set } = recordingMap();
+  // As MapView listens: each key change sets the overlay again under the route showing.
+  const stop = subscribeMapLevelFilter(() => setStressFade(map as never, true, ROUTE_OVERLAY_FADE));
+  try {
+    const screen = await render(<StressLegend facilities={new Set(["path", "protected", "lane"])} zoom={15} shown />);
+    await click(screen.button(/^LTS 2$/));
+    assert.deepEqual(set["stress-1"], fadedOpacity(ownOpacity("stress-1"), ROUTE_OVERLAY_FADE), "LTS 1 keeps the route's fade, not full strength");
+    assert.deepEqual(set["stress-2"], fadedOpacity(ownOpacity("stress-2"), ROUTE_OVERLAY_FADE), "LTS 2: the key's fade times the route's");
+    assert.notDeepEqual(set["stress-2"], set["stress-1"]);
+    await click(screen.button("Show all"));
+    assert.deepEqual(set["stress-2"], fadedOpacity(ownOpacity("stress-2"), ROUTE_OVERLAY_FADE), "Show all: back to the route's fade only");
+  } finally {
+    stop();
+  }
+});
+
+test("Show all at a ride's start keeps the ride's busy fade", () => {
+  const { map, set } = recordingMap();
+  setLevelShown(1, false);
+  try {
+    setRideFocus(map as never, true, null);
+    // RideMode resets the key as the ride starts; MapView's listener sets the overlay again.
+    showAllOnMap();
+    setStressFade(map as never, true, 1);
+    assert.deepEqual(set["stress-4"], fadedOpacity(ownOpacity("stress-4"), RIDE_BUSY_FADE), "LTS 4 stays faded for the ride");
+    assert.deepEqual(set["stress-1"], ownOpacity("stress-1"), "a calm way at its own strength");
+  } finally {
+    setRideFocus(map as never, false, null);
+  }
 });

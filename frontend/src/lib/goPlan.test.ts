@@ -299,7 +299,7 @@ test("Go has one Start ride, the sheet's, last and pinned to its bottom edge at 
 });
 
 test("a route's notes are one line each with an icon; their full words are in Info (the owner's choice 5); Go's Info gives only the shortened ones (P1)", () => {
-  assert.match(app, /<li key=\{note\.key\} className=\{`note-line \$\{note\.className\}\$\{note\.short \? " note-wrap" : ""\}`\}>\s*<Icon name=\{note\.icon\} size=\{16\} \/>/);
+  assert.match(app, /<li key=\{note\.key\} className=\{`note-line \$\{note\.className\}`\}>\s*<Icon name=\{note\.icon\} size=\{16\} \/>/);
   assert.match(app, /: \(\s*<span className="note-text">\{note\.text\}<\/span>\s*\)\}/);
   // A note too long for a phone's line shows its short words, wrapping, never cut (the audit's P14); the whole
   // sentence stays for screen readers.

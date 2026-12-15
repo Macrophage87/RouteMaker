@@ -501,8 +501,9 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "F02b MapView's subscription forgets the switch",
         MV,
+        "      subscribeHighStressLanes(() => {\n"
         "        onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);\n",
-        "",
+        "      subscribeHighStressLanes(() => {\n",
         "ts",
         TS,
     ),
@@ -671,7 +672,7 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "L6 facility legend lists every rail",
         LEG,
-        "FACILITIES.filter((facility) => facilities.has(facility.facility)).map(",
+        "FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map(",
         "FACILITIES.map(",
         "ts",
         TS,

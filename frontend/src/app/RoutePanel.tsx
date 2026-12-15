@@ -738,7 +738,7 @@ const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, aro
       {/* First in the route's warnings and announced first (335): the route goes through an Avoid-rated junction. */}
       {hasAvoid && answer && <AvoidNotice answer={answer} choice={choice} around={around} onAround={onAround} />}
       {notPublic && (
-        <p className="note-line note-wrap notice not-public-end">
+        <p className="note-line notice not-public-end">
           <Icon name="warn" size={16} />
           <span className="note-text">{notPublic}</span>
         </p>
@@ -1131,7 +1131,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     notes.length > 0 ? (
       <ul className="note-lines" role="list">
         {notes.map((note) => (
-          <li key={note.key} className={`note-line ${note.className}${note.short ? " note-wrap" : ""}`}>
+          <li key={note.key} className={`note-line ${note.className}`}>
             <Icon name={note.icon} size={16} />
             {note.short ? (
               <>
