@@ -2857,8 +2857,9 @@ class NetworkPost(models.Model):
 class NetworkPostSection(models.Model):
     """One section of a Network and advocacy post: a heading and plain text ("## " a subheading,
     "- " a bullet; network_posts._body), and optionally the place it is about as a map shape
-    (GeoJSON geometry, network_posts.clean_shape) with a short marker label, which the post's
-    headline map draws and links to the section."""
+    (GeoJSON geometry, network_posts.clean_shape) with a short marker label. A section with
+    either is a place: a card in the post's ranked list, with its level, chips, trips and detour
+    line; the headline map draws its shape and a tap on either opens it."""
 
     post = models.ForeignKey("NetworkPost", on_delete=models.CASCADE, related_name="sections")
     position = models.PositiveSmallIntegerField(default=0)
@@ -2874,6 +2875,24 @@ class NetworkPostSection(models.Model):
     marker = models.CharField(
         max_length=3, blank=True, default="", help_text='The shape\'s label on the map, as "1".'
     )
+    # What a place's card shows without reading its body (network_posts.place_card): each short.
+    level = models.CharField(
+        max_length=24, blank=True, default="", help_text='Its stress level, as "3.5 to 4" (LTS).'
+    )
+    chips = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Up to 6 short facts, each at most 24 characters, as "4 lanes" or "25 mph".',
+    )
+    trips = models.CharField(
+        max_length=24, blank=True, default="", help_text='Trips a fix gains, as "+423 trips".'
+    )
+    detour = models.CharField(
+        max_length=160,
+        blank=True,
+        default="",
+        help_text='The nearest calm detour in one line, as "T St NW, +0.7 mi".',
+    )
 
     class Meta:
         db_table = "network_post_section"
@@ -2885,11 +2904,14 @@ class NetworkPostSection(models.Model):
     def clean(self) -> None:
         from django.core.exceptions import ValidationError
 
-        from .network_posts import clean_shape
+        from .network_posts import clean_chips, clean_shape
 
         self.shape, problem = clean_shape(self.shape)
         if problem:
             raise ValidationError({"shape": problem})
+        self.chips, problem = clean_chips(self.chips)
+        if problem:
+            raise ValidationError({"chips": problem})
 
 
 class NetworkPostFigure(models.Model):

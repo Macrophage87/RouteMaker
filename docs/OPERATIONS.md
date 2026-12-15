@@ -4969,10 +4969,22 @@ subheading and lines starting `- ` a bulleted list. Each section's anchor comes 
 (`#calvert-st-nw-bridge`), so renaming a heading changes its link. A section can carry a **shape**
 (a GeoJSON Point, LineString or MultiLineString, at most 500 positions) and a **marker** (up to 3
 characters, as `1` or `A`): when any section has one, the page shows a zoomable map under the summary
-with every shape and marker, and a click or tap goes to that section. The list of sections under it
-holds the same links for keyboards, screen readers and pages without script. The first figure under
-the summary stays the link preview's picture and shows until the map is drawn. Figures under a
-section (place 1 and on) are that section's own maps.
+with every shape and marker (hidden from screen readers: the list of places beside it says the same).
+The first figure under the summary stays the link preview's picture and shows until the map is drawn.
+Figures under a section (place 1 and on) are that section's own maps, shown when it is opened.
+
+**Places and cards (v0.42.0).** A section with a marker or a shape is a **place**. With any place,
+the page shows the map with a ranked list of places beside it (under it on a phone), in the order
+the sections come, so rank them. Each place is a card with its marker, heading and, when given:
+**level** (up to 24 characters, as `3.5 to 4`, shown as "LTS 3.5 to 4"), **chips** (up to 6 short
+facts of at most 24 characters each, as `4 lanes`, `25 mph`, `21,000 cars/day`, `No bike lane`; in
+the admin one per line) and **trips** (up to 24 characters, as `+423 trips`). A tap on a card, shape
+or marker zooms the map to it and opens its body and figures in a sheet (phone) or beside the map
+(desktop), with Previous and Next; ✕, Esc or Back closes it. An optional **detour** line (up to 160
+characters, as `T St NW, +0.7 mi`) heads the opened place. Sections without a marker or shape (the
+method, caveats) become closed folds after the list; a post with no places keeps open sections and
+its "In this post" list. Without JavaScript each card is a closed `<details>` with the whole body.
+Chips are evidence: only what a cited source says (a count, a posted limit, the street record).
 
 **Moving a figure already sent.** `replace: true` keeps sent figures at their old place. Send
 `drop_figures: true` with it to delete every figure, describe them again with their new places, and

@@ -7753,8 +7753,9 @@ TOOLS = [
             " instance admin on the site's own connector. To revise it, send the same slug with"
             " replace: true (sections are replaced); a post that has left draft is refused."
             " Bodies are plain text: a blank line starts a paragraph, a line '## X' a"
-            " subheading, lines starting '- ' a bulleted list. A section with a map shape is"
-            " drawn on the post's headline map with its marker, linking to the section."
+            " subheading, lines starting '- ' a bulleted list. A section with a marker or map"
+            " shape is a place: a card in the ranked list beside the headline map (level,"
+            " chips, trips), which opens it with its body; a shape is drawn on the map."
             " Answers the draft page's link and an upload_url for each figure and file"
             " described."
         ),
@@ -7809,8 +7810,44 @@ TOOLS = [
                                 "type": "string",
                                 "maxLength": 3,
                                 "description": (
-                                    "Optional: the shape's label on the map and beside the"
-                                    ' heading, as "1" or "A".'
+                                    "Optional: the shape's label on the map and on its card,"
+                                    ' as "1" or "A". A section with a marker or a shape is a'
+                                    " place: a card in the ranked list beside the map, in"
+                                    " the order sent (rank them). Other sections are closed"
+                                    " folds after the list."
+                                ),
+                            },
+                            "level": {
+                                "type": "string",
+                                "maxLength": 24,
+                                "description": (
+                                    "Optional, a place's card: its stress level, as \"3.5 to"
+                                    ' 4"; shown as "LTS 3.5 to 4".'
+                                ),
+                            },
+                            "chips": {
+                                "type": "array",
+                                "maxItems": 6,
+                                "items": {"type": "string", "minLength": 1, "maxLength": 24},
+                                "description": (
+                                    "Optional, a place's card: the facts behind its level,"
+                                    ' each short, as "4 lanes", "25 mph", "21,000 cars/day",'
+                                    ' "No bike lane". Only what a cited source says.'
+                                ),
+                            },
+                            "trips": {
+                                "type": "string",
+                                "maxLength": 24,
+                                "description": (
+                                    'Optional, a place\'s card: trips a fix gains, as "+423 trips".'
+                                ),
+                            },
+                            "detour": {
+                                "type": "string",
+                                "maxLength": 160,
+                                "description": (
+                                    "Optional, a place: the nearest calm detour in one line,"
+                                    ' as "T St NW, +0.7 mi", shown when the place is opened.'
                                 ),
                             },
                         },
