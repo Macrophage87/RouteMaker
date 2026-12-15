@@ -431,8 +431,9 @@ asked otherwise, with each one's minutes at a pace (18 mph unless asked) and the
 (<code>no_bollards</code> leaves those out); with a length of effort, those long enough for it, longest first.</td></tr>
 <tr><th scope="row"><code>survey_spots_near</code></th><td>Lists the survey spots near a point, nearest first,
 leaving out those you have answered: each one's road, county, its level now as a range, the questions it asks and how
-far away it is. An assistant can plan a route through them as via points; you answer in the app, on the spot's
-card.</td></tr>
+far away it is. A long DDOT permit that allows closing a road is a spot too: it asks only whether the road is
+closed, and gives the permit's link and last day. An assistant can plan a route through them as via points; you
+answer in the app, on the spot's card.</td></tr>
 <tr><th scope="row"><code>closures_near</code></th><td>Lists the trail and road closures and construction in force now near a point, nearest first: what is closed, until when, how far away, the source and its link. So an assistant can check a park or trail before suggesting a ride there.</td></tr>
 <tr><th scope="row"><code>plan_route</code></th><td>Plans through 2 to 200 points (places, station names or coordinates; on Rebalance Ride one, the start alone, from which it finds the crowded dock and one that needs bikes; on Walk and the transit ride types a start, up to 3 stops and an end, with no via points, and on Bikeshare a start and an end) on any ride type and setting, as a loop if asked (except on Bikeshare, Rebalance Ride, Mass Ride, Walk and the transit ride types). Reports distance, time, climbing and the share on each stress level, and the bikeshare or transit plan on those ride types. A town typed by name, such as "Leesburg, VA", is found ahead of same-named streets and shops (our default). Can check the distance from Metro and add stations where the route strays. Its answer, like every other plan's, also lists what the route rides: its roads in order with miles, stress level and any scenic designation, where it is on stress level 3 or above (leaving out a busy bit of 0.1 mi [160 m] or less at a Metro station end, our default), its very-high-stress junctions, and small detours where it leaves a road and comes back to it. It also lists the closures on and around the route and warns whenever the route rides through one (a blocked bike lane is listed, not warned about), naming any stop or via point that sits on a closed stretch, and lists the notices to check before you go at the ride's time, such as park alerts and the parks' deer-management closures. It also lists the permits and planned work along the
 route (DDOT permits, DDOT ProTrack+, DC Water, WSSC Water) that may close the road or bike lane in their window, with
@@ -442,7 +443,8 @@ busy miles between stops (for food, water or an overnight stop), and where the s
 cobbles and rails are. It can time the route at your own pace, weigh waits at lights and stop signs more than the
 ride type does (up to five times), leave out a road, follow a line you already have, and
 answer the other routes its search found at the same settings, each as its own draft with its extra miles and
-minutes against the chosen route.</td></tr>
+minutes against the chosen route. <code>exact_points</code> ("start", "end", "vias" or a point's number) keeps those
+points exactly where they are, as Plan's Exact spot box does.</td></tr>
 <tr><th scope="row"><code>reach</code></th><td>Says where you can get to in 15, 30, 45 and 60 minutes (or other
 minutes, 5 to 60) from or to one to five places, by a bike ride type, Walk or Run: each ring's area and the Metro
 stations, bike racks, places to eat and places to see inside, by default the same at Low-stress too, and a link that
@@ -770,6 +772,13 @@ each data file (its name and title), and gets an upload link for each. It sends 
 dates and camera details in a picture are removed.</li>
 <li>A figure or file not sent waits on the draft's page, under <strong>For admins</strong>, for an admin to send
 it.</li>
+<li>A section's text is plain: a blank line starts a paragraph, a line starting <code>## </code> a subheading, and lines
+starting <code>- </code> a bulleted list. Each section's link comes from its heading.</li>
+<li>A section can name the place it is about, as a point or a line, with a short marker such as 1 or A. The post then
+opens with a map you can zoom, showing every such place with its marker; choosing one goes to its section. The list
+of sections under the map has the same links, for keyboards, screen readers and pages without JavaScript.</li>
+<li>Rewriting a draft keeps figures already sent where they were. To move or remove one, the assistant sends
+<code>drop_figures</code> with the rewrite: every figure is deleted, and each is described and sent again.</li>
 </ul>
 <h3 id="mcp-local">On your own computer (Claude Desktop, Claude Code and others)</h3>
 <p>The server needs Python 3.11 or later and a copy of the repository; it uses nothing beyond Python
@@ -825,7 +834,7 @@ planned.</li>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.40.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.41.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

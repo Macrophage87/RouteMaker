@@ -26,6 +26,7 @@ import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from 
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
+import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
 import {
@@ -124,7 +125,10 @@ import {
   withVias,
   viaIndices,
   importedKinds,
+  markerLabels,
+  type RideStopMark,
 } from "./lib/pointKinds.ts";
+import type { StopLabel } from "./lib/stopLabels.ts";
 import { MANUAL_BADGE, planLegEdit } from "./lib/planLegs.ts";
 import { insertedSaid, loopChangeSaid,reversedSaid, reverseUnavailableHint, stationSaid } from "./lib/pointText.ts";
 import { avoidNearSpot, shownRoute } from "./lib/avoidJunctions.ts";
@@ -294,6 +298,7 @@ import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
+import { watchPackUpdates } from "./lib/regionPack.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -326,6 +331,8 @@ import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, 
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
+// A stop's read-only card in Go and an opened link (Stephen 2026-12-13), Ride's own card on first use.
+const StopCard = later(() => import("./RideStopCard.tsx").then((m) => m.ViewStopCard));
 const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMode));
 import type { ListKey } from "./lib/review.ts";
 import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
@@ -407,7 +414,7 @@ import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
 import { FeedbackBox } from "./FeedbackBox.tsx";
 import { findShell } from "./lib/nativeShell.ts";
-import { SAME_RIDE_EDITED_LEAD, editedFromNext, wasRideSent, BROADCAST_FOLLOWING, BROADCAST_NO_KEY, consentFor, followsWithoutKey, asksSameRide, forgetAnsweredHere, isOwnSecret, isRideLink, isRideLinkType, markOwnSecret, markRideSent, newRide, planSecrets, presetSecret, rideLeadFor, ridePlanKey, rideSecretOf, leadConsent, leaderKey, newToken, opensIntoRide, rideOf, sharedAfterRide, type PlanSecrets, type RideLinkType } from "./lib/rideGroup.ts";
+import { project as projectOnRoute, SAME_RIDE_EDITED_LEAD, editedFromNext, wasRideSent, BROADCAST_FOLLOWING, BROADCAST_NO_KEY, consentFor, followsWithoutKey, asksSameRide, forgetAnsweredHere, isOwnSecret, isRideLink, isRideLinkType, markOwnSecret, markRideSent, newRide, planSecrets, presetSecret, rideLeadFor, ridePlanKey, rideSecretOf, leadConsent, leaderKey, newToken, opensIntoRide, rideOf, sharedAfterRide, type PlanSecrets, type RideLinkType } from "./lib/rideGroup.ts";
 import { newRideSecret, secretFrom, withSecret, withoutSecret } from "./lib/rideSeal.ts";
 
 /** Check a route's calmer way round a stretch: the route alone, no routes to choose from (review speed-5). */
@@ -462,6 +469,8 @@ VIA_MARKS.nameAt(initialPlan.points, initialPlan.names);
 VIA_MARKS.iconAt(initialPlan.points, initialPlan.icons);
 // And their details (2026-12-13).
 VIA_MARKS.detailsAt(initialPlan.points, initialPlan.details);
+// And its start or end asked for exactly where it is (`ex`, 2026-12-14); an older link has none.
+VIA_MARKS.markExact(initialPlan.points, initialPlan.exact);
 
 // Go or Plan (lib/appMode.ts; the owner's choices 1 and 2 of 2026-10-11): the tab's own view, else Plan for a
 // link with a plan in it on a wide screen, else by screen size: Plan on a computer, Go on a phone.
@@ -682,6 +691,9 @@ export function App() {
     window.addEventListener(AVOID_STAIRS_EVENT, changed);
     return () => window.removeEventListener(AVOID_STAIRS_EVENT, changed);
   }, []);
+  // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
+  // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
+  useEffect(() => watchPackUpdates(window), []);
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
   const [runPace, setRunPace] = useState(() => readRunPace());
   useEffect(() => {
@@ -764,15 +776,18 @@ export function App() {
     dials: Dials;
     options: NeighbourOption[];
     keepRouter: number;
+    /** Asked for in Go, where More direct and Calmer are Start buttons of their own and leave the routes chip its rows (S2). */
+    go: boolean;
   } | null>(null);
   const kept = useMemo(
     () =>
       neighbours && answer && neighbours.answer === answer
-        ? keptNeighbours(answer, neighbours.options, neighbours.preset, neighbours.dials, neighbours.keepRouter)
+        ? keptNeighbours(answer, neighbours.options, neighbours.preset, neighbours.dials, neighbours.keepRouter, neighbours.go)
         : [],
     [neighbours, answer],
   );
-  const picked = useMemo(() => withNeighbours(answer, kept), [answer, kept]);
+  const neighboursGo = neighbours?.go === true;
+  const picked = useMemo(() => withNeighbours(answer, kept, neighboursGo), [answer, kept, neighboursGo]);
   // The rider's own route stays the same object when the options come, so nothing keyed on it (the map's fit, its
   // sentence) runs again for them.
   const route = choice === 0 ? shownRoute(answer, 0, aroundAvoid) : shownRoute(picked, choice, aroundAvoid);
@@ -1677,7 +1692,7 @@ export function App() {
       // pressed or a ride is on, not for a long ride, and not on a ride type that offers neither.
       // Plan asks for the named options alone, Fewer turns and All paved (the backlog's "fewer turns" item, 2026-11-12),
       // where the route has the turns or the unpaved riding for one to be worth asking (lib/neighbours.ts neighbourKinds):
-      // Plan's traffic slider is its More direct and Trailmaxxed.
+      // Plan's traffic slider is its More direct and Calmer.
       after: (plan: Plan, final: RouteResult) => {
         const neighbours = neighboursAfter(plan, final);
         // A saved route just opened: its quiet requests first (openSaved), then the neighbours, one at a time.
@@ -1701,6 +1716,7 @@ export function App() {
           options: result.options,
           keepRouter:
             before && before.answer === answer ? before.keepRouter : Math.min(now.choice, answer.candidates?.length ?? 0),
+          go: modeRef.current === "go",
         }));
       },
     });
@@ -1831,6 +1847,8 @@ export function App() {
       forgetDrawn();
       setRouteAsk((n) => n + 1);
       setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
+      // And its start or end asked for exactly where it is (`ex`, 2026-12-14), on the same pairs, before they are drawn.
+      VIA_MARKS.markExact(plan.points, plan.exact);
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -2359,7 +2377,7 @@ export function App() {
   useEffect(() => {
     if (kept.length === 0 || neighboursSaidFor.current === neighbours) return;
     neighboursSaidFor.current = neighbours;
-    announce(neighboursSaid(kept, displacedBy(answer, picked, kept)));
+    announce(neighboursSaid(kept, displacedBy(answer, picked, kept), neighbours?.go === true));
   }, [kept, neighbours, announce, answer, picked]);
   // Shows `shown` and says `said` in its place, in one announcement.
   const setNoticeSaying = (shown: string, said: string) => {
@@ -3558,6 +3576,13 @@ export function App() {
     },
     [commit, announce, loopVias, namer],
   );
+  // Plan's "Exact spot" on a point's row (Stephen 2026-12-14: "there needs to be a mechanism to force a point"):
+  // a new pair at the same place, exact or not, one edit, so Undo takes it back. The mark is on the pair, so the
+  // request's `exact_points` follow it however points are added, removed or put in order (lib/pointKinds.ts exactIndices).
+  const toggleExact = (index: number) => {
+    const current = pointsRef.current;
+    if (current[index]) commit(current.map((p, i) => (i === index ? VIA_MARKS.withExact(p, !VIA_MARKS.isExact(p)) : p)));
+  };
   // A stop's own name (Stephen 2026-10-24: a new stop "should also ask for a name"): a Ctrl+click on the map, or the
   // road panel's Add as stop (a long press), asks for one before the stop is added; a stop's point menu names it
   // again. The name is optional: none leaves the map's name for the spot, as before.
@@ -4838,6 +4863,11 @@ export function App() {
     return !!open && open.ride && !!open.lead && !open.own && open.answer === route;
   };
   const startRideChecked = () => sameRideFirst(() => startRideNoted(""), false, undefined, true);
+  // Go's More direct and Calmer as Start buttons (RoutePanel NeighbourStarts): the option chosen, as its line on
+  // the map chooses it (no setting changes), then Start ride on it, in the one press. Nothing at all while a start is
+  // under way (its closure check, the ride opening, or a question it asked), so its route is not changed under it.
+  const startPending = () => closureChecking.current || rideOpening !== null || closureAsk !== null || computerAsk !== null || sameRideAsk !== null;
+  const startChoice = useChooseThenStart(choose, startRideChecked, startPending);
   // `note`: what the ride screen says once up (rideStart.note): Broadcast's link copied, else nothing. Set by each press,
   // so a ride started any other way after a Broadcast that did not start one says nothing.
   const startRideNoted = (note: string) => {
@@ -5162,7 +5192,7 @@ export function App() {
       // with (its points, ride type and sliders) and that very line answers it, in the mode it was followed in.
       const answer = saved.answer ?? null;
       const at = answer ? decodePlan(saved.inputs.hash) : null;
-      if (at) VIA_MARKS.markDrawn(at.points, at.drawn);
+      if (at) VIA_MARKS.markExact(VIA_MARKS.markDrawn(at.points, at.drawn), at.exact);
       const keepShown = () => {
         if (answer && at) savedShown.current = { key: keptPlanKey(at.points, at.preset, at.dials, at.vias), answer };
       };
@@ -7295,13 +7325,18 @@ export function App() {
         }}
       />
     ) : null;
+  // The points the last plan asked on the bike way or street beside them (the API's `fronted_points`), by place: Plan's
+  // Exact spot box shows on those rows and on a pinned one, not on every row (the owner: no clutter).
+  const fronted = (point: LonLat) => !!answer?.fronted_points?.some((i) => String(routedPoints[i]) === String(point));
   const pointsSection = (
     <PointsSection key="points"
       {...{
         bikeLoop,
         pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate,
         searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials,
-        dials, accessMode, namer, located: fromHere, removeAt, reorderPoint, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
+        dials, accessMode, namer, located: fromHere, removeAt, reorderPoint,
+        // Plan's alone: Go keeps one control per feature, and still sends a mark from Plan or a link.
+        toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
         undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", tips, setTips, tipsId,
@@ -7343,6 +7378,30 @@ export function App() {
   // A locked pin pressed (intuitiveness review, 2026-11-21: the lock was silent, its only words a hover title): said
   // once a press, in the page's status line.
   const sayRouteLocked = () => announce(t("Route locked. Open Edit route to change it."));
+  // The stops' and the end's names beside their pins (lib/stopLabels.ts; Stephen 2026-12-13: "the stop name should
+  // always show up on the map, both when viewing and on the ride"): in a ride its stops ahead, else the plan's stops
+  // and end, each by its own name or the map's for the spot. A via point has none; a stop with neither shows its number only.
+  const pointKinds = markerLabels(points, VIA_MARKS.isVia, loopVias);
+  const stopLabels: StopLabel[] | null = riding
+    ? (rideView?.stops ?? []).flatMap((s) => (s.name ? [{ point: s.point, name: s.name }] : []))
+    : onBike || reviewing
+      ? null
+      : points.flatMap((point, i) => {
+          const name = pointKinds[i]?.kind === "via" || pointKinds[i]?.kind === "end" ? namer.name(point)?.name : undefined;
+          return name ? [{ point, name }] : [];
+        });
+  // A stop's pin tapped on a locked route (Go, an opened link; Stephen 2026-12-13: "press the stop and get more
+  // details"): its card, read-only, with its name, details and how far along the route it is. Plan keeps its point menu.
+  const [viewStop, setViewStop] = useState<{ stop: RideStopMark; place?: string; pin: HTMLElement } | null>(null);
+  const openViewStop = (index: number, pin: HTMLElement) => {
+    const point = points[index];
+    const number = Number(pointKinds[index]?.text);
+    if (!point || !number) return;
+    const line = (shown?.geometry.coordinates ?? []) as LonLat[];
+    const stop: RideStopMark = { point, number, name: namer.name(point)?.name, details: VIA_MARKS.detailsOf(point) };
+    const along = line.length > 1 ? t("{distance} from the start", { distance: formatDistance(projectOnRoute(line, point).alongM) }) : null;
+    setViewStop({ stop, place: along ? `${t("Stop {number}", { number })} · ${along}` : undefined, pin });
+  };
   // Go's routes to choose from, all on the map in their colours, a press on one choosing it (lib/routeChoice.ts; the
   // owner, 2026-10-19). Not while riding, in Review, on a stale route, or while the way round an Avoid junction shows.
   const choicesDrawn = mode === "go" && !riding && !reviewing && !stale && !planEdited && !aroundAvoid && shown !== null;
@@ -7547,7 +7606,7 @@ export function App() {
         mode, actions, stations, go, transitControls,
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
-        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
+        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
         waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).
@@ -7730,6 +7789,8 @@ export function App() {
         // A Ctrl+click is a stop, its name asked first (2026-10-24); in Go only once there is a route to add it to.
         onStopAt={onBike || reviewing || editsLocked || (goTapSetsEnd(mode) && points.length < 2) ? undefined : askStopAt}
         onRenameStop={onBike || reviewing || editsLocked ? undefined : renameStop}
+        stopLabels={stopLabels}
+        onStopPress={editsLocked && !onBike && !reviewing ? openViewStop : undefined}
         rideStops={riding ? (rideView?.stops ?? null) : null}
         onRideStop={riding ? rideView?.onStop : undefined}
         legFocus={riding ? (rideView?.legFocus ?? null) : null}
@@ -7970,6 +8031,9 @@ export function App() {
           openKept(route);
         }}
       />
+      {viewStop && (
+        <StopCard stop={viewStop.stop} place={viewStop.place} pin={viewStop.pin} line={(shown?.geometry.coordinates ?? []) as LonLat[]} onClose={() => setViewStop(null)} />
+      )}
       <StopNameDialog ask={stopAsk} onDone={stopNamed} onCancel={() => setStopAsk(null)} />
       <NoteDialog ask={noteAsk} onDone={noteDone} onRemove={noteRemoved} onCancel={() => setNoteAsk(null)} fallbackFocus={mapFocus} />
       <ResumeRideDialog

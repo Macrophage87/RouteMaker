@@ -4070,7 +4070,9 @@ it had only the nearest. The stop on the Fairfax County Parkway Trail lay 15 ft 
 from a ramp and 19 ft (5.9 m) from the trail; matched to the ramp, the route left the
 trail for 0.6 mi (1.0 km) of the Avoid-rated parkway. A via point is the exception (`routing.VIA_RADIUS_M`, 0): it is
 matched to the way it sits on, so a via dropped on a road beside a trail rides the road, not
-the cheaper trail (Stephen, 2026-11-16). The search's own requests reuse
+the cheaper trail (Stephen, 2026-11-16). A via on a last-resort sidewalk is asked on the bike
+way or street beside it instead (`street_front.kerb_point`, 2026-12-14). Exact spot
+(`exact_points`) keeps any point exactly where the rider put it. The search's own requests reuse
 the plan's locations, so they match alike, and so do the stop-order leg costs and
 its matrix past ten stops (`stoporder`); `core.nearest` matches the rider the same way and
 keeps the nearest way at its fixed places. The cut points of a long plan (`refine.long_legs`) and the dedodge

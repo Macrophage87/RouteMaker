@@ -133,6 +133,8 @@ interface KeptPoints {
   icons?: [number, string][];
   /** The stops' details (2026-12-13); absent where there are none. */
   details?: [number, string][];
+  /** The points asked for exactly where they are (Plan's "Exact spot", 2026-12-14); absent where there is none. */
+  exact?: number[];
 }
 
 interface Kept {
@@ -176,7 +178,7 @@ function local(): Store | null {
 }
 
 /** Kept at Start ride: the plan's points with their kinds and names, which live on the pairs (lib/pointKinds.ts). */
-function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "isDrawn" | "nameOf"> & Partial<Pick<ViaMarks, "isShape" | "iconOf" | "detailsOf">>): KeptPoints {
+function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "isDrawn" | "nameOf"> & Partial<Pick<ViaMarks, "isShape" | "iconOf" | "detailsOf" | "isExact">>): KeptPoints {
   // A ride's own via points (a loop's way home, ViaMarks.shape) stay the ride's own when it is resumed.
   const shapes = marks.isShape ? points.flatMap((p, i) => (marks.isShape?.(p) ? [i] : [])) : [];
   const icons = marks.iconOf ? points.flatMap((p, i): [number, string][] => {
@@ -187,9 +189,11 @@ function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "
     const text = marks.detailsOf?.(p);
     return text ? [[i, text]] : [];
   }) : [];
+  const exact = marks.isExact ? points.flatMap((p, i) => (marks.isExact?.(p) ? [i] : [])) : [];
   return {
     points: points.map((p) => [p[0], p[1]]),
     ...(shapes.length ? { shapes } : {}),
+    ...(exact.length ? { exact } : {}),
     ...(icons.length ? { icons } : {}),
     ...(details.length ? { details } : {}),
     vias: points.flatMap((p, i) => (marks.isVia(p) ? [i] : [])),
@@ -202,7 +206,7 @@ function keptPoints(points: readonly LonLat[], marks: Pick<ViaMarks, "isVia" | "
 }
 
 /** Kept points marked again as they were. */
-function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Partial<Pick<ViaMarks, "shape" | "setIcon" | "setDetails">>): LonLat[] {
+function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Partial<Pick<ViaMarks, "shape" | "setIcon" | "setDetails" | "exact">>): LonLat[] {
   const names = new Map(Array.isArray(kept.names) ? kept.names : []);
   const icons = new Map(Array.isArray(kept.icons) ? kept.icons : []);
   const details = new Map(Array.isArray(kept.details) ? kept.details : []);
@@ -212,6 +216,7 @@ function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "
     if (Array.isArray(kept.shapes) && kept.shapes.includes(i) && marks.shape) p = marks.shape(p);
     else if (kept.vias?.includes(i)) p = marks.via(p);
     if (kept.drawn?.includes(i)) p = marks.drawn(p);
+    if (Array.isArray(kept.exact) && kept.exact.includes(i) && marks.exact) p = marks.exact(p);
     const icon = icons.get(i);
     if (isNoteIcon(icon)) marks.setIcon?.(p, icon);
     const text = details.get(i);
@@ -220,7 +225,7 @@ function markedPoints(kept: Partial<KeptPoints>, marks: Pick<ViaMarks, "via" | "
   });
 }
 
-export function keepLeftRide(ride: LeftRide, marks: Pick<ViaMarks, "isVia" | "isDrawn" | "nameOf"> & Partial<Pick<ViaMarks, "isShape">>, now: number, store: Store | null = local()): void {
+export function keepLeftRide(ride: LeftRide, marks: Pick<ViaMarks, "isVia" | "isDrawn" | "nameOf"> & Partial<Pick<ViaMarks, "isShape" | "isExact">>, now: number, store: Store | null = local()): void {
   // A re-route kept mid-ride says no name: the one kept at Start goes on while the ride ends at the same place.
   const destination = ride.loop ? null : (ride.destination ?? keptDestination(ride.points[ride.points.length - 1], store));
   const was = ride.passOn === undefined ? keptFollow(store) : null;
@@ -401,7 +406,7 @@ export function forgetLeftRide(store: Store | null = local()): void {
 }
 
 /** The ride left going, its points marked again as they were; null with none, or one too old or unreadable. */
-export function leftRide(marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Partial<Pick<ViaMarks, "shape">>, now: number, store: Store | null = local()): LeftRide | null {
+export function leftRide(marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Partial<Pick<ViaMarks, "shape" | "exact">>, now: number, store: Store | null = local()): LeftRide | null {
   let kept: Kept;
   try {
     const raw = store?.getItem(RIDE_RESUME_KEY);

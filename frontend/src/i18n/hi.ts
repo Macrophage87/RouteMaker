@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ज़्यादा सीधा",
   "Fewer turns": "कम मोड़",
   "All paved": "पूरी तरह पक्की सड़क",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "{change} व्यस्त सड़क पर",
   "Nearest by bike from here": "यहाँ से साइकिल से सबसे पास",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "यहाँ Metro या बस का कोई मेल नहीं बन सकता। पूरा रास्ता साइकिल से आज़माएँ।",
   "No bikeshare plan": "बाइकशेयर योजना नहीं",
@@ -2642,4 +2644,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "एक व्यक्ति कम",
   "Only {count} at {dock} now.": "{dock} पर अभी सिर्फ़ {count}।",
   "Only {count} at {dock} now: changed to {place}.": "{dock} पर अभी सिर्फ़ {count}: {place} में बदला गया।",
+  // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
+  "Get off in {time}": "{time} में उतरें",
+  "Get off at next stop": "अगले स्टॉप पर उतरें",
+  "Via point {number}": "बीच का पॉइंट {number}",
 };

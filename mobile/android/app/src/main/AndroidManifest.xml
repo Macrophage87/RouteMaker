@@ -38,9 +38,12 @@
 
         </activity>
 
+        <!-- supportsPictureInPicture: with a ride going, leaving the app shrinks it to a corner window with the next
+             turn (RidePip.java); its configChanges keep the page as the window resizes. Android's per-app setting turns it off. -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
+            android:supportsPictureInPicture="true"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"

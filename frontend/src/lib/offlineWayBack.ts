@@ -11,7 +11,7 @@ import type { DescriptionEntry, RouteResponse, StressSpan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { METRES_PER_MILE } from "./format.ts";
 import { turnWords } from "./navigate.ts";
-import { offlineWayBack, readableGraph, type CorridorGraph, type OfflineWayBack, type OfflineWeights } from "./offlineRouter.ts";
+import { offlineWayBack, readableGraph, type CorridorGraph, type OfflineSpan, type OfflineWayBack, type OfflineWeights } from "./offlineRouter.ts";
 import { continueWords, joinRoutes } from "./rejoin.ts";
 import { thinForMatch } from "./gpxMatch.ts";
 
@@ -69,46 +69,64 @@ export function weightsOf(network: OfflineNetwork): OfflineWeights {
   return { speedMps: OFFLINE_SPEED_MPS, unpavedSpeedFactor: OFFLINE_UNPAVED_FACTOR, walkMps: OFFLINE_WALK_MPS, levelFactor: network.levelFactor };
 }
 
-function entry(fromM: number, toM: number, street: string | null, tier: number | null, turn: DescriptionEntry["turn"], text: string): DescriptionEntry {
-  return {
-    kind: "stretch",
-    from_m: fromM,
-    to_m: toM,
-    from_mi: fromM / METRES_PER_MILE,
-    to_mi: toM / METRES_PER_MILE,
-    street,
-    tier,
-    facility: null,
-    turn,
-    text,
-  };
+function entry(fromM: number, toM: number, street: string | null, tier: number, turn: DescriptionEntry["turn"], text: string): DescriptionEntry {
+  return { kind: "stretch", from_m: fromM, to_m: toM, from_mi: fromM / METRES_PER_MILE, to_mi: toM / METRES_PER_MILE, street, tier, facility: null, turn, text };
 }
 
-/** The way back as a route of its own: its line, a stretch per turn with the turn's words, and its worst level. */
-export function offlineLeg(way: OfflineWayBack, planned: RouteResponse): RouteResponse {
-  const description: DescriptionEntry[] = [];
-  const ends = [...way.turns.map((turn) => turn.atM), way.distanceM];
-  const tier = Math.max(1, Math.min(5, Math.floor(way.worstLevel2 / 2)));
-  let from = 0;
-  let street = way.startStreet;
-  description.push(entry(0, ends[0], street, tier, null, continueWords(street)));
-  from = ends[0];
-  way.turns.forEach((turn, i) => {
-    street = turn.street;
-    description.push(
-      entry(from, ends[i + 1], street, tier, { movement: turn.movement, onto: street, control: null, severity: null }, turnWords(turn.movement, street)),
-    );
-    from = ends[i + 1];
+/** A level times 2 (as the network's) as a route's tier and half step; Avoid (10) is tier 5. */
+export function tierOf(level2: number): { tier: number; half: boolean } {
+  const capped = Math.max(2, Math.min(10, level2));
+  return { tier: Math.floor(capped / 2), half: capped % 2 === 1 && capped < 10 };
+}
+
+/**
+ * A path's stretches as the route's stress spans, `offset` metres along the route: one per stretch, so each is drawn in
+ * its own level's colour (a calm path stays calm up to the busy crossing after it; the owner's ride, 2026-12-14), a
+ * ridden sidewalk as grey concrete (`sidewalk`), as the server's are.
+ */
+export function stressSpansOf(spans: readonly OfflineSpan[], offset = 0): StressSpan[] {
+  return spans.map((s) => {
+    const { tier, half } = tierOf(s.level2);
+    return {
+      from_m: offset + s.fromM,
+      to_m: offset + s.toM,
+      tier,
+      facility: null,
+      unpaved: s.unpaved,
+      ...(half ? { half: true } : {}),
+      ...(s.sidewalk ? { sidewalk: true } : {}),
+    };
   });
-  const spans: StressSpan[] = [{ from_m: 0, to_m: way.distanceM, tier, facility: null }];
+}
+
+/** The description of a path found on the phone, `offset` metres along the route: a stretch per turn, each at the worst
+ * level of the spans it rides (not the whole path's worst). */
+export function stretchesOf(path: Pick<OfflineWayBack, "turns" | "distanceM" | "startStreet" | "worstLevel2" | "spans">, offset = 0): DescriptionEntry[] {
+  const ends = [...path.turns.map((turn) => turn.atM), path.distanceM];
+  const tierBetween = (from: number, to: number) =>
+    tierOf(path.spans.filter((s) => s.toM > from && s.fromM < to).reduce((worst, s) => Math.max(worst, s.level2), 0) || path.worstLevel2).tier;
+  let street = path.startStreet;
+  const out = [entry(offset, offset + ends[0], street, tierBetween(0, ends[0]), null, continueWords(street))];
+  path.turns.forEach((turn, i) => {
+    street = turn.street;
+    out.push(
+      entry(offset + ends[i], offset + ends[i + 1], street, tierBetween(ends[i], ends[i + 1]), { movement: turn.movement, onto: street, control: null, severity: null }, turnWords(turn.movement, street)),
+    );
+  });
+  return out;
+}
+
+/** The way back as a route of its own: its line, a stretch per turn with the turn's words, and a stress span per
+ * stretch of the network it rides. */
+export function offlineLeg(way: OfflineWayBack, planned: RouteResponse): RouteResponse {
   return {
     ...planned,
     geometry: { type: "LineString", coordinates: way.line.map((p) => [p[0], p[1]] as LonLat) },
     distance_m: way.distanceM,
     duration_s: way.durationS,
     leg_ends: undefined,
-    description,
-    stress_spans: spans,
+    description: stretchesOf(way),
+    stress_spans: stressSpansOf(way.spans),
     trail_levels: [],
     dirt_trails: false,
     dirt_closed: false,

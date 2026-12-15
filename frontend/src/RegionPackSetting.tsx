@@ -7,8 +7,8 @@ import {
   PACK_LABEL,
   PACK_MANAGE,
   PACK_NONE_KEPT,
-  downloadPack,
   fetchPackList,
+  keepCurrent,
   keptPacks,
   onDownloads,
   onPhoneText,
@@ -28,8 +28,8 @@ const totalBytes = (kept: KeptPack[]) =>
  * Settings > Riding's maps for no signal (lib/regionPack.ts): one line that says what is on this phone, and Manage, which
  * opens the popout (Stephen, 2026-11-15: "Radio buttons don't make sense here. We should instead have a popout where you
  * can download one or all, and delete one or all from your phone to save space. It should tell you what's on it"). A
- * kept area whose map has since been rebuilt is downloaded again while Settings is open with a signal (the one kept stays
- * until the new one is in).
+ * kept area whose map has since been rebuilt is downloaded again while Settings is open with a signal, and in the
+ * background when due (lib/regionPack.ts watchPackUpdates); the one kept stays until the new one is in.
  */
 export function RegionPackSetting({ idBase }: { idBase: string }) {
   const [kept, setKept] = useState(() => keptPacks());
@@ -45,12 +45,9 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
     void fetchPackList().then((found) => {
       if (!live.current) return;
       setList(found);
-      // The map was rebuilt since an area was kept: the new one, in its place, quietly.
-      for (const k of keptPacks()) {
-        const fresh = found?.packs.find((p) => p.id === k.id);
-        if (found && fresh && fresh.sha256 !== k.sha256)
-          void downloadPack(fresh, found);
-      }
+      // The map was rebuilt since an area was kept: the new one, in its place, quietly (also done
+      // in the background when due, lib/regionPack.ts watchPackUpdates).
+      if (found) keepCurrent(found);
     });
     return () => {
       live.current = false;
