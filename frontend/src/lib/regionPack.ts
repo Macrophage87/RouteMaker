@@ -507,3 +507,123 @@ export function ridePacks(store: PackStore = indexedDbStore) {
     },
   };
 }
+
+// ---- Keeping the kept maps current, quietly ------------------------------------------------------------------------
+
+const CHECKED_KEY = "routemaker.regionPacksChecked";
+const FAILED_KEY = "routemaker.regionPacksFailed";
+
+/**
+ * How often the phone asks whether a kept map was rebuilt, when it has one and a signal: about twice a day. The list is
+ * a few kilobytes; a pack is downloaded again only when its checksum changed (the same network gives the same bytes,
+ * pipeline/offline_packs.py), so a map that did not change costs nothing. Our default, unmeasured.
+ */
+export const PACK_CHECK_EVERY_MS = 12 * 3_600_000;
+/** After the app opens, the check waits this long, so it never competes with the first map and route. Our default. */
+export const PACK_CHECK_DELAY_MS = 30_000;
+
+/**
+ * After a download failed, the next background try waits this long, so a lasting failure (a bad checksum, a missing
+ * file) never pulls a whole map on every return to the app. Settings' Manage still tries at once. Our default, unmeasured.
+ */
+export const PACK_RETRY_AFTER_FAIL_MS = 3_600_000;
+
+/** What the browser says of the connection (navigator.connection, where it is known). */
+export interface ConnectionHint {
+  saveData?: boolean;
+  type?: string;
+}
+
+/**
+ * Whether to ask for the list now (the owner, 2026-12-14, after a ride's no-signal way back drew a calm path red from
+ * an old map: "Then we need a way to refresh our backup"): only with a map kept, never on a data saver or a mobile data
+ * connection the browser names (a whole map is tens of megabytes; Settings' Manage still updates there), and only when
+ * the last check is PACK_CHECK_EVERY_MS old, or never was, or the clock went back.
+ */
+export function packCheckDue(keptCount: number, lastCheckedMs: number | null, nowMs: number, connection?: ConnectionHint | null): boolean {
+  if (keptCount === 0) return false;
+  if (connection?.saveData === true || connection?.type === "cellular") return false;
+  if (lastCheckedMs == null || !Number.isFinite(lastCheckedMs) || lastCheckedMs > nowMs) return true;
+  return nowMs - lastCheckedMs >= PACK_CHECK_EVERY_MS;
+}
+
+/** The listed packs whose kept copy is of an older map: the same area, another checksum. */
+export function stalePacks(kept: readonly KeptPack[], list: PackList): PackInfo[] {
+  const out: PackInfo[] = [];
+  for (const k of kept) {
+    const fresh = list.packs.find((p) => p.id === k.id);
+    if (fresh && fresh.sha256 !== k.sha256 && !out.includes(fresh)) out.push(fresh);
+  }
+  return out;
+}
+
+/** When a background download last failed; null: never (or storage not readable). */
+export function lastPackFailure(): number | null {
+  const at = read<number>(FAILED_KEY);
+  return typeof at === "number" ? at : null;
+}
+
+/** Whether a failed download is recent enough that the background check waits (PACK_RETRY_AFTER_FAIL_MS). */
+export function packRetryWaiting(lastFailedMs: number | null, nowMs: number): boolean {
+  return lastFailedMs != null && Number.isFinite(lastFailedMs) && lastFailedMs <= nowMs && nowMs - lastFailedMs < PACK_RETRY_AFTER_FAIL_MS;
+}
+
+/** When the kept maps were last checked against the list; null: never (or storage not readable). */
+export function lastPackCheck(): number | null {
+  const at = read<number>(CHECKED_KEY);
+  return typeof at === "number" ? at : null;
+}
+
+/**
+ * Download again each kept map `list` shows rebuilt (the one kept stays until the new one is in); the packs started.
+ * The check counts as made once each is in, or none was stale; a download that failed is tried at the next check.
+ */
+export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): PackInfo[] {
+  const stale = stalePacks(keptPacks(), list);
+  if (!stale.length) write(CHECKED_KEY, nowMs);
+  else
+    void Promise.all(stale.map((pack) => downloadPack(pack, list, fetcher, store))).then((outcomes) => {
+      if (!outcomes.includes("failed")) write(CHECKED_KEY, nowMs);
+      else write(FAILED_KEY, nowMs);
+    });
+  return stale;
+}
+
+/** Ask for the list and keep the kept maps current (keepCurrent); the packs started, none with no signal. Never throws. */
+export async function updateKeptPacks(fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): Promise<PackInfo[]> {
+  const list = await fetchPackList(fetcher);
+  return list ? keepCurrent(list, fetcher, store, nowMs) : [];
+}
+
+/** The check, when it is due (packCheckDue); the packs it started downloading. Never throws. */
+export async function refreshKeptPacks(
+  fetcher: typeof fetch = fetch,
+  store: PackStore = indexedDbStore,
+  nowMs: number = Date.now(),
+  connection: ConnectionHint | null = typeof navigator !== "undefined" ? ((navigator as Navigator & { connection?: ConnectionHint }).connection ?? null) : null,
+): Promise<PackInfo[]> {
+  if (!packCheckDue(keptPacks().length, lastPackCheck(), nowMs, connection)) return [];
+  if (packRetryWaiting(lastPackFailure(), nowMs)) return [];
+  return updateKeptPacks(fetcher, store, nowMs);
+}
+
+/**
+ * Keep the maps current with no control to press: checked a while after the app opens, when the phone comes back
+ * online, and when the app comes back to the front, each only when due (refreshKeptPacks). The unsubscribe.
+ */
+export function watchPackUpdates(win: Window = window): () => void {
+  const check = () => {
+    if (win.navigator.onLine !== false) void refreshKeptPacks();
+  };
+  const shown = () => {
+    if (win.document.visibilityState === "visible") check();
+  };
+  const timer = win.setTimeout(check, PACK_CHECK_DELAY_MS);
+  win.addEventListener("online", check);
+  win.document.addEventListener("visibilitychange", shown);
+  return () => {
+    win.clearTimeout(timer);
+    win.removeEventListener("online", check);
+    win.document.removeEventListener("visibilitychange", shown);
+  };
+}

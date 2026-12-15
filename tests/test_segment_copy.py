@@ -22,11 +22,12 @@ from routemaker.stress import Stress, StressAdjustment, StressResult
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-# The INSERT the writer used before COPY, verbatim.
+# The INSERT the writer used before COPY, with one placeholder for each column added since
+# (`walkers`, last).
 LEGACY_TEMPLATE = (
     "(%s,%s,ST_GeomFromText(%s,4326),%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,"
     "%s::text[],%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,"
-    "%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s)"
+    "%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s)"
 )
 
 
@@ -91,6 +92,7 @@ def _stress(rng: random.Random, i: int) -> StressResult:
             graph_oneway=rng.choice([None, True, False]),
             unsmoothed_tier=rng.choice([None, Stress.LTS3]),
             half=tier < Stress.AVOID and rng.random() < 0.5,
+            walkers=rng.choice([None, "few", "crowded"]),
         )
     if kind == 2:
         return StressResult(
@@ -119,6 +121,7 @@ def _stress(rng: random.Random, i: int) -> StressResult:
             display=rng.choice(["route_only", "map"]),
             half=kind == 3,
             computed_half=True,
+            walkers=rng.choice([None, "steady"]),
         ),
     )
 
