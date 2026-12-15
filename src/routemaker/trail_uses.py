@@ -14,10 +14,11 @@ Department of Environmental Protection open data), whose `TYPE` field names each
 trail's uses. A new state with such a record needs only a parser here. A way's own
 `bicycle` tag always wins: a manager's list opens a silent way, never one OSM closes.
 
-The record's `SURFACE` fills the same gap for the surface: a trail way OSM gives no
-`surface` takes the one its record names (`FL_OGT_SURFACES`), so it is drawn and rated
-as paved or unpaved rather than "surface unknown". OSM's own `surface` always wins, and
-a record that says "Unknown", or nothing, sets nothing.
+A trail way with no OSM `surface` takes its record's hard `SURFACE` (`FL_OGT_SURFACES`);
+OSM's own always wins, and soft, unknown or blank values set nothing. That surface is read
+by the trail-access rules too (`routemaker.trailaccess`), so a paved record takes a
+`bicycle=yes` park path off the unsurfaced-wild-trail mountain-bike guess: the land
+manager says it is paved.
 """
 
 from __future__ import annotations
@@ -41,9 +42,11 @@ def is_biking_type(kind: str) -> bool:
     return FL_OGT_BIKING_USE.casefold() in uses or FL_OGT_SHARED_USE.casefold() in uses
 
 
-# The layer's SURFACE values, as OSM surface words. "Unknown", "Other", "Water" (a
-# paddling trail), "Plastic" and "Masonry" (which paving is not said) and a blank set
-# nothing.
+# The layer's hard SURFACE values, as OSM surface words. The soft ones ("Unpaved (Soft
+# Surface)", "Earth/Native", "Gravel", "Sand") set nothing for now: the trail-access
+# rules would move a bike-open trail to mountain-bike-only on them, which the owner has
+# not decided. "Unknown", "Other", "Water" (a paddling trail), "Plastic" and "Masonry"
+# (which paving is not said) and a blank set nothing either.
 FL_OGT_SURFACES = {
     "Paved (Hard Surface)": "paved",
     "Asphalt": "asphalt",
@@ -51,10 +54,6 @@ FL_OGT_SURFACES = {
     "Boardwalk": "wood",
     "Wood": "wood",
     "Metal": "metal",
-    "Unpaved (Soft Surface)": "unpaved",
-    "Earth/Native": "ground",
-    "Gravel": "gravel",
-    "Sand": "sand",
 }
 
 
@@ -124,7 +123,9 @@ def opens(tags: Mapping[str, str]) -> bool:
 
 def takes_surface(tags: Mapping[str, str]) -> bool:
     """Whether a record's surface may be given to this way: a trail class OSM gives no
-    `surface`."""
+    `surface`, and no sidewalk or crossing (the street's, not the trail's)."""
+    if tags.get("footway") in ("sidewalk", "crossing"):
+        return False
     return tags.get("highway") in TRAIL_HIGHWAYS and "surface" not in tags
 
 

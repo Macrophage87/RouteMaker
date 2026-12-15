@@ -81,7 +81,7 @@ where it is not one `routemaker.scenic` looks for (a layer with none is refused)
 
 Florida's biking trails go to `trail-uses.json`, optional, read by the rebuild's
 override stage (`pipeline.trail_uses`): a silent trail way along one opens to bicycles,
-and one OSM gives no surface takes the record's surface where it names one:
+and an unsurfaced one takes the record's hard surface:
 
     --fl-trail-uses fl-ogt-existing-trails.geojson   FL DEP Office of Greenways and Trails
 
