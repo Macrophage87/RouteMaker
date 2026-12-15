@@ -60,6 +60,32 @@ def test_lanes_in_all_are_read_either_way_and_called_wrong_only_when_neither_fit
     ]
 
 
+def test_a_divided_road_s_lanes_in_all_fit_one_carriageway_of_half() -> None:
+    # One side of a divided road is a one-way way: its whole road has twice its lanes.
+    assert note_facts.disagreements("a 4-lane divided road", lanes=2, oneway=True) == []
+    assert note_facts.disagreements("4 lanes", lanes=1, oneway=True) == [
+        "says 4 lanes, the map has 1 in this direction"
+    ]
+    # A note that calls the road one-way gives this direction's lanes only.
+    assert note_facts.disagreements("4 lanes, a one-way street", lanes=2, oneway=True) == [
+        "says 4 lanes, the map has 2 in this direction"
+    ]
+
+
+def test_lanes_in_both_directions_are_read_in_all_or_each_way() -> None:
+    assert note_facts.stated("4 lanes in both directions") == {"lanes_total": (4,)}
+    assert note_facts.disagreements("4 lanes in both directions", lanes=2) == []
+    assert note_facts.disagreements("4 lanes in both directions", lanes=4) == []
+    assert note_facts.disagreements("4 lanes in both directions", lanes=1) == [
+        "says 4 lanes, the map has 1 each way"
+    ]
+
+
+def test_a_decimal_count_is_read_not_an_error() -> None:
+    assert note_facts.stated("2.5 to 3k cars a day") == {"count": (2500, 3000)}
+    assert note_facts.stated("about 2500.5 cars a day") == {"count": (2500, 2500)}
+
+
 def test_a_count_more_than_a_fifth_off_disagrees() -> None:
     assert note_facts.disagreements("about 10,000 cars a day", lanes=1, count=32676) == [
         "says 10,000 a day, the count is 32,676"

@@ -7,7 +7,8 @@ few forms raters write the facts in:
 
 - lanes each way: "2 lanes each way", "two lanes in each direction", "one lane each way",
   "a lane each way", "2 lanes per direction";
-- lanes in all: "4 lanes", "a two-lane road" (both directions together);
+- lanes in all: "4 lanes", "a two-lane road" (both directions together), and "4 lanes in both
+  directions", which is read either way too (in all, or each way);
 - lanes by direction: "one lane eastbound and two westbound", "2 lanes one way, 1 the other"
   (read as uneven lanes where it gives two figures; a note that ties lanes to a direction any
   other way is not read for lanes at all, never as "each way");
@@ -20,7 +21,9 @@ few forms raters write the facts in:
 and says where they disagree with the way's facts: lanes each way that are not the lanes of
 both directions (`lanes`, and `lanes_fewer` where the quieter one has fewer), lanes in all
 that are neither the road's total nor its lanes a direction (a bare "2 lanes" is read either
-way, and a note that may be read right is not called wrong), and a count more than
+way, and a note that may be read right is not called wrong; on a one-way way, which may be one
+side of a divided road, the whole road's lanes are twice this side's unless the note calls the
+road one-way), and a count more than
 `COUNT_MARGIN` and more than `COUNT_FLOOR` cars a day outside the stated figure or range. A
 note that states none of these, or a way with no such fact, is not compared. Used by the
 nightly rated-facts check (`core.rated_facts_live`) and
@@ -56,6 +59,8 @@ _EACH = (
     r"(?:each way|in each direction|each direction|per direction|a direction|in both directions)"
 )
 _RANGE = rf"(?:{_N}\s*(?:to|-|or)\s*)?"
+# The note calls the road itself one-way ("two lanes one-way", "a one way street").
+_ONE_WAY_ROAD = re.compile(r"\bone-way\b|\bone way (?:street|road|pair)\b", re.I)
 _EACH_WAY = re.compile(rf"\b{_RANGE}{_N}[ -]{_KIND}lanes? (?:of traffic )?{_EACH}", re.I)
 # "N lanes" or "an N-lane road" not followed by a direction; not a bike, turn or parking lane.
 _TOTAL = re.compile(rf"\b{_RANGE}{_N}[ -]{_KIND}lanes?\b(?! (?:of traffic )?{_EACH})", re.I)
@@ -104,7 +109,7 @@ def _count(text: str) -> int:
     text = text.lower().replace(",", "")
     if text.endswith("k"):
         return round(float(text[:-1]) * 1000)
-    return int(text)
+    return round(float(text))
 
 
 def _figures(found: re.Match) -> tuple[int, ...]:
@@ -152,7 +157,7 @@ def _counts(note: str) -> list[tuple[int, int | None, tuple[int, int]]]:
         low = _count(found.group(1))
         high = _count(found.group(2)) if found.group(2) else low
         if found.group(2) and found.group(2).lower().endswith("k") and low < 1000:
-            low *= 1000  # "8-15k"
+            low = _count(found.group(1) + "k")  # "8-15k", "2.5 to 3k"
         if low < MIN_COUNT or _OTHER_ROAD.search(_clause(note, found.start(), found.end())):
             continue
         # "30,000+": no upper end.
@@ -178,7 +183,10 @@ def stated(note: str) -> dict:
                 out["lanes_split"] = (more, fewer)
     else:
         each = _first(_EACH_WAY, note)
-        if each:
+        if each and each.group(0).lower().endswith("both directions"):
+            # "4 lanes in both directions": 4 in all or 4 each way, read either way as lanes in all.
+            out["lanes_total"] = _figures(each)
+        elif each:
             out["lanes_each_way"] = _figures(each)
         else:
             total = _first(_TOTAL, note)
@@ -242,7 +250,10 @@ def disagreements(
     if lanes and "lanes_total" in said:
         figures = said["lanes_total"]
         total = lanes if oneway else lanes + (fewer or lanes)
-        if not {total, lanes} & set(figures):
+        # A one-way way may be one carriageway of a divided road ("a 4-lane divided road" on a side
+        # with 2), so the whole road's total is read too, unless the note calls the road one-way.
+        whole = {lanes * 2} if oneway and not _ONE_WAY_ROAD.search(note) else set()
+        if not ({total, lanes} | whole) & set(figures):
             where = f"{lanes} in this direction" if oneway else _lanes_text(lanes, fewer)
             n = " to ".join(str(f) for f in figures)
             out.append(f"says {n} {_plural(figures[-1])}, the map has {where}")

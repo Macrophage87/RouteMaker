@@ -80,9 +80,14 @@ def _drafts() -> dict[str, dict]:
     names each row `<ADJUSTMENT_PREFIX><day>-<draft id>`)."""
     from .rerate_agent import ADJUSTMENT_PREFIX
 
-    by_id = dict(
-        RerateDraft.objects.exclude(facts={}).values_list("pk", "facts").iterator(chunk_size=CHUNK)
-    )
+    by_id = {
+        # The way's own count is one way's: a group of several is compared on its band, as
+        # the export writes it (`rerate_agent`).
+        pk: facts if len(ways or []) <= 1 else {k: v for k, v in facts.items() if k != "count"}
+        for pk, facts, ways in RerateDraft.objects.exclude(facts={})
+        .values_list("pk", "facts", "ways")
+        .iterator(chunk_size=CHUNK)
+    }
     out: dict[str, dict] = {}
     rows = Override.objects.filter(
         kind=Override.Kind.STRESS, value__adjustment_id__startswith=ADJUSTMENT_PREFIX

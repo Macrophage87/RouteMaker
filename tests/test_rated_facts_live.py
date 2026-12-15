@@ -187,7 +187,19 @@ def test_the_facts_come_from_what_the_worker_has(k_street, stored) -> None:
         "lanes 2, two way, 8,000-11,999, facility none; r",
     )
     pin(8108, adjustment="hand-written")
+    # A draft of several ways: one way's count is not the group's, as the export leaves it out.
+    group = RerateDraft.objects.create(
+        key="f:2",
+        source="facts_changed",
+        osm_way_id=8109,
+        ways=[8109, 8110],
+        level="2",
+        status="exported",
+        facts={"speed_mph": 25, "count": 900},
+    )
+    pin(8109, adjustment=f"{ADJUSTMENT_PREFIX}2026-12-05-{group.pk}")
     found = live_check.stored()
+    assert found[8109].facts["speed_mph"] == 25 and "count" not in found[8109].facts
     assert found[K_ST].facts == STALE
     assert found[8106].facts["speed_mph"] == 25
     assert found[8107].facts["lanes"] == 2
