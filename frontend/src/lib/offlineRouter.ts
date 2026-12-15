@@ -28,6 +28,9 @@ export const EDGE_FIELDS = 6;
 export const EDGE_ONEWAY = 1; // ridden from its first node to its second only
 export const EDGE_WALK = 2; // walk the bike (steps, a dismount path)
 export const EDGE_UNPAVED = 4;
+/** A sidewalk or crosswalk ridden as one (pipeline/offline_network.py ridden_sidewalk): drawn as grey concrete, as an
+ * online route's `sidewalk` span is. A network built before it has none. */
+export const EDGE_SIDEWALK = 8;
 
 /**
  * The road network around a route, as the server sends it (JSON).
@@ -99,6 +102,8 @@ export interface OfflineWayBack {
   joinAtM: number;
   /** The worst stress level ridden (times 2, as the network's). */
   worstLevel2: number;
+  /** Its stretches at one level, surface and kind, in metres along it: each drawn in its own colour. */
+  spans: OfflineSpan[];
 }
 
 interface Adjacent {
@@ -465,9 +470,10 @@ function pathOf(g: CorridorGraph, pieces: Piece[]): Omit<OfflineWayBack, "durati
     const at = piece.e * EDGE_FIELDS;
     const level2 = g.edges[at + 3];
     const unpaved = !!(g.edges[at + 4] & EDGE_UNPAVED);
+    const sidewalk = !!(g.edges[at + 4] & EDGE_SIDEWALK);
     const last = spans[spans.length - 1];
-    if (last && last.level2 === level2 && last.unpaved === unpaved) last.toM = toM;
-    else if (toM > fromM) spans.push({ fromM, toM, level2, unpaved });
+    if (last && last.level2 === level2 && last.unpaved === unpaved && !!last.sidewalk === sidewalk) last.toM = toM;
+    else if (toM > fromM) spans.push({ fromM, toM, level2, unpaved, ...(sidewalk ? { sidewalk } : {}) });
   };
   // A stretch ridden for under half a metre (the rider standing on the junction its edge sets out from) is not ridden:
   // its level is not the path's worst. Our default.
@@ -502,14 +508,15 @@ function pathOf(g: CorridorGraph, pieces: Piece[]): Omit<OfflineWayBack, "durati
     if (movement) turns.push({ atM, movement, street: curName });
     atM += curM;
   }
+  const distanceM = pathM(line);
   return {
     line,
-    distanceM: pathM(line),
+    distanceM,
     turns,
     startStreet: nameOf(g, opening.e),
     startBearingDeg,
     worstLevel2: worst >= 0 ? worst : g.edges[pieces[0].e * EDGE_FIELDS + 3],
-    spans: spans.length ? spans : [{ fromM: 0, toM: 0, level2: g.edges[pieces[0].e * EDGE_FIELDS + 3], unpaved: !!(g.edges[pieces[0].e * EDGE_FIELDS + 4] & EDGE_UNPAVED) }],
+    spans: spans.length ? spans : [{ fromM: 0, toM: distanceM, level2: g.edges[pieces[0].e * EDGE_FIELDS + 3], unpaved: !!(g.edges[pieces[0].e * EDGE_FIELDS + 4] & EDGE_UNPAVED) }],
   };
 }
 
@@ -519,6 +526,8 @@ export interface OfflineSpan {
   toM: number;
   level2: number;
   unpaved: boolean;
+  /** A sidewalk or crosswalk ridden as one (EDGE_SIDEWALK); absent elsewhere. */
+  sidewalk?: boolean;
 }
 
 // ---- Go with no signal: a new route, from a place to a place ------------------------------------------------------

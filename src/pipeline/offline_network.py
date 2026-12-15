@@ -20,12 +20,18 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from routemaker import sidewalks
+from routemaker.facility import SHARED_SIDEWALK_PREFIX
 from routemaker.tags import ONEWAY_JUNCTIONS
 
 # Edge flags, as frontend lib/offlineRouter.ts reads them.
 EDGE_ONEWAY = 1
 EDGE_WALK = 2
 EDGE_UNPAVED = 4
+# A sidewalk or crosswalk ridden as one, as a route's `sidewalk` span says it (core.routing
+# `_sidewalk_read`): the phone draws it as grey concrete, as an online route does. A network
+# built before the flag has none, and its sidewalks keep their level's colour.
+EDGE_SIDEWALK = 8
 
 # The stress level times 2 the network carries for Avoid (tier 5).
 AVOID_LEVEL2 = 10
@@ -110,6 +116,7 @@ def offline_way(
     walk_bike: bool,
     unpaved: bool | None,
     mtb_only: bool,
+    sidewalk: bool = False,
 ) -> OfflineWay | None:
     """The way as the network takes it, or None where a bicycle may not ride it (an access
     reason that closes it, a singletrack trail kept for mountain biking, which the way back never
@@ -123,6 +130,8 @@ def offline_way(
         flags |= EDGE_WALK
     if unpaved:
         flags |= EDGE_UNPAVED
+    if sidewalk:
+        flags |= EDGE_SIDEWALK
     direction = bicycle_direction(tags)
     name = tags.get("name") or None
     return OfflineWay(
@@ -134,6 +143,15 @@ def offline_way(
         direction=direction,
         name=name,
     )
+
+
+def ridden_sidewalk(rule: str | None, adjusted: bool, side_name: str | None) -> bool:
+    """Whether a way is a sidewalk or crosswalk ridden as one, by the route line's own rule
+    (core.routing `_sidewalk_read`): one the last-resort rule priced with no override row, or a
+    way named "sidewalk beside" a street."""
+    if not adjusted and rule == sidewalks.LAST_RESORT_RULE:
+        return True
+    return bool(side_name) and side_name.startswith(SHARED_SIDEWALK_PREFIX)
 
 
 def length_m(points: Sequence[tuple[float, float]]) -> float:

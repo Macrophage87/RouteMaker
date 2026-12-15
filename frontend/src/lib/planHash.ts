@@ -8,7 +8,7 @@
  */
 import { MAX_POINTS, insideCoverage, type LonLat } from "./geo.ts";
 import { AVOID_GRAVEL_BECOMES, PRESET_ALIASES, parsePreset, type PresetId } from "./presets.ts";
-import { VIA_MARKS, decodeDrawn, decodeStopDetails, decodeStopIcons, decodeStopNames, decodeVias, drawnLegs, encodeStopDetails, encodeStopIcons, encodeStopNames, stopDetails, stopIcons, stopNames } from "./pointKinds.ts";
+import { VIA_MARKS, decodeDrawn, decodeExact, exactIndices, decodeStopDetails, decodeStopIcons, decodeStopNames, decodeVias, drawnLegs, encodeStopDetails, encodeStopIcons, encodeStopNames, stopDetails, stopIcons, stopNames } from "./pointKinds.ts";
 import { STRESS_DEFAULT_AT, fitDials, isBike, isCarrying, isWhen, type Dials } from "./dials.ts";
 import { METRES_PER_MILE } from "./format.ts";
 import { decodePoints, encodePoints } from "./linkCode.ts";
@@ -67,6 +67,11 @@ export interface Plan {
   vias: number[];
   /** The legs drawn in Plan's manual mode (`line=0,2`: leg i runs from point i to i + 1); empty for an older link. */
   drawn: number[];
+  /**
+   * The points asked for exactly where they are (`ex=0,3`, Stephen 2026-12-14: Plan's "Exact spot", the connector's
+   * `exact_points`), by index: any point, a via's or a stop's too; empty for an older link.
+   */
+  exact: number[];
   /** The stops' own names by index (`sn=2:Union Market`, Stephen 2026-10-24); empty for an older link. */
   names: Map<number, string>;
   /** The route's notes (`nt=c,lon,lat,words`, lib/routeNotes.ts; 2026-11-10); empty for an older link. */
@@ -98,6 +103,8 @@ export function encodePlan(
   icons: ReadonlyMap<number, NoteIcon> = stopIcons(points, VIA_MARKS.iconOf, VIA_MARKS.isVia, dials?.loop === true),
   // The stops' details, likewise (2026-12-13).
   details: ReadonlyMap<number, string> = stopDetails(points, VIA_MARKS.detailsOf, VIA_MARKS.isVia, dials?.loop === true),
+  // The points asked for exactly where they are, likewise (2026-12-14), so a link, a saved route and a kept route's key carry it.
+  exact: readonly number[] = exactIndices(points, VIA_MARKS.isExact),
 ): string {
   const params = new URLSearchParams();
   if (points.length) {
@@ -108,6 +115,8 @@ export function encodePlan(
   if (vias.length) params.set("via", vias.join(","));
   // The legs drawn in Plan's manual mode (v0.9.1): a new field an older link does not have, and means none.
   if (drawn.length) params.set("line", drawn.join(","));
+  // The points asked for exactly where they are (2026-12-14), as the connector writes it (`ex=0,3`); absent is none.
+  if (exact.length) params.set("ex", exact.join(","));
   // The stops' own names (2026-10-24): a new field an older link does not have, and means none.
   for (const value of encodeStopNames(names)) params.append("sn", value);
   // The route's notes (2026-11-10): a new field an older link does not have, and means none.
@@ -251,5 +260,5 @@ export function decodePlan(hash: string): Plan {
     mtbLevel: numberOrUndefined(params.get("level")),
     mtbPreferred: numberOrUndefined(params.get("prefer")),
   });
-  return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), details: decodeStopDetails(params.getAll("sd"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => insideCoverage(note.at)), preset, dials };
+  return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), exact: decodeExact(params.get("ex"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), details: decodeStopDetails(params.getAll("sd"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => insideCoverage(note.at)), preset, dials };
 }

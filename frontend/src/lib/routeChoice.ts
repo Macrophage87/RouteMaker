@@ -15,7 +15,7 @@ import { routeCasing } from "./routeColours.ts";
 
 /**
  * The colours: the rider's own route keeps the route's blue (its casing in the High contrast palette); More direct a
- * near-black and Trailmaxxed a teal, both away from the stress tiers' greens, amber, red and violet; the router's own
+ * near-black and Calmer (once "Trailmaxxed") a teal, both away from the stress tiers' greens, amber, red and violet; the router's own
  * other routes (at the top of the slider) a grey. Each is at least 4.5:1 on white, the halo its name is drawn on.
  */
 export const CHOICE_DIRECT = "#1f2937";
@@ -27,7 +27,7 @@ export const CHOICE_CASING_LAYER = "route-choice-casing";
 export const CHOICE_CASING_OPACITY = 0.7;
 export const CHOICE_LINE_OPACITY = 0.55;
 
-/** A route's colour by its row: the rider's own first, then More direct, Trailmaxxed, and the router's others. */
+/** A route's colour by its row: the rider's own first, then More direct, Calmer, and the router's others. */
 export function choiceColour(route: RouteResponse, index: number): string {
   if (index === 0) return routeCasing();
   if (route.neighbour?.kind === "direct") return CHOICE_DIRECT;
@@ -46,7 +46,7 @@ export function choiceColours(picked: RouteResponse | null): string[] | null {
   return routes.length < 2 ? null : routes.map(choiceColour);
 }
 
-/** A route's name on the map: "Your route", "More direct", "Trailmaxxed", "Route 2". */
+/** A route's name on the map: "Your route", "More direct", "Calmer", "Route 2". */
 export function choiceName(route: RouteResponse, index: number): string {
   if (index === 0) return "Your route";
   if (route.neighbour) return NEIGHBOUR_NAME[route.neighbour.kind];

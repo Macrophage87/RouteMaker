@@ -325,6 +325,13 @@ arterial's junction never reads the arterial's crossing.
   1,600 at 3, 2,800 at 3.5, 4,000 at 4, two miles (10,560 ft) at 5, and 7,280 at 4.5.
   The 4.5 figure is halfway between 4 and 5, Claude's default and unmeasured. The ride
   time multiplies it as it does the model's cost (section 7), without the model's floors.
+  One exception: a crossing or left rated 2 (up to 2.5) where the rider gives way to
+  traffic that does not stop (a stop sign or nothing on the rider's approach, a crosswalk
+  alone included; not a signal, an all-way stop or a stop for the cross traffic) costs
+  400 ft, half the 2.5 price (`RATER_GIVE_WAY_FT`, `rater_gives_way`; our default,
+  unmeasured), with no dot on the map. The owner, of Fairfax Rd's zebra crossing of Wilson
+  Ln (MD 188), Bethesda, beside an all-way stop: "It's a quality crosswalk and a great
+  step, but a 4 way stop is well protected." 1.5 and below still cost nothing.
   A junction rated 2.5 or more for some movement is read even where no road there is busy.
 - **A divided road is charged once.** Both of its carriageway nodes carry the whole
   road's crossing, so its rated crossings count at the dearest node, with no refuge credit
@@ -335,11 +342,20 @@ arterial's junction never reads the arterial's crossing.
   the same control and movement, and held between 0.5x and 2x
   (`junction_delay.rater_scaled`; the limits are Claude's default, unmeasured). The
   measured figures set each class, and the raters rank junctions within it.
+- **All-way stops.** Where the junction model reads an all-way stop (a stop sign on the
+  rider's approach and on a crossing road's, OSM `stop=all` included), the delay model
+  times one stop, `STOP_DELAY_S` (8 s), not the wait for a gap in a busier road
+  (`intersections.all_way_points`, `junction_delay.waits`). A rated all-way stop below 2.5
+  keeps its event at nothing so its point reaches the delay model, as a signal's does.
 
 ## 9. Still open
 
 Everything above is built. These points are not settled:
 
+- **All-way stops read from side streets:** a stop sign on the opposite side street with a
+  different name can be read as a cross stop, so a two-way stop there is timed as one stop and
+  skips the rated-2 give-way price. All-way stops on quiet streets (no event) still get the gap
+  wait, not the 8 s stop.
 - **The 116-route sample** (decision 468): a new run of the project's 116-route sample,
   with every junction counted, to show the owner before the change is merged. Stephen
   chose to run it after Valhalla 3.9.1 is deployed.

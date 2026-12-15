@@ -56,7 +56,7 @@ const DIRECT = { ...route(BOWED, { duration_s: 1500, s: [3000, 1034, 1966, 0] })
 const TRAIL = { ...route(WEST, { duration_s: 2100, s: [4448, 2000, 0, 0] }), neighbour: { kind: "calmer" as const, stress: 100, line: "" } };
 const PICKED: RouteResponse = { ...OWN, candidates: [DIRECT, TRAIL] };
 
-test("each route is told by its own colour: the rider's in the route's own, More direct and Trailmaxxed apart", () => {
+test("each route is told by its own colour: the rider's in the route's own, More direct and Calmer apart", () => {
   assert.deepEqual(choiceColours(PICKED), [routeCasing(), CHOICE_DIRECT, CHOICE_TRAILMAXXED]);
   const router = { ...OWN, candidates: [route(BOWED)] };
   assert.deepEqual(choiceColours(router), [routeCasing(), CHOICE_OTHER]);
@@ -70,7 +70,7 @@ test("on the map each route says what it trades against the rider's own: time an
   const routes = [PICKED, DIRECT, TRAIL];
   assert.equal(choiceLabel(routes, 0), "Your route, 30 min");
   assert.equal(choiceLabel(routes, 1), "More direct\n−5 min, +0.6 mi (1.0 km) on busy roads");
-  assert.equal(choiceLabel(routes, 2), "Trailmaxxed\n+5 min, −0.6 mi (1.0 km) on busy roads");
+  assert.equal(choiceLabel(routes, 2), "Calmer\n+5 min, −0.6 mi (1.0 km) on busy roads");
 });
 
 test("the routes not chosen are drawn, every route is named, each where it parts from the others", () => {

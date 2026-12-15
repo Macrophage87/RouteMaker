@@ -11,12 +11,14 @@ from core import offline_network, ratelimit
 from pipeline.offline_network import (
     AVOID_LEVEL2,
     EDGE_ONEWAY,
+    EDGE_SIDEWALK,
     EDGE_UNPAVED,
     EDGE_WALK,
     OfflineWay,
     bicycle_direction,
     level2_of,
     offline_way,
+    ridden_sidewalk,
     split_edges,
 )
 
@@ -82,6 +84,27 @@ def test_flags_and_located_nodes():
     assert way.flags == EDGE_WALK | EDGE_UNPAVED
     assert way.node_ids == (10, 11, 12)
     assert _way(tags={"highway": "steps"}).flags & EDGE_WALK
+
+
+def test_a_ridden_sidewalk_is_flagged_as_the_route_line_marks_it():
+    """The phone draws a sidewalk as grey concrete, as an online route does (2026-12-14: a
+    ride's no-signal way back drew a signed sidewalk path red): flagged by the route line's own
+    rule, and a way without it keeps its flags as before."""
+    from routemaker import sidewalks
+    from routemaker.facility import SHARED_SIDEWALK_PREFIX
+
+    assert ridden_sidewalk(sidewalks.LAST_RESORT_RULE, False, None)
+    # An override row's rating (a rater's side path) is no sidewalk on the route line.
+    assert not ridden_sidewalk(sidewalks.LAST_RESORT_RULE, True, None)
+    assert ridden_sidewalk("path", False, SHARED_SIDEWALK_PREFIX + "Little Falls Parkway")
+    assert not ridden_sidewalk("path", False, "Little Falls Parkway")
+    assert not ridden_sidewalk(None, False, None)
+    sidewalk = _way(tags={"highway": "footway", "footway": "sidewalk"}, tier=1, sidewalk=True)
+    assert sidewalk.flags == EDGE_SIDEWALK
+    assert sidewalk.level2 == 2
+    assert _way().flags & EDGE_SIDEWALK == 0
+    # Cut into edges, the flag rides along.
+    assert all(edge.flags & EDGE_SIDEWALK for edge in split_edges([sidewalk]))
 
 
 def _ow(osm_id, nodes, direction=0, name=None):
@@ -293,6 +316,7 @@ def test_the_flags_match_the_phones_reader() -> None:
     assert ts("EDGE_ONEWAY") == pipeline_network.EDGE_ONEWAY
     assert ts("EDGE_WALK") == pipeline_network.EDGE_WALK
     assert ts("EDGE_UNPAVED") == pipeline_network.EDGE_UNPAVED
+    assert ts("EDGE_SIDEWALK") == pipeline_network.EDGE_SIDEWALK
     assert ts("EDGE_FIELDS") == 6
     assert ts("CORRIDOR_GRAPH_VERSION") == offline_network.VERSION
 
