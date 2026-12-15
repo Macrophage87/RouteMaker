@@ -1111,7 +1111,7 @@ prune() {
 	# shellcheck disable=SC2012
 	ls -1t "$cd_dir/runs"/*.log 2>/dev/null | tail -n +31 | while IFS= read -r f; do rm -f -- "$f"; done
 	# shellcheck disable=SC2012
-	ls -1t "$cd_dir/runs"/*.out 2>/dev/null | tail -n +11 | while IFS= read -r f; do rm -f -- "$f"; done
+	ls -1t "$cd_dir/runs"/*.out 2>/dev/null | tail -n +11 | while IFS= read -r f; do rm -f -- "$f" "$f.rc" "$f.pid"; done
 	rm -rf "$cd_dir/build"; mkdir -p "$cd_dir/build"
 }
 
@@ -1404,7 +1404,9 @@ detach() { # command args...
 	out="$cd_dir/runs/$(utc)-$1.out"; : >"$out" || die "cannot write $out"
 	# shellcheck disable=SC2016 # expanded by the detached bash: $0 is the output file
 	wrapper='echo $$ >"$0.pid"; "$@" </dev/null >>"$0" 2>&1; echo $? >"$0.rc.new" && mv -f "$0.rc.new" "$0.rc"'
-	if [ "$how" = auto ] && command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+	# Without linger the user manager stops at logout and would TERM the unit: setsid instead.
+	if [ "$how" = auto ] && command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 \
+		&& [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; then
 		systemd-run --user --quiet --collect --unit="routemaker-$1-$(utc)" --setenv=RM_CD_DETACHED=1 \
 			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "$wrapper" "$out" bash "$self" "$@" \
 			</dev/null >/dev/null 2>&1 || die "systemd-run could not start $1; nothing has changed (RM_CD_DETACH=setsid tries without it)"
