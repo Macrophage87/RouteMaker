@@ -14,4 +14,4 @@
 
 ## Review lenses
 
-Correctness, operations, spec, scope, tests, accessibility, simplicity (taps, walls of text, scrolling), docs.
+Correctness, operations, spec, scope, tests, accessibility, simplicity (taps, walls of text, scrolling; flags wordy new text and proposes the shorter wording, the owner, 2026-12-15: "We don't want a novel on a routing app"), docs.

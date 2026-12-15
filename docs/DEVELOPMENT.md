@@ -965,7 +965,7 @@ merges into the band). A one-colour route keeps its 11 px white casing.
 **Lane marks on the route.** In the white band, either side of the section,
 the route carries the map's own facility rails for the lanes it rides
 (`routeLaneMarks`, `route-lanes` source, `routeLaneLayers`; Stephen,
-2026-11-01): a protected lane's magenta posts, a painted lane's pale violet
+2026-11-01): a protected lane's dark teal blocks, a painted lane's pale violet
 dots, as `line-gap-width` rails half a pixel outside the section's ring or
 halo and a pixel inside the casing (thinner on the wider sections). Painted
 lanes on LTS 4 and Avoid follow the high-stress lanes switch. None on a Mass

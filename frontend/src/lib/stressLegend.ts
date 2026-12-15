@@ -544,7 +544,7 @@ export const GO_KEY_SHOW_ALL = t("Show all");
 /** The toggles' keyboard way to show only one, in their accessible description. */
 export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 /** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap a level or bike facility to fade or show it on the map; hold it or Ctrl-click it to show only that one.";
+export const PLAN_KEY_HINT = "Tap a level or facility to fade or show it; hold or Ctrl-click to show only that one.";
 export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 
 /**

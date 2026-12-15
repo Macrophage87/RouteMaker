@@ -29,20 +29,17 @@ import common
 R_KEY_FILTER = {
     "using": [
         ("""comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line.""",
-         """comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line. Tap a level in
-the key, in Go or in Plan's Traffic stress key, to fade it on the map (in Plan, a bike facility too, such as
-protected lanes), so the rest stand out, and tap it again or <strong>Show all</strong> to bring it back. Hold a row (or
-Ctrl-click it) to show only that one, such as only the protected lanes, with the rest faded, and do it again to show
-everything. The mountain-bike trails' key works the same way, under their switch in Layers: tap a difficulty, such as
-Level 4 (red), to fade those trails, or hold one to show only that difficulty. It all resets when you reload the page
-or start a ride.""", 1),
+         """comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line. Tap a level
+in the key (in Plan, a bike facility too) to fade it on the map so the rest stand out; tap it again or
+<strong>Show all</strong> to bring it back. Hold a row (or Ctrl-click it) to show only that one. The mountain-bike
+trails' key in Layers works the same way. It resets on reload or when a ride starts.""", 1),
     ],
     "accessibility": [
         ("""compass shows only while the map is turned away from north.</p>
 <h3>Screen-reader detail</h3>""",
          """compass shows only while the map is turned away from north.</p>
-<p>Each level in the map key is a button you can press to fade or show it; Shift+Enter shows only that one. A faded
-row is dimmed and set in italics, not only recolored.</p>
+<p>Each level in the map key is a button that fades or shows it; Shift+Enter shows only that one. A faded row is
+dimmed and italic, not only recolored.</p>
 <h3>Screen-reader detail</h3>""", 1),
     ],
 }
@@ -103,10 +100,9 @@ without JavaScript; a script then draws the headline map and turns the places in
     "assistants": [
         ("""opens with a map you can zoom, showing every such place with its marker; choosing one goes to its section. The list
 of sections under the map has the same links, for keyboards, screen readers and pages without JavaScript.</li>""",
-         """opens with a map you can zoom, showing every such place with its marker, and beside it the places ranked in the
-order sent, each a card with its level, up to six short facts (lanes, speed, cars a day) and the trips a fix gains.
-Choosing a card or a marker zooms the map to that place and opens its words, with a link to Google Street View
-there; other sections are closed folds after the list.</li>""", 1),
+         """opens with a map you can zoom, showing every such place with its marker, and beside it the places ranked, each a
+card with its level, a few short facts and the trips a fix gains. Choosing one zooms the map to it and opens its
+words and a Google Street View link; other sections are folds after the list.</li>""", 1),
     ],
 }
 

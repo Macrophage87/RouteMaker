@@ -7656,9 +7656,9 @@ TOOLS = [
             " To revise it, send the same slug with replace: true (sections are replaced); a"
             " post that has left draft is refused. Refused too if the route starts, ends or"
             " stops in the admin's Home circle. Answers the draft page's link and its figures."
-            " Write for a reader new to the project who just clicked the link: what the ride is"
-            " first; calm and busy explained once, with no LTS numbers or half levels in the"
-            " main text; most important first, details later; no jargon or internal names."
+            " Write short, for a newcomer who just clicked the link: the ride first; calm and"
+            " busy explained once, no LTS numbers or half levels in the main text; most"
+            " important first, details later; no jargon or internal names."
         ),
         "inputSchema": {
             "type": "object",
@@ -7759,11 +7759,11 @@ TOOLS = [
             " subheading, lines starting '- ' a bulleted list. A section with a marker or map"
             " shape is a place: a card in the ranked list beside the headline map (level,"
             " chips, trips), which opens it with its body; a shape is drawn on the map."
-            " Write for a reader new to the project who just clicked the link: say what the"
-            " post is in the first sentence or two; explain calm (streets most people, kids and"
-            " nervous riders included, would ride) and busy once, then say calm or busy, with no"
-            " LTS numbers or half levels in the main text; one number per place, said plainly;"
-            " most important first, details and method in folds; no jargon or internal names."
+            " Write short, for a newcomer who just clicked the link: what the post is first;"
+            " calm (streets most people, kids and nervous riders included, would ride) and busy"
+            " explained once, no LTS numbers or half levels in the main text; one plain number"
+            " per place; most important first, details and method in folds; no jargon or"
+            " internal names."
             " Answers the draft page's link and an upload_url for each figure and file"
             " described."
         ),

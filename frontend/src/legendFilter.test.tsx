@@ -234,7 +234,7 @@ test("show only this from the keyboard: Shift+Enter, described on each toggle by
 
 test("Plan: only Protected fades every level and the other facilities; only a level keeps the facilities as they are", async () => {
   const screen = await render(<StressLegend facilities={new Set(["path", "protected", "lane"])} zoom={15} shown />);
-  assert.ok(screen.text().includes("hold it or Ctrl-click it to show only that one"));
+  assert.ok(screen.text().includes("hold or Ctrl-click to show only that one"));
   await clickWith(screen.button("Protected"), { ctrlKey: true });
   assert.deepEqual(mapLevelFilter(), { levels: [1, 2, 3, 4, 5], facilities: ["lane", "path"], mtb: [] });
   assert.equal(pressed(screen.button("Protected")), "true");
