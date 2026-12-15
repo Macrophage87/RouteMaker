@@ -6633,7 +6633,8 @@ the last day. What is read:
 | Anne Arundel County (`aacounty`) | `aacounty.org/recreation-parks/about-us/closings-cancellations` | one entry: badge, title, words |
 
 Not read yet (checked 2026-11-12): **Montgomery Parks** posts trail closures as news items and
-has no closures list page (its rainout-line status covers natural-surface trails only);
+has no closures list page (its rainout-line status covers natural-surface trails only; the
+closure agent below reads its Rock Creek park pages since v0.42.0);
 **Arlington County**'s pages answer 403 to a script; **Prince George's** parks' alerts page is
 filled in the browser from Nixle. Each needs its own look before it can be watched.
 
@@ -6722,8 +6723,15 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 
 - **Pages** (`closure_agent.SOURCES`): NOVA Parks, the C&O conditions, Anne Arundel's closings
   (through their tested readers), the Fairfax County Park Authority's alerts, Montgomery Parks'
-  trail status, Rock Creek Park's alerts, Baltimore County's road closures and the City of
-  Laurel's road closures. Baltimore County's and Laurel's answered the beta's worker 403 on
+  trail status (its rainout line), Montgomery Parks' Rock Creek Stream Valley Park and Rock Creek
+  Regional Park pages (v0.42.0), Rock Creek Park's alerts, Baltimore County's road closures and
+  the City of Laurel's road closures. Montgomery Parks' rainout line gives only open or closed for
+  the weather; it posts a trail's construction closures on the park's own page, so the Rock Creek
+  Trail bridge between Randolph Hills Park and Dewey Park (September to mid-December 2026) and
+  the Lakeside Trail's closures were missed until v0.42.0. Its park pages are read where the page
+  listed trail notices on 2026-12-15 (keys `mcrcsv` and `mcrcrp`); Sligo Creek's, Northwest
+  Branch's, Cabin John's, Little Falls' and Paint Branch's stream-valley park pages, on the same
+  layout, listed none that day and are one `Source` line each to add when one does. Baltimore County's and Laurel's answered the beta's worker 403 on
   2026-11-28 (their bot screens; the agent says who it is and does not pose as a browser); the
   run line names any page that cannot be read. Arlington's long-term traffic alerts are left out:
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
@@ -6779,7 +6787,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   and a page past it keeps what was last drawn from it. The rows have no account (the worker's
   `reviewed_closures.WORKER`), count against `WORKER_OPEN_MAX` (60, our default), and
   the agent never touches a closure without its `a:` key: the session agent's and a person's are
-  left alone. The run row's detail reads like "read 6 of 8 pages, asked 1; entered 2, extended
+  left alone. The run row's detail reads like "read 8 of 10 pages, asked 1; entered 2, extended
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
   trail is automatically marked closed or open have it post in closure-feed on routemaker"): each

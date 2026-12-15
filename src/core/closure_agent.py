@@ -136,6 +136,11 @@ class Source:
 # rest were found on 2026-11-28 to list closures as text. Baltimore County's and Laurel's answered
 # the beta's worker 403 that day (their bot screens): the run line names a page that cannot be
 # read. Arlington's long-term traffic alerts are left out: its site refuses the beta's address.
+# Montgomery Parks' rainout line gives only weather status; it posts a trail's construction
+# closures on the park's own page (v0.42.0: the Rock Creek Trail bridge between Randolph Hills
+# and Dewey parks, Sept to Dec 2026, was missed). Its stream-valley and regional parks with a main
+# paved trail are read where the page listed trail notices on 2026-12-15; Sligo Creek's, Northwest
+# Branch's, Cabin John's, Little Falls' and Paint Branch's pages listed none that day.
 SOURCES = (
     Source("nova", "NOVA Parks", pa.NOVA.page, "Virginia"),
     Source("choh", "NPS, C&O Canal", pa.CHOH.page, "Maryland"),
@@ -150,6 +155,18 @@ SOURCES = (
         "mcparks",
         "Montgomery Parks",
         "https://www.montgomeryparks.org/activities/park-trails/rainoutline-trails-operating-status/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mcrcsv",
+        "Montgomery Parks, Rock Creek Stream Valley Park",
+        "https://www.montgomeryparks.org/parks-and-trails/rock-creek-stream-valley-park/",
+        "Montgomery County, Maryland",
+    ),
+    Source(
+        "mcrcrp",
+        "Montgomery Parks, Rock Creek Regional Park",
+        "https://www.montgomeryparks.org/parks-and-trails/rock-creek-regional-park/",
         "Montgomery County, Maryland",
     ),
     Source(
