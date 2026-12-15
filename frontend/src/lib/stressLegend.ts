@@ -10,7 +10,7 @@
  * roads and every street, "Both from 12".
  * Written with createElement so a test renders it (as pointsList.ts).
  */
-import { createElement as h, Fragment, type ReactElement } from "react";
+import { createElement as h, Fragment, type MouseEvent, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
 import { METRES_PER_MILE, formatDistance } from "./format.ts";
@@ -30,6 +30,7 @@ import {
   UNKNOWN_SURFACE_DASH,
   UNPAVED_DASH,
   accessibilityOn,
+  anyHiddenOnMap,
   currentTiers,
   halfStep,
   mtbTrailPaint,
@@ -38,9 +39,12 @@ import {
   MTB_TICKS,
   mtbLevelPaint,
   legendWidths,
+  setFacilityShown,
+  setLevelShown,
+  showAllOnMap,
   unpavedWidth,
 } from "../stressStyle.js";
-import { useHighStressLanes, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
+import { useHighStressLanes, useMapLevelFilter, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
 import { HIGH_STRESS_LANES_LABEL } from "./highStressLanesSwitch.ts";
 import { isPlainClick, rememberPlanForPage, tabSession } from "./signIn.ts";
 import { STEP_WORDS } from "./stepWords.ts";
@@ -415,6 +419,57 @@ const row = (key: string | number, swatch: ReactElement, short: string, label: s
   );
 
 /**
+ * A key row that is also a toggle (beta feedback, 2026-12-15; stressStyle.js mapLevelFilter): its swatch and name are
+ * a button, pressed while the level or facility shows on the map; a hidden one's row is dimmed and its name struck
+ * through, so the state is not in colour alone. The long words stay beside the button, out of its name.
+ */
+const toggleRow = (
+  key: string | number,
+  swatch: ReactElement,
+  short: string,
+  label: string,
+  shown: boolean,
+  onToggle: (shown: boolean) => void,
+  className?: string,
+) =>
+  h(
+    "li",
+    { key, className: ["legend-toggle-row", shown ? null : "legend-hidden", className].filter(Boolean).join(" ") },
+    h(
+      "button",
+      { type: "button", className: "legend-toggle", "aria-pressed": shown, onClick: () => onToggle(!shown) },
+      swatch,
+      h("span", { className: "stress-name" }, short),
+    ),
+    label === short ? null : h("span", { className: "stress-label" }, label),
+  );
+
+/** Go's hint under its key, and the reset that appears once anything is hidden. */
+export const GO_KEY_HINT = t("Tap a level to hide or show it");
+export const GO_KEY_SHOW_ALL = t("Show all");
+/** Plan's hint over its legend (Plan is in English). */
+export const PLAN_KEY_HINT = "Tap a level or bike facility to hide or show it on the map.";
+
+/**
+ * The hint, and "Show all" while anything is hidden. Show all moves the focus to the first toggle beside it (the key's
+ * first level), as it goes itself once pressed.
+ */
+function LegendFilterBar({ hint, showAll }: { hint: string; showAll: string }): ReactElement {
+  const hidden = anyHiddenOnMap(useMapLevelFilter());
+  const reset = (event: MouseEvent<HTMLButtonElement>) => {
+    const first = event.currentTarget.closest(".legend-filter")?.parentElement?.querySelector<HTMLButtonElement>(".legend-toggle");
+    showAllOnMap();
+    first?.focus();
+  };
+  return h(
+    "p",
+    { className: "hint legend-filter" },
+    h("span", null, hint),
+    hidden ? h("button", { type: "button", className: "link legend-show-all", onClick: reset }, showAll) : null,
+  );
+}
+
+/**
  * The mountain-bike trail layer's rows (452a, 456): the unrated trails' brown dashes, then each level, in words.
  * Empty once the trails are routable.
  */
@@ -467,6 +522,7 @@ export function StressLegend({
 }): ReactElement {
   useStressStyle();
   const showHighLanes = useHighStressLanes();
+  const hidden = useMapLevelFilter();
   const tiers = currentTiers();
   const widths = legendWidths(tiers);
   return h(
@@ -474,14 +530,19 @@ export function StressLegend({
     null,
     h("p", { className: "hint lts-means" }, LTS_MEANS),
     h(StressPageLink, null),
+    h(LegendFilterBar, { hint: PLAN_KEY_HINT, showAll: "Show all" }),
     h(
       "ul",
       { className: "legend", "aria-label": "Traffic stress legend" },
-      // Each level, then the half step above it (2026-10-30: half steps in colours of their own).
-      ...tiers.flatMap((tier, i) => [
-        row(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label),
-        ...(tier.tier < 5 ? [row(`${tier.tier}h`, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], "half-step-row")] : []),
-      ]),
+      // Each level, then the half step above it (2026-10-30: half steps in colours of their own). A level's row is
+      // its toggle; its half step's follows it, hidden with it (stressStyle.js mapLevelFilter).
+      ...tiers.flatMap((tier, i) => {
+        const shown = !hidden.levels.includes(tier.tier);
+        return [
+          toggleRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label, shown, (on) => setLevelShown(tier.tier, on)),
+          ...(tier.tier < 5 ? [row(`${tier.tier}h`, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], shown ? "half-step-row" : "half-step-row legend-hidden")] : []),
+        ];
+      }),
       row("gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND),
       row("unpaved", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), "Dirt", UNPAVED_LEGEND),
       row("unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), "Surface unknown", UNKNOWN_SURFACE_LEGEND),
@@ -491,7 +552,7 @@ export function StressLegend({
     h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE),
     // What the tiles leave out as the map zooms out (core/stress_tiles.py).
     h(StressZoomNotes, { zoom, shown, folded: foldedZoom }),
-    facilities.size > 0 &&
+    (facilities.size > 0 || hidden.facilities.length > 0) &&
       h(
         Fragment,
         null,
@@ -499,12 +560,14 @@ export function StressLegend({
         h(
           "ul",
           { className: "legend", "aria-label": "Bike facility legend" },
-          ...FACILITIES.filter((facility) => facilities.has(facility.facility)).map((facility) =>
-            row(
+          ...FACILITIES.filter((facility) => facilities.has(facility.facility) || hidden.facilities.includes(facility.facility)).map((facility) =>
+            toggleRow(
               facility.facility,
               h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }),
               facility.short,
               facility.label,
+              !hidden.facilities.includes(facility.facility),
+              (on) => setFacilityShown(facility.facility, on),
             ),
           ),
         ),
@@ -530,6 +593,7 @@ export const GO_KEY_STATION = t("Metro station: its colour is the line");
 
 export function GoMapKey({ stations, stationColours, levels = true }: { stations: boolean; stationColours: readonly string[]; levels?: boolean }): ReactElement | null {
   useStressStyle();
+  const hidden = useMapLevelFilter();
   if (!levels && !stations) return null;
   const tiers = levels ? currentTiers().filter((tier) => tier.tier in GO_KEY_WORDS) : [];
   const widths = legendWidths(currentTiers());
@@ -541,7 +605,12 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
     h(
       "ul",
       { className: "legend go-key" },
-      ...tiers.map((tier) => row(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }), GO_KEY_WORDS[tier.tier], GO_KEY_WORDS[tier.tier])),
+      // Each level is a toggle (stressStyle.js mapLevelFilter): tap to hide it on the map, half step and all.
+      ...tiers.map((tier) =>
+        toggleRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }), GO_KEY_WORDS[tier.tier], GO_KEY_WORDS[tier.tier], !hidden.levels.includes(tier.tier), (on) =>
+          setLevelShown(tier.tier, on),
+        ),
+      ),
       stations
         ? row(
             "station",
@@ -555,6 +624,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           )
         : null,
     ),
+    levels ? h(LegendFilterBar, { hint: GO_KEY_HINT, showAll: GO_KEY_SHOW_ALL }) : null,
     levels ? h(StressPageLink, null) : null,
   );
 }

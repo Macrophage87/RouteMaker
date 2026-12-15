@@ -149,7 +149,8 @@ const legendHtml = (facilities: ReadonlySet<string> = ALL) =>
 
 /** The legend's SVG lines, list item by list item: each item's lines' attributes. */
 function swatches(html: string): Array<{ text: string; svgWidth: number; lines: Array<Record<string, string>> }> {
-  return [...html.matchAll(/<li>(<svg[^>]*>[\s\S]*?<\/svg>)([\s\S]*?)<\/li>/g)].map((m) => ({
+  // A level's or a facility's row is a toggle (legendFilter.test.tsx): its swatch is inside its button.
+  return [...html.matchAll(/<li(?: class="legend-toggle-row[^"]*")?>(?:<button[^>]*>)?(<svg[^>]*>[\s\S]*?<\/svg>)([\s\S]*?)<\/li>/g)].map((m) => ({
     text: m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     svgWidth: Number(/<svg width="([\d.]+)"/.exec(m[1])?.[1]),
     lines: [...m[1].matchAll(/<line ([^>]*?)\/?>/g)].map((l) => Object.fromEntries([...l[1].matchAll(/([a-z0-9-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]))),

@@ -12988,6 +12988,73 @@ dialog.plan-ride-settings .dial-ends {
   font-weight: 400;
 }
 
+/* The map key as a filter (beta feedback, 2026-12-15; stressStyle.js mapLevelFilter): a level's (or a bike facility's)
+   swatch and name are one button, pressed while it shows on the map. A hidden one is dimmed and its name struck
+   through, so the state is not in colour alone. The button keeps the row's columns: the swatch's, then the name's. */
+.legend li.legend-toggle-row > .legend-toggle {
+  grid-column: 1 / 3;
+  display: grid;
+  grid-template-columns: 68px 52px;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.legend.go-key li.legend-toggle-row > .legend-toggle {
+  grid-column: 1 / -1;
+  grid-template-columns: 68px 1fr;
+}
+
+.legend li.legend-toggle-row > .legend-toggle:hover {
+  background: var(--border);
+}
+
+.legend li.legend-hidden svg,
+.legend li.legend-hidden .stress-label {
+  opacity: 0.35;
+}
+
+.legend li.legend-hidden .stress-name {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  color: var(--text-muted);
+}
+
+.legend-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+}
+
+.legend-filter .legend-show-all {
+  padding: 2px 6px;
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .legend li.legend-toggle-row > .legend-toggle,
+  .legend-filter .legend-show-all {
+    min-height: 44px;
+  }
+}
+
+/* Forced colours: a pressed toggle's ring (above) would ring every shown row; the struck-through name says which are hidden. */
+@media (forced-colors: active) {
+  .legend .legend-toggle[aria-pressed="true"]:not(:focus-visible) {
+    outline: none;
+  }
+}
+
 /* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim, Update route in Start's place. */
 .totals-row.totals-edited .stats,
 .summary:has(.totals-edited) .stress-main {

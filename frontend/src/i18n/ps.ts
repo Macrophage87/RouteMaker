@@ -2355,6 +2355,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "ګڼه او چټکه ترافیک",
   "Best avoided": "غوره ده ورڅخه ډډه وشي",
   "Metro station: its colour is the line": "د مټرو سټیشن: رنګ یې لیکه ده",
+  "Tap a level to hide or show it": "د پټولو یا ښودلو لپاره پر یوې کچې ټک وکړئ",
+  "Show all": "ټول وښایاست",
   "Route locked. Open Edit route to change it.": "لاره بنده ده. د بدلولو لپاره د لارې سمون پرانیزئ.",
   "Planner": "پلان جوړونکی",
   "On your route": "ستاسو په لاره",

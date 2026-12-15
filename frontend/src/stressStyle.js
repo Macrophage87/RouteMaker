@@ -1982,25 +1982,35 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
   // A sidewalk is left to the route (hiddenSidewalk).
   const notSidewalk = ["!", hiddenSidewalk];
+  // The levels the rider hid from the map key (mapLevelFilter): every layer of a hidden level, its half step,
+  // gap, ring, casing and surface marks included, draws nothing. Unchanged while none is hidden.
+  const { levels: hiddenLevels, facilities: hiddenFacilities } = levelFilter;
   for (const tier of TIER_SHAPES) {
+    const levelHidden = hiddenLevels.includes(tier.tier);
+    const put = (id, f) => {
+      filters[id] = levelHidden ? NOTHING_DRAWN : f;
+    };
     const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", tierAt(when), tier.tier]];
     // LTS 1's line and edge leave the surface-unknown trails to their own layers.
     const own = tier.tier === 1 ? [...filter, ["!", surfaceUnknown]] : filter;
-    filters[`stress-${tier.tier}`] = own;
-    filters[`stress-casing-${tier.tier}`] = own;
-    if (tier.tier === 1) filters["stress-unknown"] = filters["stress-unknown-casing"] = [...filter, surfaceUnknown];
-    if (tier.dash && hasGapLayer(tier.tier)) filters[`stress-gap-${tier.tier}`] = filter;
-    if (hasRingLayer(tier.tier)) filters[`stress-ring-${tier.tier}`] = [...filter, ["!=", ["get", "unpaved"], true]];
-    filters[`stress-unpaved-${tier.tier}`] = [...filter, ["==", ["get", "unpaved"], true]];
+    put(`stress-${tier.tier}`, own);
+    put(`stress-casing-${tier.tier}`, own);
+    if (tier.tier === 1) {
+      put("stress-unknown", [...filter, surfaceUnknown]);
+      filters["stress-unknown-casing"] = filters["stress-unknown"];
+    }
+    if (tier.dash && hasGapLayer(tier.tier)) put(`stress-gap-${tier.tier}`, filter);
+    if (hasRingLayer(tier.tier)) put(`stress-ring-${tier.tier}`, [...filter, ["!=", ["get", "unpaved"], true]]);
+    put(`stress-unpaved-${tier.tier}`, [...filter, ["==", ["get", "unpaved"], true]]);
     if (tier.tier < 5) {
       // A half step's dash (441r-441v, 458): the feature's own tier is this one (not a road closed to cars
       // now, which draws as a path at 1, even one whose own tier is 1: the router drops its half then, review
       // CH-5) and it carries the half.
       // LTS 1's leaves the surface-unknown trails to their own dashed look (`own`, 376), as its line does.
       const half = [...own, ["==", ["get", "tier"], tier.tier], ["!", carFreeNow(when)], isHalfStep];
-      filters[`stress-half-ring-${tier.tier}`] = half;
-      filters[`stress-half-outline-${tier.tier}`] = half;
-      filters[`stress-half-${tier.tier}`] = half;
+      put(`stress-half-ring-${tier.tier}`, half);
+      put(`stress-half-outline-${tier.tier}`, half);
+      put(`stress-half-${tier.tier}`, half);
     }
   }
   for (const facility of FACILITIES) {
@@ -2023,8 +2033,10 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
     // calmer line, a calm way's over every busy one, so a path's rails are not cut by the road it crosses.
     // A rating-less road (no tier) counts as calm.
     const tier = ["case", carFreeNow(when), 1, ["to-number", ["get", "tier"], 0]];
-    filters[facilityLayerId(facility.facility)] = [...filter, ["<", tier, BUSY_MIN_TIER], ...cut];
-    filters[facilityLayerId(facility.facility, true)] = [...filter, [">=", tier, BUSY_MIN_TIER], ...cut];
+    // A facility the rider hid from the key (mapLevelFilter) draws no rails.
+    const facilityHidden = hiddenFacilities.includes(facility.facility);
+    filters[facilityLayerId(facility.facility)] = facilityHidden ? NOTHING_DRAWN : [...filter, ["<", tier, BUSY_MIN_TIER], ...cut];
+    filters[facilityLayerId(facility.facility, true)] = facilityHidden ? NOTHING_DRAWN : [...filter, [">=", tier, BUSY_MIN_TIER], ...cut];
   }
   return filters;
 }
@@ -2498,6 +2510,62 @@ export function rememberHighStressLanes(on, storage = browserStorage()) {
   } catch {
     return false;
   }
+}
+
+/**
+ * THE MAP KEY AS A FILTER (beta feedback, 2026-12-15: "could you add a toggle (or slider) for the LTS levels? ... I
+ * want to toggle to see all the protected routes as a map trace without seeing anything else highlighted"). Each
+ * level row of Go's map key and Plan's Traffic stress legend, and each row of Plan's bike facility legend, is a
+ * toggle: a hidden level draws nothing on the map (its half step with it), a hidden facility draws no rails. Shared
+ * by Go and Plan and kept for this visit only, never stored, so a reload never leaves roads missing unseen. The
+ * route's own line (its stress spans) is not filtered. Unchanged filters while nothing is hidden.
+ */
+const NOTHING_DRAWN = ["boolean", false];
+const NOTHING_HIDDEN = Object.freeze({ levels: Object.freeze([]), facilities: Object.freeze([]) });
+/** @type {{ levels: readonly number[], facilities: readonly string[] }} */
+let levelFilter = NOTHING_HIDDEN;
+/** @type {Set<() => void>} */
+const levelFilterListeners = new Set();
+
+/** The levels (1-5) and bike facilities hidden from the map now; the same object until one changes. */
+export function mapLevelFilter() {
+  return levelFilter;
+}
+
+/** Whether anything is hidden from the map by the key. */
+export function anyHiddenOnMap(state = levelFilter) {
+  return state.levels.length > 0 || state.facilities.length > 0;
+}
+
+function setLevelFilter(next) {
+  if (next.levels.join() === levelFilter.levels.join() && next.facilities.join() === levelFilter.facilities.join()) return;
+  levelFilter = next.levels.length || next.facilities.length ? Object.freeze({ levels: Object.freeze(next.levels), facilities: Object.freeze(next.facilities) }) : NOTHING_HIDDEN;
+  for (const listener of [...levelFilterListeners]) listener();
+}
+
+/** Show or hide a level (1 to 5, Avoid) on the map, its half step with it. */
+export function setLevelShown(level, shown) {
+  const rest = levelFilter.levels.filter((l) => l !== level);
+  setLevelFilter({ levels: (shown ? rest : [...rest, level]).sort((a, b) => a - b), facilities: [...levelFilter.facilities] });
+}
+
+/** Show or hide a bike facility's rails ("path", "protected", "lane") on the map. */
+export function setFacilityShown(facility, shown) {
+  const rest = levelFilter.facilities.filter((f) => f !== facility);
+  setLevelFilter({ levels: [...levelFilter.levels], facilities: (shown ? rest : [...rest, facility]).sort() });
+}
+
+/** Show every level and facility again. */
+export function showAllOnMap() {
+  setLevelFilter({ levels: [], facilities: [] });
+}
+
+/** Call `listener()` whenever a level or facility is hidden or shown; returns the way to stop. */
+export function subscribeMapLevelFilter(listener) {
+  levelFilterListeners.add(listener);
+  return () => {
+    levelFilterListeners.delete(listener);
+  };
 }
 
 /** Off unless the rider turned it on: the default hides painted lanes on LTS 4 and Avoid. */

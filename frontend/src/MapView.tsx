@@ -59,7 +59,7 @@ import {
   ROUTE_BAND_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
-import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
+import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor } from "./lib/mapFlavour.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
@@ -2528,6 +2528,10 @@ export function MapView(props: Props) {
     () => subscribeRoutableMtb(() => onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when)),
     [],
   );
+
+  // A level or facility hidden or shown from the map key (stressStyle.js, mapLevelFilter): the filters are set
+  // again in place, as for the lanes switch. The route's own line is not filtered.
+  useEffect(() => subscribeMapLevelFilter(() => onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when)), []);
 
   // The "Mountain-bike trails" layer (OWNER-DECISIONS 454): shown or hidden in place, from the same tiles.
   useEffect(

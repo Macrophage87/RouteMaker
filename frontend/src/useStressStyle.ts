@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { highStressLanesOn, mtbTrailsOn, styleKey, subscribeHighStressLanes, subscribeMtbTrails, subscribePalette } from "./stressStyle.js";
+import { highStressLanesOn, mapLevelFilter, mtbTrailsOn, styleKey, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette } from "./stressStyle.js";
 
 /**
  * Re-render the component when the stress colours or their strength change:
@@ -30,4 +30,12 @@ export function useHighStressLanes(): boolean {
  */
 export function useMtbTrails(): boolean {
   return useSyncExternalStore(subscribeMtbTrails, mtbTrailsOn, mtbTrailsOn);
+}
+
+/**
+ * Re-render the component when a level or bike facility is hidden or shown from the map key (stressStyle.js,
+ * mapLevelFilter); returns what is hidden. Go's map key and Plan's legends call this.
+ */
+export function useMapLevelFilter(): { levels: readonly number[]; facilities: readonly string[] } {
+  return useSyncExternalStore(subscribeMapLevelFilter, mapLevelFilter, mapLevelFilter);
 }

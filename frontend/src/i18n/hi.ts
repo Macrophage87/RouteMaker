@@ -2355,6 +2355,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "भारी, तेज़ ट्रैफ़िक",
   "Best avoided": "इससे बचना बेहतर",
   "Metro station: its colour is the line": "मेट्रो स्टेशन: उसका रंग लाइन है",
+  "Tap a level to hide or show it": "किसी स्तर को छिपाने या दिखाने के लिए उसे टैप करें",
+  "Show all": "सब दिखाएँ",
   "Route locked. Open Edit route to change it.": "रूट लॉक है। बदलने के लिए रूट संपादित करें खोलें।",
   "Planner": "योजनाकार",
   "On your route": "आपके रूट पर",

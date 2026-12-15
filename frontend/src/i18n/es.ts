@@ -3064,6 +3064,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "Tráfico intenso y rápido",
   "Best avoided": "Mejor evitar",
   "Metro station: its colour is the line": "Estación de Metro: su color es la línea",
+  "Tap a level to hide or show it": "Toca un nivel para ocultarlo o mostrarlo",
+  "Show all": "Mostrar todo",
   "Route locked. Open Edit route to change it.": "Ruta bloqueada. Abre Editar ruta para cambiarla.",
   "busy junction": "cruce con mucho tráfico",
   "The figures are for the route before your change.": "Las cifras son de la ruta antes de su cambio.",

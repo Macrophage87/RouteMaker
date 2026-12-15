@@ -2355,6 +2355,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "ብዙ፣ ፈጣን ትራፊክ",
   "Best avoided": "ባይሄዱበት ይሻላል",
   "Metro station: its colour is the line": "የሜትሮ ጣቢያ: ቀለሙ መስመሩ ነው",
+  "Tap a level to hide or show it": "ለመደበቅ ወይም ለማሳየት ደረጃን ይንኩ",
+  "Show all": "ሁሉንም አሳይ",
   "Route locked. Open Edit route to change it.": "መንገዱ ተቆልፏል። ለመቀየር መንገድ አርትዕን ይክፈቱ።",
   "Planner": "ዕቅድ አውጪ",
   "On your route": "በመንገድዎ ላይ",

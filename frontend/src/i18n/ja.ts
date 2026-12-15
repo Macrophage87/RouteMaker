@@ -2355,6 +2355,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "交通量が多く速い",
   "Best avoided": "避けるのが最善",
   "Metro station: its colour is the line": "メトロ駅: 色は路線",
+  "Tap a level to hide or show it": "レベルをタップすると表示・非表示を切り替えます",
+  "Show all": "すべて表示",
   "Route locked. Open Edit route to change it.": "ルートはロック中。変更するにはルートを編集を開いてください。",
   "Planner": "プランナー",
   "On your route": "ルート上",

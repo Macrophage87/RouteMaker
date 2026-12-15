@@ -2355,6 +2355,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "혼잡하고 빠른 교통",
   "Best avoided": "피하는 것이 좋음",
   "Metro station: its colour is the line": "메트로역: 색이 노선",
+  "Tap a level to hide or show it": "단계를 탭하면 숨기거나 표시합니다",
+  "Show all": "모두 표시",
   "Route locked. Open Edit route to change it.": "경로가 잠겨 있습니다. 바꾸려면 경로 편집을 여세요.",
   "Planner": "플래너",
   "On your route": "경로 위",

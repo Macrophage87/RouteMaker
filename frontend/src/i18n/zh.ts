@@ -2355,6 +2355,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "车多且快",
   "Best avoided": "最好避开",
   "Metro station: its colour is the line": "地铁站：颜色即线路",
+  "Tap a level to hide or show it": "点按一个级别以隐藏或显示",
+  "Show all": "全部显示",
   "Route locked. Open Edit route to change it.": "路线已锁定。打开编辑路线以更改。",
   "Planner": "规划器",
   "On your route": "在你的路线上",
