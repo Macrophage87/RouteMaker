@@ -2507,6 +2507,209 @@ export function rememberHighStressLanes(on, storage = browserStorage()) {
   }
 }
 
+/**
+ * THE MAP KEY AS A FILTER (beta feedback, 2026-12-15: "could you add a toggle (or slider) for the LTS levels? ... I
+ * want to toggle to see all the protected routes as a map trace without seeing anything else highlighted"). Each
+ * level row of Go's map key and Plan's Traffic stress legend, and each row of Plan's bike facility legend, is a
+ * toggle. Since the owner's "Instead of hidden, reduce the alpha so the rest pop out" (2026-12-15), a level turned
+ * off is FADED, not removed: every layer of it (its line, casing, gap, ring, half step and surface marks) draws at
+ * FADED_OPACITY of its own opacity, so the levels left on stand out and the faded roads stay as context; a faded
+ * facility's rails likewise. The mountain-bike trails' keys too (the owner, 2026-12-15: "Do this for MTB trails. For
+ * instance, some people might want to filter out the trails they wouldn't ride on as too difficult"): each difficulty
+ * row of Layers' legend under their switch (lib/stressLegend.ts MtbTrailLegend, in Go and Plan; the map's corner key
+ * stays a passive key) fades that difficulty's trails in every layer that draws them (`mtb`, MTB_UNRATED_KEY for the
+ * unrated ones): their line, white edge, ticks, name, the zoomed-out line and, in Mountain Bike, the routable lines.
+ * Done with paint opacity (fadeOverlayLayer), never with the filters, which stay as they were. Shared by Go and Plan
+ * and kept for this visit only, never stored, so a reload never leaves roads or trails faded unseen; each ride starts
+ * with everything at full strength (RideMode.tsx). The route's own line (its stress spans) is never faded. While
+ * nothing is faded every layer is exactly as before.
+ */
+const NOTHING_FADED = Object.freeze({ levels: Object.freeze([]), facilities: Object.freeze([]), mtb: Object.freeze([]) });
+/** @type {{ levels: readonly number[], facilities: readonly string[], mtb: readonly number[] }} */
+let levelFilter = NOTHING_FADED;
+/** @type {Set<() => void>} */
+const levelFilterListeners = new Set();
+
+/**
+ * A faded row's features, as a share of their own opacity: our default (unmeasured, 2026-12-15), low enough that the
+ * rows left on pop out and high enough that the faded roads still read as the streets around them.
+ */
+export const FADED_OPACITY = 0.2;
+
+/** The mountain-bike key's unrated trails (no `mtb_level`) in `mtb`, beside the levels 1 to 4. */
+export const MTB_UNRATED_KEY = 0;
+/** The mountain-bike key's rows: the unrated trails, then each level (MTB_LEVELS). */
+const MTB_KEYS = [MTB_UNRATED_KEY, 1, 2, 3, 4];
+
+/** The levels (1-5), bike facilities and mountain-bike difficulties faded on the map now; the same object until one changes. */
+export function mapLevelFilter() {
+  return levelFilter;
+}
+
+/** Whether a stress level or bike facility is faded (the stress keys' Show all). */
+export function anyStressFaded(state = levelFilter) {
+  return state.levels.length > 0 || state.facilities.length > 0;
+}
+
+/** Whether a mountain-bike difficulty is faded (the mountain-bike legend's Show all). */
+export function anyMtbFaded(state = levelFilter) {
+  return state.mtb.length > 0;
+}
+
+const same = (a, b) => a.join() === b.join();
+
+function setLevelFilter({ levels = levelFilter.levels, facilities = levelFilter.facilities, mtb = levelFilter.mtb }) {
+  if (same(levels, levelFilter.levels) && same(facilities, levelFilter.facilities) && same(mtb, levelFilter.mtb)) return;
+  levelFilter =
+    levels.length || facilities.length || mtb.length
+      ? Object.freeze({ levels: Object.freeze([...levels]), facilities: Object.freeze([...facilities]), mtb: Object.freeze([...mtb]) })
+      : NOTHING_FADED;
+  for (const listener of [...levelFilterListeners]) listener();
+}
+
+/** Show a level (1 to 5, Avoid) at full strength on the map, or fade it, its half step with it. */
+export function setLevelShown(level, shown) {
+  const rest = levelFilter.levels.filter((l) => l !== level);
+  setLevelFilter({ levels: (shown ? rest : [...rest, level]).sort((a, b) => a - b) });
+}
+
+/** Show a bike facility's rails ("path", "protected", "lane") at full strength, or fade them. */
+export function setFacilityShown(facility, shown) {
+  const rest = levelFilter.facilities.filter((f) => f !== facility);
+  setLevelFilter({ facilities: (shown ? rest : [...rest, facility]).sort() });
+}
+
+/** Show a mountain-bike difficulty's trails (1 to 4, or MTB_UNRATED_KEY) at full strength, or fade them. */
+export function setMtbLevelShown(level, shown) {
+  const rest = levelFilter.mtb.filter((l) => l !== level);
+  setLevelFilter({ mtb: (shown ? rest : [...rest, level]).sort((a, b) => a - b) });
+}
+
+/** Every level, facility and mountain-bike difficulty at full strength again (as each ride starts, RideMode.tsx). */
+export function showAllOnMap() {
+  setLevelFilter({ levels: [], facilities: [], mtb: [] });
+}
+
+/** The stress keys' Show all: every level and facility again, the mountain-bike difficulties left as they are. */
+export function showAllStressOnMap() {
+  setLevelFilter({ levels: [], facilities: [] });
+}
+
+/** The mountain-bike legend's Show all: every difficulty's trails again, the stress levels left as they are. */
+export function showAllMtbOnMap() {
+  setLevelFilter({ mtb: [] });
+}
+
+/** The key's levels: 1 to 4 and Avoid (5). */
+const MAP_LEVELS = [1, 2, 3, 4, 5];
+
+/**
+ * "Show only this" (the owner, 2026-12-15: "a control click or something to 'only select this'"; Ctrl- or Cmd-click,
+ * a hold on touch, Shift+Enter): only that level stays at full strength of the levels, the others faded, the facility
+ * rails left as they are. Again on the level that is already the only one shown, everything shows again (as Show all).
+ */
+export function showOnlyLevel(level) {
+  const others = MAP_LEVELS.filter((l) => l !== level);
+  if (same(levelFilter.levels, others)) return showAllStressOnMap();
+  setLevelFilter({ levels: others });
+}
+
+/**
+ * "Show only this" for a bike facility: its rails at full strength, every level and the other facilities faded (beta
+ * feedback: "only the protected routes" in one action). Again on it, everything shows again.
+ */
+export function showOnlyFacility(facility) {
+  const others = FACILITIES.map((f) => f.facility).filter((f) => f !== facility).sort();
+  if (same(levelFilter.levels, MAP_LEVELS) && same(levelFilter.facilities, others)) return showAllStressOnMap();
+  setLevelFilter({ levels: [...MAP_LEVELS], facilities: others });
+}
+
+/**
+ * "Show only this" for a mountain-bike difficulty: only its trails at full strength of the mountain-bike trails. Again
+ * on the one that is already the only one shown, every difficulty shows again.
+ */
+export function showOnlyMtbLevel(level) {
+  const others = MTB_KEYS.filter((l) => l !== level);
+  if (same(levelFilter.mtb, others)) return showAllMtbOnMap();
+  setLevelFilter({ mtb: others });
+}
+
+/** Call `listener()` whenever a level, facility or mountain-bike difficulty is faded or shown again; returns the way to stop. */
+export function subscribeMapLevelFilter(listener) {
+  levelFilterListeners.add(listener);
+  return () => {
+    levelFilterListeners.delete(listener);
+  };
+}
+
+const isZoom = (e) => Array.isArray(e) && e.length === 1 && e[0] === "zoom";
+/** A zoom curve: MapLibre allows ["zoom"] only as the input of the outermost step or interpolate. */
+const isZoomCurve = (v) => Array.isArray(v) && ((v[0] === "step" && isZoom(v[1])) || (String(v[0]).startsWith("interpolate") && isZoom(v[2])));
+const scaledOpacity = (value) => (typeof value === "number" ? Math.round(value * FADED_OPACITY * 1000) / 1000 : ["*", FADED_OPACITY, value]);
+
+/**
+ * An opacity with the faded features at FADED_OPACITY of it: `faded` true for the whole layer, or a filter expression
+ * for the features it fades (the others keep `value`). A zoom curve keeps its zoom outermost, each stop's output
+ * faded in it. `value` undefined is the default 1. Unchanged while `faded` is null.
+ */
+export function fadedOpacity(value, faded) {
+  if (!faded) return value;
+  const one = (out) => (faded === true ? scaledOpacity(out) : ["case", faded, scaledOpacity(out), out]);
+  const base = value ?? 1;
+  if (!isZoomCurve(base)) return one(base);
+  // step: [step, zoom, out, z, out, ...]; interpolate: [interpolate, how, zoom, z, out, z, out, ...].
+  const head = base[0] === "step" ? [base[0], base[1], one(base[2])] : base.slice(0, 3);
+  const stops = base.slice(head.length).map((v, i) => (i % 2 === 1 ? one(v) : v));
+  return [...head, ...stops];
+}
+
+const TIER_LAYER = /^stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?(\d)$/;
+const FACILITY_LAYER = /^facility-([a-z]+)(?:-busy)?$/;
+const MTB_LEVEL_LAYER = /^mtb-level-(?:casing-)?(\d)$/;
+
+/**
+ * What the key fades in an overlay layer: true (all of it), a filter expression (those of its features), null
+ * (nothing now), or undefined for a layer the key never fades (the Mass Ride's). The major trails' names (their tiles
+ * carry no level, core/stress_tiles.py TRAIL_NAME_LAYER) fade once both of what draws a named trail are faded: LTS 1
+ * and the path rails (as with only Protected shown).
+ */
+function fadedIn(id, state = levelFilter, routable = routableMtb ?? MTB_TRAILS_ROUTABLE) {
+  const mtbFaded = state.mtb.length > 0 ? ["all", isMtbTrail, ["match", ["coalesce", ["get", "mtb_level"], MTB_UNRATED_KEY], [...state.mtb], true, false]] : null;
+  // In Mountain Bike (`routable`) the routable layers draw the trails up to the rider's level too.
+  const inRoutable = typeof routable === "number" || routable === true ? mtbFaded : null;
+  const tier = TIER_LAYER.exec(id)?.[1] ?? (id === "stress-unknown" || id === "stress-unknown-casing" ? "1" : null);
+  if (tier) return state.levels.includes(Number(tier)) || inRoutable;
+  const facility = FACILITY_LAYER.exec(id)?.[1];
+  if (facility) return state.facilities.includes(facility) || inRoutable;
+  const mtbLevel = MTB_LEVEL_LAYER.exec(id)?.[1];
+  if (mtbLevel) return state.mtb.includes(Number(mtbLevel)) || null;
+  if (id === MTB_TRAIL_LAYER_ID || id === MTB_TRAIL_CASING_LAYER_ID) return state.mtb.includes(MTB_UNRATED_KEY) || null;
+  if (id === MTB_TICKS_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
+  if (id === TRAIL_LABEL_LAYER_ID) return (state.levels.includes(1) && state.facilities.includes("path")) || null;
+  return undefined;
+}
+
+/** The opacity property the key fades in a layer: a line's, or a name's text. */
+const opacityProperty = (layer) => (layer.type === "symbol" ? "text-opacity" : "line-opacity");
+
+/** An overlay layer with what the key faded in it at FADED_OPACITY (paint opacity only); the same layer while nothing is. */
+export function fadeOverlayLayer(layer, state = levelFilter) {
+  const faded = fadedIn(layer.id, state);
+  if (!faded) return layer;
+  const name = opacityProperty(layer);
+  return { ...layer, paint: { ...layer.paint, [name]: fadedOpacity(layer.paint?.[name], faded) } };
+}
+
+/**
+ * Each fadeable overlay layer's opacity now, as [id, property, value] (value undefined: MapLibre's default), for
+ * lib/mapGlue.ts setStressWhen to set in place when a row is faded or shown again.
+ */
+export function overlayOpacities(when = DEFAULT_WHEN) {
+  return stressOverlayLayers("stress", when)
+    .filter((layer) => fadedIn(layer.id) !== undefined)
+    .map((layer) => [layer.id, opacityProperty(layer), layer.paint?.[opacityProperty(layer)]]);
+}
+
 /** Off unless the rider turned it on: the default hides painted lanes on LTS 4 and Avoid. */
 let highStressLanes = storedHighStressLanes() === true;
 /** @type {Set<(on: boolean) => void>} */
@@ -2692,6 +2895,8 @@ export function facilityLayers(sourceId = "stress", when = DEFAULT_WHEN, showHig
  * would do the same to the whole line.
  */
 export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = currentTiers()) {
+  // A level, facility or trail difficulty faded from a map key draws at FADED_OPACITY (fadeOverlayLayer); while none
+  // is, every layer is as it was.
   return [
     // The mountain-bike trails' layer (452a, 454, 456), under every routable layer; zoomed out, the Mountain Bike ride type's line.
     ...mtbTrailLayers(sourceId, when),
@@ -2722,7 +2927,7 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     // The Mass Ride map's own layers, over these, from its own tiles (core/mass_tiles.py): drawn
     // only in that mode, where every layer above is hidden (lib/mapGlue.ts; OWNER-DECISIONS 417a).
     ...massLayers(MASS_SOURCE_ID, STRESS_TILE_LAYER, accessibilityOn()),
-  ];
+  ].map((layer) => fadeOverlayLayer(layer));
 }
 
 /** Legend entries, which carry the label the colour alone cannot. */
