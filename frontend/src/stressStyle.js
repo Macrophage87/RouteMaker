@@ -1959,24 +1959,29 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // A level (the Mountain Bike ride type, slice 6): the trails up to it are routable, the harder ones are not.
   const upTo = typeof routableMtb === "number" ? routableMtb : null;
   // Below MTB_MIN_ZOOM the overview line draws them (MTB_OVERVIEW_LAYER_ID), so no routable layer does.
-  const hidden = upTo !== null ? [["any", mtbHides, ["all", mtbWithin(upTo), [">=", ["zoom"], MTB_MIN_ZOOM]]]] : routableMtb ? [] : [mtbHides];
+  // The mountain-bike difficulties the rider hid from the key (mapLevelFilter `mtb`): their trails draw in no layer,
+  // the routable ones (at a level, or once routable), the not-for-routes ones, the overview line and the names.
+  // Nothing added while none is hidden.
+  const mtbKeyHidden = hiddenMtbTrail(levelFilter.mtb);
+  const mtbKeyCut = mtbKeyHidden ? [["!", mtbKeyHidden]] : [];
+  const hidden = upTo !== null ? [["any", mtbHides, ["all", mtbWithin(upTo), [">=", ["zoom"], MTB_MIN_ZOOM]]], ...mtbKeyCut] : routableMtb ? mtbKeyCut : [mtbHides];
   // The not-for-routes lines: the mountain-bike trails, or nothing once they are routable (or, at a level,
   // only the trails above it). The shared ticks draw every one of them; the grey dashes and their white edge
   // the unrated ones (no `mtb_level`), and each level's white edge and line the trails of that level (456).
   const off = upTo !== null ? [["!", mtbWithin(upTo)]] : routableMtb ? [["boolean", false]] : [];
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
-  filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
-  filters[MTB_TICKS_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
-  filters[MTB_TRAIL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
+  filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail, ...mtbKeyCut] : ["boolean", false];
+  filters[MTB_TICKS_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off, ...mtbKeyCut];
+  filters[MTB_TRAIL_LAYER_ID] = levelFilter.mtb.includes(MTB_UNRATED_KEY) ? NOTHING_DRAWN : ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
   filters[MTB_TRAIL_CASING_LAYER_ID] = filters[MTB_TRAIL_LAYER_ID];
   for (const { level } of MTB_LEVELS) {
-    const filter = ["all", drawnAt(when), isMtbTrail, ["==", ["get", "mtb_level"], level], ...off];
+    const filter = levelFilter.mtb.includes(level) ? NOTHING_DRAWN : ["all", drawnAt(when), isMtbTrail, ["==", ["get", "mtb_level"], level], ...off];
     filters[mtbLevelCasingLayerId(level)] = filter;
     filters[mtbLevelLayerId(level)] = filter;
   }
   // The names (2026-10-10): every mountain-bike trail with one, rated or not.
-  // At a level (slice 6) every trail keeps its name, routable or not.
-  filters[MTB_LABEL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["has", "name"], ...(upTo !== null ? [] : off)];
+  // At a level (slice 6) every trail keeps its name, routable or not; a hidden difficulty's trails lose theirs.
+  filters[MTB_LABEL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["has", "name"], ...(upTo !== null ? [] : off), ...mtbKeyCut];
   // The major trails' names (2026-10-21): every way that carries one (never a mountain-bike trail, which the
   // tiles name as `name`; the cut is the routable layers' all the same).
   filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
@@ -2516,48 +2521,88 @@ export function rememberHighStressLanes(on, storage = browserStorage()) {
  * THE MAP KEY AS A FILTER (beta feedback, 2026-12-15: "could you add a toggle (or slider) for the LTS levels? ... I
  * want to toggle to see all the protected routes as a map trace without seeing anything else highlighted"). Each
  * level row of Go's map key and Plan's Traffic stress legend, and each row of Plan's bike facility legend, is a
- * toggle: a hidden level draws nothing on the map (its half step with it), a hidden facility draws no rails. Shared
- * by Go and Plan and kept for this visit only, never stored, so a reload never leaves roads missing unseen. The
- * route's own line (its stress spans) is not filtered. Unchanged filters while nothing is hidden.
+ * toggle: a hidden level draws nothing on the map (its half step with it), a hidden facility draws no rails.
+ * The mountain-bike trails' keys too (the owner, 2026-12-15: "Do this for MTB trails. For instance, some people might
+ * want to filter out the trails they wouldn't ride on as too difficult"): each difficulty row of the map's corner key
+ * and of Layers' legend (lib/stressLegend.ts MtbMapKey, MtbTrailLegend) hides that difficulty's trails, from every
+ * layer that draws them (`mtb`, MTB_UNRATED_KEY for the unrated ones). Shared by Go and Plan and kept for this visit
+ * only, never stored, so a reload never leaves roads or trails missing unseen. The route's own line (its stress
+ * spans) is not filtered. Unchanged filters while nothing is hidden.
  */
 const NOTHING_DRAWN = ["boolean", false];
-const NOTHING_HIDDEN = Object.freeze({ levels: Object.freeze([]), facilities: Object.freeze([]) });
-/** @type {{ levels: readonly number[], facilities: readonly string[] }} */
+const NOTHING_HIDDEN = Object.freeze({ levels: Object.freeze([]), facilities: Object.freeze([]), mtb: Object.freeze([]) });
+/** @type {{ levels: readonly number[], facilities: readonly string[], mtb: readonly number[] }} */
 let levelFilter = NOTHING_HIDDEN;
 /** @type {Set<() => void>} */
 const levelFilterListeners = new Set();
 
-/** The levels (1-5) and bike facilities hidden from the map now; the same object until one changes. */
+/** The mountain-bike key's unrated trails (no `mtb_level`) in `mtb`, beside the levels 1 to 4. */
+export const MTB_UNRATED_KEY = 0;
+/** The mountain-bike key's rows: the unrated trails, then each level (MTB_LEVELS). */
+const MTB_KEYS = [MTB_UNRATED_KEY, 1, 2, 3, 4];
+
+/** The levels (1-5), bike facilities and mountain-bike difficulties hidden from the map now; the same object until one changes. */
 export function mapLevelFilter() {
   return levelFilter;
 }
 
-/** Whether anything is hidden from the map by the key. */
+/** Whether anything is hidden from the map by a key. */
 export function anyHiddenOnMap(state = levelFilter) {
+  return anyStressHidden(state) || anyMtbHidden(state);
+}
+
+/** Whether a stress level or bike facility is hidden (the stress keys' Show all). */
+export function anyStressHidden(state = levelFilter) {
   return state.levels.length > 0 || state.facilities.length > 0;
 }
 
-function setLevelFilter(next) {
-  if (next.levels.join() === levelFilter.levels.join() && next.facilities.join() === levelFilter.facilities.join()) return;
-  levelFilter = next.levels.length || next.facilities.length ? Object.freeze({ levels: Object.freeze(next.levels), facilities: Object.freeze(next.facilities) }) : NOTHING_HIDDEN;
+/** Whether a mountain-bike difficulty is hidden (the mountain-bike keys' Show all). */
+export function anyMtbHidden(state = levelFilter) {
+  return state.mtb.length > 0;
+}
+
+const same = (a, b) => a.join() === b.join();
+
+function setLevelFilter({ levels = levelFilter.levels, facilities = levelFilter.facilities, mtb = levelFilter.mtb }) {
+  if (same(levels, levelFilter.levels) && same(facilities, levelFilter.facilities) && same(mtb, levelFilter.mtb)) return;
+  levelFilter =
+    levels.length || facilities.length || mtb.length
+      ? Object.freeze({ levels: Object.freeze([...levels]), facilities: Object.freeze([...facilities]), mtb: Object.freeze([...mtb]) })
+      : NOTHING_HIDDEN;
   for (const listener of [...levelFilterListeners]) listener();
 }
 
 /** Show or hide a level (1 to 5, Avoid) on the map, its half step with it. */
 export function setLevelShown(level, shown) {
   const rest = levelFilter.levels.filter((l) => l !== level);
-  setLevelFilter({ levels: (shown ? rest : [...rest, level]).sort((a, b) => a - b), facilities: [...levelFilter.facilities] });
+  setLevelFilter({ levels: (shown ? rest : [...rest, level]).sort((a, b) => a - b) });
 }
 
 /** Show or hide a bike facility's rails ("path", "protected", "lane") on the map. */
 export function setFacilityShown(facility, shown) {
   const rest = levelFilter.facilities.filter((f) => f !== facility);
-  setLevelFilter({ levels: [...levelFilter.levels], facilities: (shown ? rest : [...rest, facility]).sort() });
+  setLevelFilter({ facilities: (shown ? rest : [...rest, facility]).sort() });
 }
 
-/** Show every level and facility again. */
+/** Show or hide a mountain-bike difficulty's trails (1 to 4, or MTB_UNRATED_KEY) on the map. */
+export function setMtbLevelShown(level, shown) {
+  const rest = levelFilter.mtb.filter((l) => l !== level);
+  setLevelFilter({ mtb: (shown ? rest : [...rest, level]).sort((a, b) => a - b) });
+}
+
+/** Show every level, facility and mountain-bike difficulty again. */
 export function showAllOnMap() {
+  setLevelFilter({ levels: [], facilities: [], mtb: [] });
+}
+
+/** The stress keys' Show all: every level and facility again, the mountain-bike difficulties left as they are. */
+export function showAllStressOnMap() {
   setLevelFilter({ levels: [], facilities: [] });
+}
+
+/** The mountain-bike keys' Show all: every difficulty's trails again, the stress levels left as they are. */
+export function showAllMtbOnMap() {
+  setLevelFilter({ mtb: [] });
 }
 
 /** The key's levels: 1 to 4 and Avoid (5). */
@@ -2566,12 +2611,12 @@ const MAP_LEVELS = [1, 2, 3, 4, 5];
 /**
  * "Show only this" (the owner, 2026-12-15: "a control click or something to 'only select this'"; Ctrl- or Cmd-click,
  * a hold on touch, Shift+Enter): only that level shows of the levels, the facility rails left as they are. Again on
- * the level that is already the only one shown, everything shows again (as Show all).
+ * the level that is already the only one shown, every level and facility shows again (as Show all).
  */
 export function showOnlyLevel(level) {
   const others = MAP_LEVELS.filter((l) => l !== level);
-  if (levelFilter.levels.join() === others.join()) return showAllOnMap();
-  setLevelFilter({ levels: others, facilities: [...levelFilter.facilities] });
+  if (same(levelFilter.levels, others)) return showAllStressOnMap();
+  setLevelFilter({ levels: others });
 }
 
 /**
@@ -2580,11 +2625,27 @@ export function showOnlyLevel(level) {
  */
 export function showOnlyFacility(facility) {
   const others = FACILITIES.map((f) => f.facility).filter((f) => f !== facility).sort();
-  if (levelFilter.levels.join() === MAP_LEVELS.join() && levelFilter.facilities.join() === others.join()) return showAllOnMap();
+  if (same(levelFilter.levels, MAP_LEVELS) && same(levelFilter.facilities, others)) return showAllStressOnMap();
   setLevelFilter({ levels: [...MAP_LEVELS], facilities: others });
 }
 
-/** Call `listener()` whenever a level or facility is hidden or shown; returns the way to stop. */
+/**
+ * "Show only this" for a mountain-bike difficulty: only its trails of the mountain-bike trails. Again on the one
+ * that is already the only one shown, every difficulty shows again.
+ */
+export function showOnlyMtbLevel(level) {
+  const others = MTB_KEYS.filter((l) => l !== level);
+  if (same(levelFilter.mtb, others)) return showAllMtbOnMap();
+  setLevelFilter({ mtb: others });
+}
+
+/** A mountain-bike trail of a difficulty hidden from the key (`mtb`), or null while none is. */
+function hiddenMtbTrail(mtb) {
+  if (mtb.length === 0) return null;
+  return ["all", isMtbTrail, ["match", ["coalesce", ["get", "mtb_level"], MTB_UNRATED_KEY], [...mtb], true, false]];
+}
+
+/** Call `listener()` whenever a level, facility or mountain-bike difficulty is hidden or shown; returns the way to stop. */
 export function subscribeMapLevelFilter(listener) {
   levelFilterListeners.add(listener);
   return () => {

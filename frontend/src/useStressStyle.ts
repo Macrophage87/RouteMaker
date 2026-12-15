@@ -33,9 +33,9 @@ export function useMtbTrails(): boolean {
 }
 
 /**
- * Re-render the component when a level or bike facility is hidden or shown from the map key (stressStyle.js,
- * mapLevelFilter); returns what is hidden. Go's map key and Plan's legends call this.
+ * Re-render the component when a level, bike facility or mountain-bike difficulty is hidden or shown from a map key
+ * (stressStyle.js, mapLevelFilter); returns what is hidden. Go's map key, Plan's legends and the mountain-bike keys call this.
  */
-export function useMapLevelFilter(): { levels: readonly number[]; facilities: readonly string[] } {
+export function useMapLevelFilter(): { levels: readonly number[]; facilities: readonly string[]; mtb: readonly number[] } {
   return useSyncExternalStore(subscribeMapLevelFilter, mapLevelFilter, mapLevelFilter);
 }

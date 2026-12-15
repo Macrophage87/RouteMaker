@@ -11037,6 +11037,53 @@ summary.closure-notices-heading {
   color: var(--text-muted);
 }
 
+/* The key's rows as toggles (2026-12-15; lib/stressLegend.ts MtbMapKey, stressStyle.js mapLevelFilter `mtb`): the box
+   still lets the map be dragged through it, its buttons alone take a tap. Its one hint line wraps to the box. */
+.mtb-map-key {
+  max-width: 13.5rem;
+}
+
+.mtb-map-key .legend-toggle,
+.mtb-map-key .legend-show-all {
+  pointer-events: auto;
+}
+
+.mtb-map-key .legend-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 1px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mtb-map-key .legend-toggle:hover {
+  background: var(--border);
+}
+
+.mtb-map-key .stress-name {
+  font-weight: 400;
+}
+
+.mtb-map-key .legend-filter {
+  margin: 2px 0 0;
+  gap: 2px 6px;
+}
+
+.mtb-map-key .legend-show-all {
+  padding: 0 4px;
+}
+
 /* A tapped mountain-bike trail's elevation profile in the road panel (lib/trailProfile.ts). */
 .road-info-trail-profile {
   margin: 8px 0 0;
@@ -13012,6 +13059,16 @@ dialog.plan-ride-settings .dial-ends {
   -webkit-touch-callout: none;
 }
 
+/* The mountain-bike legend in Layers (lib/stressLegend.ts MtbTrailLegend): its names ("Mountain-bike trail", "Level 1
+   (green)") are longer than a stress level's, so their column is wider. */
+.mtb-trail-legend .legend li {
+  grid-template-columns: 68px 96px 1fr;
+}
+
+.mtb-trail-legend .legend li.legend-toggle-row > .legend-toggle {
+  grid-template-columns: 68px 96px;
+}
+
 .legend.go-key li.legend-toggle-row > .legend-toggle {
   grid-column: 1 / -1;
   grid-template-columns: 68px 1fr;
@@ -13022,11 +13079,13 @@ dialog.plan-ride-settings .dial-ends {
 }
 
 .legend li.legend-hidden svg,
-.legend li.legend-hidden .stress-label {
+.legend li.legend-hidden .stress-label,
+.mtb-map-key li.legend-hidden svg {
   opacity: 0.35;
 }
 
-.legend li.legend-hidden .stress-name {
+.legend li.legend-hidden .stress-name,
+.mtb-map-key li.legend-hidden .stress-name {
   text-decoration: line-through;
   text-decoration-thickness: 2px;
   color: var(--text-muted);
@@ -13049,14 +13108,16 @@ dialog.plan-ride-settings .dial-ends {
 
 @media (pointer: coarse) {
   .legend li.legend-toggle-row > .legend-toggle,
-  .legend-filter .legend-show-all {
+  .legend-filter .legend-show-all,
+  .mtb-map-key .legend-toggle {
     min-height: 44px;
   }
 }
 
 /* Forced colours: a pressed toggle's ring (above) would ring every shown row; the struck-through name says which are hidden. */
 @media (forced-colors: active) {
-  .legend .legend-toggle[aria-pressed="true"]:not(:focus-visible) {
+  .legend .legend-toggle[aria-pressed="true"]:not(:focus-visible),
+  .mtb-map-key .legend-toggle[aria-pressed="true"]:not(:focus-visible) {
     outline: none;
   }
 }

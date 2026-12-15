@@ -292,12 +292,14 @@ test("the trails' key names their line while the layer is on, and nothing while 
   setMtbTrails(true, { remember: false });
   try {
     const html = renderToStaticMarkup(createElement(MtbTrailLegend));
-    assert.match(html, /^<ul class="legend" aria-label="Mountain-bike trail legend"><li class="mtb-trail"><svg [^>]*aria-hidden="true"/);
-    const text = html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    // Each row a toggle since 2026-12-15 (its swatch and name a button; legendFilter.test.tsx), then the one hint line.
+    assert.match(html, /^<div class="mtb-trail-legend"><ul class="legend" aria-label="Mountain-bike trail legend"><li class="legend-toggle-row mtb-trail"><button [^>]*><svg [^>]*aria-hidden="true"/);
+    const list = html.slice(0, html.indexOf("</ul>"));
+    const text = list.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const levels = MTB_LEVELS.map((shape: (typeof MTB_LEVELS)[number]) => `${mtbLevelLegend(shape).short} ${mtbLevelLegend(shape).label}`);
     assert.equal(text, [`${MTB_LEGEND!.short} ${MTB_LEGEND!.label}`, ...levels].join(" "));
     // The level rows too, each with its number in words (456).
-    for (const level of [1, 2, 3, 4]) assert.match(html, new RegExp(`<li class="mtb-level mtb-level-${level}"><svg [^>]*aria-hidden="true"`));
+    for (const level of [1, 2, 3, 4]) assert.match(html, new RegExp(`<li class="legend-toggle-row mtb-level mtb-level-${level}"><button [^>]*><svg [^>]*aria-hidden="true"`));
   } finally {
     setMtbTrails(false, { remember: false });
   }
@@ -379,7 +381,8 @@ test("the map key names each look the layer draws, while it draws", () => {
     const shown = renderToStaticMarkup(createElement(MtbMapKey, { drawn: true }));
     assert.match(shown, new RegExp(`aria-label="${MTB_MAP_KEY_TITLE} key"`));
     assert.match(shown, new RegExp(MTB_MAP_KEY_HINT));
-    assert.equal((shown.match(/<li>/g) ?? []).length, 5);
+    // A row a look, each a toggle since 2026-12-15 (legendFilter.test.tsx).
+    assert.equal((shown.match(/<li class="legend-toggle-row">/g) ?? []).length, 5);
     assert.equal(renderToStaticMarkup(createElement(MtbMapKey, { drawn: false })), "");
   } finally {
     setMtbTrails(false);
