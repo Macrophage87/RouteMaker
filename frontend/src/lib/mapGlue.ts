@@ -6,6 +6,7 @@ import { ROUTE_TRAIL_LAYER_IDS } from "./routeTrailLayers.ts";
 import {
   DEFAULT_WHEN,
   FACILITIES,
+  facilityColour,
   STRESS_TILE_LAYER,
   currentTiers,
   facilityLayerId,
@@ -18,6 +19,7 @@ import {
   stressLayers,
   drawPriority,
   BUSY_MIN_TIER,
+  overlayOpacities,
   stressOverlayLayers,
   mtbTrailPaint,
   mtbOverviewPaint,
@@ -195,7 +197,10 @@ export function setStressWhen(map: OverlayMap, when: When): void {
   for (const facility of FACILITIES) {
     // The calm tiers' rails and the busy tiers' (stressStyle.js, facilityLayerId).
     for (const id of [facilityLayerId(facility.facility), facilityLayerId(facility.facility, true)]) {
-      if (map.getLayer(id)) map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      if (!map.getLayer(id)) continue;
+      map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      // The dark map's rail colour where it has one, so a switch between light and dark repaints it.
+      map.setPaintProperty(id, "line-color", facilityColour(facility));
     }
   }
   // The drawing priority reads the ride time too: a road closed to cars draws as a path.
@@ -214,6 +219,26 @@ export function setStressWhen(map: OverlayMap, when: When): void {
 export function onLaneSwitch(map: OverlayMap | null, loaded: boolean, when: When): void {
   if (!map || !loaded) return;
   setStressWhen(map, when);
+}
+
+/**
+ * A row of a map key was faded or shown again (stressStyle.js mapLevelFilter, FADED_OPACITY), or the Mountain Bike
+ * level changed (which trails the routable layers draw, and so fade): each fadeable overlay layer's opacity is set
+ * again in place. Paint only: the filters, and the route's own layers, are left as they are. Before the load there is
+ * nothing to set: the overlay is added faded as the keys are then (addStressOverlay).
+ *
+ * The one place the three fades meet for a key change: the key's own (in overlayOpacities), times the fade under the
+ * route showing (`routeFade`, routeOverlayFade) and the ride's busy fade (rideFocusFade), as setOverlayFade composes
+ * them for a route or ride change. So a key row tapped with a route showing, or Show all at a ride's start, keeps both.
+ */
+export function setStressFade(map: OverlayMap | null, loaded: boolean, routeFade: number = 1): void {
+  if (!map || !loaded) return;
+  for (const [id, name, value] of overlayOpacities() as Array<[string, string, unknown]>) {
+    if (!map.getLayer(id)) continue;
+    // setOverlayFade's layers: the lines, but for those kept at full strength under a route.
+    const under = name === "line-opacity" && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
+    map.setPaintProperty(id, name, under === 1 ? value : fadedOpacity(value, under));
+  }
 }
 
 /**
@@ -246,7 +271,10 @@ export function setStressPalette(
   for (const facility of FACILITIES) {
     // The calm tiers' rails and the busy tiers' (stressStyle.js, facilityLayerId).
     for (const id of [facilityLayerId(facility.facility), facilityLayerId(facility.facility, true)]) {
-      if (map.getLayer(id)) map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      if (!map.getLayer(id)) continue;
+      map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      // The dark map's rail colour where it has one, so a switch between light and dark repaints it.
+      map.setPaintProperty(id, "line-color", facilityColour(facility));
     }
   }
   // The unrated mountain-bike trails' line (452a): wider and darker with the accessibility switch, and its white edge wider.

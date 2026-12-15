@@ -44,7 +44,7 @@ account; a route that starts, ends or stops near its author's Home is refused. F
 browser draws the post's map at 1200 by 630 pixels and sends it to the server. Nothing about the reader is kept:
 the pages are the same for every reader.</li>""" if common.V121 else "")
 R = Refs([
-    ("repo", 'RouteMaker source code, MIT licence. <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>; the original specification: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/PLAN.md">PLAN.md</a>; operations guide: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/OPERATIONS.md">docs/OPERATIONS.md</a>'),
+    ("repo", 'RouteMaker source code, MIT license. <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>; the original specification: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/PLAN.md">PLAN.md</a>; operations guide: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/OPERATIONS.md">docs/OPERATIONS.md</a>'),
     ("valhalla", 'Valhalla routing engine, version 3.9.1. <a href="https://github.com/valhalla/valhalla">github.com/valhalla/valhalla</a>; Lua tag transform and graph build: <a href="https://valhalla.github.io/valhalla/">valhalla.github.io</a>'),
     ("geofabrik", 'Geofabrik OpenStreetMap extracts. <a href="https://download.geofabrik.de/">download.geofabrik.de</a>; OpenStreetMap data © OpenStreetMap contributors, ODbL. <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>'),
     ("osmium", 'Osmium tool and PyOsmium, for merging, clipping and reading OpenStreetMap files. <a href="https://osmcode.org/">osmcode.org</a>'),
@@ -70,7 +70,7 @@ LH = NARROW_LH
 
 
 def nbox(x, y, w, h, bold, small=(), cls="bx", rx=6):
-    """A narrow-layout box: some bold lines, then some small lines, centred."""
+    """A narrow-layout box: some bold lines, then some small lines, centered."""
     lines = [("tb", t) for t in bold] + [("ts", t) for t in small]
     out = [f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}"/>']
     top = y + h / 2 - (len(lines) - 1) * LH / 2 + 5.5
@@ -429,7 +429,7 @@ few minutes.</li>
 <li><strong>Privacy:</strong> signed-out plans are never stored; sign-in is through Discord and keeps no
 Discord token.</li>
 </ul>
-<p class="find"><strong>Looking for something else?</strong> How roads are rated: <a href="/about/stress.html">Stress ratings</a>. Planning from Claude or another assistant: <a href="/about/assistants.html">AI assistants</a>. Every data source and licence: <a href="/about/acknowledgements.html">Acknowledgements</a>.</p>
+<p class="find"><strong>Looking for something else?</strong> How roads are rated: <a href="/about/stress.html">Stress ratings</a>. Planning from Claude or another assistant: <a href="/about/assistants.html">AI assistants</a>. Every data source and license: <a href="/about/acknowledgements.html">Acknowledgements</a>.</p>
 </div>
 
 <nav class="toc" aria-label="On this page">
@@ -513,7 +513,7 @@ assistants</a>.</li>
 <p>Accessibility is a requirement: WCAG 2.2 AA outside the map and a non-map way to do everything. Thousands of automated tests and reference routes guard each release.</p>
 <ul>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA{c('wcag')} for
-everything outside the map canvas, nothing shown by colour alone, and a non-map way to do every
+everything outside the map canvas, nothing shown by color alone, and a non-map way to do every
 route-shaping action. Screen-reader users and blind stokers on tandems are part of the intended
 audience. Accessibility mode adds keyboard map tools.</li>
 <li><strong>Tests:</strong> thousands of Python tests run against a real PostGIS database, frontend

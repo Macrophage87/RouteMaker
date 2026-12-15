@@ -16,12 +16,12 @@ SHEET = "Reports" if common.RELEASE >= (0, 10, 2) else "Suggest"
 DDOT_NEWER = (" From the next map update, DDOT's 2020 rating gives way to the formula where a bike lane or path\n"
               "is mapped and DDOT rated the road busier (a painted lane there is never rated calmer than LTS 2.5).") if common.V11 else ""
 POPULAR = (f"""
-<p>The map also brings out the busiest bike corridors, modelled from a year of Capital Bikeshare
+<p>The map also brings out the busiest bike corridors, modeled from a year of Capital Bikeshare
 trips{c('cabitrips')}, plus the region's well-known routes: in a city the busier ones are among the first lines drawn as
 you zoom in, and every corridor is drawn over the plain streets of its level. A corridor never changes a rating or a
 route. More: <a href="/about/stress.html#popular">popular corridors</a>.</p>""") if common.V12 else (f"""
 <p>From the next map update, the map also marks the busiest bike corridors with a soft cyan band,
-modelled from a year of Capital Bikeshare trips{c('cabitrips')}, plus the region's well-known routes. The band
+modeled from a year of Capital Bikeshare trips{c('cabitrips')}, plus the region's well-known routes. The band
 never changes a rating or a route. More: <a href="/about/stress.html#popular">popular corridors</a>.</p>""") if common.V11 else ""
 
 # v0.12.4 (#500): DDOT's project advisories move a route too.

@@ -46,6 +46,12 @@ About half a level more at 30 mph, a level more at 35 to 40.
 **Town, two lanes each way:** about 3 with light traffic, 3.5 at 8,000 to 20,000, 4 over 20,000 or
 from 40 mph, 4.5 when highway-like. A one-way street is rated as
 a divided two-way street with the same lanes each way (Furth): one-way with 2 lanes equals 2+2.
+Where the facts say "2 one way, 1 the other", rate the busier direction and say the lanes as given,
+never "2 lanes each way".
+
+**Counts:** rate the way on its own count, not a range for the road. A count marked "check:" may be
+wrong (far from the older count, more than the lanes plausibly carry, or far above the street's
+counts nearby): weigh it against the road's lanes, class and role, and say which you rated on.
 
 **Bike facilities:** see the next section.
 

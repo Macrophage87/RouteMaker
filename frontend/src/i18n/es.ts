@@ -2758,7 +2758,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Thanks.": "Gracias.",
   "That didn't send. Try again shortly.": "No se envió. Inténtalo de nuevo en un momento.",
   "You've already answered this spot.": "Ya respondiste este punto.",
-  "List spots near the map's centre": "Ver los puntos cerca del centro del mapa",
+  "List spots near the map's center": "Ver los puntos cerca del centro del mapa",
   "You passed {n} survey spots. Answer them": "Pasaste por {n} puntos de encuesta. Respóndelos",
   "You passed 1 survey spot. Answer it": "Pasaste por 1 punto de encuesta. Respóndelo",
   // Plan's Interval stretches layer (lib/intervals.ts, the v0.27.3 review); Spanish needs a native check.
@@ -3064,6 +3064,9 @@ export const ES: Readonly<Record<string, string>> = {
   "Busy, fast traffic": "Tráfico intenso y rápido",
   "Best avoided": "Mejor evitar",
   "Metro station: its colour is the line": "Estación de Metro: su color es la línea",
+  "Tap to fade or show; hold to show only that one": "Toca para atenuar o mostrar; mantén pulsado para mostrar solo ese",
+  "Show all": "Mostrar todo",
+  "Shift+Enter shows only this one": "Mayús+Intro muestra solo este",
   "Route locked. Open Edit route to change it.": "Ruta bloqueada. Abre Editar ruta para cambiarla.",
   "busy junction": "cruce con mucho tráfico",
   "The figures are for the route before your change.": "Las cifras son de la ruta antes de su cambio.",
