@@ -2560,6 +2560,30 @@ export function showAllOnMap() {
   setLevelFilter({ levels: [], facilities: [] });
 }
 
+/** The key's levels: 1 to 4 and Avoid (5). */
+const MAP_LEVELS = [1, 2, 3, 4, 5];
+
+/**
+ * "Show only this" (the owner, 2026-12-15: "a control click or something to 'only select this'"; Ctrl- or Cmd-click,
+ * a hold on touch, Shift+Enter): only that level shows of the levels, the facility rails left as they are. Again on
+ * the level that is already the only one shown, everything shows again (as Show all).
+ */
+export function showOnlyLevel(level) {
+  const others = MAP_LEVELS.filter((l) => l !== level);
+  if (levelFilter.levels.join() === others.join()) return showAllOnMap();
+  setLevelFilter({ levels: others, facilities: [...levelFilter.facilities] });
+}
+
+/**
+ * "Show only this" for a bike facility: its rails alone, every level and the other facilities hidden (beta
+ * feedback: "only the protected routes" in one action). Again on it, everything shows again.
+ */
+export function showOnlyFacility(facility) {
+  const others = FACILITIES.map((f) => f.facility).filter((f) => f !== facility).sort();
+  if (levelFilter.levels.join() === MAP_LEVELS.join() && levelFilter.facilities.join() === others.join()) return showAllOnMap();
+  setLevelFilter({ levels: [...MAP_LEVELS], facilities: others });
+}
+
 /** Call `listener()` whenever a level or facility is hidden or shown; returns the way to stop. */
 export function subscribeMapLevelFilter(listener) {
   levelFilterListeners.add(listener);

@@ -13006,6 +13006,10 @@ dialog.plan-ride-settings .dial-ends {
   font: inherit;
   text-align: start;
   cursor: pointer;
+  /* Held to show only that row (stressLegend.ts ToggleRow): no text selection or callout menu on the hold. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .legend.go-key li.legend-toggle-row > .legend-toggle {
@@ -13029,6 +13033,8 @@ dialog.plan-ride-settings .dial-ends {
 }
 
 .legend-filter {
+  /* Holds its keyboard words (.visually-hidden, absolutely placed). */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -10,7 +10,7 @@
  * roads and every street, "Both from 12".
  * Written with createElement so a test renders it (as pointsList.ts).
  */
-import { createElement as h, Fragment, type MouseEvent, type ReactElement } from "react";
+import { createElement as h, Fragment, useEffect, useId, useRef, type MouseEvent, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
 import { METRES_PER_MILE, formatDistance } from "./format.ts";
@@ -42,6 +42,8 @@ import {
   setFacilityShown,
   setLevelShown,
   showAllOnMap,
+  showOnlyFacility,
+  showOnlyLevel,
   unpavedWidth,
 } from "../stressStyle.js";
 import { useHighStressLanes, useMapLevelFilter, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
@@ -418,43 +420,126 @@ const row = (key: string | number, swatch: ReactElement, short: string, label: s
     label === short ? null : h("span", { className: "stress-label" }, label),
   );
 
+/** How long a touch holds a key row to show only it (the owner, 2026-12-15), and how far it may drift meanwhile. */
+export const HOLD_MS = 500;
+const HOLD_SLOP_PX = 10;
+
 /**
  * A key row that is also a toggle (beta feedback, 2026-12-15; stressStyle.js mapLevelFilter): its swatch and name are
  * a button, pressed while the level or facility shows on the map; a hidden one's row is dimmed and its name struck
  * through, so the state is not in colour alone. The long words stay beside the button, out of its name.
+ * "Show only this" (the owner, 2026-12-15: "a control click or something to 'only select this'"): Ctrl- or Cmd-click,
+ * a touch held HOLD_MS, or Shift+Enter (Ctrl+Enter) calls `onOnly`; the click that ends a hold does not also toggle.
  */
-const toggleRow = (
-  key: string | number,
-  swatch: ReactElement,
-  short: string,
-  label: string,
-  shown: boolean,
-  onToggle: (shown: boolean) => void,
-  className?: string,
-) =>
-  h(
+function ToggleRow({
+  swatch,
+  short,
+  label,
+  shown,
+  onToggle,
+  onOnly,
+  describedBy,
+  className,
+}: {
+  swatch: ReactElement;
+  short: string;
+  label: string;
+  shown: boolean;
+  onToggle: (shown: boolean) => void;
+  onOnly: () => void;
+  describedBy: string;
+  className?: string;
+}): ReactElement {
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  // Set once a hold (or a Mac's Ctrl-click, a contextmenu) has shown only this row: the pointer's click after it is
+  // swallowed. A keyboard's click (detail 0) never is.
+  const done = useRef(false);
+  const touch = useRef(false);
+  const cancel = () => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  useEffect(() => cancel, []);
+  const only = () => {
+    done.current = true;
+    onOnly();
+  };
+  return h(
     "li",
-    { key, className: ["legend-toggle-row", shown ? null : "legend-hidden", className].filter(Boolean).join(" ") },
+    { className: ["legend-toggle-row", shown ? null : "legend-hidden", className].filter(Boolean).join(" ") },
     h(
       "button",
-      { type: "button", className: "legend-toggle", "aria-pressed": shown, onClick: () => onToggle(!shown) },
+      {
+        type: "button",
+        className: "legend-toggle",
+        "aria-pressed": shown,
+        "aria-describedby": describedBy,
+        onPointerDown: (event) => {
+          done.current = false;
+          cancel();
+          touch.current = event.pointerType !== "mouse";
+          if (!touch.current) return;
+          const { clientX: x, clientY: y } = event;
+          hold.current = {
+            x,
+            y,
+            timer: setTimeout(() => {
+              hold.current = null;
+              only();
+            }, HOLD_MS),
+          };
+        },
+        onPointerMove: (event) => {
+          if (hold.current && Math.hypot(event.clientX - hold.current.x, event.clientY - hold.current.y) > HOLD_SLOP_PX) cancel();
+        },
+        onPointerUp: cancel,
+        onPointerCancel: cancel,
+        onPointerLeave: cancel,
+        // No menu on a hold; a Mac's Ctrl-click comes as a contextmenu, not a click.
+        onContextMenu: (event) => {
+          if (event.ctrlKey && !done.current) {
+            event.preventDefault();
+            only();
+          } else if (touch.current) event.preventDefault();
+        },
+        onClick: (event) => {
+          if (done.current) {
+            done.current = false;
+            if (event.detail !== 0) return;
+          }
+          if (event.ctrlKey || event.metaKey) onOnly();
+          else onToggle(!shown);
+        },
+        onKeyDown: (event) => {
+          if (event.key !== "Enter" || !(event.shiftKey || event.ctrlKey || event.metaKey)) return;
+          event.preventDefault();
+          onOnly();
+        },
+      },
       swatch,
       h("span", { className: "stress-name" }, short),
     ),
     label === short ? null : h("span", { className: "stress-label" }, label),
   );
+}
 
 /** Go's hint under its key, and the reset that appears once anything is hidden. */
-export const GO_KEY_HINT = t("Tap a level to hide or show it");
+export const GO_KEY_HINT = t("Tap to hide or show; hold to show only that one");
 export const GO_KEY_SHOW_ALL = t("Show all");
+/** The toggles' keyboard way to show only one, in their accessible description. */
+export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 /** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap a level or bike facility to hide or show it on the map.";
+export const PLAN_KEY_HINT = "Tap a level or bike facility to hide or show it on the map; hold it or Ctrl-click it to show only that one.";
+export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
+
+/** The ids of a key's hint and its keyboard words, which describe each of its toggles. */
+const hintIds = (id: string) => ({ hint: `${id}-hint`, keys: `${id}-keys`, both: `${id}-hint ${id}-keys` });
 
 /**
  * The hint, and "Show all" while anything is hidden. Show all moves the focus to the first toggle beside it (the key's
- * first level), as it goes itself once pressed.
+ * first level), as it goes itself once pressed. The keyboard's words are for screen readers (aria-describedby).
  */
-function LegendFilterBar({ hint, showAll }: { hint: string; showAll: string }): ReactElement {
+function LegendFilterBar({ id, hint, keys, showAll }: { id: string; hint: string; keys: string; showAll: string }): ReactElement {
   const hidden = anyHiddenOnMap(useMapLevelFilter());
   const reset = (event: MouseEvent<HTMLButtonElement>) => {
     const first = event.currentTarget.closest(".legend-filter")?.parentElement?.querySelector<HTMLButtonElement>(".legend-toggle");
@@ -464,7 +549,8 @@ function LegendFilterBar({ hint, showAll }: { hint: string; showAll: string }): 
   return h(
     "p",
     { className: "hint legend-filter" },
-    h("span", null, hint),
+    h("span", { id: hintIds(id).hint }, hint),
+    h("span", { id: hintIds(id).keys, className: "visually-hidden" }, keys),
     hidden ? h("button", { type: "button", className: "link legend-show-all", onClick: reset }, showAll) : null,
   );
 }
@@ -523,6 +609,8 @@ export function StressLegend({
   useStressStyle();
   const showHighLanes = useHighStressLanes();
   const hidden = useMapLevelFilter();
+  const id = useId();
+  const describedBy = hintIds(id).both;
   const tiers = currentTiers();
   const widths = legendWidths(tiers);
   return h(
@@ -530,7 +618,7 @@ export function StressLegend({
     null,
     h("p", { className: "hint lts-means" }, LTS_MEANS),
     h(StressPageLink, null),
-    h(LegendFilterBar, { hint: PLAN_KEY_HINT, showAll: "Show all" }),
+    h(LegendFilterBar, { id, hint: PLAN_KEY_HINT, keys: PLAN_KEY_KEYS, showAll: "Show all" }),
     h(
       "ul",
       { className: "legend", "aria-label": "Traffic stress legend" },
@@ -539,7 +627,16 @@ export function StressLegend({
       ...tiers.flatMap((tier, i) => {
         const shown = !hidden.levels.includes(tier.tier);
         return [
-          toggleRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label, shown, (on) => setLevelShown(tier.tier, on)),
+          h(ToggleRow, {
+            key: tier.tier,
+            swatch: h(TierSwatch, { tier, widths: widths.tiers[i] }),
+            short: tier.short,
+            label: tier.label,
+            shown,
+            onToggle: (on) => setLevelShown(tier.tier, on),
+            onOnly: () => showOnlyLevel(tier.tier),
+            describedBy,
+          }),
           ...(tier.tier < 5 ? [row(`${tier.tier}h`, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], shown ? "half-step-row" : "half-step-row legend-hidden")] : []),
         ];
       }),
@@ -561,14 +658,16 @@ export function StressLegend({
           "ul",
           { className: "legend", "aria-label": "Bike facility legend" },
           ...FACILITIES.filter((facility) => facilities.has(facility.facility) || hidden.facilities.includes(facility.facility)).map((facility) =>
-            toggleRow(
-              facility.facility,
-              h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }),
-              facility.short,
-              facility.label,
-              !hidden.facilities.includes(facility.facility),
-              (on) => setFacilityShown(facility.facility, on),
-            ),
+            h(ToggleRow, {
+              key: facility.facility,
+              swatch: h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }),
+              short: facility.short,
+              label: facility.label,
+              shown: !hidden.facilities.includes(facility.facility),
+              onToggle: (on) => setFacilityShown(facility.facility, on),
+              onOnly: () => showOnlyFacility(facility.facility),
+              describedBy,
+            }),
           ),
         ),
         h("p", { className: "hint" }, `Sharrows count as ordinary streets. ${ROADWAY_LANES}`),
@@ -594,6 +693,7 @@ export const GO_KEY_STATION = t("Metro station: its colour is the line");
 export function GoMapKey({ stations, stationColours, levels = true }: { stations: boolean; stationColours: readonly string[]; levels?: boolean }): ReactElement | null {
   useStressStyle();
   const hidden = useMapLevelFilter();
+  const id = useId();
   if (!levels && !stations) return null;
   const tiers = levels ? currentTiers().filter((tier) => tier.tier in GO_KEY_WORDS) : [];
   const widths = legendWidths(currentTiers());
@@ -606,10 +706,18 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
       "ul",
       { className: "legend go-key" },
       // Each level is a toggle (stressStyle.js mapLevelFilter): tap to hide it on the map, half step and all.
+      // Hold it (Shift+Enter) to show only it.
       ...tiers.map((tier) =>
-        toggleRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }), GO_KEY_WORDS[tier.tier], GO_KEY_WORDS[tier.tier], !hidden.levels.includes(tier.tier), (on) =>
-          setLevelShown(tier.tier, on),
-        ),
+        h(ToggleRow, {
+          key: tier.tier,
+          swatch: h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }),
+          short: GO_KEY_WORDS[tier.tier],
+          label: GO_KEY_WORDS[tier.tier],
+          shown: !hidden.levels.includes(tier.tier),
+          onToggle: (on) => setLevelShown(tier.tier, on),
+          onOnly: () => showOnlyLevel(tier.tier),
+          describedBy: hintIds(id).both,
+        }),
       ),
       stations
         ? row(
@@ -624,7 +732,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           )
         : null,
     ),
-    levels ? h(LegendFilterBar, { hint: GO_KEY_HINT, showAll: GO_KEY_SHOW_ALL }) : null,
+    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, showAll: GO_KEY_SHOW_ALL }) : null,
     levels ? h(StressPageLink, null) : null,
   );
 }
