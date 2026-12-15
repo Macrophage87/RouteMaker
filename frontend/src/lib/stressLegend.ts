@@ -10,7 +10,7 @@
  * roads and every street, "Both from 12".
  * Written with createElement so a test renders it (as pointsList.ts).
  */
-import { createElement as h, Fragment, useEffect, useId, useRef, type MouseEvent, type ReactElement } from "react";
+import { createElement as h, Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
 import { METRES_PER_MILE, formatDistance } from "./format.ts";
@@ -435,6 +435,7 @@ const HOLD_SLOP_PX = 10;
  * through, so the state is not in colour alone. The long words stay beside the button, out of its name.
  * "Show only this" (the owner, 2026-12-15: "a control click or something to 'only select this'"): Ctrl- or Cmd-click,
  * a touch held HOLD_MS, or Shift+Enter (Ctrl+Enter) calls `onOnly`; the click that ends a hold does not also toggle.
+ * While a finger holds it the button is `.holding` (a light fill, decoration only), until the hold fires or is let go.
  */
 function ToggleRow({
   swatch,
@@ -460,11 +461,18 @@ function ToggleRow({
   // swallowed. A keyboard's click (detail 0) never is.
   const done = useRef(false);
   const touch = useRef(false);
+  const [holding, setHolding] = useState(false);
   const cancel = () => {
     if (hold.current) clearTimeout(hold.current.timer);
     hold.current = null;
+    setHolding(false);
   };
-  useEffect(() => cancel, []);
+  useEffect(
+    () => () => {
+      if (hold.current) clearTimeout(hold.current.timer);
+    },
+    [],
+  );
   const only = () => {
     done.current = true;
     onOnly();
@@ -476,7 +484,7 @@ function ToggleRow({
       "button",
       {
         type: "button",
-        className: "legend-toggle",
+        className: holding ? "legend-toggle holding" : "legend-toggle",
         "aria-pressed": shown,
         "aria-describedby": describedBy,
         onPointerDown: (event) => {
@@ -485,11 +493,13 @@ function ToggleRow({
           touch.current = event.pointerType !== "mouse";
           if (!touch.current) return;
           const { clientX: x, clientY: y } = event;
+          setHolding(true);
           hold.current = {
             x,
             y,
             timer: setTimeout(() => {
               hold.current = null;
+              setHolding(false);
               only();
             }, HOLD_MS),
           };
@@ -537,14 +547,17 @@ export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 export const PLAN_KEY_HINT = "Tap a level or bike facility to hide or show it on the map; hold it or Ctrl-click it to show only that one.";
 export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 
-/** The ids of a key's hint and its keyboard words, which describe each of its toggles. */
-const hintIds = (id: string) => ({ hint: `${id}-hint`, keys: `${id}-keys`, both: `${id}-hint ${id}-keys` });
+/**
+ * The id of a key's keyboard words, each of its toggles' accessible description (aria-describedby). The visible
+ * tap and hold hint is plain text, read once in its place, not again with every toggle.
+ */
+const keysId = (id: string) => `${id}-keys`;
 
 /**
  * The hint, and "Show all" while anything of its key is hidden (`mtb`: the mountain-bike difficulties, else the stress
  * levels and bike facilities; each key's Show all brings back its own rows only). Show all moves the focus to the
  * first toggle beside it (the key's first row), as it goes itself once pressed. The keyboard's words are for screen
- * readers (aria-describedby).
+ * readers (each toggle's aria-describedby, keysId).
  */
 function LegendFilterBar({
   id,
@@ -552,14 +565,12 @@ function LegendFilterBar({
   keys,
   showAll,
   mtb = false,
-  className = "hint legend-filter",
 }: {
   id: string;
   hint: string;
   keys: string;
   showAll: string;
   mtb?: boolean;
-  className?: string;
 }): ReactElement {
   const state = useMapLevelFilter();
   const hidden = mtb ? anyMtbHidden(state) : anyStressHidden(state);
@@ -571,9 +582,9 @@ function LegendFilterBar({
   };
   return h(
     "p",
-    { className },
-    h("span", { id: hintIds(id).hint }, hint),
-    h("span", { id: hintIds(id).keys, className: "visually-hidden" }, keys),
+    { className: "hint legend-filter" },
+    h("span", null, hint),
+    h("span", { id: keysId(id), className: "visually-hidden" }, keys),
     hidden ? h("button", { type: "button", className: "link legend-show-all", onClick: reset }, showAll) : null,
   );
 }
@@ -624,7 +635,7 @@ export function MtbTrailLegend(): ReactElement | null {
   return h(
     "div",
     { className: "mtb-trail-legend" },
-    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(hidden.mtb, hintIds(id).both)),
+    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(hidden.mtb, keysId(id))),
     h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, showAll: GO_KEY_SHOW_ALL, mtb: true }),
   );
 }
@@ -651,7 +662,7 @@ export function StressLegend({
   const showHighLanes = useHighStressLanes();
   const hidden = useMapLevelFilter();
   const id = useId();
-  const describedBy = hintIds(id).both;
+  const describedBy = keysId(id);
   const tiers = currentTiers();
   const widths = legendWidths(tiers);
   return h(
@@ -757,7 +768,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           shown: !hidden.levels.includes(tier.tier),
           onToggle: (on) => setLevelShown(tier.tier, on),
           onOnly: () => showOnlyLevel(tier.tier),
-          describedBy: hintIds(id).both,
+          describedBy: keysId(id),
         }),
       ),
       stations
@@ -778,35 +789,24 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
   );
 }
 
-/**
- * The map key's heading and its one hint line (the owner, 2026-10-19; its rows toggles since 2026-12-15). Plan's
- * alone, so in English, as Plan's legend hint (PLAN_KEY_HINT).
- */
+/** The map key's heading and its hint (the owner, 2026-10-19). */
 export const MTB_MAP_KEY_TITLE = "Mountain-bike trails";
-export const MTB_MAP_KEY_HINT = "Tap a level to hide or show it; hold or Ctrl-click to show only that one. Tap a trail for details.";
+export const MTB_MAP_KEY_HINT = "Tap a trail for details";
 
-/** The key's short names: the level and its color, as the legend's rows and the road panel say it; `level` is its filter's (mapLevelFilter `mtb`). */
-export function mtbMapKeyRows(): { key: string; name: string; level: number }[] {
-  return [
-    { key: "unrated", name: "Unrated", level: MTB_UNRATED_KEY },
-    ...MTB_LEVELS.map((l) => ({ key: String(l.level), name: `${l.level} ${l.name[0].toUpperCase()}${l.name.slice(1)}`, level: l.level })),
-  ];
+/** The key's short names: the level and its colour, as the legend's rows and the road panel say it. */
+export function mtbMapKeyRows(): { key: string; name: string }[] {
+  return [{ key: "unrated", name: "Unrated" }, ...MTB_LEVELS.map((l) => ({ key: String(l.level), name: `${l.level} ${l.name[0].toUpperCase()}${l.name.slice(1)}` }))];
 }
 
 /**
  * The mountain-bike trails' key on the map itself (the owner, 2026-10-19: "Mountain bike trails need to have a
  * key on the map"): while their layer is on and the map is close enough in to draw them (`drawn`), a small box
  * in the map's corner with each look (the unrated brown dashes, then each level) and its short name, and that a
- * tap on a trail tells more. Each row is a toggle (the owner, 2026-12-15: "Do this for MTB trails. For instance, some
- * people might want to filter out the trails they wouldn't ride on as too difficult"; stressStyle.js mapLevelFilter
- * `mtb`), shared with Layers' legend: tap to hide that difficulty's trails, hold or Ctrl-click to show only them,
- * Show all while any is hidden. Layers keeps the long words.
+ * tap on a trail tells more. Not a control: it has nothing to press. Layers keeps the long words.
  */
 export function MtbMapKey({ drawn }: { drawn: boolean }): ReactElement | null {
   useStressStyle();
   const on = useMtbTrails();
-  const hidden = useMapLevelFilter();
-  const id = useId();
   if (!MTB_LEGEND || !on || !drawn) return null;
   const strong = accessibilityOn();
   const rows = mtbMapKeyRows();
@@ -818,18 +818,14 @@ export function MtbMapKey({ drawn }: { drawn: boolean }): ReactElement | null {
       "ul",
       null,
       ...rows.map((r, i) =>
-        h(ToggleRow, {
-          key: r.key,
-          swatch: i === 0 ? h(MtbTrailSwatch, { strong }) : h(MtbLevelSwatch, { shape: MTB_LEVELS[i - 1], strong }),
-          short: r.name,
-          label: r.name,
-          shown: !hidden.mtb.includes(r.level),
-          onToggle: (shown) => setMtbLevelShown(r.level, shown),
-          onOnly: () => showOnlyMtbLevel(r.level),
-          describedBy: hintIds(id).both,
-        }),
+        h(
+          "li",
+          { key: r.key },
+          i === 0 ? h(MtbTrailSwatch, { strong }) : h(MtbLevelSwatch, { shape: MTB_LEVELS[i - 1], strong }),
+          h("span", null, r.name),
+        ),
       ),
     ),
-    h(LegendFilterBar, { id, hint: MTB_MAP_KEY_HINT, keys: PLAN_KEY_KEYS, showAll: "Show all", mtb: true, className: "mtb-map-key-hint legend-filter" }),
+    h("p", { className: "mtb-map-key-hint" }, MTB_MAP_KEY_HINT),
   );
 }

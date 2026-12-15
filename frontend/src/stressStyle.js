@@ -1982,14 +1982,20 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The names (2026-10-10): every mountain-bike trail with one, rated or not.
   // At a level (slice 6) every trail keeps its name, routable or not; a hidden difficulty's trails lose theirs.
   filters[MTB_LABEL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["has", "name"], ...(upTo !== null ? [] : off), ...mtbKeyCut];
+  // The levels and bike facilities the rider hid from the map key (mapLevelFilter).
+  const { levels: hiddenLevels, facilities: hiddenFacilities } = levelFilter;
   // The major trails' names (2026-10-21): every way that carries one (never a mountain-bike trail, which the
-  // tiles name as `name`; the cut is the routable layers' all the same).
-  filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
+  // tiles name as `name`; the cut is the routable layers' all the same). The names' tiles carry no `tier`
+  // (core/stress_tiles.py TRAIL_NAME_LAYER: `trail_name` and `car_free_only` alone), so a hidden level cannot cut
+  // them one by one. The ways named are traffic-free paths, at LTS 1, which draw both in LTS 1's layers and as the
+  // path's rails: the names go once neither draws (LTS 1 and Path both hidden, as with only Protected shown), and
+  // stay while either still draws the trail.
+  const trailNamesHidden = hiddenLevels.includes(1) && hiddenFacilities.includes("path");
+  filters[TRAIL_LABEL_LAYER_ID] = trailNamesHidden ? NOTHING_DRAWN : ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
   // A sidewalk is left to the route (hiddenSidewalk).
   const notSidewalk = ["!", hiddenSidewalk];
-  // The levels the rider hid from the map key (mapLevelFilter): every layer of a hidden level, its half step,
-  // gap, ring, casing and surface marks included, draws nothing. Unchanged while none is hidden.
-  const { levels: hiddenLevels, facilities: hiddenFacilities } = levelFilter;
+  // A hidden level: every layer of it, its half step, gap, ring, casing and surface marks included, draws nothing.
+  // Unchanged while none is hidden.
   for (const tier of TIER_SHAPES) {
     const levelHidden = hiddenLevels.includes(tier.tier);
     const put = (id, f) => {
@@ -2523,11 +2529,12 @@ export function rememberHighStressLanes(on, storage = browserStorage()) {
  * level row of Go's map key and Plan's Traffic stress legend, and each row of Plan's bike facility legend, is a
  * toggle: a hidden level draws nothing on the map (its half step with it), a hidden facility draws no rails.
  * The mountain-bike trails' keys too (the owner, 2026-12-15: "Do this for MTB trails. For instance, some people might
- * want to filter out the trails they wouldn't ride on as too difficult"): each difficulty row of the map's corner key
- * and of Layers' legend (lib/stressLegend.ts MtbMapKey, MtbTrailLegend) hides that difficulty's trails, from every
- * layer that draws them (`mtb`, MTB_UNRATED_KEY for the unrated ones). Shared by Go and Plan and kept for this visit
- * only, never stored, so a reload never leaves roads or trails missing unseen. The route's own line (its stress
- * spans) is not filtered. Unchanged filters while nothing is hidden.
+ * want to filter out the trails they wouldn't ride on as too difficult"): each difficulty row of Layers' legend under
+ * their switch (lib/stressLegend.ts MtbTrailLegend, in Go and Plan; the map's corner key stays a passive key) hides
+ * that difficulty's trails, from every layer that draws them (`mtb`, MTB_UNRATED_KEY for the unrated ones), the major
+ * trails' names included. Shared by Go and Plan and kept for this visit only, never stored, so a reload never leaves
+ * roads or trails missing unseen; each ride starts with everything shown (RideMode.tsx). The route's own line (its
+ * stress spans) is not filtered. Unchanged filters while nothing is hidden.
  */
 const NOTHING_DRAWN = ["boolean", false];
 const NOTHING_HIDDEN = Object.freeze({ levels: Object.freeze([]), facilities: Object.freeze([]), mtb: Object.freeze([]) });
@@ -2546,17 +2553,12 @@ export function mapLevelFilter() {
   return levelFilter;
 }
 
-/** Whether anything is hidden from the map by a key. */
-export function anyHiddenOnMap(state = levelFilter) {
-  return anyStressHidden(state) || anyMtbHidden(state);
-}
-
 /** Whether a stress level or bike facility is hidden (the stress keys' Show all). */
 export function anyStressHidden(state = levelFilter) {
   return state.levels.length > 0 || state.facilities.length > 0;
 }
 
-/** Whether a mountain-bike difficulty is hidden (the mountain-bike keys' Show all). */
+/** Whether a mountain-bike difficulty is hidden (the mountain-bike legend's Show all). */
 export function anyMtbHidden(state = levelFilter) {
   return state.mtb.length > 0;
 }
@@ -2590,7 +2592,7 @@ export function setMtbLevelShown(level, shown) {
   setLevelFilter({ mtb: (shown ? rest : [...rest, level]).sort((a, b) => a - b) });
 }
 
-/** Show every level, facility and mountain-bike difficulty again. */
+/** Show every level, facility and mountain-bike difficulty again (as each ride starts, RideMode.tsx). */
 export function showAllOnMap() {
   setLevelFilter({ levels: [], facilities: [], mtb: [] });
 }
@@ -2600,7 +2602,7 @@ export function showAllStressOnMap() {
   setLevelFilter({ levels: [], facilities: [] });
 }
 
-/** The mountain-bike keys' Show all: every difficulty's trails again, the stress levels left as they are. */
+/** The mountain-bike legend's Show all: every difficulty's trails again, the stress levels left as they are. */
 export function showAllMtbOnMap() {
   setLevelFilter({ mtb: [] });
 }

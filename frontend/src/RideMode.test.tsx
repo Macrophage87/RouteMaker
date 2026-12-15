@@ -11,6 +11,7 @@ import type { LonLat } from "./lib/geo.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
 import { findShell, rideGeoEnv } from "./lib/nativeShell.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
+import { mapLevelFilter, setFacilityShown, setLevelShown, setMtbLevelShown } from "./stressStyle.js";
 
 const LINE: LonLat[] = Array.from({ length: 50 }, (_, i) => [-77.05 + i * 0.0005, 38.9]);
 const ROUTE = {
@@ -500,4 +501,16 @@ test("on a ride started with ice possible, the snowflake opens the levels and on
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+// A level, bike facility or trail difficulty hidden from a map key in Go or Plan (stressStyle.js mapLevelFilter) does
+// not carry into the ride, where no key shows it: the ride starts with everything on the map.
+test("starting a ride brings back every level, bike facility and trail difficulty hidden from a map key", async () => {
+  setLevelShown(4, false);
+  setFacilityShown("lane", false);
+  setMtbLevelShown(3, false);
+  assert.notDeepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
+  const screen = await render(ride());
+  assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
+  await screen.unmount();
 });

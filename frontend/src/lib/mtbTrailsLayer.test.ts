@@ -381,8 +381,7 @@ test("the map key names each look the layer draws, while it draws", () => {
     const shown = renderToStaticMarkup(createElement(MtbMapKey, { drawn: true }));
     assert.match(shown, new RegExp(`aria-label="${MTB_MAP_KEY_TITLE} key"`));
     assert.match(shown, new RegExp(MTB_MAP_KEY_HINT));
-    // A row a look, each a toggle since 2026-12-15 (legendFilter.test.tsx).
-    assert.equal((shown.match(/<li class="legend-toggle-row">/g) ?? []).length, 5);
+    assert.equal((shown.match(/<li>/g) ?? []).length, 5);
     assert.equal(renderToStaticMarkup(createElement(MtbMapKey, { drawn: false })), "");
   } finally {
     setMtbTrails(false);

@@ -1,7 +1,7 @@
 // The map key as a filter (beta feedback, 2026-12-15: "could you add a toggle (or slider) for the LTS levels? ... I
 // want to toggle to see all the protected routes as a map trace without seeing anything else highlighted";
 // stressStyle.js mapLevelFilter). Rendered and looked at as the rider sees it (testSupport/render.ts), and the map's
-// filters checked by what they draw. The mountain-bike trails' keys too (at the end).
+// filters checked by what they draw. Layers' mountain-bike legend too, and the map's passive corner key (at the end).
 import { afterEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import * as spec from "@maplibre/maplibre-gl-style-spec";
@@ -12,6 +12,7 @@ import { setStressWhen } from "./lib/mapGlue.ts";
 import {
   MTB_LABEL_LAYER_ID,
   MTB_UNRATED_KEY,
+  TRAIL_LABEL_LAYER_ID,
   mapLevelFilter,
   setFacilityShown,
   setLevelShown,
@@ -145,11 +146,74 @@ test("show only this on touch: a held level shows alone, and the click that ends
   }
 });
 
-test("show only this from the keyboard: Shift+Enter, described on each toggle", async () => {
+test("show only this on a Mac: a Ctrl-click arrives as a contextmenu, which shows the row alone and opens no menu", async () => {
+  const screen = await render(<GoMapKey stations={false} stationColours={[]} />);
+  const busy = screen.button("Busy, fast traffic");
+  const at = { bubbles: true, cancelable: true, ctrlKey: true, button: 0, clientX: 20, clientY: 20 };
+  let menu: MouseEvent | null = null;
+  await act(async () => {
+    busy.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "mouse", pointerId: 1, isPrimary: true }));
+    menu = new MouseEvent("contextmenu", at);
+    busy.dispatchEvent(menu);
+    busy.dispatchEvent(new PointerEvent("pointerup", { ...at, pointerType: "mouse", pointerId: 1, isPrimary: true }));
+  });
+  assert.deepEqual(goShown(screen), ["Busy, fast traffic"]);
+  assert.equal(menu!.defaultPrevented, true, "no context menu over the key");
+  // The next plain click toggles as ever.
+  await click(screen.button("Calm: comfortable for everyone"));
+  assert.deepEqual(goShown(screen), ["Calm: comfortable for everyone", "Busy, fast traffic"]);
+});
+
+test("a hold: a finger that drifts more than 10 px is no hold, one that stays within it still is; the row shows .holding meanwhile", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const screen = await render(<GoMapKey stations={false} stationColours={[]} />);
+    // 11 px: the hold is cancelled, and the tap toggles that row alone.
+    await touch(screen.button("For experienced riders"), HOLD_MS, { moveBy: 11 });
+    assert.deepEqual(goShown(screen), GO_LEVELS.filter((name) => name !== "For experienced riders"), "only toggled, no show-only");
+    showAllOnMap();
+    // 8 px: still a hold.
+    await touch(screen.button("For experienced riders"), HOLD_MS, { moveBy: 8 });
+    assert.deepEqual(goShown(screen), ["For experienced riders"]);
+    showAllOnMap();
+
+    // .holding: on from the finger's press, off once the hold fires, or once it is let go or cancelled.
+    const calm = screen.button("Calm: comfortable for everyone");
+    const finger = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 2, isPrimary: true, clientX: 20, clientY: 20, button: 0 };
+    assert.ok(!calm.classList.contains("holding"));
+    await act(async () => {
+      calm.dispatchEvent(new PointerEvent("pointerdown", finger));
+    });
+    assert.ok(screen.button("Calm: comfortable for everyone").classList.contains("holding"), "held: the row is filled");
+    await act(async () => {
+      mock.timers.tick(HOLD_MS);
+    });
+    assert.ok(!screen.button("Calm: comfortable for everyone").classList.contains("holding"), "fired: the fill goes");
+    await act(async () => {
+      calm.dispatchEvent(new PointerEvent("pointerdown", finger));
+    });
+    assert.ok(screen.button("Calm: comfortable for everyone").classList.contains("holding"));
+    await act(async () => {
+      calm.dispatchEvent(new PointerEvent("pointercancel", finger));
+    });
+    assert.ok(!screen.button("Calm: comfortable for everyone").classList.contains("holding"), "cancelled: the fill goes");
+    // A mouse's press is no hold, so no fill.
+    await act(async () => {
+      calm.dispatchEvent(new PointerEvent("pointerdown", { ...finger, pointerType: "mouse" }));
+    });
+    assert.ok(!screen.button("Calm: comfortable for everyone").classList.contains("holding"));
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("show only this from the keyboard: Shift+Enter, described on each toggle by the keyboard words alone", async () => {
   const screen = await render(<GoMapKey stations={false} stationColours={[]} />);
   const calm = screen.button("Calm: comfortable for everyone");
   const described = (calm.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
-  assert.deepEqual(described, ["Tap to hide or show; hold to show only that one", "Shift+Enter shows only this one"]);
+  // Not the visible tap and hold hint, which a screen reader reads once where it stands.
+  assert.deepEqual(described, ["Shift+Enter shows only this one"]);
+  assert.ok(screen.text().includes("Tap to hide or show; hold to show only that one"));
   await act(async () => {
     calm.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
   });
@@ -225,8 +289,8 @@ test("nothing hidden leaves the map's filters exactly as they were", () => {
 /** A key's own Show all (the screens share one page, and each key has its own). */
 const showAllIn = (root: HTMLElement) => [...root.querySelectorAll("button")].find((b) => b.textContent === "Show all") as HTMLElement;
 
-const MTB_ROWS = ["Unrated", "1 Green", "2 Blue", "3 Black", "4 Red"];
-/** Which of the map key's difficulties show as pressed (shown on the map). */
+const MTB_ROWS = ["Mountain-bike trail", "Level 1 (green)", "Level 2 (blue)", "Level 3 (black)", "Level 4 (red)"];
+/** Which of Layers' mountain-bike difficulties show as pressed (shown on the map). */
 const mtbShown = (screen: { button(name: string): HTMLElement }) => MTB_ROWS.filter((name) => pressed(screen.button(name)) === "true");
 
 /** Render with the mountain-bike layer on, as a rider who turned it on in Layers. */
@@ -239,20 +303,36 @@ async function withMtbLayer<T>(body: () => Promise<T>): Promise<T> {
   }
 }
 
-test("the map's mountain-bike key: each difficulty is a toggle; a tap hides it, Show all brings it back, and the stress key is left alone", () =>
+test("the map's mountain-bike corner key stays a passive key: nothing to press, and its hint is about the trails", () =>
   withMtbLayer(async () => {
-    const screen = await render(<MtbMapKey drawn />);
+    const key = await render(<MtbMapKey drawn />);
+    const layers = await render(<MtbTrailLegend />);
+    assert.equal(key.container.querySelectorAll("button").length, 0, "no toggles in the corner key");
+    assert.equal(MTB_MAP_KEY_HINT, "Tap a trail for details");
+    assert.ok(key.text().includes(MTB_MAP_KEY_HINT));
+    // A difficulty hidden from Layers: the corner key still names every look, and still has nothing to press.
+    await click(layers.button("Level 4 (red)"));
+    assert.deepEqual(mapLevelFilter().mtb, [4]);
+    assert.equal(key.container.querySelectorAll("li").length, MTB_ROWS.length);
+    assert.equal(key.container.querySelectorAll(".legend-hidden").length, 0);
+    assert.equal(key.container.querySelectorAll("button").length, 0);
+  }));
+
+test("Layers' mountain-bike legend: each difficulty is a toggle; a tap hides it, Show all brings it back, and the stress key is left alone", () =>
+  withMtbLayer(async () => {
+    const screen = await render(<MtbTrailLegend />);
     const go = await render(<GoMapKey stations={false} stationColours={[]} />);
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
-    assert.equal(screen.container.querySelectorAll(".mtb-map-key-hint").length, 1, "one hint line");
-    assert.ok(screen.text().includes(MTB_MAP_KEY_HINT));
+    assert.equal(screen.container.querySelectorAll(".legend-filter").length, 1, "one hint line");
+    assert.ok(screen.text().includes(GO_KEY_HINT), "Go's one translated hint line");
     assert.equal(screenButtons(screen.container, "Show all"), 0);
 
-    await click(screen.button("4 Red"));
-    assert.deepEqual(mtbShown(screen), ["Unrated", "1 Green", "2 Blue", "3 Black"]);
-    assert.ok(screen.button("4 Red").closest("li")?.classList.contains("legend-hidden"), "the row looks hidden");
+    await click(screen.button("Level 4 (red)"));
+    assert.deepEqual(mtbShown(screen), MTB_ROWS.slice(0, 4));
+    assert.ok(screen.button("Level 4 (red)").closest("li")?.classList.contains("legend-hidden"), "the row looks hidden");
+    assert.ok(screen.button("Level 4 (red)").closest("li")?.textContent?.includes("S4 or above"), "the long words stay beside the button");
     assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [4] });
-    await click(screen.button("3 Black"));
+    await click(screen.button("Level 3 (black)"));
     assert.deepEqual(mapLevelFilter().mtb, [3, 4]);
     assert.equal(screenButtons(go.container, "Show all"), 0, "the stress key's Show all is for its own levels");
     assert.deepEqual(goShown(go), GO_LEVELS, "no stress level hidden");
@@ -260,14 +340,14 @@ test("the map's mountain-bike key: each difficulty is a toggle; a tap hides it, 
     await click(showAllIn(screen.container));
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
     assert.equal(screenButtons(screen.container, "Show all"), 0);
-    assert.equal(document.activeElement, screen.button("Unrated"), "the focus goes to the key's first row");
+    assert.equal(document.activeElement, screen.button("Mountain-bike trail"), "the focus goes to the key's first row");
   }));
 
 test("a stress key's Show all leaves the hidden trail difficulties hidden, and the trails' Show all the stress levels", () =>
   withMtbLayer(async () => {
-    const mtb = await render(<MtbMapKey drawn />);
+    const mtb = await render(<MtbTrailLegend />);
     const go = await render(<GoMapKey stations={false} stationColours={[]} />);
-    await click(mtb.button("3 Black"));
+    await click(mtb.button("Level 3 (black)"));
     await click(go.button("Best avoided"));
     await click(showAllIn(go.container));
     assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [3] });
@@ -278,51 +358,39 @@ test("a stress key's Show all leaves the hidden trail difficulties hidden, and t
 
 test("show only one difficulty: Ctrl-click, a held finger or Shift+Enter; again, every difficulty shows", () =>
   withMtbLayer(async () => {
-    const screen = await render(<MtbMapKey drawn />);
-    await clickWith(screen.button("1 Green"), { ctrlKey: true });
-    assert.deepEqual(mtbShown(screen), ["1 Green"]);
+    const screen = await render(<MtbTrailLegend />);
+    await clickWith(screen.button("Level 1 (green)"), { ctrlKey: true });
+    assert.deepEqual(mtbShown(screen), ["Level 1 (green)"]);
     assert.deepEqual(mapLevelFilter().mtb, [0, 2, 3, 4], "the unrated trails hidden too");
-    await clickWith(screen.button("1 Green"), { metaKey: true });
+    await clickWith(screen.button("Level 1 (green)"), { metaKey: true });
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
 
     await act(async () => {
-      screen.button("2 Blue").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+      screen.button("Level 2 (blue)").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
     });
-    assert.deepEqual(mtbShown(screen), ["2 Blue"]);
+    assert.deepEqual(mtbShown(screen), ["Level 2 (blue)"]);
     showAllOnMap();
 
     mock.timers.enable({ apis: ["setTimeout"] });
     try {
-      await touch(screen.button("Unrated"), HOLD_MS);
-      assert.deepEqual(mtbShown(screen), ["Unrated"], "held: only it, and the click after it did not hide it");
-      await touch(screen.button("Unrated"), HOLD_MS);
+      await touch(screen.button("Mountain-bike trail"), HOLD_MS);
+      assert.deepEqual(mtbShown(screen), ["Mountain-bike trail"], "held: only it, and the click after it did not hide it");
+      await touch(screen.button("Mountain-bike trail"), HOLD_MS);
       assert.deepEqual(mtbShown(screen), MTB_ROWS, "held again: all back");
     } finally {
       mock.timers.reset();
     }
   }));
 
-test("Layers' mountain-bike legend: the same toggles, shared with the map's key, with Go's one translated hint line", () =>
+test("Layers' mountain-bike toggles are described by the keyboard words alone, not by the visible hint", () =>
   withMtbLayer(async () => {
     const layers = await render(<MtbTrailLegend />);
-    const key = await render(<MtbMapKey drawn />);
-    assert.equal(layers.container.querySelectorAll(".legend-filter").length, 1, "one hint line");
-    assert.ok(layers.text().includes(GO_KEY_HINT));
     const red = layers.button("Level 4 (red)");
     assert.deepEqual(
       (red.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent),
-      [GO_KEY_HINT, "Shift+Enter shows only this one"],
+      ["Shift+Enter shows only this one"],
     );
-    assert.ok(red.closest("li")?.textContent?.includes("S4 or above"), "the long words stay beside the button");
-    await click(red);
-    await click(layers.button("Level 3 (black)"));
-    assert.equal(pressed(key.button("4 Red")), "false", "the map's key shows it hidden too");
-    assert.equal(pressed(key.button("3 Black")), "false");
-    assert.equal(pressed(key.button("2 Blue")), "true");
-    await clickWith(layers.button("Mountain-bike trail"), { ctrlKey: true });
-    assert.deepEqual(mapLevelFilter().mtb, [1, 2, 3, 4], "only the unrated trails");
-    await click(showAllIn(layers.container));
-    assert.deepEqual(mapLevelFilter().mtb, []);
+    assert.ok(layers.text().includes(GO_KEY_HINT), "the hint is still on the page, as plain text");
   }));
 
 /** Every filter the overlay sets (stressFilters: the stress layers, the mountain-bike layers, their names) that would draw a feature. */
@@ -367,6 +435,45 @@ test("a hidden difficulty leaves a road's filters as they were, and nothing hidd
     showAllOnMap();
     assert.equal(JSON.stringify(stressFilters("weekday_offpeak", false, false, routable ?? false)), before);
   }
+});
+
+test("the major trails' names: they stay while the trail still draws (LTS 1 or its path rails), and go once neither does", () => {
+  // The names' own tiles carry the name alone, no level (core/stress_tiles.py TRAIL_NAME_LAYER).
+  const name = { trail_name: "Rock Creek Trail" };
+  const names = () => everyLayerDrawing(name, 12, null).includes(TRAIL_LABEL_LAYER_ID);
+  const trail = { tier: 1, trail: true, facility: "path", unpaved: false };
+  assert.ok(names(), "drawn at first");
+  setLevelShown(1, false);
+  assert.ok(everyLayerDrawing(trail, 12, null).length > 0, "LTS 1 hidden: the trail still draws as its path rails");
+  assert.ok(names(), "so its name stays");
+  setLevelShown(1, true);
+  setFacilityShown("path", false);
+  assert.ok(names(), "the path rails hidden alone: LTS 1 still draws it, and names it");
+  setLevelShown(1, false);
+  assert.deepEqual(everyLayerDrawing(trail, 12, null), [], "both hidden: the trail draws in no layer");
+  assert.ok(!names(), "and its name goes with it");
+  showAllOnMap();
+  // Only Protected (the beta request): every level and the path rails hidden, so no trail name.
+  for (const level of [1, 2, 3, 4, 5]) setLevelShown(level, false);
+  setFacilityShown("path", false);
+  setFacilityShown("lane", false);
+  assert.ok(!names());
+  showAllOnMap();
+  assert.ok(names(), "Show all: named again");
+  // A hidden trail difficulty or another level leaves them as they are.
+  setLevelShown(3, false);
+  setMtbLevelShown(4, false);
+  assert.ok(names());
+});
+
+test("showAllOnMap brings back every level, bike facility and trail difficulty at once", () => {
+  setLevelShown(2, false);
+  setFacilityShown("protected", false);
+  setMtbLevelShown(MTB_UNRATED_KEY, false);
+  setMtbLevelShown(4, false);
+  assert.deepEqual(mapLevelFilter(), { levels: [2], facilities: ["protected"], mtb: [0, 4] });
+  showAllOnMap();
+  assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
 });
 
 test("a planned route's line is never filtered: the key's filters touch only the overlay's layers, never the route's", () => {

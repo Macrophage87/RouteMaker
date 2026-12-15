@@ -384,6 +384,7 @@ export {
 import { ContrastRow, ThemeSetting, UnitsSetting } from "./DisplaySettings.tsx";
 import { RebalanceDockCard, type DockAsk } from "./RebalanceDockCard.tsx";
 import { DOCK_AWAY_M, DOCK_CHOOSE_LEDE, DOCK_FINDING, DOCK_NONE_NEEDS, DOCK_ROUTE_FAILED, dockChoices, dockChosenSaid, dockReachedSaid, dockRouting, type DockChoice, type RebalanceDocked } from "./lib/rebalanceDock.ts";
+import { showAllOnMap } from "./stressStyle.js";
 import { AHEAD_NAME, AHEAD_WORD, aheadNoRoom, aheadOff, aheadOn, aheadViews, readAhead, writeAhead, RIDER_OFF_ROUTE_M, RIDERS_REACH_M, type AheadView } from "./lib/aheadGraph.ts";
 
 /** The bottom panel's padding and top edge (styles.css .ride-controls), and the graph's margin under it. */
@@ -1047,6 +1048,12 @@ export function RideMode({
   /** The rider's GPS position in small print in a corner (GpsMark.tsx), for screenshots sent with bug reports; beta builds. */
   gpsMark?: boolean;
 }) {
+  // A ride starts with every level, bike facility and trail difficulty on the map (stressStyle.js mapLevelFilter):
+  // a row hidden from a map key in Go or Plan would otherwise stay hidden in Ride mode, where no key shows it.
+  // Once a ride (App keys RideMode by its start).
+  useEffect(() => {
+    showAllOnMap();
+  }, []);
   // A Rebalance Ride (lib/rebalanceDock.ts): at the crowded dock it holds and asks where to dock, then rides there.
   // Kept riding after the end (Keep riding), its route is the ride to the chosen dock, on the bike's own ride type.
   const rebalance = plannedRoute.preset === "rebalance" || !!plannedTrip?.docked;
