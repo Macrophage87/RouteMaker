@@ -778,15 +778,16 @@ def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_fo
         '</span> <span class="fact">4 lanes</span> <span class="fact">25 mph</span> '
         '<span class="fact">No &lt;bike&gt; lane</span></span></span> '
         '<span class="trips">+423 trips</span></summary>',
-        # ...and its words, a Street View link first (escaped, a new tab, named for the place),
-        # then the detour, then its own figures.
-        '<div class="place-body"><p><a class="street-view" href="https://www.google.com/maps/@?'
+        # ...and its words first, with its own figures, then the detour, then a Street View
+        # link last (escaped, a new tab, named for the place).
+        '<div class="place-body"><h3>Nearest calm detour</h3>',
+        "/figures/00000000000000aa.png",
+        '<p class="detour"><strong>Nearest calm detour:</strong>'
+        " Woodley Rd &amp; Cathedral Ave, +2.8 mi</p>"
+        '<p><a class="street-view" href="https://www.google.com/maps/@?'
         'api=1&amp;map_action=pano&amp;viewpoint=38.92300,-77.05000&amp;heading=90"'
         ' target="_blank" rel="noopener noreferrer" aria-label="Street View of Calvert St NW'
-        ' bridge (Google, opens in a new tab)">Street View</a></p>'
-        '<p class="detour"><strong>Nearest calm detour:</strong>'
-        " Woodley Rd &amp; Cathedral Ave, +2.8 mi</p><h3>Nearest calm detour</h3>",
-        "/figures/00000000000000aa.png",
+        ' bridge (Google, opens in a new tab)">Street View</a></p></div>',
         '<li class="place" id="ri-ave-at-nj-ave"><details><summary class="place-btn">'
         '<span class="mark">A</span> <span class="place-main"><span class="place-title">'
         "R.I. Ave &lt;at&gt; N.J. Ave</span></span></summary>"

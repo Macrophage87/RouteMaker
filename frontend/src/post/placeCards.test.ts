@@ -100,28 +100,28 @@ test("an opened place links to Google Street View there, in a new tab, named for
   assert.equal(link.getAttribute("target"), "_blank");
   assert.equal(link.getAttribute("rel"), "noopener noreferrer");
   // A place with no shape has nowhere to look from.
-  await click(screen.button("Next ›"));
+  await click(screen.button("Next"));
   assert.equal(screen.all("link", /Street View/).length, 0);
 });
 
 test("Next and Previous walk the ranking, and stop at its ends", async () => {
   const { screen, chosen } = await open();
   await click(screen.button(/^1 Florida/));
-  assert.ok(screen.button("‹ Previous").hasAttribute("disabled"));
+  assert.ok(screen.button("Previous").hasAttribute("disabled"));
   // As a keyboard presses it: focused, then pressed. Focus stays on it, for the next press.
-  screen.button("Next ›").focus();
-  await click(screen.button("Next ›"));
+  screen.button("Next").focus();
+  await click(screen.button("Next"));
   assert.ok(screen.get("region", "Calvert St NW bridge"));
-  assert.ok(document.activeElement === screen.button("Next ›"), `focus is on ${nameOf(document.activeElement!)}`);
+  assert.ok(document.activeElement === screen.button("Next"), `focus is on ${nameOf(document.activeElement!)}`);
   // Focus stayed on Next, so the live region says where it went.
   assert.equal(screen.container.querySelector("[aria-live]")?.textContent, "Calvert St NW bridge, 2 of 3");
-  await click(screen.button("Next ›"));
+  await click(screen.button("Next"));
   const last = screen.get("region", "R.I. Ave at N.J. Ave");
   assert.match(last.textContent ?? "", /3 of 3/);
-  assert.ok(screen.button("Next ›").hasAttribute("disabled"));
+  assert.ok(screen.button("Next").hasAttribute("disabled"));
   // The disabled button cannot hold focus: the place's heading has it.
   assert.ok(document.activeElement === screen.get("heading", "R.I. Ave at N.J. Ave"), `focus is on ${nameOf(document.activeElement!)}`);
-  await click(screen.button("‹ Previous"));
+  await click(screen.button("Previous"));
   assert.ok(screen.get("region", "Calvert St NW bridge"));
   assert.equal(screen.button(/^1 Florida/).getAttribute("aria-expanded"), "false");
   assert.equal(screen.button(/^2 Calvert/).getAttribute("aria-expanded"), "true");
@@ -132,7 +132,7 @@ test("Esc closes the place, the map shows them all again, and focus goes back to
   const { screen, chosen } = await open();
   const card = screen.button(/^1 Florida/);
   await click(card);
-  await click(screen.button("Next ›"));
+  await click(screen.button("Next"));
   await press(document.activeElement!, "Escape");
   await settle();
   assert.equal(screen.all("region").length, 0);

@@ -81,8 +81,9 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
     '<div class="panel-head"><span class="mark"></span><h2 id="place-panel-h" tabindex="-1"></h2>' +
     '<button type="button" class="panel-close" aria-label="Close">✕</button></div>' +
     '<div class="panel-facts"></div><div class="place-panel-body"></div>' +
-    '<div class="panel-nav"><button type="button" data-step="-1">‹ Previous</button><span></span>' +
-    '<button type="button" data-step="1">Next ›</button></div>';
+    // The arrows are decoration: a screen reader says "Previous" and "Next", not "single left-pointing angle quotation mark".
+    '<div class="panel-nav"><button type="button" data-step="-1"><span aria-hidden="true">‹</span> Previous</button><span></span>' +
+    '<button type="button" data-step="1">Next <span aria-hidden="true">›</span></button></div>';
   const live = doc.createElement("p");
   live.className = "visually-hidden";
   live.setAttribute("aria-live", "polite");
@@ -91,7 +92,7 @@ export function enhancePlaces(doc: Document = document, onSelect: (id: string | 
   const heading = panel.querySelector<HTMLElement>("h2")!;
   const facts = panel.querySelector<HTMLElement>(".panel-facts")!;
   const bodyHost = panel.querySelector<HTMLElement>(".place-panel-body")!;
-  const count = panel.querySelector<HTMLElement>(".panel-nav span")!;
+  const count = panel.querySelector<HTMLElement>(".panel-nav > span")!;
   const [previous, next] = [...panel.querySelectorAll<HTMLButtonElement>(".panel-nav button")];
 
   let current = -1;

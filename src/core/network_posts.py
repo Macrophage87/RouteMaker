@@ -198,6 +198,9 @@ STYLE = (
     "overflow:auto;overscroll-behavior:contain;padding:1rem 1rem 0;background:var(--bg);"
     "border-top:1px solid var(--rule);border-radius:16px 16px 0 0;box-shadow:0 -4px 24px #0005}"
     ".place-panel[hidden]{display:none}"
+    # The sheet covers the page's lower 60vh: a link or button focused under it scrolls up clear
+    # of it (WCAG 2.4.11, focus not obscured). Beside the map on a desk, nothing is covered.
+    "html:has(.network-layout.open){scroll-padding-bottom:62vh}"
     ".panel-head{display:flex;align-items:flex-start;gap:.5rem}"
     ".panel-head h2{flex:1;margin:.1rem 0 0;font-size:1.2rem;line-height:1.3}"
     ".panel-head h2:focus{outline:none}"
@@ -211,7 +214,7 @@ STYLE = (
     ".panel-nav button{min-height:44px;border:2px solid var(--accent);border-radius:8px;"
     "background:var(--bg);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}"
     ".panel-nav button:disabled{opacity:.45;cursor:default}"
-    ".panel-nav span{color:var(--muted);font-size:.95rem}"
+    ".panel-nav>span{color:var(--muted);font-size:.95rem}"
     "@media (min-width:64rem){main:has(.network-layout){max-width:76rem}"
     "article:has(.network-layout)>:not(.network-layout){max-width:46rem}"
     ".network-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.5rem;"
@@ -220,7 +223,7 @@ STYLE = (
     ".network-layout.open .places{display:none}"
     ".place-panel{position:sticky;top:1rem;grid-column:2;grid-row:1;z-index:auto;"
     "max-height:calc(100vh - 2rem);border:1px solid var(--rule);border-radius:12px;"
-    "box-shadow:none}}"
+    "box-shadow:none}html:has(.network-layout.open){scroll-padding-bottom:auto}}"
 )
 
 
@@ -945,9 +948,9 @@ def _mark(marker: str) -> str:
 
 def _card(section, anchor: str, words: str) -> str:
     """A place's card in the ranked list: its marker, heading, level, chips and trips, and under
-    them its words, headed by a Street View link when it has a shape. A closed <details> as the
-    server draws it, which works without script; networkPage.ts makes each a button that opens
-    the place beside the map. The parts are
+    them its words, then its detour, then a Street View link when it has a shape. A closed
+    <details> as the server draws it, which works without script; networkPage.ts makes each a
+    button that opens the place beside the map. The parts are
     spaced, as a screen reader runs a button's words together otherwise ("1Florida Ave")."""
     chips = [f'<span class="fact level">{escape(section.level)}</span>'] if section.level else []
     chips += [f'<span class="fact">{escape(chip)}</span>' for chip in section.chips or ()]
@@ -977,7 +980,7 @@ def _card(section, anchor: str, words: str) -> str:
     return (
         f'<li class="place" id="{anchor}"><details><summary class="place-btn">'
         f"{' '.join(p for p in parts if p)}</summary>"
-        f'<div class="place-body">{look}{detour}{words}</div></details></li>'
+        f'<div class="place-body">{words}{detour}{look}</div></details></li>'
     )
 
 
