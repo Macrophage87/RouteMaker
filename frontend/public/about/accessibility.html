@@ -668,7 +668,9 @@ keyboard, press W or C while focus is in the ride panel. The to-go line under th
 units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"). A stop's pin on the map is a button named
 "Stop 3, Botanic Garden. Open stop", described as "Press and hold, or double-tap and hold, for stop options"; a touch opens it by holding,
 and Enter or Space on the focused pin, or a screen reader's own press (its double-tap), opens it too. Either opens the stop's card, a dialog
-whose heading is the stop's name; the focus moves to that heading. A stop's details follow it as a
+whose heading is the stop's name; the focus moves to that heading. In Go and on a shared link, a stop's
+pin is a button named "Stop 2, Union Market. Open stop" that opens a read-only card the same way, with Close only;
+Close puts the focus back on the pin. A stop's details follow it as a
 region named "Stop details", read as plain text, and the Next line's name then ends "Open stop to see its details".
 Plan's stop dialog has a Details text box of several lines, where Enter starts a new line. The card's map is a picture named "Map around the
 stop", and the line under it says where you are from the stop, such as "You are 0.6 mi (1.0 km) southwest", whether the map
@@ -752,6 +754,11 @@ locked, shown by a "Riding with RouteMaker" notification. It never asks for loca
 <li>The lock screen shows a turn card: the next turn's distance counting down, its street, and the turn after
 it, such as "Then in 0.3 mi · Right". It makes no sound of its own, and TalkBack reads it once, not at each
 update. Off route it says "Off the planned route."</li>
+<li>With a ride going, leaving the app with Home (Android 8 or later, in an updated app) shrinks it to a small window
+in a corner that shows the same next turn; tap it to come back. Android's Picture-in-picture setting for RouteMaker
+turns it off.</li>
+<li>On a train or bus trip, the lock screen's card and the corner window show the minutes to the next train or bus while
+you wait, then the time and stops to the stop to get off, and "Get off at next stop".</li>
 <li>A short buzz confirms when a long press picks up the route line, and Group Ride and Mass Ride alerts buzz and are
 said at once. Riding, the ride voice says them too, after the sentence it is saying, in your language; in the phone
 app they are said with the screen locked.</li>
@@ -779,7 +786,7 @@ and screen reader names.</p>
 <p class="next">Next: <a href="/about/ride-types.html">Ride types</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.40.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.41.0. The code is
   open source under the MIT licence:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

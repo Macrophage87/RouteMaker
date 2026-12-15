@@ -2855,12 +2855,25 @@ class NetworkPost(models.Model):
 
 
 class NetworkPostSection(models.Model):
-    """One section of a Network and advocacy post: a heading and plain-text paragraphs."""
+    """One section of a Network and advocacy post: a heading and plain text ("## " a subheading,
+    "- " a bullet; network_posts._body), and optionally the place it is about as a map shape
+    (GeoJSON geometry, network_posts.clean_shape) with a short marker label, which the post's
+    headline map draws and links to the section."""
 
     post = models.ForeignKey("NetworkPost", on_delete=models.CASCADE, related_name="sections")
     position = models.PositiveSmallIntegerField(default=0)
     heading = models.CharField(max_length=120)
-    body = models.TextField(blank=True, default="")
+    body = models.TextField(
+        blank=True, default="", help_text='Plain text: "## " starts a subheading, "- " a bullet.'
+    )
+    shape = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="A GeoJSON Point, LineString or MultiLineString for the headline map.",
+    )
+    marker = models.CharField(
+        max_length=3, blank=True, default="", help_text='The shape\'s label on the map, as "1".'
+    )
 
     class Meta:
         db_table = "network_post_section"
@@ -2868,6 +2881,15 @@ class NetworkPostSection(models.Model):
 
     def __str__(self) -> str:
         return self.heading
+
+    def clean(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        from .network_posts import clean_shape
+
+        self.shape, problem = clean_shape(self.shape)
+        if problem:
+            raise ValidationError({"shape": problem})
 
 
 class NetworkPostFigure(models.Model):

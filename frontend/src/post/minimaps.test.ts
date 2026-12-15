@@ -63,3 +63,14 @@ test("a map that cannot be made (no WebGL) leaves the page as it was", () => {
     }, null),
   );
 });
+
+test("another page's hosts and items: a Network and advocacy post's section maps, a point's included", () => {
+  const point = { id: "a", shape: { type: "Point" } };
+  const hosts = ["0", "3"].map((section) => ({ dataset: { section } }) as unknown as HTMLElement);
+  let asked = "";
+  const doc = { querySelectorAll: (selector: string) => ((asked = selector), hosts) } as unknown as Pick<Document, "querySelectorAll">;
+  const drawn: unknown[] = [];
+  showMinimaps(doc, [point], (_, item) => (drawn.push(item), () => {}), null, ".section-inset[data-section]", (item) => item !== undefined);
+  assert.equal(asked, ".section-inset[data-section]");
+  assert.deepEqual(drawn, [point]);
+});

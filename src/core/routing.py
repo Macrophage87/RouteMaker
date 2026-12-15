@@ -94,6 +94,7 @@ from pipeline.schema import (
     STRESS_HALF_COLUMN,
     TRAIL_NAME_COLUMN,
     TRAIL_RUN_COLUMN,
+    WALKERS_COLUMN,
     validate_schema_name,
 )
 from pipeline.variants import PAVED_GRAPHS as PAVED_VARIANTS
@@ -185,8 +186,9 @@ STOP_RADIUS_M = 15
 # that road, and the cheapest way near it was the trail (Stephen, 2026-11-16: "When there's a
 # road that parallels a trail, it's currently difficult to have it prefer the road on that
 # stretch"). A via only shapes the route, so the ramp-beside-a-trail case above is a stop's.
-# The same holds for a sidewalk: a via on one rides it (Stephen, 2026-11-27: "If we intend for
-# the sidewalk though, then we should use it"), so a via meant for the street goes on the street.
+# A via on a last-resort sidewalk is asked on the bike way or the street beside it instead
+# (`street_front.kerb_point`), unless the rider pinned it with Exact spot (Stephen, 2026-12-14:
+# "Exact spot to pin, given that there's now an override"); a via on a road stays on that road.
 VIA_RADIUS_M = 0
 
 # The whole request's budget, from its arrival to its answer. gunicorn's
@@ -1144,7 +1146,7 @@ def _behind_of(kept: list[tuple[dict, float]]) -> tuple | None:
 # adjustments are read in it too (audit S17), each where the table has its columns.
 _STRESS_JOIN = """
 SELECT {tier}, {facility}, seg.is_unpaved, seg.road_lanes,
-       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{sidewalk_out}{roadside_out}
+       seg.road_oneway{capacity_out}{half_out}{rough_out}{hazard_out}{scenic_out}{adjustment_out}{walkers_out}{sidewalk_out}{roadside_out}
 FROM unnest(%s::bigint[], %s::float8[], %s::float8[])
      WITH ORDINALITY AS p(way_id, lon, lat, ordinality)
 LEFT JOIN LATERAL (
@@ -1352,6 +1354,9 @@ class Classes(list):
     hazards: list[tuple[str, ...]] | None = None
     scenic: dict[int, str] | None = None
     adjustments: dict[int, tuple] | None = None
+    # A rater's walker load {index: few, steady or crowded} (`pipeline.schema.WALKERS_COLUMN`),
+    # for the pieces that have one; None where the table has no such column (`walkers_read`).
+    walkers: dict[int, str] | None = None
 
 
 def hazards_read(classes, pieces: list) -> list[tuple[str, ...]] | None:
@@ -1467,12 +1472,23 @@ def classify(pieces: list[Piece], when: str, roadway_only: bool = False) -> list
         classes.append(PieceClass(tier, kind, *rest))
     if hazards is not None:
         classes.hazards = list(hazards)
-    scenic, adjustments = side[0] if side else (None, None)
+    scenic, adjustments, *walkers = side[0] if side else (None, None)
     if scenic is not None:
         classes.scenic = dict(scenic)
     if adjustments is not None:
         classes.adjustments = dict(adjustments)
+    if walkers and walkers[0] is not None:
+        classes.walkers = dict(walkers[0])
     return classes
+
+
+def walkers_read(classes, pieces: list) -> dict[int, str] | None:
+    """The walker loads `classify` read beside `classes` ({piece index: load}, the pieces with
+    one; `routemaker.walk_shared.shared_s` times them), or None where it read none (a table
+    without the column, or classes not from `classify`)."""
+    if len(classes) != len(pieces):
+        return None
+    return getattr(classes, "walkers", None)
 
 
 def scenic_read(classes, pieces: list) -> list[str | None] | None:
@@ -1525,6 +1541,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
     with_hazard = segment_info.has_columns(schema, HAZARD_COLUMN)
     with_scenic = segment_info.has_columns(schema, SCENIC_COLUMN)
     with_adjustments = _has_adjustment_columns(schema)
+    with_walkers = segment_info.has_columns(schema, WALKERS_COLUMN)
     sidewalk_read = _sidewalk_read(schema)
     roadside_read = _roadside_read(schema)
     with_roadside = roadside_read is not None
@@ -1539,6 +1556,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
         + (f", s.{HAZARD_COLUMN}" if with_hazard else "")
         + (f", s.{SCENIC_COLUMN}" if with_scenic else "")
         + ("".join(f", s.{name}" for name in ADJUSTMENT_COLUMNS) if with_adjustments else "")
+        + (f", s.{WALKERS_COLUMN}" if with_walkers else "")
         + (f", {sidewalk_read} AS rm_sidewalk" if sidewalk_read else "")
         + (f", {roadside_read} AS rm_roadside" if with_roadside else ""),
         traits=(
@@ -1567,6 +1585,7 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
             if with_adjustments
             else ""
         ),
+        walkers_out=f", seg.{WALKERS_COLUMN}" if with_walkers else "",
         sidewalk_out=", seg.rm_sidewalk" if sidewalk_read else "",
         roadside_out=", seg.rm_roadside" if with_roadside else "",
     )
@@ -1617,6 +1636,9 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                         adjustment = None
                     else:
                         adjustment = kept.setdefault(adjustment, adjustment)
+                # Then the walker load, where a rater recorded one.
+                load = extra.pop(0) if with_walkers else None
+                load = load if load in walk_shared.WALKER_LOADS else None
                 # Then whether it is a sidewalk (`_sidewalk_read`), and last whether it is a
                 # path beside a road (`PieceClass.roadside`).
                 sidewalk = bool(sidewalk_read) and bool(extra) and extra.pop(0) is True
@@ -1633,15 +1655,16 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
                     sidewalk,
                     roadside,
                 )
-                fresh[key] = (seen.setdefault(read, read), hazard, words, adjustment)
+                fresh[key] = (seen.setdefault(read, read), hazard, words, adjustment, load)
         if memo is None or len(known) + len(fresh) <= PIECE_MEMO_PIECES:
             known.update(fresh)
     rows: list[tuple] = []
     hazard_values = []
     scenic: dict[int, str] | None = {} if with_scenic else None
     adjustments: dict[int, tuple] | None = {} if with_adjustments else None
+    walkers: dict[int, str] | None = {} if with_walkers else None
     for index, key in enumerate(keys):
-        read, hazard, words, adjustment = fresh.get(key) or known[key]
+        read, hazard, words, adjustment, load = fresh.get(key) or known[key]
         rows.append(read)
         if with_hazard:
             hazard_values.append(hazard)
@@ -1649,8 +1672,10 @@ def _read_stress(pieces: list[Piece], when: str, schema: str) -> tuple[list[tupl
             scenic[index] = words
         if adjustment is not None:
             adjustments[index] = adjustment
+        if load is not None:
+            walkers[index] = load
     hazards = route_hazards.decoded(hazard_values) if with_hazard else None
-    return rows, hazards, (scenic, adjustments)
+    return rows, hazards, (scenic, adjustments, walkers)
 
 
 def breakdown(
@@ -2105,6 +2130,10 @@ class Dials:
     # only shape the route. The router passes them without a U-turn or a stop
     # (`VIA_LOCATION_TYPE`); every other point is a stop ("break"), as before.
     vias: tuple[int, ...] = ()
+    # The points the rider asked for exactly where they put them (the request's `exact_points`;
+    # the owner, 2026-12-14: "there needs to be a mechanism to force a
+    # point"): never moved to a street front, a kerb or a bike way (`street_front`).
+    exact: tuple[int, ...] = ()
     # The pace the plan's costing rides at instead of the ride type's own (km/h); None: its
     # own. Set by the rider's Riding speed (`presets.rider_speed`), and by a transit trip's lines
     # priced as Novice on a share bike (`api._transit_body`, `novice_legs` on Bikeshare + Transit),
@@ -5708,13 +5737,16 @@ def sidepath_crossings_of(
     classes: Sequence,
     events: Sequence | None,
     tally: dict | None = None,
+    beside: dict | None = None,
 ) -> list:
     """The route's crossings along a side path, priced (`routemaker.sidepath_crossings`): its
     raw junctions, its pieces and their rated classes in order (a path beside a road is a piece
     whose class says `roadside` or `sidewalk`), and the junction model's events (None: not read),
     whose priced junctions are not priced again and whose signals count. `tally`, where given,
     is filled with what each test dropped and the metres of path read as beside a road
-    (`beside_m`), for the answer (`sidepath_crossings.summary`)."""
+    (`beside_m`), for the answer (`sidepath_crossings.summary`). `beside`: the route's
+    `beside_ranks`, by which a side street crossed on the road's own right of way is not
+    priced; None: every crossing is."""
     stretches = [
         (
             piece.metres,
@@ -5723,9 +5755,9 @@ def sidepath_crossings_of(
         )
         for piece, cls in zip(pieces, classes, strict=False)
     ]
-    beside = sidepath_crossings.beside_reader(stretches)
+    along = sidepath_crossings.beside_reader(stretches)
     found = sidepath_crossings.crossings(
-        raws, beside, events, intersections.signal_points(events), tally
+        raws, along, events, intersections.signal_points(events), tally, beside_rank=beside
     )
     if tally is not None:
         tally["beside_m"] = sum(
@@ -5750,7 +5782,8 @@ def beside_ranks(
     piece whose class says `roadside` or `sidewalk`, as `sidepath_crossings_of` reads it): the
     road read from `/locate` along the way (`beside_roads.classes_of`), else a road at the
     node itself that runs along the path (`junction_delay.beside_rank_at`). A park trail, and
-    a roadside path whose road is read neither way, is not in it: it gives way as before.
+    a roadside path whose road is read neither way, is not in it: it gives way as before. A
+    short connector at a track's end takes the track's road (`_connector_ranks`).
     `deadline`: the caller's own (a candidate's), which the `/locate` keeps within; without
     `ask`, no `/locate` at all: only the roads already read (`beside_roads.classes_of`)."""
     roadside = [
@@ -5775,7 +5808,61 @@ def beside_ranks(
         )
         if rank is not None and rank < junction_delay.NO_RANK:
             out[(raw.lon, raw.lat)] = rank
+    _connector_ranks(raws, out, ways)
     return out
+
+
+# The longest short connector at a roadside track's end (a `cycleway=crossing` or a link) that
+# takes the track's road (`_connector_ranks`), metres along the route. Our default, unmeasured:
+# the 14th St NW southbound track's end at R St (way 1216811731) is about 30 m.
+CONNECTOR_MAX_M = 35.0
+
+
+def _connector_ranks(raws: Sequence, out: dict, ways: set) -> None:
+    """A short connector at the end of a roadside track takes the track's road, in `out`
+    (`beside_ranks`'): a path way entered from a path `out` ranks, left within
+    CONNECTOR_MAX_M of where it was entered, either onto a road of that same rank (the
+    track's own road) or onto a roadside path (`ways`), leaving it on a heading parallel to
+    the one the rider rode the track on (`junction_delay.parallel`): a link onto a cross
+    street of the same rank (U St NW off 14th St's track), or onto a cross street's own side
+    path, turns off the road and takes none of its priority. Each of its junctions then has the
+    track's rank where it has none of its own. Its bend into the road is often more than
+    `beside_roads.BESIDE_ANGLE` off the road (14th St NW's southbound end at R St, about 39
+    degrees), so neither `/locate` nor `junction_delay.beside_rank_at` reads its road, and its
+    end was timed as a path coming out onto a primary road (the owner, 2026-12-13). A park
+    trail, a long link, and one that comes out onto another road, are left as they were."""
+    raws = sorted(raws, key=lambda raw: raw.m)
+    for k, entry in enumerate(raws):
+        rank = out.get((entry.lon, entry.lat))
+        if (
+            rank is None
+            or entry.in_use not in sidepath_crossings.PATH_USES
+            or entry.out_use not in sidepath_crossings.PATH_USES
+            or entry.out_way == entry.in_way
+        ):
+            continue
+        link = entry.out_way
+        along: list = []
+        for raw in raws[k + 1 :]:
+            if raw.in_way != link or raw.m - entry.m > CONNECTOR_MAX_M:
+                break
+            along.append(raw)
+            if raw.out_way != link:
+                break
+        if not along or along[-1].out_way == link:
+            continue  # not left within reach: a long way, not a connector
+        if any(raw.in_use not in sidepath_crossings.PATH_USES for raw in along):
+            continue
+        end = along[-1]
+        onto_own_road = (
+            end.out_use not in sidepath_crossings.PATH_USES
+            and junction_delay.road_rank(end.out_class) == rank
+        )
+        onto_track = end.out_use in sidepath_crossings.PATH_USES and end.out_way in ways
+        ahead = junction_delay.parallel(end.out_heading, entry.in_heading)
+        if (onto_own_road or onto_track) and ahead:
+            for raw in along:
+                out.setdefault((raw.lon, raw.lat), rank)
 
 
 def junction_waits(
@@ -5822,6 +5909,7 @@ def junction_waits(
         when=when,
         speed_kmh=speed_kmh,
         beside=beside,
+        all_way=intersections.all_way_points(events),
     )
     return junction_delay.rater_scaled(found, junctions, raters, rater_medians or {}, beside)
 
@@ -10286,18 +10374,24 @@ def _plan(
     loop = not fixed and loop_wanted(points, dials.loop, preset_name)
     # A stop or the end whose nearest way is an alley behind its building is reached from the
     # street the building fronts (`street_front`; Stephen, 2026-12-03), and one whose nearest way
-    # is a last-resort sidewalk, the start too, from the street beside it (2026-12-09). After the
-    # loop is decided, so the move never makes or unmakes one. Not a point already moved, nor a
-    # line the rider drew or opened, nor a ride's own position replanned. The rider's point
-    # stays as asked in the answer.
+    # is a last-resort sidewalk, the start and a via point too, from the bike way or the street
+    # beside it (2026-12-09; vias, Stephen 2026-12-14: "Exact spot to pin, given that there's now
+    # an override"). After the loop is decided, so the move never makes or unmakes one. Not a
+    # point already moved, nor a line the rider drew or opened, nor a ride's own position
+    # replanned, nor a point the rider asked for exactly (`dials.exact`). The rider's point stays
+    # as asked in the answer, which says which were moved, or would be but for the rider's pin
+    # (`fronted_points`), for Plan's Exact spot box on those rows alone.
+    fronted_points: list[int] = []
     if not fixed:
-        fronted = [
-            i
-            for i in street_front.destinations(len(points), dials.vias, loop=loop)
-            if i not in moved_indices
-        ]
+        destinations = street_front.destinations(len(points), dials.vias, loop=loop)
+        fronted = [i for i in destinations if i not in moved_indices]
         start = [] if dials.ride_replan or 0 in moved_indices else [0]
-        points, _ = street_front.to_street_fronts(points, fronted, kerb_only=start)
+        vias = [
+            i for i in range(1, len(points)) if i not in destinations and i not in moved_indices
+        ]
+        points, fronted_points = street_front.to_street_fronts(
+            points, fronted, kerb_only=start + vias, exact=dials.exact
+        )
     points = loop_points(points, loop)
     # A long calm plan (Trailmaxxing at the top of the slider past the calm
     # search's working span, planned leg by leg) has the long ride's time
@@ -10354,6 +10448,9 @@ def _plan(
         else None
     )
     when = dials.when or default_when()
+    # Whether a shared path's walkers are at their daytime load at the ride's time: its start
+    # where it has one, else now or the dial's setting (`walk_shared.daytime_for`).
+    walkers_daytime = walk_shared.daytime_for(dials.when, dials.zones_at, timezone.now())
     assist = bool(dials.assist) and preset.assist_speed_kmh is not None
     trails_off = bool(dials.trails_off)
     # "Easy MTB trails" (`core.easy_mtb`): on the ride types that offer it, and not with trails
@@ -11367,6 +11464,7 @@ def _plan(
     # and not where the request wants the route alone (a ride's re-plan, review speed-5).
     offering = maxcalm and preset_name != "mass-ride" and candidates
     refine_context = refine.Context(
+        walkers_daytime=walkers_daytime,
         variant=variant,
         request=request,
         kept_excludes=list(dials.exclude_points),
@@ -12213,6 +12311,7 @@ def _plan(
         hazard_kinds = None
         # The scenic roads as the stress query read them (audit S17), else read below.
         designations = None
+        analysed = None
         if over_budget:
             untraced = sum(piece.metres for piece in pieces)
             unread_m += untraced
@@ -12571,6 +12670,7 @@ def _plan(
         # (`routemaker.junction_delay`): part of the time shown.
         # Outside the major cities a signal across a big road waits longer (the owner,
         # 2026-11-08).
+        road_beside = beside_ranks(raw_junctions, pieces, classes, deadline)
         found_waits = junction_waits(
             raw_junctions,
             beacons,
@@ -12584,20 +12684,28 @@ def _plan(
             rater_medians=junction_raters.medians() if raters_loaded else {},
             speed_kmh=presets.planning_speed_kmh(trace_costing),
             # A path beside a road takes that road's priority (the owner, 2026-12-12).
-            beside=beside_ranks(raw_junctions, pieces, classes, deadline),
+            beside=road_beside,
         )
         waits = [(w.m, w.seconds) for w in found_waits]
         delay = float(sum(wait for _m, wait in waits))
         # The crossings along a side path the junction model did not price
         # (`routemaker.sidepath_crossings`): what Fast's direct rule weighs, and the rider's count.
         crossed_tally: dict = {}
-        crossed = sidepath_crossings_of(raw_junctions, pieces, classes, events, crossed_tally)
+        crossed = sidepath_crossings_of(
+            raw_junctions, pieces, classes, events, crossed_tally, road_beside
+        )
         route_m = round(float(summary.get("length", 0.0)) * 1000.0, 1)
         route_s = float(summary.get("time", 0.0))
-        # Park walks opened by rule are shared with people on foot: timed at no more than
-        # the walk-shared pace (`routemaker.walk_shared`).
-        walk_shared_s = walk_shared.extra_s(
-            walk_shared.metres(pieces), presets.planning_speed_kmh(trace_costing)
+        # Park walks opened by rule, and paths a rater found walkers on, are shared with people
+        # on foot: timed at no more than their caps (`routemaker.walk_shared.shared_s`).
+        # Outside the daytime every load reads as few (`walk_shared.loads_at`; the
+        # search's reading has it so already).
+        walk_shared_s = walk_shared.shared_s(
+            pieces,
+            analysed.walkers
+            if analysed is not None and len(analysed.pieces) == len(pieces)
+            else walk_shared.loads_at(walkers_read(classes, pieces), walkers_daytime),
+            presets.planning_speed_kmh(trace_costing),
         )
         # Novice and Nervous (v0.11.0, `core.novice_walks`): the short stretches of real LTS 4
         # or worse with a sidewalk beside them, walked; on the plan's own route only, so the
@@ -12753,6 +12861,10 @@ def _plan(
             "description": described_full,
             "description_overview": described_overview,
             "moved_points": moved_points,
+            # The points asked on the bike way, street or front beside where they were put, or
+            # that would be but for Exact spot (`street_front`; 2026-12-14): said nowhere, Plan's
+            # Exact spot box shows on them.
+            "fronted_points": fronted_points,
             # A stop or the end on a road not open to the public (the owner, 2026-10-29).
             "point_notes": (
                 []
