@@ -11324,7 +11324,7 @@ summary.closure-notices-heading {
 
 :root.theme-dark .stress-main .stress-bar.calm-ways {
   --calm-path: #b9a3ff; /* 7.8:1 on --bg */
-  --calm-protected: #2dd4bf; /* 9.0:1 on --bg; light teal (2026-12-15) */
+  --calm-protected: #22b8cf; /* 7.0:1 on --bg; the dark map's rail (2026-12-15) */
 }
 
 .calm-way-path {

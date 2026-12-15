@@ -674,7 +674,7 @@ alone. Shape comes first and colour second:
 | Facility | Colour | Rail, each side | Pattern | Legend label |
 | --- | --- | --- | --- | --- |
 | Path | #4c1d95 | 2.5 px | solid | Off-road bike path |
-| Protected | #115e59 | 4 px | blocks like curbs, [1.2, 0.8] | Protected bike lane |
+| Protected | #115e59 (dark map #22b8cf) | 4 px | blocks like curbs, [1.2, 0.8] | Protected bike lane |
 | Painted | #9370f0 | 1 px (1.5 px with the switch on) | sparse dots, [0.14, 0.4] | Painted lane (no separation) |
 
 - Painted is the weakest cue (277): it is the thinnest rail in both modes,

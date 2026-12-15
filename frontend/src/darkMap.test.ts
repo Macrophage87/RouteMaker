@@ -34,6 +34,7 @@ import {
   styleKey,
   subscribePalette,
   tiersFor,
+  facilityLayers,
 } from "./stressStyle.js";
 import { ROUTE_BLUE, ROUTE_BLUE_DARK_MAP, ROUTE_CASING_CVD, ROUTE_CASING_CVD_DARK_MAP, casingOnMap, routePaint } from "./lib/routeColours.ts";
 import { DARK_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
@@ -752,4 +753,18 @@ test("DC's plow status needs no dark-map paint: the white flakes are 3:1 on ever
   assert.deepEqual(under("#ffffff"), []);
   assert.ok(contrastRatio(PLOW_FLAKE_RIM, "#ffffff") >= FLOOR);
   for (const id of plowLayerIds()) assert.ok(!(id in overlayDarkPaint()), id);
+});
+
+test("the protected lane's rails turn a light cyan-teal on the dark map, where the dark teal vanished (2026-12-15)", () => {
+  const protectedColour = () =>
+    (facilityLayers() as Array<{ id: string; paint: Record<string, unknown> }>).find((l) => l.id.includes("protected"))?.paint["line-color"];
+  const rail = FACILITIES.find((f: { facility: string }) => f.facility === "protected") as { color: string; darkColor: string };
+  assert.equal(protectedColour(), rail.color);
+  setDarkMap(true);
+  try {
+    assert.equal(protectedColour(), rail.darkColor);
+    assert.notEqual(rail.darkColor, rail.color);
+  } finally {
+    setDarkMap(false);
+  }
 });
