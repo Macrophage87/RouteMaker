@@ -70,6 +70,13 @@ export interface PointsSectionProps {
   /** The points that are the rider's location (App's fromHere): named "Your location" in the list (edit-route redesign). */
   located: readonly LonLat[];
   removeAt: (index: number) => void;
+  /**
+   * Plan's "Exact spot" on a point's row (point `index`): one edit, so Undo takes it back (App.tsx toggleExact).
+   * Undefined in Go, which has no box (one control per feature); a mark from Plan or a link is still sent there.
+   */
+  toggleExact?: (index: number) => void;
+  /** Whether the last plan moved this point to the bike way or street beside it: its row offers Exact spot. */
+  fronted?: (point: LonLat) => boolean;
   /** A stop (point `from`) dragged, or moved by a key, to stop `to`'s place: one edit (App.tsx reorderPoint). */
   reorderPoint: (from: number, to: number, by: "drag" | "key") => void;
   pointWarnings: (string | null)[];
@@ -127,7 +134,7 @@ const HintLines = planScoped(function HintLines({ lines }: { lines: readonly str
 });
 
 export const PointsSection = planScoped(function PointsSection(props: PointsSectionProps) {
-  const { bikeLoop, pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, tips, setTips, tipsId, onKeys, onEnterRoute } = props;
+  const { bikeLoop, pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, tips, setTips, tipsId, onKeys, onEnterRoute } = props;
   // A finger as the main pointer: the Info's tips say tap and press and hold, not click (P8).
   const touch = looksLikePhone();
   return (
@@ -255,6 +262,8 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
         namer={namer}
         located={located}
         removeAt={removeAt}
+        toggleExact={toggleExact}
+        fronted={fronted}
         reorderPoint={reorderPoint}
         pointWarnings={pointWarnings}
         removeRefs={removeRefs}
@@ -303,6 +312,8 @@ type PointBoxesProps = Pick<
   | "namer"
   | "located"
   | "removeAt"
+  | "toggleExact"
+  | "fronted"
   | "reorderPoint"
   | "pointWarnings"
   | "removeRefs"
@@ -322,7 +333,7 @@ type PointBoxesProps = Pick<
  * Start / Destination / Stop choice. It keeps which point a Change opened a box for; App keeps the plan.
  */
 const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
-  const { preset, pointsSearchRef, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, locateNote, locateMe, accessMode, namer, located, removeAt, reorderPoint, pointWarnings, removeRefs, orderShown, bestOrder, orderFocused, ordering, onEnterRoute } = props;
+  const { preset, pointsSearchRef, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, locateNote, locateMe, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, orderShown, bestOrder, orderFocused, ordering, onEnterRoute } = props;
   // Each stop's grip (lib/pointMover.ts): drag, the arrows, or a press for Up and Down. Only the stops move, as with
   // Best order: the start and the end stay, and a via point goes with the stop it leads to (App.tsx reorderPoint).
   const slots = namePoints(points, VIA_MARKS.isVia, loopVias).flatMap((n, i) => (n.role === "stop" ? [i] : []));
@@ -423,6 +434,7 @@ const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
           warnings={pointWarnings}
           mover={mover}
           slots={slots}
+          exact={toggleExact ? { isExact: (index) => VIA_MARKS.isExact(points[index]), shown: (index) => VIA_MARKS.isExact(points[index]) || !!fronted?.(points[index]), onToggle: toggleExact } : null}
           removeRef={(index, button) => {
             removeRefs.current[index] = button;
           }}

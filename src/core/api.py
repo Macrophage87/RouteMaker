@@ -411,7 +411,7 @@ class RouteIn(Schema):
         max_length=4,
         description=(
             "POST /api/route/neighbours only: which options to plan beside the rider's route."
-            " null: direct and calmer (Go's More direct and Trailmaxxed). fewer_turns and"
+            " null: direct and calmer (Go's More direct and Calmer). fewer_turns and"
             " paved are the same setting with `fewer_turns` or `paved` on. Ignored by"
             " POST /api/route."
         ),
@@ -820,6 +820,16 @@ class RouteIn(Schema):
             " as before."
         ),
     )
+    exact_points: list[StrictInt] = Field(
+        default_factory=list,
+        max_length=MAX_POINTS,
+        description=(
+            "v0.41.0: the indices into `points` asked for exactly where they are (a start, stop,"
+            " via or end the rider forced): never moved off a last-resort sidewalk onto a bike"
+            " way or a street, nor from an alley to the street a building fronts. A point inside"
+            " a closed site still goes to its gate. Absent: each point may be moved so."
+        ),
+    )
     follow: str | None = Field(
         default=None,
         min_length=2,
@@ -920,6 +930,11 @@ class RouteIn(Schema):
                 raise ValueError(
                     "via_points are distinct indices of points between the start and the end"
                 )
+        if self.exact_points and (
+            len(set(self.exact_points)) != len(self.exact_points)
+            or any(not 0 <= index < len(self.points) for index in self.exact_points)
+        ):
+            raise ValueError("exact_points are distinct indices of points")
         if self.straight_legs:
             last = len(self.points) - 1
             if len(set(self.straight_legs)) != len(self.straight_legs) or any(
@@ -3555,6 +3570,15 @@ class RouteBody(Schema):
     # without a second request and the merged sentences are worded in one place.
     description_overview: list[DescriptionEntryOut] | None = None
     moved_points: list[MovedPointOut] = Field(default_factory=list)
+    fronted_points: list[int] = Field(
+        default_factory=list,
+        description=(
+            "v0.41.0: the indices into `points` asked on the bike way or street beside a"
+            " last-resort sidewalk, or on the street a building fronts, not where they were put,"
+            " or that would be but for `exact_points` (Plan's Exact spot box shows on these)."
+            " Not told to the rider."
+        ),
+    )
     point_notes: list[PointNoteOut] = Field(default_factory=list)
     walk_in: WalkInOut | None = None
     # The Avoid-rated junctions it passes, in route order (FOLLOWUP-ISECT-AVOID, 307-310),
@@ -5380,7 +5404,7 @@ class NeighbourOut(Schema):
     kind: Literal["direct", "calmer", "fewer_turns", "paved"] = Field(
         description=(
             "`direct`: two notches more traffic tolerant. `calmer`: the top of the slider"
-            " (Go's Trailmaxxed). `fewer_turns`, `paved`: the rider's own setting with"
+            " (Go's Calmer). `fewer_turns`, `paved`: the rider's own setting with"
             " `fewer_turns` or `paved` on (asked for with `options`)."
         )
     )
@@ -5471,7 +5495,7 @@ def route_neighbours(request, body: RouteIn):
         )
     ]
     # Each plan past the two the decorator counted is counted too (Go's More direct and
-    # Trailmaxxed, then Fewer turns and All paved): where the client has not the room, the
+    # Calmer, then Fewer turns and All paved): where the client has not the room, the
     # last ones are left out, never the request refused, and nothing is counted for them
     # (`ratelimit.take`), so the client's next plan is not refused for options it never got.
     # A plan of many points counts as several (`plan_cost`), each option alike.
@@ -7422,6 +7446,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         mtb_preferred=None if _no_mtb_trails(body) else body.mtb_preferred,
         ride_size=body.ride_size if body.preset == "mass-ride" else None,
         vias=tuple(body.via_points),
+        exact=tuple(body.exact_points),
         follow=_follow_line(body),
         follow_exact=body.follow_exact,
         straight=tuple(body.straight_legs),
@@ -9799,7 +9824,7 @@ def survey_spots_near(request, params: Query[SurveyNearIn]):
 @decorate_view(ratelimit.rate_limited(ratelimit.SURVEY_SPOTS), same_site_only, errors_as_json)
 def survey_spot_questions(request, spot_id: str):
     try:
-        if spot_id not in survey_spots.spots():
+        if not survey_spots.known(spot_id):
             return _stress_error(404, "no such survey spot")
         return _private(JsonResponse({"questions": survey_spots.questions_for(spot_id)}))
     except survey_spots.Unavailable:

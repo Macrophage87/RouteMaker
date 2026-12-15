@@ -99,7 +99,6 @@ lib/planFirstWiring.test.ts
 lib/planLegs.test.ts
 lib/planSheet.test.ts
 lib/pointMover.test.ts
-lib/pointsList.test.ts
 lib/popupFit.test.ts
 lib/presetName.test.ts
 lib/profileChart.test.ts

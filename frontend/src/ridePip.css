@@ -1,0 +1,52 @@
+/* The app's corner window (picture-in-picture, RidePip.tsx), loaded with it so the first load stays in its budget.
+   The window is about 150 to 250 px wide: the next turn alone, sized to the window, and nothing else of the page drawn
+   under it (no map: nothing in the window can be tapped anyway). */
+:root.ride-pip #root {
+  display: none;
+}
+
+.ride-pip-view {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  padding: 5vmin;
+  background: var(--bg);
+  color: var(--text);
+  text-align: center;
+  overflow: hidden;
+}
+
+.ride-pip-arrow {
+  flex: none;
+  width: min(55vw, 45vh);
+  height: min(55vw, 45vh);
+}
+
+.ride-pip-title,
+.ride-pip-street {
+  margin: 0;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.ride-pip-title {
+  font-size: 11vw;
+  line-height: 1.1;
+  font-weight: 700;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.ride-pip-street {
+  font-size: 8vw;
+  line-height: 1.15;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

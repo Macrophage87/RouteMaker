@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "더 직선적",
   "Fewer turns": "회전 적게",
   "All paved": "전부 포장도로",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "혼잡한 도로 {change}",
   "Nearest by bike from here": "여기서 자전거로 가장 가까움",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "여기서는 Metro나 버스 조합을 계획할 수 없습니다. 전 구간 자전거로 시도해 보세요.",
   "No bikeshare plan": "공유 자전거 계획 없음",
@@ -2642,4 +2644,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "한 명 빼기",
   "Only {count} at {dock} now.": "지금 {dock}에 {count}뿐입니다.",
   "Only {count} at {dock} now: changed to {place}.": "지금 {dock}에 {count}뿐입니다: {place}(으)로 바꿨습니다.",
+  // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
+  "Get off in {time}": "{time} 후에 내리세요",
+  "Get off at next stop": "다음 정류장에서 내리세요",
+  "Via point {number}": "통과 지점 {number}",
 };

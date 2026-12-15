@@ -1718,6 +1718,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Pi dirèk",
   "Fewer turns": "Mwens vire",
   "All paved": "Tout asfalte",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "{change} nan lari ki chaje",
   "Nearest by bike from here": "Ki pi pre a an bisiklèt depi isit la",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Nou pa ka planifye okenn konbinezon Metro oswa bis isit la. Eseye fè tout wout la an bisiklèt.",
   "No bikeshare plan": "Pa gen plan bisiklèt pataje",
@@ -2642,4 +2644,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "Yon moun mwens",
   "Only {count} at {dock} now.": "Sèlman {count} nan {dock} kounye a.",
   "Only {count} at {dock} now: changed to {place}.": "Sèlman {count} nan {dock} kounye a: chanje pou {place}.",
+  // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
+  "Get off in {time}": "Desann nan {time}",
+  "Get off at next stop": "Desann nan pwochen arè a",
+  "Via point {number}": "Pwen pasaj {number}",
 };
