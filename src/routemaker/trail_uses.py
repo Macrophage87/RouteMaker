@@ -13,6 +13,11 @@ the ways): Florida's Office of Greenways and Trails "Existing Trails" layer (Flo
 Department of Environmental Protection open data), whose `TYPE` field names each
 trail's uses. A new state with such a record needs only a parser here. A way's own
 `bicycle` tag always wins: a manager's list opens a silent way, never one OSM closes.
+
+The record's `SURFACE` fills the same gap for the surface: a trail way OSM gives no
+`surface` takes the one its record names (`FL_OGT_SURFACES`), so it is drawn and rated
+as paved or unpaved rather than "surface unknown". OSM's own `surface` always wins, and
+a record that says "Unknown", or nothing, sets nothing.
 """
 
 from __future__ import annotations
@@ -34,6 +39,28 @@ def is_biking_type(kind: str) -> bool:
     """True when an "Existing Trails" TYPE lists riding a bicycle."""
     uses = {use.strip().casefold() for use in kind.split("/")}
     return FL_OGT_BIKING_USE.casefold() in uses or FL_OGT_SHARED_USE.casefold() in uses
+
+
+# The layer's SURFACE values, as OSM surface words. "Unknown", "Other", "Water" (a
+# paddling trail), "Plastic" and "Masonry" (which paving is not said) and a blank set
+# nothing.
+FL_OGT_SURFACES = {
+    "Paved (Hard Surface)": "paved",
+    "Asphalt": "asphalt",
+    "Concrete": "concrete",
+    "Boardwalk": "wood",
+    "Wood": "wood",
+    "Metal": "metal",
+    "Unpaved (Soft Surface)": "unpaved",
+    "Earth/Native": "ground",
+    "Gravel": "gravel",
+    "Sand": "sand",
+}
+
+
+def fl_ogt_surface(value: object) -> str | None:
+    """The OSM surface an "Existing Trails" SURFACE names; None where it names none."""
+    return FL_OGT_SURFACES.get(_text(value))
 
 
 SOURCES = frozenset({FL_OGT_SOURCE})
@@ -71,6 +98,7 @@ def fl_ogt_rows(document: Mapping) -> tuple[list[dict], int]:
             continue
         record = attributes.get("OBJECTID", index)
         name = _text(attributes.get("SEGMENT_NAME")) or _text(attributes.get("TRAIL_NAME"))
+        surface = fl_ogt_surface(attributes.get("SURFACE"))
         for n, part in enumerate(parts):
             rows.append(
                 {
@@ -81,6 +109,7 @@ def fl_ogt_rows(document: Mapping) -> tuple[list[dict], int]:
                     "site": _text(attributes.get("MANAGING_SITE")),
                     "coordinates": [[round(x, 6), round(y, 6)] for x, y, *_ in part],
                 }
+                | ({"surface": surface} if surface else {})
             )
     return rows, dropped
 
@@ -93,6 +122,13 @@ def opens(tags: Mapping[str, str]) -> bool:
     return tags.get("access") in (None, "yes", "permissive", "designated")
 
 
+def takes_surface(tags: Mapping[str, str]) -> bool:
+    """Whether a record's surface may be given to this way: a trail class OSM gives no
+    `surface`."""
+    return tags.get("highway") in TRAIL_HIGHWAYS and "surface" not in tags
+
+
 def candidates(ways: Iterable) -> list:
-    """The ways `opens` lets a listing reach."""
-    return [way for way in ways if opens(way.tags)]
+    """The ways a listing may reach: those `opens` lets it open, and those
+    `takes_surface` lets it give a surface."""
+    return [way for way in ways if opens(way.tags) or takes_surface(way.tags)]

@@ -80,7 +80,8 @@ byway layer's name field, and `--rustic-name-field` the rustic roads' road-name 
 where it is not one `routemaker.scenic` looks for (a layer with none is refused).
 
 Florida's biking trails go to `trail-uses.json`, optional, read by the rebuild's
-override stage (`pipeline.trail_uses`): a silent trail way along one opens to bicycles:
+override stage (`pipeline.trail_uses`): a silent trail way along one opens to bicycles,
+and one OSM gives no surface takes the record's surface where it names one:
 
     --fl-trail-uses fl-ogt-existing-trails.geojson   FL DEP Office of Greenways and Trails
 

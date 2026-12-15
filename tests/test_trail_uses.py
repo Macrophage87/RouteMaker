@@ -99,3 +99,60 @@ def test_the_trail_along_a_listed_line_is_opened_and_its_neighbours_are_not(tmp_
 def test_without_the_file_no_trail_is_opened(tmp_path) -> None:
     assert matcher.load(tmp_path / matcher.FILE_NAME) == ()
     assert matcher.open_listed([_way(1, {"highway": "path"})], ()) == {}
+
+
+def test_the_layer_surfaces_map_to_osm_words() -> None:
+    assert trail_uses.fl_ogt_surface("Paved (Hard Surface)") == "paved"
+    assert trail_uses.fl_ogt_surface("Asphalt") == "asphalt"
+    assert trail_uses.fl_ogt_surface("Concrete") == "concrete"
+    assert trail_uses.fl_ogt_surface("Boardwalk") == "wood"
+    assert trail_uses.fl_ogt_surface("Unpaved (Soft Surface)") == "unpaved"
+    assert trail_uses.fl_ogt_surface("Earth/Native") == "ground"
+    assert trail_uses.fl_ogt_surface("Gravel") == "gravel"
+    for unclear in ("Unknown", "Other", "Water", "Plastic", "Masonry", " ", None):
+        assert trail_uses.fl_ogt_surface(unclear) is None, unclear
+    record = _record("Hiking/Biking")
+    record["attributes"]["SURFACE"] = "Boardwalk"
+    unknown = _record("Biking", 8)
+    unknown["attributes"]["SURFACE"] = "Unknown"
+    rows, _ = trail_uses.fl_ogt_rows({"features": [record, unknown]})
+    assert rows[0]["surface"] == "wood"
+    assert "surface" not in rows[1]
+
+
+def _surfaced(tmp_path, surface: str, ways: list) -> None:
+    record = _record("Hiking/Biking")
+    record["attributes"]["SURFACE"] = surface
+    rows, _ = trail_uses.fl_ogt_rows({"features": [record]})
+    path = tmp_path / matcher.FILE_NAME
+    path.write_text(json.dumps(rows))
+    matcher.open_listed(ways, matcher.load(path))
+
+
+def test_a_trail_osm_gives_no_surface_takes_the_records(tmp_path) -> None:
+    # Lakes Regional Park's paths: footways already open to bicycles, with no surface.
+    park = _way(1, {"highway": "footway", "bicycle": "yes"})
+    silent = _way(2, {"highway": "path"})
+    _surfaced(tmp_path, "Paved (Hard Surface)", [park, silent])
+    assert park.tags == {"highway": "footway", "bicycle": "yes", "surface": "paved"}
+    assert silent.tags == {"highway": "path", "bicycle": "yes", "surface": "paved"}
+
+
+def test_osm_s_own_surface_wins(tmp_path) -> None:
+    tagged = _way(1, {"highway": "footway", "bicycle": "yes", "surface": "concrete"})
+    _surfaced(tmp_path, "Unpaved (Soft Surface)", [tagged])
+    assert tagged.tags["surface"] == "concrete"
+
+
+def test_an_unknown_surface_sets_nothing(tmp_path) -> None:
+    park = _way(1, {"highway": "footway", "bicycle": "yes"})
+    _surfaced(tmp_path, "Unknown", [park])
+    assert "surface" not in park.tags
+
+
+def test_an_old_file_without_surfaces_still_loads(tmp_path) -> None:
+    rows, _ = trail_uses.fl_ogt_rows({"features": [_record("Hiking/Biking")]})
+    assert "surface" not in rows[0]
+    path = tmp_path / matcher.FILE_NAME
+    path.write_text(json.dumps(rows))
+    assert matcher.load(path)[0].surface is None
