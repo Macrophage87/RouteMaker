@@ -193,16 +193,16 @@ if common.V11:
                   "    any dirt trail. Road closed on a dirt trail during a ride keeps the rest of that ride off dirt\n"
                   "    trails.\n")
 if common.V11:
-    # v0.11.0 (#330): gravel grey, dirt in an earth tone (the exact shade may still change).
+    # v0.11.0 (#330): gravel gray, dirt in an earth tone (the exact shade may still change).
     old = "      road out of the calmest level.</li>\n"
     assert s.count(old) == 1
     s = s.replace(old, "      road out of the calmest level. On the map, gravel and other unpaved surfaces not mapped\n"
-                  "      as rough are grey. Dirt, grass and other natural surfaces, and rutted tracks, are\n"
+                  "      as rough are gray. Dirt, grass and other natural surfaces, and rutted tracks, are\n"
                   "      earth-toned. Both are darker when busier and have a dotted center line. The legend has a\n"
                   "      Gravel row and a Dirt row. Your route's line and its elevation chart use the same colors,\n"
                   "      and the route's sections say gravel or dirt in words.</li>\n")
 if common.V320:
-    # v0.32.0 (#1501; the owner, 2026-11-30): grey sidewalks, then "Sidewalks should generally only be shown when routed on".
+    # v0.32.0 (#1501; the owner, 2026-11-30): gray sidewalks, then "Sidewalks should generally only be shown when routed on".
     old = "      and the route's sections say gravel or dirt in words.</li>\n"
     assert s.count(old) == 1
     s = s.replace(old, "      and the route's sections say gravel or dirt in words. A sidewalk shows only on a route that\n"
@@ -279,7 +279,7 @@ if common.V11:
                   "    <p>From the next map update, the busiest bike corridors have a soft cyan band under them, wider\n"
                   "    for busier ones. The line inside keeps its own color, so the band shows where riders most likely\n"
                   "    go and the line still says how stressful it is. The band never changes a rating or a route.</p>\n"
-                  "    <p>The corridors are modelled from a year of Capital Bikeshare trips" + c("cabitrips") + ": each\n"
+                  "    <p>The corridors are modeled from a year of Capital Bikeshare trips" + c("cabitrips") + ": each\n"
                   "    trip's two docks are joined by a route over RouteMaker's streets, so they are not traced from\n"
                   "    where riders went. Well-known routes, such as the Rock Creek Trail, the Capital Crescent, the\n"
                   "    Mount Vernon Trail, Q and R Streets and Pennsylvania Avenue, are added by hand and always get the\n"

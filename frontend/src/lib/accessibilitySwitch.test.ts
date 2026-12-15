@@ -593,9 +593,14 @@ test("repaint wiring: the overlay's lines and casings, in colour and width, and 
     );
   }
   for (const facility of FACILITIES) {
-    assert.equal(paint.filter(([id]) => id === `facility-${facility.facility}`).length, 1, "each rail's width is set once");
+    // Its width and its colour (the dark map's where it has one, facilityColour), each once.
+    assert.deepEqual(
+      paint.filter(([id]) => id === `facility-${facility.facility}`).map(([, name]) => name),
+      ["line-width", "line-color"],
+      "each rail's width and colour are set once",
+    );
   }
-  assert.equal(paint.length, TIERS.length * 5 + FACILITIES.length);
+  assert.equal(paint.length, TIERS.length * 5 + FACILITIES.length * 2);
   // Every call set a colour or a width (a casing's gap included) and nothing else.
   assert.ok(paint.every(([, name]) => name === "line-color" || name === "line-width" || name === "line-gap-width"));
 });

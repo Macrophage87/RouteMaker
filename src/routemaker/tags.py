@@ -340,6 +340,30 @@ def lanes_per_direction(tags: dict[str, str]) -> int | None:
     total = parse_lanes(tags.get("lanes"))
     if is_oneway(tags):
         return _one_way_through_lanes(tags, total)
+    through = _two_way_through(tags, total)
+    if through:
+        return max(1, max(through))
+    if total is None:
+        return None
+    return max(1, total // 2)
+
+
+def lanes_fewer_direction(tags: dict[str, str]) -> int | None:
+    """The through lanes of the quieter direction of a two-way road where it has fewer than
+    the busier one (`lanes_per_direction`), e.g. 1 on `lanes:forward=2, lanes:backward=1`;
+    None on a one-way, on a road the same each way, or where the directions are not mapped.
+    Said beside the busier count ("2 one way, 1 the other"), never read by the classifier."""
+    if is_oneway(tags):
+        return None
+    through = [max(1, n) for n in _two_way_through(tags, parse_lanes(tags.get("lanes")))]
+    if len(through) == 2 and min(through) < max(through):
+        return min(through)
+    return None
+
+
+def _two_way_through(tags: dict[str, str], total: int | None) -> list[int]:
+    """A two-way road's through lanes by direction, where `lanes:forward` or `lanes:backward`
+    is mapped (less the turn bays OSM marks); empty where neither is."""
     directional = [
         value for key in DIRECTIONAL_LANE_KEYS if (value := parse_lanes(tags.get(key))) is not None
     ]
@@ -358,10 +382,8 @@ def lanes_per_direction(tags: dict[str, str]) -> int | None:
         ]
         # A direction filled in from the total (RL-8) has no key of its own to read turns from.
         through += directional[len(through) :]
-        return max(1, max(through))
-    if total is None:
-        return None
-    return max(1, total // 2)
+        return through
+    return []
 
 
 def _one_way_through_lanes(tags: dict[str, str], total: int | None) -> int | None:

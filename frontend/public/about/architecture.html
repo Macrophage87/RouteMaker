@@ -238,7 +238,7 @@ and the leader's path with AES-256-GCM, using a key derived by HKDF-SHA-256 from
 after the #, each value padded to a fixed size so its length says little, and the server holds only
 sealed text, for 2 minutes.</li>
 </ul>
-<p class="find"><strong>Looking for something else?</strong> How roads are rated: <a href="/about/stress.html">Stress ratings</a>. Planning from Claude or another assistant: <a href="/about/assistants.html">AI assistants</a>. Every data source and licence: <a href="/about/acknowledgements.html">Acknowledgements</a>.</p>
+<p class="find"><strong>Looking for something else?</strong> How roads are rated: <a href="/about/stress.html">Stress ratings</a>. Planning from Claude or another assistant: <a href="/about/assistants.html">AI assistants</a>. Every data source and license: <a href="/about/acknowledgements.html">Acknowledgements</a>.</p>
 </div>
 
 <nav class="toc" aria-label="On this page">
@@ -788,8 +788,8 @@ account; a route that starts, ends or stops near its author's Home is refused. F
 browser draws the post's map at 1200 by 630 pixels and sends it to the server. Nothing about the reader is kept:
 the pages are the same for every reader.</li>
 <li><strong>Network and advocacy.</strong> A second blog, at /network/, for analyses of the bike network grouped by
-region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server as Featured routes' are, with
-no script. Each post's maps and charts are kept as PNG or JPEG with only what draws the picture, and its data files
+region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server as Featured routes' are and read
+without JavaScript; a script then draws the headline map and turns the places into cards that open beside it. Each post's maps and charts are kept as PNG or JPEG with only what draws the picture, and its data files
 (CSV, GeoJSON or JSON) download as they were sent.</li>
 <li><strong>Sharing.</strong> A shared route stores the exact line under a random link, kept for a year
 after it was last opened, unless a signed-in sharer picks Permanently or a date; a signed-out link always
@@ -989,7 +989,7 @@ assistants</a>.</li>
 
 <ul>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA<sup class="cite"><a href="#ref-17" aria-label="source 17">[17]</a></sup> for
-everything outside the map canvas, nothing shown by colour alone, and a non-map way to do every
+everything outside the map canvas, nothing shown by color alone, and a non-map way to do every
 route-shaping action. Screen-reader users and blind stokers on tandems are part of the intended
 audience. Accessibility mode adds keyboard map tools.</li>
 <li><strong>Tests:</strong> thousands of Python tests run against a real PostGIS database, frontend
@@ -1002,7 +1002,7 @@ release has short rider-facing notes.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source code, MIT licence. <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>; the original specification: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/PLAN.md">PLAN.md</a>; operations guide: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/OPERATIONS.md">docs/OPERATIONS.md</a></li>
+  <li id="ref-1">RouteMaker source code, MIT license. <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>; the original specification: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/PLAN.md">PLAN.md</a>; operations guide: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/OPERATIONS.md">docs/OPERATIONS.md</a></li>
   <li id="ref-2">Valhalla routing engine, version 3.9.1. <a href="https://github.com/valhalla/valhalla">github.com/valhalla/valhalla</a>; Lua tag transform and graph build: <a href="https://valhalla.github.io/valhalla/">valhalla.github.io</a></li>
   <li id="ref-3">Geofabrik OpenStreetMap extracts. <a href="https://download.geofabrik.de/">download.geofabrik.de</a>; OpenStreetMap data © OpenStreetMap contributors, ODbL. <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a></li>
   <li id="ref-4">Osmium tool and PyOsmium, for merging, clipping and reading OpenStreetMap files. <a href="https://osmcode.org/">osmcode.org</a></li>
@@ -1025,8 +1025,8 @@ release has short rider-facing notes.</li>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.41.0. The code is
-  open source under the MIT licence:
+  <p>Part of RouteMaker's documentation. It describes version 0.42.0. The code is
+  open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>

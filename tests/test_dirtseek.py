@@ -413,16 +413,29 @@ class TestTheIndexes:
     rebuild makes it."""
 
     def plan(self, schema: str, kind: str) -> str:
-        from django.db import connection
+        """The read's plan, with a sequential scan and the table's indexes that are not on its
+        geometry out of the running: on the fixture's few rows a b-tree on a column the read
+        filters by (segment_stress_idx) costs as little as any, and the question is which
+        geometry index serves the read. Dropped inside a transaction that is rolled back."""
+        from django.db import connection, transaction
 
         sql, params = ds.query(schema, START, END, 1000, kind, 3, segment_info.live_columns(schema))
-        with connection.cursor() as cursor:
-            cursor.execute("SET enable_seqscan = off")
-            try:
-                cursor.execute("EXPLAIN " + sql, params)
-                return "\n".join(row[0] for row in cursor.fetchall())
-            finally:
-                cursor.execute("RESET enable_seqscan")
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid "
+                "JOIN pg_class t ON t.oid = x.indrelid JOIN pg_am a ON a.oid = i.relam "
+                "JOIN pg_namespace n ON n.oid = t.relnamespace "
+                "WHERE n.nspname = %s AND t.relname = 'segment' AND a.amname <> 'gist' "
+                "AND NOT x.indisprimary AND NOT x.indisunique",
+                [schema],
+            )
+            for (name,) in cursor.fetchall():
+                cursor.execute(f'DROP INDEX "{schema}"."{name}"')
+            cursor.execute("SET LOCAL enable_seqscan = off")
+            cursor.execute("EXPLAIN " + sql, params)
+            plan = "\n".join(row[0] for row in cursor.fetchall())
+            transaction.set_rollback(True)
+        return plan
 
     def test_gravel_is_read_through_the_gravel_index(self, segment_schemas) -> None:
         assert "segment_gravel_geom_idx" in self.plan(segment_schemas[0], ds.GRAVEL)

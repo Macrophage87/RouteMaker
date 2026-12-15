@@ -48,7 +48,7 @@ import io
 import math
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from routemaker.classes import TRAIL_CLASS_HIGHWAY
 from routemaker.geo import EARTH_RADIUS_M, area_projection
@@ -80,6 +80,9 @@ class SmoothingReport:
     counted_ways: int = 0
     candidate_ways: int = 0
     replaced: tuple[Smoothed, ...] = ()
+    # Each placed way's window median, where the window holds enough road (`smooth`),
+    # whether or not it replaced the count: read by `pipeline.count_checks`.
+    medians: Mapping[int, int] = field(default_factory=dict)
 
     def to_csv(self, stress_by_way: Mapping[int, object] | None = None) -> str:
         """One line per replaced count, for `<DATA_ROOT>/rebuild/reports/
@@ -215,6 +218,7 @@ def smooth(
     reach = int(window_m // _CELL_M) + 1
     out = dict(aadt_by_way)
     replaced: list[Smoothed] = []
+    medians: dict[int, int] = {}
     for way_id, (key, jurisdiction, x, y) in placed.items():
         grid = grids[(key, jurisdiction)]
         cx, cy = int(x // _CELL_M), int(y // _CELL_M)
@@ -229,6 +233,7 @@ def smooth(
         if len(near) < min_ways or total < min_length_m:
             continue
         median = weighted_median((item[3], item[2]) for item in near)
+        medians[way_id] = median
         match = aadt_by_way[way_id]
         if median >= match.aadt:
             # Lower only (OWNER-DECISIONS 303): a count above its street's median
@@ -240,5 +245,6 @@ def smooth(
         counted_ways=len(aadt_by_way),
         candidate_ways=len(placed),
         replaced=tuple(sorted(replaced, key=lambda r: r.way_id)),
+        medians=medians,
     )
     return out, report

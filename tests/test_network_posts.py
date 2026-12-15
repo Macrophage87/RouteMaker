@@ -491,6 +491,14 @@ def test_bad_drafts_are_refused_with_the_reason() -> None:
         ({"files": [{"name": "a.csv"}, {"name": "a.csv"}]}, "each name once"),
         ({"sections": [{"heading": "A", "marker": "1234"}]}, "section 1, marker"),
         ({"sections": [{"heading": "A", "shape": {"type": "Polygon"}}]}, "section 1, shape"),
+        ({"sections": [{"heading": "A", "level": "x" * 25}]}, "section 1, level"),
+        ({"sections": [{"heading": "A", "trips": "x" * 25}]}, "section 1, trips"),
+        ({"sections": [{"heading": "A", "detour": "x" * 161}]}, "section 1, detour"),
+        ({"sections": [{"heading": "A", "chips": ["a"] * 7}]}, "section 1, chips"),
+        ({"sections": [{"heading": "A", "chips": ["x" * 25]}]}, "section 1, chips"),
+        ({"sections": [{"heading": "A", "chips": [" "]}]}, "section 1, chips"),
+        ({"sections": [{"heading": "A", "chips": "4 lanes"}]}, "section 1, chips"),
+        ({"sections": [{"heading": "A", "chips": [4]}]}, "section 1, chips"),
     ):
         post, problem = network_posts.write_draft(admin, {**POST, **change})
         assert post is None and words in problem, (change, problem)
@@ -696,52 +704,110 @@ def test_a_shape_is_a_small_point_or_line_in_longitude_and_latitude() -> None:
 def test_a_marker_sits_on_a_point_or_halfway_along_the_longest_line() -> None:
     at = network_posts.marker_at
     assert at({"type": "Point", "coordinates": [-77.0, 38.9]}) == [-77.0, 38.9]
-    assert at({"type": "LineString", "coordinates": [[0, 0], [2, 0], [2, 2]]}) == [2.0, 0.0]
+    assert at({"type": "LineString", "coordinates": [[0, 0], [0.02, 0], [0.02, 0.02]]}) == [
+        0.02,
+        0.0,
+    ]
     short_then_long = [[[0, 0], [0, 1]], [[5, 5], [9, 5]]]
     assert at({"type": "MultiLineString", "coordinates": short_then_long}) == [7.0, 5.0]
 
 
+def test_street_view_looks_from_a_point_or_halfway_along_the_longest_line() -> None:
+    url = network_posts.street_view_url
+    base = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="
+    # A point: its own place, to 5 decimals, and no heading.
+    point = {"type": "Point", "coordinates": [-77.0123456, 38.9123456]}
+    assert url(point) == base + "38.91235,-77.01235"
+    # A line: halfway along, looking along it (east, then north, then west, then south).
+    east = {"type": "LineString", "coordinates": [[-77.06, 38.9], [-77.04, 38.9]]}
+    assert url(east) == base + "38.90000,-77.05000&heading=90"
+    north = {"type": "LineString", "coordinates": [[-77.0, 38.9], [-77.0, 38.91], [-77.0, 38.92]]}
+    assert url(north) == base + "38.91000,-77.00000&heading=0"
+    west = {"type": "LineString", "coordinates": [[-77.04, 38.9], [-77.06, 38.9]]}
+    assert url(west) == base + "38.90000,-77.05000&heading=270"
+    south = {"type": "LineString", "coordinates": [[-77.0, 38.92], [-77.0, 38.9]]}
+    assert url(south) == base + "38.91000,-77.00000&heading=180"
+    # Halfway falls inside the second of three steps, which heads north-east.
+    bend = {"type": "LineString", "coordinates": [[0, 0], [1, 0], [2, 1], [3, 1]]}
+    assert url(bend) == base + "0.50000,1.50000&heading=45"
+    # Halfway on a corner looks along the street the line turns onto.
+    corner = {"type": "LineString", "coordinates": [[0, 0], [0.01, 0], [0.01, 0.01]]}
+    assert url(corner) == base + "0.00000,0.01000&heading=0"
+    # Lengths are on the ground: at 60 degrees north a degree east is half a degree north, so
+    # halfway along 0.02 east then 0.01 north is where the line turns north.
+    turn = {"type": "LineString", "coordinates": [[10, 60], [10.02, 60], [10.02, 60.01]]}
+    assert url(turn) == base + "60.00000,10.02000&heading=0"
+    # Several lines: the longest, whichever comes first.
+    lines = {"type": "MultiLineString", "coordinates": [[[0, 0], [0, 1]], [[5, 5], [9, 5]]]}
+    assert url(lines) == base + "5.00000,7.00000&heading=90"
+
+
 @db
-def test_sections_with_shapes_get_a_headline_map_a_list_and_their_anchors() -> None:
+def test_places_are_ranked_cards_beside_the_map_and_other_sections_are_closed_folds() -> None:
     post = make_post(summary="Nine places hold it back.")
     NetworkPostSection.objects.create(
         post=post, position=1, heading="Calvert St NW bridge", marker="1", shape=LINE,
-        body="## Nearest calm detour\n- None of any length.",
+        body="## Nearest calm detour\n- None of any length.", level="Very busy",
+        chips=["4 lanes", "25 mph", "No <bike> lane"], trips="+423 trips",
+        detour="Woodley Rd & Cathedral Ave, +2.8 mi",
     )  # fmt: skip
+    NetworkPostSection.objects.create(post=post, position=2, heading="How we measured it")
     point = {"type": "Point", "coordinates": [-77.015, 38.912]}
     NetworkPostSection.objects.create(
-        post=post, position=2, heading="R.I. Ave <at> N.J. Ave", marker="A", shape=point
+        post=post, position=3, heading="R.I. Ave <at> N.J. Ave", marker="A", shape=point
     )
-    NetworkPostSection.objects.create(post=post, position=3, heading="How we measured it")
+    NetworkPostSection.objects.create(
+        post=post, position=4, heading="The other side", body="Some say <no>."
+    )
     with_figure(post, alt_text="Overview map", place=0)
     with_figure(post, alt_text="Second chart", key="fedcba9876543210", place=0)
     with_figure(post, alt_text="Calvert detours", key="00000000000000aa", place=1)
     html = Client().get("/network/dc-barriers").content.decode()
-    # The map's place, hidden till its script draws it, then the figures, then the list.
     order = [
         "<p>Nine places hold it back.</p>",
-        '<div id="overview"><div id="network-map" class="network-map" role="region"',
+        # The map's place, hidden till its script draws it and from screen readers, with the
+        # figure standing in for it...
+        '<div id="overview" class="network-layout"><div class="map-side">'
+        '<div id="network-map" class="network-map" aria-hidden="true" hidden></div>'
         '<figure class="photo lead"><a href="/network/dc-barriers/figures/0123456789abcdef.png"',
-        '<figure class="photo"><a href="/network/dc-barriers/figures/fedcba9876543210.png"',
-        '<nav class="contents" aria-labelledby="contents-h"><h2 id="contents-h">In this post</h2>',
-        '<li><a href="#calvert-st-nw-bridge"><span class="mark">1</span>Calvert St NW bridge</a>',
-        '<a href="#ri-ave-at-nj-ave"><span class="mark">A</span>R.I. Ave &lt;at&gt; N.J. Ave</a>',
-        '<li><a href="#how-we-measured-it">How we measured it</a></li></ol></nav></div>',
-        '<section id="calvert-st-nw-bridge"><h2><span class="mark">1</span>Calvert St NW bridge',
-        "<h3>Nearest calm detour</h3><ul><li>None of any length.</li></ul>",
+        # ...then the places in the order sent, each a closed card with its facts...
+        '<section class="places" aria-labelledby="places-h"><h2 id="places-h">The places, ranked',
+        '<li class="place" id="calvert-st-nw-bridge"><details><summary class="place-btn">'
+        '<span class="mark">1</span> <span class="place-main"><span class="place-title">'
+        'Calvert St NW bridge</span> <span class="facts"><span class="fact level">Very busy'
+        '</span> <span class="fact">4 lanes</span> <span class="fact">25 mph</span> '
+        '<span class="fact">No &lt;bike&gt; lane</span></span></span> '
+        '<span class="trips">+423 trips</span></summary>',
+        # ...and its words first, with its own figures, then the detour, then a Street View
+        # link last (escaped, a new tab, named for the place).
+        '<div class="place-body"><h3>Nearest calm detour</h3>',
         "/figures/00000000000000aa.png",
-        '<p class="back"><a href="#overview">Back to the map</a></p></section>',
-        '<section id="ri-ave-at-nj-ave"><h2><span class="mark">A</span>R.I. Ave &lt;at&gt; N.J.',
-        # No figure of its own: a small map of its shape, the second in the page's data.
-        '<div class="section-inset" data-section="1" aria-hidden="true"></div>'
-        '<p class="back"><a href="#overview">Back to the map</a></p></section>',
-        '<section id="how-we-measured-it"><h2>How we measured it</h2></section>',
+        '<p class="detour"><strong>Nearest calm detour:</strong>'
+        " Woodley Rd &amp; Cathedral Ave, +2.8 mi</p>"
+        '<p><a class="street-view" href="https://www.google.com/maps/@?'
+        'api=1&amp;map_action=pano&amp;viewpoint=38.92300,-77.05000&amp;heading=90"'
+        ' target="_blank" rel="noopener noreferrer" aria-label="Street View of Calvert St NW'
+        ' bridge (Google, opens in a new tab)">Street View</a></p></div>',
+        '<li class="place" id="ri-ave-at-nj-ave"><details><summary class="place-btn">'
+        '<span class="mark">A</span> <span class="place-main"><span class="place-title">'
+        "R.I. Ave &lt;at&gt; N.J. Ave</span></span></summary>"
+        '<div class="place-body"><p><a class="street-view" href="https://www.google.com/maps/@?'
+        'api=1&amp;map_action=pano&amp;viewpoint=38.91200,-77.01500" target="_blank"'
+        ' rel="noopener noreferrer" aria-label="Street View of R.I. Ave &lt;at&gt; N.J. Ave'
+        ' (Google, opens in a new tab)">Street View</a></p></div></details></li></ol></section>'
+        "</div>",
+        '<figure class="photo"><a href="/network/dc-barriers/figures/fedcba9876543210.png"',
+        '<details class="post-fold" id="how-we-measured-it"><summary><h2>How we measured it</h2>'
+        "</summary></details>",
+        '<details class="post-fold" id="the-other-side"><summary><h2>The other side</h2></summary>'
+        "<p>Some say &lt;no&gt;.</p></details>",
         '<script id="network-data" type="application/json">',
         '<script type="module" src="/post.js"></script>',
     ]
     at = [html.index(part) for part in order]
     assert at == sorted(at)
-    assert html.count('section-inset" data-section') == 1
+    assert "In this post" not in html and "Back to the map" not in html
+    assert html.count("Calvert St NW bridge</span>") == 1
     tag = '<script id="network-data" type="application/json">'
     data = json.loads(html.split(tag)[1].split("<")[0])
     assert data == {
@@ -764,6 +830,24 @@ def test_sections_with_shapes_get_a_headline_map_a_list_and_their_anchors() -> N
     }
     # The heading's angle brackets are escaped inside the page's data too.
     assert "R.I. Ave \\u003Cat\\u003E" in html
+
+
+@db
+def test_a_place_with_a_marker_and_no_shape_is_a_card_on_a_page_with_no_script() -> None:
+    post = make_post()
+    NetworkPostSection.objects.create(post=post, position=1, heading="One", marker="1")
+    NetworkPostSection.objects.create(post=post, position=2, heading="Method", body="Counted.")
+    html = Client().get("/network/dc-barriers").content.decode()
+    assert '<li class="place" id="one"><details><summary class="place-btn">' in html
+    assert '<details class="post-fold" id="method">' in html
+    assert "<script" not in html and 'id="network-map"' not in html
+    # No shape, so nowhere to look: no Street View link.
+    assert "Street View" not in html
+    # No map to sit beside: the list alone, not an empty map column.
+    assert (
+        '<div id="overview"><section class="places"' in html
+        and 'class="network-layout"' not in html
+    )
 
 
 @db
@@ -826,3 +910,56 @@ def test_the_admin_checks_a_section_s_shape() -> None:
         section.full_clean()
     section.shape = {"type": "Point", "coordinates": [-77.0, 38.9]}
     section.full_clean()
+
+
+def test_chips_are_a_few_short_trimmed_texts() -> None:
+    clean = network_posts.clean_chips
+    assert clean(None) == ([], None)
+    assert clean([" 4 lanes ", "25 mph"]) == (["4 lanes", "25 mph"], None)
+    assert clean(["x" * 24] * 6)[1] is None
+    for bad in (["x" * 25], ["a"] * 7, [""], "4 lanes", [None], {"a": 1}):
+        assert clean(bad)[0] == [] and "chips:" in clean(bad)[1], bad
+
+
+@db
+def test_an_assistant_sends_a_place_s_card_facts() -> None:
+    _, token = admin_token()
+    place = {
+        "heading": "Florida Ave NW",
+        "marker": "4",
+        "shape": LINE,
+        "level": " Very busy ",
+        "chips": ["4 lanes", " 25 mph", "21,000 cars/day", "No bike lane"],
+        "trips": "+423 trips",
+        "detour": "T St NW, +0.7 mi",
+    }
+    out = call(token, "draft_network_post", {**POST, "sections": [place, {"heading": "Method"}]})
+    assert not out["isError"], out
+    first, method = NetworkPost.objects.get().sections.all()
+    assert (first.level, first.chips, first.trips, first.detour) == (
+        "Very busy",
+        ["4 lanes", "25 mph", "21,000 cars/day", "No bike lane"],
+        "+423 trips",
+        "T St NW, +0.7 mi",
+    )
+    assert (method.level, method.chips, method.trips, method.detour) == ("", [], "", "")
+
+
+@db
+def test_the_admin_takes_chips_one_per_line_and_checks_them() -> None:
+    from core.admin import NetworkPostSectionForm
+
+    post = make_post()
+    form = NetworkPostSectionForm(
+        data={"position": 1, "heading": "A", "marker": "1", "chips": "4 lanes\n\n 25 mph \n"},
+        instance=NetworkPostSection(post=post),
+    )
+    assert form.is_valid(), form.errors
+    assert form.save().chips == ["4 lanes", "25 mph"]
+    again = NetworkPostSectionForm(instance=NetworkPostSection.objects.get())
+    assert again.initial["chips"] == "4 lanes\n25 mph"
+    long = NetworkPostSectionForm(
+        data={"position": 1, "heading": "A", "chips": "x" * 25},
+        instance=NetworkPostSection(post=post),
+    )
+    assert not long.is_valid() and "chips" in long.errors
