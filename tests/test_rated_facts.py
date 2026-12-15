@@ -428,3 +428,17 @@ def test_a_facts_file_named_in_the_manifest_is_read_for_groups_without_facts(tmp
 def test_the_report_says_how_many_pinned_roads_are_not_checked() -> None:
     text = rf.report_markdown([], 112, 282_000)
     assert "no stored facts (not checked): 281888" in text
+
+
+# -- a way's own count before its group's band (the 2026-12 look at Calvert St NW) ----------
+
+
+def test_a_ways_own_count_is_compared_before_the_band() -> None:
+    """A group's band of 9,000 to 30,000 hid one way's 10,030 going to 32,676."""
+    stored = {"count_band": [9000, 30000], "count": 10030}
+    assert rf.changes(stored, {"count": 32676}) == ["count 10,030 -> 32,676 a day"]
+    assert rf.changes(stored, {"count": 11500}) == []
+    # Only the band where no count of the way's own is stored.
+    assert rf.changes({"count_band": [9000, 30000]}, {"count": 32676}) == []
+    assert rf.facts_problem({"count": 10030}) is None
+    assert rf.facts_problem({"count": "10,030"}) == "facts.count is a whole number or null"
