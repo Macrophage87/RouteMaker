@@ -161,6 +161,21 @@ def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) 
     assert posts[1] == ("Test Trail closed: tree down (Test Parks)", False, False)
 
 
+def test_each_page_has_its_own_short_key_and_montgomery_parks_park_pages_are_read() -> None:
+    # BY_KEY is built from the real pages (the fixture stands one in for SOURCES); a key used
+    # twice would leave it fewer keys than pages.
+    pages = {s.page for s in agent.BY_KEY.values()}
+    assert len(agent.BY_KEY) == len(pages), sorted(agent.BY_KEY)
+    assert all(k.isalnum() and len(k) <= 8 for k in agent.BY_KEY), sorted(agent.BY_KEY)
+    # The rainout line gives only weather status; construction closures are on each park's page.
+    for park in (
+        "rock-creek-stream-valley-park",
+        "rock-creek-regional-park",
+        "sligo-creek-stream-valley-park",
+    ):
+        assert f"https://www.montgomeryparks.org/parks-and-trails/{park}/" in pages
+
+
 @db
 def test_a_page_that_cannot_be_read_changes_nothing(live) -> None:
     claude = Claude([TREE])
