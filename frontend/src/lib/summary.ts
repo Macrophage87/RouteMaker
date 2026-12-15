@@ -95,7 +95,7 @@ export function detourView(
 /**
  * Go's detour line (the owner's P1, 2026-10-28): one line at the notice's level, "2.3× as far, to skip 0.8 mi (1.3 km)
  * of busy roads.", or "2.3× as far as the direct route." where it skips none. Go has no Traffic slider to move, so the
- * slider's advice is Plan's (detourView). The straight-line notice (no direct route to compare) is said in full.
+ * slider's advice is Plan's (detourView). The straight-line notice (no direct route to compare) is shown short (detourLineShort), whole in Details.
  */
 export function detourShort(
   route: Pick<RouteResponse, "distance_m" | "preset" | "detour" | "dials">,

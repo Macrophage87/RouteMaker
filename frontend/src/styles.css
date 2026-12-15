@@ -7669,7 +7669,7 @@ details.fold > summary .icon {
 
 .note-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-height: 28px;
   margin: 2px 0;
@@ -7681,12 +7681,6 @@ details.fold > summary .icon {
 .note-line .note-text {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* A note shown short (RoutePanel's NoteLine `short`: the walks, a loop that returns the same way) wraps, never cut off. */
-.note-line.note-wrap .note-text {
-  white-space: normal;
-  overflow: visible;
 }
 
 /* Weather along the route (lib/weather.ts): the whole line wraps, so the NWS link is never cut off. */
