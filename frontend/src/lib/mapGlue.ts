@@ -6,6 +6,7 @@ import { ROUTE_TRAIL_LAYER_IDS } from "./routeTrailLayers.ts";
 import {
   DEFAULT_WHEN,
   FACILITIES,
+  facilityColour,
   STRESS_TILE_LAYER,
   currentTiers,
   facilityLayerId,
@@ -196,7 +197,10 @@ export function setStressWhen(map: OverlayMap, when: When): void {
   for (const facility of FACILITIES) {
     // The calm tiers' rails and the busy tiers' (stressStyle.js, facilityLayerId).
     for (const id of [facilityLayerId(facility.facility), facilityLayerId(facility.facility, true)]) {
-      if (map.getLayer(id)) map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      if (!map.getLayer(id)) continue;
+      map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      // The dark map's rail colour where it has one, so a switch between light and dark repaints it.
+      map.setPaintProperty(id, "line-color", facilityColour(facility));
     }
   }
   // The drawing priority reads the ride time too: a road closed to cars draws as a path.
@@ -260,7 +264,10 @@ export function setStressPalette(
   for (const facility of FACILITIES) {
     // The calm tiers' rails and the busy tiers' (stressStyle.js, facilityLayerId).
     for (const id of [facilityLayerId(facility.facility), facilityLayerId(facility.facility, true)]) {
-      if (map.getLayer(id)) map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      if (!map.getLayer(id)) continue;
+      map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
+      // The dark map's rail colour where it has one, so a switch between light and dark repaints it.
+      map.setPaintProperty(id, "line-color", facilityColour(facility));
     }
   }
   // The unrated mountain-bike trails' line (452a): wider and darker with the accessibility switch, and its white edge wider.

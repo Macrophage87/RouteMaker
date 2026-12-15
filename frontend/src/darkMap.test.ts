@@ -36,6 +36,7 @@ import {
   tiersFor,
   facilityLayers,
 } from "./stressStyle.js";
+import { setStressPalette } from "./lib/mapGlue.ts";
 import { ROUTE_BLUE, ROUTE_BLUE_DARK_MAP, ROUTE_CASING_CVD, ROUTE_CASING_CVD_DARK_MAP, casingOnMap, routePaint } from "./lib/routeColours.ts";
 import { DARK_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
 import { MAP_DARK_CLASS, applyMapFlavour, basemapLayers, basemapPaintChanges, flavourColours, isDark, mapFlavourFor, nextLightChange, overlayDarkPaint, overlayLightPaint, spriteFor } from "./lib/mapFlavour.ts";
@@ -767,4 +768,25 @@ test("the protected lane's rails turn a light cyan-teal on the dark map, where t
   } finally {
     setDarkMap(false);
   }
+});
+
+test("switching the map dark or light while it is open repaints the protected lane's rails (setStressPalette)", () => {
+  const set: Record<string, Record<string, unknown>> = {};
+  const map = {
+    getLayer: (id: string) => ({ id }),
+    setPaintProperty: (id: string, name: string, value: unknown) => {
+      (set[id] ??= {})[name] = value;
+    },
+  };
+  const rail = FACILITIES.find((f: { facility: string }) => f.facility === "protected") as { facility: string; color: string; darkColor: string };
+  const id = facilityLayers().find((l: { id: string }) => l.id.includes("protected"))!.id;
+  setDarkMap(true);
+  try {
+    setStressPalette(map as never);
+    assert.equal(set[id]["line-color"], rail.darkColor);
+  } finally {
+    setDarkMap(false);
+  }
+  setStressPalette(map as never);
+  assert.equal(set[id]["line-color"], rail.color);
 });

@@ -2469,6 +2469,11 @@ export function facilityDashByZoom(facility) {
   return ["step", ["zoom"], ...zoomedOutStops(() => ["literal", out]), ["literal", facility.dash]];
 }
 
+/** A rail's colour on the map in use: its `darkColor` on the dark map where it has one, else its colour. */
+export function facilityColour(facility) {
+  return darkMapOn() && facility.darkColor ? facility.darkColor : facility.color;
+}
+
 /** The rails' drawing order, bottom first: painted under protected under path. */
 export const FACILITY_DRAW_ORDER = ["lane", "protected", "path"];
 
@@ -2868,7 +2873,7 @@ export function facilityLayers(sourceId = "stress", when = DEFAULT_WHEN, showHig
   const ordered = FACILITY_DRAW_ORDER.map((name) => FACILITIES.find((f) => f.facility === name));
   return ordered.map((facility) => {
     const paint = {
-      "line-color": darkMapOn() && facility.darkColor ? facility.darkColor : facility.color,
+      "line-color": facilityColour(facility),
       "line-width": facilityWidthAt(facility, when),
     };
     if (facility.dash) paint["line-dasharray"] = facilityDashByZoom(facility);
