@@ -688,9 +688,12 @@ test("the ride time changes the overlay's filters, the rails' widths and the dra
   assert.deepEqual(
     paints,
     Object.fromEntries(
-      F.flatMap((f: { facility: string }) => [
+      // Each rail's colour is set again too, the same (the light or dark map's, facilityColour).
+      F.flatMap((f: { facility: string; color: string }) => [
         [`facility-${f.facility}.line-width`, facilityWidthAt(f, "weekend")],
         [`facility-${f.facility}-busy.line-width`, facilityWidthAt(f, "weekend")],
+        [`facility-${f.facility}.line-color`, f.color],
+        [`facility-${f.facility}-busy.line-color`, f.color],
       ]),
     ),
   );

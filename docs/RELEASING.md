@@ -20,8 +20,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    runs on the release branch from here, and each push replaces the run still going. Post the go
    card.
 2. **Review, while CI runs.** Eight reviewer agents, one per lens: correctness, ops, spec,
-   scope, tests, a11y, simplicity and docs consistency (docs/releases/README.md), patches
-   included (the owner, 2026-11-28: "One reviewer per lens is better. The cost isn't huge").
+   scope, tests, a11y, simplicity (it flags wordy new text and proposes the shorter wording) and
+   docs consistency (docs/releases/README.md), patches included (the owner, 2026-11-28: "One reviewer per lens is better. The cost isn't huge").
    The tests and a11y reviewers run `npm run build` and the browser check when `frontend/src`
    changed. A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
    the reviewers the known-deferred list so they don't report it again.

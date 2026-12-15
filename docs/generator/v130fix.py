@@ -13,7 +13,7 @@ FIXES = {
          """<h3>Finding things on the map</h3>
 <ul>
 <li><strong>State and county lines</strong> are always on the map, under the stress lines: a darker, wider
-grey dash for a state line (the District of Columbia's too) and a lighter, thinner one for a county line
+gray dash for a state line (the District of Columbia's too) and a lighter, thinner one for a county line
 (an independent city's too, such as Alexandria or Baltimore). Other lines, such as town lines, keep the base
 map's faint dash. All are kept thin, so they stay behind the stress lines. They come from
 OpenStreetMap.</li>

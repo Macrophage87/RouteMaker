@@ -33,6 +33,7 @@ from __future__ import annotations
 import functools
 import math
 import re
+from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -1429,6 +1430,45 @@ def _held_to_state_roads(
     return BlockConflation(matched, coverage, result.unmatched_features)
 
 
+def _turn_directions(ways: Sequence, matched: Mapping[int, object]) -> dict[int, frozenset[str]]:
+    """The directions each matched way has a turn-only lane in, by OSM: on its own tags
+    (`agency_roads.osm_turn_directions`) or on a short way of its name split off at either
+    end (`agency_roads.split_bay_directions`). Ways without node ids (the analysis scripts'
+    stand-ins) are read on their own tags alone."""
+    names = {way.tags.get("name") for way in ways if way.osm_id in matched} - {None, ""}
+    ends: dict[int, list] = defaultdict(list)
+    for way in ways:
+        nodes = getattr(way, "node_ids", None)
+        if nodes and len(nodes) >= 2 and way.tags.get("name") in names:
+            ends[nodes[0]].append(way)
+            if nodes[-1] != nodes[0]:
+                ends[nodes[-1]].append(way)
+    out: dict[int, frozenset[str]] = {}
+    for way in ways:
+        if way.osm_id not in matched:
+            continue
+        found = agency_roads.osm_turn_directions(way.tags)
+        nodes = getattr(way, "node_ids", None)
+        if nodes and len(nodes) >= 2 and way.tags.get("name"):
+            joined = {
+                other.osm_id: other
+                for node in (nodes[0], nodes[-1])
+                for other in ends.get(node, ())
+                if other.osm_id != way.osm_id and other.tags.get("name") == way.tags.get("name")
+            }
+            if joined:
+                found |= agency_roads.split_bay_directions(
+                    nodes,
+                    way.tags.get("name"),
+                    (
+                        (other.tags, other.node_ids, _length_m(other.coordinates))
+                        for other in joined.values()
+                    ),
+                )
+        out[way.osm_id] = found
+    return out
+
+
 def road_facts_by_way(
     ways: Sequence,
     entries: Sequence[WayEntry],
@@ -1480,6 +1520,7 @@ def road_facts_by_way(
     tags_of = {way.osm_id: way.tags for way in ways}
     result = _held_to_the_city(result, tags_of, by_id)
     result = _held_to_state_roads(result, tags_of, by_id)
+    turn_directions = _turn_directions(ways, result.matched)
     facts: dict[int, WayFacts] = {}
     for way_id, shares in result.matched.items():
         agreements = [share.names_agree for share in shares]
@@ -1492,6 +1533,8 @@ def road_facts_by_way(
             osm_forward=agency_roads.osm_forward(tags_of.get(way_id, {})),
             withheld=withheld,
             directions=directions,
+            turn_directions=turn_directions.get(way_id, frozenset()),
+            shares=[share.share for share in shares],
         )
     return facts, result
 

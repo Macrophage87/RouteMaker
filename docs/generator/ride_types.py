@@ -9,7 +9,7 @@ import glance
 R = Refs([
     ("valhalla", 'Valhalla bicycle costing options (<code>use_roads</code>, <code>use_hills</code>, <code>bicycle_type</code>, <code>avoid_bad_surfaces</code>). <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">valhalla.github.io</a>'),
     ("presets", 'RouteMaker\'s ride type settings, in the code: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/src/core/presets.py">src/core/presets.py</a>; the cost figures and how they are derived: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/stress/stress-number.md">docs/stress/stress-number.md</a>'),
-    ("cabi", 'Capital Bikeshare live station data, GBFS feed, under the Capital Bikeshare Data License Agreement. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">gbfs.capitalbikeshare.com</a>; <a href="https://capitalbikeshare.com/data-license-agreement">licence</a>'),
+    ("cabi", 'Capital Bikeshare live station data, GBFS feed, under the Capital Bikeshare Data License Agreement. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">gbfs.capitalbikeshare.com</a>; <a href="https://capitalbikeshare.com/data-license-agreement">license</a>'),
     ("wmata", 'WMATA developer API and static GTFS (rail and bus), under WMATA\'s Transit Data Terms of Use; bike rules from <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html">Bikes on Metrorail</a> and <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html">Bikes on Metrobus</a>. <a href="https://developer.wmata.com/">developer.wmata.com</a>'),
     ("mta", 'Maryland Transit Administration GTFS (MARC, Light RailLink, Metro SubwayLink) and bike rules. <a href="https://www.mta.maryland.gov/developer-resources">mta.maryland.gov/developer-resources</a>; <a href="https://www.mta.maryland.gov/MARCbikes">MARC bikes</a>'),
     ("vre", 'Virginia Railway Express GTFS and onboard policies. <a href="https://gtfs.vre.org/containercdngtfsupload/google_transit.zip">gtfs.vre.org</a>; <a href="https://www.vre.org/about/onboard-policies/">vre.org onboard policies</a>'),
@@ -93,7 +93,7 @@ for i, (name, ws) in enumerate(groups):
         if wv:
             wg.append(f'<rect x="{X0}" y="{yy}" width="{max(w, 2):.1f}" height="13" fill="{LTS[lvl][0]}" stroke="#1c1917" stroke-width="0.8"/>')
         wg.append(text(X0 + max(w, 0) + 6, yy + 11, f"{wv:g}", "ts"))
-wg.append(text((X0 + X1) / 2, 50 + len(groups) * 92, "How much each metre counts against a route, LTS 3 = 1", "ts", "middle"))
+wg.append(text((X0 + X1) / 2, 50 + len(groups) * 92, "How much each meter counts against a route, LTS 3 = 1", "ts", "middle"))
 # The phone layout: each set's name over its own four bars.
 N0, N1 = 74, 270
 wn = []
@@ -115,7 +115,7 @@ for v in (0, 8, 16):
     wn.append(f'<line class="grid" x1="{x}" y1="{ny - 4}" x2="{x}" y2="{ny + 2}"/>')
     wn.append(text(x, ny + 18, str(v), "ts", "middle"))
 wn.append(f'<line class="axis" x1="{N0}" y1="{ny - 4}" x2="{N1}" y2="{ny - 4}"/>')
-sb, ny = ntext(10, ny + 44, "How much each metre counts against a route, LTS 3 = 1", "ts")
+sb, ny = ntext(10, ny + 44, "How much each meter counts against a route, LTS 3 = 1", "ts")
 wn.append(sb)
 fig_weights = figure(
     F, "How heavily each ride type counts busy roads",
@@ -200,7 +200,7 @@ EBIKE_HILLS = ("starts the Hills slider at 12%, so a more direct route over a hi
 HILLS_OPTION = ("""the steepest grade you can climb for several minutes in your lowest gears without
 labored breathing, 1% to 15%. Every climb counts as the time it takes, and grades past yours count for more.
 Mountain Goat alone keeps its right half to seek climbs. A route never gets busier just because you set a
-lower grade.""" if common.V12 else """left of centre avoids hills more; right of centre is fine with
+lower grade.""" if common.V12 else """left of center avoids hills more; right of center is fine with
 hills. Mountain Goat alone uses the right half to seek climbs. A route never gets busier just because
 you asked it to avoid hills.""")
 # v0.12.4: the paces are flat-road speeds (Valhalla's cycling_speed, "on smooth, flat roads"), each
