@@ -2052,3 +2052,57 @@ class TestRightHook:
         )
         event = m.assess(j)
         assert event is None or not event.flagged
+
+
+class TestRaterGiveWay:
+    """A crossing or left the raters rated 2 costs a little where the rider gives way to
+    traffic that does not stop (`rater_gives_way`): a zebra crossing of Wilson Ln (MD 188) at
+    Fairfax Rd, Bethesda, against the all-way stop 120 m on (the owner: "a 4 way stop is
+    well protected")."""
+
+    WILSON = Road(3, speed_mph=25, lanes=1, aadt=9701, names=frozenset({"wilson lane"}))
+
+    def rated(self, level: float, control: Control, rater_control: str = "") -> Junction:
+        rating = m.RaterRating(-77.0, 38.9, (level, None, None), (None, None, None), rater_control)
+        return junction(crossed=(self.WILSON,), control=control, rater=rating)
+
+    def test_a_give_way_crossing_rated_2_costs_less_than_a_2_5(self) -> None:
+        for control, rater_control in (
+            (Control.NONE, "crosswalk only"),
+            (Control.STOP, "stop"),
+            (Control.NONE, ""),
+        ):
+            event = m.assess(self.rated(2.0, control, rater_control))
+            assert event is not None
+            assert 0.0 < event.cost_ft < m.rater_cost_ft(2.5)
+            # No dot on the map: it is marked from RATER_MARK_FROM.
+            assert event.severity is None and not event.flagged
+        assert m.rater_cost_ft(2.0, give_way=True) == pytest.approx(m.RATER_COST_FT[2.5] / 2)
+
+    def test_rush_hour_multiplies_it_as_any_rated_junction(self) -> None:
+        event = m.assess(
+            self.rated(2.0, Control.NONE, "crosswalk only"), when=ridetime.WEEKDAY_RUSH
+        )
+        assert event is not None
+        assert event.cost_ft == pytest.approx(m.RATER_GIVE_WAY_FT * 1.25)
+
+    def test_rated_2_where_the_cross_traffic_stops_costs_nothing(self) -> None:
+        for control, rater_control in (
+            (Control.ALL_STOP, "stop"),
+            (Control.SIGNAL, "signal"),
+            (Control.CROSS_STOP, ""),
+            (Control.NONE, "signal"),
+        ):
+            event = m.assess(self.rated(2.0, control, rater_control))
+            assert event is None or event.cost_ft == 0.0, control
+
+    def test_rated_1_5_costs_nothing_at_a_give_way(self) -> None:
+        for control in (Control.NONE, Control.STOP):
+            assert m.assess(self.rated(1.5, control, "crosswalk only")) is None
+        assert m.rater_cost_ft(1.5, give_way=True) == 0.0
+
+    def test_an_all_way_stop_rated_low_still_carries_its_point_to_the_delay_model(self) -> None:
+        events = m.assess_route([self.rated(1.0, Control.ALL_STOP, "stop")])
+        assert events and events[0].cost_ft == 0.0
+        assert m.all_way_points(events) == {(-77.0, 38.9)}
+        assert m.all_way_points(m.assess_route([self.rated(1.0, Control.NONE)])) == frozenset()

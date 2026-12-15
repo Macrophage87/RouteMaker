@@ -80,6 +80,8 @@ V300 = RELEASE >= (0, 30, 0)
 V301 = RELEASE >= (0, 30, 1)
 V310 = RELEASE >= (0, 30, 3)  # the v0.30.3 patch carries all of release/v0.31.0
 V320 = RELEASE >= (0, 32, 0)
+# v0.41.0: "Which rating wins" as the code has it since 2026-11-13 (agency_lts.COMPARISON_ONLY).
+V410 = RELEASE >= (0, 41, 0)
 # #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
 RESUME_JOIN = V152
 # v0.13.0 (#570): Purple Line construction closures, read by hand.

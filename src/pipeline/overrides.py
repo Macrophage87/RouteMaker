@@ -50,7 +50,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 # What an access override may write. Deliberately not the whole tag space: an
@@ -139,7 +139,12 @@ class OverrideRefused(ValueError):
 STRESS_REQUIRED_KEYS = frozenset(
     {"tier", "adjustment_id", "category", "visibility", "annotation_status", "display"}
 )
-STRESS_KEYS = STRESS_REQUIRED_KEYS | {"public_note", "at_least", "half"}
+STRESS_KEYS = STRESS_REQUIRED_KEYS | {"public_note", "at_least", "half", "walkers"}
+# `"walkers"`: a shared path's walker load, `few`, `steady` or `crowded`
+# (`routemaker.walk_shared.WALKER_LOADS`; the rater brief's "Shared paths that are a street's
+# sidewalk, and busy promenades"). Not stress: the tier stays the traffic's, and the load is a
+# practical speed cap at plan time (`walk_shared.shared_s`), written to the segment table's
+# `walkers` (`pipeline.schema.WALKERS_COLUMN`).
 # `"half": true` is a half step (OWNER-DECISIONS 441i-441l, 461a): the way is rated half
 # a level above `tier` (1.5, 2.5, 3.5 or 4.5), stored as the lower level plus this flag so
 # every integer reader keeps working (the segment table's `stress_half`). Never with tier
@@ -198,6 +203,11 @@ def stress_value_problem(value: object) -> str | None:
             return "half is true (half a level above the tier) or false, or absent"
         if value["half"] and tier >= STRESS_TIER_MAX:
             return "a half step is 1.5 to 4.5: there is no step above Avoid (tier 5)"
+    if "walkers" in value:
+        from routemaker.walk_shared import WALKER_LOADS
+
+        if value["walkers"] not in WALKER_LOADS:
+            return f"walkers must be one of {list(WALKER_LOADS)}, not {value['walkers']!r}"
     adjustment_id = value["adjustment_id"]
     if (
         not isinstance(adjustment_id, str)
@@ -292,6 +302,7 @@ def stress_adjustment(
         public_note=value.get("public_note"),
         display=value["display"],
         half=level != int(level),
+        walkers=value.get("walkers"),
     )
 
 
@@ -532,6 +543,8 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
     already at or above the row's, the way keeps it, its rule and no
     adjustment, and the row is not counted as applied. So a floor written
     against one extract stays right when a later extract rates the road higher.
+    Its `walkers` still go on the way (`StressResult.walkers`): a floor of 1 with
+    walkers records a shared path's walker load and leaves its level alone.
     """
     from routemaker.stress import Stress, StressResult
 
@@ -567,7 +580,11 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
             and current.tier is not None
             and _step_now(current) >= adjustment.step
         ):
-            # A floor the way already meets: the classifier's tier stands.
+            # A floor the way already meets: the classifier's tier stands. Its walker load
+            # still goes on the way (walkers are not stress): a row of `"tier": 1,
+            # "at_least": true, "walkers": ...` records walkers alone.
+            if adjustment.walkers is not None:
+                stress_by_way[override.osm_way_id] = replace(current, walkers=adjustment.walkers)
             continue
         stress_by_way[override.osm_way_id] = StressResult(
             tier=adjustment.tier,
@@ -599,6 +616,8 @@ def apply_stress(stress_by_way: dict, overrides: Iterable[Override]) -> tuple[in
             formula_rule=getattr(current, "formula_rule", None),
             formula_half=getattr(current, "formula_half", False),
             agency_ratings=getattr(current, "agency_ratings", ()),
+            # An earlier walkers-only row's load stands unless this row names its own.
+            walkers=adjustment.walkers or getattr(current, "walkers", None),
         )
         applied += 1
 

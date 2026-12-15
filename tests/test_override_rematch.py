@@ -711,6 +711,10 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         + 26354  # the sidewalk re-rate (#1617, the owner's go 2026-12-10), each row fingerprinted
         + 133  # the bridge-sidewalk re-rate (#1682, loaded 2026-12-12): 139 ways, 6 of them
         # already fingerprinted by the 2026-12-10 file, which it retires
+        + 1023  # the region bridge-sidewalk re-rate (#1709, loaded 2026-12-13): 1,440 ways,
+        # 417 of them already fingerprinted by the 2026-12-10 file, which it retires
+        + 14  # Baltimore separated-lane re-rate (loaded 2026-12-13): 232 ways, 218 of them
+        # already fingerprinted by earlier files
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 

@@ -371,6 +371,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Continuing with the stops as marked.": "Se sigue con las paradas tal como están marcadas.",
   "Already done?": "¿Ya terminó?",
   "Manual mode": "Modo manual",
+  "Exact spot": "Punto exacto",
+  "Route to this exact spot instead of the nearest bike lane or street.": "Ruta a este punto exacto en lugar del carril bici o la calle más cercanos.",
   "Manual mode off. New points are routed.": "Modo manual desactivado. Los puntos nuevos siguen las calles.",
   "Loop off.": "Circuito desactivado.",
   "Manual mode on. Each point you tap is the new end, joined by a straight line.":
@@ -518,7 +520,7 @@ export const ES: Readonly<Record<string, string>> = {
   Text: "Texto",
   "Share live": "En vivo",
   Dock: "Anclaje",
-  Calmer: "Más calma",
+  Calmer: "Más tranquila",
   Flatter: "Más plano",
   Skip: "Saltar",
   Topo: "Relieve",
@@ -826,6 +828,8 @@ export const ES: Readonly<Record<string, string>> = {
   "More direct": "Más directa",
   "Fewer turns": "Menos giros",
   "All paved": "Todo pavimentado",
+  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  "{change} busy": "{change} con tráfico",
   "1 alert": "1 alerta",
   "{count} alerts": "{count} alertas",
   "{count} routes": "{count} rutas",
@@ -2748,6 +2752,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Survey: {road}": "Encuesta: {road}",
   "Thanks. Your answers will help rate this road.": "Gracias. Tus respuestas ayudarán a calificar esta calle.",
   "Say when you were last here.": "Di cuándo estuviste aquí por última vez.",
+  "Pick an answer.": "Elige una respuesta.",
+  "Thanks. It's closed for routing now.": "Gracias. Ya está cerrada para las rutas.",
+  "Thanks. We'll check it.": "Gracias. Lo revisaremos.",
+  "Thanks.": "Gracias.",
   "That didn't send. Try again shortly.": "No se envió. Inténtalo de nuevo en un momento.",
   "You've already answered this spot.": "Ya respondiste este punto.",
   "List spots near the map's centre": "Ver los puntos cerca del centro del mapa",
@@ -3309,4 +3317,7 @@ export const ES: Readonly<Record<string, string>> = {
   "One fewer person": "Una persona menos",
   "Only {count} at {dock} now.": "Solo {count} en {dock} ahora.",
   "Only {count} at {dock} now: changed to {place}.": "Solo {count} en {dock} ahora: cambiado a {place}.",
+  // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
+  "Get off in {time}": "Bájese dentro de {time}",
+  "Get off at next stop": "Bájese en la próxima parada",
 };
