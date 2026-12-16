@@ -6079,14 +6079,9 @@ dialog.plan-ride-settings h2:focus {
 
 .cue-side-arrow {
   flex: none;
+  /* The lines' own height (the small print's line-height is 1.25), so the arrow never makes a line, or the card, taller. */
   width: 1.25em;
   height: 1.25em;
-}
-
-/* In the small print under a stop's name, the arrow larger than its words. */
-.cue-more-side .cue-side-arrow {
-  width: 1.6em;
-  height: 1.6em;
 }
 
 /* The turns ahead while GPS is weak (RideMode's cue sheet): the next one first, larger and bold. */

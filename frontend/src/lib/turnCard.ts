@@ -9,7 +9,7 @@
  *
  * Nothing here is kept or sent; the card is cleared at End ride.
  */
-import { cueSheet, cueShort, endWords, sideShort, stopText, type Cue, type RideModel } from "./navigate.ts";
+import { cueSheet, cueShort, endWords, sideLine, stopText, type Cue, type RideModel } from "./navigate.ts";
 import { cardDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 
@@ -43,21 +43,8 @@ function split(short: string): { turn: string; street: string } {
   return at < 0 ? { turn: short, street: "" } : { turn: short.slice(0, at), street: short.slice(at + 3) };
 }
 
-/**
- * The side an end or a stop is on, in the Ride card's few words with an arrow pointing that way (Stephen, 2026-12-16:
- * "Use fewer words and don't truncate. Also add an arrow to the destination"): "On your right →", "← Stop 2 · on your
- * left". The title is one line that Android cuts, so the side comes in place of the long sentence. Plain arrows
- * (U+2190, U+2192, in Android's own font), not emoji. Null where the side is unknown, and for any other cue.
- */
-export function sideTitle(cue: Pick<Cue, "kind" | "stop" | "side">): string | null {
-  if (cue.side !== "left" && cue.side !== "right") return null;
-  let words: string;
-  if (cue.kind === "end") words = sideShort(cue.side);
-  else if (cue.kind === "stop" && cue.stop !== null)
-    words = cue.side === "left" ? t("Stop {number} · on your left", { number: cue.stop }) : t("Stop {number} · on your right", { number: cue.stop });
-  else return null;
-  return cue.side === "left" ? `\u2190 ${words}` : `${words} \u2192`;
-}
+/** The side an end or a stop is on, in the Ride card's few words with an arrow (navigate.ts sideLine). */
+export const sideTitle = sideLine;
 
 /** The turn after, in short: an end or a stop without its side's sentence ("The end of the route", "Stop 2"). */
 function thenShort(cue: Cue): string {

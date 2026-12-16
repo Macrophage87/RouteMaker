@@ -1022,7 +1022,7 @@ test("a stop's side: a named stop's small print 'Stop 1 · on your left' with a 
     const card = cardOf(unnamed.screen);
     assert.equal(card.big, "On your left");
     assert.match(card.bigArrow ?? "", /cue-side-arrow-left/);
-    assert.equal(card.small, "Stop 1.");
+    assert.equal(card.small, "Stop 1", "no full stop, as the named stop's 'Stop 1 · on your left' has none");
   } finally {
     unnamed.done();
     sides = {};

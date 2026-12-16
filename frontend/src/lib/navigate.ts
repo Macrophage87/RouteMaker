@@ -295,11 +295,14 @@ export function cueSheet(model: RideModel, progressM: number): CueSheetRow[] {
     .slice(0, CUE_SHEET_ROWS)
     .map((c, i) => {
       const distance = formatDistance(c.atM - from);
+      // An end or stop whose side is known: the Ride card's few words and arrow (sideLine), a stop's name after them.
+      const side = sideLine(c);
+      const words = side ? (c.kind === "stop" && c.stopName ? `${side} · ${c.stopName}` : side) : cueShort(c.rideText ?? c.text);
       const row = {
         index: c.index,
         distance: i === 0 ? t("In {distance}", { distance }) : t("Then in {distance}", { distance }),
         text: c.text,
-        shown: `${distance} · ${cueShort(c.rideText ?? c.text)}`,
+        shown: `${distance} · ${words}`,
       };
       from = c.atM;
       return row;
@@ -834,6 +837,22 @@ export function sideShort(side: ArrivalSide): string {
 }
 
 /**
+ * The side an end or a stop is on, in the Ride card's few words with an arrow pointing that way (Stephen, 2026-12-16:
+ * "Use fewer words and don't truncate. Also add an arrow to the destination"): "On your right →", "← Stop 2 · on your
+ * left". For one-line text (the lock-screen card's title, the weak-GPS list's rows). Plain arrows (U+2190, U+2192),
+ * not emoji. Null where the side is unknown, and for any other cue.
+ */
+export function sideLine(cue: Pick<Cue, "kind" | "stop" | "side">): string | null {
+  if (cue.side !== "left" && cue.side !== "right") return null;
+  let words: string;
+  if (cue.kind === "end") words = sideShort(cue.side);
+  else if (cue.kind === "stop" && cue.stop !== null)
+    words = cue.side === "left" ? t("Stop {number} · on your left", { number: cue.stop }) : t("Stop {number} · on your right", { number: cue.stop });
+  else return null;
+  return cue.side === "left" ? `\u2190 ${words}` : `${words} \u2192`;
+}
+
+/**
  * The end cue's card where the side is known: the side alone, large, with its arrow; the whole sentence for screen
  * readers. Undefined for an unknown side: the card shows "The end of the route." as before.
  */
@@ -1157,7 +1176,7 @@ export function stopSide(route: Pick<RouteResponse, "leg_arrival_sides" | "leg_e
 /**
  * A stop's card (Stephen 2026-11-19: "state the stop name ... where the arrow and directions go"): a named stop's name
  * large, "Stop 2 · on your left" (or "Stop 2.") in the small print; an unnamed stop with a known side, "On your left"
- * large and "Stop 2." small (Stephen 2026-12-16: "Use fewer words and don't truncate"). `side` puts the arrow by the
+ * large and "Stop 2" small (Stephen 2026-12-16: "Use fewer words and don't truncate"). `side` puts the arrow by the
  * side's words. Null for any other cue, and for an unnamed stop with no side (its own "Stop 2." is short).
  */
 export function stopCardParts(
@@ -1166,7 +1185,8 @@ export function stopCardParts(
   if (!cue || cue.kind !== "stop" || cue.stop === null) return null;
   const number = stopText(cue.stop, undefined);
   const side = cue.side === "left" || cue.side === "right" ? cue.side : null;
-  if (!cue.stopName) return side ? { head: sideShort(side), rest: number, side: { to: side, on: "head" } } : null;
+  // "Stop 2" with no full stop, as the named stop's "Stop 2 · on your left" has none.
+  if (!cue.stopName) return side ? { head: sideShort(side), rest: withoutFullStop(number), side: { to: side, on: "head" } } : null;
   if (!side) return { head: cue.stopName, rest: number };
   const rest = side === "left" ? t("Stop {number} · on your left", { number: cue.stop }) : t("Stop {number} · on your right", { number: cue.stop });
   return { head: cue.stopName, rest, side: { to: side, on: "rest" } };

@@ -49,6 +49,7 @@ import {
   replanHeld,
   arrivalSideWords,
   sideShort,
+  sideLine,
   compassWord,
   crossingWords,
   crossArrow,
@@ -1751,6 +1752,23 @@ test("cueSheet: the turns, stops and end ahead in order, the next first, each di
   assert.ok(rows.slice(1).every((r) => r.distance.startsWith("Then in ")));
   assert.ok(rows.length <= CUE_SHEET_ROWS);
   assert.deepEqual(cueSheet(model, model.lengthM), []);
+});
+
+test("the weak-GPS list: an end or stop whose side is known in the card's few words and arrow, never the long sentence (Stephen, 2026-12-16)", () => {
+  const model = rideModel({ ...twoLegs(), arrival_side: "right", leg_arrival_sides: ["left", "right"] });
+  const rows = cueSheet(model, 400);
+  assert.equal(rows[0].shown, "0.4 mi (0.6 km) · \u2190 Stop 1 · on your left");
+  assert.equal(rows.at(-1)?.shown, "0.6 mi (1.0 km) · On your right \u2192");
+  assert.ok(rows.every((r) => !/Destination on your|end of the route/.test(r.shown)));
+  // A screen reader has the whole sentence.
+  assert.equal(rows.at(-1)?.text, "The end of the route. Destination on your right.");
+  assert.equal(sideLine({ kind: "stop", stop: 2, side: "right" }), "Stop 2 · on your right \u2192");
+  assert.equal(sideLine({ kind: "turn", stop: null, side: "left" }), null);
+  assert.equal(sideLine({ kind: "end", stop: null }), null);
+  // A named stop's name after its side.
+  const stop = { ...model.cues.find((c) => c.kind === "stop")!, stopName: "Joe's Coffee" };
+  const named = { ...model, cues: model.cues.map((c) => (c.index === stop.index ? stop : c)) };
+  assert.equal(cueSheet(named, 400)[0].shown, "0.4 mi (0.6 km) · \u2190 Stop 1 · on your left · Joe's Coffee");
 });
 
 /** A straight line east as long as `description`, for the "onto" cue (the owner, 2026-10-16: Custis Trail to the Mount Vernon Trail). */
