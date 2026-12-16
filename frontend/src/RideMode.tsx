@@ -2001,7 +2001,7 @@ export function RideMode({
       // a re-route made while stopped (no heading; not Road closed) leaves the count as it is.
       // A Calmer or Flatter press is not riding past a U-turn either: it leaves the count as it is (lib/rideEase.ts).
       const press = easing.current?.ticket === ticket ? easing.current : null;
-      const counted = uturnStep(uturns.current, { kind: "rerouted", turned, aheadOnly, stopped: (heading === null && !turnRound) || press !== null, note, now: Date.now() });
+      const counted = uturnStep(uturns.current, { kind: "rerouted", turned, atSignal: found.turns_at_m != null, aheadOnly, stopped: (heading === null && !turnRound) || press !== null, note, now: Date.now() });
       uturns.current = counted.state;
       note = counted.note ?? note;
       // "Skipping via point. New route found." (or its U-turn or keep-ahead form), briefly.
@@ -2513,7 +2513,7 @@ export function RideMode({
       }
       say(out.events);
       // Turned round as asked: the next U-turn re-route counts from one again.
-      uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM }).state;
+      uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
       // A fixed route: leaving it says the way back, once, as Keep the planned route does.
       if (fixedRef.current && out.events.some((e) => e.kind === "off-route")) {
         const back = wayBack(modelRef.current, out.state);

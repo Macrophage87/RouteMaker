@@ -3405,6 +3405,9 @@ class RouteBody(Schema):
     # The seconds of `duration_s` the route's junctions add (stops, yields, signals;
     # `routemaker.junction_delay`), which the router's own time leaves out.
     junction_delay_s: float = 0.0
+    # A ride's re-route on a busy road turned round at the signal ahead
+    # (`routing._turn_at_signal`): the metres along the line to it. Null on every other route.
+    turns_at_m: float | None = None
     # Where along the line `duration_s` falls, as [fraction of the length, seconds], hills
     # and junction waits in place (`routemaker.time_marks`), for a ride's arrival times.
     # Null where the router gave no time; the front end then spreads the time evenly.

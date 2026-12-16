@@ -131,12 +131,12 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean } = {}) {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number } = {}) {
   const { VIA_MARKS } = await import("./lib/pointKinds.ts");
   const points = [along(0), VIA_MARKS.via(along(2000)), along(4000)];
   const planned = { ...easterly(along(0), 4000, 2000) };
   const asked: LonLat[][] = [];
-  const bodies: { points: LonLat[]; left_line?: LonLat[] }[] = [];
+  const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
@@ -148,6 +148,8 @@ async function viaRide(over: { noRouteToEnd?: boolean } = {}) {
     if (over.noRouteToEnd && same(body.points[body.points.length - 1], points[2])) return new Response(JSON.stringify({ detail: "No route found." }), { status: 422 });
     // Through the via point: 200 s to it on the planned line from 1,000 m, 620 s on this one.
     const answer = body.points.length === 3 ? easterly(from, 5100, 3100) : easterly(from, 3000);
+    // A busy road's re-route that turns round at the signal ahead (the API's `turns_at_m`).
+    if (over.turnsAtM !== undefined) answer.turns_at_m = over.turnsAtM;
     return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
   let send: ((position: unknown) => void) | null = null;
@@ -264,6 +266,26 @@ test("no route to the end after turning off: the way back joins the line past th
     assert.ok(eastM(target) <= 2000 + 1, String(eastM(target)));
     assert.ok(back[0].left_line, "the way back keeps off the stretch left too");
     assert.ok(r.screen.text().includes(REPLAN_REJOIN));
+  } finally {
+    r.done();
+  }
+});
+
+// The owner, 2026-10-20: "give two reroutes and on the third time assume that the user wants to stay on that path".
+test("two re-routes that turn round at a signal, ridden past: the third keeps ahead, and none says Make a U-turn", async () => {
+  const r = await viaRide({ turnsAtM: 200 });
+  try {
+    await r.rideEast(0, 1000);
+    // On north, off each new route (it sets off east) until the third re-route is asked for.
+    for (let n = 15; n <= 3000 && r.bodies.length < 3; n += 15) {
+      await r.fix(along(1000, n), 0);
+      if (n % 150 === 0) await r.settle();
+      assert.doesNotMatch(r.screen.text(), /Make a U-turn/);
+    }
+    assert.deepEqual(
+      r.bodies.map((b) => b.ahead_only === true),
+      [false, false, true],
+    );
   } finally {
     r.done();
   }

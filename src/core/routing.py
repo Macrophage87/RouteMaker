@@ -13349,6 +13349,10 @@ UTURN_BUSY_TIER = 3
 SIGNAL_TURN_M = 1609.344 / 2
 # The answer's key for that signal, on a plan with a heading; `plan_onward` drops it.
 SIGNAL_AHEAD_KEY = "signal_ahead"
+# The answer's key, on a re-route turned round there, for the metres along its line to the
+# signal: the front end counts it as a U-turn ridden past unless the rider rides on past that
+# point (frontend/src/lib/navigate.ts uturnStep).
+TURNS_AT_KEY = "turns_at_m"
 # Valhalla's `heading_tolerance` for the route that sets off ahead: wide enough for a GPS
 # heading's wobble and a bend, never wide enough to take the way back.
 HEADING_TOLERANCE_DEG = 75
@@ -13654,7 +13658,21 @@ def _turn_at_signal(
     if saving < UTURN_SAVING_M or sets_off_back(turned, dials.heading):
         return ahead
     logger.info("a re-route turns round at a signal: it saves %.0f m", saving)
-    return turned
+    return {**turned, TURNS_AT_KEY: turns_at_m(turned, (lon, lat))}
+
+
+def turns_at_m(answer: dict, signal: tuple[float, float]) -> float:
+    """The metres along `answer`'s line to its point nearest `signal`, where it turns round."""
+    line = [Point(lon, lat) for lon, lat in answer["geometry"]["coordinates"]]
+    at = Point(*signal)
+    along, best_m, best_d = 0.0, 0.0, float("inf")
+    for i, point in enumerate(line):
+        if i:
+            along += haversine(line[i - 1], point)
+        gap = haversine(point, at)
+        if gap < best_d:
+            best_m, best_d = along, gap
+    return round(best_m, 1)
 
 
 def _plan_ahead_first(

@@ -405,10 +405,14 @@ class TestTurnAtSignal:
         assert asked[2][0].heading == 90.0
         # On the re-route's own clock.
         assert asked[2][1] == 123.0
+        # Marked where it turns round, about 300 m along: the front end counts it as a U-turn.
+        assert onward[routing.TURNS_AT_KEY] == pytest.approx(303, abs=3)
 
     def test_it_must_still_save_half_a_mile_over_the_way_ahead(self, planned) -> None:
         planned(5000.0, answer(AT_SIGNAL, 5000.0 - SPEC + 1))
-        assert self.onward()["geometry"]["coordinates"][1] == list(EAST[1])
+        onward = self.onward()
+        assert onward["geometry"]["coordinates"][1] == list(EAST[1])
+        assert routing.TURNS_AT_KEY not in onward
 
     def test_with_no_signal_ahead_the_way_ahead_is_kept(self, planned) -> None:
         asked = planned(5000.0, answer(AT_SIGNAL, 2600.0), signal=None)
@@ -435,7 +439,9 @@ class TestTurnAtSignal:
 
     def test_not_tried_on_a_calm_road(self, planned) -> None:
         asked = planned(5000.0, answer(AT_SIGNAL, 2600.0), tier=2)
-        assert self.onward()["geometry"]["coordinates"][1] == list(WEST[1])
+        onward = self.onward()
+        assert onward["geometry"]["coordinates"][1] == list(WEST[1])
+        assert routing.TURNS_AT_KEY not in onward
         assert len(asked) == 2
 
     def test_not_tried_where_turning_saves_too_little(self, planned) -> None:
@@ -481,3 +487,28 @@ def test_the_plan_rides_through_the_signal_as_a_via(segments, router) -> None:
     assert first["locations"][0]["heading"] == 90
     assert len(first["locations"]) == len(points) + 1
     assert "alternates" not in first
+
+
+def test_turns_at_m_is_the_metres_to_the_point_nearest_the_signal() -> None:
+    line = answer([(-77.050, 38.9), (-77.049, 38.9), (-77.048, 38.9), (-77.049, 38.9)], 0.0)
+    one = routing.turns_at_m(line, (-77.049, 38.9))
+    assert one == pytest.approx(86.6, abs=0.5)
+    assert routing.turns_at_m(line, (-77.048, 38.9001)) == pytest.approx(2 * one, abs=0.2)
+
+
+@db
+def test_the_answer_carries_the_turn_point(client, segments, router, monkeypatch) -> None:
+    """The mark reaches the rider's page; a route without one answers null."""
+    router(standard_router())
+    real = routing.plan_onward
+
+    def marked(*args, **kw):
+        return {**real(*args, **kw), routing.TURNS_AT_KEY: 303.4}
+
+    response = post(client, {**good_body(), "heading": 90})
+    assert response.status_code == 200, response.content
+    assert response.json().get("turns_at_m") is None
+    monkeypatch.setattr(routing, "plan_onward", marked)
+    response = post(client, {**good_body(), "heading": 85})
+    assert response.status_code == 200, response.content
+    assert response.json()["turns_at_m"] == 303.4
