@@ -216,6 +216,17 @@ five riders (we have not confirmed the sample size from the full text).
   so small, and the factors apply only to junctions with a busy road. The night
   bands are the owner's own judgment, not from this study.
 
+### Furth, Obeng-Amoako and colleagues (2026), crossing stress (xLTS)
+["Intersections as Barriers to Low-Stress Cycling"](https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2026/07/JTRG-D-26-01066.pdf),
+manuscript. Rates each movement through a junction, and with no signal reads the wait for a gap
+from the crossed road's count (Poisson arrivals, a peak hour of 8.3% of the day) and the gap a
+rider needs (Table 3).
+- **Taken:** the gap wait formula, computed for the junction raters as `gap_wait_s`
+  (`src/routemaker/gap_wait.py`), with the "most adults" gap.
+- **Differs:** it is an input the raters weigh, not their `delay_s`; we add 3 s to stop and start
+  and assume 11 ft [3.4 m] lanes (our defaults, unmeasured). Our crossing levels stay the brief's,
+  harsher than its volume-based table on purpose (riders stuck at stop signs).
+
 ## Other design guides and studies
 
 - **CROW (Netherlands) and the UK's LTN 1/20**
