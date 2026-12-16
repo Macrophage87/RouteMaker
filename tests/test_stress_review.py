@@ -130,7 +130,7 @@ class TestPrecompute:
         assert out["kind_label"] == "LTS 4 to LTS 2" and out["reason"] == "LTS 4 to LTS 2"
         # The words are made when shown, from the rows the item keeps.
         assert out["new_source"] == "Montgomery County Planning"
-        assert out["old_source"] == "RouteMaker's formula"
+        assert out["old_source"] == "Starting estimate"
         # The queue's order: the size of the change along the road, a closure counted as 4.
         assert found[CLOSED].score > found[DROP].score > found[RISE].score
         assert out["length"].endswith("km)") and " mi (" in out["length"]
@@ -290,7 +290,7 @@ class TestPrecompute:
         assert same.kind == "arlington" and same.spread == 1.5
         assert same.reason.startswith("Arlington (pending permission): ")
         assert stress_review.kind_label("painted_lane", "arlington") == (
-            "Arlington (pending permission) against the formula"
+            "Arlington (pending permission) against the starting estimate"
         )
         assert stress_review.actions(rated) == ["accept", "set"]
         # Through compute_all, with no pending file on this host: the agencies' rows alone.
