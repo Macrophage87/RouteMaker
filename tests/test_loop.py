@@ -951,9 +951,8 @@ def test_a_dials_loop_defaults_off() -> None:
     # the re-route's fixed heading (#1061) and the graph a plan routes on after them.
     # Plan's out and back (2026-11-13) after those, then the ice level (v0.36.0), then the
     # points Fast's candidate is asked off its long sidewalk by (#1639), then the stretch of the
-    # planned line a ride's re-route left (2026-12-16).
+    # planned line a ride's re-route left (2026-12-16), then the signal it may turn round at.
     assert [f.name for f in dataclasses.fields(routing.Dials)][-10:] == [
-        "loop",
         "heading",
         "fix_heading",
         "ahead_only",
@@ -963,6 +962,7 @@ def test_a_dials_loop_defaults_off() -> None:
         "ice",
         "exclude_points",
         "left",
+        "turn_at",
     ]
     assert routing.Dials().out_and_back is False
     assert routing.Dials().exclude_points == ()

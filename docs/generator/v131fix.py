@@ -33,11 +33,11 @@ a spur, says so: "Make a U-turn on" the street in the directions, and "Make a U-
         # The U-turn figure: no way ahead keeps a U-turn too, and after two ridden past the saving never does.
         ("""is used only if it is at least half a mile, 0.8 km, shorter, and then the first cue says Make a U-turn.""",
          """is used only if it is at least half a mile, 0.8 km, shorter, or there is no way ahead, and then the first cue
-says Make a U-turn. On a busy road, or after two U-turns ridden past, the route ahead is kept whatever turning back
-would save.""", 2),
+says Make a U-turn. On a busy road it is made only at a traffic signal within half a mile ahead; after two
+U-turns ridden past, the route ahead is kept whatever turning back would save.""", 2),
         ("""A U-turn is offered only when it saves at least 0.5 mi [0.8 km], and the cue says so plainly.""",
-         """A U-turn is offered only when it saves at least 0.5 mi [0.8 km] or there is no way ahead (on a busy road or
-after two ridden past, only when there is no way ahead), and the cue says so plainly.""", 1),
+         """A U-turn is offered only when it saves at least 0.5 mi [0.8 km] or there is no way ahead (on a busy road, at a
+signal ahead; after two ridden past, only when there is no way ahead), and the cue says so plainly.""", 1),
         # v0.13.1 (#595, audit S5/R1): after two ignored U-turns, the way ahead is planned first and kept.
         ("""ride on past, the third keeps your way: "New route found. Keep going ahead." If there is no way ahead, it""",
          """ride on past, the third is planned in the direction you are heading first, and that route is kept: "New route

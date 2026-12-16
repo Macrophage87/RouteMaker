@@ -3199,11 +3199,15 @@ export type UTurnEvent =
   /**
    * A re-route's route taken (a held route's silent check only when it found a way ahead). `note` is what it would
    * say without the U-turns (REPLAN_FOUND, REPLAN_REJOIN or REPLAN_REJOIN_AHEAD); `stopped`, made without a heading because the rider
-   * had none (not Road closed, which turns round on purpose).
+   * had none (not Road closed, which turns round on purpose). `atSignal`: it sets off ahead and turns round at a
+   * signal on a busy road (the answer's `turns_at_m`): counted as a U-turn, said by the route's own cue there.
    */
-  | { kind: "rerouted"; turned: boolean; aheadOnly: boolean; stopped: boolean; note: string; now: number }
-  /** A fix placed on the ride's route; `onUTurnRoute`, that route is one that asked for a U-turn. */
-  | { kind: "along"; onUTurnRoute: boolean; off: boolean; progressM: number | null }
+  | { kind: "rerouted"; turned: boolean; atSignal?: boolean; aheadOnly: boolean; stopped: boolean; note: string; now: number }
+  /**
+   * A fix placed on the ride's route; `onUTurnRoute`, that route is one that asked for a U-turn; `turnsAtM`, the
+   * route's `turns_at_m`, so riding toward that signal is not yet turning round.
+   */
+  | { kind: "along"; onUTurnRoute: boolean; off: boolean; progressM: number | null; turnsAtM?: number | null }
   /** Off route, with an automatic re-plan allowed (not kept, not fixed, the gate free, a good fix). */
   | { kind: "off-route"; now: number }
   /** The rider took the other line (lib/roadClosed.ts onOtherLine). */
@@ -3233,7 +3237,7 @@ export function uturnAheadOnly(state: UTurnState, headingDeg: number | null): bo
 export function uturnStep(state: UTurnState, event: UTurnEvent): UTurnStep {
   switch (event.kind) {
     case "rerouted": {
-      const inARow = event.turned ? state.inARow + 1 : event.stopped ? state.inARow : 0;
+      const inARow = event.turned || event.atSignal ? state.inARow + 1 : event.stopped ? state.inARow : 0;
       let note = event.note;
       if (event.turned && note === REPLAN_FOUND) note = REPLAN_UTURN;
       if (!event.turned && event.aheadOnly && note === REPLAN_FOUND) note = REPLAN_AHEAD;
@@ -3243,7 +3247,7 @@ export function uturnStep(state: UTurnState, event: UTurnEvent): UTurnStep {
     case "along":
       // UTURN_TAKEN_M along the route: the rider follows it, so the count starts again (on any route, so a count a
       // re-route made while stopped left is not carried down the next one); along the U-turn route the hold goes too.
-      if (event.off || (event.progressM ?? 0) < UTURN_TAKEN_M || (state.inARow === 0 && !state.held)) return { state };
+      if (event.off || (event.progressM ?? 0) < (event.turnsAtM ?? 0) + UTURN_TAKEN_M || (state.inARow === 0 && !state.held)) return { state };
       return { state: { ...state, inARow: 0, held: event.onUTurnRoute ? false : state.held } };
     case "off-route":
       if (!state.held) return { state, replan: "ask" };

@@ -859,7 +859,7 @@ reader, RouteMaker's voice, both or neither.</li>
 <li><strong>Off route.</strong> You are off route when you are more than 100 ft [30 m] from the line
 {OFF_ROUTE_TAIL}</li>
 <li><strong>Re-routing</strong> plans on from where you are, in the direction you are heading, and on a busy road
-never turns you round where there is a way ahead. Turn off the route and the new one goes on from the street you took, not back round the block, unless that saves
+turns you round only at a traffic signal ahead, within half a mile [800 m], or where there is no way ahead. Turn off the route and the new one goes on from the street you took, not back round the block, unless that saves
 about half a mile [800 m].</li>
 <li><strong>A U-turn you keep riding past.</strong> After two "Make a U-turn" re-routes in a row that you
 ride on past, the third keeps your way: "New route found. Keep going ahead." If there is no way ahead, it

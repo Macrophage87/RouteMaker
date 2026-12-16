@@ -2529,6 +2529,24 @@ test("U-turns: a hold is let go by riding the U-turn route, Re-plan from here, o
   assert.deepEqual([back.note, back.state.held, back.state.inARow], [REPLAN_REJOIN, false, 3]);
 });
 
+test("U-turns: a re-route that turns round at a signal ahead counts as one, says no U-turn, and is taken only once turned there", () => {
+  const signal = (state: UTurnState) => {
+    const aheadOnly = uturnAheadOnly(state, HEADING);
+    return { aheadOnly, ...uturnStep(state, { kind: "rerouted", turned: false, atSignal: true, aheadOnly, stopped: false, note: REPLAN_FOUND, now: 0 }) };
+  };
+  const first = signal(UTURN_START);
+  // The U-turn is the route's own cue at the signal: not said now.
+  assert.deepEqual([first.aheadOnly, first.note, first.state.inARow, first.state.held], [false, REPLAN_FOUND, 1, false]);
+  const along = (progressM: number) => uturnStep(first.state, { kind: "along", onUTurnRoute: false, off: false, progressM, turnsAtM: 300 }).state;
+  // Riding toward the signal is not turning round; past it plus UTURN_TAKEN_M, back along the route, it is.
+  assert.equal(along(300 + UTURN_TAKEN_M - 1), first.state);
+  assert.equal(along(300 + UTURN_TAKEN_M).inARow, 0);
+  // Ridden past twice: the third keeps ahead.
+  const second = signal(first.state);
+  assert.deepEqual([second.aheadOnly, second.state.inARow], [false, 2]);
+  assert.deepEqual([signal(second.state).aheadOnly, reroute(second.state, false, 0).note], [true, REPLAN_AHEAD]);
+});
+
 test("U-turns: a re-route made while stopped leaves the count, so pausing between ignored U-turns still reaches the third", () => {
   let state = reroute(UTURN_START, true, 0).state;
   const stopped = uturnStep(state, { kind: "rerouted", turned: false, aheadOnly: uturnAheadOnly(state, null), stopped: true, note: REPLAN_FOUND, now: 1 });
