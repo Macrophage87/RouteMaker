@@ -22,8 +22,9 @@ miles today's map has open that the rule closes. Prints:
   tags, route, park table, preserve ORV, cars-open OSM, override), and the miles open on
   today's live map that the rule closes (and judged miles the live map does not hold);
 - per unit, the miles v0.43.0 newly closes: a park road whose `bicycle=yes|permissive` no
-  longer opens it ("A"), and a way under half inside judged by its metres inside ("B"), with
-  each such way; and the trail miles `bicycle=yes|permissive` still opens, for the owner;
+  longer opens it ("A"), and a way under half inside judged as leading in, an end inside and
+  100 m inside ("B"), with each such way; the miles B judges that stay open ("judged by B,
+  open"); and the trail miles `bicycle=yes|permissive` still opens, for the owner;
 - every Rapidan way in Shenandoah with its status and its farthest point from the gate at
   Skyline Drive, and every closed way named like a trail that must stay open (Towpath, Mount
   Vernon, Rock Creek, Capital Crescent, Shark Valley, Bear Island).
@@ -125,7 +126,7 @@ def wanted(tags) -> bool:
 
 def v043_change(m, by_id) -> str | None:
     """Why v0.43.0 newly closes a closed way: "B" when under half of it is inside (judged by
-    its metres inside, `NPS_INSIDE_MIN_M`), "A" when a park road's `bicycle=yes|permissive`
+    its meters inside, `NPS_INSIDE_MIN_M`), "A" when a park road's `bicycle=yes|permissive`
     opened it before; None otherwise."""
     if not m.closed:
         return None
@@ -202,7 +203,7 @@ def main() -> None:
     print("Per unit, miles (judged = routable ways the rule reads):")
     header = [
         "unit", "judged", "closed", "open", *KINDS, "newly closed", "not in live",
-        "closed by A", "closed by B", "trail yes/permissive",
+        "closed by A", "closed by B", "judged by B, open", "trail yes/permissive",
     ]  # fmt: skip
     print("| " + " | ".join(header) + " |")
     print("|" + "---|" * len(header))
@@ -214,6 +215,8 @@ def main() -> None:
         change = v043_change(m, by_id)
         if change:
             row[f"closed by {change}"] += miles
+        if not m.closed and m.share < restricted_areas.INSIDE_FRACTION:
+            row["judged by B, open"] += miles
         if not m.closed and trail_opened_by_yes(m, by_id):
             row["trail yes/permissive"] += miles
         if m.closed:
@@ -249,7 +252,7 @@ def main() -> None:
 
     print()
     print("ways v0.43.0 newly closes (A: bicycle=yes|permissive no longer opens a park road; B:")
-    print(f"under half inside, at least {restricted_areas.NPS_INSIDE_MIN_M:.0f} m inside):")
+    print(f"under half inside, an end and {restricted_areas.NPS_INSIDE_MIN_M:.0f} m inside):")
     changed = [m for m in found if v043_change(m, by_id)]
     for m in sorted(changed, key=lambda m: (m.installation, -m.length_m)):
         print(

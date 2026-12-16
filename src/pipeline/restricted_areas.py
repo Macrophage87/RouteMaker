@@ -90,14 +90,15 @@ area assembly (multipolygon relations and closed ways alike):
   National Park Service). This is federal law, not a choice of ours: 36 CFR 4.30 lets a
   bicycle use a park's roads and parking areas open to the public's cars, and elsewhere
   only a route designated for bicycles. So every unpaved way, and every path, track or
-  bridleway with no surface, mostly inside one (or with at least NPS_INSIDE_MIN_M inside)
-  closes on every graph (`nps_closures`, `rm:no_bicycle=nps_unpaved`) and leaves the map,
-  unless its own tags designate it for bicycles (a road `bicycle=designated`; a trail
-  `bicycle=yes|designated|permissive`, or a cycleway), it is in a bicycle route
-  relation, the park's own rule designates it (`NPS_PARK_RULES`), an owner's override
-  reopens it, or it is an unpaved road open to the public's cars (4.30(a); the NPS
-  National Capital Region's road data first, `pipeline.nps_roads`, then the OSM tags) in a
-  park whose own rule does not close those too (Shenandoah's does). A way with a hard
+  bridleway with no surface, mostly inside one (or leading into one, an end inside, with at
+  least NPS_INSIDE_MIN_M inside) closes on every graph (`nps_closures`,
+  `rm:no_bicycle=nps_unpaved`) and leaves the map, unless its own tags designate it for
+  bicycles (a road `bicycle=designated`; a trail `bicycle=yes|designated|permissive`, or a
+  cycleway), it is in a bicycle route relation, the park's own rule designates it
+  (`NPS_PARK_RULES`), an owner's override reopens it, or it is an unpaved road open to the
+  public's cars (4.30(a); the NPS National Capital Region's road data first,
+  `pipeline.nps_roads`, then the OSM tags) in a park whose own rule does not close those too
+  (Shenandoah's does). A way with a hard
   surface, whatever its class, and a footway with no surface are never judged. Listed in
   the rebuild's `nps-closures.csv`.
 
@@ -666,6 +667,16 @@ class _Shapes:
             # no stretch counts twice.
             best_m = self._inside_m(line, shapely.union_all(inside))
         return min(1.0, best_m / total), best
+
+    def end_inside(self, coords: Sequence[tuple[float, float]]) -> bool:
+        """Whether either end of the way lies in (or on the edge of) one of the areas."""
+        if self.tree is None or not coords:
+            return False
+        for end in {coords[0], coords[-1]}:
+            point = self._shapely.Point(end)
+            if any(self.geoms[i].covers(point) for i in self.tree.query(point)):
+                return True
+        return False
 
     def holders(self, coords: Sequence[tuple[float, float]]) -> list[Area]:
         """Every area some of the way's length lies in (its point, for a way of one point),
@@ -1761,8 +1772,7 @@ WHY_NPS_NCR_NOT_PUBLIC = (
     "only, or closed), and not designated for bicycles (36 CFR 4.30)"
 )
 WHY_NPS_TAGGED_OPEN = (
-    "open: its own bicycle tag designates it (a road: bicycle=designated; a trail: "
-    "bicycle=yes|designated|permissive)"
+    "open: its own bicycle tag (a road's designated; a trail's yes, designated or permissive)"
 )
 WHY_NPS_CYCLEWAY = "open: a cycleway, a route built and designated for bicycles"
 WHY_NPS_ROUTE = "open: part of a bicycle route relation"
@@ -1833,9 +1843,10 @@ NPS_CLOSED_TO_CARS = TRACK_CLOSED_ACCESS | frozenset(
 # on a fire road (Shenandoah's Red Gate Fire Road) is no designation.
 NPS_OPEN_BICYCLE = PUBLIC_BICYCLE
 NPS_ROAD_OPEN_BICYCLE = frozenset({"designated"})
-# A way under INSIDE_FRACTION inside a unit is judged all the same when at least this much of
-# it lies inside (our default, unmeasured): Fork Mountain Fire Road, mostly outside Shenandoah,
-# stayed open. A way cannot be split, so one judged this way closes whole.
+# A way under INSIDE_FRACTION inside a unit that leads into it (an end inside) is judged all the
+# same when at least this much of it lies inside (our default, unmeasured): Fork Mountain Fire
+# Road, mostly outside Shenandoah, stayed open. A way that only clips a unit (both ends outside)
+# is not. A way cannot be split, so one judged this way closes whole.
 NPS_INSIDE_MIN_M = 100.0
 # The classes an NCR "open to public" record may open: the road it describes. A trail that
 # runs beside a park road (a path along Beach Drive or Park Central Road) lies within the
@@ -2221,16 +2232,17 @@ def nps_closures(
     hiking_names: Mapping[int, Collection[str]] | None = None,
 ) -> list[MilitaryWay]:
     """Every judged way (`nps_candidate`: unpaved, or a path, track or bridleway with no
-    surface) at least INSIDE_FRACTION of whose length, or at least NPS_INSIDE_MIN_M of it, lies
-    in a National Park Service unit (`park_areas` with `nps` set, `nps_unit`), closed or (with
-    the reason) left open, under
+    surface) at least INSIDE_FRACTION of whose length lies in a National Park Service unit
+    (`park_areas` with `nps` set, `nps_unit`), or that leads into one (an end inside) with at
+    least NPS_INSIDE_MIN_M inside, closed or (with the reason) left open, under
     36 CFR 4.30: bicycles may use a park's roads and parking areas open to the public's cars,
     and elsewhere only a route designated for bicycles.
 
-    A way under INSIDE_FRACTION inside that the OSM tags show is a public road open to cars
-    (`nps_public_road`) is the county's or the state's road, not the park's: not judged, even
-    in a park whose rule closes every unpaved road. A way cannot be split: one judged by its
-    metres inside closes whole.
+    A way under INSIDE_FRACTION inside with both ends outside only clips the unit: not judged.
+    One that the OSM tags show is a public road open to cars (`nps_public_road`) is the
+    county's or the state's road, not the park's: not judged, even in a park whose rule closes
+    every unpaved road, unless the NCR data says the public may not drive it
+    (`NCR_NOT_PUBLIC`). A way cannot be split: one judged by its meters inside closes whole.
 
     Open, first match: an override's bicycle permission; a trail (`NPS_TRAIL_HIGHWAY`) whose
     own `bicycle` tag is yes, designated or permissive, or a road whose own tag is designated
@@ -2280,7 +2292,9 @@ def nps_closures(
         if area is None:
             continue
         if share < INSIDE_FRACTION and (
-            share * _length_m(coords) < NPS_INSIDE_MIN_M or nps_public_road(tags)
+            share * _length_m(coords) < NPS_INSIDE_MIN_M
+            or not measured.end_inside(coords)
+            or (nps_public_road(tags) and ncr.get(osm_id) != NCR_NOT_PUBLIC)
         ):
             continue
         rules = []

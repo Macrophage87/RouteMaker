@@ -226,25 +226,70 @@ def test_bicycle_yes_does_not_open_a_park_road(surface):
     assert not m.closed and m.why == ra.WHY_NPS_TAGGED_OPEN
 
 
-def straddling(inside_m, outside_m, lat=38.575):
-    """A way across Shenandoah's west edge, `inside_m` of it inside."""
-    per_deg = ra._length_m([(-78.40, lat), (-78.39, lat)]) / 0.01
-    return [(-78.40 - outside_m / per_deg, lat), (-78.40 + inside_m / per_deg, lat)]
+def straddling(inside_m, outside_m, lat=38.575, west=-78.40):
+    """A way across a unit's west edge (Shenandoah's), from outside to its end `inside_m`
+    inside."""
+    per_deg = ra._length_m([(west, lat), (west + 0.01, lat)]) / 0.01
+    return [(west - outside_m / per_deg, lat), (west + inside_m / per_deg, lat)]
 
 
-def test_a_way_mostly_outside_is_judged_by_its_metres_inside():
-    """Fork Mountain Fire Road lies mostly outside Shenandoah: 100 m inside judges a way under
-    half inside (`NPS_INSIDE_MIN_M`); it closes whole, as a way cannot be split."""
-    fire_road = {"highway": "track", "name": "Fork Mountain Fire Road", "surface": "gravel"}
-    m = judged(fire_road, straddling(150, 350))
+FIRE_ROAD = {"highway": "track", "name": "Fork Mountain Fire Road", "surface": "gravel"}
+
+
+def test_a_way_leading_into_a_park_is_judged_by_its_meters_inside():
+    """Fork Mountain Fire Road lies mostly outside Shenandoah: a way under half inside with an
+    end inside is judged at 100 m inside (`NPS_INSIDE_MIN_M`); it closes whole, as a way
+    cannot be split."""
+    m = judged(FIRE_ROAD, straddling(150, 350))
     assert m.closed and m.why == ra.WHY_NPS
     assert m.share == pytest.approx(0.3, abs=0.01)
-    assert judged(fire_road, straddling(60, 140)) is None
+    assert judged(FIRE_ROAD, straddling(60, 140)) is None
+    assert judged(FIRE_ROAD, straddling(101, 899)).closed
+    assert judged(FIRE_ROAD, straddling(99, 901)) is None
     # A public road mostly outside is the county's or the state's: not judged, even in
     # Shenandoah, whose rule closes every unpaved road.
     county_road = {"highway": "unclassified", "surface": "gravel"}
     assert judged(county_road, straddling(150, 350)) is None
     assert judged(county_road).closed
+
+
+def test_a_way_that_only_clips_a_park_is_not_judged():
+    """A long track with both ends outside, 150 m of it across a corner of the park (3%)."""
+    lat, per_deg = 38.575, ra._length_m([(-78.40, 38.575), (-78.39, 38.575)]) / 0.01
+    far = -78.40 - 2400 / per_deg
+    clip = [(far, lat - 0.001), (-78.40 + 75 / per_deg, lat), (far, lat + 0.001)]
+    assert ra._Shapes([SHENANDOAH]).share(clip)[0] == pytest.approx(0.03, abs=0.005)
+    assert judged({**FIRE_ROAD, "bicycle": "yes"}, clip) is None
+    assert judged(FIRE_ROAD, clip) is None
+
+
+def test_a_way_leading_in_still_opens_by_its_designation():
+    m = judged({**FIRE_ROAD, "bicycle": "designated"}, straddling(150, 850))
+    assert not m.closed and m.why == ra.WHY_NPS_TAGGED_OPEN
+
+
+def test_a_gated_road_leading_in_closes():
+    """Its gate keeps the public's cars off, so it is no public road (`nps_public_road`)."""
+    gated = {"highway": "unclassified", "surface": "gravel", "motor_vehicle": "no"}
+    m = judged(gated, straddling(150, 850, 38.975, -77.25))
+    assert m.closed and m.why == ra.WHY_NPS
+    # access=no keeps a bicycle off already: the tag rules' (`track_closed_by_tags`).
+    assert ra.track_closed_by_tags({**gated, "access": "no"})
+
+
+def test_the_100_m_rule_holds_in_any_unit():
+    m = judged(FIRE_ROAD, straddling(150, 850, 38.975, -77.25))
+    assert m.closed and m.installation == CANAL.name
+    assert judged(FIRE_ROAD, straddling(60, 140, 38.975, -77.25)) is None
+
+
+def test_an_ncr_not_public_road_leading_in_is_judged():
+    """The OSM tags show a public road, but the NCR data says the public may not drive it."""
+    county_road = {"highway": "unclassified", "surface": "gravel"}
+    coords = straddling(150, 850, 38.975, -77.25)
+    assert judged(county_road, coords) is None
+    m = judged(county_road, coords, ncr={1: ra.NCR_NOT_PUBLIC})
+    assert m.closed and m.why == ra.WHY_NPS_NCR_NOT_PUBLIC
 
 
 def test_an_override_reopens_one():
