@@ -96,6 +96,10 @@ KMH_PER_MPH = 1.609344
 OSM = "OpenStreetMap"
 CLASSIFIER = "RouteMaker classifier"
 OWNER = "Owner override"
+# A stress level from a rater's row (`agency_lts.OWNER`): the raters' call, not the owner's own
+# override (the owner, 2026-12-16: "We use inference considering a wide variety of data that
+# includes community input"). Access, closures and surface penalties stay the owner's (OWNER).
+RATERS = "RouteMaker's raters"
 # Montgomery County's LTS 5 roads (fixtures/overrides/2026-10-01-owner-moco-lts5-avoid.json,
 # OWNER-DECISIONS 181; docs/SOURCES.md; all retired since 2026-10-29, but a database may still
 # hold them until the file is loaded again) were loaded as adjustments but are the county's
@@ -845,13 +849,18 @@ def stress_rows(row: dict) -> list[dict]:
             before = "Before the county's rating"
         elif whose in agency_lts.AGENCIES:
             before = "Before the agency's rating"
+        elif source == RATERS:
+            before = "Before the raters' rating"
+        elif source == COMMUNITY:
+            before = "Before the community's rating"
         else:
             before = "Before the override"
         was_half = row.get("stress_computed_half") is True
         rows.append(_row(before, tier_text(int(computed), was_half), CLASSIFIER))
     category = row.get("stress_adjustment_category")
-    if category in ADJUSTMENT_CATEGORIES and source == OWNER:
-        rows.append(_row("Owner's reason", ADJUSTMENT_CATEGORIES[category].capitalize(), OWNER))
+    if category in ADJUSTMENT_CATEGORIES and source in (RATERS, OWNER):
+        label = "Raters' reason" if source == RATERS else "Owner's reason"
+        rows.append(_row(label, ADJUSTMENT_CATEGORIES[category].capitalize(), source))
     grade = evidence_grade(row)
     if grade is not None:
         rows.append(_row("How sure", GRADE_DETAIL[grade], None))
@@ -916,12 +925,14 @@ ROUTING_PENDING = "Routes fully use this level after the next weekly data update
 
 def override_source(row: dict) -> str:
     """Whose rating an adjusted segment's tier is, as the panel names the source:
-    the owner's own row, a reviewed community rating, or an agency's rating loaded
-    as a row (Montgomery's LTS 5 of 2026-10-01, `moco-lts5-*`). The owner,
-    2026-10-14: "It's also listed as owner override when it was county data"."""
-    source = agency_lts.adjustment_source(row.get("stress_adjustment_id"))
+    a rater's row, the owner's own edit from the road panel, a reviewed community rating, or
+    an agency's rating loaded as a row (Montgomery's LTS 5 of 2026-10-01, `moco-lts5-*`). The
+    owner, 2026-10-14: "It's also listed as owner override when it was county data"."""
+    adjustment = row.get("stress_adjustment_id")
+    source = agency_lts.adjustment_source(adjustment)
     if source == agency_lts.OWNER:
-        return OWNER
+        # The owner's own edit from the road panel stays his; every other row is a rater's.
+        return OWNER if str(adjustment).startswith(PANEL_EDIT_PREFIX) else RATERS
     if source == agency_lts.COMMUNITY:
         return COMMUNITY
     return agency_lts.source_name(source)
@@ -930,14 +941,12 @@ def override_source(row: dict) -> str:
 COMMUNITY = "Community rating"
 
 # A way no rater has rated yet: the classifier's tier, from the raters' starting tables.
-UNRATED_ROAD_WORDS = (
-    "no rater has rated this road yet, so it is estimated from the published LTS tables"
-)
+UNRATED_ROAD_WORDS = "not yet rated; estimated from the LTS tables"
 
 # Which rating set the tier, in words, by `segment.stress_ratings`' `used`.
 _USED_WORDS = {
-    "owner": "the raters' rating is used: rater and community ratings come first",
-    "community": "the community's rating is used: rater and community ratings come first",
+    agency_lts.OWNER: "the raters' rating is used (it comes first)",
+    agency_lts.COMMUNITY: "the community's rating is used (it comes first)",
     "rural floor": "raised to LTS 2: rural roads open to cars are LTS 2 at least",
     "service road": "raised to LTS 1.5: alleys and service roads have delivery trucks and "
     "blind exits",
@@ -945,16 +954,13 @@ _USED_WORDS = {
     # rater's row is loaded on the way (an override would be `used`), so the classifier's tier
     # stands: `routemaker.stress`, the published LTS tables (the owner, 2026-12-16: "we don't use
     # an LTS formula").
-    agency_lts.FORMULA_USED: f"{UNRATED_ROAD_WORDS}: agency ratings are shown for comparison only",
+    agency_lts.FORMULA_USED: f"{UNRATED_ROAD_WORDS}. Agency ratings are for comparison only.",
     agency_lts.PAINTED_LANE_USED: "set to LTS 2.5: the agency's rating predates the painted "
     "lane mapped here, but a lane on a road it rated this busy may still be stressful",
 }
 # The classifier's tier where a ban was the way's only rating: a ban sets no level
 # (`agency_lts.chosen`).
-BAN_USED_WORDS = (
-    f"{UNRATED_ROAD_WORDS}: MDOT SHA's 5 says bicycles are prohibited, which is about access, "
-    "not a stress level"
-)
+BAN_USED_WORDS = f"{UNRATED_ROAD_WORDS}. MDOT SHA's 5 means bikes are banned, not a stress level."
 
 
 def _level_text(level: object) -> str:
@@ -987,12 +993,12 @@ def rating_rows(row: dict) -> list[dict]:
     if isinstance(override, dict) and override.get("source") not in agencies:
         source = override.get("source")
         label, named = {
-            agency_lts.OWNER: ("Raters' rating", OWNER),
+            agency_lts.OWNER: ("Raters' rating", RATERS),
             agency_lts.COMMUNITY: ("Community rating", COMMUNITY),
         }.get(source, (f"{override.get('name')} rates it", str(override.get("name"))))
         value = _level_text(override["level"])
         if source == used:
-            value += " (used: rater and community ratings come first)"
+            value += " (used)"
         rows.append(_row(label, value, named))
     for rating in held["agencies"]:
         level = float(rating["level"])
@@ -1020,6 +1026,7 @@ def rating_rows(row: dict) -> list[dict]:
         rows.append(_row("Starting estimate", value, CLASSIFIER))
     if used in _USED_WORDS:
         whose = {
+            agency_lts.OWNER: RATERS,
             agency_lts.COMMUNITY: COMMUNITY,
             agency_lts.FORMULA_USED: CLASSIFIER,
             agency_lts.PAINTED_LANE_USED: CLASSIFIER,

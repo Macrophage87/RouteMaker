@@ -668,7 +668,7 @@ def test_a_mapped_facility_sets_ddots_2020_rating_aside(monkeypatch) -> None:
     rows = segment_info.rating_rows({"stress_ratings": json.dumps(held)})
     assert not any("(used" in row["value"] for row in rows if "DDOT" in row["label"])
     used = [row["value"] for row in rows if row["label"] == "Used"]
-    assert used and "estimated from the published LTS tables" in used[0]
+    assert used and used[0].startswith("Not yet rated; estimated from the LTS tables.")
     # With no facility mapped DDOT's level is used, as before.
     assert agency_lts.apply(lane, [AgencyRating("ddot", 4)]).tier is Stress.LTS4
 

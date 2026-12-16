@@ -421,7 +421,8 @@ def rack_rows(points: Iterable[Mapping]) -> dict[str, list[tuple[dict, float, fl
 # What each layer is, for the GeoPackage's contents table and the README.
 LAYER_DESCRIPTIONS = {
     "roads": "Every way RouteMaker rates, one row per segment: traffic stress (LTS) and why.",
-    "rating_rows": "The reviewed rating rows (owner and community), each with every way it covers.",
+    "rating_rows": "The reviewed rating rows (raters and community), each with every way it "
+    "covers.",
     "trails": "The named long trails the zoomed-out map draws, one row per trail name.",
     "junctions": "The junction ratings the router prices junctions by: for each movement, a "
     "stress level and the seconds a rider loses there, one row per OSM node of a rated junction.",

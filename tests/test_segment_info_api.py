@@ -743,12 +743,12 @@ class TestAnswer:
         router.answers = {"bicycle": [edge(109, "Suitland Parkway")]}
         stress = section(get(client).json(), "stress")
         assert stress["Level"]["value"] == "Avoid"
-        assert stress["Level"]["source"] == "Owner override"
+        assert stress["Level"]["source"] == "RouteMaker's raters"
         # A route-only note is the Why line on a click too (the owner, 2026-12-09: "why not
         # provide the evidence"); before, it said "Rated from this road's own evidence".
         assert stress["Why"]["value"] == "Freeway-grade highway with fast through traffic."
-        assert stress["Before the override"]["value"] == "LTS 3: For experienced cyclists"
-        assert stress["Owner's reason"]["value"] == "Speed"
+        assert stress["Before the raters' rating"]["value"] == "LTS 3: For experienced cyclists"
+        assert stress["Raters' reason"]["value"] == "Speed"
         assert "Note" not in stress
 
     def test_an_override_rows_map_note_is_its_why_line(
@@ -773,7 +773,7 @@ class TestAnswer:
         )
         stress = section(get(client).json(), "stress")
         assert stress["Why"]["value"].startswith("DDOT's 2020 layer says 4")
-        assert stress["Why"]["source"] == "Owner override"
+        assert stress["Why"]["source"] == "RouteMaker's raters"
         assert "Note" not in stress
 
     def test_a_silent_router_still_answers_from_the_table(
@@ -1160,7 +1160,7 @@ class TestEveryRatingHeld:
         assert rows["Level"]["value"] == "Avoid"
         assert rows["Level"]["source"] == "Montgomery County Planning"
         assert rows["Why"]["source"] == "Montgomery County Planning"
-        assert "Owner's reason" not in rows
+        assert "Raters' reason" not in rows
 
     def test_an_owner_row_reads_as_the_owner(self, client, segment_schemas, router):
         live, _ = segment_schemas
@@ -1178,8 +1178,8 @@ class TestEveryRatingHeld:
         )
         router.answers = {"bicycle": [edge(604, "Darnestown Road")]}
         rows = section(get(client).json(), "stress")
-        assert rows["Level"]["source"] == "Owner override"
-        assert rows["Owner's reason"]["value"] == "Other"
+        assert rows["Level"]["source"] == "RouteMaker's raters"
+        assert rows["Raters' reason"]["value"] == "Other"
 
     def test_the_owners_rating_is_listed_above_the_countys_avoid(
         self, client, segment_schemas, router
@@ -1208,13 +1208,14 @@ class TestEveryRatingHeld:
         rows = section(answer, "stress")
         assert rows["Level"]["value"].startswith("LTS 4")
         owner = rows["Raters' rating"]
-        assert owner["value"].startswith("LTS 4") and "(used" in owner["value"]
-        assert owner["source"] == "Owner override"
+        assert owner["value"].startswith("LTS 4") and owner["value"].endswith(" (used)")
+        assert owner["source"] == "RouteMaker's raters"
         county = rows["Montgomery County Planning rates it"]
         assert county["value"] == "LTS 5, which means very high stress: LTS 4.5 here"
         assert county["source"] == "Montgomery County Planning"
         assert rows["Starting estimate"]["value"].startswith("LTS 4")
-        assert "raters' rating is used" in rows["Used"]["value"]
+        assert rows["Used"]["value"] == "The raters' rating is used (it comes first)"
+        assert rows["Used"]["source"] == "RouteMaker's raters"
         # In the owner's order: his rating, then the county's, then the formula.
         labels = [
             row["label"] for s in answer["sections"] if s["id"] == "stress" for row in s["rows"]
@@ -1259,9 +1260,9 @@ def test_a_montgomery_county_lts5_row_reads_as_county_data() -> None:
     )
     assert rows["Why"]["source"] == segment_info.COUNTY
     assert rows["Before the county's rating"]["source"] == segment_info.CLASSIFIER
-    assert "Owner's reason" not in rows
-    assert "Before the override" not in rows
-    assert all(r["source"] != segment_info.OWNER for r in rows.values())
+    assert "Raters' reason" not in rows
+    assert "Before the raters' rating" not in rows
+    assert all(r["source"] != segment_info.RATERS for r in rows.values())
 
 
 def test_an_override_rows_public_note_is_its_why_line() -> None:
@@ -1272,7 +1273,7 @@ def test_an_override_rows_public_note_is_its_why_line() -> None:
     row["stress_adjustment_display"] = "map"
     rows = {r["label"]: r for r in segment_info.stress_rows(row)}
     assert rows["Why"]["value"] == "DDOT's 2020 layer says 4, but this is a quiet street, so 2."
-    assert rows["Why"]["source"] == segment_info.OWNER
+    assert rows["Why"]["source"] == segment_info.RATERS
     assert "Note" not in rows
 
 
@@ -1325,15 +1326,15 @@ def test_an_avoid_roads_alley_mark_is_not_its_kind() -> None:
     assert segment_info.road_kind({"use": "service_road"}, {})[0] == "Service road"
 
 
-def test_an_owner_adjusted_row_still_reads_as_an_owner_override() -> None:
+def test_a_raters_row_reads_as_the_raters_not_an_owner_override() -> None:
     rows = {
         r["label"]: r
         for r in segment_info.stress_rows(_adjusted_row("east-anacostia-suitland-parkway"))
     }
-    assert rows["Level"]["source"] == segment_info.OWNER
+    assert rows["Level"]["source"] == segment_info.RATERS == "RouteMaker's raters"
     assert rows["Why"]["value"] == "Rated from this road's own evidence"
-    assert rows["Owner's reason"]["value"] == "Other"
-    assert "Before the override" in rows
+    assert rows["Raters' reason"]["value"] == "Other"
+    assert "Before the raters' rating" in rows
 
 
 class TestTrailFacts:

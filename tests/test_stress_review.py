@@ -290,7 +290,7 @@ class TestPrecompute:
         assert same.kind == "arlington" and same.spread == 1.5
         assert same.reason.startswith("Arlington (pending permission): ")
         assert stress_review.kind_label("painted_lane", "arlington") == (
-            "Arlington (pending permission) against the formula"
+            "Arlington (pending permission) against the starting estimate"
         )
         assert stress_review.actions(rated) == ["accept", "set"]
         # Through compute_all, with no pending file on this host: the agencies' rows alone.
