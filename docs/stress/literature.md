@@ -48,8 +48,8 @@ one-way streets.
   LTS 1 or LTS 2; only the kind of facility changes the cost there (a traffic-free path
   or a protected bike lane counts for less than a quiet street,
   [stress-number.md](stress-number.md) section 2). This is not a deliberate difference.
-  Owner decision 240 plans to close it: a small LTS 2 weight in the calm search for Cargo
-  with passengers and Trailmaxxing, and a "Riding with kids" ride type (**planned**).
+  Owner decision 240 closed it (**built**): a small LTS 2 weight in the calm search for Cargo
+  with passengers and Trailmaxxing, and Novice and Nervous (first called "Riding with kids").
 
 ### Oregon DOT Analysis Procedures Manual, version 2, chapter 14
 [Analysis Procedures Manual, chapter 14](https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf).

@@ -57,9 +57,7 @@ Contents:
 - [The weekend graph (a fourth router)](#the-weekend-graph-a-fourth-router)
 - [Contraflow on the no-trail graph: what to check after a rebuild](#contraflow-on-the-no-trail-graph-what-to-check-after-a-rebuild)
 - [Bicycle closures in the tiles: before, during and after a rebuild](#bicycle-closures-in-the-tiles-before-during-and-after-a-rebuild)
-- [The Grocery chip needs photon recreated once (v0.14.0)](#the-grocery-chip-needs-photon-recreated-once-v0140)
-- [Manual mode's heights need the routers restarted once (v0.9.1)](#manual-modes-heights-need-the-routers-restarted-once-v091)
-- [Best order needs the routers restarted once (OWNER-DECISIONS 449)](#best-order-needs-the-routers-restarted-once-owner-decisions-449)
+- [Best order and nearest places: the routers' riding-time matrix (OWNER-DECISIONS 449)](#best-order-and-nearest-places-the-routers-riding-time-matrix-owner-decisions-449)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
 - [Maryland traffic counts (MDOT SHA)](#maryland-traffic-counts-mdot-sha)
@@ -83,7 +81,6 @@ Contents:
 - [Rolling back a rebuild](#rolling-back-a-rebuild)
 - [A SwapUndoIncomplete alert or an interrupted swap](#a-swapundoincomplete-alert-or-an-interrupted-swap)
 - [The dodge pass's load (FOLLOWUP-DEDODGE)](#the-dodge-passs-load-followup-dedodge)
-- [Deploying v0.32.0](#deploying-v0320)
 - [Deploying a planner and front-end release: rollback points and verification](#deploying-a-planner-and-front-end-release-rollback-points-and-verification)
 - [Paths bicycles may not ride (NO-BIKE-PATHS)](#paths-bicycles-may-not-ride-no-bike-paths)
 - [Mountain-bike difficulty levels (456; claude/v0-4-0-mtb-levels)](#mountain-bike-difficulty-levels-456-claudev0-4-0-mtb-levels)
@@ -3282,7 +3279,7 @@ killed when the budget ran out):
   `DROP SCHEMA live_old` destroys the schema a rollback would have put back.
 
 At 1 thread the whole rebuild is 6.6 to 8.3 hours (below), so on that setting a first
-attempt can time out in the offroad graph with four graphs and the classification
+attempt can time out in the offroad graph with the earlier graphs and the classification
 written: the retry then needs only the offroad graph and VALIDATE_TILES. The checkpoints'
 hashing comes out of the same budget: about 9 to 10 GB more is read on a fresh run (the two
 extracts at the start, the five variant extracts at the checkpoint, about 1.1 GB per graph)
@@ -5719,7 +5716,7 @@ landing), so that file is loaded first if it is not already.
 Drive NW) is loaded the same way at this deploy, after the stress file: the
 owner approved it on 2026-09-28 ("Yes, load it").
 
-The rebuild of step 4 builds four graphs, the weekend one among them, and needs
+The rebuild of step 4 builds the weekend graph (four graphs then), and needs
 the fourth router this deploy adds ("The weekend graph (a fourth router)"
 below). Before it, and before `up` can create them as root, make the router's
 directories and start it once the rebuild has promoted a build:
@@ -5781,13 +5778,13 @@ straight to the standard graph, with one WARNING a minute in the api's log.
 service with no container yet: `up -d valhalla-weekend` is what starts it. Road Bike has a weekend twin of its own
 (`valhalla-paved-weekend`, "Road Bike's weekend graph" below), which falls back to the paved graph.
 
-The first rebuild that builds four graphs is the first that has a weekend
-build at all, so `rollback_rebuild` after it goes back on the other three and
+The first rebuild that builds the weekend graph is the first that has a weekend
+build at all, so `rollback_rebuild` after it goes back on the other graphs and
 withdraws the weekend graph - no `current` link, no settings row - which is
 the deployment before that rebuild; its dry run says so, and says to stop
 `valhalla-weekend` rather than restart it ("Rolling back a rebuild", below).
 
-Until the first four-graph promotion there is no weekend settings row, so a
+Until the first promotion with the weekend graph there is no weekend settings row, so a
 plain `docker compose up -d` that starts `valhalla-weekend` on its empty
 directory costs nothing: the api plans weekend rides on the standard graph
 until a weekend build has been promoted.
@@ -5991,34 +5988,15 @@ What the strip changes besides access, so it is not mistaken for a fault:
   (`bicycle:forward=yes`, `oneway:bicycle=no`, `cycleway=opposite*`) reopens a
   direction. The NO-BIKE-PATHS rules get that for free by using the same mark.
 
-## The Grocery chip needs photon recreated once (v0.14.0)
-
-A kind-of-place search (the Grocery chip, "bike shop"; `core.geocode` TAG_SEARCHES) asks Photon's
-`/reverse` for the nearest few, and Photon now serves up to 10 (`-max-reverse-results 10` in
-`compose.yaml` and `compose.beta.yaml`; it was 1). The flag is in the container's command, which a
-`restart` does not change: after deploying this release, recreate it once with
-`docker compose up -d photon` (with the beta overlay's files on the beta; the beta's CD does it itself, since
-`compose_changed` is set for this release). Its index is kept (it is
-on the host, `${DATA_ROOT}/photon`), so it is back once the JVM is up. Until then nothing fails: the search answers with one
-store at most.
-
-## Manual mode's heights need the routers restarted once (v0.9.1)
-
-A leg drawn in Plan's manual mode (`straight_legs`, `core.routing._drawn`) takes its elevations from
-the router's `/height`, which the routers serve only once `loki.actions` lists `height`
-(`scripts/build_valhalla_configs.py`). After deploying v0.9.1, restart the routers once, as for Best
-order below; the beta's CD does it itself. Until then nothing fails: the first drawn leg's `/height` is
-refused, the plan asks no more, and its drawn legs have no heights (their climb is not counted).
-
-## Best order needs the routers restarted once (OWNER-DECISIONS 449)
+## Best order and nearest places: the routers' riding-time matrix (OWNER-DECISIONS 449)
 
 "Best order" (`POST /api/stop-order`, `core.stoporder`) orders up to ten stops by the router's cost
 from the legs of ordinary `/route` requests, which every router serves already. Past ten stops, or
 when those legs fail, it asks for a riding-time matrix, Valhalla's `sources_to_targets`, which the
 routers serve only once their config lists it in
 `loki.actions` (`valhalla/valhalla-*.json`, from `scripts/build_valhalla_configs.py`). The configs
-are read when a router starts, so after deploying the release that adds it, restart the routers once,
-as after a rebuild (below); the beta's CD restarts them itself when a `loki` key changes. Until then
+are read when a router starts, so a router started before its config listed it needs a restart, as
+after a rebuild (below); the beta's CD restarts them itself when a `loki` key changes. Until then
 nothing fails: a press that needs the matrix orders the stops by straight-line distance, the answer's `by` is
 `straight_line`, the page says the router's riding times were not available (a press ordered by the matrix says it
 is by riding time alone, without traffic stress and hills), and the api logs "the
@@ -6048,7 +6026,7 @@ many times over. Its time and memory on a real router have not been measured; me
 matrix at about 90 mi (145 km) before relying on it near that line.
 
 The nearest water, restroom or Metro search (`POST /api/nearest`, `core.nearest`) asks the same
-`sources_to_targets`, one row of at most 10 places, and needs the same one restart; until then it
+`sources_to_targets`, one row of at most 10 places, and needs the same config; without it it
 answers by straight line (`by` is `straight_line`, the page says so) and the api logs "the <variant>
 router gave no distances to the nearest places" at WARNING, with no points. It has the same slot,
 time limits and per-client 60 requests a minute as Best order and `/route` (one budget: a search and
@@ -7907,8 +7885,8 @@ does not reload tiles at runtime, so until the containers restart they are
 still serving the build that was rolled away from.
 
 **A variant on its first build is withdrawn, not rolled back.** After the
-first rebuild that builds four graphs, the weekend graph has no previous build.
-The rollback goes back on the other three and withdraws it - its `current` and
+first rebuild that builds a new graph (the weekend one, say), it has no previous build.
+The rollback goes back on the other graphs and withdraws it - its `current` and
 `previous` links and its settings row removed - which is the deployment before
 that rebuild. Its router is then **stopped, not restarted**: restarted on a
 directory with no `current` it stays up and answers every ride "no suitable
@@ -8200,23 +8178,6 @@ A **dodge result that varies with host load** is expected. On a busy host the pa
 (`dodges.limited: "time"`, 0 checked), so the same request can come back with a dodge kept on one run
 and removed on another. That is not a fault and not a rollback trigger.
 
-## Deploying v0.32.0
-
-How a release ships is docs/RELEASING.md from v0.32.0 (the owner, 2026-11-28, "Streamline the
-release procedure"); the releases before it are in docs/DEPLOY-HISTORY.md. What v0.32.0 changes:
-
-- CI runs on the release branch's pull request. Main takes changes only through a pull request
-  (its ruleset, from 2026-11-29), so the release pull request is merged with a merge commit; that
-  commit has the head's tree, and the Release workflow and the agent take the head's `test` and
-  `a11y` for it (`cd_logic.py merged-pr`), so nothing runs again.
-- The Release workflow runs by itself on the push to main that bumps the version, and tags the
-  version pyproject.toml names. The `code-first` label on the release pull request puts `ship: code-first` in the tag:
-  the agent then ships a release held only for the graph builders (`lua/`, `valhalla/vendor/`)
-  without the owner's paste.
-- `auto-release.sh ship-held vX.Y.Z --accept` ships a release held for nginx, a data path or an
-  api image built on the beta through the agent's own deploy, and prints the one sudo line each
-  needs; an env template change alone is a note, not a stop.
-
 ## Deploying a planner and front-end release: rollback points and verification
 
 A release that changes the planner and the front end, with no migration and no graph, is deployed
@@ -8382,8 +8343,8 @@ foot_designated, trail_visibility, hiking_route, natural_surface, park_path, mtb
 dismount), `routemaker.zoo` and the existing `singletrack` and `cbd_sidewalk`.
 The rebuild log line "facility classes: ..." carries the count per reason.
 
-**Seven graphs.** The mountain-bike class (`mtb`) is closed on the standard,
-weekend, e-bike, no-trail and Road Bike graphs and open on another, `valhalla-offroad`
+**Eight graphs.** The mountain-bike class (`mtb`) is closed on the standard,
+weekend, e-bike, no-trail and both Road Bike graphs and open on another, `valhalla-offroad`
 (`Variant.OFFROAD`), which Gravel and Mountain Goat ride (OWNER-DECISIONS
 291(2)), and on the Mountain Bike graph (below). The off-road graph has no weekend twin and falls back to the standard graph, as the
 weekend one does, when it is not promoted or not answering. Start it after the

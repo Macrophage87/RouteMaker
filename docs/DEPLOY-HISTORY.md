@@ -1,10 +1,28 @@
 # Deploy history
 
-The per-release deploy notes from v0.8.1 to v0.31.3, moved out of docs/OPERATIONS.md on
-2026-11-28 (the owner, "Streamline the release procedure"). They are a record of what each
+The per-release deploy notes from v0.8.1 to v0.32.0, moved out of docs/OPERATIONS.md on
+2026-11-28 (the owner, "Streamline the release procedure"; v0.32.0's and the one-time steps at
+the end on 2026-12-16). They are a record of what each
 release needed on the beta at the time; none is a step to repeat. How a release ships now is
 docs/RELEASING.md, and anything a future release needs on the beta goes in its release pull
 request.
+
+## Deploying v0.32.0
+
+How a release ships is docs/RELEASING.md from v0.32.0 (the owner, 2026-11-28, "Streamline the
+release procedure"); the releases before it are in docs/DEPLOY-HISTORY.md. What v0.32.0 changes:
+
+- CI runs on the release branch's pull request. Main takes changes only through a pull request
+  (its ruleset, from 2026-11-29), so the release pull request is merged with a merge commit; that
+  commit has the head's tree, and the Release workflow and the agent take the head's `test` and
+  `a11y` for it (`cd_logic.py merged-pr`), so nothing runs again.
+- The Release workflow runs by itself on the push to main that bumps the version, and tags the
+  version pyproject.toml names. The `code-first` label on the release pull request puts `ship: code-first` in the tag:
+  the agent then ships a release held only for the graph builders (`lua/`, `valhalla/vendor/`)
+  without the owner's paste.
+- `auto-release.sh ship-held vX.Y.Z --accept` ships a release held for nginx, a data path or an
+  api image built on the beta through the agent's own deploy, and prints the one sudo line each
+  needs; an env template change alone is a note, not a stop.
 
 ## Deploying v0.31.3
 
@@ -1613,3 +1631,26 @@ rebuild that refuses to run without `agency-lts.json`. At home, in order, with `
 
 The beta takes it through its CD agent (docs/BETA-RUNBOOK.md: the migration and the format-10
 pre-draw are its own steps); Review is home's only.
+
+## One-time steps of past releases
+
+Each was needed once, on the release named; none is a step to repeat.
+
+### The Grocery chip needs photon recreated once (v0.14.0)
+
+A kind-of-place search (the Grocery chip, "bike shop"; `core.geocode` TAG_SEARCHES) asks Photon's
+`/reverse` for the nearest few, and Photon now serves up to 10 (`-max-reverse-results 10` in
+`compose.yaml` and `compose.beta.yaml`; it was 1). The flag is in the container's command, which a
+`restart` does not change: after deploying this release, recreate it once with
+`docker compose up -d photon` (with the beta overlay's files on the beta; the beta's CD does it itself, since
+`compose_changed` is set for this release). Its index is kept (it is
+on the host, `${DATA_ROOT}/photon`), so it is back once the JVM is up. Until then nothing fails: the search answers with one
+store at most.
+
+### Manual mode's heights need the routers restarted once (v0.9.1)
+
+A leg drawn in Plan's manual mode (`straight_legs`, `core.routing._drawn`) takes its elevations from
+the router's `/height`, which the routers serve only once `loki.actions` lists `height`
+(`scripts/build_valhalla_configs.py`). After deploying v0.9.1, restart the routers once (docs/OPERATIONS.md,
+"After a rebuild: restart the routers"); the beta's CD does it itself. Until then nothing fails: the first drawn leg's `/height` is
+refused, the plan asks no more, and its drawn legs have no heights (their climb is not counted).

@@ -45,14 +45,14 @@ route, under the elevation.
 | [routing-costs.md](routing-costs.md) | Valhalla's graph tags and request knobs, the slider, each preset's values, RouteMaker's ranking (calm search, LTS 4 hold, strict order, worth rule), the junction model |
 | [stress-number.md](stress-number.md) | The numeric stress value, each preset's cost multiplier per level, half steps as midpoints (built), and the rolling stress chart as built |
 | [drawing.md](drawing.md) | Map colors, dashes and widths by level in each palette, zoom rules, half-step drawing (built), the Mass Ride map |
-| [intersections.md](intersections.md) | The junction cost model as built (which roads count, crossing, left, merge and slip costs, caps, orange and red), and the planned revision (467, 468, 468a) |
+| [intersections.md](intersections.md) | The junction cost model (which roads count, crossing, left, merge and slip costs, caps, orange and red), with its revision (467, 468, 468a), built |
 | [literature.md](literature.md) | The research consulted, what RouteMaker took from each source, and where and why it differs |
 | [layers.md](layers.md) | The z12-13 ride layer (calm roads, long paths), Mass Ride capacity, and how stress feeds them |
 
 Source reports this set was checked against (not in the repository):
 GEOMETRIC-LTS-model.md (its inventory, re-verified here at `main`; its geometric
 proposal is **parked**, see [stress-number.md](stress-number.md)), HALF-STEP-EDITOR-plan.md
-(half steps and the editor, **planned**), and LTS-literature-review-2.md (sources).
+(half steps and the editor; half steps are **built**), and LTS-literature-review-2.md (sources).
 Owner decisions are cited by number (OWNER-DECISIONS, kept outside the repository).
 
 ## Glossary
