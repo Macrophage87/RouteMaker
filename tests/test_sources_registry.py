@@ -66,6 +66,32 @@ def test_every_key_a_page_lists_is_in_the_registry() -> None:
     keys = [k for slots in v430.PAGE_SOURCES.values() for k, _ in slots] + [
         k for k, _ in v430.STRESS_CITED
     ]
+    keys += v430.STRESS_MORE
     flat = [k for item in keys for k in ((item,) if isinstance(item, str) else item)]
-    flat += v430.STRESS_MORE + list(v430.RESEARCH_ROWS.values())
+    flat += list(v430.RESEARCH_ROWS.values())
     assert sorted(set(flat) - set(sources.REGISTRY)) == []
+
+
+def test_a_title_ending_in_a_question_mark_takes_no_full_stop() -> None:
+    text = sources.cite("strava_climbs")
+    assert "climbs?</a>." not in text and "climbs?</a>" in text
+
+
+def test_pages_print_no_accessed_date() -> None:
+    assert sources.REGISTRY["odot_apm"].accessed
+    assert "Accessed" not in " ".join(sources.cite(k) for k in sources.REGISTRY)
+
+
+def test_routemakers_own_files_are_cited_compactly() -> None:
+    text = sources.cite_all(("rm_flow_code", "rm_dcbp_counts"))
+    assert text.startswith("RouteMaker source: <a href=")
+    assert text.endswith(f"(v{sources.common.VERSION}).")
+    assert text.count("RouteMaker source:") == 1 and "DC Bike Party" in text
+    assert "MIT" not in text and "RouteMaker Mass Ride" not in text
+
+
+def test_one_authors_sources_cited_together_name_the_author_once() -> None:
+    text = sources.cite_all(("valhalla", "valhalla_costing"))
+    assert text.count("Valhalla contributors.") == 1
+    assert text.count("MIT.") == 1
+    assert text.count(sources.REGISTRY["valhalla"].version) == 1

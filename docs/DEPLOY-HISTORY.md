@@ -1,16 +1,14 @@
 # Deploy history
 
-The per-release deploy notes from v0.8.1 to v0.32.0, moved out of docs/OPERATIONS.md on
-2026-11-28 (the owner, "Streamline the release procedure"; v0.32.0's and the one-time steps at
-the end on 2026-12-16). They are a record of what each
-release needed on the beta at the time; none is a step to repeat. How a release ships now is
-docs/RELEASING.md, and anything a future release needs on the beta goes in its release pull
-request.
+Per-release deploy notes from v0.8.1 to v0.32.0 and one-time steps, moved out of
+docs/OPERATIONS.md (2026-11-28, 2026-12-16). They are a record of what each release needed on
+the beta at the time; none is a step to repeat. How a release ships now is docs/RELEASING.md,
+and anything a future release needs on the beta goes in its release pull request.
 
 ## Deploying v0.32.0
 
 How a release ships is docs/RELEASING.md from v0.32.0 (the owner, 2026-11-28, "Streamline the
-release procedure"); the releases before it are in docs/DEPLOY-HISTORY.md. What v0.32.0 changes:
+release procedure"); the releases before it are below. What v0.32.0 changes:
 
 - CI runs on the release branch's pull request. Main takes changes only through a pull request
   (its ruleset, from 2026-11-29), so the release pull request is merged with a merge commit; that

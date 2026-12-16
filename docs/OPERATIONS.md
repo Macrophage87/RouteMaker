@@ -6026,7 +6026,7 @@ many times over. Its time and memory on a real router have not been measured; me
 matrix at about 90 mi (145 km) before relying on it near that line.
 
 The nearest water, restroom or Metro search (`POST /api/nearest`, `core.nearest`) asks the same
-`sources_to_targets`, one row of at most 10 places, and needs the same config; without it it
+`sources_to_targets`, one row of at most 10 places, and needs the same config; without it, the search
 answers by straight line (`by` is `straight_line`, the page says so) and the api logs "the <variant>
 router gave no distances to the nearest places" at WARNING, with no points. It has the same slot,
 time limits and per-client 60 requests a minute as Best order and `/route` (one budget: a search and

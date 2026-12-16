@@ -126,10 +126,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     into `reference/agency-lts.json` by `scripts/install_agency_lts.py` (docs/OPERATIONS.md,
     "Agency stress ratings (agency-lts.json)"); the road panel names "DDOT" beside its
     level. Item id, size, sha256 and the licence text verbatim: the download's README, to
-    be copied here. Likely item, found 2026-12-16 by its title and description ("LTS by LRS
-    segment updated for the 2020 moveDC update", DDOTGIS): 9c802555362e402c8cedfbcc26643824,
-    <https://www.arcgis.com/home/item.html?id=9c802555362e402c8cedfbcc26643824>; check it against
-    the README. The help pages cite it.
+    be copied here. The item, confirmed 2026-12-16 from its ArcGIS item JSON (owner DDOTGIS,
+    title "Bicycle Level of Traffic Stress (LTS)", "LTS by LRS segment updated for the 2020
+    moveDC update", feature service LTS_Segments_2020): 9c802555362e402c8cedfbcc26643824,
+    <https://www.arcgis.com/home/item.html?id=9c802555362e402c8cedfbcc26643824>; that the
+    download came from this item is still to be checked against its README. The help pages cite it.
   - **DDOT Bike Lane Projects** (District Department of Transportation),
     https://bikelanes.ddot.dc.gov/, read 2026-11-13: the Completed Projects tables
     (2020-2024) and the 2025-2026 project pages, by street, block range, facility type

@@ -287,9 +287,9 @@ argument is the path to `routemaker_mcp.py`, and the settings above are environm
 
 ## Notes
 
-- The planner covers Baltimore through DC to Richmond, Charlottesville and the Shenandoah
-  Valley, and Southwest Florida, one area per route. Points outside the areas the site serves
-  are refused.
+- The planner works from Baltimore to Richmond and the northern Shenandoah Valley, and in
+  Southwest Florida. One route stays in one area. Points outside the areas the site serves are
+  refused.
 - Stress: 70 is the app's Default; 80 keeps to low-stress ways unless avoiding them takes much
   longer, and is what `plan_metro_loop` uses unless asked; above 80 the calm detour search runs,
   which is slower on a long ride.

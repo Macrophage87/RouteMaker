@@ -30,25 +30,26 @@ Existing Trails layer</td>""",
     ],
 }
 
-# The home map with Virginia: Baltimore through DC to Richmond, Charlottesville and the Shenandoah Valley.
-_HOME = "Baltimore through DC to Richmond, Charlottesville and the Shenandoah Valley"
+# The areas the site serves, in one phrase everywhere (pages, README, mcp/README.md, the connector).
+# Virginia's box reaches Winchester, Front Royal and Luray only: the northern Shenandoah Valley.
+AREAS = "from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest Florida"
 
 R_VIRGINIA = {
     "welcome": [
         ("""RouteMaker plans calm bike routes from DC to Baltimore and in Southwest Florida, and talks you through
 them.""",
-         f"""RouteMaker plans calm bike routes from {_HOME}, and in Southwest Florida, and talks you
+         f"""RouteMaker plans calm bike routes {AREAS}. It talks you
 through them.""", 1),
     ],
     "how-it-works": [
         ("""RouteMaker plans bike routes between Washington, DC and Baltimore, and in Southwest Florida, that keep you
 away from heavy traffic.""",
-         f"""RouteMaker plans bike routes from {_HOME}, and in Southwest Florida, that keep
+         f"""RouteMaker plans bike routes {AREAS}. They keep
 you away from heavy traffic.""", 1),
     ],
     "assistants": [
-        ("""The planner covers DC to Baltimore and Southwest Florida (one area per route)""",
-         f"""The planner covers {_HOME}, and Southwest Florida (one area per route)""", 1),
+        ("""The planner covers DC to Baltimore and Southwest Florida (one area per route), and a long loop""",
+         f"""The planner works {AREAS} (one area per route). A long loop""", 1),
         ("""Points outside the DC to Baltimore area and Southwest Florida are refused.""",
          """Points outside the areas the site serves are refused.""", 1),
     ],
@@ -182,7 +183,7 @@ STRESS_CITED = [
 ]
 STRESS_MORE = [
     "md_speed_law", "va_speed_law", "wv_speed_law", "mekuria", "odot_apm", "moco_appd", "broach", "zimmermann",
-    "skov", "caviedes", "rm_junctions", "rm_flow_code", "arlington_bci",
+    "skov", "caviedes", "rm_junctions", ("rm_flow_code", "rm_dcbp_counts"), "arlington_bci",
 ]
 
 
@@ -209,15 +210,15 @@ def _registry_sources(name: str, html: str) -> str:
         numbered = [i for i in re.findall(r"<li( id=\"ref-\d+\")?>", m.group(3))]
         cited = [item for item, has_id in zip(old, numbered, strict=True) if has_id]
         _check(name, STRESS_CITED, cited)
-        items = [sources.cite_all(keys) for keys, _ in STRESS_CITED] + [sources.cite(k) for k in STRESS_MORE]
+        items = [sources.cite_all(keys) for keys, _ in STRESS_CITED] + [sources.cite_all(k) for k in STRESS_MORE]
     else:
         return html
     lis = "\n".join(f'  <li id="ref-{n}">{text}</li>' for n, text in enumerate(items, 1))
     return html[: m.start()] + m.group(1) + f'<ol class="refs">\n{lis}\n</ol>' + html[m.end():]
 
 
-# Acknowledgements reads the registry too: each Research row's work is its citation, matched by the
-# link the row had; Send to Garmin's dead Courses API page moves; the Arlington note cites the
+# Acknowledgements reads the registry too: each Research row links its work's registry entry, matched
+# by the link the row had, under the row's short label; Send to Garmin's dead Courses API page moves; the Arlington note cites the
 # index's method (a link only: Arlington has released no data to us).
 RESEARCH_ROWS = {
     "https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf": "mekuria",
@@ -238,9 +239,11 @@ RESEARCH_ROWS = {
 
 def _acknowledgements(html: str) -> str:
     for url, key in RESEARCH_ROWS.items():
-        old = re.search(r'<tr><th scope="row"><a href="' + re.escape(url) + r'">[^<]*</a></th>', html)
+        old = re.search(r'<tr><th scope="row"><a href="' + re.escape(url) + r'">([^<]*)</a></th>', html)
         assert old, url
-        html = html.replace(old.group(0), f'<tr><th scope="row">{sources.cite(key)}</th>', 1)
+        # The row header keeps its short label ("Broach, Dill and Gliebe (2012)") as the link text.
+        link = f'<a href="{sources.REGISTRY[key].url}">{old.group(1)}</a>'
+        html = html.replace(old.group(0), f'<tr><th scope="row">{link}</th>', 1)
     old = '<a href="https://developer.garmin.com/gc-developer-program/courses-api/">'
     assert html.count(old) == 1
     html = html.replace(old, f'<a href="{sources.REGISTRY["garmin_courses"].url}">')
@@ -281,9 +284,23 @@ def _parenthetical(html: str) -> str:
     return html.replace(_CSS_OLD, _CSS_NEW)
 
 
+# The slider figure's caption (content.py, shared with older builds) had its source marker inside
+# a bracket: "(Valhalla's use_roads (1))". From v0.43.0 it reads "..., through Valhalla's use_roads (1)."
+_USE_ROADS = re.compile(r"tunes the router itself \(Valhalla's <code>use_roads</code>(<sup class=\"cite\">.*?</sup>)\)\.")
+
+
+def _use_roads(name: str, html: str) -> str:
+    if name != "routing":
+        return html
+    html, n = _USE_ROADS.subn(r"tunes the router itself, through Valhalla's <code>use_roads</code>\1.", html)
+    assert n == 1, n
+    return html
+
+
 def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
+    html = _use_roads(name, html)
     for old, new, n in R_TRAIL_SURFACE.get(name, []) + R_VIRGINIA.get(name, []) + R_NPS.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

@@ -1,3 +1,10 @@
+"""The help pages' sources.
+
+REGISTRY (below) is the one source of citations for v0.43.0 and later, printed by `cite` and
+`cite_all`. ENTRIES (the legacy list just after this) stays only so builds before v0.43.0 stay
+byte-identical; do not add to it.
+"""
+
 ENTRIES = [
     ("mekuria", 'Mekuria, Furth and Nixon, "Low-Stress Bicycling and Network Connectivity", Mineta Transportation Institute Report 11-19 (2012). <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">transweb.sjsu.edu</a>'),
     ("furth", 'Peter G. Furth, Level of Traffic Stress criteria, version 2.0 (2017) and the tables of version 2.2 (2022). <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">peterfurth.sites.northeastern.edu</a>; <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables v2.2 (PDF)</a>'),
@@ -34,11 +41,12 @@ ENTRIES = [
 # The citation registry (v0.43.0; the owner, 2026-12-16: "Clean up the sources as well, make that
 # proper citations with links"). Every help page's Sources list is drawn from REGISTRY by key
 # (v430.py PAGE_SOURCES) and written by one formatter, `cite`:
-#     Author. <a href="url">Title</a> (version, id, year). Publisher. License. Accessed date.
-# ENTRIES above stays as it was, so builds before v0.43.0 are unchanged.
+#     Author. <a href="url">Title</a> (version, id, year). Publisher. License.
+# The accessed date is kept here (and in SOURCES.md) but not printed on the pages.
 # tests/test_sources_registry.py: every entry has a title, a url (or is marked unpublished) and a
 # year or an accessed date, and no url is listed twice.
 
+import re
 from dataclasses import dataclass, field
 from html import escape as _esc
 
@@ -101,7 +109,7 @@ REGISTRY: dict[str, Source] = {
     "rm_connector": _rm("Web connector, at /mcp on the site (src/core/connector.py)", "src/core/connector.py"),
     "rm_flow_calibration": _rm("The Mass Ride flow model against the literature (docs/FLOW-CALIBRATION.md)",
                                "docs/FLOW-CALIBRATION.md"),
-    "rm_flow_code": _rm("RouteMaker Mass Ride model (src/routemaker/flow.py)", "src/routemaker/flow.py",
+    "rm_flow_code": _rm("Mass Ride model (src/routemaker/flow.py)", "src/routemaker/flow.py",
                         (("massflow.py", "src/routemaker/massflow.py"),)),
     "rm_mass_charts": _rm("Mass Ride route charts (frontend/src/lib/profileChart.ts)", "frontend/src/lib/profileChart.ts",
                           (("docs/DEVELOPMENT.md", "docs/DEVELOPMENT.md"),)),
@@ -473,29 +481,85 @@ def _link(url: str, label: str) -> str:
     return f'<a href="{url}">{label}</a>'
 
 
-def cite(key: str) -> str:
-    """One citation: Author. <a href=url>Title</a> (version, id, year). Publisher. License. Accessed date.
-    Titles may carry entities already (&amp;); nothing else in them is markup."""
-    s = REGISTRY[key]
-    parts = []
-    if s.author:
-        parts.append(s.author.rstrip(".") + ".")
+def _own(s: Source) -> bool:
+    """A file in RouteMaker's own repository: cited compactly, as "RouteMaker source: ... (v0.43.0)"."""
+    return s.author == "RouteMaker" and s.url.startswith(GH + "/")
+
+
+def _end(text: str) -> str:
+    """A sentence's full stop, unless it already ends in "?" or "!" (inside a link or not)."""
+    bare = re.sub(r"<[^>]+>", "", text).rstrip()
+    return text if bare.endswith(("?", "!", ".")) else text + "."
+
+
+def _work(s: Source, version: bool = True) -> str:
+    """A source's linked title and its (version, id, year)."""
     title = _link(s.url, s.title) if s.url else f"<em>{s.title}</em>"
-    paren = ", ".join(p for p in (s.version, s.id, s.year) if p)
-    parts.append(f"{title} ({paren})." if paren else f"{title}.")
-    if s.publisher and s.publisher != s.author:
-        parts.append(s.publisher + ".")
-    if s.license:
-        parts.append(s.license + ".")
-    if s.accessed and not s.year:
-        parts.append(f"Accessed {s.accessed}.")
-    if s.also:
-        parts.append("Also: " + ", ".join(_link(u, label) for label, u in s.also) + ".")
+    paren = ", ".join(p for p in (s.version if version else "", s.id, s.year) if p)
+    return f"{title} ({paren})." if paren else _end(title)
+
+
+def _also(s: Source) -> list[str]:
+    return ["Also: " + ", ".join(_link(u, label) for label, u in s.also) + "."] if s.also else []
+
+
+def _own_links(s: Source) -> list[str]:
+    return [_link(s.url, s.title)] + [_link(u, label) for label, u in s.also]
+
+
+def _own_cite(group: list[Source]) -> str:
+    links = ", ".join(link for s in group for link in _own_links(s))
+    lead = "" if len(group) == 1 and group[0].title.startswith("RouteMaker") else "RouteMaker source: "
+    return f"{lead}{links} ({group[0].version})."
+
+
+def _cite_group(group: list[Source]) -> str:
+    """Sources by one author, cited together: the author once, and a version, publisher or license
+    they all share once."""
+    if all(_own(s) for s in group) and len({s.version for s in group}) == 1:
+        return _own_cite(group)
+
+    def shared(field_name: str) -> str:
+        values = {getattr(s, field_name) for s in group}
+        return values.pop() if len(values) == 1 else ""
+
+    version, publisher, license_ = shared("version"), shared("publisher"), shared("license")
+    parts = [group[0].author.rstrip(".") + "."] if group[0].author else []
+    for i, s in enumerate(group):
+        parts.append(_work(s, version=not version or i == 0))
+        if not publisher and s.publisher and s.publisher != s.author:
+            parts.append(s.publisher + ".")
+        if not license_ and s.license:
+            parts.append(s.license + ".")
+        if len(group) > 1:
+            parts += _also(s)
+    if publisher and publisher != group[0].author:
+        parts.append(publisher + ".")
+    if license_:
+        parts.append(license_ + ".")
+    if len(group) == 1:
+        parts += _also(group[0])
     return " ".join(parts)
 
 
+def cite(key: str) -> str:
+    """One citation: Author. <a href=url>Title</a> (version, id, year). Publisher. License. Also: links.
+    RouteMaker's own files: RouteMaker source: <a href=url>Title</a>, links (version).
+    Titles may carry entities already (&amp;); nothing else in them is markup. The accessed date stays
+    in the registry (and SOURCES.md) and is not printed on the pages."""
+    return _cite_group([REGISTRY[key]])
+
+
 def cite_all(keys) -> str:
-    """One list item's text: one source, or several cited together."""
+    """One list item's text: one source, or several cited together; sources by the same author side
+    by side name the author (and a shared version, publisher or license) once."""
     if isinstance(keys, str):
         keys = (keys,)
-    return " ".join(cite(k) for k in keys)
+    groups: list[list[Source]] = []
+    for k in keys:
+        s = REGISTRY[k]
+        if groups and s.author and groups[-1][-1].author == s.author:
+            groups[-1].append(s)
+        else:
+            groups.append([s])
+    return " ".join(_cite_group(g) for g in groups)
