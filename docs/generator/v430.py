@@ -109,10 +109,9 @@ R_LEGEND = {
         (
             """and the route's sections say gravel or dirt in words.""",
             """and the route's sections say gravel or dirt in words. A paved path has a solid
-      line along each side; an unpaved trail has none. A trail with no surface mapped is drawn
-      in short dashes in the LTS 1 colors with no side lines, as it may be paved or unpaved;
-      one beside a road or built for bicycles shows as paved. A short bridge is drawn like the
-      trail it is on; tap it for its own surface.""",
+      line along each side; an unpaved trail has none. A trail with no surface mapped may be either:
+      it has short dashes and no side lines, unless it runs beside a road or was built for bikes,
+      which shows as paved. A short bridge is drawn like its trail; tap it for its own surface.""",
             1,
         ),
     ],
@@ -122,8 +121,7 @@ R_LEGEND = {
 ratings</a>.""",
             """The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
-path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility,
-and zoomed out a protected lane in the roadway shows only when its street does.""",
+path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.""",
             1,
         ),
     ],
