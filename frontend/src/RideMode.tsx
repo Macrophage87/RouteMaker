@@ -1782,8 +1782,9 @@ export function RideMode({
       // rider's re-plan of a long ride was refused for want of it).
       // An automatic re-route keeps off the stretch of the planned line the rider just turned off, unless going back
       // saves half a mile, and its way back joins past it (lib/rejoin.ts leftStretch). Not when asked, a detour, Road
-      // closed, a held U-turn's check, a restart, a skipped or restored stop, a new order or a fixed route.
-      const leftLine = !asked && !via && !turnRound && !check && !done && skip === undefined && !back && !order && !fixedRef.current ? leftStretch(modelRef.current, progressM, keptPoints) : null;
+      // closed, a held U-turn's check, a restart, a skipped or restored stop, a new order or a fixed route; nor when the
+      // rider is not off the line (a stop reached out of order or marked Done, a rough way back retried online).
+      const leftLine = current.off && !prompt && !jumpedRef.current && !asked && !via && !turnRound && !check && !done && skip === undefined && !back && !order && !fixedRef.current ? leftStretch(modelRef.current, progressM, keptPoints) : null;
       const ask = (to: LonLat[]) => askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
       let found: RouteResponse | null = null;
       let failed: ErrorKind | null = null;
