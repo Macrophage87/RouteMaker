@@ -106,6 +106,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Walk your bike.": "Camine con su bicicleta.",
   "Destination on your left.": "El destino está a su izquierda.",
   "Destination on your right.": "El destino está a su derecha.",
+  "On your left": "A su izquierda",
+  "On your right": "A su derecha",
+  "Stop {number} · on your left": "Parada {number} · a su izquierda",
+  "Stop {number} · on your right": "Parada {number} · a su derecha",
   // A destination across a busy road, said early (round-2 audit D26).
   "In {distance}, the destination is across {street}, on your left.": "En {distance}, el destino está al otro lado de {street}, a su izquierda.",
   "The end of the route.": "El final de la ruta.",

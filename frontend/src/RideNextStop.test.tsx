@@ -18,6 +18,9 @@ const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
 /** `east` metres due east of -77.05, 38.9, and `north` metres north of that. */
 const along = (east: number, north = 0): LonLat => [-77.05 + east / KX, 38.9 + north / 111_195];
 
+/** The sides the fake planner gives (none unless a test sets them): the end's, and each leg's end's. */
+let sides: { end?: "left" | "right"; legs?: ("left" | "right" | null)[] } = {};
+
 /** The fake planner's answer: straight lines through `points` at 5 m/s, each point between the ends a stop. */
 function through(points: readonly LonLat[]): RouteResponse {
   const coordinates: LonLat[] = [points[0]];
@@ -48,6 +51,8 @@ function through(points: readonly LonLat[]): RouteResponse {
     description,
     stress_spans: [{ from_m: 0, to_m: m, tier: 1, facility: null }],
     steps: [],
+    ...(sides.end ? { arrival_side: sides.end } : {}),
+    ...(sides.legs ? { leg_arrival_sides: sides.legs } : {}),
   } as unknown as RouteResponse;
 }
 
@@ -949,5 +954,77 @@ test("once open, a stop's details stay open while the fix jitters back out past 
   } finally {
     rideVoice.speak = speak;
     r.done();
+  }
+});
+
+/** The cue card's big line and its small print, as shown (aria-hidden: the screen reader has the whole sentence). */
+const cardOf = (screen: { container: Element }) => {
+  const big = screen.container.querySelector(".cue-next .cue-text [aria-hidden]");
+  const small = screen.container.querySelector(".cue-next .cue-more");
+  return {
+    big: big?.textContent ?? null,
+    small: small?.textContent ?? null,
+    bigArrow: big?.querySelector("svg.cue-side-arrow")?.getAttribute("class") ?? null,
+    smallArrow: small?.querySelector("svg.cue-side-arrow")?.getAttribute("class") ?? null,
+  };
+};
+
+test("the end's card says only its side, with an arrow that way, never cut; a screen reader hears the whole sentence (Stephen, 2026-12-16)", async () => {
+  sides = { end: "right" };
+  const r = await rideThrough([along(0), along(1000)]);
+  try {
+    for (let m = 0; m <= 900; m += 15) await r.fix(along(m), 90);
+    const card = cardOf(r.screen);
+    assert.equal(card.big, "On your right");
+    assert.match(card.bigArrow ?? "", /cue-side-arrow-right/, "an arrow pointing right beside the words");
+    assert.equal(card.smallArrow, null);
+    assert.doesNotMatch(card.big ?? "", /end of the route|…/);
+    assert.ok(r.screen.container.querySelector(".cue-next .cue-text-side"), "out of the two-line clamp");
+    assert.match(r.screen.text(), /The end of the route\. Destination on your right\./);
+  } finally {
+    r.done();
+    sides = {};
+  }
+});
+
+test("the end with no side known says so as before, with no arrow; its small print there, empty, so the card keeps its height", async () => {
+  const r = await rideThrough([along(0), along(1000)]);
+  try {
+    for (let m = 0; m <= 900; m += 15) await r.fix(along(m), 90);
+    const card = cardOf(r.screen);
+    // The full stop goes from the shown words only; a screen reader has the whole sentence.
+    assert.equal(card.big, "The end of the route");
+    assert.match(r.screen.text(), /The end of the route\./);
+    assert.equal(card.bigArrow, null);
+    assert.equal(card.small, "", "the small print's line is there, empty");
+  } finally {
+    r.done();
+  }
+});
+
+test("a stop's side: a named stop's small print 'Stop 1 · on your left' with a left arrow; an unnamed one's side large", async () => {
+  sides = { legs: ["left", null] };
+  const points = [along(0), VIA_MARKS.named(along(1000), "Joe's Coffee"), along(2000)];
+  const named = await rideThrough(points, { 1: "Joe's Coffee" });
+  try {
+    for (let m = 0; m <= 900; m += 15) await named.fix(along(m), 90);
+    const card = cardOf(named.screen);
+    assert.equal(card.big, "Joe's Coffee");
+    assert.equal(card.small, "Stop 1 · on your left");
+    assert.match(card.smallArrow ?? "", /cue-side-arrow-left/);
+    assert.ok(named.screen.container.querySelector(".cue-next .cue-more-side"), "out of the one-line clamp");
+  } finally {
+    named.done();
+  }
+  const unnamed = await rideThrough([along(0), along(1000), along(2000)]);
+  try {
+    for (let m = 0; m <= 900; m += 15) await unnamed.fix(along(m), 90);
+    const card = cardOf(unnamed.screen);
+    assert.equal(card.big, "On your left");
+    assert.match(card.bigArrow ?? "", /cue-side-arrow-left/);
+    assert.equal(card.small, "Stop 1", "no full stop, as the named stop's 'Stop 1 · on your left' has none");
+  } finally {
+    unnamed.done();
+    sides = {};
   }
 });
