@@ -6055,6 +6055,40 @@ dialog.plan-ride-settings h2:focus {
   overflow: visible;
 }
 
+/* The side an end or a stop is on (RideMode's SideWords; Stephen, 2026-12-16: "don't truncate"): a few words and a
+   bold arrow, never clamped or cut; the slot grows rather than cut them. */
+.ride .cue-next .cue-text.cue-text-side {
+  height: auto;
+  min-height: 3.75rem;
+}
+
+.ride .cue-next .cue-text.cue-text-side > [aria-hidden],
+.ride .cue-next .cue-more.cue-more-side {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
+}
+
+.cue-side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1em 0.3em;
+}
+
+.cue-side-arrow {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+/* In the small print under a stop's name, the arrow larger than its words. */
+.cue-more-side .cue-side-arrow {
+  width: 1.6em;
+  height: 1.6em;
+}
+
 /* The turns ahead while GPS is weak (RideMode's cue sheet): the next one first, larger and bold. */
 .cue-sheet-list {
   margin: 4px 0;

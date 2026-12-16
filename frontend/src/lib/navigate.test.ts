@@ -48,6 +48,7 @@ import {
   REPLAN_MOVED_M,
   replanHeld,
   arrivalSideWords,
+  sideShort,
   compassWord,
   crossingWords,
   crossArrow,
@@ -1669,11 +1670,18 @@ test("the last cue says which side the destination is on, from the router, and n
     const model = rideModel({ ...lRoute(), arrival_side: side });
     const end = model.cues[model.cues.length - 1];
     assert.equal(end.text, `The end of the route. Destination on your ${side}.`);
+    // The card says the side alone, with its arrow (Stephen, 2026-12-16: "Use fewer words and don't truncate"); the
+    // whole sentence for screen readers.
+    assert.equal(end.side, side);
+    assert.deepEqual(end.card, { head: `On your ${side}`, rest: "", said: end.text, side: { to: side, on: "head" } });
+    assert.equal(sideShort(side), `On your ${side}`);
     const { events } = ride(model, "quiet", 0, 2000);
     assert.equal(events.at(-1)?.spoken, `You have arrived at the end of the route. Destination on your ${side}.`);
   }
   const unknown = rideModel({ ...lRoute(), arrival_side: null });
   assert.equal(unknown.cues.at(-1)?.text, "The end of the route.");
+  assert.equal(unknown.cues.at(-1)?.card, undefined, "the card shows its words as before");
+  assert.equal(sideShort(null), "");
   assert.equal(cueSpoken(unknown.cues.at(-1)!, "arrive", 0), "You have arrived at the end of the route.");
 });
 

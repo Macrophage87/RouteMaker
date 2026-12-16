@@ -497,9 +497,10 @@ export interface Cue {
    * cut the API's sentence inside its list of streets): the big line, "4 signals ahead" ("Corkers: 4 signals ahead" on
    * a Mass Ride), the small one, "Scott Cir, M St, K St +1 · 2 busy", and the sentence a screen reader is given,
    * the API's with its two brackets as one (the 2026-10-28 audit, P6). The voice keeps the API's sentence.
-   * A named stop has one too (stopCardParts): its name large, "Stop 2." small.
+   * A named stop has one too (stopCardParts): its name large, "Stop 2." small; so does an end or stop whose side is
+   * known (endCard), with `side`: the arrow drawn beside the line (`on`) that says the side, which is never cut.
    */
-  card?: { head: string; rest: string; said: string };
+  card?: { head: string; rest: string; said: string; side?: { to: "left" | "right"; on: "head" | "rest" } };
   movement: TurnMovement | null;
   /** The street the cue turns onto or is on, as the API names it; null where unnamed. */
   street: string | null;
@@ -558,7 +559,7 @@ export interface Cue {
    * numbered); the re-plan matches on it.
    */
   point?: number;
-  /** A stop's side of the street, where the router gives it (round-2 audit D17): said after its arrival. */
+  /** A stop's or the end's side of the street, where the router gives it (round-2 audit D17): said after its arrival. */
   side?: "left" | "right";
   /**
    * The end's road to cross, where the destination is on the left of a busy two-way road with no bike facility
@@ -821,6 +822,24 @@ export type ArrivalSide = "left" | "right" | null | undefined;
 export function arrivalSideWords(side: ArrivalSide): string {
   if (side === "left") return t("Destination on your left.");
   return side === "right" ? t("Destination on your right.") : "";
+}
+
+/**
+ * The side alone, for the card (Stephen, 2026-12-16: "Use fewer words and don't truncate"): "On your right", beside
+ * an arrow; the flag already says it is the end or a stop. Nothing for an unknown side.
+ */
+export function sideShort(side: ArrivalSide): string {
+  if (side === "left") return t("On your left");
+  return side === "right" ? t("On your right") : "";
+}
+
+/**
+ * The end cue's card where the side is known: the side alone, large, with its arrow; the whole sentence for screen
+ * readers. Undefined for an unknown side: the card shows "The end of the route." as before.
+ */
+export function endCard(side: ArrivalSide): Cue["card"] | undefined {
+  if (side !== "left" && side !== "right") return undefined;
+  return { head: sideShort(side), rest: "", said: endWords(side), side: { to: side, on: "head" } };
 }
 
 /** The end cue's words: "The end of the route.", with the destination's side where the router knows it. */
@@ -1136,13 +1155,21 @@ export function stopSide(route: Pick<RouteResponse, "leg_arrival_sides" | "leg_e
 }
 
 /**
- * A named stop's card (Stephen 2026-11-19: "state the stop name ... where the arrow and directions go"): the name large,
- * "Stop 2." and the side it is on in the small print; null for any other cue, and for a stop with no name.
+ * A stop's card (Stephen 2026-11-19: "state the stop name ... where the arrow and directions go"): a named stop's name
+ * large, "Stop 2 · on your left" (or "Stop 2.") in the small print; an unnamed stop with a known side, "On your left"
+ * large and "Stop 2." small (Stephen 2026-12-16: "Use fewer words and don't truncate"). `side` puts the arrow by the
+ * side's words. Null for any other cue, and for an unnamed stop with no side (its own "Stop 2." is short).
  */
-export function stopCardParts(cue: Pick<Cue, "kind" | "stop" | "stopName" | "side"> | null | undefined): { head: string; rest: string } | null {
-  if (!cue || cue.kind !== "stop" || cue.stop === null || !cue.stopName) return null;
+export function stopCardParts(
+  cue: Pick<Cue, "kind" | "stop" | "stopName" | "side"> | null | undefined,
+): { head: string; rest: string; side?: { to: "left" | "right"; on: "head" | "rest" } } | null {
+  if (!cue || cue.kind !== "stop" || cue.stop === null) return null;
   const number = stopText(cue.stop, undefined);
-  return { head: cue.stopName, rest: cue.side ? `${number} ${arrivalSideWords(cue.side)}` : number };
+  const side = cue.side === "left" || cue.side === "right" ? cue.side : null;
+  if (!cue.stopName) return side ? { head: sideShort(side), rest: number, side: { to: side, on: "head" } } : null;
+  if (!side) return { head: cue.stopName, rest: number };
+  const rest = side === "left" ? t("Stop {number} · on your left", { number: cue.stop }) : t("Stop {number} · on your right", { number: cue.stop });
+  return { head: cue.stopName, rest, side: { to: side, on: "rest" } };
 }
 
 /** A stop's words on the card: "Stop 2, Union Market.", then its side where known ("Destination on your left."). */
@@ -1306,7 +1333,9 @@ export function rideModel(
     cues.forEach((cue, i) => (cue.index = i));
   }
   const farSide = farSideAtEnd(route.arrival_side, entries);
-  cues.push({ index: cues.length, kind: "end", atM: lengthM, text: endWords(route.arrival_side), movement: null, street: null, severity: null, tier: null, stop: null, ...(farSide ? { farSide } : {}) });
+  const endSide = route.arrival_side === "left" || route.arrival_side === "right" ? route.arrival_side : null;
+  const endShown = endCard(endSide);
+  cues.push({ index: cues.length, kind: "end", atM: lengthM, text: endWords(endSide), movement: null, street: null, severity: null, tier: null, stop: null, ...(endSide ? { side: endSide } : {}), ...(endShown ? { card: endShown } : {}), ...(farSide ? { farSide } : {}) });
   const paceMs = route.distance_m > 0 && route.duration_s > 0 ? route.distance_m / route.duration_s : null;
   const timeline = timelineOf(route.time_marks, lengthM, route.duration_s);
   // The half steps on the line, the spans' traced metres scaled by their own end to the line, as the map and every other
@@ -1804,8 +1833,8 @@ export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = pha
     if (phase === "advance" && cue.farSide) {
       return t("In {distance}, the destination is across {street}, on your left.", { distance: spokenDistance(distanceM), street: wayWords(cue.farSide) });
     }
-    // The side, where known, is the end cue's own last sentence ("Destination on your right.").
-    const side = (["left", "right"] as const).map(arrivalSideWords).find((words) => cue.text.endsWith(words));
+    // The side, where known: the cue's own, else its text's last sentence ("Destination on your right.").
+    const side = cue.side ? arrivalSideWords(cue.side) : (["left", "right"] as const).map(arrivalSideWords).find((words) => cue.text.endsWith(words));
     return side ? `${t(ARRIVED_SAID)} ${side}` : t(ARRIVED_SAID);
   }
   if (cue.kind === "stop") {

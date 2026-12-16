@@ -683,6 +683,33 @@ function WalkTurnCard({ model, state, weak }: { model: RideModel; state: RideSta
 }
 
 /**
+ * The side the destination or a stop is on, its words with a bold arrow pointing that way (Stephen, 2026-12-16: "add
+ * an arrow to the destination so it's more obvious"): the left arrow before the words, the right one after them.
+ * Shown only (the card's line is aria-hidden); never cut short (styles.css .cue-text-side, .cue-more-side).
+ */
+export function SideWords({ side, words }: { side: "left" | "right"; words: string }) {
+  const arrow = (
+    <svg className={`cue-side-arrow cue-side-arrow-${side}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d={side === "left" ? "M21 12 H4.5 M11 5 L4 12 L11 19" : "M3 12 H19.5 M13 5 L20 12 L13 19"}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+  return (
+    <span className="cue-side">
+      {side === "left" && arrow}
+      <span>{words}</span>
+      {side === "right" && arrow}
+    </span>
+  );
+}
+
+/**
  * The road a "cross" arrow goes over, drawn so it reads as a road (the owner, 2026-11-07: two thin lines were
  * "not descriptive enough"): a shaded band with its edges and a dashed centre line. With a turn after it, the
  * path turned onto is dotted along the far side, so the arrow is seen joining it.
@@ -3796,6 +3823,8 @@ export function RideMode({
   // server's words in the cue, turned at arrival, turned round now.
   const unitsNow = useSyncExternalStore(subscribeUnits, units);
   const cueWords = cue?.card ?? cueParts(cue ? (cue.rideText ?? cue.text) : "");
+  // An end or stop whose side is known: the arrow beside the line that says it (lib/navigate.ts endCard, stopCardParts).
+  const cueSide = cue?.card?.side ?? null;
   const cueShown = { ...cueWords, head: unitsFirst(cueWords.head), rest: unitsFirst(cueWords.rest) };
   // A detour row's place ahead on the route or behind the rider, where the rider is on it (detourRowShown). Where each
   // place falls along the route is worked out once a list (or route), not each fix; only the rider's side of it moves.
@@ -4827,15 +4856,17 @@ export function RideMode({
                 </span>
               </p>
               {/* The instruction large, the rest in small print, street words shortened; the whole sentence for screen readers. */}
-              <p className="cue-text">
-                <span aria-hidden="true">{withoutFullStop(cueShown.head)}</span>
+              <p className={cueSide?.on === "head" ? "cue-text cue-text-side" : "cue-text"}>
+                <span aria-hidden="true">
+                  {cueSide?.on === "head" ? <SideWords side={cueSide.to} words={withoutFullStop(cueShown.head)} /> : withoutFullStop(cueShown.head)}
+                </span>
                 <span className="visually-hidden">{unitsFirst(cue.card?.said ?? cue.rideText ?? cue.text)}</span>
                 {/* The border's colour in words: the level the raters gave this move. */}
                 {ratedCue && <span className="visually-hidden"> {ratedLevelText(ratedCue)}.</span>}
               </p>
               {/* At most one short line, always there (empty too), so the card keeps its height between turns. */}
-              <p className="cue-more" aria-hidden="true">
-                {cueShown.rest}
+              <p className={cueSide?.on === "rest" ? "cue-more cue-more-side" : "cue-more"} aria-hidden="true">
+                {cueSide?.on === "rest" ? <SideWords side={cueSide.to} words={cueShown.rest} /> : cueShown.rest}
               </p>
               {cue.citation && <p className="cue-citation">{cue.citation}</p>}
             </div>
