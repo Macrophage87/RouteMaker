@@ -132,6 +132,16 @@ class Source:
     area: str  # where its places are, for the map search ("Fairfax County, Virginia")
 
 
+# MPD posts each traffic advisory (the owner, 2026-12-16: the holiday markets' street closures)
+# as a release of its own; its newsroom's search for the words lists them newest first, ten to a
+# page. Its first `MPD_PAGES` pages are read, and the advisories listed in the last `MPD_DAYS`, at
+# most `MPD_ADVISORIES`, read as one text: our defaults (on 2026-12-16 the DowntownDC Holiday
+# Market's, posted October 30 for closures to December 29, was on the second page).
+MPD_LIST = "https://mpdc.dc.gov/newsroom?keys=TRAFFIC+ADVISORY"
+MPD_PAGES = 2
+MPD_ADVISORIES = 20
+MPD_DAYS = 60
+
 # The pages. The first three are the ones the person-read watch has followed since v0.26.0; the
 # rest were found on 2026-11-28 to list closures as text. Baltimore County's and Laurel's answered
 # the beta's worker 403 that day (their bot screens): the run line names a page that cannot be
@@ -216,6 +226,7 @@ SOURCES = (
         "https://laurelmd.gov/1620/Current-Road-Closures",
         "Laurel, Maryland",
     ),
+    Source("mpd", "DC Metropolitan Police Department", MPD_LIST, "Washington, DC"),
 )
 BY_KEY = {s.key: s for s in SOURCES}
 
@@ -230,10 +241,12 @@ SYSTEM = (
 List each closure the page states that closes one named way (a trail, path, towpath or road) to
 people on bicycles between two places on that way, so the planner can route round it. A road
 closed to traffic counts; a lane closure, a closed building, parking lot, field or programme does
-not. A detour counts as a closure of the way it takes riders off.
+not. A detour counts as a closure of the way it takes riders off. A street open to local traffic
+only, or only posted no parking, is not closed.
 
 For each closure give:
-- way: the way's name as the page writes it ("W&OD Trail", "B&A Trail", "Fourth Street").
+- way: the way's name as the page writes it ("W&OD Trail", "B&A Trail", "Fourth Street"), with
+  its quadrant where the page gives one ("F Street NW"), and the places' too.
 - from_place and to_place: the two cross streets or places on the way that bound the closed part,
   as the page names them. Where the page gives only one place, or none, leave the closure out,
   except a closed structure below.
@@ -244,7 +257,8 @@ For each closure give:
   park's where the page names no trail. Otherwise "".
 - mileposts: for the C&O Canal towpath, the two mileposts that bound it (e.g. [4.7, 5.2]);
   otherwise [].
-- first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none.
+- first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
+  where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
 - reason: why it is closed, in a few plain words ("tree down", "bridge repair").
 
@@ -377,10 +391,39 @@ def page_text(page: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def read(source: Source, get=http_get) -> str:
+_MPD_ROW = re.compile(
+    r'content="(\d{4}-\d\d-\d\d)T.*?<a href="(/release/[^"]+)"[^>]*>(.*?)</a>', re.S
+)
+
+
+def mpd_links(listing: str, today: date | None = None) -> list[str]:
+    """The traffic advisories MPD's newsroom search lists, newest first: only releases titled
+    "TRAFFIC ADVISORY" (a crime release's page is never fetched), listed in the last
+    `MPD_DAYS`, at most `MPD_ADVISORIES`."""
+    out: list[str] = []
+    for row in re.split(r'class="views-row\b', listing)[1:]:
+        found = _MPD_ROW.search(row)
+        if found is None:
+            continue
+        posted, path, title = found.groups()
+        if not re.match(r"traffic\s+advisory\b", page_text(title), re.I):
+            continue
+        if today and (today - date.fromisoformat(posted)).days > MPD_DAYS:
+            continue
+        url = urllib.parse.urljoin(MPD_LIST, html.unescape(path))
+        if url not in out:
+            out.append(url)
+    return out[:MPD_ADVISORIES]
+
+
+def read(source: Source, get=http_get, today: date | None = None) -> str:
     """The text Claude reads for one source. The three watched agencies' items as their tested
-    readers give them (NOVA's alerts are a page each, linked from its home page); the rest, the
-    page's text."""
+    readers give them (NOVA's alerts are a page each, linked from its home page); MPD's
+    advisories, a page each (`mpd_links`); the rest, the page's text."""
+    if source.key == "mpd":
+        pages = [get(source.page + (f"&page={n}" if n else "")) for n in range(MPD_PAGES)]
+        urls = mpd_links("".join(pages), today)
+        return "\n\n".join(f"{url}\n{page_text(get(url))}" for url in urls)
     if source.key == "nova":
         items = []
         for url in pa.nova_links(get(pa.NOVA.page)):
@@ -739,7 +782,7 @@ def run(
             continue
         kept = dict(pages.get(source.key) or {})
         try:
-            text = read(source, get)
+            text = read(source, get, today)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
             failed.append(f"{source.key} ({type(error).__name__})")
             pages[source.key] = kept
@@ -896,6 +939,7 @@ __all__ = [
     "apply",
     "closure_key",
     "ask",
+    "mpd_links",
     "page_text",
     "place",
     "read",

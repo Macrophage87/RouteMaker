@@ -1000,7 +1000,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   the link under "Check before you go", never guessed. Such a District-wide notice (MPD's or
   AlertDC's) is shown only on a route with a point inside the District's boundary
   (`core/geodata/dc-boundary.geojson`), not on one wholly in Maryland or Virginia (routing hunt 4,
-  C4-3).
+  C4-3). From v0.43.0 the closure agent (`core.closure_agent`, source `mpd`) also reads the
+  advisories it finds through the newsroom's search, <https://mpdc.dc.gov/newsroom?keys=TRAFFIC+ADVISORY>.
 - Publisher: Metropolitan Police Department, District of Columbia.
 - Terms: public government releases (inferred public; not a licensed dataset). Not legal advice.
 
