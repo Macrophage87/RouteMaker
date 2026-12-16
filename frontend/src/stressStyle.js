@@ -2657,9 +2657,10 @@ const SURFACE_OF = ["case", surfaceUnknown, "unknown", isNatural, "dirt", ["==",
 /**
  * What the level, surface and bike facility rows fade of a layer of the stress map's roads and trails: true, an
  * expression, or null. A tier's layer (`tier`, its `half` step's or its own) only reads the rows it can draw; `also`
- * is what else fades in it.
+ * is what else fades in it. A `whole` layer (the surface-unknown lines, which the half layers leave out) draws its
+ * half steps as its level, so only that level's row fades it.
  */
-function roadFade(state, when, tier, half, also) {
+function roadFade(state, when, tier, half, also, whole) {
   const carFree = carFreeNow(when);
   // A level row's key, doubled to whole numbers for `match`: the tier a feature draws at, and one more for its half step
   // (never on a road closed to cars now, which draws as a path at 1, as the half layers' own filters say).
@@ -2668,7 +2669,7 @@ function roadFade(state, when, tier, half, also) {
   const facility = ["case", carFree, "path", ["coalesce", ["get", "facility"], "none"]];
   // None: every way without one of the drawn facilities.
   const shownFacilities = FILTER_KEYS.facilities.filter((f) => f !== "none" && !facilities.includes(f));
-  const drawn = tier ? FILTER_KEYS.levels.filter((l) => (half ? l === tier + 0.5 : Math.floor(l) === tier)) : FILTER_KEYS.levels;
+  const drawn = whole ? [tier] : tier ? FILTER_KEYS.levels.filter((l) => (half ? l === tier + 0.5 : Math.floor(l) === tier)) : FILTER_KEYS.levels;
   const levels = state.levels.filter((l) => drawn.includes(l));
   const parts = [
     levels.length === drawn.length || oneOf(level, levels.map((l) => l * 2)),
@@ -2689,8 +2690,9 @@ function fadedIn(id, state = levelFilter, routable = routableMtb ?? MTB_TRAILS_R
   const mtbFaded = state.mtb.length > 0 ? ["all", isMtbTrail, ["match", ["coalesce", ["get", "mtb_level"], MTB_UNRATED_KEY], [...state.mtb], true, false]] : null;
   if (ROAD_LAYER.test(id)) {
     // In Mountain Bike (`routable`) the routable layers draw the trails up to the rider's level too.
-    const tier = Number(/^stress-(?:[a-z-]+-)?(\d)$/.exec(id)?.[1] ?? (id.startsWith("stress-unknown") ? 1 : 0));
-    return roadFade(state, when, tier, id.includes("half"), typeof routable === "number" || routable === true ? mtbFaded : null);
+    const unknown = id.startsWith("stress-unknown");
+    const tier = Number(/^stress-(?:[a-z-]+-)?(\d)$/.exec(id)?.[1] ?? +unknown);
+    return roadFade(state, when, tier, id.includes("half"), typeof routable === "number" || routable === true ? mtbFaded : null, unknown);
   }
   const mtbLevel = MTB_LEVEL_LAYER.exec(id)?.[1];
   if (mtbLevel) return state.mtb.includes(Number(mtbLevel)) || null;

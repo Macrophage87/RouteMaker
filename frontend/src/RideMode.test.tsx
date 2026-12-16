@@ -11,7 +11,7 @@ import type { LonLat } from "./lib/geo.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
 import { findShell, rideGeoEnv } from "./lib/nativeShell.ts";
 import { rideCueLog } from "./lib/cueRecorder.ts";
-import { mapLevelFilter, setFacilityShown, setLevelShown, setMtbLevelShown } from "./stressStyle.js";
+import { mapLevelFilter, setFacilityShown, setLevelShown, setMtbLevelShown, setShown } from "./stressStyle.js";
 
 const LINE: LonLat[] = Array.from({ length: 50 }, (_, i) => [-77.05 + i * 0.0005, 38.9]);
 const ROUTE = {
@@ -503,13 +503,14 @@ test("on a ride started with ice possible, the snowflake opens the levels and on
   }
 });
 
-// A level, bike facility or trail difficulty faded from a map key in Go or Plan (stressStyle.js mapLevelFilter) does
-// not carry into the ride, where no key shows it: the ride starts with everything on the map.
-test("starting a ride brings back every level, bike facility and trail difficulty faded from a map key", async () => {
+// A level, surface, bike facility or trail difficulty faded from a map key in Go or Plan (stressStyle.js
+// mapLevelFilter) does not carry into the ride, where no key shows it: the ride starts with everything on the map.
+test("starting a ride brings back every level, surface, bike facility and trail difficulty faded from a map key", async () => {
   setLevelShown(4, false);
+  setShown("surfaces", "gravel", false);
   setFacilityShown("lane", false);
   setMtbLevelShown(3, false);
-  assert.notDeepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: [], mtb: [] });
+  assert.deepEqual(mapLevelFilter(), { levels: [4], surfaces: ["gravel"], facilities: ["lane"], mtb: [3] });
   const screen = await render(ride());
   assert.deepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: [], mtb: [] });
   await screen.unmount();

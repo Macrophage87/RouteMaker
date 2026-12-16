@@ -538,7 +538,7 @@ export const GO_KEY_SHOW_ALL = t("Show all");
 /** The toggles' keyboard way to show only one, in their accessible description. */
 export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 /** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap a row to fade or show it; hold or Ctrl-click to show only that one.";
+export const PLAN_KEY_HINT = "Tap a row to fade it; hold or Ctrl-click to show only that one.";
 export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 
 /**
@@ -551,15 +551,18 @@ const keysId = (id: string) => `${id}-keys`;
 type Group = "levels" | "surfaces" | "facilities" | "mtb";
 type Key = number | string;
 
-/** A key's row as its group's toggle; `keys` are what it fades on the map (Go's level: the level and its half step). */
+/**
+ * A key's row as its group's toggle; `keys` are what it fades on the map (Go's level: the level and its half step). It
+ * shows as on while none of its keys is faded.
+ */
 function toggle(faded: ReturnType<typeof useMapLevelFilter>, group: Group, keys: Key | Key[], swatch: ReactElement, short: string, label: string, describedBy: string, className?: string) {
-  const first = ([] as Key[]).concat(keys)[0];
+  const all = ([] as Key[]).concat(keys);
   return h(ToggleRow, {
-    key: `${group}-${first}`,
+    key: `${group}-${all[0]}`,
     swatch,
     short,
     label,
-    shown: !(faded[group] as readonly Key[]).includes(first),
+    shown: !all.some((k) => (faded[group] as readonly Key[]).includes(k)),
     onToggle: (on) => setShown(group, keys, on),
     onOnly: () => showOnly(group, keys),
     describedBy,
@@ -569,27 +572,29 @@ function toggle(faded: ReturnType<typeof useMapLevelFilter>, group: Group, keys:
 
 /**
  * A group's Show all (the owner, 2026-12-16: "a clear reset/show all button, not just a link text"), while a row of
- * it is faded: that group's rows only. It moves the focus to the group's first toggle, as it goes itself once pressed.
+ * it is faded: that group's rows only (`groups`: Go's map key, its road groups). Named for screen readers with its
+ * group (`name`, visually hidden), as a key can have several. It moves the focus to the group's first toggle, as it
+ * goes itself once pressed.
  */
-function ShowAll({ group, label = "Show all" }: { group: Group; label?: string }): ReactElement | null {
+function ShowAll({ groups, name, label = "Show all" }: { groups: readonly Group[]; name: string; label?: string }): ReactElement | null {
   const state = useMapLevelFilter();
-  if (!anyFaded(group, state)) return null;
+  if (!groups.some((group) => anyFaded(group, state))) return null;
   const reset = (event: MouseEvent<HTMLButtonElement>) => {
     const first = event.currentTarget.closest(".legend-group, .go-map-key, .mtb-trail-legend")?.querySelector<HTMLButtonElement>(".legend-toggle");
-    showAllIn(group);
+    for (const group of groups) showAllIn(group);
     first?.focus();
   };
-  return h("button", { type: "button", className: "secondary legend-show-all", onClick: reset }, label);
+  return h("button", { type: "button", className: "secondary legend-show-all", onClick: reset }, label, h("span", { className: "visually-hidden" }, ` ${name}`));
 }
 
-/** The hint, with its group's Show all (`group`) where the key is one group. The keyboard's words are for screen readers. */
-function LegendFilterBar({ id, hint, keys, group, showAll }: { id: string; hint: string; keys: string; group?: Group; showAll?: string }): ReactElement {
+/** The hint, with its key's Show all (`groups`, named `name`) where it has one. The keyboard's words are for screen readers. */
+function LegendFilterBar({ id, hint, keys, groups, name = "", showAll }: { id: string; hint: string; keys: string; groups?: readonly Group[]; name?: string; showAll?: string }): ReactElement {
   return h(
     "p",
     { className: "hint legend-filter" },
     h("span", null, hint),
     h("span", { id: keysId(id), className: "visually-hidden" }, keys),
-    group ? h(ShowAll, { group, label: showAll }) : null,
+    groups ? h(ShowAll, { groups, name, label: showAll }) : null,
   );
 }
 
@@ -603,7 +608,7 @@ function LegendBox({ id, name, group, before, after, children }: { id: string; n
 
 /** One of Plan's filter groups in its box: its notes, its list of toggles, then its Show all. */
 const legendGroup = (id: string, name: string, group: Group, rows: ReactElement[], notes: { before?: ReactElement; after?: ReactElement } = {}) =>
-  h(LegendBox, { id: `${id}-${group}`, name, group, before: notes.before, after: notes.after }, [h("ul", { key: "rows", className: "legend" }, ...rows), h(ShowAll, { key: "all", group })]);
+  h(LegendBox, { id: `${id}-${group}`, name, group, before: notes.before, after: notes.after }, [h("ul", { key: "rows", className: "legend" }, ...rows), h(ShowAll, { key: "all", groups: [group], name })]);
 
 /**
  * The mountain-bike trail layer's rows (452a, 456): the unrated trails' brown dashes, then each level, in words.
@@ -644,7 +649,7 @@ export function MtbTrailLegend(): ReactElement | null {
     { className: "mtb-trail-legend" },
     h(LegendBox, { id: `${id}-mtb`, name: MTB_KEY_TITLE, group: "mtb" }, [
       h("ul", { key: "rows", className: "legend" }, ...mtbRows(faded, keysId(id))),
-      h(LegendFilterBar, { key: "bar", id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, group: "mtb", showAll: GO_KEY_SHOW_ALL }),
+      h(LegendFilterBar, { key: "bar", id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["mtb"], name: MTB_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }),
     ]),
   );
 }
@@ -687,7 +692,7 @@ export function StressLegend({
     // the half step above it (2026-10-30: half steps in colours of their own), each a toggle of its own.
     legendGroup(
       id,
-      "Traffic stress",
+      "Stress level",
       "levels",
       tiers.flatMap((tier, i) => [
         levelRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label),
@@ -772,7 +777,8 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           )
         : null,
     ),
-    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, group: "levels", showAll: GO_KEY_SHOW_ALL }) : null,
+    // Its Show all clears the surface and bike facility fades too: Plan's, shared, and Go has no rows for them.
+    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["levels", "surfaces", "facilities"], name: GO_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }) : null,
     levels ? h(StressPageLink, null) : null,
   );
 }
