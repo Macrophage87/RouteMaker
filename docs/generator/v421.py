@@ -171,11 +171,11 @@ estimated from the LTS tables.""", 1),
         ("""<p>Map data is not always right. RouteMaker's owner can change a road's rating up""",
          """<p>Map data is not always right. Raters rate a road again when its facts change or riders answer a
     survey spot on it, and RouteMaker's owner can also change a road's rating up""", 1),
-        # Only big departures get a second, skeptical look, not every call.
+        # The 2026 review: skeptics checked every level that differed, not only big departures.
         ("""rated again from all the data RouteMaker holds,
 and checked by skeptical reviewers.""",
          """rated again from all the data RouteMaker holds;
-big departures were checked by skeptical reviewers.""", 1),
+any level that differed from an agency's, the estimate or the map was checked by skeptical reviewers.""", 1),
         ("""A small number of
     roads have a rating set by hand (see <a href="#corrections">Corrections</a>).</p>""",
          """Roads a rater has rated take

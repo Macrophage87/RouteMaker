@@ -992,8 +992,12 @@ def rating_rows(row: dict) -> list[dict]:
     # An agency's rating loaded as a row is listed once, as that agency's.
     if isinstance(override, dict) and override.get("source") not in agencies:
         source = override.get("source")
+        # The owner's own road-panel edit stays his (override_source); other rows are a rater's.
+        owner_edit = override_source(row) == OWNER
         label, named = {
-            agency_lts.OWNER: ("Raters' rating", RATERS),
+            agency_lts.OWNER: ("Owner's rating", OWNER)
+            if owner_edit
+            else ("Raters' rating", RATERS),
             agency_lts.COMMUNITY: ("Community rating", COMMUNITY),
         }.get(source, (f"{override.get('name')} rates it", str(override.get("name"))))
         value = _level_text(override["level"])
@@ -1026,12 +1030,12 @@ def rating_rows(row: dict) -> list[dict]:
         rows.append(_row("Starting estimate", value, CLASSIFIER))
     if used in _USED_WORDS:
         whose = {
-            agency_lts.OWNER: RATERS,
+            agency_lts.OWNER: OWNER if override_source(row) == OWNER else RATERS,
             agency_lts.COMMUNITY: COMMUNITY,
-            agency_lts.FORMULA_USED: CLASSIFIER,
-            agency_lts.PAINTED_LANE_USED: CLASSIFIER,
-        }.get(used, OWNER)
+        }.get(used, CLASSIFIER)
         words = _USED_WORDS[used]
+        if used == agency_lts.OWNER and whose == OWNER:
+            words = "the owner's rating is used (it comes first)"
         if used == agency_lts.FORMULA_USED and all(
             agency_lts.PROHIBITING_LEVELS.get(r.get("agency")) == float(r["level"])
             for r in held["agencies"]
