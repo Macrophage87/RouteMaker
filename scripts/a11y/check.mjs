@@ -1140,10 +1140,10 @@ if (mine(3)) {
   check("mtb layer: a Mass Ride has the same switch", ax?.role === "switch" && ax?.name === "Mountain-bike trails", JSON.stringify(ax));
   await p.eval("document.querySelector('#mtb-trails-switch').click(); true");
   await sleep(200);
-  const row = await p.eval("(() => { const e = document.querySelector('#sheet-layers .mass-legend') && document.querySelector('#sheet-layers [aria-label=\"Mountain-bike trail legend\"] li.mtb-trail'); return e ? e.textContent : null; })()");
+  const row = await p.eval("(() => { const e = document.querySelector('#sheet-layers .mass-legend') && document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail'); return e ? e.textContent : null; })()");
   check("mtb layer: with it on, the Mass Ride legend has the trail's row in words", !!row && row.startsWith("Mountain-bike trailOnly off-road ride types route on these"), JSON.stringify(row));
   // 456: and a row a level, its number and colour in words.
-  const massLevels = await p.eval(`[...document.querySelectorAll('#sheet-layers [aria-label="Mountain-bike trail legend"] li.mtb-level')].map((e) => e.textContent)`);
+  const massLevels = await p.eval(`[...document.querySelectorAll('#sheet-layers .legend-mtb .legend li.mtb-level')].map((e) => e.textContent)`);
   check("mtb layer: the Mass Ride legend names each difficulty level in words (456)",
     Array.isArray(massLevels) && massLevels.length === 4 && ["green", "blue", "black", "red"].every((c, i) => massLevels[i].startsWith(`Level ${i + 1} (${c})Mountain-bike trail rated `)), JSON.stringify(massLevels));
   // Leave the browser as the later sections expect it: the layer off.
@@ -2086,7 +2086,7 @@ if (mine(15)) {
   const legend = await p.eval(`(() => { const u = document.querySelector('.mass-legend'); if (!u) return null;
     return { name: u.getAttribute('aria-label'), rows: [...u.querySelectorAll('li')].map((li) => li.textContent), swatchesHidden: [...u.querySelectorAll('svg')].every((v) => v.getAttribute('aria-hidden') === 'true'),
       heading: document.getElementById('layers-heading')?.textContent, toggle: document.getElementById(document.querySelector('#show-stress')?.getAttribute('aria-labelledby') ?? '')?.textContent.trim(),
-      stressLegend: !!document.querySelector('[aria-label="Traffic stress legend"]') }; })()`);
+      stressLegend: !!document.querySelector('.legend-levels .legend') }; })()`);
   check("capacity: the legend lists the four bands in order, then Avoid, each in words, named for the speed",
     gotLegend && legend?.rows.length === 5 && JSON.stringify(legend.rows.slice(0, 4)) === JSON.stringify(["Under 60: bottleneck", "60 to 120: tight", "120 to 200: good", "200 and up: wide open"]) && legend.rows[4] === "Marked Avoid: no capacity given" && /^Riders per minute at 6 to 8 mph \(10 to 13 km\/h\)$/.test(legend.name), JSON.stringify(legend));
   check("capacity: its swatches are hidden from a screen reader, the heading and the switch say riders per minute, and no stress legend is there",
@@ -2151,17 +2151,17 @@ if (mine(5)) {
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70), stressTiles: "capacity" });
   await openSheet(p, "Legend");
   await sleep(1500);
-  const other = await p.eval("({ mass: !!document.querySelector('.mass-legend'), stress: !!document.querySelector('[aria-label=\"Traffic stress legend\"]'), figures: !!document.querySelector('.capacity-stats') })");
+  const other = await p.eval("({ mass: !!document.querySelector('.mass-legend'), stress: !!document.querySelector('.legend-levels .legend'), figures: !!document.querySelector('.capacity-stats') })");
   check("capacity: another ride type keeps the traffic stress legend and panel, with no riders-per-minute figures", !other.mass && other.stress && !other.figures, JSON.stringify(other));
   check("capacity: another ride type asks for no Mass Ride tile, and draws the stress map", p.tileRequests.mass === 0 && p.tileRequests.stress > 1, JSON.stringify(p.tileRequests));
   // OWNER-DECISIONS 452a: the mountain-bike trails draw in a not-for-routes look, and the stress legend has a row
   // for it in words, in the list, on screen and not behind the zoom fold, its swatch hidden from a screen reader.
   // 454: only while their layer is on, which is off until the rider turns it on.
   check("legend: no mountain-bike trail row while their layer is off, as it is by default (454)",
-    await p.eval(`!document.querySelector('#sheet-layers [aria-label="Mountain-bike trail legend"] li.mtb-trail, #sheet-layers [aria-label="Mountain-bike trail legend"] li.mtb-level')`));
+    await p.eval(`!document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail, #sheet-layers .legend-mtb .legend li.mtb-level')`));
   await p.eval("document.querySelector('#mtb-trails-switch').click(); true");
   await sleep(200);
-  const mtb = await p.eval(`(() => { const e = document.querySelector('#sheet-layers [aria-label="Mountain-bike trail legend"] li.mtb-trail'); if (!e) return null;
+  const mtb = await p.eval(`(() => { const e = document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail'); if (!e) return null;
     const svg = e.querySelector('svg');
     return { text: e.textContent, folded: !!e.closest('details:not([open])'), hidden: !!e.closest('[aria-hidden="true"], [hidden], [inert]'),
       onScreen: e.getClientRects().length > 0, swatchHidden: svg?.getAttribute('aria-hidden') === 'true',
@@ -2170,7 +2170,7 @@ if (mine(5)) {
     !!mtb && mtb.text.startsWith("Mountain-bike trailOnly off-road ride types route on these") && !mtb.folded && !mtb.hidden && mtb.onScreen && mtb.swatchHidden && !mtb.oldLine, JSON.stringify(mtb));
   // 456: a row a difficulty level after it, the level's number and colour in words (never colour alone), in view,
   // its swatch hidden from a screen reader.
-  const levels = await p.eval(`[...document.querySelectorAll('#sheet-layers [aria-label="Mountain-bike trail legend"] li.mtb-level')].map((e) => ({
+  const levels = await p.eval(`[...document.querySelectorAll('#sheet-layers .legend-mtb .legend li.mtb-level')].map((e) => ({
     text: e.textContent, folded: !!e.closest('details:not([open])'), onScreen: e.getClientRects().length > 0,
     swatchHidden: e.querySelector('svg')?.getAttribute('aria-hidden') === 'true' }))`);
   check("legend: a row a mountain-bike level, 1 to 4, named in words with its colour, in view, swatch aria-hidden (456)",
@@ -2182,7 +2182,7 @@ if (mine(2)) {
   const p = await open({ route: S_MASS, hash: hashFor("mass-ride", 0), stressTiles: true });
   await openSheet(p, "Legend");
   await sleep(1500);
-  const old = await p.eval("({ mass: !!document.querySelector('.mass-legend'), stress: !!document.querySelector('[aria-label=\"Traffic stress legend\"]'), figures: !!document.querySelector('.capacity-stats'), bar: !!document.querySelector('.stress-bar') })");
+  const old = await p.eval("({ mass: !!document.querySelector('.mass-legend'), stress: !!document.querySelector('.legend-levels .legend'), figures: !!document.querySelector('.capacity-stats'), bar: !!document.querySelector('.stress-bar') })");
   check("capacity: a Mass Ride on a table without the column (no rpm in the tiles or the route) shows its current styling: the stress legend, bar and no figures", !old.mass && old.stress && !old.figures && old.bar, JSON.stringify(old));
   // Accessibility review S2: the map it draws is the one that legend describes. The stress layers stay on (they ask
   // for tiles beyond MapView's one probe), the Mass Ride layers stay off, and DC only is still said beside the mask.
@@ -2943,7 +2943,7 @@ if (mine(3)) {
   const p = await open();
   await openSheet(p, "Legend");
   await p.eval("document.getElementById('layers-heading')?.scrollIntoView({ block: 'center' }); true");
-  await p.waitFor("!!document.querySelector('[aria-label=\"Traffic stress legend\"]')", 15000);
+  await p.waitFor("!!document.querySelector('.legend-levels .legend')", 15000);
   const link = await p.eval(`(() => { const a = document.querySelector('.stress-page-link a'); if (!a) return null;
     return { href: a.getAttribute('href'), target: a.getAttribute('target'), shown: a.getBoundingClientRect().height > 0, inLegend: !!a.closest('#stress-section-body') }; })()`);
   const ax = await axNode(p, ".stress-page-link a");
@@ -5734,7 +5734,7 @@ if (mine(1)) {
   const closed = await p.eval("({ button: !!document.querySelector('.legend-button'), sheet: !!document.getElementById('sheet-legend'), hidden: document.getElementById('stress-section-body')?.hidden })");
   await p.eval("document.querySelector('[aria-controls=\"stress-section-body\"]')?.click(); true");
   await sleep(300);
-  const opened = await p.eval("({ stress: !!document.querySelector('#stress-section-body [aria-label=\"Traffic stress legend\"]'), junctions: !!document.querySelector('#stress-section-body .junction-legend'), shown: (document.querySelector('#stress-section-body [aria-label=\"Traffic stress legend\"]')?.getBoundingClientRect().height ?? 0) > 0 })");
+  const opened = await p.eval("({ stress: !!document.querySelector('#stress-section-body .legend-levels .legend'), junctions: !!document.querySelector('#stress-section-body .junction-legend'), shown: (document.querySelector('#stress-section-body .legend-levels .legend')?.getBoundingClientRect().height ?? 0) > 0 })");
   check("legend: no Legend button or sheet; the traffic stress section holds the stress and junction keys, shown when it is opened",
     !closed.button && !closed.sheet && closed.hidden === true && opened.stress && opened.junctions && opened.shown, JSON.stringify({ closed, opened }));
   await p.close();

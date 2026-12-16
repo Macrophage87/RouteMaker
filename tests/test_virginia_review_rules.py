@@ -185,5 +185,5 @@ def test_the_road_panel_shows_the_formulas_half_step_where_an_agency_is_used() -
     assert result.formula_half is True
     held = json.loads(writers._ratings_json(result))
     rows = segment_info.rating_rows({"stress_ratings": json.dumps(held)})
-    line = next(row["value"] for row in rows if row["label"] == "RouteMaker's formula")
+    line = next(row["value"] for row in rows if row["label"] == "Starting estimate")
     assert line.startswith("LTS 2.5")

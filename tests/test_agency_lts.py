@@ -662,12 +662,13 @@ def test_a_mapped_facility_sets_ddots_2020_rating_aside(monkeypatch) -> None:
     assert result.agency_ratings == (AgencyRating("ddot", 4),)
     assert agency_lts.SUPERSEDED_WHERE_FACILITY["ddot"] in result.rule
     assert (result.formula_tier, result.formula_rule) == (Stress.LTS2, "bike lane, 25 mph")
-    # The road panel says the formula's tier is used, not DDOT's, and why.
+    # The road panel says the classifier's estimate is used, not DDOT's, and why.
     held = json.loads(writers._ratings_json(result))
     assert held["used"] == agency_lts.FORMULA_USED and held["formula"] == 2
     rows = segment_info.rating_rows({"stress_ratings": json.dumps(held)})
     assert not any("(used" in row["value"] for row in rows if "DDOT" in row["label"])
-    assert any(row["label"] == "Used" and "formula is used" in row["value"] for row in rows)
+    used = [row["value"] for row in rows if row["label"] == "Used"]
+    assert used and used[0].startswith("Not yet rated; estimated from the LTS tables.")
     # With no facility mapped DDOT's level is used, as before.
     assert agency_lts.apply(lane, [AgencyRating("ddot", 4)]).tier is Stress.LTS4
 
