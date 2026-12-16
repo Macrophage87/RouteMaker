@@ -137,7 +137,7 @@ export const LISTS: { key: ListKey; label: string }[] = [
   { key: "sidepath", label: "Side path not mapped" },
   { key: "works_closure", label: "Industrial, golf and track closures" },
   { key: "rematch", label: "Overrides not re-matched" },
-  { key: "painted_lane", label: "Painted lanes, agency against formula" },
+  { key: "painted_lane", label: "Painted lanes, agency against the starting estimate" },
   { key: "dc_no_bike", label: "DC ways closed to bikes" },
   { key: "facts_changed", label: "Facts changed since rated" },
   { key: "suggestions", label: "Rider suggestions" },

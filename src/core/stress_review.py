@@ -9,9 +9,9 @@ heaviest compares two whole segment tables:
 
 - `rebuild`: the ways whose level or bicycle access differs between the build waiting in the
   staging schema and the live one (old and new level, the rule and the rating that decided each);
-- `disagreement`: ways whose ratings disagree by at least a whole step: RouteMaker's formula, the
-  local governments' ratings (DDOT, Montgomery Planning, MDOT SHA), an owner or community
-  override, riders' open suggestions, and OSM's own tags where DDOT's data changed the tier (the
+- `disagreement`: ways whose ratings disagree by at least a whole step: the starting estimate, the
+  local governments' ratings (DDOT, Montgomery Planning, MDOT SHA), a raters' or community
+  rating, riders' open suggestions, and OSM's own tags where DDOT's data changed the tier (the
   rebuild's dc-osm-discrepancies report), and the agencies whose public use is pending
   (`agency_lts.PENDING_AGENCIES`: Arlington, Alexandria), read only here from an admin-only file
   outside the repository (`pending_ratings`): shown and counted in the spread, never deciding a
@@ -86,8 +86,8 @@ FORMULA = "formula"
 SUGGESTIONS = "suggestions"
 OSM = "osm"
 SOURCE_NAMES = {
-    FORMULA: "RouteMaker's formula",
-    agency_lts.OWNER: "Owner override",
+    FORMULA: "Starting estimate",
+    agency_lts.OWNER: "RouteMaker's raters",
     agency_lts.COMMUNITY: "Community rating",
     SUGGESTIONS: "Riders' open suggestions",
     OSM: "OSM's tags alone (DDOT's data changed it)",
@@ -1271,7 +1271,7 @@ def kind_label(queue: str, kind: str) -> str:
     if queue == Queue.DISAGREEMENT:
         return " and ".join(source_name(k) for k in kind.split("-") if k)
     if queue == Queue.PAINTED_LANE and kind:
-        return f"{source_name(kind)} against the formula"
+        return f"{source_name(kind)} against the starting estimate"
     if queue == Queue.NARROW_RURAL:
         try:
             return f"Now {level_label(float(kind))}"
