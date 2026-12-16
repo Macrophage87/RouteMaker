@@ -684,6 +684,7 @@ def _joined(trip, cut_read, cut_from, ctx: refine.Context, deadline, info: dict,
     taken by `takes` already."""
     before, before_read, owners, pieces, reds_n, busy_n, avoided, _seen = cut_from
     read = None
+    joined = before
     try:
         joined = join(trip, owners, before, pieces)
         if joined is before:
@@ -692,7 +693,7 @@ def _joined(trip, cut_read, cut_from, ctx: refine.Context, deadline, info: dict,
     except (routing.DeadlineExceeded, routing.RouterUnavailable) as failure:
         info["limited"] = info["limited"] or "time"
         info["down"] = isinstance(failure, routing.RouterUnavailable)
-        return joined, cut_read, False
+        return (before, before_read, False) if joined is before else (joined, cut_read, False)
     except routing.RouterRefused:
         info["limited"] = info["limited"] or "unread"
     except Exception:  # noqa: BLE001 - the route before the cut is answered
@@ -700,7 +701,16 @@ def _joined(trip, cut_read, cut_from, ctx: refine.Context, deadline, info: dict,
         info["limited"] = info["limited"] or "error"
     # As any way round: fewer reds, or no more and less busy-crossing cost.
     orange = read is not None and refine.red_count(read) >= refine.red_count(before_read)
-    if read is not None and takes(read, before_read, ctx, loop, (joined, before), info, orange):
+    try:
+        taken = read is not None and takes(
+            read, before_read, ctx, loop, (joined, before), info, orange
+        )
+    except (routing.DeadlineExceeded, routing.RouterUnavailable) as failure:
+        # Out of time weighing it (Novice's walk check): every way round already passed.
+        info["limited"] = info["limited"] or "time"
+        info["down"] = isinstance(failure, routing.RouterUnavailable)
+        return joined, cut_read, False
+    if taken:
         return joined, read, False
     logger.info(
         "red crossings: the stretches' ways round undone (%s)",

@@ -1009,6 +1009,36 @@ def test_a_cut_routes_ways_round_are_kept_where_the_joined_reading_runs_out_of_t
     assert info["limited"] == ("time" if down else "time_orange")
 
 
+def test_a_joined_route_weighed_past_the_clock_is_kept_not_raised(monkeypatch):
+    # Before (the PR #1739 final check): `takes` on the joined route (Novice's walk check)
+    # ran outside the pass's guard, so the clock running out there raised into the plan.
+    trip = trip_of_line(east(0.0, 130_000.0), 112.0)
+    crossings = [event(m, cost_ft=2500.0) for m in (10_000.0, 20_000.0)]
+    through = long_reader(crossings, 130.0)
+
+    def read(trip):
+        if not detoured(trip):
+            return through(trip)
+        return dataclasses.replace(through(trip), events=[])
+
+    Router(monkeypatch, read, window_answer())
+    real_takes = red_crossings.takes
+    calls = {"n": 0}
+
+    def counting(read, before, ctx, loop, trips, *args, **kwargs):
+        calls["n"] += 1
+        if len(trips[0]["legs"]) == 1 and detoured(trips[0]):
+            raise routing.DeadlineExceeded()
+        return real_takes(read, before, ctx, loop, trips, *args, **kwargs)
+
+    monkeypatch.setattr(red_crossings, "takes", counting)
+    ctx = context()
+    ctx.seek_climb = True
+    out, info = red_crossings.settle(trip, ctx, searched=False)
+    assert calls["n"] > 0 and len(out["legs"]) == 1 and detoured(out)
+    assert info["limited"] == "time_orange" and info["avoided"] == 2
+
+
 def test_a_lone_red_is_asked_before_the_orange_stretches_spend_the_asks(monkeypatch):
     # Before (the PR #1739 review): the stretches were asked first, so three stretches of
     # oranges with no way round (two asks each) spent six asks and the red alone on the
