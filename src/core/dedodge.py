@@ -529,10 +529,14 @@ def _request(
         there["heading"] = int(round(in_edge.heading_in)) % 360
     request["locations"] = [here, there]
     # And what the passes before kept out: Mountain Bike's trails above the rider's level
-    # and the red crossings the red pass went round (`refine.Context.level_excludes`,
-    # `red_excludes`; the 2026-11-08 hunt, P1), so the main road's stretch never brings
-    # either back.
-    kept = [*(ctx.level_excludes or []), *(ctx.red_excludes or [])]
+    # and the red and orange crossings the red pass went round (`refine.Context.level_excludes`,
+    # `red_excludes`, `busy_excludes`; the 2026-11-08 hunt, P1), so the main road's stretch
+    # never brings one back.
+    kept = [
+        *(ctx.level_excludes or []),
+        *(ctx.red_excludes or []),
+        *(getattr(ctx, "busy_excludes", None) or []),
+    ]
     request["exclude_locations"] = kept[: max(0, 200 - len(excludes))] + [
         {"lon": lon, "lat": lat} for lon, lat in excludes
     ]

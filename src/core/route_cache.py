@@ -561,8 +561,9 @@ def key_for(
 
 # The trail seek's and the red-crossing pass's `limited` that say the answer was cut short
 # (not "nothing to do": a seek with no corridor, a way round that was busier, no way round).
-# Not the red pass's "time_orange": every red was asked round and only orange crossings were
-# left, which no pass asked before, so a long plan is not unkept for them alone.
+# Not the red pass's "time_orange" (the plan's deadline after every red was asked round, only
+# orange crossings left, which no pass asked before) nor its "asks" (its asks or its own time,
+# `refine.red_reserve_s`, spent): a long plan is not unkept, and planned again, for them alone.
 SEEK_CUT_SHORT = frozenset({"time", "table", "error", "unread"})
 RED_CUT_SHORT = frozenset({"time", "unread", "error"})
 
