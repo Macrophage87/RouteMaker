@@ -305,8 +305,8 @@ test("the bike-facility legend's words follow the lane switch, in plain words", 
   withSwitches(false, false, () => assert.ok(legendHtml().includes(facilityLegendHint(false))));
   withSwitches(false, true, () => assert.ok(legendHtml().includes(facilityLegendHint(true))));
   // One short line (the owner, 2026-12-16: "try using fewer words"); the switch's own name says what it shows.
-  assert.equal(facilityLegendHint(false), "Rails beside the stress line. Painted lanes on LTS 4+ hidden.");
-  assert.equal(facilityLegendHint(true), "Rails beside the stress line.");
+  assert.equal(facilityLegendHint(false), "Painted lanes on LTS 4+ hidden unless switched on.");
+  assert.equal(facilityLegendHint(true), "");
   for (const on of [false, true]) assert.doesNotMatch(facilityLegendHint(on), /LTS 4 and Avoid|path edges/);
 });
 
@@ -320,8 +320,8 @@ test("the legend passes the zoom and whether the overlay is on to the zoom notes
 
 test("the trails' key has a row for their line, in words, at every zoom, while their layer is on, and the stress list does not repeat it (OWNER-DECISIONS 452a, 454; the owner, 2026-10-19)", () => {
   assert.deepEqual(MTB_LEGEND, {
-    short: "Mountain-bike trail",
-    label: "Unrated, brown dashes. Off-road ride types only.",
+    short: "Unrated",
+    label: "Brown dashes. Off-road ride types.",
   });
   for (const strong of [false, true]) {
     withSwitches(strong, false, () => {
@@ -433,7 +433,7 @@ test("the legend has a Surface unknown row: LTS 1's casing and line in short das
     });
   }
   // Plain US English, what it is, in a few words; no jargon, no colour as the only cue.
-  assert.equal(UNKNOWN_SURFACE_LEGEND, "Trail, surface not mapped");
+  assert.equal(UNKNOWN_SURFACE_LEGEND, "Paved or unpaved");
   assert.doesNotMatch(UNKNOWN_SURFACE_LEGEND, /colour|tile|property|null/);
 });
 

@@ -78,7 +78,7 @@ export const PAVED_RUN_MI = { 11: 2.5, 10: 5 };
  */
 export const MTB_LEGEND: { short: string; label: string } | null = MTB_TRAILS_ROUTABLE
   ? null
-  : { short: "Mountain-bike trail", label: "Unrated, brown dashes. Off-road ride types only." };
+  : { short: "Unrated", label: "Brown dashes. Off-road ride types." };
 
 type MtbLevel = (typeof MTB_LEVELS)[number];
 
@@ -234,7 +234,7 @@ export function StressPageLink({ className }: { className?: string }): ReactElem
 }
 
 /**
- * The surface rows' words, a few each (the owner, 2026-12-16: "try using fewer words"; the help pages keep the detail).
+ * The surface rows' words, a few each (the owner, 2026-12-16: "try using fewer words"; the road panel names a way's own surface).
  * The unpaved (dirt) row: dirt, grass or another natural surface, or a rutted track.
  */
 export const UNPAVED_LEGEND = "Brown; darker = busier";
@@ -246,18 +246,18 @@ export const GRAVEL_LEGEND = "Grey; darker = busier";
  * The surface-unknown line's entry (OWNER-DECISIONS 376, A): what it is, in words. A park path or trail away from roads
  * with no surface in OpenStreetMap; one beside a road, or built for bicycles, shows as paved.
  */
-export const UNKNOWN_SURFACE_LEGEND = "Trail, surface not mapped";
+export const UNKNOWN_SURFACE_LEGEND = "Paved or unpaved";
 
 /**
  * The bike-facility legend's line, with the lane switch's state: painted lanes on LTS 4 and above (Avoid too) are
  * hidden unless "Show bike lanes on high-stress roads" (HIGH_STRESS_LANES_LABEL) is on.
  */
 export function facilityLegendHint(showHighLanes: boolean): string {
-  return showHighLanes ? "Rails beside the stress line." : "Rails beside the stress line. Painted lanes on LTS 4+ hidden.";
+  return showHighLanes ? "" : "Painted lanes on LTS 4+ hidden unless switched on.";
 }
 
 /** The None row's words: a street with sharrows counts as one with no bike facility. */
-export const NONE_FACILITY_LEGEND = "Sharrows included";
+export const NONE_FACILITY_LEGEND = "Mixed traffic, sharrows too";
 
 /** The swatch's drawing: its line runs from x 2 for LEGEND_SWATCH_PX. */
 const X1 = 2;
@@ -720,7 +720,7 @@ export function StressLegend({
           // Sharrows are no facility: said in the row, not a note of its own.
           toggle(faded, "facilities", "none", lts1, "None", NONE_FACILITY_LEGEND, describedBy),
         ],
-        { before: h("p", { className: "hint" }, facilityLegendHint(showHighLanes)) },
+        { before: facilityLegendHint(showHighLanes) ? h("p", { className: "hint" }, facilityLegendHint(showHighLanes)) : undefined },
       ),
   );
 }

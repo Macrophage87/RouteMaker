@@ -1141,7 +1141,7 @@ if (mine(3)) {
   await p.eval("document.querySelector('#mtb-trails-switch').click(); true");
   await sleep(200);
   const row = await p.eval("(() => { const e = document.querySelector('#sheet-layers .mass-legend') && document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail'); return e ? e.textContent : null; })()");
-  check("mtb layer: with it on, the Mass Ride legend has the trail's row in words", !!row && row.startsWith("Mountain-bike trailUnrated, brown dashes. Off-road ride types only."), JSON.stringify(row));
+  check("mtb layer: with it on, the Mass Ride legend has the trail's row in words", !!row && row.startsWith("UnratedBrown dashes. Off-road ride types."), JSON.stringify(row));
   // 456: and a row a level, its number and colour in words.
   const massLevels = await p.eval(`[...document.querySelectorAll('#sheet-layers .legend-mtb .legend li.mtb-level')].map((e) => e.textContent)`);
   check("mtb layer: the Mass Ride legend names each difficulty level in words (456)",
@@ -2167,7 +2167,7 @@ if (mine(5)) {
       onScreen: e.getClientRects().length > 0, swatchHidden: svg?.getAttribute('aria-hidden') === 'true',
       oldLine: !!document.querySelector('#sheet-layers .mtb-hidden') }; })()`);
   check("legend: a row says in words which ride types route on a mountain-bike trail, in view and not in a fold, swatch aria-hidden (452a; the owner, 2026-10-19)",
-    !!mtb && mtb.text.startsWith("Mountain-bike trailUnrated, brown dashes. Off-road ride types only.") && !mtb.folded && !mtb.hidden && mtb.onScreen && mtb.swatchHidden && !mtb.oldLine, JSON.stringify(mtb));
+    !!mtb && mtb.text.startsWith("UnratedBrown dashes. Off-road ride types.") && !mtb.folded && !mtb.hidden && mtb.onScreen && mtb.swatchHidden && !mtb.oldLine, JSON.stringify(mtb));
   // 456: a row a difficulty level after it, the level's number and colour in words (never colour alone), in view,
   // its swatch hidden from a screen reader.
   const levels = await p.eval(`[...document.querySelectorAll('#sheet-layers .legend-mtb .legend li.mtb-level')].map((e) => ({

@@ -169,9 +169,9 @@ test("Plan's groups each sit in their own box under a heading that names it, wit
   assert.deepEqual(rows("Bike infrastructure"), ["Protected", "None"]);
   assert.match(screen.get("group", "Stress level").textContent ?? "", /Half steps from zoom/, "the half-step note in its box");
   const infra = screen.get("group", "Bike infrastructure").textContent ?? "";
-  assert.match(infra, /Rails beside the stress line\./, "the facility hint in its box");
+  assert.match(infra, /Painted lanes on LTS 4\+ hidden unless switched on\./, "the facility hint in its box");
   // Sharrows are said on None's own row, not in a note after the list.
-  assert.equal(screen.button("None").closest("li")?.textContent, "NoneSharrows included");
+  assert.equal(screen.button("None").closest("li")?.textContent, "NoneMixed traffic, sharrows too");
   assert.doesNotMatch(screen.get("group", "Surface").textContent ?? "", /Sharrows|Half steps/);
   await click(screen.button("Dirt"));
   const showAll = screen.button("Show all Surface");
@@ -313,13 +313,13 @@ test("Plan's rows say a few words or none beside their names, never their names 
     ["Paved", null],
     ["Gravel", "Grey; darker = busier"],
     ["Dirt", "Brown; darker = busier"],
-    ["Surface unknown", "Trail, surface not mapped"],
+    ["Surface unknown", "Paved or unpaved"],
   ]);
   assert.deepEqual(words("Bike infrastructure"), [
     ["Path", "Off-road"],
     ["Protected", "Separated from traffic"],
     ["Painted", "No separation"],
-    ["None", "Sharrows included"],
+    ["None", "Mixed traffic, sharrows too"],
   ]);
   for (const [name, label] of [...words("Surface"), ...words("Bike infrastructure")]) {
     if (label === null) continue;
@@ -574,7 +574,7 @@ test("the faded overlay is a valid MapLibre style: each zoom curve stays outermo
 /** A key's own Show all (the screens share one page, and each key has its own). */
 const showAllIn = (root: HTMLElement) => [...root.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Show all")) as HTMLElement;
 
-const MTB_ROWS = ["Mountain-bike trail", "Level 1 (green)", "Level 2 (blue)", "Level 3 (black)", "Level 4 (red)"];
+const MTB_ROWS = ["Unrated", "Level 1 (green)", "Level 2 (blue)", "Level 3 (black)", "Level 4 (red)"];
 /** Which of Layers' mountain-bike difficulties show as pressed (shown on the map). */
 const mtbShown = (screen: { button(name: string): HTMLElement }) => MTB_ROWS.filter((name) => pressed(screen.button(name)) === "true");
 
@@ -632,7 +632,7 @@ test("Layers' mountain-bike legend: each difficulty is a toggle; a tap fades it,
     await click(showAllIn(screen.container));
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
     assert.equal(showAllCount(screen.container), 0);
-    assert.equal(document.activeElement, screen.button("Mountain-bike trail"), "the focus goes to the key's first row");
+    assert.equal(document.activeElement, screen.button("Unrated"), "the focus goes to the key's first row");
   }));
 
 test("a stress key's Show all leaves the faded trail difficulties faded, and the trails' Show all the stress levels", () =>
@@ -665,9 +665,9 @@ test("show only one difficulty: Ctrl-click, a held finger or Shift+Enter; again,
 
     mock.timers.enable({ apis: ["setTimeout"] });
     try {
-      await touch(screen.button("Mountain-bike trail"), HOLD_MS);
-      assert.deepEqual(mtbShown(screen), ["Mountain-bike trail"], "held: only it, and the click after it did not fade it");
-      await touch(screen.button("Mountain-bike trail"), HOLD_MS);
+      await touch(screen.button("Unrated"), HOLD_MS);
+      assert.deepEqual(mtbShown(screen), ["Unrated"], "held: only it, and the click after it did not fade it");
+      await touch(screen.button("Unrated"), HOLD_MS);
       assert.deepEqual(mtbShown(screen), MTB_ROWS, "held again: all back");
     } finally {
       mock.timers.reset();
