@@ -2440,18 +2440,18 @@ export function casingWidth(tier) {
  * map's, bottom first.
  */
 export const FACILITIES = [
-  { facility: "path", short: "Path", label: "Off-road bike path", color: "#4c1d95", rail: 2.5, dash: null },
+  { facility: "path", short: "Path", label: "Off-road", color: "#4c1d95", rail: 2.5, dash: null },
   // A beta tester, 2026-12-15: the violet-magenta rail (#a21caf, [0.3, 0.3]) read like Avoid's magenta and its fine
   // dash as a fuzz. A dark teal (16.4 CIEDE2000 from Avoid under every vision; 5.5 before) in longer curb blocks,
   // the route's own lane marks' [1.2, 0.8]; drawn 60%, so a path's solid rail still has the more ink.
   // `darkColor`: on the dark map the dark teal all but vanished (about 2:1 on its earth), so the rails there are a light
   // cyan-teal, 6:1 on it and 14 CIEDE2000 or more from LTS 1 and Avoid under every vision but tritanopia's 1.5 (5.8).
-  { facility: "protected", short: "Protected", label: "Protected bike lane", color: "#115e59", darkColor: "#22b8cf", rail: 4, dash: [1.2, 0.8] },
+  { facility: "protected", short: "Protected", label: "Separated from traffic", color: "#115e59", darkColor: "#22b8cf", rail: 4, dash: [1.2, 0.8] },
     // `strongRail`: the painted rail with the accessibility switch on (a pixel
   // of 0.9 px dots fades to far under its colour's 3.26:1 once antialiased;
   // SF6 of the salience review). Still the thinnest rail; the default is the
   // weakest of all.
-  { facility: "lane", short: "Painted", label: "Painted lane (no separation)", color: "#9370f0", rail: 1, strongRail: 1.5, dash: [0.14, 0.4] },
+  { facility: "lane", short: "Painted", label: "No separation", color: "#9370f0", rail: 1, strongRail: 1.5, dash: [0.14, 0.4] },
 ];
 
 /**

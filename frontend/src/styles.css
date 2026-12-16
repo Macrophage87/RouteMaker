@@ -13007,14 +13007,26 @@ dialog.plan-ride-settings .dial-ends {
   -webkit-touch-callout: none;
 }
 
-/* The mountain-bike legend in Layers (lib/stressLegend.ts MtbTrailLegend): its names ("Mountain-bike trail", "Level 1
-   (green)") are longer than a stress level's, so their column is wider. */
-.mtb-trail-legend .legend li {
-  grid-template-columns: 68px 96px 1fr;
+/* A boxed key (Plan's Stress level, Surface and Bike infrastructure, and the trails' key): one name column for the
+   box, as wide as its longest name ("Surface unknown", "Mountain-bike trail") up to 40% of the box, wrapping at a word
+   past that, and never narrower than its longest word, so a name never runs into its words (the owner, 2026-12-16, on
+   a phone: "Protected" ran into "Protected bike lane"). Each row and its button take the list's columns (subgrid);
+   without subgrid, a row's own. */
+.legend-group .legend {
+  display: grid;
+  grid-template-columns: 68px fit-content(40%) 1fr;
+  column-gap: 6px;
 }
 
-.mtb-trail-legend .legend li.legend-toggle-row > .legend-toggle {
-  grid-template-columns: 68px 96px;
+.legend-group .legend li.legend-toggle-row {
+  grid-column: 1 / -1;
+  grid-template-columns: 68px fit-content(40%) 1fr;
+  grid-template-columns: subgrid;
+}
+
+.legend-group .legend li.legend-toggle-row > .legend-toggle {
+  grid-template-columns: 68px fit-content(40%);
+  grid-template-columns: subgrid;
 }
 
 .legend.go-key li.legend-toggle-row > .legend-toggle {
