@@ -1,0 +1,1051 @@
+{
+ "version": 1,
+ "decided": "2026-12-15",
+ "decided_by": "the deployment owner",
+ "status": "Loaded on the PC 2026-12-16 with the owner's go, after the loader dry run (create 26, retire 26), override ids 1605977-1606002. Group and retire reasons keep the draft wording they were loaded with.",
+ "annotations": "Live 2.5 rows (tier 2, half) of the 2026-12-12 DC and 2026-12-13 region bridge-sidewalk re-rates whose walkers or why say busy, steady or moderate to busy (37 ways), re-rated under the lean brief's sidewalk paragraph with the added sentence on steady or busy foot traffic under about 12 ft (draft PR into release/v0.41.0). 26 go to 3; 11 stay at 2.5 (listed in diff.csv with why). Each moved way's live row is retired below with its exact live value. Method: SUMMARY.md in this folder.",
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 1236161047,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-16",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-1), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 533045700,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-19",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-2), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1109709382,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-35",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-3), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1111813270,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-36",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-4), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1322635284,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-37",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-5), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1303153170,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-38",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-6), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 903668982,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-41",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-7), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1232504627,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-50",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-8), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1528702045,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-54",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-9), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1528702046,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-55",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-10), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1232504626,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-56",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-11), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1191911913,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-63",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-12), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 968937383,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-64",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-13), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1509567251,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-67",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-14), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1338633062,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-68",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-15), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1105085684,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-78",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-16), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1196895904,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-79",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-17), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1191911916,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-107",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-18), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1191911912,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-108",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-19), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1225547607,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-121",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-20), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1225547606,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-134",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-21), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1225547608,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-135",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-22), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1225547609,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261212-dc-136",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Bridge sidewalk with no driveways, narrower or busier on foot. Ride slowly and give walkers room.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-23), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 710280480,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261213-md-222",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-24), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1035255077,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-34",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-25), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 80285500,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bridge-sidewalks-20261213-va-39",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Wide bridge sidewalk with no driveways, but only a curb between it and traffic. Shared with walkers: ride slowly near them.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-15 by the busy-narrow-sidewalk re-rate (rerate-busy-narrow-sidewalks-20261215-26), if the owner approves this draft."
+  }
+ ],
+ "groups": [
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside 7th Street Southwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "7th St SW over the Southwest Freeway, east side, 173 ft (53 m): width about 9.9 ft (3.0 m); no driveway or side street joins it; walkers busy (L'Enfant Plaza Metro about 750 to 850 ft (230 to 260 m), offices and the walk to the Wharf). Beside 7th Street Southwest (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1236161047
+   ],
+   "fingerprints": {
+    "1236161047": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 53.0,
+     "line": "-77.021786,38.882227 -77.021786,38.882703"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside 9th Street Expressway. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "9th St SW over the Southwest Freeway, west side, 301 ft (92 m): width about 8.8 ft (2.7 m); no driveway or side street joins it; walkers busy (L'Enfant Plaza Metro about 750 ft (230 m) and offices). Beside 9th Street Expressway (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    533045700
+   ],
+   "fingerprints": {
+    "533045700": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 92.3,
+     "line": "-77.024042,38.881997 -77.024049,38.882826"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-3",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Connecticut Avenue Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Klingle Valley Bridge (Connecticut Ave NW), west side, 484 ft (147 m): width about 10.6 ft (3.2 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside Connecticut Avenue Northwest (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1109709382
+   ],
+   "fingerprints": {
+    "1109709382": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 148.2,
+     "line": "-77.057156,38.932984 -77.056971,38.932724 -77.056578,38.932036 -77.056453,38.931771"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-4",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Connecticut Avenue Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Klingle Valley Bridge (Connecticut Ave NW), east side, 482 ft (147 m): width about 10.7 ft (3.3 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside Connecticut Avenue Northwest (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1111813270
+   ],
+   "fingerprints": {
+    "1111813270": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 147.7,
+     "line": "-77.056899,38.933077 -77.056201,38.931865"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Connecticut Avenue Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Taft Bridge (Connecticut Ave NW over Rock Creek), west side, 1,334 ft (407 m): width about 7.8 ft (2.4 m); no driveway or side street joins it; walkers moderate to busy (Woodley Park Metro about 1,350 ft (410 m) away, the Zoo and the Dupont to Woodley Park walk). Beside Connecticut Avenue Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1322635284
+   ],
+   "fingerprints": {
+    "1322635284": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 408.6,
+     "line": "-77.049240,38.919481 -77.051193,38.922826"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-6",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Connecticut Avenue Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Taft Bridge (Connecticut Ave NW over Rock Creek), east side, 1,335 ft (407 m): width about 7.8 ft (2.4 m); no driveway or side street joins it; walkers moderate to busy (Woodley Park Metro about 1,350 ft (410 m) away, the Zoo and the Dupont to Woodley Park walk). Beside Connecticut Avenue Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1303153170
+   ],
+   "fingerprints": {
+    "1303153170": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 408.8,
+     "line": "-77.051035,38.922882 -77.049087,38.919533"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-7",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside E Street Expressway. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "23rd St NW over the E St Expressway, west side, 87 ft (27 m): width about 10.2 ft (3.1 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside E Street Expressway (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    903668982
+   ],
+   "fingerprints": {
+    "903668982": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 26.7,
+     "line": "-77.050250,38.895738 -77.050248,38.895978"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside I 66. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "K St NW at the Whitehurst Freeway and Rock Creek, south side, 36 ft (11 m): width about 10.6 ft (3.2 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside I 66 (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1232504627
+   ],
+   "fingerprints": {
+    "1232504627": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 10.8,
+     "line": "-77.055322,38.902428 -77.055196,38.902430"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-9",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside K Street Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "K St NW at the Whitehurst Freeway and Rock Creek, south side, 77 ft (23 m): width about 9.8 ft (3.0 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside K Street Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1528702045
+   ],
+   "fingerprints": {
+    "1528702045": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 23.3,
+     "line": "-77.056786,38.902482 -77.057055,38.902485"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-10",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside K Street Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "K St NW at the Whitehurst Freeway and Rock Creek, south side, 92 ft (28 m): width about 10.6 ft (3.2 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside K Street Northwest (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1528702046
+   ],
+   "fingerprints": {
+    "1528702046": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 28.0,
+     "line": "-77.055642,38.902392 -77.055322,38.902428"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-11",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside K Street Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "K St NW at the Whitehurst Freeway and Rock Creek, south side, 103 ft (31 m): width about 10.8 ft (3.3 m); no driveway or side street joins it; walkers moderate in the walker column, but the 2.5 was set for steady foot traffic. Beside K Street Northwest (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1232504626
+   ],
+   "fingerprints": {
+    "1232504626": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 31.3,
+     "line": "-77.055196,38.902430 -77.054834,38.902434"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-12",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside M Street Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "M St NW bridge over Rock Creek, south side, 283 ft (86 m): width about 9.4 ft (2.9 m); no driveway or side street joins it; walkers busy (M St between the West End and Georgetown shops, Foggy Bottom Metro about 2,050 ft (625 m)). Beside M Street Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1191911913
+   ],
+   "fingerprints": {
+    "1191911913": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 86.1,
+     "line": "-77.054990,38.905199 -77.055984,38.905198"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-13",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside M Street Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "M St NW bridge over Rock Creek, north side, 280 ft (85 m): width about 8.2 ft (2.5 m); no driveway or side street joins it; walkers busy (M St between the West End and Georgetown shops, Foggy Bottom Metro about 2,050 ft (625 m)). Beside M Street Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    968937383
+   ],
+   "fingerprints": {
+    "968937383": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 85.3,
+     "line": "-77.055902,38.905338 -77.054916,38.905335"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-14",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Martin Luther King Junior Avenue Southeast. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "MLK Jr Ave SE bridge over Suitland Parkway, west side, 95 ft (29 m): width about 10.6 ft (3.2 m); no driveway or side street joins it; walkers moderate to busy (Anacostia Metro about 600 ft (190 m) and bus stops). Beside Martin Luther King Junior Avenue Southeast (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1509567251
+   ],
+   "fingerprints": {
+    "1509567251": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 29.2,
+     "line": "-76.994344,38.860799 -76.994492,38.860564"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-15",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Martin Luther King Junior Avenue Southeast. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "MLK Jr Ave SE bridge over Suitland Parkway, east side, 97 ft (30 m): width about 10.8 ft (3.3 m); no driveway or side street joins it; walkers moderate to busy (Anacostia Metro about 600 ft (190 m) and bus stops). Beside Martin Luther King Junior Avenue Southeast (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1338633062
+   ],
+   "fingerprints": {
+    "1338633062": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 29.8,
+     "line": "-76.994220,38.860681 -76.994378,38.860443"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-16",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Monroe Street Northeast. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Monroe St NE bridge over the railroad, north side, 164 ft (50 m): width about 10.2 ft (3.1 m); no driveway or side street joins it; walkers busy (Brookland-CUA Metro about 400 ft (120 m) away and Catholic University). Beside Monroe Street Northeast (LTS 2.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1105085684
+   ],
+   "fingerprints": {
+    "1105085684": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 49.8,
+     "line": "-76.994651,38.932448 -76.994076,38.932468"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-17",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Monroe Street Northeast. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Monroe St NE bridge over the railroad, south side, 164 ft (50 m): width about 10.1 ft (3.1 m); no driveway or side street joins it; walkers busy (Brookland-CUA Metro about 400 ft (120 m) away and Catholic University). Beside Monroe Street Northeast (LTS 2.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1196895904
+   ],
+   "fingerprints": {
+    "1196895904": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 50.1,
+     "line": "-76.994627,38.932305 -76.994048,38.932322"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-18",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Pennsylvania Avenue Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Pennsylvania Ave NW bridge over Rock Creek, south side, 277 ft (84 m): width about 11.7 ft (3.6 m); no driveway or side street joins it; walkers moderate to busy (Pennsylvania Ave between the West End and Georgetown, Foggy Bottom Metro about 2,000 ft (615 m)). Beside Pennsylvania Avenue Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1191911916
+   ],
+   "fingerprints": {
+    "1191911916": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 84.4,
+     "line": "-77.055694,38.904382 -77.056587,38.904688"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-19",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Pennsylvania Avenue Northwest. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Pennsylvania Ave NW bridge over Rock Creek, north side, 277 ft (84 m): width about 12.0 ft (3.7 m); no driveway or side street joins it; walkers moderate to busy (Pennsylvania Ave between the West End and Georgetown, Foggy Bottom Metro about 2,000 ft (615 m)). Beside Pennsylvania Avenue Northwest (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: none found. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1191911912
+   ],
+   "fingerprints": {
+    "1191911912": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 84.4,
+     "line": "-77.055605,38.904540 -77.056498,38.904845"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-20",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Southwest Freeway. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "7th St SW over the Southwest Freeway, west side, 23 ft (7 m): width about 9.5 ft (2.9 m); no driveway or side street joins it; walkers busy (L'Enfant Plaza Metro about 750 to 850 ft (230 to 260 m), offices and the walk to the Wharf). Beside Southwest Freeway (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1225547607
+   ],
+   "fingerprints": {
+    "1225547607": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 7.0,
+     "line": "-77.022052,38.882485 -77.022051,38.882548"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-21",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside an unnamed ramp. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "7th St SW over the Southwest Freeway, west side, 65 ft (20 m): width about 9.5 ft (2.9 m); no driveway or side street joins it; walkers busy (L'Enfant Plaza Metro about 750 to 850 ft (230 to 260 m), offices and the walk to the Wharf). Beside unnamed motorway_link (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1225547606
+   ],
+   "fingerprints": {
+    "1225547606": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 19.9,
+     "line": "-77.022051,38.882548 -77.022054,38.882727"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-22",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside an unnamed ramp. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "7th St SW over the Southwest Freeway, west side, 77 ft (23 m): width about 9.6 ft (2.9 m); no driveway or side street joins it; walkers busy (L'Enfant Plaza Metro about 750 to 850 ft (230 to 260 m), offices and the walk to the Wharf). Beside unnamed motorway_link (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1225547608
+   ],
+   "fingerprints": {
+    "1225547608": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 23.6,
+     "line": "-77.022052,38.882226 -77.022052,38.882439"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-23",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside an unnamed ramp. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-12 DC bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "7th St SW over the Southwest Freeway, west side, 17 ft (5 m): width about 9.6 ft (2.9 m); no driveway or side street joins it; walkers busy (L'Enfant Plaza Metro about 750 to 850 ft (230 to 260 m), offices and the walk to the Wharf). Beside unnamed motorway_link (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. A railing or barrier from traffic (yes) does not make room to pass walkers. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1225547609
+   ],
+   "fingerprints": {
+    "1225547609": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 5.2,
+     "line": "-77.022052,38.882439 -77.022052,38.882485"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-24",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Crabbs Branch Way. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-13 region bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Crabbs Branch Way bridge over Metro Access Road, south side, 200 ft (61 m): width about 8.9 ft (2.7 m); no driveway or side street joins it; walkers steady (rail station (Shady Grove Metro East) about 1,188 ft (362 m) away). Beside Crabbs Branch Way (LTS 3.5). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: no. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    710280480
+   ],
+   "fingerprints": {
+    "710280480": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 60.9,
+     "line": "-77.162300,39.123730 -77.161656,39.123505"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Gallows Road. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-13 region bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Gallows Road bridge over Custis Memorial Parkway, east side, 405 ft (123 m): width 9.8 to 11.2 ft (3.0 to 3.4 m), side not given; no driveway or side street joins it; walkers steady (rail station (Unnamed) about 312 ft (95 m) away). Beside Gallows Road (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: no. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    1035255077
+   ],
+   "fingerprints": {
+    "1035255077": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 123.5,
+     "line": "-77.227625,38.882996 -77.227881,38.884088"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-busy-narrow-sidewalks-20261215-26",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Narrow or busy bridge sidewalk beside Wiehle Avenue. Usually the street is the better ride; slow down for walkers."
+   },
+   "reason": "Re-rated 2026-12-15 (draft) under the lean rater brief's sidewalk paragraph (docs/stress/briefs/RATER-BRIEF-LEAN.md, release/v0.41.0 plus the busy-narrow sentence): a sidewalk with no driveways or side streets along it rates by its width and walkers, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a rider, and steady or busy foot traffic on one under about 12 ft wide usually puts it at the top of that band (3), because most riders can't share it comfortably. Raters may depart with facts. Facts carried from the 2026-12-13 region bridge-sidewalk re-rate. Road crossings at its ends are junctions, not part of this level.",
+   "evidence": "Wiehle Avenue bridge over Route 267 & Daar & Metro, west side, 383 ft (117 m): width about 7.9 ft (2.4 m), one side only; no driveway or side street joins it; walkers steady (rail station (Reston Station) about 482 ft (147 m) away). Beside Wiehle Avenue (LTS 4). Under about 12 ft wide with steady or busy foot traffic, so at the top of the 2.5 to 3 band: 3. Railing or barrier from traffic: no. Road crossings at its ends are junctions, not part of this level.",
+   "ways": [
+    80285500
+   ],
+   "fingerprints": {
+    "80285500": {
+     "name": null,
+     "highway": "footway",
+     "length_m": 116.8,
+     "line": "-77.337619,38.947526 -77.338159,38.946563"
+    }
+   }
+  }
+ ]
+}
