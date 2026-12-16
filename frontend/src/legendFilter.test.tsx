@@ -112,7 +112,7 @@ test("Plan's legend: each level and each half step is a toggle of its own; Avoid
   assert.deepEqual(mapLevelFilter(), { levels: [2, 5], surfaces: ["gravel"], facilities: ["protected"], mtb: [] });
   assert.equal(pressed(screen.button("Protected")), "false");
   assert.equal(screen.all("button", "Show all").length, 3, "one Show all a group");
-  const showAllOf = (group: string) => screen.container.querySelector(`[role=group][aria-label="${group}"] .legend-show-all`) as HTMLElement;
+  const showAllOf = (group: string) => screen.get("group", group).querySelector(".legend-show-all") as HTMLElement;
   await click(showAllOf("Traffic stress"));
   assert.deepEqual(mapLevelFilter(), { levels: [], surfaces: ["gravel"], facilities: ["protected"], mtb: [] }, "Traffic stress's Show all: its levels only");
   assert.equal(document.activeElement, screen.button(/^LTS 1$/), "the focus goes to the group's first row");
@@ -124,16 +124,34 @@ test("Plan's legend: each level and each half step is a toggle of its own; Avoid
   assert.equal(screen.all("button", "Show all").length, 0);
 });
 
-test("Plan's groups each have their own list and Show all, a real button", async () => {
+test("Plan's groups each sit in their own box under a heading that names it, with their rows, notes and Show all", async () => {
   const screen = await render(<StressLegend facilities={new Set(["protected"])} zoom={15} shown />);
-  const list = (name: string) => screen.container.querySelector(`ul[aria-label="${name} legend"]`);
-  assert.ok(list("Traffic stress") && list("Surface") && list("Bike infrastructure"));
-  assert.deepEqual([...list("Surface")!.querySelectorAll("button")].map((b) => b.textContent), ["Paved", "Gravel", "Dirt", "Surface unknown"]);
-  assert.deepEqual([...list("Bike infrastructure")!.querySelectorAll("button")].map((b) => b.textContent), ["Protected", "None"]);
+  const names = ["Traffic stress", "Surface", "Bike infrastructure"];
+  assert.deepEqual(screen.all("heading").map((h) => h.textContent), names, "a visible heading a box");
+  for (const name of names) {
+    const box = screen.get("group", name);
+    assert.ok(box.classList.contains("legend-group"), `${name}: an edged box`);
+    assert.equal(box.querySelector("h4")?.textContent, name, `${name}: named by its own heading`);
+    assert.equal(box.querySelector("ul")?.hasAttribute("aria-label"), false, `${name}: its list needs no second name`);
+  }
+  const rows = (name: string) => [...screen.get("group", name).querySelectorAll("ul button")].map((b) => b.textContent);
+  assert.deepEqual(rows("Surface"), ["Paved", "Gravel", "Dirt", "Surface unknown"]);
+  assert.deepEqual(rows("Bike infrastructure"), ["Protected", "None"]);
+  assert.match(screen.get("group", "Traffic stress").textContent ?? "", /Half steps show from zoom/, "the half-step note in its box");
+  const infra = screen.get("group", "Bike infrastructure").textContent ?? "";
+  assert.match(infra, /Bike facilities are edges/, "the facility hint in its box");
+  assert.match(infra, /Sharrows count as ordinary streets/);
+  assert.doesNotMatch(screen.get("group", "Surface").textContent ?? "", /Sharrows|Half steps/);
   await click(screen.button("Dirt"));
   const showAll = screen.button("Show all");
-  assert.equal(showAll.closest("[role=group]")?.getAttribute("aria-label"), "Surface", "beside its own group");
+  assert.equal(showAll.closest("[role=group]"), screen.get("group", "Surface"), "inside its own box");
   assert.ok(showAll.classList.contains("secondary") && !showAll.classList.contains("link"));
+});
+
+test("with no bike facility drawn, Plan has no Bike infrastructure box", async () => {
+  const screen = await render(<StressLegend facilities={new Set()} zoom={15} shown />);
+  assert.deepEqual(screen.all("heading").map((h) => h.textContent), ["Traffic stress", "Surface"]);
+  assert.equal(screen.all("group", "Bike infrastructure").length, 0);
 });
 
 test("Go and Plan share the state: a level faded in one shows as faded in the other", async () => {
@@ -524,6 +542,12 @@ test("Layers' mountain-bike legend: each difficulty is a toggle; a tap fades it,
   withMtbLayer(async () => {
     const screen = await render(<MtbTrailLegend />);
     const go = await render(<GoMapKey stations={false} stationColours={[]} />);
+    // In its own box under its heading, as Plan's groups are (the owner, 2026-12-16).
+    const box = screen.get("group", "Mountain-bike difficulty");
+    assert.ok(box.classList.contains("legend-group"));
+    assert.equal(screen.get("heading", "Mountain-bike difficulty").closest("[role=group]"), box);
+    assert.equal(box.querySelectorAll(".legend-toggle").length, MTB_ROWS.length, "every row in the box");
+    assert.ok(box.textContent?.includes(GO_KEY_HINT), "its hint in the box");
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
     assert.equal(screen.container.querySelectorAll(".legend-filter").length, 1, "one hint line");
     assert.ok(screen.text().includes(GO_KEY_HINT), "Go's one translated hint line");
@@ -539,6 +563,7 @@ test("Layers' mountain-bike legend: each difficulty is a toggle; a tap fades it,
     assert.equal(screenButtons(go.container, "Show all"), 0, "the stress key's Show all is for its own levels");
     assert.deepEqual(goShown(go), GO_LEVELS, "no stress level faded");
 
+    assert.equal(screen.button("Show all").closest("[role=group]"), box, "Show all inside the box");
     await click(showAllIn(screen.container));
     assert.deepEqual(mtbShown(screen), MTB_ROWS);
     assert.equal(screenButtons(screen.container, "Show all"), 0);

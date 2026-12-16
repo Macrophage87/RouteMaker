@@ -10,7 +10,7 @@
  * roads and every street, "Both from 12".
  * Written with createElement so a test renders it (as pointsList.ts).
  */
-import { createElement as h, Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactElement } from "react";
+import { createElement as h, Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { t } from "./i18n.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
 import { METRES_PER_MILE, formatDistance } from "./format.ts";
@@ -593,9 +593,17 @@ function LegendFilterBar({ id, hint, keys, group, showAll }: { id: string; hint:
   );
 }
 
-/** One of Plan's filter groups: its list of toggles, then its Show all. */
-const legendGroup = (name: string, group: Group, ...rows: ReactElement[]) =>
-  h("div", { className: "legend-group", role: "group", "aria-label": name }, h("ul", { className: "legend", "aria-label": `${name} legend` }, ...rows), h(ShowAll, { group }));
+/**
+ * A filter group's box (the owner, 2026-12-16: "Put the different selection groups in separate boxes so they are more
+ * clear."): an edged box named by its heading, with its rows, its Show all and its own notes (`before`, `after`).
+ */
+function LegendBox({ id, name, group, before, after, children }: { id: string; name: string; group: Group; before?: ReactElement | null; after?: ReactElement | null; children?: ReactNode }): ReactElement {
+  return h("div", { className: `legend-group legend-${group}`, role: "group", "aria-labelledby": id }, h("h4", { id }, name), before, children, after);
+}
+
+/** One of Plan's filter groups in its box: its notes, its list of toggles, then its Show all. */
+const legendGroup = (id: string, name: string, group: Group, rows: ReactElement[], notes: { before?: ReactElement; after?: ReactElement } = {}) =>
+  h(LegendBox, { id: `${id}-${group}`, name, group, before: notes.before, after: notes.after }, [h("ul", { key: "rows", className: "legend" }, ...rows), h(ShowAll, { key: "all", group })]);
 
 /**
  * The mountain-bike trail layer's rows (452a, 456): the unrated trails' brown dashes, then each level, in words.
@@ -615,6 +623,9 @@ function mtbRows(faded: ReturnType<typeof useMapLevelFilter>, describedBy: strin
   ];
 }
 
+/** The mountain-bike key's box heading. */
+export const MTB_KEY_TITLE = "Mountain-bike difficulty";
+
 /**
  * The mountain-bike trails' key, under their switch in Layers' Trails and terrain section, in every ride type
  * (454; the owner, 2026-10-19: "include the legend within the accordion settings in layers"): the trail's row
@@ -631,8 +642,10 @@ export function MtbTrailLegend(): ReactElement | null {
   return h(
     "div",
     { className: "mtb-trail-legend" },
-    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(faded, keysId(id))),
-    h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, group: "mtb", showAll: GO_KEY_SHOW_ALL }),
+    h(LegendBox, { id: `${id}-mtb`, name: MTB_KEY_TITLE, group: "mtb" }, [
+      h("ul", { key: "rows", className: "legend" }, ...mtbRows(faded, keysId(id))),
+      h(LegendFilterBar, { key: "bar", id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, group: "mtb", showAll: GO_KEY_SHOW_ALL }),
+    ]),
   );
 }
 
@@ -673,40 +686,40 @@ export function StressLegend({
     // Three filters, each with its own Show all (the owner, 2026-12-16; stressStyle.js FILTER_KEYS). Each level, then
     // the half step above it (2026-10-30: half steps in colours of their own), each a toggle of its own.
     legendGroup(
+      id,
       "Traffic stress",
       "levels",
-      ...tiers.flatMap((tier, i) => [
+      tiers.flatMap((tier, i) => [
         levelRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label),
         ...(tier.tier < 5 ? [levelRow(tier.tier + 0.5, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], "half-step-row")] : []),
       ]),
+      { after: h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE) },
     ),
-    h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE),
-    legendGroup(
-      "Surface",
-      "surfaces",
+    legendGroup(id, "Surface", "surfaces", [
       toggle(faded, "surfaces", "paved", lts1, "Paved", "Paved", describedBy),
       toggle(faded, "surfaces", "gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND, describedBy),
       toggle(faded, "surfaces", "dirt", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), "Dirt", UNPAVED_LEGEND, describedBy),
       toggle(faded, "surfaces", "unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), "Surface unknown", UNKNOWN_SURFACE_LEGEND, describedBy),
       // The mountain-bike trails' rows (452a, 456) are in their own key, under their switch in Trails and terrain
       // (MtbTrailLegend), once in Layers.
-    ),
+    ]),
     // What the tiles leave out as the map zooms out (core/stress_tiles.py).
     h(StressZoomNotes, { zoom, shown, folded: foldedZoom }),
     (facilities.size > 0 || faded.facilities.length > 0) &&
-      h(
-        Fragment,
-        null,
-        h("p", { className: "hint" }, facilityLegendHint(showHighLanes)),
-        legendGroup(
-          "Bike infrastructure",
-          "facilities",
+      legendGroup(
+        id,
+        "Bike infrastructure",
+        "facilities",
+        [
           ...FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map((facility) =>
             toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }), facility.short, facility.label, describedBy),
           ),
           toggle(faded, "facilities", "none", lts1, "None", "No bike facility", describedBy),
-        ),
-        h("p", { className: "hint" }, `Sharrows count as ordinary streets. ${ROADWAY_LANES}`),
+        ],
+        {
+          before: h("p", { className: "hint" }, facilityLegendHint(showHighLanes)),
+          after: h("p", { className: "hint" }, `Sharrows count as ordinary streets. ${ROADWAY_LANES}`),
+        },
       ),
   );
 }

@@ -13054,6 +13054,20 @@ dialog.plan-ride-settings .dial-ends {
   margin: 6px 0 0;
 }
 
+/* Each filter group in its own edged box under its heading (the owner, 2026-12-16): --swatch-border is 3:1 or more on
+   the panel in every theme (WCAG 1.4.11). */
+.legend-group {
+  border: 1px solid var(--swatch-border);
+  border-radius: 10px;
+  padding: 6px 10px 8px;
+  margin: 10px 0;
+}
+
+.legend-group h4 {
+  font-size: 0.94rem;
+  margin: 0;
+}
+
 /* Each filter group's Show all (the owner, 2026-12-16: "a clear reset/show all button, not just a link text"): an
    outlined button (button.secondary) under its group's rows, or beside Go's and the trails' hint. */
 .legend-show-all {

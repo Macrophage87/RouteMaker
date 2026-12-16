@@ -302,7 +302,7 @@ test("the bike-facility legend lists the rails the map has drawn, in FACILITIES'
   });
   // Only what the map has drawn; none, and there is no facility legend at all.
   assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 4).map((r) => r.text.split(" ")[0]), ["Painted", "None"]);
-  assert.doesNotMatch(legendHtml(new Set()), /Bike infrastructure legend|Sharrows/);
+  assert.doesNotMatch(legendHtml(new Set()), /Bike infrastructure|Sharrows/);
 });
 
 test("the bike-facility legend's words follow the lane switch, in plain words", () => {
@@ -347,7 +347,7 @@ test("the trails' key has a row for their line, in words, at every zoom, while t
           }
           // Once in Layers: in the trails' own key under their switch, not again in the stress section's list.
           assert.doesNotMatch(stress, /mtb-trail|mtb-level/, `zoom ${zoom}, folded ${foldedZoom}: not in the stress list`);
-          const list = html.slice(html.indexOf('aria-label="Mountain-bike trail legend"'), html.indexOf("</ul>"));
+          const list = html.slice(html.indexOf('<ul class="legend"'), html.indexOf("</ul>"));
           // Each row a toggle since 2026-12-15: its swatch and name a button, the words beside it (legendFilter.test.tsx).
           const row = /<li class="legend-toggle-row mtb-trail"><button [^>]*>([\s\S]*?)<\/li>/.exec(list);
           assert.ok(row, `zoom ${zoom}, folded ${foldedZoom}: the row is in the trails' key`);
