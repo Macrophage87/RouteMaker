@@ -2,7 +2,7 @@
  "version": 1,
  "decided": "2026-12-15",
  "decided_by": "the deployment owner",
- "status": "DRAFT, not loaded. Needs the owner's go on this file after the loader dry run.",
+ "status": "Loaded on the PC 2026-12-16 with the owner's go, after the loader dry run (create 26, retire 26), override ids 1605977-1606002. Group and retire reasons keep the draft wording they were loaded with.",
  "annotations": "Live 2.5 rows (tier 2, half) of the 2026-12-12 DC and 2026-12-13 region bridge-sidewalk re-rates whose walkers or why say busy, steady or moderate to busy (37 ways), re-rated under the lean brief's sidewalk paragraph with the added sentence on steady or busy foot traffic under about 12 ft (draft PR into release/v0.41.0). 26 go to 3; 11 stay at 2.5 (listed in diff.csv with why). Each moved way's live row is retired below with its exact live value. Method: SUMMARY.md in this folder.",
  "retire": [
   {
