@@ -267,23 +267,7 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
         "ts",
         TS,
     ),
-    # (U7 and U7b were App.tsx's legend words; the legend is lib/stressLegend.ts now.)
-    (
-        "U7 legend loses the unpaved-trail line",
-        LEG,
-        "An unpaved trail has no edge lines, only the dotted center line. ",
-        "",
-        "ts",
-        TS,
-    ),
-    (
-        "U7b Unpaved entry loses its line",
-        LEG,
-        "dotted center line. An unpaved trail has no edge lines, which a paved path has.",
-        "dotted center line.",
-        "ts",
-        TS,
-    ),
+    # (U7 and U7b tested the legend's edge-line sentence; the owner cut it, 2026-12-16: "try using fewer words".)
     # --- r1: the painted rail with the switch on (SF6) -------------------------------
     (
         "P1 strongRail 1.5 -> 1",
@@ -664,8 +648,8 @@ MUTANTS: list[tuple[str, str, str, str, str, list[str]]] = [
     (
         "L5 facility legend ignores the switch",
         LEG,
-        '(showHighLanes ? "shown, because the switch above is on."',
-        '(false ? "shown, because the switch above is on."',
+        'return showHighLanes ? "" : "Painted lanes on LTS 4+ hidden unless switched on.";',
+        'return false ? "" : "Painted lanes on LTS 4+ hidden unless switched on.";',
         "ts",
         TS,
     ),

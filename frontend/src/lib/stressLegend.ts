@@ -46,7 +46,6 @@ import {
   unpavedWidth,
 } from "../stressStyle.js";
 import { useHighStressLanes, useMapLevelFilter, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
-import { HIGH_STRESS_LANES_LABEL } from "./highStressLanesSwitch.ts";
 import { isPlainClick, rememberPlanForPage, tabSession } from "./signIn.ts";
 import { STEP_WORDS } from "./stepWords.ts";
 
@@ -79,20 +78,21 @@ export const PAVED_RUN_MI = { 11: 2.5, 10: 5 };
  */
 export const MTB_LEGEND: { short: string; label: string } | null = MTB_TRAILS_ROUTABLE
   ? null
-  : { short: "Mountain-bike trail", label: "Only off-road ride types route on these (Gravel, Mountain Goat and Mountain Bike): brown dashes on a white edge with dark ticks for an unrated trail. Rated ones show by level below; Gravel and Mountain Goat also ride green (level 1) trails." };
+  : { short: "Unrated", label: "Brown dashes. Off-road ride types." };
 
 type MtbLevel = (typeof MTB_LEVELS)[number];
 
 /**
  * OWNER-DECISIONS 456: a rated mountain-bike trail's row, one a level, naming the level in words (its number
  * and colour), what it is on the two scales, and its pattern, so the colour is never the only cue. The row's
- * name is the road panel's wording (core/segment_info.py, mtb_level_words): "Level 2 (blue)".
+ * name is the road panel's wording (core/segment_info.py, mtb_level_words): "Level 2 (blue)". In few words (the owner,
+ * 2026-12-16: "try using fewer words"): the scale, the pattern, who routes on it.
  */
 export function mtbLevelLegend(shape: MtbLevel): { short: string; label: string } {
-  const who = shape.level <= OFFROAD_MAX_LEVEL ? "Only Gravel, Mountain Goat and Mountain Bike route on it." : "Only Mountain Bike routes use it.";
+  const who = shape.level <= OFFROAD_MAX_LEVEL ? "Off-road ride types." : "Mountain Bike only.";
   return {
     short: `Level ${shape.level} (${shape.name})`,
-    label: `Mountain-bike trail rated ${shape.scale}: ${shape.name} ${shape.pattern} on a white edge with dark ticks. ${who}`,
+    label: `${shape.scale}, ${shape.pattern}. ${who}`,
   };
 }
 
@@ -107,9 +107,6 @@ export function everyTrailFrom(quiet: number): string {
 /** A planned route is drawn whole at every zoom (OWNER-DECISIONS 391). */
 export const ROUTE_AT_EVERY_ZOOM =
   "A route you plan still shows its own busy stretches and junction warnings at every zoom.";
-
-/** The bike-facility legend's note on the protected lanes the zoomed-out map leaves out. */
-export const ROADWAY_LANES = "Protected lanes in the roadway show with their street.";
 
 /**
  * Roads closed to cars (the owner, 2026-09-29: "One note: Car-free roads
@@ -190,7 +187,7 @@ export function StressZoomNotes({
 // ---- The legend itself (moved out of App.tsx so a test renders it) ----------
 
 /** The legend's first line: what "LTS" is, said once in plain words (the a11y review's N2), to 4.5 as its rows go (2026-10-30). Not translated, as the rows are not. */
-export const LTS_MEANS = "LTS is Level of Traffic Stress, in half steps from 1 (calmest) to 4.5 (heaviest traffic); Avoid is legal but best avoided.";
+export const LTS_MEANS = "LTS: Level of Traffic Stress, 1 (calmest) to 4.5. Avoid: legal, best avoided.";
 
 /**
  * The rider-facing page on how the ratings work (OWNER-DECISIONS 461: "Something that can be
@@ -236,30 +233,31 @@ export function StressPageLink({ className }: { className?: string }): ReactElem
   );
 }
 
-/** The unpaved mark's line in the legend: what it is, and that an unpaved trail has no edge lines. */
-export const UNPAVED_LEGEND =
-  "Brown, darker = busier: dirt, grass or another natural surface, or a rutted unpaved track, with the dashes above and a dotted center line. An unpaved trail has no edge lines, which a paved path has. A short bridge is drawn like the trail it is on; tap it to read its own surface.";
+/**
+ * The surface rows' words, a few each (the owner, 2026-12-16: "try using fewer words"; the road panel names a way's own surface).
+ * The unpaved (dirt) row: dirt, grass or another natural surface, or a rutted track.
+ */
+export const UNPAVED_LEGEND = "Brown; darker = busier";
 
 /** The gravel row (the owner, 2026-10-21: "Maybe make natural surface trails brown and gravel grey?"; stressStyle.js GRAVEL_PALETTES). */
-export const GRAVEL_LEGEND =
-  "Grey, darker = busier: gravel, or an unpaved surface with nothing rougher mapped, with the same dashes and dotted center line as dirt.";
+export const GRAVEL_LEGEND = "Grey; darker = busier";
 
 /**
- * The surface-unknown line's entry (OWNER-DECISIONS 376, A): the shape that says so, in words, and why.
- * A paved path has edge lines; an unpaved trail is brown with a dotted center line; this is neither.
+ * The surface-unknown line's entry (OWNER-DECISIONS 376, A): what it is, in words. A park path or trail away from roads
+ * with no surface in OpenStreetMap; one beside a road, or built for bicycles, shows as paved.
  */
-export const UNKNOWN_SURFACE_LEGEND =
-  "A park path or trail away from roads with no surface mapped in OpenStreetMap, so it may be paved or unpaved: short dashes in the LTS 1 colors, with no edge lines. A trail beside a road, or a path built for bicycles (a bike path or a path signed for bicycles), with no surface mapped shows as a paved path.";
+export const UNKNOWN_SURFACE_LEGEND = "Paved or unpaved";
 
-/** The bike-facility legend's words, with the lane switch's state. */
+/**
+ * The bike-facility legend's line, with the lane switch's state: painted lanes on LTS 4 and above (Avoid too) are
+ * hidden unless "Show bike lanes on high-stress roads" (HIGH_STRESS_LANES_LABEL) is on.
+ */
 export function facilityLegendHint(showHighLanes: boolean): string {
-  return (
-    "Bike facilities are edges on either side of the stress line: a solid dark rail for a paved path, blocks like posts for a " +
-    "protected lane, and a thin dotted rail for paint. An unpaved trail has no edge lines, only the dotted center line. " +
-    "Painted lanes on heavy-traffic (LTS 4) and best-avoided roads are " +
-    (showHighLanes ? "shown, because the switch above is on." : `hidden unless you turn on "${HIGH_STRESS_LANES_LABEL}".`)
-  );
+  return showHighLanes ? "" : "Painted lanes on LTS 4+ hidden unless switched on.";
 }
+
+/** The None row's words: a street with sharrows counts as one with no bike facility. */
+export const NONE_FACILITY_LEGEND = "Mixed traffic, sharrows too";
 
 /** The swatch's drawing: its line runs from x 2 for LEGEND_SWATCH_PX. */
 const X1 = 2;
@@ -319,7 +317,7 @@ export function HalfStepSwatch({ tier, widths }: { tier: Tier; widths: { line: n
 }
 
 /** What a half step's row says besides its words: the map shows it from street level only (below, as its level). */
-export const HALF_STEP_ZOOM_NOTE = `Half steps show from zoom ${HALF_STEP_MIN_ZOOM}; zoomed out they look like the level below.`;
+export const HALF_STEP_ZOOM_NOTE = `Half steps from zoom ${HALF_STEP_MIN_ZOOM}; further out, as the level below.`;
 
 /**
  * The unpaved swatch (OWNER-DECISIONS 302): the brown ramp, light to dark, one
@@ -538,7 +536,7 @@ export const GO_KEY_SHOW_ALL = t("Show all");
 /** The toggles' keyboard way to show only one, in their accessible description. */
 export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 /** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap a row to fade it; hold or Ctrl-click to show only that one.";
+export const PLAN_KEY_HINT = "Tap to fade; hold or Ctrl-click to show only one.";
 export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 
 /**
@@ -719,12 +717,10 @@ export function StressLegend({
           ...FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map((facility) =>
             toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }), facility.short, facility.label, describedBy),
           ),
-          toggle(faded, "facilities", "none", lts1, "None", "No bike facility", describedBy),
+          // Sharrows are no facility: said in the row, not a note of its own.
+          toggle(faded, "facilities", "none", lts1, "None", NONE_FACILITY_LEGEND, describedBy),
         ],
-        {
-          before: h("p", { className: "hint" }, facilityLegendHint(showHighLanes)),
-          after: h("p", { className: "hint" }, `Sharrows count as ordinary streets. ${ROADWAY_LANES}`),
-        },
+        { before: facilityLegendHint(showHighLanes) ? h("p", { className: "hint" }, facilityLegendHint(showHighLanes)) : undefined },
       ),
   );
 }
