@@ -4945,6 +4945,22 @@ LONG_FINAL_RESERVE_S = REFINE_TRACE_RESERVE_S
 # reserve, so the last leg searched could end exactly where the pass needed to start and
 # a leg whose only fault was a red crossing kept it (the 2026-11-08 hunt, S2). Seconds.
 LONG_RED_RESERVE_S = 8.0
+# On a long route the pass asks round its orange crossings too, with more asks
+# (`red_crossings.asks_for`), so its time grows with the route: RED_PASS_S_PER_KM seconds a
+# kilometre of route, never under LONG_RED_RESERVE_S nor over RED_PASS_MAX_S (DC to Richmond,
+# 314 km: about 19 s). Each ask is a short window route and a reading of the whole route.
+# Both numbers our default, unmeasured; well inside every plan budget (`routing.plan_budget_s`).
+RED_PASS_S_PER_KM = 0.06
+RED_PASS_MAX_S = 20.0
+
+
+def red_reserve_s(length_m: float) -> float:
+    """The red-crossing pass's own time on a route of `length_m` (`RED_PASS_S_PER_KM`):
+    what a long Trailmaxxing plan's leg searches leave it (`refine_long`), and how long it
+    may go on asking past `red_crossings.MAX_ASKS`."""
+    return min(RED_PASS_MAX_S, max(LONG_RED_RESERVE_S, RED_PASS_S_PER_KM * length_m / 1000.0))
+
+
 # A leg's share of its time that goes to the exclusion rounds; the rest is the
 # seek's.
 LONG_SEARCH_SHARE = 0.7
@@ -6516,8 +6532,9 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
         key=lambda j: (-(reads[j].lts4_m + reads[j].avoid_junction_m), -reads[j].lts3_m, j),
     )
     limited: str | None = None
-    # The legs' searches end before the red pass's own time (LONG_RED_RESERVE_S).
-    search_stop = hard_stop - LONG_RED_RESERVE_S
+    # The legs' searches end before the red pass's own time, longer on a longer route
+    # (`red_reserve_s`).
+    search_stop = hard_stop - red_reserve_s(whole.length_m)
     # The legs do not depend on each other until the detour is shared out below: with
     # LONG_PARALLEL_LEGS set past 1, up to that many are searched at once on the pool (the
     # routing speed panel of 2026-12-13, batch 2 item 8), each to its own deadline, and read

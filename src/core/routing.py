@@ -12060,8 +12060,11 @@ def _plan(
     # A red (very high stress) crossing still on the answer where the crossing search did not
     # run over the whole route (a plan past REFINE_MAX_SPAN_M, a long Trailmaxxing plan
     # searched leg by leg, a search cut short, a climb seek, a route Mountain Bike's choice
-    # swapped in): each red asked round, the worst first, and taken where it is better
-    # (`core.red_crossings`); before the dodge pass, which weighs its way round as any other.
+    # swapped in): each red asked round, the worst first, then each orange crossing, and taken
+    # where it is better (`core.red_crossings`), with asks and time for the route's length
+    # (`red_crossings.asks_for`, `refine.red_reserve_s`; the owner, 2026-12-16, of DC to
+    # Richmond: "a lot of high stress intersections"); before the dodge pass, which weighs its
+    # way round as any other.
     # The owner, 2026-11-08, of the GW Parkway at grade at Tulane Dr on a Mount Vernon ride:
     # "It's taking people onto dangerous intersections." On a loop too (the 2026-11-08 hunt,
     # R1 and H4: a loop past about 15 km out had no crossing search and no red pass at all):

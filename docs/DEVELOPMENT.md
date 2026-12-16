@@ -7829,6 +7829,12 @@ a red right at a stop, a cut or an end may find none, and is then left. A red wi
 stop or an end is left out of the whole-plan ask and asked after the others, by the 1.2 mi (2 km)
 window only (`red_crossings.queue`): where it is a cul-de-sac's only exit it has no way round, and
 its asks would otherwise spend the pass's six before the reds clear of the ends were asked.
+Where no search ran it asks round the orange crossings too, after every red, the costliest first
+(the owner, 2026-12-16, of DC to Richmond: "a lot of high stress intersections"), with one ask per
+25 km of route (6 to 16, `red_crossings.asks_for`) and 0.06 s a km (8 to 20 s,
+`refine.red_reserve_s`, which a long Trailmaxxing plan's leg searches leave it); both our
+defaults, unmeasured. The answer adds `busy`, `asked`, `avoided` and `unasked`; `limited` is
+`time_orange` where time ran out with only oranges left, which the cache still keeps.
 
 ### Reproduction (item 273)
 

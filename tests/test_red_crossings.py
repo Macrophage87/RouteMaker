@@ -571,3 +571,135 @@ def test_on_ice_a_way_round_held_for_its_steep_descent_is_asked_again_without_it
     _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
     assert info["avoided"] == 0 and "ice_steep_round" not in info
     assert not any("radius" not in p for ask in router.asked for p in ask["exclude_locations"])
+
+
+# --- Orange crossings, and a long route's budget (the owner, 2026-12-16) ----------------
+#
+# DC to Richmond on Default, 195 mi: "The line is very calm, but there's a lot of high stress
+# intersections. Make sure it's also considering that." Past the search's span only the reds
+# were asked round, six asks at most; the oranges (LTS 3 crossings) never.
+
+# An orange crossing (from `intersections.ORANGE_MIN_FT`, under `RED_MIN_FT`).
+ORANGE = event(24_000.0, cost_ft=2500.0)
+# A route about as long as DC to Richmond, in a reading's 100 m pieces.
+LONG_PIECES = 3140
+
+
+def test_an_orange_crossing_is_ridden_round_where_no_search_ran(monkeypatch):
+    # Before: `reds_of` alone, so the orange was never asked round.
+    assert refine.avoidance_severity(ORANGE) == model.ORANGE
+    through = analysis("through", tiers="1" * 400, events=[ORANGE])
+    router = Router(monkeypatch, readings(ROUND_READ, through), window_answer())
+    trip, info = red_crossings.settle(plain_through(), context(), searched=False)
+    assert detoured(trip)
+    assert info["decision"] == "avoided" and info["avoided"] == 1
+    assert info["reds"] == 0 and info["busy"] == 1 and info["asked"] == 1
+    assert info["unasked"] == 0 and info["limited"] is None
+    # By its own window, with it excluded; not added to the reds ridden round.
+    (asked,) = router.asked
+    assert asked["locations"][0]["type"] == "break"
+    assert {(e["lon"], e["lat"]) for e in asked["exclude_locations"]} == {(ORANGE.lon, ORANGE.lat)}
+
+
+def test_an_orange_way_round_is_held_to_the_same_rules(monkeypatch):
+    # It brings a red: refused. Busier by the Traffic-wins guard: refused.
+    through = analysis("through", tiers="1" * 400, events=[ORANGE])
+    for worse in (
+        analysis("round", tiers="1" * 401, events=[event(25_000.0)]),
+        analysis("round", tiers="1" * 200 + "4" * 200, cost_s=4000.0),
+    ):
+        Router(monkeypatch, readings(worse, through), window_answer())
+        trip, info = red_crossings.settle(plain_through(), context(), searched=False)
+        assert not detoured(trip) and info["decision"] == "kept"
+
+
+def test_the_reds_are_asked_before_the_oranges(monkeypatch):
+    # The orange costs more than nothing but less than either red; the reds go first, the worst
+    # first, then the orange.
+    reds = [event(10_000.0, cost_ft=3300.0), event(30_000.0, cost_ft=4000.0)]
+    through = analysis("through", tiers="1" * 400, events=[ORANGE, *reds])
+    # Each way round reads as the route (not taken): two asks a crossing, the two windows.
+    router = Router(monkeypatch, lambda trip: through, window_answer())
+    ctx = context()
+    ctx.seek_climb = True  # windows only
+    _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
+    order = []
+    for ask in router.asked:
+        (point,) = ask["exclude_locations"]
+        if point["lon"] not in order:
+            order.append(point["lon"])
+    assert order == [reds[1].lon, reds[0].lon, ORANGE.lon]
+    assert info["busy"] == 3 and info["no_way_round"] == 3 and info["unasked"] == 0
+
+
+def test_a_long_route_has_asks_and_time_for_its_length():
+    # Up to 150 km of route the pass has MAX_ASKS, as before; DC to Richmond (314 km) 13.
+    assert red_crossings.asks_for(40_000.0) == red_crossings.MAX_ASKS == 6
+    assert red_crossings.asks_for(150_000.0) == red_crossings.MAX_ASKS
+    assert red_crossings.asks_for(314_000.0) == 13
+    assert red_crossings.asks_for(2_000_000.0) == red_crossings.MAX_ASKS_LONG == 16
+    assert refine.red_reserve_s(40_000.0) == refine.LONG_RED_RESERVE_S == 8.0
+    assert refine.red_reserve_s(314_000.0) == pytest.approx(18.84)
+    assert refine.red_reserve_s(2_000_000.0) == refine.RED_PASS_MAX_S == 20.0
+    # Its most time, with the answer's reserves, is well inside the shortest long budget, and
+    # the server's timeout is unchanged.
+    assert (
+        refine.RED_PASS_MAX_S + refine.REFINE_TRACE_RESERVE_S + routing.ANSWER_RESERVE_S
+        < routing.LONG_PLAN_BUDGET_S
+    )
+    assert routing.LONGEST_PLAN_BUDGET_S == 90
+
+
+def test_a_long_route_asks_past_six_and_says_what_it_left(monkeypatch):
+    oranges = [event(2_000.0 + 1_000.0 * k, cost_ft=2000.0 + k) for k in range(30)]
+    long_read = analysis("through", tiers="1" * LONG_PIECES, events=oranges)
+    router = Router(
+        monkeypatch, lambda trip: long_read, lambda payload: routing.RouterRefused(400, 442, "x")
+    )
+    ctx = context()
+    ctx.seek_climb = True
+    _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
+    # Two asks a crossing (facing the route, then without headings) on the narrow window, and
+    # the wide one: 13 in all, not 6.
+    assert len(router.asked) == red_crossings.asks_for(314_000.0) == 13
+    assert info["limited"] == "asks" and info["busy"] == 30
+    assert info["unasked"] == 30 - info["asked"] > 0
+
+
+def test_out_of_time_with_only_oranges_left_the_answer_may_still_be_kept(monkeypatch):
+    # The pass's own time ends after the first six asks: past the red, on the oranges. Kept
+    # (`route_cache.RED_CUT_SHORT`), as an answer that never asked an orange was before.
+    from core import route_cache
+
+    oranges = [event(2_000.0 + 1_000.0 * k, cost_ft=2000.0) for k in range(10)]
+    red = event(20_500.0, cost_ft=3300.0)
+    long_read = analysis("through", tiers="1" * LONG_PIECES, events=[red, *oranges])
+    monkeypatch.setattr(refine, "red_reserve_s", lambda length_m: 0.0)
+    router = Router(
+        monkeypatch, lambda trip: long_read, lambda payload: routing.RouterRefused(400, 442, "x")
+    )
+    ctx = context()
+    ctx.seek_climb = True
+    _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
+    assert len(router.asked) == red_crossings.MAX_ASKS
+    assert info["limited"] == "time_orange" not in route_cache.RED_CUT_SHORT
+    assert info["busy"] == 11 and info["unasked"] == 11 - info["asked"] > 0
+    # Out of time with a red still unasked: cut short, as ever.
+    reds = [event(2_000.0 + 1_000.0 * k, cost_ft=3300.0) for k in range(10)]
+    long_read = analysis("through", tiers="1" * LONG_PIECES, events=[*reds, *oranges])
+    refused = routing.RouterRefused(400, 442, "x")
+    Router(monkeypatch, lambda trip: long_read, lambda payload: refused)
+    _trip, info = red_crossings.settle(plain_through(), ctx, searched=False)
+    assert info["limited"] == "time" and info["unasked"] > 0
+
+
+def test_a_searched_plan_is_untouched_by_the_oranges(monkeypatch):
+    # The whole search ran: nothing asked, as before. On ice after a search, the reds alone.
+    through = analysis("through", tiers="1" * 400, events=[ORANGE])
+    router = Router(monkeypatch, readings(ROUND_READ, through), window_answer())
+    trip = plain_through()
+    assert red_crossings.settle(trip, context(), searched=True) == (trip, None)
+    ctx = context()
+    ctx.ice, ctx.ice_hold_steep = 1.0, True
+    out, info = red_crossings.settle(trip, ctx, searched=True)
+    assert out is trip and info["busy"] == 0 and router.asked == []
