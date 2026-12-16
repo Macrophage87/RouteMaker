@@ -50,8 +50,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
 7. **After.** Make the next release branch from main; open pull requests target it. Once a map
    swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
-   update" sentences it carries are said plainly; when Southwest Florida goes on the beta, set
-   `SWFL_OPEN` (or `DOCS_SWFL_OPEN=1`) the same way.
+   update" sentences it carries are said plainly.
 
 ## Commands the owner runs
 

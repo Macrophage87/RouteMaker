@@ -1,3 +1,10 @@
+"""The help pages' sources.
+
+REGISTRY (below) is the one source of citations for v0.43.0 and later, printed by `cite` and
+`cite_all`. ENTRIES (the legacy list just after this) stays only so builds before v0.43.0 stay
+byte-identical; do not add to it.
+"""
+
 ENTRIES = [
     ("mekuria", 'Mekuria, Furth and Nixon, "Low-Stress Bicycling and Network Connectivity", Mineta Transportation Institute Report 11-19 (2012). <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">transweb.sjsu.edu</a>'),
     ("furth", 'Peter G. Furth, Level of Traffic Stress criteria, version 2.0 (2017) and the tables of version 2.2 (2022). <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">peterfurth.sites.northeastern.edu</a>; <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables v2.2 (PDF)</a>'),
@@ -29,3 +36,530 @@ ENTRIES = [
     ("sources", 'RouteMaker\'s full list of data sources with licenses and download records: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/SOURCES.md">docs/SOURCES.md</a>; developer notes on the stress method: <a href="https://github.com/Macrophage87/RouteMaker/tree/main/docs/stress">docs/stress</a>'),
     ("presets", 'RouteMaker\'s ride type settings, in the code: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/src/core/presets.py">src/core/presets.py</a>; the cost figures and how they are derived: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/stress/stress-number.md">docs/stress/stress-number.md</a>'),
 ]
+
+# ---------------------------------------------------------------------------------------------
+# The citation registry (v0.43.0; the owner, 2026-12-16: "Clean up the sources as well, make that
+# proper citations with links"). Every help page's Sources list is drawn from REGISTRY by key
+# (v430.py PAGE_SOURCES) and written by one formatter, `cite`:
+#     Author. <a href="url">Title</a> (version, id, year). Publisher. License.
+# The accessed date is kept here (and in SOURCES.md) but not printed on the pages.
+# tests/test_sources_registry.py: every entry has a title, a url (or is marked unpublished) and a
+# year or an accessed date, and no url is listed twice.
+
+import re
+from dataclasses import dataclass, field
+from html import escape as _esc
+
+import common
+
+
+@dataclass(frozen=True)
+class Source:
+    title: str
+    url: str = ""
+    author: str = ""
+    year: str = ""
+    version: str = ""
+    publisher: str = ""
+    id: str = ""
+    license: str = ""
+    accessed: str = ""
+    # Other documents of the same source, (label, url), linked after the citation.
+    also: tuple = field(default_factory=tuple)
+    # Not published anywhere a link can reach (cited by name only).
+    unpublished: bool = False
+
+
+GH = "https://github.com/Macrophage87/RouteMaker"
+# The year RouteMaker's v0.43.0 and later releases came out, for its own files' citations.
+RELEASE_YEAR = "2026"
+
+
+def repo(path: str) -> str:
+    """A file in RouteMaker's repository at the tag of the release the pages describe."""
+    kind = "tree" if path.endswith("/") else "blob"
+    return f"{GH}/{kind}/v{common.VERSION}/{path.rstrip('/')}"
+
+
+def _rm(title: str, path: str, also: tuple = ()) -> Source:
+    return Source(title=title, url=repo(path), author="RouteMaker", version=f"v{common.VERSION}",
+                  year=RELEASE_YEAR, license="MIT", also=tuple((label, repo(p)) for label, p in also))
+
+
+T = "2026-12-16"  # links checked that day
+CC_BY = "CC BY 4.0"
+PD = "U.S. public domain"
+
+REGISTRY: dict[str, Source] = {
+    # ---- RouteMaker's own repository ------------------------------------------------------
+    "rm_repo": _rm("RouteMaker source code", "README.md",
+                   (("PLAN.md", "PLAN.md"), ("docs/OPERATIONS.md", "docs/OPERATIONS.md"))),
+    "rm_sources": _rm("Data sources, licenses and download records (docs/SOURCES.md)", "docs/SOURCES.md",
+                      (("docs/stress", "docs/stress/"),)),
+    "rm_presets": _rm("Ride type settings (src/core/presets.py)", "src/core/presets.py",
+                      (("cost figures, docs/stress/stress-number.md", "docs/stress/stress-number.md"),)),
+    "rm_a11y_code": _rm("Accessibility settings (frontend/src/lib/accessibilitySwitch.ts)",
+                        "frontend/src/lib/accessibilitySwitch.ts",
+                        (("accessMode.ts", "frontend/src/lib/accessMode.ts"),
+                         ("announceLevel.ts", "frontend/src/lib/announceLevel.ts"),
+                         ("rideOutput.ts", "frontend/src/lib/rideOutput.ts"))),
+    "rm_android": _rm("The Android app (mobile/README.md)", "mobile/README.md"),
+    "rm_mcp_server": _rm("MCP server and its README (mcp/README.md)", "mcp/README.md",
+                         (("mcp/routemaker_mcp.py", "mcp/routemaker_mcp.py"),)),
+    "rm_connector": _rm("Web connector, at /mcp on the site (src/core/connector.py)", "src/core/connector.py"),
+    "rm_flow_calibration": _rm("The Mass Ride flow model against the literature (docs/FLOW-CALIBRATION.md)",
+                               "docs/FLOW-CALIBRATION.md"),
+    "rm_flow_code": _rm("Mass Ride model (src/routemaker/flow.py)", "src/routemaker/flow.py",
+                        (("massflow.py", "src/routemaker/massflow.py"),)),
+    "rm_mass_charts": _rm("Mass Ride route charts (frontend/src/lib/profileChart.ts)", "frontend/src/lib/profileChart.ts",
+                          (("docs/DEVELOPMENT.md", "docs/DEVELOPMENT.md"),)),
+    "rm_dcbp_counts": Source(title="DC Bike Party rider counts from video (docs/SOURCES.md, the Mass Ride flow model)",
+                             url=repo("docs/SOURCES.md") + "#the-mass-ride-flow-model-literature-checked-video-check-pending-followup-flow-calibration",
+                             author="RouteMaker", year=RELEASE_YEAR, version=f"v{common.VERSION}"),
+    "rm_whitepaper": Source(title="Group Riding Flow and Mass Ride Planning", author="RouteMaker",
+                            year="2026", version="white paper, October", unpublished=True),
+    "rm_hill_code": _rm("Hill costs (src/routemaker/effort.py)", "src/routemaker/effort.py",
+                        (("climbs.py", "src/routemaker/climbs.py"), ("grade_stress.py", "src/routemaker/grade_stress.py"),
+                         ("hill_cost.py", "src/routemaker/hill_cost.py"))),
+    "rm_junctions": _rm("Junction costs (docs/stress/intersections.md)", "docs/stress/intersections.md"),
+    "rm_mtb_plan": _rm("Mountain biking, topo and climbs plan (docs/MTB-TOPO-PLAN.md)", "docs/MTB-TOPO-PLAN.md"),
+    "rm_screens": _rm("Screens (frontend/src/app/Go.tsx)", "frontend/src/app/Go.tsx",
+                      (("Planner.tsx", "frontend/src/app/Planner.tsx"), ("RideMode.tsx", "frontend/src/RideMode.tsx"),
+                       ("GpxPanel.tsx", "frontend/src/GpxPanel.tsx"), ("Sheets.tsx", "frontend/src/app/Sheets.tsx"))),
+
+    # ---- Traffic stress research --------------------------------------------------------------
+    "mekuria": Source(author="Mekuria, Furth and Nixon", title="Low-Stress Bicycling and Network Connectivity",
+                      version="Report 11-19", year="2012", publisher="Mineta Transportation Institute",
+                      url="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf"),
+    "furth": Source(author="Peter G. Furth", title="Level of Traffic Stress criteria", version="version 2.0",
+                    year="2017", publisher="Northeastern University",
+                    url="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/",
+                    also=(("LTS tables, version 2.2 (2022)",
+                           "https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf"),)),
+    "odot_apm": Source(author="Oregon Department of Transportation", title="Analysis Procedures Manual, chapter 14",
+                       version="version 2", accessed=T,
+                       url="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf"),
+    "harvey": Source(author="Harvey, Fang and Rodriguez", title="Bicycle Level of Stress, Crowdsourced Route Satisfaction",
+                     year="2019", publisher="Mineta Transportation Institute",
+                     url="https://transweb.sjsu.edu/sites/default/files/1711-Fang-Bicycle-Level-of-Stress-Crowdsourced-Route-Satisfaction.pdf"),
+    "broach": Source(author="Broach, Dill and Gliebe",
+                     title="Where do cyclists ride? A route choice model developed with revealed preference GPS data",
+                     version="Transportation Research Part A 46", year="2012",
+                     url="https://ppms.trec.pdx.edu/media/1307553839HIVYEAW.pdf"),
+    "zimmermann": Source(author="Zimmermann, Mai and Frejinger",
+                         title="Bike route choice modeling using GPS data without choice sets of paths",
+                         version="Transportation Research Part C 75", year="2017",
+                         url="https://doi.org/10.1016/j.trc.2016.12.009"),
+    "skov": Source(author="Skov-Petersen, Barkow, Lundhede and Jacobsen",
+                   title="How do cyclists make their way? A GPS-based revealed preference study in Copenhagen",
+                   version="International Journal of Geographical Information Science", year="2018",
+                   url="https://repository.up.ac.za/bitstream/handle/2263/65159/SkovPetersen_How_2018.pdf?sequence=1"),
+    "caviedes": Source(author="Caviedes and Figliozzi",
+                       title="Modeling the impact of traffic conditions and bicycle facilities on cyclists' on-road stress levels",
+                       version="Transportation Research Part F 58", year="2018",
+                       url="https://doi.org/10.1016/j.trf.2018.06.032"),
+    "moco_appd": Source(author="Montgomery County Planning Department", title="Bicycle Master Plan, Appendix D",
+                        accessed=T, url="https://montgomeryplanning.org/wp-content/uploads/2017/11/Appendix-D.pdf"),
+    "mdot_lts_method": Source(author="Maryland Department of Transportation",
+                              title="Bicycle Level of Traffic Stress (LTS) Metadata and Methodology", accessed=T,
+                              url="https://www.mdot.maryland.gov/OPCP/MDOT_LTS_Metadata_Methodology_Full.pdf"),
+    "arlington_bci": Source(author="Arlington County, BikeArlington",
+                            title="Bicycle Comfort Level Map methodology", year="2024",
+                            url="https://www.bikearlington.com/wp-content/uploads/2024/12/bikearlington-bicycle-comfort-level-map-methodolgy-2024.pdf"),
+
+    # ---- Junctions, stops and hills ---------------------------------------------------------
+    "fajans": Source(author="Fajans and Curry", title="Why Bicyclists Hate Stop Signs", version="ACCESS 18",
+                     year="2001", url="https://www.accessmagazine.org/spring-2001/bicyclists-hate-stop-signs"),
+    "dc_safer_streets": Source(author="Council of the District of Columbia",
+                               title="D.C. Law 24-214, Safer Streets Amendment Act of 2022", year="2022",
+                               publisher="D.C. Law Library",
+                               url="https://code.dccouncil.gov/us/dc/council/laws/24-214"),
+    "hcm6": Source(author="Transportation Research Board", title="Highway Capacity Manual, Exhibit 20-2",
+                   version="6th edition", year="2016", url="https://www.trb.org/Main/Blurbs/175169.aspx"),
+    "martin1998": Source(author="Martin, Milliken, Cobb, McCole and Coggan",
+                         title="Validation of a mathematical model for road cycling power",
+                         version="Journal of Applied Biomechanics 14", year="1998",
+                         url="https://doi.org/10.1123/jab.14.3.276"),
+    "allen_coggan": Source(author="Allen, Coggan and McGregor", title="Training and Racing with a Power Meter",
+                           version="3rd edition", id="ISBN 978-1-948006-10-1", year="2019", publisher="VeloPress",
+                           url="https://books.google.com/books?vid=ISBN9781948006101"),
+    "ace_talk": Source(author="American Council on Exercise",
+                       title="Validating the talk test as a measure of exercise intensity", accessed=T,
+                       url="https://acefitness.org/certifiednewsarticle/888/ace-sponsored-research-validating-the-talk-test-as-a-measure-of-exercise-intensity"),
+    "skiba2012": Source(author="Skiba, Chidnok, Vanhatalo and Jones",
+                        title="Modeling the expenditure and reconstitution of work capacity above critical power",
+                        version="Medicine and Science in Sports and Exercise 44", year="2012",
+                        url="https://pubmed.ncbi.nlm.nih.gov/22382171/"),
+    "tobler1993": Source(author="Waldo Tobler", title="Three Presentations on Geographical Analysis and Modeling",
+                         version="NCGIA Technical Report 93-1", year="1993",
+                         url="https://escholarship.org/uc/item/05r820mz"),
+    "strava_climbs": Source(author="Strava", title="How does Strava categorize climbs?", accessed=T,
+                            url="https://support.strava.com/en-us/articles/15402015-how-does-strava-categorize-climbs",
+                            also=(("Garmin ClimbPro manual",
+                                   "https://www8.garmin.com/manuals/webhelp/GUID-08ACA9FC-DEE6-4C8D-8A95-F62181C512E9/EN-US/GUID-EBAEC138-B55A-4730-8C10-DF21A40302A9.html"),)),
+    "tdf_mountains": Source(author="Wikipedia", title="Mountains classification in the Tour de France", accessed=T,
+                            license="CC BY-SA 4.0",
+                            url="https://en.wikipedia.org/wiki/Mountains_classification_in_the_Tour_de_France",
+                            also=(("Hors catégorie", "https://en.wikipedia.org/wiki/Hors_cat%C3%A9gorie"),)),
+
+    # ---- Speed limits where none is posted --------------------------------------------------
+    "ddot20": Source(author="District Department of Transportation",
+                     title="20 MPH default speed limit: frequently asked questions", accessed=T,
+                     url="https://ddot.dc.gov/page/twenty-mph-20-mph-default-speed-limit-frequently-asked-questions"),
+    "md_speed_law": Source(author="Maryland General Assembly", title="Transportation Article § 21-801.1",
+                           accessed=T,
+                           url="https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtr&section=21-801.1&enactments=false"),
+    "va_speed_law": Source(author="Virginia General Assembly", title="Code of Virginia § 46.2-870", accessed=T,
+                           url="https://law.lis.virginia.gov/vacode/title46.2/chapter8/section46.2-870/",
+                           also=(("§ 46.2-1300", "https://law.lis.virginia.gov/vacode/title46.2/chapter13/section46.2-1300/"),)),
+    "wv_speed_law": Source(author="West Virginia Legislature", title="W. Va. Code § 17C-6-1", accessed=T,
+                           url="https://code.wvlegislature.gov/17C-6-1/"),
+
+    # ---- Map, road and agency data ------------------------------------------------------------
+    "osm": Source(author="OpenStreetMap contributors", title="OpenStreetMap", license="ODbL 1.0", accessed=T,
+                  url="https://www.openstreetmap.org/copyright"),
+    "geofabrik": Source(author="Geofabrik", title="OpenStreetMap extracts", license="ODbL 1.0", accessed=T,
+                        url="https://download.geofabrik.de/"),
+    "usgs_3dep": Source(author="U.S. Geological Survey", title="3D Elevation Program (3DEP)", license=PD, accessed=T,
+                        url="https://www.usgs.gov/3d-elevation-program"),
+    "census": Source(author="U.S. Census Bureau", title="TIGER/Line Shapefiles, 2020 Urban Areas", year="2024",
+                     license=PD,
+                     url="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html"),
+    "moco_lts": Source(author="Montgomery County Planning Department", title="Bicycle Level of Traffic Stress",
+                       id="item fb903d1ffbc84b219bdb47629bd02b82", accessed=T,
+                       url="https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82"),
+    "ddot_lts": Source(author="District Department of Transportation", title="Bicycle Level of Traffic Stress (LTS)",
+                       id="item 9c802555362e402c8cedfbcc26643824", year="2020", license=CC_BY,
+                       url="https://www.arcgis.com/home/item.html?id=9c802555362e402c8cedfbcc26643824"),
+    "ddot_roadway_block": Source(author="District Department of Transportation", title="Roadway Block",
+                                 id="item 6fcba8618ae744949630da3ea12d90eb", publisher="DC Open Data",
+                                 license=f"{CC_BY}, adapted", accessed=T,
+                                 url="https://opendata.dc.gov/datasets/6fcba8618ae744949630da3ea12d90eb"),
+    "ddot_volume": Source(author="District Department of Transportation", title="2024 Traffic Volume",
+                          id="item 948099175f3a44cca2d6a633cf3ec35a", year="2024", publisher="DC Open Data",
+                          license=f"{CC_BY}, adapted",
+                          url="https://opendata.dc.gov/datasets/948099175f3a44cca2d6a633cf3ec35a"),
+    "ddot_pci": Source(author="District Department of Transportation", title="Pavement Condition Index",
+                       version="FY 2025", year="2025", publisher="DC GIS map service",
+                       url="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5"),
+    "mdot_lts": Source(author="Maryland Department of Transportation State Highway Administration",
+                       title="Maryland Bicycle Level of Traffic Stress (LTS)", id="item fc3c7b650076475ba9a4b0232f6d8655",
+                       year="2022", license="Maryland iMAP terms",
+                       url="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655"),
+    "mdot_aadt": Source(author="Maryland Department of Transportation State Highway Administration",
+                        title="MDOT SHA Annual Average Daily Traffic (AADT)", id="item 77010abe7558425997b4fcdab02e2b64",
+                        accessed=T, license="Maryland iMAP terms",
+                        url="https://www.arcgis.com/home/item.html?id=77010abe7558425997b4fcdab02e2b64"),
+    "vdot_volume": Source(author="Virginia Department of Transportation", title="Traffic volume",
+                          publisher="Virginia Roads", license="Open, no restrictions", accessed=T,
+                          url="https://www.virginiaroads.org/"),
+    "baltimore": Source(author="City of Baltimore",
+                        title="Open Baltimore: Street Centerline, DOT BMC Bike Facilities and Multiuse Trails",
+                        license="Open under Baltimore City Code Art. 1 §9-1(h)", accessed=T,
+                        url="https://data.baltimorecity.gov/"),
+    "alexandria": Source(author="City of Alexandria GIS", title="Transport Streets",
+                         id="item dccf9eda6b6c443b8133abf2542854b1", license="CC0", accessed=T,
+                         url="https://www.arcgis.com/home/item.html?id=dccf9eda6b6c443b8133abf2542854b1"),
+    "dc_metro_entrances": Source(author="DC GIS", title="Metro Station Entrances in DC",
+                                 id="item ab5661e1a4d74a338ee51cd9533ac787", publisher="DC Open Data",
+                                 license=CC_BY, accessed=T,
+                                 url="https://opendata.dc.gov/datasets/ab5661e1a4d74a338ee51cd9533ac787"),
+    "cabi_trips": Source(author="Capital Bikeshare", title="System trip history",
+                         version="October 2025 to September 2026", year="2026",
+                         license="Capital Bikeshare Data License Agreement; named as the source only, not an endorsement",
+                         url="https://capitalbikeshare.com/system-data"),
+    "cabi_gbfs": Source(author="Capital Bikeshare", title="Live station data (GBFS feed)", accessed=T,
+                        license="Capital Bikeshare Data License Agreement",
+                        url="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json",
+                        also=(("license", "https://capitalbikeshare.com/data-license-agreement"),)),
+    "wmata": Source(author="WMATA", title="Developer API and static GTFS", accessed=T,
+                    license="WMATA Transit Data Terms of Use", url="https://developer.wmata.com/",
+                    also=(("Bikes on Metrorail", "https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html"),
+                          ("Bikes on Metrobus", "https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html"))),
+    "mta": Source(author="Maryland Transit Administration", title="Developer resources: MARC, Light RailLink and Metro SubwayLink GTFS",
+                  accessed=T, license="MTA terms", url="https://www.mta.maryland.gov/developer-resources",
+                  also=(("MARC bikes", "https://www.mta.maryland.gov/MARCbikes"),)),
+    "vre": Source(author="Virginia Railway Express", title="GTFS feed", accessed=T,
+                  url="https://gtfs.vre.org/containercdngtfsupload/google_transit.zip",
+                  also=(("onboard policies", "https://www.vre.org/about/onboard-policies/"),)),
+    "more": Source(author="Mid-Atlantic Off-Road Enthusiasts (MORE)", title="Trail guide and trail conditions",
+                   accessed=T, url="https://more-mtb.org/collections/trails"),
+    "nps_alerts": Source(author="National Park Service", title="NPS API: alerts", license="Public domain", accessed=T,
+                         url="https://www.nps.gov/subjects/developer/api-documentation.htm"),
+    "capitolregs": Source(author="Capitol Police Board", title="US Capitol Grounds Traffic Regulations", accessed=T,
+                          url="https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf"),
+    "namacomp": Source(author="National Park Service",
+                       title="National Mall and Memorial Parks Superintendent's Compendium", year="2026",
+                       version="approved September 11", accessed=T,
+                       url="https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm"),
+
+    # ---- Closures ---------------------------------------------------------------------------
+    "wzdx_spec": Source(author="U.S. Department of Transportation", title="Work Zone Data Exchange (WZDx) specification",
+                        accessed=T, url="https://github.com/usdot-jpo-ode/wzdx"),
+    "md_wzdx": Source(author="Maryland DOT State Highway Administration", title="WZDx work zone feed",
+                      version="v4.1", license="CC0", publisher="RITIS", accessed=T,
+                      url="https://filter.ritis.org/wzdx_v4.1/mdot.geojson"),
+    "vdot_wzdx": Source(author="Virginia Department of Transportation", title="SmarterRoads data portal",
+                        license="SmarterRoads use agreement", accessed=T,
+                        url="https://smarterroads.vdot.virginia.gov/"),
+    "mpd": Source(author="Metropolitan Police Department", title="Newsroom: traffic advisories", accessed=T,
+                  url="https://mpdc.dc.gov/newsroom"),
+    "alertdc": Source(author="DC Homeland Security and Emergency Management Agency", title="AlertDC", accessed=T,
+                      url="https://hsema.dc.gov/"),
+    "ddot_projects": Source(author="District Department of Transportation",
+                            title="Project sites: traffic advisories and construction updates", accessed=T,
+                            url="https://projects.ddot.dc.gov/"),
+    "tops": Source(author="District Department of Transportation", title="Occupancy permits via DDOT TOPS",
+                   license=CC_BY, accessed=T,
+                   url="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops"),
+    "protrack": Source(author="District Department of Transportation", title="ProTrack+ capital projects",
+                       license=CC_BY, publisher="DC GIS map service", accessed=T,
+                       url="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1"),
+    "dcwater": Source(author="DC Water", title="Active work zones", publisher="DC Water GIS map service", accessed=T,
+                      url="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0"),
+    "wssc": Source(author="WSSC Water", title="Water main construction", publisher="WSSC Water GIS map service",
+                   accessed=T,
+                   url="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0"),
+    "mdclosures": Source(author="Maryland DOT State Highway Administration", title="Maryland Road Closures",
+                         publisher="MD iMAP", accessed=T,
+                         url="https://data.imap.maryland.gov/datasets/maryland-road-closures"),
+    "purpleline": Source(author="Maryland Transit Administration and Purple Line Transit Partners",
+                         title="Purple Line construction updates", accessed=T, url="https://purplelinemd.com/updates"),
+    "deer_nps": Source(author="National Park Service",
+                       title="Record of Determination: temporary closures for the 2025-2026 Rock Creek Park deer management",
+                       accessed="2026-10-25",
+                       url="https://www.nps.gov/rocr/learn/management/record-of-determination-for-the-temporary-closure-of-certain-park-roads-and-park-areas-for-the-2025-2026-implementation-of-the-rock-creek-park-white-tailed-deer-management-plan.htm"),
+    "deer_mcp": Source(author="Montgomery Parks", title="Deer Population Management Schedule &amp; Locations",
+                       version="Fall 2026 to Winter 2027", accessed="2026-10-25",
+                       url="https://montgomeryparks.org/deer-population-management-schedule-locations/"),
+    "fcpa_alerts": Source(author="Fairfax County Park Authority", title="Park Alerts", accessed=T,
+                          url="https://www.fairfaxcounty.gov/parks/park-alerts"),
+    "nws_api": Source(author="National Weather Service", title="API Web Service", license=PD, accessed=T,
+                      url="https://www.weather.gov/documentation/services-web-api"),
+    "openmeteo": Source(author="Open-Meteo", title="Forecast API", license=CC_BY, accessed=T,
+                        url="https://open-meteo.com/en/docs"),
+
+    # ---- Software and standards ---------------------------------------------------------------
+    "valhalla": Source(author="Valhalla contributors", title="Valhalla routing engine", version="3.9.1",
+                       license="MIT", accessed=T, url="https://github.com/valhalla/valhalla",
+                       also=(("documentation", "https://valhalla.github.io/valhalla/"),)),
+    "valhalla_costing": Source(author="Valhalla contributors", title="Bicycle costing options", version="3.9.1",
+                               license="MIT", accessed=T,
+                               url="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options"),
+    "valhalla_bicyclecost": Source(author="Valhalla contributors", title="src/sif/bicyclecost.cc", version="3.9.1",
+                                   license="MIT", accessed=T,
+                                   url="https://github.com/valhalla/valhalla/blob/3.9.1/src/sif/bicyclecost.cc"),
+    "osmium": Source(author="OSM Code", title="Osmium tool and PyOsmium", license="GPL 3; BSD-2-Clause", accessed=T,
+                     url="https://osmcode.org/"),
+    "postgis_mvt": Source(author="PostGIS Project", title="ST_AsMVT", license="GPL 2", accessed=T,
+                          url="https://postgis.net/docs/ST_AsMVT.html"),
+    "mvt_spec": Source(author="Mapbox", title="Vector Tile Specification", version="2.1", accessed=T,
+                       url="https://github.com/mapbox/vector-tile-spec"),
+    "pmtiles": Source(author="Protomaps", title="PMTiles", license="BSD-3-Clause", accessed=T,
+                      url="https://docs.protomaps.com/pmtiles/",
+                      also=(("Protomaps base map", "https://protomaps.com/"),)),
+    "maplibre": Source(author="MapLibre", title="MapLibre GL JS", license="BSD-3-Clause", accessed=T,
+                       url="https://maplibre.org/"),
+    "django": Source(author="Django Software Foundation", title="Django", license="BSD-3-Clause", accessed=T,
+                     url="https://www.djangoproject.com/",
+                     also=(("Django Ninja", "https://django-ninja.dev/"),)),
+    "procrastinate": Source(author="Procrastinate contributors", title="Procrastinate", license="MIT", accessed=T,
+                            url="https://procrastinate.readthedocs.io/"),
+    "caddy": Source(author="Caddy contributors", title="Caddy web server", license="Apache 2.0", accessed=T,
+                    url="https://caddyserver.com/"),
+    "photon": Source(author="komoot", title="Photon geocoder", license="Apache 2.0", accessed=T,
+                     url="https://github.com/komoot/photon"),
+    "gdal": Source(author="GDAL/OGR contributors", title="GDAL", license="MIT", accessed=T, url="https://gdal.org/"),
+    "capacitor": Source(author="Ionic", title="Capacitor", license="MIT", accessed=T, url="https://capacitorjs.com/"),
+    "mcp": Source(title="Model Context Protocol", accessed=T,
+                  url="https://modelcontextprotocol.io/"),
+    "oauth21": Source(title="OAuth 2.1", accessed=T, url="https://oauth.net/2.1/",
+                      also=(("RFC 7591, Dynamic Client Registration", "https://www.rfc-editor.org/rfc/rfc7591"),)),
+    "wcag22": Source(author="W3C", title="Web Content Accessibility Guidelines (WCAG) 2.2", year="2023",
+                     url="https://www.w3.org/TR/WCAG22/"),
+    "w3c_mq5": Source(author="W3C", title="Media Queries Level 5: prefers-contrast and forced-colors", accessed=T,
+                      url="https://www.w3.org/TR/mediaqueries-5/#prefers-contrast"),
+    "atkinson": Source(author="Braille Institute", title="Atkinson Hyperlegible", license="SIL Open Font License 1.1",
+                       accessed=T, url="https://www.brailleinstitute.org/freefont/",
+                       also=(("Atkinson Hyperlegible Next", "https://github.com/googlefonts/atkinson-hyperlegible-next"),)),
+    "gtfs": Source(author="MobilityData", title="GTFS: static and realtime transit data", accessed=T,
+                   url="https://gtfs.org/"),
+    "gbfs": Source(author="MobilityData", title="General Bikeshare Feed Specification", accessed=T,
+                   url="https://gbfs.org/"),
+    "gpx11": Source(author="TopoGrafix", title="GPX 1.1 schema", version="1.1", year="2004",
+                    url="https://www.topografix.com/GPX/1/1/"),
+    "garmin_fit": Source(author="Garmin", title="FIT SDK: courses and course points", accessed=T,
+                         url="https://developer.garmin.com/fit/"),
+    "garmin_courses": Source(author="Garmin", title="Garmin Connect Developer Program: Courses API", accessed=T,
+                             license="Garmin Connect Developer Program agreement",
+                             url="https://developer.garmin.com/gc-developer-program/enterprise/courses-api/"),
+    "noaa_solcalc": Source(author="NOAA Global Monitoring Laboratory", title="Solar Calculator", accessed=T,
+                           license=PD, url="https://gml.noaa.gov/grad/solcalc/"),
+    "dc311": Source(author="District of Columbia", title="DC 311 online", accessed=T, url="https://311.dc.gov/citizen/s/"),
+
+    # ---- Trails -------------------------------------------------------------------------------
+    "osm_mtb_scale": Source(author="OpenStreetMap wiki", title="Key:mtb:scale", license="CC BY-SA 2.0", accessed=T,
+                            url="https://wiki.openstreetmap.org/wiki/Key:mtb:scale"),
+    "osm_mtb_imba": Source(author="OpenStreetMap wiki", title="Key:mtb:scale:imba", license="CC BY-SA 2.0", accessed=T,
+                           url="https://wiki.openstreetmap.org/wiki/Key:mtb:scale:imba",
+                           also=(("IMBA", "https://www.imba.com/"),)),
+    "osm_trail_keys": Source(author="OpenStreetMap wiki", title="Key:surface", license="CC BY-SA 2.0", accessed=T,
+                             url="https://wiki.openstreetmap.org/wiki/Key:surface",
+                             also=(("smoothness", "https://wiki.openstreetmap.org/wiki/Key:smoothness"),
+                                   ("width", "https://wiki.openstreetmap.org/wiki/Key:width"),
+                                   ("trail_visibility", "https://wiki.openstreetmap.org/wiki/Key:trail_visibility"),
+                                   ("sac_scale", "https://wiki.openstreetmap.org/wiki/Key:sac_scale"))),
+    "osm_name_keys": Source(author="OpenStreetMap wiki", title="Key:natural", license="CC BY-SA 2.0", accessed=T,
+                            url="https://wiki.openstreetmap.org/wiki/Key:natural",
+                            also=(("mountain_pass", "https://wiki.openstreetmap.org/wiki/Key:mountain_pass"),
+                                  ("place", "https://wiki.openstreetmap.org/wiki/Key:place"))),
+    "osm_conditional": Source(author="OpenStreetMap wiki", title="Conditional restrictions", license="CC BY-SA 2.0",
+                              accessed=T, url="https://wiki.openstreetmap.org/wiki/Conditional_restrictions"),
+    "opentopomap": Source(author="OpenTopoMap", title="OpenTopoMap (the look only; no style code copied)", accessed=T,
+                          url="https://opentopomap.org/"),
+
+    # ---- Mass Ride ----------------------------------------------------------------------------
+    "nacto_lane_width": Source(author="National Association of City Transportation Officials",
+                               title="Urban Street Design Guide: Lane Width", year="2013",
+                               url="https://nacto.org/publication/urban-street-design-guide/street-design-elements/lane-width/"),
+    "nchrp766": Source(author="National Cooperative Highway Research Program",
+                       title="Recommended Bicycle Lane Widths for Various Roadway Characteristics",
+                       version="NCHRP Report 766", year="2014", publisher="Transportation Research Board",
+                       url="https://doi.org/10.17226/22350"),
+    "guo2021": Source(author="Guo, Jiang, Wong, Hao, Xue and Hu",
+                      title="Bicycle flow dynamics on wide roads: Experiments and simulation",
+                      version="Transportation Research Part C 125", year="2021",
+                      url="https://doi.org/10.1016/j.trc.2021.103012"),
+    "guo2024": Source(author="Guo, Wong, Jiang, Wong, Hao and Wu",
+                      title="Bicycle Flow Dynamics of Cyclist Loading and Unloading Processes at Bottlenecks",
+                      version="Transportation Science 58(2)", year="2024", url="https://doi.org/10.1287/trsc.2023.0193"),
+    "wierbos2019": Source(author="Wierbos, Knoop, Hänseler and Hoogendoorn",
+                          title="Capacity, Capacity Drop, and Relation of Capacity to the Path Width in Bicycle Traffic",
+                          version="Transportation Research Record 2673(5)", year="2019",
+                          url="https://doi.org/10.1177/0361198119840347"),
+    "kaths2025": Source(author="Kaths, Roosta, Fischer, Kathmann and Pušica",
+                        title="Mapping Bicycle Traffic Flow Across the Width of a Bicycle Path to Inform Facility Design",
+                        version="Transportation Research Record", year="2025",
+                        url="https://doi.org/10.1177/03611981251353715"),
+    "buch_greibe2014": Source(author="Buch and Greibe",
+                              title="Bredde af cykelstier: Analyse af adfærd og kapacitet (Width of cycle tracks: analysis of behavior and capacity)",
+                              year="2014", publisher="Trafitec",
+                              url="https://trafitec.dk/wp-content/uploads/2023/05/183-Bredde-af-cykelstier-Analyse-af-adfaerd-og-kapacitet-Baggrundsrapport.pdf"),
+    "seriani2015": Source(author="Seriani, Fernández and Hermosilla", title="Experimental study for estimating capacity of cycle lanes",
+                          version="Transportation Research Procedia 8", year="2015",
+                          url="https://doi.org/10.1016/j.trpro.2015.06.054"),
+    "yuan2019": Source(author="Yuan, Goñi-Ros, Poppe, Daamen and Hoogendoorn",
+                       title="Analysis of Bicycle Headway Distribution, Saturation Flow and Capacity at a Signalized Intersection using Empirical Trajectory Data",
+                       version="Transportation Research Record 2673(6)", year="2019",
+                       url="https://doi.org/10.1177/0361198119839976"),
+    "fhwa98108": Source(author="Federal Highway Administration", title="Capacity Analysis of Pedestrian and Bicycle Facilities",
+                        version="FHWA-RD-98-108", year="1998",
+                        url="https://www.fhwa.dot.gov/publications/research/safety/pedbike/98108/chapter2.cfm"),
+    "gavriilidou2019": Source(author="Gavriilidou, Wierbos, Daamen and others",
+                              title="Large-Scale Bicycle Flow Experiment: Setup and Implementation",
+                              version="Transportation Research Record 2673(5)", year="2019",
+                              url="https://doi.org/10.1177/0361198119839974"),
+    "trenchard2012": Source(author="Hugh Trenchard", title="The Complex Dynamics of Bicycle Pelotons", year="2012",
+                            publisher="arXiv", url="https://doi.org/10.48550/arXiv.1206.0816"),
+    "mcdowell2009": Source(author="McDowell", title="The Controversy of 'Corking' at Critical Mass", year="2009",
+                           publisher="OnMilwaukee", url="https://onmilwaukee.com/articles/criticalmasscorking"),
+    "auscycling2025": Source(author="AusCycling", title="Group Ride Guidelines", version="version 1.0, August",
+                             year="2025",
+                             url="https://admin.platform.auscycling.org.au/uploads/auscycling-group-rides-guide-august-2025.pdf"),
+    "parkin2010": Source(author="Parkin and Rotheram",
+                         title="Design speeds and acceleration characteristics of bicycle traffic for use in planning, design and appraisal",
+                         version="Transport Policy 17(5)", year="2010",
+                         url="https://uwe-repository.worktribe.com/OutputFile/987474"),
+    "attalla2015": Source(author="Attalla, Robertson and Kodsi",
+                          title="Cyclist's Choice of Speed, Radius and Lateral Acceleration While Negotiating a Curve: A Closed Course Pilot Study",
+                          version="Accident Reconstruction Journal", year="2015",
+                          url="https://jsheld.com/uploads/Cyclists-Choice-of-Speed-Radius-and-Lateral-Acceleration-While-Negotiating-a-Curve.pdf"),
+}
+
+
+def _link(url: str, label: str) -> str:
+    return f'<a href="{url}">{label}</a>'
+
+
+def _own(s: Source) -> bool:
+    """A file in RouteMaker's own repository: cited compactly, as "RouteMaker source: ... (v0.43.0)"."""
+    return s.author == "RouteMaker" and s.url.startswith(GH + "/")
+
+
+def _end(text: str) -> str:
+    """A sentence's full stop, unless it already ends in "?" or "!" (inside a link or not)."""
+    bare = re.sub(r"<[^>]+>", "", text).rstrip()
+    return text if bare.endswith(("?", "!", ".")) else text + "."
+
+
+def _work(s: Source, version: bool = True) -> str:
+    """A source's linked title and its (version, id, year)."""
+    title = _link(s.url, s.title) if s.url else f"<em>{s.title}</em>"
+    paren = ", ".join(p for p in (s.version if version else "", s.id, s.year) if p)
+    return f"{title} ({paren})." if paren else _end(title)
+
+
+def _also(s: Source) -> list[str]:
+    return ["Also: " + ", ".join(_link(u, label) for label, u in s.also) + "."] if s.also else []
+
+
+def _own_links(s: Source) -> list[str]:
+    return [_link(s.url, s.title)] + [_link(u, label) for label, u in s.also]
+
+
+def _own_cite(group: list[Source]) -> str:
+    links = ", ".join(link for s in group for link in _own_links(s))
+    lead = "" if len(group) == 1 and group[0].title.startswith("RouteMaker") else "RouteMaker source: "
+    return f"{lead}{links} ({group[0].version})."
+
+
+def _cite_group(group: list[Source]) -> str:
+    """Sources by one author, cited together: the author once, and a version, publisher or license
+    they all share once."""
+    if all(_own(s) for s in group) and len({s.version for s in group}) == 1:
+        return _own_cite(group)
+
+    def shared(field_name: str) -> str:
+        values = {getattr(s, field_name) for s in group}
+        return values.pop() if len(values) == 1 else ""
+
+    version, publisher, license_ = shared("version"), shared("publisher"), shared("license")
+    parts = [group[0].author.rstrip(".") + "."] if group[0].author else []
+    for i, s in enumerate(group):
+        parts.append(_work(s, version=not version or i == 0))
+        if not publisher and s.publisher and s.publisher != s.author:
+            parts.append(s.publisher + ".")
+        if not license_ and s.license:
+            parts.append(s.license + ".")
+        if len(group) > 1:
+            parts += _also(s)
+    if publisher and publisher != group[0].author:
+        parts.append(publisher + ".")
+    if license_:
+        parts.append(license_ + ".")
+    if len(group) == 1:
+        parts += _also(group[0])
+    return " ".join(parts)
+
+
+def cite(key: str) -> str:
+    """One citation: Author. <a href=url>Title</a> (version, id, year). Publisher. License. Also: links.
+    RouteMaker's own files: RouteMaker source: <a href=url>Title</a>, links (version).
+    Titles may carry entities already (&amp;); nothing else in them is markup. The accessed date stays
+    in the registry (and SOURCES.md) and is not printed on the pages."""
+    return _cite_group([REGISTRY[key]])
+
+
+def cite_all(keys) -> str:
+    """One list item's text: one source, or several cited together; sources by the same author side
+    by side name the author (and a shared version, publisher or license) once."""
+    if isinstance(keys, str):
+        keys = (keys,)
+    groups: list[list[Source]] = []
+    for k in keys:
+        s = REGISTRY[k]
+        if groups and s.author and groups[-1][-1].author == s.author:
+            groups[-1].append(s)
+        else:
+            groups.append([s])
+    return " ".join(_cite_group(g) for g in groups)

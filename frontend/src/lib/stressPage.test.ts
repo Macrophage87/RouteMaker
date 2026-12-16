@@ -17,6 +17,11 @@ const PANEL_WORDS = [
 
 const page = readFileSync(new URL(`../../public${STRESS_PAGE}`, import.meta.url), "utf8");
 const text = page.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+// The Sources list (a numbered <ol> from v0.43.0's citation registry, docs/generator/sources.py; a <ul> before),
+// and the page without it: the citations may link their sources, the page's own text may not.
+const SOURCES_LIST = /<h2 id="sources">Sources<\/h2>\s*<(ul|ol)[^>]*>([\s\S]*?)<\/\1>/;
+const sourcesList = page.match(SOURCES_LIST)?.[2] ?? "";
+const body = page.replace(SOURCES_LIST, "");
 
 test("the page is a whole document in English, with a title and a viewport", () => {
   assert.match(page, /^<!doctype html>\n<html lang="en">/);
@@ -33,12 +38,12 @@ test("it runs no script and loads nothing from another host (the app's content s
   assert.doesNotMatch(page, /\bsrc="(https?:)?\/\//i);
   // url(#...) is an SVG marker inside the page itself; nothing else may be fetched by CSS.
   assert.doesNotMatch(page, /@import|url\(\s*['"]?(?!#)/i);
-  const external = [...page.matchAll(/\bhref="((?:https?:)?\/\/[^"]*)"/gi)].map((m) => m[1]);
-  assert.deepEqual(external, [LITERATURE_URL], "exactly one external href, the sources page on GitHub");
+  const external = [...body.matchAll(/\bhref="((?:https?:)?\/\/[^"]*)"/gi)].map((m) => m[1]);
+  assert.deepEqual(external, [LITERATURE_URL], "outside the Sources list, one external href: the sources page on GitHub");
 });
 
 test("the GitHub link opens in the same tab and says where it goes, not the bare address", () => {
-  const links = [...page.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((m) => m[1].includes(LITERATURE_URL));
+  const links = [...body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((m) => m[1].includes(LITERATURE_URL));
   assert.equal(links.length, 1);
   const [, attrs, inner] = links[0];
   assert.equal(attrs.trim(), `href="${LITERATURE_URL}"`, "an <a> with only its href: no target, no title");
@@ -138,28 +143,34 @@ test("it says where it differs from the literature, and links the full list", ()
   assert.doesNotMatch(text, /planned rush-hour|planned crossing costs/);
 });
 
-test("the sources list: one list under Sources, one item for each source, plain text titles", () => {
-  const section = page.match(/<h2 id="sources">Sources<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)?.[1] ?? "";
-  assert.ok(section, "a list straight under the Sources heading");
+test("the sources list: one list under Sources, one item for each source, links only as titles", () => {
+  assert.ok(sourcesList, "a list straight under the Sources heading");
   assert.equal((page.match(/<h2 id="sources">/g) ?? []).length, 1);
-  assert.doesNotMatch(section, /<a\b/, "titles are plain text: the page's one external link is the GitHub one");
-  const items = [...section.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1].replace(/\s+/g, " "));
-  for (const source of [
-    /^The method: Mekuria, Furth and Nixon, "Low-Stress Bicycling and Network Connectivity", Mineta Transportation Institute Report 11-19 \(2012\)\.$/,
-    /^Later versions of the method: Peter Furth, Level of Traffic Stress criteria, version 2\.0 \(2017\) and version 2\.2 \(2022\)\.$/,
-    /Oregon Department of Transportation, Analysis Procedures Manual, version 2, chapter 14\./,
-    /Montgomery County Planning Department, Bicycle Master Plan, Appendix D/,
-    /^Route choice in Portland: Broach, Dill and Gliebe, "Where do cyclists ride\?/,
-    /^Route choice in Eugene: Zimmermann, Mai and Frejinger, /,
-    /^Turns in Copenhagen: Skov-Petersen, Barkow, Lundhede and Jacobsen, /,
-    /^Stress at rush hour: Caviedes and Figliozzi, /,
-  ]) {
-    assert.equal(items.filter((i) => source.test(i)).length, 1, String(source));
+  // A citation may link its source (the owner, 2026-12-16: "proper citations with links"), by its title in words.
+  for (const [, attrs, inner] of sourcesList.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) {
+    assert.match(attrs.trim(), /^href="https:\/\/[^"]+"$/, "an https link with only its href");
+    assert.doesNotMatch(inner, /https?:|^[\w.-]+\.(org|gov|com|edu)$/i, "the link's words are a title, not an address");
   }
+  const items = [...sourcesList.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " "));
+  for (const source of [
+    /Mekuria, Furth and Nixon[.,] "?Low-Stress Bicycling and Network Connectivity/,
+    /Furth[.,] Level of Traffic Stress criteria/,
+    /Oregon Department of Transportation[.,] Analysis Procedures Manual/,
+    /Montgomery County Planning Department[.,] Bicycle Master Plan, Appendix D/,
+    /Broach, Dill and Gliebe[.,] "?Where do cyclists ride\?/,
+    /Zimmermann, Mai and Frejinger[.,] "?Bike route choice/,
+    /Skov-Petersen, Barkow, Lundhede and Jacobsen[.,] "?How do cyclists make their way/,
+    /Caviedes and Figliozzi[.,] "?Modeling the impact/,
+  ]) {
+    assert.ok(items.some((i) => source.test(i)), String(source));
+  }
+  assert.equal(new Set(items).size, items.length, "no source listed twice");
+  // Every citation marker's number ([n], or (n) from v0.43.0) is the number the reader sees: a numbered list, or (before v0.43.0) ids.
+  for (const [, n] of body.matchAll(/href="#ref-(\d+)"/g)) assert.match(sourcesList, new RegExp(`<li id="ref-${n}">`), `[${n}]`);
 });
 
 test("the Census credit names the dataset (docs/SOURCES.md: TIGER/Line 2024, 2020 Urban Areas)", () => {
-  assert.match(text, /Urban areas, for default speeds: U\.S\. Census Bureau, TIGER\/Line Shapefiles \(2024\), 2020 Urban Areas\./);
+  assert.match(text, /U\.S\. Census Bureau[,.] TIGER\/Line Shapefiles(?: \(2024\), 2020 Urban Areas|, 2020 Urban Areas \(2024\))\./);
   assert.doesNotMatch(page, /<abbr/);
 });
 
@@ -240,15 +251,13 @@ test("the stress chart is described as built, not planned", () => {
 });
 
 // The page names the app's own controls (accessibility review r5, SF2): the chart's slider and the
-// tables' disclosure. Both names are read from the app's source too, so a rename there breaks this
-// test rather than leaving a blind rider looking for a control that is no longer called that.
+// tables' disclosure. StressPageControls.test.tsx renders the chart and checks it still uses both names,
+// so a rename there breaks a test rather than leaving a blind rider looking for a control that is no longer called that.
+const CHART_CONTROL_NAMES = ["Elevation and rolling stress along the route", "Climbs and rolling stress as tables"];
+
 test("the stress chart's control names on the page are the app's own", () => {
   const chart = (page.match(/<h2 id="stress-chart">[\s\S]*?<\/section>/)?.[0] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  const app = readFileSync(new URL("../ElevationChart.tsx", import.meta.url), "utf8");
-  for (const name of ["Elevation and rolling stress along the route", "Climbs and rolling stress as tables"]) {
-    assert.ok(chart.includes(`"${name}"`), `the page quotes "${name}"`);
-    assert.ok(app.includes(`"${name}"`), `ElevationChart.tsx still uses "${name}"`);
-  }
+  for (const name of CHART_CONTROL_NAMES) assert.ok(chart.includes(`"${name}"`), `the page quotes "${name}"`);
   assert.match(chart, /slider named "Elevation and rolling stress along the route"/);
   assert.match(chart, /Tab to it and use the arrow keys/);
   assert.match(chart, /every half mile \[0\.8 km\]/);

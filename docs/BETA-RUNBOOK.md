@@ -316,7 +316,7 @@ Undo: `rm .env` (only before the database exists; after, keep it).
 cd "$RM_SRC"
 "${RM_PY:-python3}" scripts/check_beta_compose.py --render            # the overlay itself, with dummy values
 "${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # THE GATE: the overlay with this server's .env
-scripts/beta/beta-compose.sh config --services            # exactly: api migrate photon postgis valhalla-ebike valhalla-no-trail valhalla-standard valhalla-weekend worker
+scripts/beta/beta-compose.sh config --services            # exactly: api memcached migrate photon postgis valhalla-ebike valhalla-no-trail valhalla-standard valhalla-weekend worker
 ```
 
 Both checker runs need pyyaml and print the memory table and "beta compose: ok". `--env-file`
