@@ -99,6 +99,37 @@ trail to bikes or designates a road for them, it is part of a bike route""",
 }
 
 
+# The map key's detail v0.42.2 cut to a few words a row (lib/stressLegend.ts; the owner said yes
+# to keeping it here). Path rails: stressStyle.js FACILITIES and stressFilters (none on an unpaved
+# trail or an unknown surface); unknown surface: surfaceUnknown, UNKNOWN_SURFACE_DASH,
+# routemaker.stress.inferred_unpaved; bridges: core.stress_tiles.BRIDGE_UNPAVED and the road
+# panel's surface words (core.segment_info).
+R_LEGEND = {
+    "stress": [
+        (
+            """and the route's sections say gravel or dirt in words.""",
+            """and the route's sections say gravel or dirt in words. A paved path has a solid
+      line along each side; an unpaved trail has none. A trail with no surface mapped is drawn
+      in short dashes in the LTS 1 colors with no side lines, as it may be paved or unpaved;
+      one beside a road or built for bicycles shows as paved. A short bridge is drawn like the
+      trail it is on; tap it for its own surface.""",
+            1,
+        ),
+    ],
+    "using": [
+        (
+            """The levels: <a href="/about/stress.html">Stress
+ratings</a>.""",
+            """The levels: <a href="/about/stress.html">Stress
+ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
+path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility,
+and zoomed out a protected lane in the roadway shows only when its street does.""",
+            1,
+        ),
+    ],
+}
+
+
 # ---- Sources: one registry (sources.REGISTRY), one format (sources.cite) ---------------------
 # The owner, 2026-12-16: "Clean up the sources as well, make that proper citations with links".
 # Each page's numbered list is rewritten from the registry, item for item, so the page's
@@ -301,7 +332,8 @@ def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
     html = _use_roads(name, html)
-    for old, new, n in R_TRAIL_SURFACE.get(name, []) + R_VIRGINIA.get(name, []) + R_NPS.get(name, []):
+    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND
+    for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return _parenthetical(_apply_sources(name, html))
