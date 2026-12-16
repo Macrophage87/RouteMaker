@@ -4,7 +4,8 @@ You rate how hard a junction is to get through on a bike, for an open-source bik
 Each item is one junction: its legs (name, class, the road's stress level, through lanes each way,
 speed, traffic count, one-way, bearing, bike facility, and `turn_lanes`, the lanes marked for
 turning on the approach where they are mapped) and what is tagged about its control (signal, stop or yield
-by approach, crosswalk and bike crossing tags, refuge island, beacon). `rider_reports`, where there
+by approach, crosswalk and bike crossing tags, refuge island, beacon), and `gap_wait_s`, the computed
+wait for a gap where the busiest road isn't stopped. `rider_reports`, where there
 are any, is what riders saw there on the spot: evidence, which outweighs any assumption below. Make a reasoned call from the
 evidence and use your best judgment. Everything below is a starting point with its reason, not a
 limit: depart from it whenever this junction's own evidence says so, and say why.
@@ -48,6 +49,11 @@ most riders would rather keep riding a little further (rider observation). Put t
 `delay_s`, and be honest about it: with no signal, steady traffic on two lanes means tens of
 seconds, and a busy multilane road at rush hour can mean a minute or more. For signals, start from
 the figures measured in the region you are rating (see "Measured waits by region" at the end).
+
+`gap_wait_s`, where given, is the average wait for a gap in the crossed road's traffic (Furth et
+al. 2026), with a few seconds to stop and start; a divided road counts as two crossings. It leaves
+out turning cars, so add for those where side roads are busy. Bunched traffic near signals leaves
+more gaps than it assumes. Start `delay_s` from it.
 
 Half a level off is fine; calling a hard crossing easy is the worst miss. You are not told signal
 phasing, bike boxes, island width, sight lines, turn lanes where unmapped or which approaches stop: assume
