@@ -925,24 +925,28 @@ def test_mpds_search_gives_only_its_recent_traffic_advisories() -> None:
     """The owner, 2026-12-16: MPD's traffic advisories (the holiday markets) closed by the agent.
     A crime release's page is never fetched; an advisory listed over `MPD_DAYS` ago is left."""
     old = "https://mpdc.dc.gov/release/traffic-advisory-special-events-district-columbia"
-    assert agent.mpd_links(MPD_SEARCH, date(2026, 12, 28)) == [MARKET_URL]
+    later = date(2026, 10, 24) + timedelta(days=agent.MPD_DAYS + 1)
+    assert agent.mpd_links(MPD_SEARCH, later) == [MARKET_URL]
     assert agent.mpd_links(MPD_SEARCH, date(2026, 11, 20)) == [MARKET_URL, old]
     assert agent.BY_KEY["mpd"].area == "Washington, DC"
+
+
+def mpd_get(fetched: list[str], search: str = MPD_SEARCH):
+    def get(url):
+        fetched.append(url)
+        if url.startswith(agent.MPD_LIST):
+            return search if "&page=0&" in url else "<html></html>"
+        assert url.startswith("https://mpdc.dc.gov/release/traffic-advisory-"), url
+        return MPD_MARKET
+
+    return get
 
 
 @db
 def test_an_mpd_advisory_is_read_and_its_closure_entered(live, monkeypatch) -> None:
     monkeypatch.setattr(agent, "SOURCES", (agent.BY_KEY["mpd"],))
     monkeypatch.setattr(agent, "MPD_DAYS", 10**6)  # the saved search's days, whatever today is
-    fetched = []
-
-    def get(url):
-        fetched.append(url)
-        if url.startswith(agent.MPD_LIST):
-            return MPD_SEARCH if url == agent.MPD_LIST else "<html></html>"
-        assert url.startswith("https://mpdc.dc.gov/release/traffic-advisory-"), url
-        return MPD_MARKET
-
+    fetched: list[str] = []
     market = dict(
         TREE,
         way="F Street NW",
@@ -953,15 +957,20 @@ def test_an_mpd_advisory_is_read_and_its_closure_entered(live, monkeypatch) -> N
         reason="DowntownDC Holiday Market",
     )
     claude = Claude([market])
-    line = ran(get=get, client=claude)
+    line = ran(get=mpd_get(fetched), client=claude)
     assert "entered 1" in line, line
     (asked,) = claude.asks
     words = asked["messages"][0]["content"]
     assert MARKET_URL in words and "F Street from 7th Street to 9th Street, NW" in words
     assert "Burglary" not in words and not any("Burglary" in u for u in fetched)
-    assert "local traffic only" in " ".join(agent.SYSTEM.split())
+    assert "Related Content" not in words and "MPD Arrests" not in words  # the release's body only
     row = ReviewedClosure.objects.get()
     assert row.agent_key.startswith("a:mpd:") and last_day(row) == today(5)
     assert row.reason == (
         "F Street NW closed: DowntownDC Holiday Market (DC Metropolitan Police Department)"
     )
+
+    # A changed search or an error page lists no releases: the read fails, nothing is ended.
+    line = ran(get=mpd_get([], "<html>Service unavailable</html>"), client=claude)
+    assert "failed mpd (ValueError)" in line and "ended 0" in line, line
+    assert ReviewedClosure.objects.get().ended_at is None

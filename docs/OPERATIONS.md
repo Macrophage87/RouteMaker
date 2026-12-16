@@ -6744,9 +6744,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   run line names any page that cannot be read. Arlington's long-term traffic alerts are left out:
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
   The roads the feed readers already cover (DDOT, MPD, AlertDC, NPS, SHA, MoCo, the work zones)
-  are not read here, except MPD's traffic advisories (v0.43.0, source `mpd`; the owner, 2026-12-16:
-  the holiday markets): the newsroom's search for them (`MPD_LIST`, two pages), the advisories
-  listed in the last 60 days (at most 20) read as one text. "Local traffic only" is not closed.
+  are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
+  newsroom search in the last 120 days. "Local traffic only" is not a closure.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and

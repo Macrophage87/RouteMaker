@@ -59,7 +59,7 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from routemaker import osm_place
+from routemaker import dc_closures, osm_place
 from routemaker import park_alerts as pa
 
 from . import closure_feed, stress_edits
@@ -132,15 +132,13 @@ class Source:
     area: str  # where its places are, for the map search ("Fairfax County, Virginia")
 
 
-# MPD posts each traffic advisory (the owner, 2026-12-16: the holiday markets' street closures)
-# as a release of its own; its newsroom's search for the words lists them newest first, ten to a
-# page. Its first `MPD_PAGES` pages are read, and the advisories listed in the last `MPD_DAYS`, at
-# most `MPD_ADVISORIES`, read as one text: our defaults (on 2026-12-16 the DowntownDC Holiday
-# Market's, posted October 30 for closures to December 29, was on the second page).
+# MPD's traffic advisories (the owner, 2026-12-16: holiday markets). Our defaults, unmeasured.
 MPD_LIST = "https://mpdc.dc.gov/newsroom?keys=TRAFFIC+ADVISORY"
-MPD_PAGES = 2
-MPD_ADVISORIES = 20
-MPD_DAYS = 60
+MPD_SORT = "&sort_by=field_date_value&sort_order=DESC"  # after `page`, or the site redirects
+MPD_PAGES = 4
+MPD_ADVISORIES = 40
+MPD_DAYS = 120
+MPD_BUDGET_S = BUDGET_S / 3
 
 # The pages. The first three are the ones the person-read watch has followed since v0.26.0; the
 # rest were found on 2026-11-28 to list closures as text. Baltimore County's and Laurel's answered
@@ -397,9 +395,7 @@ _MPD_ROW = re.compile(
 
 
 def mpd_links(listing: str, today: date | None = None) -> list[str]:
-    """The traffic advisories MPD's newsroom search lists, newest first: only releases titled
-    "TRAFFIC ADVISORY" (a crime release's page is never fetched), listed in the last
-    `MPD_DAYS`, at most `MPD_ADVISORIES`."""
+    """The search's releases titled "TRAFFIC ADVISORY" in the last `MPD_DAYS`, newest first."""
     out: list[str] = []
     for row in re.split(r'class="views-row\b', listing)[1:]:
         found = _MPD_ROW.search(row)
@@ -416,14 +412,34 @@ def mpd_links(listing: str, today: date | None = None) -> list[str]:
     return out[:MPD_ADVISORIES]
 
 
-def read(source: Source, get=http_get, today: date | None = None) -> str:
+_H1 = re.compile(r'(?is)<h1\b[^>]*id="page-title"[^>]*>(.*?)</h1>')
+
+
+def mpd_release(page: str) -> str:
+    """An MPD release's heading and body, without the page's sidebars and related lists."""
+    found = _H1.search(page)
+    heading = page_text(found.group(1)) if found else ""
+    return "\n".join(
+        [heading, *dc_closures.mpd_release_body(page_text(page).splitlines(), heading)]
+    )
+
+
+def read(source: Source, get=http_get, today: date | None = None, clock=time.monotonic) -> str:
     """The text Claude reads for one source. The three watched agencies' items as their tested
     readers give them (NOVA's alerts are a page each, linked from its home page); MPD's
     advisories, a page each (`mpd_links`); the rest, the page's text."""
     if source.key == "mpd":
-        pages = [get(source.page + (f"&page={n}" if n else "")) for n in range(MPD_PAGES)]
-        urls = mpd_links("".join(pages), today)
-        return "\n\n".join(f"{url}\n{page_text(get(url))}" for url in urls)
+        # A changed search or an error page fails the read, so no advisory's closure is ended.
+        until = clock() + MPD_BUDGET_S
+        pages = [get(f"{source.page}&page={n}{MPD_SORT}") for n in range(MPD_PAGES)]
+        if 'class="views-row' not in pages[0]:
+            raise ValueError("MPD's search listed no releases")
+        texts = []
+        for url in mpd_links("".join(pages), today):
+            if clock() > until:
+                raise TimeoutError("MPD's advisories took past their share of the run")
+            texts.append(f"{url}\n{mpd_release(get(url))}")
+        return "\n\n".join(texts)
     if source.key == "nova":
         items = []
         for url in pa.nova_links(get(pa.NOVA.page)):
@@ -782,7 +798,7 @@ def run(
             continue
         kept = dict(pages.get(source.key) or {})
         try:
-            text = read(source, get, today)
+            text = read(source, get, today, clock)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
             failed.append(f"{source.key} ({type(error).__name__})")
             pages[source.key] = kept
@@ -940,6 +956,7 @@ __all__ = [
     "closure_key",
     "ask",
     "mpd_links",
+    "mpd_release",
     "page_text",
     "place",
     "read",
