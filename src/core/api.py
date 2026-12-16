@@ -542,6 +542,18 @@ class RouteIn(Schema):
             " Sent with the ride's re-plans only; never remembered by the server."
         ),
     )
+    left_line: list[LonLat] = Field(
+        default_factory=list,
+        max_length=50,
+        description=(
+            "With `ride_replan`: the stretch of the planned line the rider just left on an"
+            " automatic re-route, [lon, lat] pairs. The route is planned without it first, so"
+            " the rider is sent on from the street they turned onto rather than back round to"
+            " it; the route back along it is kept only where that saves half a mile or nothing"
+            " else is found. Not a closure: nothing is said of it. Never remembered by the"
+            " server."
+        ),
+    )
     lang: str = Field(
         default="en",
         max_length=16,
@@ -7479,6 +7491,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         ride_replan=body.ride_replan,
         dirt_ridden=body.ride_replan and body.dirt_ridden,
         ahead_only=body.ahead_only,
+        left=tuple((p[0], p[1]) for p in body.left_line) if body.ride_replan else (),
         dirt_closed=body.ride_replan and body.dirt_closed,
         mtb_done=(body.ride_replan and body.mtb_done) or _no_mtb_trails(body),
     )
