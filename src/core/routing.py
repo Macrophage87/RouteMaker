@@ -2191,6 +2191,10 @@ class Dials:
     # marked road is but never by the rider (`work_zones.left_rings`); never said or warned of.
     # Appended.
     left: tuple[tuple[float, float], ...] = ()
+    # A ride's re-route on a busy road (the owner, 2026-12-16: "If it's a busy road, then perhaps
+    # a turn around at a signal"): the signal ahead, (lon, lat), where the route may turn round
+    # (`_turn_at_signal`). Set by `plan_onward` alone. Appended.
+    turn_at: tuple[float, float] | None = None
 
 
 def _same_pace(options: dict, request: dict) -> dict:
@@ -10711,6 +10715,14 @@ def _plan(
         asked = follow.request_for(dials.follow, points, request)
     elif drawing:
         asked = {**request, DRAWN_KEY: dials.straight}
+    elif dials.turn_at is not None:
+        # Through the signal as Valhalla's "via": a U-turn may be made there, and no leg begins.
+        # The first ask alone: what the plan asks after it does not, and `_turn_at_signal`
+        # checks the route it answers.
+        first, *rest = request["locations"]
+        via = {"lon": dials.turn_at[0], "lat": dials.turn_at[1], "type": "via"}
+        others = {k: v for k, v in request.items() if k != "alternates"}
+        asked = {**others, "locations": [first, via, *rest]}
     else:
         asked = request
 
@@ -12810,6 +12822,13 @@ def _plan(
             "distance_m": round(float(summary.get("length", 0.0)) * 1000.0, 1),
             "duration_s": round(route_s + delay + walk_change_s + walk_shared_s, 1),
             "junction_delay_s": round(delay, 1),
+            # A re-route's route ahead: the signal it may turn round at (`plan_onward` reads and
+            # drops it, so it is never answered).
+            **(
+                {SIGNAL_AHEAD_KEY: signal_ahead(raw_junctions)}
+                if dials.heading is not None and not alternate
+                else {}
+            ),
             "sidepath_crossings": sidepath_crossings.summary(crossed, crossed_tally),
             # Where along the line that time falls, hills and junction waits in place, for a
             # ride's arrival times (`routemaker.time_marks`).
@@ -13322,6 +13341,13 @@ UTURN_READ_M = 25.0
 # whatever it saves (the owner, 2026-12-16: "U turns are also not really possible on busy
 # roads"). LTS 3 is Claude's default, not measured.
 UTURN_BUSY_TIER = 3
+# There, a U-turn worth making is made at the next signal on the rider's road instead, if it is
+# this near (half a mile; our default, unmeasured), and still saves UTURN_SAVING_M
+# (`_turn_at_signal`; the owner, 2026-12-16: "If it's a busy road, then perhaps a turn around at
+# a signal").
+SIGNAL_TURN_M = 1609.344 / 2
+# The answer's key for that signal, on a plan with a heading; `plan_onward` drops it.
+SIGNAL_AHEAD_KEY = "signal_ahead"
 # Valhalla's `heading_tolerance` for the route that sets off ahead: wide enough for a GPS
 # heading's wobble and a bend, never wide enough to take the way back.
 HEADING_TOLERANCE_DEG = 75
@@ -13351,6 +13377,19 @@ def turns_round_busy(answer: dict) -> bool:
         for span in answer.get("stress_spans") or []
         if float(span.get("from_m") or 0.0) < UTURN_READ_M
     )
+
+
+def signal_ahead(junctions) -> tuple[float, float] | None:
+    """The first signal a route's junctions (`trace_junctions.RawJunction`, in order) reach
+    within SIGNAL_TURN_M, straight on along the road it sets off on; None where it turns first."""
+    for junction in junctions:
+        if junction.m > SIGNAL_TURN_M:
+            return None
+        if junction.signal:
+            return (junction.lon, junction.lat)
+        if junction.movement != intersections.Movement.STRAIGHT:
+            return None
+    return None
 
 
 # How far along the route a road the rider marked closed may start and still be taken for one
@@ -13383,6 +13422,7 @@ def plan_onward(
     does."""
     dials = dials or Dials()
     answered = _plan_on_from_left(points, preset_name, long_ride, started, dials, quick, candidates)
+    answered.pop(SIGNAL_AHEAD_KEY, None)
     dials = dataclasses.replace(dials, left=())
     if not dials.blocked:
         return answered
@@ -13436,6 +13476,7 @@ def plan_onward(
                 if off_it and other_m <= max(
                     BLOCKED_DETOUR_RATIO * first_m, first_m + BLOCKED_DETOUR_SLACK_M
                 ):
+                    other.pop(SIGNAL_AHEAD_KEY, None)
                     return other
                 logger.info("a marked road ahead: the way the other way is not kept")
     logger.info("the route runs along %d road(s) the rider marked closed", len(through))
@@ -13541,12 +13582,15 @@ def _plan_onward(
     """`plan`, with a re-route's U-turn penalised: where `dials.heading` is given and the route
     sets off back the other way, the best route that sets off ahead is planned too, and the
     U-turn kept only where it saves UTURN_SAVING_M (never with `dials.ahead_only`, where the
-    route ahead is planned first: `_plan_ahead_first`, nor on a busy road: `turns_round_busy`).
-    Anything that stops the second plan (no
-    route ahead, no time left) keeps the first: the rider is never left without one."""
+    route ahead is planned first: `_plan_ahead_first`, nor on a busy road: `turns_round_busy`,
+    where it may be made at a signal ahead instead: `_turn_at_signal`). Anything that stops the
+    second plan (no route ahead, no time left) keeps the first: the rider is never left without
+    one."""
     dials = dials or Dials()
     heading = dials.heading
     asked = dict(long_ride=long_ride, started=started, quick=quick, candidates=candidates)
+    # A turn at a signal (`_turn_at_signal`) has what this budget leaves.
+    begun = clock() if started is None else started
     if (
         heading is not None
         and dials.ahead_only
@@ -13575,12 +13619,40 @@ def _plan_onward(
         logger.info("a re-route turns round: no route ahead (%s)", type(error).__name__)
         return answered
     saving = float(ahead["distance_m"]) - float(answered["distance_m"])
-    held = saving >= UTURN_SAVING_M and not dials.ahead_only and not turns_round_busy(answered)
+    worth = saving >= UTURN_SAVING_M and not dials.ahead_only
+    busy = turns_round_busy(answered)
     # The router takes the way back where it has no way ahead within its tolerance.
-    if held or sets_off_back(ahead, heading):
+    if (worth and not busy) or sets_off_back(ahead, heading):
         logger.info("a re-route turns round: it saves %.0f m", saving)
         return answered
+    if worth and ahead.get(SIGNAL_AHEAD_KEY):
+        return _turn_at_signal(points, preset_name, dials, ahead, {**asked, "started": begun})
     return ahead
+
+
+def _turn_at_signal(
+    points: list[list[float]], preset_name: str, dials: Dials, ahead: dict, asked: dict
+) -> dict:
+    """`_plan_onward` where a U-turn worth making is on a busy road: the route turning round at
+    the signal ahead (`signal_ahead`), kept where it sets off ahead and saves UTURN_SAVING_M over
+    the route ahead, as any U-turn must. Anything that stops it keeps the route ahead."""
+    timings = timing.current()
+    if timings is not None:
+        timings.note("uturn", "at a signal")
+    lon, lat = ahead[SIGNAL_AHEAD_KEY]
+    dials = dataclasses.replace(_graph_won(ahead, preset_name, dials), turn_at=(lon, lat))
+    try:
+        turned = plan(points, preset_name, dials=dials, **asked)
+    except PlanCancelled:
+        raise
+    except (NoRoute, TooLong, RouterUnavailable, DeadlineExceeded, _GraphLeft) as error:
+        logger.info("a re-route turns round at a signal: no route (%s)", type(error).__name__)
+        return ahead
+    saving = float(ahead["distance_m"]) - float(turned["distance_m"])
+    if saving < UTURN_SAVING_M or sets_off_back(turned, dials.heading):
+        return ahead
+    logger.info("a re-route turns round at a signal: it saves %.0f m", saving)
+    return turned
 
 
 def _plan_ahead_first(
