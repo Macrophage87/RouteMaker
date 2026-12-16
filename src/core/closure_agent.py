@@ -87,6 +87,8 @@ MAX_TOKENS = 16000
 CALLS_PER_DAY = 120
 # A page's text past this is cut (and the run line says so): our default.
 PAGE_CHARS_MAX = 60_000
+# MPD's advisories read as one text run longer (about 104k for 40 on 2026-12-16): our default.
+MPD_CHARS_MAX = 120_000
 FETCH_TIMEOUT_S = 30
 # One ask waits at most this long, tried at most twice, so a pass fits its 15-minute deadline.
 ASK_TIMEOUT_S = 120.0
@@ -804,8 +806,9 @@ def run(
             pages[source.key] = kept
             continue
         read_ok += 1
-        if len(text) > PAGE_CHARS_MAX:
-            text = text[:PAGE_CHARS_MAX]
+        limit = MPD_CHARS_MAX if source.key == "mpd" else PAGE_CHARS_MAX
+        if len(text) > limit:
+            text = text[:limit]
             cut.append(source.key)
         digest = hashlib.sha256(text.encode()).hexdigest()
         # Drawn again where the map could not be read last time, with or without an old line,
