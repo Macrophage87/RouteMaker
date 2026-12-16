@@ -1096,19 +1096,7 @@ def parse_mpd_release(page: str, url: str, title: str | None = None) -> Advisory
     if not TRAFFIC_ADVISORY.search(heading):
         return None
     published = _published(parser.published)
-    lines = parser.lines
-    # The release's body: what follows its heading, up to the page's own footer lines.
-    if parser.h1 and parser.h1 in lines:
-        lines = lines[lines.index(parser.h1) + 1 :]
-    stop = next(
-        (
-            i
-            for i, line in enumerate(lines)
-            if re.match(r"^(?:###|related content|share this)", line, re.I)
-        ),
-        len(lines),
-    )
-    lines = lines[:stop]
+    lines = mpd_release_body(parser.lines, parser.h1)
     segments, unparsed, start, end = read_lines(lines, published, heading)
     node = re.sub(r"[^A-Za-z0-9]+", "-", url.rsplit("/", 1)[-1]).strip("-") or "release"
     return Advisory(
@@ -1122,6 +1110,21 @@ def parse_mpd_release(page: str, url: str, title: str | None = None) -> Advisory
         start=start,
         end=end,
     )
+
+
+def mpd_release_body(lines: list[str], heading: str | None) -> list[str]:
+    """An MPD release's body: the lines after its heading, up to the page's own footer lines."""
+    if heading and heading in lines:
+        lines = lines[lines.index(heading) + 1 :]
+    stop = next(
+        (
+            i
+            for i, line in enumerate(lines)
+            if re.match(r"^(?:###|related content|share this)", line, re.I)
+        ),
+        len(lines),
+    )
+    return lines[:stop]
 
 
 def _title(heading: str) -> str:
@@ -1889,6 +1892,7 @@ __all__ = [
     "Segment",
     "block_of",
     "is_traffic",
+    "mpd_release_body",
     "notices_along",
     "parse_alertdc",
     "parse_mpd_release",

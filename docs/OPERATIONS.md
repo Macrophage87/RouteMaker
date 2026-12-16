@@ -6744,7 +6744,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   run line names any page that cannot be read. Arlington's long-term traffic alerts are left out:
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
   The roads the feed readers already cover (DDOT, MPD, AlertDC, NPS, SHA, MoCo, the work zones)
-  are not read here.
+  are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
+  newsroom search in the last 120 days. "Local traffic only" is not a closure.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and
@@ -6845,8 +6846,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   metadata service for the role's own credentials.
 - **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
   api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov, and
-  discord.com for the #closure-feed posts (v0.34.0).
+  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov,
+  mpdc.dc.gov (v0.43.0), and discord.com for the #closure-feed posts (v0.34.0).
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 
