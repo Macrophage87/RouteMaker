@@ -474,7 +474,7 @@ FIELD_NOTES = {
     "md_count_linked": "True where the traffic count used is Maryland's (MDOT SHA), left out "
     "of aadt and linked in the README.",
     "row_id": "The reviewed row's id, stable across map rebuilds.",
-    "formula_lts": "RouteMaker's formula's own level, before any agency rating or reviewed row.",
+    "formula_lts": "The starting estimate from the published LTS tables, before any rater's row.",
     "change": "Whether the row raised (up) or lowered (down) the formula's level.",
     "category": "What the row is about: speed, road conditions, driver behaviour, ...",
     "ways": "How many OSM ways it covers.",

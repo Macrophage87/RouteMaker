@@ -1116,7 +1116,7 @@ class TestEveryRatingHeld:
         assert county["source"] == "Montgomery County Planning"
         state = rows["MDOT SHA rates it"]
         assert state["value"].startswith("LTS 3") and "used" not in state["value"]
-        formula = rows["RouteMaker's formula"]
+        formula = rows["Starting estimate"]
         assert formula["value"].startswith("LTS 4") and "35 mph" in formula["value"]
 
     def test_the_rural_floor_is_named_when_it_set_the_tier(self, client, segment_schemas, router):
@@ -1207,22 +1207,22 @@ class TestEveryRatingHeld:
         answer = get(client).json()
         rows = section(answer, "stress")
         assert rows["Level"]["value"].startswith("LTS 4")
-        owner = rows["Owner's rating"]
+        owner = rows["Raters' rating"]
         assert owner["value"].startswith("LTS 4") and "(used" in owner["value"]
         assert owner["source"] == "Owner override"
         county = rows["Montgomery County Planning rates it"]
         assert county["value"] == "LTS 5, which means very high stress: LTS 4.5 here"
         assert county["source"] == "Montgomery County Planning"
-        assert rows["RouteMaker's formula"]["value"].startswith("LTS 4")
-        assert "owner's rating is used" in rows["Used"]["value"]
+        assert rows["Starting estimate"]["value"].startswith("LTS 4")
+        assert "raters' rating is used" in rows["Used"]["value"]
         # In the owner's order: his rating, then the county's, then the formula.
         labels = [
             row["label"] for s in answer["sections"] if s["id"] == "stress" for row in s["rows"]
         ]
         assert (
-            labels.index("Owner's rating")
+            labels.index("Raters' rating")
             < labels.index("Montgomery County Planning rates it")
-            < labels.index("RouteMaker's formula")
+            < labels.index("Starting estimate")
         )
 
     def test_nothing_extra_without_an_agency(self, client, segment_schemas, router):
@@ -1230,7 +1230,7 @@ class TestEveryRatingHeld:
         insert(live, 603, [SPOT, east(SPOT, 100)])
         router.answers = {"bicycle": [edge(603, "Some Road")]}
         rows = section(get(client).json(), "stress")
-        assert "RouteMaker's formula" not in rows
+        assert "Starting estimate" not in rows
 
 
 def _adjusted_row(adjustment_id: str, tier: int = 5, half: bool = False) -> dict:

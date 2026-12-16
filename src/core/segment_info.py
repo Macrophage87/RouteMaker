@@ -936,8 +936,8 @@ UNRATED_ROAD_WORDS = (
 
 # Which rating set the tier, in words, by `segment.stress_ratings`' `used`.
 _USED_WORDS = {
-    "owner": "the owner's rating is used: owner and community ratings come first",
-    "community": "the community's rating is used: owner and community ratings come first",
+    "owner": "the raters' rating is used: rater and community ratings come first",
+    "community": "the community's rating is used: rater and community ratings come first",
     "rural floor": "raised to LTS 2: rural roads open to cars are LTS 2 at least",
     "service road": "raised to LTS 1.5: alleys and service roads have delivery trucks and "
     "blind exits",
@@ -987,12 +987,12 @@ def rating_rows(row: dict) -> list[dict]:
     if isinstance(override, dict) and override.get("source") not in agencies:
         source = override.get("source")
         label, named = {
-            agency_lts.OWNER: ("Owner's rating", OWNER),
+            agency_lts.OWNER: ("Raters' rating", OWNER),
             agency_lts.COMMUNITY: ("Community rating", COMMUNITY),
         }.get(source, (f"{override.get('name')} rates it", str(override.get("name"))))
         value = _level_text(override["level"])
         if source == used:
-            value += " (used: owner and community ratings come first)"
+            value += " (used: rater and community ratings come first)"
         rows.append(_row(label, value, named))
     for rating in held["agencies"]:
         level = float(rating["level"])
@@ -1017,7 +1017,7 @@ def rating_rows(row: dict) -> list[dict]:
         value = tier_text(int(formula), held.get("formula_half") is True)
         if held.get("formula_rule"):
             value += f" ({rule_words(str(held['formula_rule']))})"
-        rows.append(_row("RouteMaker's formula", value, CLASSIFIER))
+        rows.append(_row("Starting estimate", value, CLASSIFIER))
     if used in _USED_WORDS:
         whose = {
             agency_lts.COMMUNITY: COMMUNITY,

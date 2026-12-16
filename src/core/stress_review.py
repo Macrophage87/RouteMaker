@@ -86,7 +86,7 @@ FORMULA = "formula"
 SUGGESTIONS = "suggestions"
 OSM = "osm"
 SOURCE_NAMES = {
-    FORMULA: "RouteMaker's formula",
+    FORMULA: "Starting estimate",
     agency_lts.OWNER: "Owner override",
     agency_lts.COMMUNITY: "Community rating",
     SUGGESTIONS: "Riders' open suggestions",
