@@ -65,8 +65,8 @@ Maryland, Central Virginia, Shenandoah Valley and Southwest Florida)""", 1),
 
 # ---- Sources: one registry (sources.REGISTRY), one format (sources.cite) ---------------------
 # The owner, 2026-12-16: "Clean up the sources as well, make that proper citations with links".
-# Each page's numbered list is rewritten from the registry, item for item, so the page's [n]
-# markers still point at the same source. Each slot is (keys, a word the old item holds), so a
+# Each page's numbered list is rewritten from the registry, item for item, so the page's
+# citation markers still point at the same source. Each slot is (keys, a word the old item holds), so a
 # later change to a page's list stops the build instead of mislabeling a source.
 import re  # noqa: E402
 
@@ -222,10 +222,34 @@ def _apply_sources(name: str, html: str) -> str:
     return _registry_sources(name, html)
 
 
+# ---- In-text citations: parenthetical numbers ---------------------------------------------
+# The owner, 2026-12-16: "The numbered list with parenthetical citations." Each superscript [n]
+# marker (common.cite, Refs, LazyRefs and the layers' literal ones) becomes "(n)", and markers side
+# by side become one "(n, m)", in number order; each number still links to its item in the numbered Sources list.
+_SUP = re.compile(r'(?:<sup class="cite">(?:<a href="#ref-\d+" aria-label="source \d+">\[\d+\]</a>)+</sup>)+')
+_NUM = re.compile(r'<a href="#ref-(\d+)" aria-label="source \1">\[\1\]</a>')
+_CSS_OLD = "  sup.cite a { text-decoration: none; }\n"
+_CSS_NEW = "  .cite { white-space: nowrap; }\n"
+
+
+def _parenthetical(html: str) -> str:
+    def one(m: re.Match) -> str:
+        nums = _NUM.findall(m.group(0))
+        assert len(nums) == m.group(0).count("<a "), m.group(0)
+        links = ", ".join(f'<a href="#ref-{n}" aria-label="Source {n}">{n}</a>' for n in sorted(set(nums), key=int))
+        space = "" if html[m.start() - 1].isspace() else " "
+        return f'{space}<span class="cite">({links})</span>'
+
+    html = _SUP.sub(one, html)
+    assert '<sup class="cite">' not in html
+    assert html.count(_CSS_OLD) == 1
+    return html.replace(_CSS_OLD, _CSS_NEW)
+
+
 def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
     for old, new, n in R_TRAIL_SURFACE.get(name, []) + R_VIRGINIA.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
-    return _apply_sources(name, html)
+    return _parenthetical(_apply_sources(name, html))

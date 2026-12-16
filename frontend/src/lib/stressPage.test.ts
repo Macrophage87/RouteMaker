@@ -165,7 +165,7 @@ test("the sources list: one list under Sources, one item for each source, links 
     assert.ok(items.some((i) => source.test(i)), String(source));
   }
   assert.equal(new Set(items).size, items.length, "no source listed twice");
-  // Every [n] marker's number is the number the reader sees: a numbered list, or (before v0.43.0) ids.
+  // Every citation marker's number ([n], or (n) from v0.43.0) is the number the reader sees: a numbered list, or (before v0.43.0) ids.
   for (const [, n] of body.matchAll(/href="#ref-(\d+)"/g)) assert.match(sourcesList, new RegExp(`<li id="ref-${n}">`), `[${n}]`);
 });
 
