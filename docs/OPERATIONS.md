@@ -9121,7 +9121,13 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   other land the corridor crosses is left alone (the owner: such land must not be affected;
   PR 1699 review). A way in more than one unit (a wilderness inside Shenandoah) gets the rules
   of every park table that holds any of it. **Judged** (`restricted_areas.nps_candidate`):
-  a way half or more of whose length lies in one and that is unpaved (a `surface` that is no
+  a way half or more of whose length lies in one, or (v0.43.0) one leading into it (an end
+  inside) with at least 100 m inside (`NPS_INSIDE_MIN_M`, our default, unmeasured; Fork
+  Mountain Fire Road, mostly outside Shenandoah, had stayed open; such a way closes whole, as a
+  way cannot be split; a way with both ends outside that only clips a unit is not judged)
+  unless the OSM tags show it a public road open to cars (`nps_public_road`: the county's or
+  the state's road, left unjudged even in Shenandoah) and the NCR data does not mark it not
+  public, and that is unpaved (a `surface` that is no
   hard surface, or with no surface a `tracktype` other than grade1), or a path, track or
   bridleway with no `surface` (err closed). **Never judged: paved** (the owner, 2026-12-13:
   "Leave paved roads untouched"): a way with a hard surface (`surfaces.is_paved_surface`)
@@ -9132,8 +9138,11 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `rm:no_bicycle=nps_unpaved`, the road panel's "national park trail or unpaved way (36 CFR
   4.30)", its source the regulation); a closed road or track is hidden from the stress map.
   **Open**, first match: an owner's override (and the curated grounds' walks and a land
-  manager's listed trails, passed as overrides); a way whose own `bicycle` is yes, designated
-  or permissive, or a `highway=cycleway`; a way in a bicycle route relation; a route the park's
+  manager's listed trails, passed as overrides); a trail (`NPS_TRAIL_HIGHWAY`) whose own
+  `bicycle` is yes, designated or permissive, a road (any other class: a fire road is a track
+  or a service road) whose own `bicycle` is designated (v0.43.0: designation is the legal
+  test; OSM's `bicycle=yes` on Shenandoah's Red Gate Fire Road had kept it open), or a
+  `highway=cycleway`; a way in a bicycle route relation; a route the park's
   own rule designates (`restricted_areas.NPS_PARK_RULES`, below); in a preserve that opens them,
   a designated off-road vehicle trail; then the **NPS National Capital Region's road data**
   (below), which wins over OSM's tags for whether the public may drive a road; then a parking
@@ -9226,7 +9235,9 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     <DATA_ROOT>/extracts/source.osm.pbf [--ncr <the GeoJSON>] [--live-access <TSV>]` prints, per
     unit, the miles judged, closed and open by reason (NCR public, NCR bikes, tags, route, park
     table, preserve ORV, ORV track, SFWMD levee, cars-open OSM), the miles today's live map
-    has open that the rule closes, the levee miles opened by name, the Appalachian Trail miles
+    has open that the rule closes, the miles v0.43.0 newly closes (A: a road's `bicycle=yes`;
+    B: an end inside and 100 m inside) with each such way, the miles B judges that stay open, the trail miles `bicycle=yes|permissive` still opens
+    (for the owner to decide whether trails follow), the levee miles opened by name, the Appalachian Trail miles
     judged, Big Cypress's named closed ways, every Rapidan way and every closed way named like a
     trail that must stay open.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its

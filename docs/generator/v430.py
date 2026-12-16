@@ -11,6 +11,10 @@ Florida. The connector keeps out only points in no known area; the site refuses 
 (mcp/routemaker_mcp.py COVERAGE_AREAS). Map for no signal adds Central Virginia and the
 Shenandoah Valley (core/offline_packs.py JOINED_REGIONS) and Southwest Florida (AREA_PACK_NAMES).
 The home area's closure sources cover Virginia's boxes too (core/workzones.py SOURCE_AREAS).
+
+v0.43.0: in a national park, a road's `bicycle=yes` no longer opens it (only designated
+does), and a way leading into a park (an end inside) counts at 100 m inside, not only at half
+(`pipeline.restricted_areas.nps_closures`; Shenandoah's Red Gate and Fork Mountain fire roads).
 """
 
 import common
@@ -61,6 +65,37 @@ Maryland, Central Virginia, Shenandoah Valley and Southwest Florida)""", 1),
 }
 
 
+# The NPS rule's two fixes (`restricted_areas.NPS_ROAD_OPEN_BICYCLE`, `NPS_INSIDE_MIN_M`), said
+# as the next map's until the 0.43.0 map is in service (mapnow.py).
+_NPS_INSIDE = """A way leading into the park counts once 330 ft [100 m] of it is inside; a
+public road mostly outside does not."""
+_NPS_LEFT = """Paved roads, paths and sidewalks are
+left as they were."""
+R_NPS = {
+    "routing": common.next_map(
+        "0.43.0",
+        [
+            (
+                _NPS_LEFT,
+                _NPS_LEFT
+                + """ From the next map update, a road opens only where the map designates
+it for bikes, and a way leading into the park counts once 330 ft [100 m] of it is inside; a
+public road mostly outside does not.""",
+                1,
+            ),
+        ],
+        [
+            (
+                """unless the map marks
+it for bikes, it is part of a bike route""",
+                """unless the map opens a
+trail to bikes or designates a road for them, it is part of a bike route""",
+                1,
+            ),
+            (_NPS_LEFT, _NPS_LEFT + " " + _NPS_INSIDE, 1),
+        ],
+    ),
+}
 
 
 # ---- Sources: one registry (sources.REGISTRY), one format (sources.cite) ---------------------
@@ -249,7 +284,7 @@ def _parenthetical(html: str) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
-    for old, new, n in R_TRAIL_SURFACE.get(name, []) + R_VIRGINIA.get(name, []):
+    for old, new, n in R_TRAIL_SURFACE.get(name, []) + R_VIRGINIA.get(name, []) + R_NPS.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return _parenthetical(_apply_sources(name, html))
