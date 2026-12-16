@@ -2184,6 +2184,13 @@ class Dials:
     # `_fast_direct` alone, for Fast's candidate asked off the long sidewalk it brought
     # (`_fast_sidewalk_points`); never by a rider. Appended.
     exclude_points: tuple[tuple[float, float], ...] = ()
+    # A ride's automatic re-route (the owner, 2026-12-16: "people will make turns due to current
+    # conditions, like a right turn at a red light ... It shouldn't just try putting back on the
+    # route"): the stretch of the planned line the rider just left, a line of (lon, lat). Left out
+    # of a second plan where the first rides back along it (`plan_onward`), trimmed and cut as a
+    # marked road is but never by the rider (`work_zones.left_rings`); never said or warned of.
+    # Appended.
+    left: tuple[tuple[float, float], ...] = ()
 
 
 def _same_pace(options: dict, request: dict) -> dict:
@@ -10612,9 +10619,14 @@ def _plan(
     if rail_lines:
         strips += mass_rails.rings(rail_lines, keep_near=points[:1] if dials.ride_replan else ())
     blocked = work_zones.blocked_rings(dials.blocked)
-    while blocked and _over_budget(strips + blocked):
+    # The stretch of the planned line a ride's re-route left (`Dials.left`), before the marked
+    # roads, which give way to it: it is a few hundred metres and goes where it does not fit.
+    left = work_zones.left_rings(dials.left, points[:1]) if dials.left else []
+    if left and _over_budget(strips + left):
+        left = []
+    while blocked and _over_budget(strips + left + blocked):
         blocked = blocked[1:]
-    blocked = strips + blocked
+    blocked = strips + left + blocked
     # What the plan does before it reads the work zones: its points, a Mass Ride's rail
     # streets and hazards (table reads only that ride makes), the request (round 3 review
     # 2026-12-10, C 5: a Mass Ride's time rose with the same route and no step said where).
@@ -13355,7 +13367,8 @@ def plan_onward(
     says so in red (`work_zones.warn_blocked`), as one that runs along a marked road further on
     does."""
     dials = dials or Dials()
-    answered = _plan_onward(points, preset_name, long_ride, started, dials, quick, candidates)
+    answered = _plan_on_from_left(points, preset_name, long_ride, started, dials, quick, candidates)
+    dials = dataclasses.replace(dials, left=())
     if not dials.blocked:
         return answered
     coordinates = (answered.get("geometry") or {}).get("coordinates") or []
@@ -13412,6 +13425,52 @@ def plan_onward(
                 logger.info("a marked road ahead: the way the other way is not kept")
     logger.info("the route runs along %d road(s) the rider marked closed", len(through))
     return work_zones.warn_blocked(answered, through)
+
+
+def _plan_on_from_left(
+    points: list[list[float]],
+    preset_name: str,
+    long_ride: bool,
+    started: float | None,
+    dials: Dials,
+    quick: bool,
+    candidates: bool,
+) -> dict:
+    """`_plan_onward`, kept off the stretch of the planned line the rider just left
+    (`dials.left`; the owner, 2026-12-16: "people will make turns due to current conditions,
+    like a right turn at a red light ... It shouldn't just try putting back on the route"). The
+    route is planned as before; where it rides back along that stretch (`work_zones.rides_left`),
+    it is planned again with the stretch left out, from the street the rider is on, rejoining
+    the planned line further on where that is best. Going back to it is a kind of U-turn, so the
+    first is kept only where it saves UTURN_SAVING_M (never with `dials.ahead_only`), as a
+    U-turn is, or where the second plan fails or runs out of time (on the first's clock): the
+    rider is never left without a route."""
+    plain = dataclasses.replace(dials, left=())
+    if not dials.left or dials.follow is not None:
+        return _plan_onward(points, preset_name, long_ride, started, plain, quick, candidates)
+    begun = clock() if started is None else started
+    answered = _plan_onward(points, preset_name, long_ride, begun, plain, quick, candidates)
+    coordinates = (answered.get("geometry") or {}).get("coordinates") or []
+    if not work_zones.rides_left(coordinates, dials.left, points[:1]):
+        return answered
+    timings = timing.current()
+    if timings is not None:
+        timings.note("left", "replanned")
+    try:
+        onward = _plan_onward(
+            points, preset_name, long_ride, begun, _graph_won(answered, preset_name, dials),
+            quick, candidates,
+        )  # fmt: skip
+    except PlanCancelled:
+        raise
+    except (NoRoute, TooLong, RouterUnavailable, DeadlineExceeded, _GraphLeft) as error:
+        logger.info("a re-route back along the stretch left: no other (%s)", type(error).__name__)
+        return answered
+    saving = float(onward["distance_m"]) - float(answered["distance_m"])
+    if saving >= UTURN_SAVING_M and not dials.ahead_only:
+        logger.info("a re-route back along the stretch left: it saves %.0f m", saving)
+        return answered
+    return onward
 
 
 def _graph_won(answered: dict, preset_name: str, dials: Dials) -> Dials:

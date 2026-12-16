@@ -42,7 +42,7 @@ import { BROADCAST_HOLD_HINT } from "./lib/broadcastQr.ts";
 import { useHold } from "./lib/useHold.ts";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
 import { HoldTimer } from "./lib/holdTimer.ts";
-import { rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
+import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/regionPack.ts";
 import { OFFLINE_RECHECK_MS, plannerReachable } from "./lib/offlinePlan.ts";
@@ -1670,8 +1670,8 @@ export function RideMode({
   }, [showToast]);
   // A ride's one route request (a re-plan, a detour, the way to the start): the route alone, at the ride's own dials,
   // as the leg's ride type takes them (a Bikeshare or transit leg's plain one: rideTrip.ts legDials).
-  const askRoute = (to: LonLat[], heading: number | null, aheadOnly: boolean) =>
-    requestRoute(to, preset, { dials: legDials({ ...dialsRef.current, loop: false }, preset, legBike), vias: viaIndices(to, VIA_MARKS.isVia), straight: drawnLegs(to), routeOnly: true, confirmLong: true, blocked: blockedRef.current, heading, aheadOnly, rideReplan: true, dirtRidden: dirtRidden.current, dirtClosed: dirtClosed.current, mtbDone: mtbDone.current });
+  const askRoute = (to: LonLat[], heading: number | null, aheadOnly: boolean, left: LonLat[] | null = null) =>
+    requestRoute(to, preset, { dials: legDials({ ...dialsRef.current, loop: false }, preset, legBike), vias: viaIndices(to, VIA_MARKS.isVia), straight: drawnLegs(to), routeOnly: true, confirmLong: true, blocked: blockedRef.current, heading, aheadOnly, left, rideReplan: true, dirtRidden: dirtRidden.current, dirtClosed: dirtClosed.current, mtbDone: mtbDone.current });
   // The re-plan (plan section 4): one POST /api/route from here through the stops not yet passed to the end.
   // With `via`, a detour: from here to that place first, then on through what was left (the nearest water
   // or restroom, below). A detour's place becomes a stop of the new route, so it is cued and arrived at.
@@ -1780,7 +1780,11 @@ export function RideMode({
       }, REPLAN_TIMEOUT_MS);
       // The rider is riding a plan already made: a long one is not asked to be confirmed again (a signed-out
       // rider's re-plan of a long ride was refused for want of it).
-      const ask = (to: LonLat[]) => askRoute(to, heading, aheadOnly);
+      // An automatic re-route keeps off the stretch of the planned line the rider just turned off, unless going back
+      // saves half a mile, and its way back joins past it (lib/rejoin.ts leftStretch). Not when asked, a detour, Road
+      // closed, a held U-turn's check, a restart, a skipped or restored stop, a new order or a fixed route.
+      const leftLine = !asked && !via && !turnRound && !check && !done && skip === undefined && !back && !order && !fixedRef.current ? leftStretch(modelRef.current, progressM, keptPoints) : null;
+      const ask = (to: LonLat[]) => askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
       let found: RouteResponse | null = null;
       let failed: ErrorKind | null = null;
       let note = REPLAN_FOUND;
@@ -1822,7 +1826,7 @@ export function RideMode({
       }
       const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
       if (backFirst) {
-        const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed);
+        const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed, leftLine?.untilM);
         if ("route" in back) {
           found = back.route;
           // The planned route ahead, so its kept points without a loop's shape point (its stops numbered as joined).
@@ -1863,7 +1867,7 @@ export function RideMode({
         // pass. The no-signal timer runs on through it.
         if (!result.ok && !backFirst && !via && !check && startsWayBack(result.error.kind) && !voided()) {
           const kept = keptPoints;
-          const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed);
+          const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed, leftLine?.untilM);
           if ("route" in back) {
             found = back.route;
             points = keptBack;
