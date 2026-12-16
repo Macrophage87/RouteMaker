@@ -9,7 +9,7 @@
  *
  * Nothing here is kept or sent; the card is cleared at End ride.
  */
-import { cueSheet, cueShort, type Cue, type RideModel } from "./navigate.ts";
+import { cueSheet, cueShort, endWords, sideShort, stopText, type Cue, type RideModel } from "./navigate.ts";
 import { cardDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 
@@ -44,6 +44,29 @@ function split(short: string): { turn: string; street: string } {
 }
 
 /**
+ * The side an end or a stop is on, in the Ride card's few words with an arrow pointing that way (Stephen, 2026-12-16:
+ * "Use fewer words and don't truncate. Also add an arrow to the destination"): "On your right →", "← Stop 2 · on your
+ * left". The title is one line that Android cuts, so the side comes in place of the long sentence. Plain arrows
+ * (U+2190, U+2192, in Android's own font), not emoji. Null where the side is unknown, and for any other cue.
+ */
+export function sideTitle(cue: Pick<Cue, "kind" | "stop" | "side">): string | null {
+  if (cue.side !== "left" && cue.side !== "right") return null;
+  let words: string;
+  if (cue.kind === "end") words = sideShort(cue.side);
+  else if (cue.kind === "stop" && cue.stop !== null)
+    words = cue.side === "left" ? t("Stop {number} · on your left", { number: cue.stop }) : t("Stop {number} · on your right", { number: cue.stop });
+  else return null;
+  return cue.side === "left" ? `\u2190 ${words}` : `${words} \u2192`;
+}
+
+/** The turn after, in short: an end or a stop without its side's sentence ("The end of the route", "Stop 2"). */
+function thenShort(cue: Cue): string {
+  if (cue.kind === "end") return cueShort(endWords(null));
+  if (cue.kind === "stop" && cue.stop !== null) return cueShort(stopText(cue.stop, cue.stopName));
+  return cueShort(cue.rideText ?? cue.text);
+}
+
+/**
  * The card at `progressM`: the next turn, stop or end ahead, as the cue sheet lists them (a jog's second turn is in the
  * first's words), and the one after. Null with nothing ahead, or before the first good fix.
  */
@@ -54,13 +77,15 @@ export function turnCard(model: RideModel, progressM: number | null): TurnCard |
   if (!first) return null;
   const cue = model.cues.find((c) => c.index === first.index);
   if (!cue) return null;
-  const short = cueShort(cue.rideText ?? cue.text);
-  const { turn, street } = split(short);
+  // An end or stop with its side: the side's few words, and a stop's name below them.
+  const side = sideTitle(cue);
+  const short = side ?? cueShort(cue.rideText ?? cue.text);
+  const { turn, street } = side ? { turn: side, street: cue.kind === "stop" ? (cue.stopName ?? "") : "" } : split(short);
   const lines = street ? [street] : [];
   const second = rows[1] && model.cues.find((c) => c.index === rows[1].index);
   if (second) {
     const after = t("Then in {distance}", { distance: cardDistance(second.atM - cue.atM) });
-    lines.push(`${after} · ${cueShort(second.rideText ?? second.text)}`);
+    lines.push(`${after} · ${thenShort(second)}`);
   }
   return {
     title: `${cardDistance(cue.atM - progressM)} · ${turn}`,
