@@ -929,6 +929,11 @@ def override_source(row: dict) -> str:
 
 COMMUNITY = "Community rating"
 
+# A way no rater has rated yet: the classifier's tier, from the raters' starting tables.
+UNRATED_ROAD_WORDS = (
+    "no rater has rated this road yet, so it is estimated from the published LTS tables"
+)
+
 # Which rating set the tier, in words, by `segment.stress_ratings`' `used`.
 _USED_WORDS = {
     "owner": "the owner's rating is used: owner and community ratings come first",
@@ -936,17 +941,19 @@ _USED_WORDS = {
     "rural floor": "raised to LTS 2: rural roads open to cars are LTS 2 at least",
     "service road": "raised to LTS 1.5: alleys and service roads have delivery trucks and "
     "blind exits",
-    # Every agency's level is comparison-only since 2026-11-13 (`agency_lts.COMPARISON_ONLY`).
-    agency_lts.FORMULA_USED: "RouteMaker's formula is used: agency ratings are shown for "
-    "comparison only",
+    # Every agency's level is comparison-only since 2026-11-13 (`agency_lts.COMPARISON_ONLY`). No
+    # rater's row is loaded on the way (an override would be `used`), so the classifier's tier
+    # stands: `routemaker.stress`, the published LTS tables (the owner, 2026-12-16: "we don't use
+    # an LTS formula").
+    agency_lts.FORMULA_USED: f"{UNRATED_ROAD_WORDS}: agency ratings are shown for comparison only",
     agency_lts.PAINTED_LANE_USED: "set to LTS 2.5: the agency's rating predates the painted "
     "lane mapped here, but a lane on a road it rated this busy may still be stressful",
 }
-# The formula's tier where a ban was the way's only rating: a ban sets no level
+# The classifier's tier where a ban was the way's only rating: a ban sets no level
 # (`agency_lts.chosen`).
 BAN_USED_WORDS = (
-    "RouteMaker's formula is used: MDOT SHA's 5 says bicycles are prohibited, which is about "
-    "access, not a stress level"
+    f"{UNRATED_ROAD_WORDS}: MDOT SHA's 5 says bicycles are prohibited, which is about access, "
+    "not a stress level"
 )
 
 
