@@ -3499,10 +3499,10 @@ class RouteBody(Schema):
         default=None,
         description=(
             "What the red-crossing pass did (`core.red_crossings`): where the crossing search"
-            " did not run over the whole route, the way round a red junction still on it, asked"
-            " for once. Null where the pass did not run (the search covered the route, a loop,"
-            " a first route, a followed or drawn line, a Mass Ride) and on the routes to choose"
-            " from."
+            " did not run over the whole route, the way round the red junctions, then the"
+            " orange ones, still on it, stretch by stretch and then one by one. Null where the"
+            " pass did not run (the search covered the route, a loop, a first route, a followed"
+            " or drawn line, a Mass Ride) and on the routes to choose from."
         ),
     )
     winding: WindingOut | None = Field(
@@ -3696,12 +3696,36 @@ class RedCrossingsOut(Schema):
     )
     limited: str | None = Field(
         description=(
-            "Why it stopped short: `time`, `unread` (the route or the way round could not be"
-            " read), `no_route` (the router has no way round) or `error`; null where it ran."
+            "Why it stopped short: `time` (out of the plan's time), `time_orange` (out of time"
+            " after every red; only oranges left), `asks` (its most router calls made, or its"
+            " own time spent), `unread` (the route or the way round could not be read),"
+            " `no_route` (the router has no way round) or `error`; null where it ran."
         )
     )
     reds_after: int | None = Field(
         description="The red junctions on the way round; null where none was read."
+    )
+    busy: int | None = Field(
+        default=None,
+        description=(
+            "The busy crossings on the route it read, and on each way round it took: the reds,"
+            " and where no search ran the orange ones (LTS 3 or worse) too; null where it"
+            " could not read it."
+        ),
+    )
+    asked: int = Field(
+        default=0,
+        description=(
+            "The busy crossings it asked a way round, alone or with the others on their"
+            " stretch, once the router answered."
+        ),
+    )
+    avoided: int = Field(default=0, description="The busy crossings it took a way round.")
+    unasked: int | None = Field(
+        default=None,
+        description=(
+            "The busy crossings left that it never asked round; null where the route was not read."
+        ),
     )
     lts4_refused: int = Field(
         default=0,

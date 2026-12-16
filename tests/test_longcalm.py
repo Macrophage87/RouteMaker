@@ -1315,6 +1315,28 @@ class TestTheLongSearch:
         assert refine.LONG_RED_RESERVE_S == 8.0
         assert shares[0] == pytest.approx(33 * 1800 / 3800, abs=1.0)
 
+    def test_a_long_routes_searches_leave_the_red_pass_its_longer_time(self, monkeypatch) -> None:
+        # Past 100 km the red pass's own time grows with the route (`refine.red_reserve_s`,
+        # where it asks again stretch by stretch): 200 km, 16 s, not LONG_RED_RESERVE_S's 8 s.
+        world = legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
+        world.readings["whole"] = dataclasses.replace(long_whole(), length_m=200_000.0)
+        stops = []
+        real = refine.refine
+
+        def spy(trip, ctx):
+            stops.append(ctx.stop_at)
+            return real(trip, ctx)
+
+        monkeypatch.setattr(refine, "refine", spy)
+        ctx = long_context(ceiling_m=45_000.0)
+        reserve = refine.red_reserve_s(200_000.0)
+        assert reserve == pytest.approx(16.0) and reserve > refine.LONG_RED_RESERVE_S
+        search_stop = ctx.deadline.at - refine.LONG_FINAL_RESERVE_S - reserve
+        refine.refine_long(whole_trip(), ctx)
+        assert stops and all(stop <= search_stop + 1e-6 for stop in stops)
+        # The last leg searched has up to the stop: the pass's time, not 8 s, is left.
+        assert max(stops) == pytest.approx(search_stop, abs=0.5)
+
     def test_two_stops_are_cut_separately(self, monkeypatch) -> None:
         world = legs_world(monkeypatch)
         ctx = long_context(ceiling_m=45_000.0)
