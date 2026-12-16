@@ -33,9 +33,9 @@ export function useMtbTrails(): boolean {
 }
 
 /**
- * Re-render the component when a level, bike facility or mountain-bike difficulty is faded or shown again from a map
- * key (stressStyle.js, mapLevelFilter); returns what is faded. Go's map key, Plan's legends and Layers' mountain-bike legend call this.
+ * Re-render the component when a row is faded or shown again from a map key (stressStyle.js, mapLevelFilter); returns
+ * what is faded, by group. Go's map key, Plan's legends and Layers' mountain-bike legend call this.
  */
-export function useMapLevelFilter(): { levels: readonly number[]; facilities: readonly string[]; mtb: readonly number[] } {
+export function useMapLevelFilter(): ReturnType<typeof mapLevelFilter> {
   return useSyncExternalStore(subscribeMapLevelFilter, mapLevelFilter, mapLevelFilter);
 }

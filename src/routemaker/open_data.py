@@ -421,7 +421,8 @@ def rack_rows(points: Iterable[Mapping]) -> dict[str, list[tuple[dict, float, fl
 # What each layer is, for the GeoPackage's contents table and the README.
 LAYER_DESCRIPTIONS = {
     "roads": "Every way RouteMaker rates, one row per segment: traffic stress (LTS) and why.",
-    "rating_rows": "The reviewed rating rows (owner and community), each with every way it covers.",
+    "rating_rows": "The reviewed rating rows (raters and community), each with every way it "
+    "covers.",
     "trails": "The named long trails the zoomed-out map draws, one row per trail name.",
     "junctions": "The junction ratings the router prices junctions by: for each movement, a "
     "stress level and the seconds a rider loses there, one row per OSM node of a rated junction.",
@@ -474,7 +475,7 @@ FIELD_NOTES = {
     "md_count_linked": "True where the traffic count used is Maryland's (MDOT SHA), left out "
     "of aadt and linked in the README.",
     "row_id": "The reviewed row's id, stable across map rebuilds.",
-    "formula_lts": "RouteMaker's formula's own level, before any agency rating or reviewed row.",
+    "formula_lts": "The starting estimate from the published LTS tables, before any rater's row.",
     "change": "Whether the row raised (up) or lowered (down) the formula's level.",
     "category": "What the row is about: speed, road conditions, driver behaviour, ...",
     "ways": "How many OSM ways it covers.",

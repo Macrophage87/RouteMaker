@@ -207,11 +207,18 @@ def test_the_panel_says_the_formula_is_used_beside_a_ban():
     values = {r["label"]: r["value"] for r in rows}
     assert values["MDOT SHA rates it"] == segment_info.PROHIBITED_LEVEL_WORDS
     assert "used" not in values["MDOT SHA rates it"]
-    assert "not a stress level" in values["Used"]
+    assert values["Used"] == (
+        "Not yet rated; estimated from the LTS tables. MDOT SHA's 5 means bikes are banned, "
+        "not a stress level."
+    )
+    words = segment_info.BAN_USED_WORDS
+    assert values["Used"] == words[:1].upper() + words[1:]
     # Any other agency's level is shown for comparison only.
     ddot = {**held, "agencies": [{"agency": "ddot", "name": "DDOT", "level": 4}]}
     aside = segment_info.rating_rows({"stress_ratings": json.dumps(ddot)})
-    assert "comparison only" in {r["label"]: r["value"] for r in aside}["Used"]
+    assert {r["label"]: r["value"] for r in aside}["Used"] == (
+        "Not yet rated; estimated from the LTS tables. Agency ratings are for comparison only."
+    )
 
 
 def test_an_owner_access_override_reopens_it():

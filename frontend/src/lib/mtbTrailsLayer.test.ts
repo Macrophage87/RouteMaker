@@ -293,8 +293,9 @@ test("the trails' key names their line while the layer is on, and nothing while 
   try {
     const html = renderToStaticMarkup(createElement(MtbTrailLegend));
     // Each row a toggle since 2026-12-15 (its swatch and name a button; legendFilter.test.tsx), then the one hint line.
-    assert.match(html, /^<div class="mtb-trail-legend"><ul class="legend" aria-label="Mountain-bike trail legend"><li class="legend-toggle-row mtb-trail"><button [^>]*><svg [^>]*aria-hidden="true"/);
-    const list = html.slice(0, html.indexOf("</ul>"));
+    // In its own box under its heading (the owner, 2026-12-16).
+    assert.match(html, /^<div class="mtb-trail-legend"><div class="legend-group legend-mtb" role="group" aria-labelledby="([^"]+)"><h4 id="\1">Mountain-bike difficulty<\/h4><ul class="legend"><li class="legend-toggle-row mtb-trail"><button [^>]*><svg [^>]*aria-hidden="true"/);
+    const list = html.slice(html.indexOf('<ul class="legend"'), html.indexOf("</ul>"));
     const text = list.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const levels = MTB_LEVELS.map((shape: (typeof MTB_LEVELS)[number]) => `${mtbLevelLegend(shape).short} ${mtbLevelLegend(shape).label}`);
     assert.equal(text, [`${MTB_LEGEND!.short} ${MTB_LEGEND!.label}`, ...levels].join(" "));
