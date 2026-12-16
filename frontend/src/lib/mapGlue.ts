@@ -20,6 +20,7 @@ import {
   drawPriority,
   BUSY_MIN_TIER,
   overlayOpacities,
+  setFadeRideTime,
   stressOverlayLayers,
   mtbTrailPaint,
   mtbOverviewPaint,
@@ -149,6 +150,7 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
   const styleLayers = map.getStyle().layers;
   const lastBase = styleLayers.map((layer) => (ROAD_LABEL_LAYER_IDS.includes(layer.id) ? undefined : layer.source)).lastIndexOf(BASEMAP_SOURCE_ID);
   const overBaseLabels = lastBase === -1 ? firstSymbol : styleLayers[lastBase + 1]?.id;
+  setFadeRideTime(when);
   for (const layer of stressOverlayLayers(STRESS_SOURCE_ID, when) as Array<{ id: string; layout?: object }>) {
     // The Mass Ride layers (massStyle.js) are on only in that mode, and the stress map's only out of it.
     const shown = overlayLayerShown(layer.id, visible);
@@ -190,6 +192,8 @@ export function setMassMode(map: OverlayMap | null, on: boolean, when: When, vis
  * whatever the ride time; only the style's filters change.
  */
 export function setStressWhen(map: OverlayMap, when: When): void {
+  // The keys' fade reads it too (a road closed to cars then is a path); its listeners set the opacities again.
+  setFadeRideTime(when);
   const filters = stressFilters(when);
   for (const [id, filter] of Object.entries(filters)) {
     if (map.getLayer(id)) map.setFilter(id, filter);
