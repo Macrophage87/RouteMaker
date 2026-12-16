@@ -33,8 +33,8 @@ a spur, says so: "Make a U-turn on" the street in the directions, and "Make a U-
         # The U-turn figure: no way ahead keeps a U-turn too, and after two ridden past the saving never does.
         ("""is used only if it is at least half a mile, 0.8 km, shorter, and then the first cue says Make a U-turn.""",
          """is used only if it is at least half a mile, 0.8 km, shorter, or there is no way ahead, and then the first cue
-says Make a U-turn. On a busy road the U-turn is made at a traffic signal ahead instead, if one is within half a
-mile; after two U-turns ridden past, the route ahead is kept whatever turning back would save.""", 2),
+says Make a U-turn. On a busy road it is made only at a traffic signal within half a mile ahead; after two
+U-turns ridden past, the route ahead is kept whatever turning back would save.""", 2),
         ("""A U-turn is offered only when it saves at least 0.5 mi [0.8 km], and the cue says so plainly.""",
          """A U-turn is offered only when it saves at least 0.5 mi [0.8 km] or there is no way ahead (on a busy road, at a
 signal ahead; after two ridden past, only when there is no way ahead), and the cue says so plainly.""", 1),

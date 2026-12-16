@@ -464,6 +464,11 @@ class TestSignalAhead:
         assert routing.signal_ahead([junction(routing.SIGNAL_TURN_M + 1, True)]) is None
         assert routing.signal_ahead([]) is None
 
+    def test_none_past_the_first_leg(self) -> None:
+        # The via goes into the first leg alone: a signal past the first stop is not it.
+        assert routing.signal_ahead([junction(300, True)], [200.0]) is None
+        assert routing.signal_ahead([junction(300, True)], [400.0]) is not None
+
 
 @db
 def test_the_plan_rides_through_the_signal_as_a_via(segments, router) -> None:

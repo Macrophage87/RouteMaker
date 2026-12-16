@@ -12824,9 +12824,10 @@ def _plan(
             "junction_delay_s": round(delay, 1),
             # A re-route's route ahead: the signal it may turn round at (`plan_onward` reads and
             # drops it, so it is never answered).
+            # On the first leg alone, where the via goes; none on a drawn plan, which sends none.
             **(
-                {SIGNAL_AHEAD_KEY: signal_ahead(raw_junctions)}
-                if dials.heading is not None and not alternate
+                {SIGNAL_AHEAD_KEY: signal_ahead(raw_junctions, stops_m[1:2] or [traced_m])}
+                if dials.heading is not None and not alternate and not drawing
                 else {}
             ),
             "sidepath_crossings": sidepath_crossings.summary(crossed, crossed_tally),
@@ -13379,11 +13380,12 @@ def turns_round_busy(answer: dict) -> bool:
     )
 
 
-def signal_ahead(junctions) -> tuple[float, float] | None:
+def signal_ahead(junctions, leg_end_m=(float("inf"),)) -> tuple[float, float] | None:
     """The first signal a route's junctions (`trace_junctions.RawJunction`, in order) reach
-    within SIGNAL_TURN_M, straight on along the road it sets off on; None where it turns first."""
+    within SIGNAL_TURN_M and before its first leg ends (`leg_end_m`, one figure), straight on
+    along the road it sets off on; None where it turns first."""
     for junction in junctions:
-        if junction.m > SIGNAL_TURN_M:
+        if junction.m > min(SIGNAL_TURN_M, leg_end_m[0]):
             return None
         if junction.signal:
             return (junction.lon, junction.lat)
