@@ -30,8 +30,7 @@ import {
   UNKNOWN_SURFACE_DASH,
   UNPAVED_DASH,
   accessibilityOn,
-  anyMtbFaded,
-  anyStressFaded,
+  anyFaded,
   currentTiers,
   halfStep,
   mtbTrailPaint,
@@ -41,14 +40,9 @@ import {
   mtbLevelPaint,
   legendWidths,
   MTB_UNRATED_KEY,
-  setFacilityShown,
-  setLevelShown,
-  setMtbLevelShown,
-  showAllMtbOnMap,
-  showAllStressOnMap,
-  showOnlyFacility,
-  showOnlyLevel,
-  showOnlyMtbLevel,
+  setShown,
+  showAllIn,
+  showOnly,
   unpavedWidth,
 } from "../stressStyle.js";
 import { useHighStressLanes, useMapLevelFilter, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
@@ -544,7 +538,7 @@ export const GO_KEY_SHOW_ALL = t("Show all");
 /** The toggles' keyboard way to show only one, in their accessible description. */
 export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
 /** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap a level or facility to fade or show it; hold or Ctrl-click to show only that one.";
+export const PLAN_KEY_HINT = "Tap a row to fade or show it; hold or Ctrl-click to show only that one.";
 export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
 
 /**
@@ -553,41 +547,55 @@ export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
  */
 const keysId = (id: string) => `${id}-keys`;
 
+/** A key's filter group (stressStyle.js FILTER_KEYS). */
+type Group = "levels" | "surfaces" | "facilities" | "mtb";
+type Key = number | string;
+
+/** A key's row as its group's toggle; `keys` are what it fades on the map (Go's level: the level and its half step). */
+function toggle(faded: ReturnType<typeof useMapLevelFilter>, group: Group, keys: Key | Key[], swatch: ReactElement, short: string, label: string, describedBy: string, className?: string) {
+  const first = ([] as Key[]).concat(keys)[0];
+  return h(ToggleRow, {
+    key: `${group}-${first}`,
+    swatch,
+    short,
+    label,
+    shown: !(faded[group] as readonly Key[]).includes(first),
+    onToggle: (on) => setShown(group, keys, on),
+    onOnly: () => showOnly(group, keys),
+    describedBy,
+    className,
+  });
+}
+
 /**
- * The hint, and "Show all" while anything of its key is faded (`mtb`: the mountain-bike difficulties, else the stress
- * levels and bike facilities; each key's Show all brings back its own rows only). Show all moves the focus to the
- * first toggle beside it (the key's first row), as it goes itself once pressed. The keyboard's words are for screen
- * readers (each toggle's aria-describedby, keysId).
+ * A group's Show all (the owner, 2026-12-16: "a clear reset/show all button, not just a link text"), while a row of
+ * it is faded: that group's rows only. It moves the focus to the group's first toggle, as it goes itself once pressed.
  */
-function LegendFilterBar({
-  id,
-  hint,
-  keys,
-  showAll,
-  mtb = false,
-}: {
-  id: string;
-  hint: string;
-  keys: string;
-  showAll: string;
-  mtb?: boolean;
-}): ReactElement {
+function ShowAll({ group, label = "Show all" }: { group: Group; label?: string }): ReactElement | null {
   const state = useMapLevelFilter();
-  const faded = mtb ? anyMtbFaded(state) : anyStressFaded(state);
+  if (!anyFaded(group, state)) return null;
   const reset = (event: MouseEvent<HTMLButtonElement>) => {
-    const first = event.currentTarget.closest(".legend-filter")?.parentElement?.querySelector<HTMLButtonElement>(".legend-toggle");
-    if (mtb) showAllMtbOnMap();
-    else showAllStressOnMap();
+    const first = event.currentTarget.closest(".legend-group, .go-map-key, .mtb-trail-legend")?.querySelector<HTMLButtonElement>(".legend-toggle");
+    showAllIn(group);
     first?.focus();
   };
+  return h("button", { type: "button", className: "secondary legend-show-all", onClick: reset }, label);
+}
+
+/** The hint, with its group's Show all (`group`) where the key is one group. The keyboard's words are for screen readers. */
+function LegendFilterBar({ id, hint, keys, group, showAll }: { id: string; hint: string; keys: string; group?: Group; showAll?: string }): ReactElement {
   return h(
     "p",
     { className: "hint legend-filter" },
     h("span", null, hint),
     h("span", { id: keysId(id), className: "visually-hidden" }, keys),
-    faded ? h("button", { type: "button", className: "link legend-show-all", onClick: reset }, showAll) : null,
+    group ? h(ShowAll, { group, label: showAll }) : null,
   );
 }
+
+/** One of Plan's filter groups: its list of toggles, then its Show all. */
+const legendGroup = (name: string, group: Group, ...rows: ReactElement[]) =>
+  h("div", { className: "legend-group", role: "group", "aria-label": name }, h("ul", { className: "legend", "aria-label": `${name} legend` }, ...rows), h(ShowAll, { group }));
 
 /**
  * The mountain-bike trail layer's rows (452a, 456): the unrated trails' brown dashes, then each level, in words.
@@ -595,26 +603,14 @@ function LegendFilterBar({
  * fade that difficulty's trails on the map, hold (Ctrl-click, Shift+Enter) to show only them at full strength.
  * Empty once the trails are routable.
  */
-function mtbRows(faded: readonly number[], describedBy: string): ReactElement[] {
+function mtbRows(faded: ReturnType<typeof useMapLevelFilter>, describedBy: string): ReactElement[] {
   if (!MTB_LEGEND) return [];
   const strong = accessibilityOn();
-  const toggle = (level: number, swatch: ReactElement, short: string, label: string, className: string) =>
-    h(ToggleRow, {
-      key: `mtb-${level}`,
-      swatch,
-      short,
-      label,
-      shown: !faded.includes(level),
-      onToggle: (on) => setMtbLevelShown(level, on),
-      onOnly: () => showOnlyMtbLevel(level),
-      describedBy,
-      className,
-    });
   return [
-    toggle(MTB_UNRATED_KEY, h(MtbTrailSwatch, { strong }), MTB_LEGEND.short, MTB_LEGEND.label, "mtb-trail"),
+    toggle(faded, "mtb", MTB_UNRATED_KEY, h(MtbTrailSwatch, { strong }), MTB_LEGEND.short, MTB_LEGEND.label, describedBy, "mtb-trail"),
     ...MTB_LEVELS.map((shape) => {
       const words = mtbLevelLegend(shape);
-      return toggle(shape.level, h(MtbLevelSwatch, { shape, strong }), words.short, words.label, `mtb-level mtb-level-${shape.level}`);
+      return toggle(faded, "mtb", shape.level, h(MtbLevelSwatch, { shape, strong }), words.short, words.label, describedBy, `mtb-level mtb-level-${shape.level}`);
     }),
   ];
 }
@@ -635,8 +631,8 @@ export function MtbTrailLegend(): ReactElement | null {
   return h(
     "div",
     { className: "mtb-trail-legend" },
-    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(faded.mtb, keysId(id))),
-    h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, showAll: GO_KEY_SHOW_ALL, mtb: true }),
+    h("ul", { className: "legend", "aria-label": "Mountain-bike trail legend" }, ...mtbRows(faded, keysId(id))),
+    h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, group: "mtb", showAll: GO_KEY_SHOW_ALL }),
   );
 }
 
@@ -665,40 +661,36 @@ export function StressLegend({
   const describedBy = keysId(id);
   const tiers = currentTiers();
   const widths = legendWidths(tiers);
+  const levelRow = (key: number, swatch: ReactElement, short: string, label: string, className?: string) =>
+    toggle(faded, "levels", key, swatch, short, label, describedBy, className);
+  const lts1 = h(TierSwatch, { tier: tiers[0], widths: widths.tiers[0] });
   return h(
     Fragment,
     null,
     h("p", { className: "hint lts-means" }, LTS_MEANS),
     h(StressPageLink, null),
-    h(LegendFilterBar, { id, hint: PLAN_KEY_HINT, keys: PLAN_KEY_KEYS, showAll: "Show all" }),
-    h(
-      "ul",
-      { className: "legend", "aria-label": "Traffic stress legend" },
-      // Each level, then the half step above it (2026-10-30: half steps in colours of their own). A level's row is
-      // its toggle; its half step's follows it, faded with it (stressStyle.js mapLevelFilter).
-      ...tiers.flatMap((tier, i) => {
-        const shown = !faded.levels.includes(tier.tier);
-        return [
-          h(ToggleRow, {
-            key: tier.tier,
-            swatch: h(TierSwatch, { tier, widths: widths.tiers[i] }),
-            short: tier.short,
-            label: tier.label,
-            shown,
-            onToggle: (on) => setLevelShown(tier.tier, on),
-            onOnly: () => showOnlyLevel(tier.tier),
-            describedBy,
-          }),
-          ...(tier.tier < 5 ? [row(`${tier.tier}h`, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], shown ? "half-step-row" : "half-step-row legend-faded")] : []),
-        ];
-      }),
-      row("gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND),
-      row("unpaved", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), "Dirt", UNPAVED_LEGEND),
-      row("unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), "Surface unknown", UNKNOWN_SURFACE_LEGEND),
+    h(LegendFilterBar, { id, hint: PLAN_KEY_HINT, keys: PLAN_KEY_KEYS }),
+    // Three filters, each with its own Show all (the owner, 2026-12-16; stressStyle.js FILTER_KEYS). Each level, then
+    // the half step above it (2026-10-30: half steps in colours of their own), each a toggle of its own.
+    legendGroup(
+      "Traffic stress",
+      "levels",
+      ...tiers.flatMap((tier, i) => [
+        levelRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label),
+        ...(tier.tier < 5 ? [levelRow(tier.tier + 0.5, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], "half-step-row")] : []),
+      ]),
+    ),
+    h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE),
+    legendGroup(
+      "Surface",
+      "surfaces",
+      toggle(faded, "surfaces", "paved", lts1, "Paved", "Paved", describedBy),
+      toggle(faded, "surfaces", "gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND, describedBy),
+      toggle(faded, "surfaces", "dirt", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), "Dirt", UNPAVED_LEGEND, describedBy),
+      toggle(faded, "surfaces", "unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), "Surface unknown", UNKNOWN_SURFACE_LEGEND, describedBy),
       // The mountain-bike trails' rows (452a, 456) are in their own key, under their switch in Trails and terrain
       // (MtbTrailLegend), once in Layers.
     ),
-    h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE),
     // What the tiles leave out as the map zooms out (core/stress_tiles.py).
     h(StressZoomNotes, { zoom, shown, folded: foldedZoom }),
     (facilities.size > 0 || faded.facilities.length > 0) &&
@@ -706,21 +698,13 @@ export function StressLegend({
         Fragment,
         null,
         h("p", { className: "hint" }, facilityLegendHint(showHighLanes)),
-        h(
-          "ul",
-          { className: "legend", "aria-label": "Bike facility legend" },
+        legendGroup(
+          "Bike infrastructure",
+          "facilities",
           ...FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map((facility) =>
-            h(ToggleRow, {
-              key: facility.facility,
-              swatch: h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }),
-              short: facility.short,
-              label: facility.label,
-              shown: !faded.facilities.includes(facility.facility),
-              onToggle: (on) => setFacilityShown(facility.facility, on),
-              onOnly: () => showOnlyFacility(facility.facility),
-              describedBy,
-            }),
+            toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }), facility.short, facility.label, describedBy),
           ),
+          toggle(faded, "facilities", "none", lts1, "None", "No bike facility", describedBy),
         ),
         h("p", { className: "hint" }, `Sharrows count as ordinary streets. ${ROADWAY_LANES}`),
       ),
@@ -760,16 +744,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
       // Each level is a toggle (stressStyle.js mapLevelFilter): tap to fade it on the map, half step and all.
       // Hold it (Shift+Enter) to show only it.
       ...tiers.map((tier) =>
-        h(ToggleRow, {
-          key: tier.tier,
-          swatch: h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }),
-          short: GO_KEY_WORDS[tier.tier],
-          label: GO_KEY_WORDS[tier.tier],
-          shown: !faded.levels.includes(tier.tier),
-          onToggle: (on) => setLevelShown(tier.tier, on),
-          onOnly: () => showOnlyLevel(tier.tier),
-          describedBy: keysId(id),
-        }),
+        toggle(faded, "levels", tier.tier < 5 ? [tier.tier, tier.tier + 0.5] : tier.tier, h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }), GO_KEY_WORDS[tier.tier], GO_KEY_WORDS[tier.tier], keysId(id)),
       ),
       stations
         ? row(
@@ -784,7 +759,7 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           )
         : null,
     ),
-    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, showAll: GO_KEY_SHOW_ALL }) : null,
+    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, group: "levels", showAll: GO_KEY_SHOW_ALL }) : null,
     levels ? h(StressPageLink, null) : null,
   );
 }

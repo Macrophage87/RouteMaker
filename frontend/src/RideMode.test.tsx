@@ -509,8 +509,8 @@ test("starting a ride brings back every level, bike facility and trail difficult
   setLevelShown(4, false);
   setFacilityShown("lane", false);
   setMtbLevelShown(3, false);
-  assert.notDeepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
+  assert.notDeepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: [], mtb: [] });
   const screen = await render(ride());
-  assert.deepEqual(mapLevelFilter(), { levels: [], facilities: [], mtb: [] });
+  assert.deepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: [], mtb: [] });
   await screen.unmount();
 });

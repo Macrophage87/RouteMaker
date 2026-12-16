@@ -149,8 +149,9 @@ const legendHtml = (facilities: ReadonlySet<string> = ALL) =>
 
 /** The legend's SVG lines, list item by list item: each item's lines' attributes. */
 function swatches(html: string): Array<{ text: string; svgWidth: number; lines: Array<Record<string, string>> }> {
-  // A level's or a facility's row is a toggle (legendFilter.test.tsx): its swatch is inside its button.
-  return [...html.matchAll(/<li(?: class="legend-toggle-row[^"]*")?>(?:<button[^>]*>)?(<svg[^>]*>[\s\S]*?<\/svg>)([\s\S]*?)<\/li>/g)].map((m) => ({
+  // Each row is a toggle (legendFilter.test.tsx): its swatch is inside its button. The half steps' rows are left out
+  // (their swatches: the half-step tests).
+  return [...html.matchAll(/<li(?: class="legend-toggle-row(?! half-step-row)[^"]*")?>(?:<button[^>]*>)?(<svg[^>]*>[\s\S]*?<\/svg>)([\s\S]*?)<\/li>/g)].map((m) => ({
     text: m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     svgWidth: Number(/<svg width="([\d.]+)"/.exec(m[1])?.[1]),
     lines: [...m[1].matchAll(/<line ([^>]*?)\/?>/g)].map((l) => Object.fromEntries([...l[1].matchAll(/([a-z0-9-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]))),
@@ -241,7 +242,7 @@ test("a swatch is long enough for a whole dash cycle of every tier, rail and the
   const rows = swatches(legendHtml());
   rows.forEach((row, r) => {
     assert.equal(row.svgWidth, LEGEND_SWATCH_PX + 4);
-    if (r === currentTiers().length || r === currentTiers().length + 1) {
+    if (r === currentTiers().length + 1 || r === currentTiers().length + 2) {
       // The gravel and dirt ramps: their stretches, one a tier, run the swatch's length end to end.
       const casings = row.lines.filter((_, i) => i % 3 === 0);
       assert.equal(Number(casings.at(-1)!.x2) - Number(casings[0].x1), LEGEND_SWATCH_PX, row.text);
@@ -251,7 +252,7 @@ test("a swatch is long enough for a whole dash cycle of every tier, rail and the
   });
 });
 
-for (const [name, gravel, offset] of [["Gravel", true, 0], ["Dirt", false, 1]] as const) {
+for (const [name, gravel, offset] of [["Gravel", true, 1], ["Dirt", false, 2]] as const) {
   test(`the ${name} row draws its ramp light to dark, each on its casing with the map's dots, and says so in words (OWNER-DECISIONS 302; the owner, 2026-10-21)`, () => {
     for (const strong of [false, true]) {
       withSwitches(strong, false, () => {
@@ -289,8 +290,8 @@ test("the legend has no popular corridors' row: the band is gone (the owner, 202
 
 test("the bike-facility legend lists the rails the map has drawn, in FACILITIES' order, each with its dash under the casing", () => {
   const widths = legendWidths(currentTiers());
-  const rows = swatches(legendHtml()).slice(currentTiers().length + 3);
-  assert.deepEqual(rows.map((r) => r.text.split(" ")[0]), FACILITIES.map((f) => f.short));
+  const rows = swatches(legendHtml()).slice(currentTiers().length + 4);
+  assert.deepEqual(rows.map((r) => r.text.split(" ")[0]), [...FACILITIES.map((f) => f.short), "None"]);
   FACILITIES.forEach((facility, i) => {
     const [rail, casing] = rows[i].lines;
     assert.equal(rail.stroke, facility.color);
@@ -300,8 +301,8 @@ test("the bike-facility legend lists the rails the map has drawn, in FACILITIES'
     assert.equal(Number(casing["stroke-width"]), widths.facilityCasing);
   });
   // Only what the map has drawn; none, and there is no facility legend at all.
-  assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 3).map((r) => r.text.split(" ")[0]), ["Painted"]);
-  assert.doesNotMatch(legendHtml(new Set()), /Bike facility legend|Sharrows/);
+  assert.deepEqual(swatches(legendHtml(new Set(["lane"]))).slice(currentTiers().length + 4).map((r) => r.text.split(" ")[0]), ["Painted", "None"]);
+  assert.doesNotMatch(legendHtml(new Set()), /Bike infrastructure legend|Sharrows/);
 });
 
 test("the bike-facility legend's words follow the lane switch, in plain words", () => {
@@ -423,7 +424,7 @@ test("the legend has a Surface unknown row: LTS 1's casing and line in short das
       const tiers = currentTiers();
       const widths = legendWidths(tiers);
       const rows = swatches(legendHtml());
-      const row = rows[tiers.length + 2];
+      const row = rows[tiers.length + 3];
       assert.ok(row.text.startsWith("Surface unknown"), row.text);
       assert.ok(row.text.includes(UNKNOWN_SURFACE_LEGEND));
       const [casing, line] = row.lines;
