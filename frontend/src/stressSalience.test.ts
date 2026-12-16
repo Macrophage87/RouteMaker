@@ -281,7 +281,8 @@ const [PATH, PROTECTED, PAINTED] = FACILITIES as Facility[];
 test("the facilities are listed path, protected, painted: the real infrastructure first and the paint last", () => {
   assert.deepEqual(FACILITIES.map((f: Facility) => f.facility), ["path", "protected", "lane"]);
   assert.deepEqual(FACILITY_CLASSES.slice(0, 3).map((c) => c.key), ["path", "protected", "lane"]);
-  assert.equal(PAINTED.label, "Painted lane (no separation)");
+  // The legend's few words beside its name (the owner, 2026-12-16: "try using fewer words"); the bar keeps its own.
+  assert.equal(PAINTED.label, "No separation");
   assert.equal(FACILITY_CLASSES[2].label, "Painted lane (no separation)");
 });
 
