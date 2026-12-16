@@ -21,6 +21,9 @@ miles today's map has open that the rule closes. Prints:
 - per unit, the miles judged, closed and open, the open miles by reason (NCR public, NCR bikes,
   tags, route, park table, preserve ORV, cars-open OSM, override), and the miles open on
   today's live map that the rule closes (and judged miles the live map does not hold);
+- per unit, the miles v0.43.0 newly closes: a park road whose `bicycle=yes|permissive` no
+  longer opens it ("A"), and a way under half inside judged by its metres inside ("B"), with
+  each such way; and the trail miles `bicycle=yes|permissive` still opens, for the owner;
 - every Rapidan way in Shenandoah with its status and its farthest point from the gate at
   Skyline Drive, and every closed way named like a trail that must stay open (Towpath, Mount
   Vernon, Rock Creek, Capital Crescent, Shark Valley, Bear Island).
@@ -120,6 +123,35 @@ def wanted(tags) -> bool:
     )
 
 
+def v043_change(m, by_id) -> str | None:
+    """Why v0.43.0 newly closes a closed way: "B" when under half of it is inside (judged by
+    its metres inside, `NPS_INSIDE_MIN_M`), "A" when a park road's `bicycle=yes|permissive`
+    opened it before; None otherwise."""
+    if not m.closed:
+        return None
+    if m.share < restricted_areas.INSIDE_FRACTION:
+        return "B"
+    tags = by_id[m.way_id].tags if m.way_id in by_id else {}
+    if (
+        tags.get("bicycle") in restricted_areas.NPS_OPEN_BICYCLE
+        and tags.get("highway") not in restricted_areas.NPS_TRAIL_HIGHWAY
+    ):
+        return "A"
+    return None
+
+
+def trail_opened_by_yes(m, by_id) -> bool:
+    """A trail (not a cycleway, which opens by its class) opened by its own
+    `bicycle=yes|permissive`: what would close if trails followed roads."""
+    tags = by_id[m.way_id].tags if m.way_id in by_id else {}
+    return (
+        m.why == restricted_areas.WHY_NPS_TAGGED_OPEN
+        and tags.get("highway") in restricted_areas.NPS_TRAIL_HIGHWAY - {"cycleway"}
+        and tags.get("bicycle") in restricted_areas.NPS_OPEN_BICYCLE
+        and tags.get("bicycle") not in restricted_areas.NPS_ROAD_OPEN_BICYCLE
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pbf", required=True)
@@ -168,7 +200,10 @@ def main() -> None:
     print(f"NCR matches among judged ways: {Counter(ncr.values())}")
     print()
     print("Per unit, miles (judged = routable ways the rule reads):")
-    header = ["unit", "judged", "closed", "open", *KINDS, "newly closed", "not in live"]
+    header = [
+        "unit", "judged", "closed", "open", *KINDS, "newly closed", "not in live",
+        "closed by A", "closed by B", "trail yes/permissive",
+    ]  # fmt: skip
     print("| " + " | ".join(header) + " |")
     print("|" + "---|" * len(header))
     table: dict[str, Counter] = defaultdict(Counter)
@@ -176,6 +211,11 @@ def main() -> None:
         row = table[m.installation]
         miles = m.length_m / MILE_M
         row["judged"] += miles
+        change = v043_change(m, by_id)
+        if change:
+            row[f"closed by {change}"] += miles
+        if not m.closed and trail_opened_by_yes(m, by_id):
+            row["trail yes/permissive"] += miles
         if m.closed:
             row["closed"] += miles
             if live is not None:
@@ -207,6 +247,16 @@ def main() -> None:
             return ""
         return {True: "live: open", False: "live: closed", None: "live: absent"}[live.get(way_id)]
 
+    print()
+    print("ways v0.43.0 newly closes (A: bicycle=yes|permissive no longer opens a park road; B:")
+    print(f"under half inside, at least {restricted_areas.NPS_INSIDE_MIN_M:.0f} m inside):")
+    changed = [m for m in found if v043_change(m, by_id)]
+    for m in sorted(changed, key=lambda m: (m.installation, -m.length_m)):
+        print(
+            f"  {v043_change(m, by_id)} way {m.way_id} {m.installation}: {m.highway} "
+            f"{m.name!r} {m.length_m / MILE_M:.2f} mi, {m.share * m.length_m:.0f} m inside "
+            f"(share {m.share:.2f}) at {at(m.way_id)} {m.tags}"
+        )
     print()
     print("longest newly closed ways (open on today's map):")
     newly = [m for m in found if m.closed and live is not None and live.get(m.way_id)]

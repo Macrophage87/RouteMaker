@@ -90,9 +90,10 @@ area assembly (multipolygon relations and closed ways alike):
   National Park Service). This is federal law, not a choice of ours: 36 CFR 4.30 lets a
   bicycle use a park's roads and parking areas open to the public's cars, and elsewhere
   only a route designated for bicycles. So every unpaved way, and every path, track or
-  bridleway with no surface, mostly inside one closes on every graph (`nps_closures`,
-  `rm:no_bicycle=nps_unpaved`) and leaves the map, unless its own tags designate it for
-  bicycles (`bicycle=yes|designated|permissive`, or a cycleway), it is in a bicycle route
+  bridleway with no surface, mostly inside one (or with at least NPS_INSIDE_MIN_M inside)
+  closes on every graph (`nps_closures`, `rm:no_bicycle=nps_unpaved`) and leaves the map,
+  unless its own tags designate it for bicycles (a road `bicycle=designated`; a trail
+  `bicycle=yes|designated|permissive`, or a cycleway), it is in a bicycle route
   relation, the park's own rule designates it (`NPS_PARK_RULES`), an owner's override
   reopens it, or it is an unpaved road open to the public's cars (4.30(a); the NPS
   National Capital Region's road data first, `pipeline.nps_roads`, then the OSM tags) in a
@@ -1760,7 +1761,8 @@ WHY_NPS_NCR_NOT_PUBLIC = (
     "only, or closed), and not designated for bicycles (36 CFR 4.30)"
 )
 WHY_NPS_TAGGED_OPEN = (
-    "open: its own bicycle tag says bicycles may use it (bicycle=yes|designated|permissive)"
+    "open: its own bicycle tag designates it (a road: bicycle=designated; a trail: "
+    "bicycle=yes|designated|permissive)"
 )
 WHY_NPS_CYCLEWAY = "open: a cycleway, a route built and designated for bicycles"
 WHY_NPS_ROUTE = "open: part of a bicycle route relation"
@@ -1825,8 +1827,16 @@ NPS_PUBLIC_ROAD_HIGHWAY = WORKS_PUBLIC_HIGHWAY - {"cycleway"} | {"unclassified"}
 NPS_CLOSED_TO_CARS = TRACK_CLOSED_ACCESS | frozenset(
     {"no", "destination", "delivery", "official", "emergency", "permit"}
 )
-# Bicycle values that open a way here (4.30: designated for bicycles).
+# Bicycle values that open a trail here (4.30: designated for bicycles). A park road (a judged
+# way not of a trail class, `NPS_TRAIL_HIGHWAY`: a fire road is a track or a service road) opens
+# by its own tag only with `designated`: designation is the legal test, and OSM's `bicycle=yes`
+# on a fire road (Shenandoah's Red Gate Fire Road) is no designation.
 NPS_OPEN_BICYCLE = PUBLIC_BICYCLE
+NPS_ROAD_OPEN_BICYCLE = frozenset({"designated"})
+# A way under INSIDE_FRACTION inside a unit is judged all the same when at least this much of
+# it lies inside (our default, unmeasured): Fork Mountain Fire Road, mostly outside Shenandoah,
+# stayed open. A way cannot be split, so one judged this way closes whole.
+NPS_INSIDE_MIN_M = 100.0
 # The classes an NCR "open to public" record may open: the road it describes. A trail that
 # runs beside a park road (a path along Beach Drive or Park Central Road) lies within the
 # match distance of the road's line but is not that road (PR 1699 review).
@@ -2147,7 +2157,8 @@ def _nps_verdict(
     park does not hide the park's rule: its strict flag and its routes apply all the same."""
     if osm_id in reopened and reopened_by_override(tags):
         return OPEN, WHY_OVERRIDE
-    if tags.get("bicycle") in NPS_OPEN_BICYCLE:
+    trail = tags.get("highway") in NPS_TRAIL_HIGHWAY
+    if tags.get("bicycle") in (NPS_OPEN_BICYCLE if trail else NPS_ROAD_OPEN_BICYCLE):
         return OPEN, WHY_NPS_TAGGED_OPEN
     if tags.get("highway") == "cycleway":
         return OPEN, WHY_NPS_CYCLEWAY
@@ -2210,13 +2221,20 @@ def nps_closures(
     hiking_names: Mapping[int, Collection[str]] | None = None,
 ) -> list[MilitaryWay]:
     """Every judged way (`nps_candidate`: unpaved, or a path, track or bridleway with no
-    surface) at least INSIDE_FRACTION of whose length lies in a National Park Service unit
-    (`park_areas` with `nps` set, `nps_unit`), closed or (with the reason) left open, under
+    surface) at least INSIDE_FRACTION of whose length, or at least NPS_INSIDE_MIN_M of it, lies
+    in a National Park Service unit (`park_areas` with `nps` set, `nps_unit`), closed or (with
+    the reason) left open, under
     36 CFR 4.30: bicycles may use a park's roads and parking areas open to the public's cars,
     and elsewhere only a route designated for bicycles.
 
-    Open, first match: an override's bicycle permission; a way whose own `bicycle` tag is
-    yes, designated or permissive, or a `highway=cycleway`; a way in a bicycle route relation
+    A way under INSIDE_FRACTION inside that the OSM tags show is a public road open to cars
+    (`nps_public_road`) is the county's or the state's road, not the park's: not judged, even
+    in a park whose rule closes every unpaved road. A way cannot be split: one judged by its
+    metres inside closes whole.
+
+    Open, first match: an override's bicycle permission; a trail (`NPS_TRAIL_HIGHWAY`) whose
+    own `bicycle` tag is yes, designated or permissive, or a road whose own tag is designated
+    (`NPS_ROAD_OPEN_BICYCLE`), or a `highway=cycleway`; a way in a bicycle route relation
     (`bicycle_routes`: the C&O Canal towpath on U.S. Bicycle Route 50); a route the park's
     own rule designates (`NPS_PARK_RULES`), or in a preserve that opens them, a designated
     off-road vehicle trail (`nps_orv_trail`, `orv_routes`). Then the NPS National Capital
@@ -2259,7 +2277,11 @@ def nps_closures(
         ]
         measured = shapes if corridor else plain_shapes
         share, area = measured.share(coords)
-        if share < INSIDE_FRACTION or area is None:
+        if area is None:
+            continue
+        if share < INSIDE_FRACTION and (
+            share * _length_m(coords) < NPS_INSIDE_MIN_M or nps_public_road(tags)
+        ):
             continue
         rules = []
         for holder in holders:
