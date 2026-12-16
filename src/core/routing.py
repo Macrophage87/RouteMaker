@@ -13318,6 +13318,10 @@ AHEAD_FALLBACK_RESERVE_S = 10.0
 UTURN_MIN_DEG = 120.0
 # How far along the route its setting-off direction is read: past the snap to the road.
 UTURN_READ_M = 25.0
+# A U-turn on a road this stressful or more is never asked for where a route sets off ahead,
+# whatever it saves (the owner, 2026-12-16: "U turns are also not really possible on busy
+# roads"). LTS 3 is Claude's default, not measured.
+UTURN_BUSY_TIER = 3
 # Valhalla's `heading_tolerance` for the route that sets off ahead: wide enough for a GPS
 # heading's wobble and a bend, never wide enough to take the way back.
 HEADING_TOLERANCE_DEG = 75
@@ -13336,6 +13340,17 @@ def sets_off_back(answer: dict, heading: float) -> bool:
     if along < 1.0:
         return False
     return bearing_delta(bearing(line[0], b), heading) >= UTURN_MIN_DEG
+
+
+def turns_round_busy(answer: dict) -> bool:
+    """Whether the route in `answer` turns round on a busy road: a section it rides within its
+    first `UTURN_READ_M` (the rider's own road) is `UTURN_BUSY_TIER` or more (Avoid too). A
+    section of unknown stress is not taken for busy."""
+    return any(
+        (span.get("tier") or 0) >= UTURN_BUSY_TIER
+        for span in answer.get("stress_spans") or []
+        if float(span.get("from_m") or 0.0) < UTURN_READ_M
+    )
 
 
 # How far along the route a road the rider marked closed may start and still be taken for one
@@ -13526,7 +13541,8 @@ def _plan_onward(
     """`plan`, with a re-route's U-turn penalised: where `dials.heading` is given and the route
     sets off back the other way, the best route that sets off ahead is planned too, and the
     U-turn kept only where it saves UTURN_SAVING_M (never with `dials.ahead_only`, where the
-    route ahead is planned first: `_plan_ahead_first`). Anything that stops the second plan (no
+    route ahead is planned first: `_plan_ahead_first`, nor on a busy road: `turns_round_busy`).
+    Anything that stops the second plan (no
     route ahead, no time left) keeps the first: the rider is never left without one."""
     dials = dials or Dials()
     heading = dials.heading
@@ -13559,8 +13575,9 @@ def _plan_onward(
         logger.info("a re-route turns round: no route ahead (%s)", type(error).__name__)
         return answered
     saving = float(ahead["distance_m"]) - float(answered["distance_m"])
+    held = saving >= UTURN_SAVING_M and not dials.ahead_only and not turns_round_busy(answered)
     # The router takes the way back where it has no way ahead within its tolerance.
-    if (saving >= UTURN_SAVING_M and not dials.ahead_only) or sets_off_back(ahead, heading):
+    if held or sets_off_back(ahead, heading):
         logger.info("a re-route turns round: it saves %.0f m", saving)
         return answered
     return ahead

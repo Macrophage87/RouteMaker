@@ -95,11 +95,14 @@ class TestPlanOnward:
         """routing.plan answers the U-turn without a heading and `ahead` with one."""
         asked: list[routing.Dials] = []
 
-        def install(ahead):
+        def install(ahead, tier=None):
             def fake_plan(points, preset_name, dials=None, **_):
                 asked.append(dials)
                 if dials.heading is None:
-                    return answer(WEST, 2000.0)
+                    back = answer(WEST, 2000.0)
+                    if tier is not None:
+                        back["stress_spans"] = [{"from_m": 0, "to_m": 2000, "tier": tier}]
+                    return back
                 if isinstance(ahead, Exception):
                     raise ahead
                 return ahead
@@ -271,6 +274,25 @@ class TestPlanOnward:
         self.ahead_only(follow=((-77.05, 38.9), (-77.06, 38.9)))
         assert [d.heading for d in asked] == [None]
 
+    def test_on_a_busy_road_the_way_ahead_wins_whatever_turning_saves(self, planned) -> None:
+        """The owner, 2026-12-16: "U turns are also not really possible on busy roads"."""
+        asked = planned(answer(EAST, 2000.0 + 5 * routing.UTURN_SAVING_M), tier=3)
+        assert self.onward()["geometry"]["coordinates"][1] == list(EAST[1])
+        assert [d.heading for d in asked] == [None, 90.0]
+
+    @pytest.mark.parametrize("tier", [2, None])
+    def test_on_a_calm_road_the_u_turn_still_wins(self, planned, tier) -> None:
+        planned(answer(EAST, 2000.0 + routing.UTURN_SAVING_M), tier=tier)
+        assert self.onward()["geometry"]["coordinates"][1] == list(WEST[1])
+
+    def test_on_a_busy_road_with_no_way_ahead_the_u_turn_is_kept(self, planned) -> None:
+        planned(routing.NoRoute("no route"), tier=4)
+        assert self.onward()["geometry"]["coordinates"][1] == list(WEST[1])
+
+    def test_on_a_busy_road_a_way_ahead_that_turns_round_keeps_the_u_turn(self, planned) -> None:
+        planned(answer(WEST, 2100.0), tier=3)
+        assert self.onward()["distance_m"] == 2000.0
+
     def test_no_way_ahead_keeps_the_u_turn(self, planned) -> None:
         planned(routing.NoRoute("no route"))
         assert self.onward()["geometry"]["coordinates"][1] == list(WEST[1])
@@ -299,6 +321,26 @@ class TestPlanOnward:
         dials = routing.Dials(heading=90.0, follow=((-77.05, 38.9), (-77.06, 38.9)))
         routing.plan_onward([[-77.05, 38.9], [-77.06, 38.9]], "default", dials=dials)
         assert len(asked) == 1
+
+
+class TestTurnsRoundBusy:
+    def test_reads_only_the_rider_s_own_road(self) -> None:
+        line = answer(WEST, 2000.0)
+        line["stress_spans"] = [
+            {"from_m": 0, "to_m": 400, "tier": 2},
+            {"from_m": 400, "to_m": 2000, "tier": 4},
+        ]
+        assert not routing.turns_round_busy(line)
+        line["stress_spans"][0]["tier"] = 3
+        assert routing.turns_round_busy(line)
+
+    def test_avoid_is_busy_and_unknown_is_not(self) -> None:
+        line = answer(WEST, 2000.0)
+        line["stress_spans"] = [{"from_m": 0, "to_m": 2000, "tier": 5}]
+        assert routing.turns_round_busy(line)
+        line["stress_spans"] = [{"from_m": 0, "to_m": 2000, "tier": None}]
+        assert not routing.turns_round_busy(line)
+        assert not routing.turns_round_busy(answer(WEST, 2000.0))
 
 
 class TestSetsOffBack:
