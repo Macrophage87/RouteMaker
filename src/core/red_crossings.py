@@ -57,32 +57,26 @@ was not, on a loop no more of the way back on the way out than the loop has
 (`refine.loop_refused`), and on a climb seek not flatter (`CLIMB_KEPT`). Each red taken
 round is added to `Context.red_excludes`, which the Avoid-junction pass asks with.
 
-Orange crossings too, stretch by stretch (the owner, 2026-12-16, of DC to Richmond, 314 km,
+Orange crossings too, where no search ran (the owner, 2026-12-16, of DC to Richmond, 314 km,
 57 crossings at stress 3 or more: "The line is very calm, but there's a lot of high stress
 intersections. Make sure it's also considering that."; and "people don't want to have
-horrible crossings just because they are riding far"). Where no search ran, after the
-whole-plan ask, each leg is cut into stretches of about `STRETCH_M` (`cut`), each read as a
-leg of its own so that a way round one is read with only that stretch traced again, and
-each stretch with two or more busy crossings (`busy_of`: the reds, then the orange ones)
-clear of its ends is asked again once with every one of them excluded, the stretch whose
-crossings cost the most first (`by_cost`). A way round is kept where it adds no red, lowers
-the busy crossings' cost (`busy_ft`) and passes the same tests (`takes`). Where a stretch has
-no way round, or it is refused, its crossings are left to step 2, each by its own window, the
-reds first and the worst first, as the asks and time allow. The legs are joined again at the
-end and read once; where that reading is not taken against the route before the cut (or not
-made in time) the route before the cut is answered. The score prices an orange at its cost;
-`RED_DETOUR_S` stays the reds'.
+horrible crossings just because they are riding far"). After the whole-plan ask the legs are
+cut into stretches (`cut`), every red is asked round by its own window (step 2), then each
+stretch with two or more busy crossings not yet asked is asked again once with all of them
+excluded, the costliest first (`by_cost`), and each orange left by its own window. An orange's
+way round is kept where it adds no red, lowers the busy crossings' cost (`busy_ft`) and passes
+the same tests (`takes`). The legs are joined again and read once (`_joined`). The score
+prices an orange at its cost; `RED_DETOUR_S` stays the reds'.
 
 Bounded: at most `MAX_ASKS` router calls, inside the plan's clock keeping the answer's
 reserve (`refine.late_deadline`); where no search ran, up to `asks_for` on a long route, those
 past `MAX_ASKS` inside the pass's own time (`refine.red_reserve_s`), which on a long
-Trailmaxxing plan the legs' searches leave it (S2), and every ask before the time the joined
-route's reading needs. The answer says how many busy crossings it read on the route
-(`busy`), asked round (`asked`) and left unasked (`unasked`); `limited` is "asks" where its
-asks or its own time ran out, "time" where the plan's clock did, "time_orange" where the
-plan's clock ran out with no red left unasked. Never on a Mass Ride (its crossings are
-priced for the group and its route held to the direct roadway), a followed line or Go's
-first route.
+Trailmaxxing plan the legs' searches leave it (S2). The answer says how many busy crossings
+it read on the route (`busy`), asked round (`asked`) and left unasked (`unasked`); `limited`
+is "asks" where its asks or its own time ran out, "time" where the plan's clock did,
+"time_orange" where the plan's clock ran out with no red left unasked. Never on a Mass Ride
+(its crossings are priced for the group and its route held to the direct roadway), a
+followed line or Go's first route.
 """
 
 from __future__ import annotations
@@ -124,10 +118,6 @@ STRETCH_M = 25_000.0
 # A cut is moved up to CUT_SLACK_M either way to a vertex clear of busy crossings (`cut`).
 # Our default, unmeasured.
 CUT_SLACK_M = 2_000.0
-# The asks stop this many times what the cut route's reading took before the plan's clock
-# ends, for the joined route's reading (it traces as many kilometers again, as one leg). Our
-# default, unmeasured.
-JOIN_READ_FACTOR = 2.0
 # The `info` keys only the pass reads, taken out before it answers.
 INTERNAL = ("until", "max_asks", "asked_keys")
 # How far before and after a red (metres along the route, within its leg) the stretch
@@ -197,10 +187,10 @@ def _piece(leg: dict, shape: list, along: list, a: int, b: int) -> dict:
 def cut(trip: dict, read: refine.Analysis) -> tuple[dict, list[int], list[dict]]:
     """The trip with each leg cut into `stretch_count` stretches, each a leg of its own, so a
     way round one is read with only it traced again (`refine.analyse` keeps each leg's trace);
-    the leg of the trip each came from; and the legs as cut, for `join`. Each cut is a vertex
-    within CUT_SLACK_M of an even share, at least twice `refine.ENDPOINT_CLEARANCE_M` from any
-    busy crossing where one is (else the farthest), the nearest the share, so few crossings
-    are near a cut (`near_end`). The trip itself where no leg is cut."""
+    the leg each came from; and the legs as cut, for `join`. Each cut is the vertex within
+    CUT_SLACK_M of an even share nearest it at least twice `refine.ENDPOINT_CLEARANCE_M` from
+    any busy crossing (else the farthest), so few crossings are near a cut (`near_end`). The
+    trip itself where no leg is cut."""
     spots = [(e.lon, e.lat) for e in busy_of(read)]
     clear_m = 2 * refine.ENDPOINT_CLEARANCE_M
     legs: list[dict] = []
@@ -275,14 +265,15 @@ def join(trip: dict, owners: list[int], before: dict, pieces: list[dict]) -> dic
     return {**trip, "legs": legs}
 
 
-def by_cost(read: refine.Analysis, legs: int) -> list[tuple[int, list]]:
+def by_cost(read: refine.Analysis, legs: int, skip=frozenset()) -> list[tuple[int, list]]:
     """Each leg (a stretch, once `cut`) with two or more busy crossings clear of its ends and
-    the route's (`near_end`), and those (the worst first, at most MAX_EXCLUDES), the leg whose
-    crossings cost the most first. A crossing alone on its stretch, or near an end, is left
-    to its own window (`_round`), which strays less far from the route."""
+    the route's (`near_end`) and not in `skip` (asked already), and those (the worst first, at
+    most MAX_EXCLUDES), the leg whose crossings cost the most first. A crossing alone on its
+    stretch, or near an end, is left to its own window (`_round`), which strays less far from
+    the route."""
     found: dict[int, list] = {}
     for e in busy_of(read):
-        if not near_end(read, e):
+        if not near_end(read, e) and _key(e) not in skip:
             found.setdefault(_leg_at(read, e.m), []).append(e)
     out = [(n, es[:MAX_EXCLUDES]) for n, es in found.items() if len(es) >= 2 and n < legs]
     return sorted(out, key=lambda item: -sum(e.cost_ft for e in item[1]))
@@ -684,20 +675,24 @@ def held_steep(read, whole, ctx: refine.Context, info: dict) -> list[dict]:
     return exclude_both(read, whole)
 
 
-def _joined(trip, cut_from, ctx: refine.Context, deadline, info: dict, loop: bool):
+def _joined(trip, cut_read, cut_from, ctx: refine.Context, deadline, info: dict, loop: bool):
     """The cut trip joined again (`join`), its reading and whether the stretches' ways round
-    were undone: where the joined route, read once, is not taken against the route before
-    the cut (`takes`), or is not read in time, the route before the cut, and the crossings
-    ridden round since then no longer kept out."""
-    before, before_read, owners, pieces, reds_n, busy_n, avoided = cut_from
+    were undone. Where the joined route, read once, is not taken against the route before
+    the cut (`takes`), or cannot be read, the route before the cut, and the crossings ridden
+    round since then no longer kept out. Where the clock or the router stops the reading, the
+    joined route all the same, read as cut (`cut_read`): the same line, each of its ways round
+    taken by `takes` already."""
+    before, before_read, owners, pieces, reds_n, busy_n, avoided, _seen = cut_from
     read = None
     try:
         joined = join(trip, owners, before, pieces)
         if joined is before:
             return before, before_read, False
         read = _read(joined, ctx, deadline, info)
-    except (routing.DeadlineExceeded, routing.RouterUnavailable):
+    except (routing.DeadlineExceeded, routing.RouterUnavailable) as failure:
         info["limited"] = info["limited"] or "time"
+        info["down"] = isinstance(failure, routing.RouterUnavailable)
+        return joined, cut_read, False
     except routing.RouterRefused:
         info["limited"] = info["limited"] or "unread"
     except Exception:  # noqa: BLE001 - the route before the cut is answered
@@ -762,9 +757,8 @@ def settle(
         return trip, info
     first = None
     whole = None
-    # Where no search ran, the orange crossings are asked round too, stretch by stretch and
-    # then each by its own window after every red, with asks and time for the route's length
-    # (`asks_for`, `refine.red_reserve_s`); after a search (ice only) the reds alone, as before.
+    # Where no search ran, the oranges too, with asks and time for the route's length
+    # (`asks_for`, `refine.red_reserve_s`); after a search (ice only) the reds alone.
     oranges = not searched
     tried: set = set()
     # Every busy crossing on a route the pass read and kept: `busy`, of which it asked some
@@ -810,34 +804,34 @@ def settle(
                 trip, whole = around, read
                 seen.update(_key(e) for e in queue(whole, oranges))
                 info["avoided"] = max(1, refine.red_count(first) - refine.red_count(read))
-        # 2. Where no search ran, stretch by stretch (`cut`, `by_cost`): each stretch with two
-        # or more busy crossings clear of its ends asked again with every one of them left
-        # out, the costliest stretch first. Its crossings, where it is not taken, are left to
-        # their own windows (3).
-        asks_by = deadline
+        # Where no search ran, each leg cut into stretches (`cut`), read once.
         if oranges:
             cut_trip, owners, pieces = cut(trip, whole)
             if cut_trip is not trip:
-                started = routing.clock()
                 read = _read(cut_trip, ctx, deadline, info)
                 if read is not None:
+                    seen.update(_key(e) for e in queue(read, oranges))
                     cut_from = (
                         trip, whole, owners, pieces,
-                        len(ctx.red_excludes), len(ctx.busy_excludes), info["avoided"],
+                        len(ctx.red_excludes), len(ctx.busy_excludes), info["avoided"], set(seen),
                     )  # fmt: skip
                     trip, whole = cut_trip, read
-                    seen.update(_key(e) for e in queue(whole, oranges))
-                    # Time kept back for the joined route's reading (`JOIN_READ_FACTOR`).
-                    keep_s = JOIN_READ_FACTOR * (routing.clock() - started)
-                    asks_by = routing.Deadline(deadline.at - keep_s, deadline.per_call_s)
-            for number, crossings in by_cost(whole, len(trip["legs"])):
+        # 2. Each red still on it by its own window, before any orange-only ask spends the
+        # asks; then (3) the stretches and (4) each orange by its own window.
+        for with_oranges in (False, True) if oranges else (False,):
+            # 3. Each stretch with two or more busy crossings clear of its ends and not asked
+            # yet asked again with every one of them left out, the costliest first
+            # (`by_cost`). Where it is not taken they are left to their own windows (4).
+            for number, crossings in (
+                by_cost(whole, len(trip["legs"]), tried) if with_oranges else ()
+            ):
                 shape = routing.decode_polyline6(trip["legs"][number].get("shape", ""))
                 if len(shape) < 3:
                     continue
                 keys = [_key(e) for e in crossings]
                 excludes = _excludes(kept_out(ctx.request, ctx), [exclusion(e) for e in crossings])
                 new_trip, read = _try(
-                    trip, number, shape, (0, len(shape) - 1), excludes, ctx, whole, asks_by,
+                    trip, number, shape, (0, len(shape) - 1), excludes, ctx, whole, deadline,
                     info, loop, True, keys,
                 )  # fmt: skip
                 if new_trip is None:
@@ -848,37 +842,37 @@ def settle(
                 info["avoided"] += max(1, sum(1 for k in keys if k not in left))
                 trip, whole = new_trip, read
                 seen.update(_key(e) for e in queue(whole, oranges))
-        # 3. Each busy crossing still on it by its own stretch, the reds first and the worst
-        # first, those near an end after the clear ones and by the narrow window only
-        # (`queue`), then the oranges so; one with no way round is dropped and the next tried.
-        while True:
-            left = [e for e in queue(whole, oranges) if _key(e) not in tried]
-            if not left:
-                break
-            red = left[0]
-            orange = refine.avoidance_severity(red) != model.RED
-            tried.add(_key(red))
-            new_trip, read = _round(
-                trip,
-                red,
-                ctx,
-                whole,
-                asks_by,
-                info,
-                loop,
-                narrow_only=near_end(whole, red),
-                orange=orange,
-            )
-            if new_trip is None:
-                info["no_way_round"] += 1
-                continue
-            if orange:
-                info["avoided"] += max(1, len(busy_of(whole)) - len(busy_of(read)))
-            else:
-                info["avoided"] += max(1, refine.red_count(whole) - refine.red_count(read))
-            went_round(ctx, [red])
-            trip, whole = new_trip, read
-            seen.update(_key(e) for e in queue(whole, oranges))
+            # Each crossing not yet asked by its own window, the worst first, those near an
+            # end after the clear ones and by the narrow window only (`queue`); one with no
+            # way round is dropped and the next tried.
+            while True:
+                left = [e for e in queue(whole, with_oranges) if _key(e) not in tried]
+                if not left:
+                    break
+                red = left[0]
+                orange = refine.avoidance_severity(red) != model.RED
+                tried.add(_key(red))
+                new_trip, read = _round(
+                    trip,
+                    red,
+                    ctx,
+                    whole,
+                    deadline,
+                    info,
+                    loop,
+                    narrow_only=near_end(whole, red),
+                    orange=orange,
+                )
+                if new_trip is None:
+                    info["no_way_round"] += 1
+                    continue
+                if orange:
+                    info["avoided"] += max(1, len(busy_of(whole)) - len(busy_of(read)))
+                else:
+                    info["avoided"] += max(1, refine.red_count(whole) - refine.red_count(read))
+                went_round(ctx, [red])
+                trip, whole = new_trip, read
+                seen.update(_key(e) for e in queue(whole, oranges))
     except _Out:
         pass
     except (routing.DeadlineExceeded, routing.RouterUnavailable) as failure:
@@ -891,7 +885,11 @@ def settle(
         info["limited"] = "error"
     undone = False
     if cut_from is not None:
-        trip, whole, undone = _joined(trip, cut_from, ctx, deadline, info, loop)
+        trip, whole, undone = _joined(trip, whole, cut_from, ctx, deadline, info, loop)
+        unavailable = unavailable or info.pop("down", False)
+        if undone:
+            # Only the crossings on the routes answered: those up to the cut.
+            seen = cut_from[-1]
         seen.update(_key(e) for e in queue(whole, oranges))
     if searched and info["limited"] == "time" and (whole is None or whole is first):
         # Out of time after a search with nothing changed: the search's route, as answered
@@ -905,7 +903,7 @@ def settle(
         info["reds_after"] = refine.red_count(whole)
         info["unasked"] = sum(1 for e in queue(whole, oranges) if _key(e) not in asked)
     info["busy"] = len(seen) if seen else info["busy"]
-    info["asked"] = len(asked)
+    info["asked"] = len(asked & seen)
     for key in INTERNAL:
         info.pop(key, None)
     if (
@@ -915,12 +913,12 @@ def settle(
         and not undone
         and whole is not None
         and whole.events is not None
-        and all(_key(e) in tried for e in reds_of(whole))
+        and all(_key(e) in asked for e in reds_of(whole))
     ):
         # The plan's clock ran out with every red on the answer asked round (one a way round
         # brought in too): only oranges left, which no pass asked before, so the answer is no
         # less than it was and may be kept (`route_cache.RED_CUT_SHORT`). Not where the
-        # router was down, nor where the stretches' way round was undone for want of time.
+        # router was down, nor where the stretches' ways round were undone.
         info["limited"] = "time_orange"
     if info["limited"] is None and not info["avoided"] and info["asks"]:
         if info["no_route"] == info["asks"]:

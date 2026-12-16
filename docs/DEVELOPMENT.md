@@ -7829,27 +7829,21 @@ a red right at a stop, a cut or an end may find none, and is then left. A red wi
 stop or an end is left out of the whole-plan ask and asked after the others, by the 1.2 mi (2 km)
 window only (`red_crossings.queue`): where it is a cul-de-sac's only exit it has no way round, and
 its asks would otherwise spend the pass's six before the reds clear of the ends were asked.
-Where no search ran it weighs the orange crossings too, stretch by stretch (the owner, 2026-12-16,
-of DC to Richmond, 314 km: "a lot of high stress intersections"; "people don't want to have horrible
-crossings just because they are riding far"). After the whole-plan ask each leg is cut into
-stretches of about 25 km (15.5 mi; `red_crossings.cut`, a leg under 50 km is one), each read as a leg
-of its own so that a way round is read with only its stretch traced again, and each stretch with two
-or more busy crossings clear of its ends is asked again once with all of them excluded, the stretch
-whose crossings cost the most first (`red_crossings.by_cost`). A way round is kept where it adds no
-red, lowers the busy crossings' cost and passes the same tests as any other. A stretch the router has
-no way round for, or whose way round is refused, leaves its crossings to the asks one crossing at a
-time, the reds first. The legs are joined again and read once; where that reading is not taken
-against the route before the cut, or is not made in time, the route before the cut is answered.
-The pass makes up to one router call per 10 km of route (6 to 40, `red_crossings.asks_for`; DC to
-Richmond: 32, for its 12 stretches' asks and the single crossings' after them). Its first six asks
-are held only by the plan's own deadline (less the answer's reserve); those past six also by the
-pass's own time, 0.08 s a km of route from its start (8 to 30 s, `refine.red_reserve_s`; DC to
-Richmond: 25 s, which a long Trailmaxxing plan's leg searches leave it); and every ask stops in
-time for the joined route's reading (twice what the cut route's reading took). All our defaults,
-unmeasured. The answer adds `busy`, `asked`, `avoided` and `unasked`. `limited` is `asks` where its
-asks or its own time ran out, which the cache keeps; `time` where the plan's deadline did; and
-`time_orange` where the plan's deadline ran out with every red asked round and only oranges left,
-which the cache keeps.
+Where no search ran it weighs the orange crossings too (the owner, 2026-12-16, of DC to Richmond,
+314 km: "a lot of high stress intersections"; "people don't want to have horrible crossings just
+because they are riding far"). After the whole-plan ask each leg is cut into stretches of about 25 km
+(15.5 mi; `red_crossings.cut`), and every red is asked round by its own window first. Then each
+stretch with two or more busy crossings not yet asked is asked again once with all of them excluded,
+the costliest first (`red_crossings.by_cost`), and each orange left by its own window. A way round is
+kept where it adds no red, lowers the busy crossings' cost and passes the same tests as any other.
+The legs are joined again and read once: where that reading is refused, the route before the cut is
+answered; where the clock runs out on it, the joined route is kept, each way round already taken. The
+pass makes up to one router call per 10 km (6 to 40, `red_crossings.asks_for`; DC to Richmond: 32);
+those past six are held also by the pass's own time, 0.08 s a km (8 to 30 s, `refine.red_reserve_s`).
+All our defaults, unmeasured. The answer adds `busy`, `asked`, `avoided` and `unasked`. `limited` is
+`asks` where its asks or its own time ran out and `time_orange` where the plan's deadline ran out with
+every red asked round, both of which the cache keeps; `time` where the plan's deadline ran out
+otherwise.
 
 ### Reproduction (item 273)
 
