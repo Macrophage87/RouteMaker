@@ -4120,6 +4120,9 @@ served), the same on the rebuild box, the PC and beta, and only once its first m
 Unlike Southwest Florida its roads join the home area's: its boxes count as the home area, so a
 route runs from DC to Richmond, and the app shows the home area as one outline with no seam.
 
+**On the beta since 2026-12-16**, on map build `20261214T001441Z` (code v0.40.0 at 801bc58b, areas
+`dc-baltimore,virginia,southwest-florida`; #1735).
+
 Its file, `src/config/areas/virginia.json`, holds the boxes (where points are taken; the base
 map, Photon, place layers and elevation are fetched over them) and names the outline,
 `virginia-outline.geojson` (Census Bureau 2023 state boundary, public domain, 2 km buffer).

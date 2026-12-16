@@ -1,9 +1,11 @@
 # RouteMaker
 
 A free, open-source route planning and navigation tool for a wide variety of cycling
-applications, from Washington, DC to Baltimore and in Southwest Florida.
+applications, from Baltimore through Washington, DC to Richmond, Charlottesville and the
+Shenandoah Valley, and in Southwest Florida.
 
-Every road is rated by how stressful it is to ride (levels 1 to 4, plus Avoid), and each
+Every road is rated by how stressful it is to ride (levels 1 to 4 with half steps between,
+then 4.5 and Avoid), and each
 ride type plans differently: a commute, a gravel loop, a mass ride that takes the roadway at
 parade pace, a tandem or cargo bike, bike and transit. Go plans a trip in a few taps, Plan
 gives full control over a route, and Ride gives turn-by-turn cues on the way. (Planning a ride
@@ -17,8 +19,10 @@ reconsidered and why.
 
 Release 0.42.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
-open beta for DC to Baltimore: anyone can sign up from the app, and no account is
-needed to plan or ride, and for Southwest Florida (Sarasota to Shark Valley). The help
+open beta: anyone can sign up from the app, and no account is needed to plan or ride.
+It covers Baltimore through DC to Richmond, Charlottesville and the Shenandoah Valley
+(Virginia on the beta since 2026-12-16), and Southwest Florida (Sarasota to Shark Valley,
+since 2026-12-08). The help
 pages in the app (`frontend/public/about/`, built by `docs/generator/`) say what
 it does today. [docs/BETA-RUNBOOK.md](docs/BETA-RUNBOOK.md) is how that server is
 set up and updated. Decisions live in [PLAN.md](PLAN.md): its "Implemented
