@@ -167,10 +167,11 @@ test("Plan's groups each sit in their own box under a heading that names it, wit
   const rows = (name: string) => [...screen.get("group", name).querySelectorAll("ul button")].map((b) => b.textContent);
   assert.deepEqual(rows("Surface"), ["Paved", "Gravel", "Dirt", "Surface unknown"]);
   assert.deepEqual(rows("Bike infrastructure"), ["Protected", "None"]);
-  assert.match(screen.get("group", "Stress level").textContent ?? "", /Half steps show from zoom/, "the half-step note in its box");
+  assert.match(screen.get("group", "Stress level").textContent ?? "", /Half steps from zoom/, "the half-step note in its box");
   const infra = screen.get("group", "Bike infrastructure").textContent ?? "";
-  assert.match(infra, /Bike facilities are edges/, "the facility hint in its box");
-  assert.match(infra, /Sharrows count as ordinary streets/);
+  assert.match(infra, /Rails beside the stress line\./, "the facility hint in its box");
+  // Sharrows are said on None's own row, not in a note after the list.
+  assert.equal(screen.button("None").closest("li")?.textContent, "NoneSharrows included");
   assert.doesNotMatch(screen.get("group", "Surface").textContent ?? "", /Sharrows|Half steps/);
   await click(screen.button("Dirt"));
   const showAll = screen.button("Show all Surface");
@@ -304,9 +305,32 @@ test("show only this from the keyboard: Shift+Enter, described on each toggle by
   assert.deepEqual(goShown(screen), ["Calm: comfortable for everyone"], "a plain Enter is the button's own click, no show-only");
 });
 
+test("Plan's rows say a few words or none beside their names, never their names again (the owner, 2026-12-16: \"try using fewer words\")", async () => {
+  const screen = await render(<StressLegend facilities={new Set(["path", "protected", "lane"])} zoom={15} shown />);
+  const words = (name: string) =>
+    [...screen.get("group", name).querySelectorAll("li")].map((li) => [li.querySelector(".stress-name")?.textContent ?? "", li.querySelector(".stress-label")?.textContent ?? null] as const);
+  assert.deepEqual(words("Surface"), [
+    ["Paved", null],
+    ["Gravel", "Grey; darker = busier"],
+    ["Dirt", "Brown; darker = busier"],
+    ["Surface unknown", "Trail, surface not mapped"],
+  ]);
+  assert.deepEqual(words("Bike infrastructure"), [
+    ["Path", "Off-road"],
+    ["Protected", "Separated from traffic"],
+    ["Painted", "No separation"],
+    ["None", "Sharrows included"],
+  ]);
+  for (const [name, label] of [...words("Surface"), ...words("Bike infrastructure")]) {
+    if (label === null) continue;
+    assert.ok(label.split(/\s+/).length <= 4, `${name}: ${label}`);
+    assert.ok(!label.toLowerCase().includes(name.toLowerCase()), `${name}: its words do not say its name again`);
+  }
+});
+
 test("Plan: only Protected fades the other bike facilities, None too, and leaves the levels and surfaces as they are", async () => {
   const screen = await render(<StressLegend facilities={new Set(["path", "protected", "lane"])} zoom={15} shown />);
-  assert.ok(screen.text().includes("hold or Ctrl-click to show only that one"));
+  assert.ok(screen.text().includes("hold or Ctrl-click to show only one"));
   await clickWith(screen.button("Protected"), { ctrlKey: true });
   assert.deepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: ["path", "lane", "none"], mtb: [] });
   assert.equal(pressed(screen.button("Protected")), "true");

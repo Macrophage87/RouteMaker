@@ -18,7 +18,6 @@ import {
   MtbTrailSwatch,
   MtbLevelSwatch,
   mtbLevelLegend,
-  ROADWAY_LANES,
   ROUTE_AT_EVERY_ZOOM,
   StressLegend,
   StressZoomNotes,
@@ -55,7 +54,6 @@ import {
   mtbTicksPaint,
   MTB_TICKS,
 } from "../stressStyle.js";
-import { HIGH_STRESS_LANES_LABEL } from "./highStressLanesSwitch.ts";
 import { appSource } from "../testSupport/appSource.mjs";
 
 test("zoomed out, with the overlay on, the notice says the road stress is a zoom away", () => {
@@ -127,9 +125,7 @@ test("one phrase for what the map shows zoomed out, wherever the legend says it"
   );
   assert.ok(stressZoomNotice(11, true)!.endsWith(ZOOMED_OUT));
   assert.ok(stressZoomHint(11).startsWith(ZOOMED_OUT));
-  assert.equal(ROADWAY_LANES, "Protected lanes in the roadway show with their street.");
   const html = renderToStaticMarkup(createElement(StressLegend, { facilities: new Set(["path"]), zoom: 11, shown: true }));
-  assert.ok(html.includes(`Sharrows count as ordinary streets. ${ROADWAY_LANES}`));
   assert.doesNotMatch(html, /only the paths|only the trails/);
 });
 
@@ -172,14 +168,14 @@ function withSwitches(accessibility: boolean, lanes: boolean, body: () => void):
 test("the legend's first line says what LTS is, in plain words (the a11y review's N2)", () => {
   const html = legendHtml();
   assert.ok(html.startsWith(`<p class="hint lts-means">${LTS_MEANS}</p>`), html.slice(0, 120));
-  assert.match(LTS_MEANS, /^LTS is Level of Traffic Stress, in half steps from 1 \(calmest\) to 4\.5 \(heaviest traffic\); Avoid/);
+  assert.equal(LTS_MEANS, "LTS: Level of Traffic Stress, 1 (calmest) to 4.5. Avoid: legal, best avoided.");
 });
 
 test("the legend's first line goes as high as its rows do (4.5), not 1 to 4", () => {
   const html = legendHtml();
   assert.ok(html.includes("LTS 4.5"), "the legend lists 4.5");
   assert.doesNotMatch(LTS_MEANS, /to 4 \(/);
-  assert.match(LTS_MEANS, /from 1 \(calmest\) to 4\.5 /);
+  assert.match(LTS_MEANS, /1 \(calmest\) to 4\.5\./);
 });
 
 test("each tier's swatch draws its casing, then its line with its dash, at the map's widths, plain and strong", () => {
@@ -277,9 +273,9 @@ for (const [name, gravel, offset] of [["Gravel", true, 1], ["Dirt", false, 2]] a
   });
 }
 
-test("the surface rows' words: grey gravel, brown dirt, in plain words", () => {
-  assert.match(GRAVEL_LEGEND, /^Grey, darker = busier: gravel, or an unpaved surface with nothing rougher mapped/);
-  assert.match(UNPAVED_LEGEND, /^Brown, darker = busier: dirt, grass or another natural surface, or a rutted unpaved track, with the dashes above and a dotted center line\. An unpaved trail has no edge lines, which a paved path has\. A short bridge is drawn like the trail it is on; tap it to read its own surface\.$/);
+test("the surface rows' words: grey gravel, brown dirt, in a few plain words (the owner, 2026-12-16: \"try using fewer words\")", () => {
+  assert.equal(GRAVEL_LEGEND, "Grey; darker = busier");
+  assert.equal(UNPAVED_LEGEND, "Brown; darker = busier");
   for (const words of [GRAVEL_LEGEND, UNPAVED_LEGEND]) assert.doesNotMatch(words, /path edges/, "plain words (the a11y review's N2)");
 });
 
@@ -306,13 +302,11 @@ test("the bike-facility legend lists the rails the map has drawn, in FACILITIES'
 });
 
 test("the bike-facility legend's words follow the lane switch, in plain words", () => {
-  withSwitches(false, false, () => assert.ok(legendHtml().includes(facilityLegendHint(false).replace(/"/g, "&quot;"))));
+  withSwitches(false, false, () => assert.ok(legendHtml().includes(facilityLegendHint(false))));
   withSwitches(false, true, () => assert.ok(legendHtml().includes(facilityLegendHint(true))));
-  assert.match(facilityLegendHint(false), /Painted lanes on heavy-traffic \(LTS 4\) and best-avoided roads are hidden unless you turn on "Show bike lanes on high-stress roads"\.$/);
-  assert.ok(facilityLegendHint(false).includes(HIGH_STRESS_LANES_LABEL));
-  assert.match(facilityLegendHint(true), /are shown, because the switch above is on\.$/);
-  assert.match(facilityLegendHint(true), /a solid dark rail for a paved path/);
-  assert.match(facilityLegendHint(true), /An unpaved trail has no edge lines, only the dotted center line\./);
+  // One short line (the owner, 2026-12-16: "try using fewer words"); the switch's own name says what it shows.
+  assert.equal(facilityLegendHint(false), "Rails beside the stress line. Painted lanes on LTS 4+ hidden.");
+  assert.equal(facilityLegendHint(true), "Rails beside the stress line.");
   for (const on of [false, true]) assert.doesNotMatch(facilityLegendHint(on), /LTS 4 and Avoid|path edges/);
 });
 
@@ -327,7 +321,7 @@ test("the legend passes the zoom and whether the overlay is on to the zoom notes
 test("the trails' key has a row for their line, in words, at every zoom, while their layer is on, and the stress list does not repeat it (OWNER-DECISIONS 452a, 454; the owner, 2026-10-19)", () => {
   assert.deepEqual(MTB_LEGEND, {
     short: "Mountain-bike trail",
-    label: "Only off-road ride types route on these (Gravel, Mountain Goat and Mountain Bike): brown dashes on a white edge with dark ticks for an unrated trail. Rated ones show by level below; Gravel and Mountain Goat also ride green (level 1) trails.",
+    label: "Unrated, brown dashes. Off-road ride types only.",
   });
   for (const strong of [false, true]) {
     withSwitches(strong, false, () => {
@@ -365,7 +359,7 @@ test("the trails' key has a row for their line, in words, at every zoom, while t
             const levelRow = new RegExp(`<li class="legend-toggle-row mtb-level mtb-level-${shape.level}"><button [^>]*>([\\s\\S]*?)<\\/li>`).exec(list)!;
             const words = levelRow[1].replace(/<svg[\s\S]*?<\/svg>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
             assert.equal(words, `${mtbLevelLegend(shape).short} ${mtbLevelLegend(shape).label}`);
-            assert.match(words, new RegExp(`^Level ${shape.level} \\(${shape.name}\\) Mountain-bike trail rated ${shape.scale}: `));
+            assert.match(words, new RegExp(`^Level ${shape.level} \\(${shape.name}\\) ${shape.scale}, ${shape.pattern}\\. (Off-road ride types|Mountain Bike only)\\.$`));
             assert.match(levelRow[1], /^<svg [^>]*aria-hidden="true"/);
           }
           assert.doesNotMatch(off, /mtb-level/, "no level rows while the layer is off");
@@ -438,8 +432,8 @@ test("the legend has a Surface unknown row: LTS 1's casing and line in short das
       assert.ok(UNKNOWN_SURFACE_DASH.reduce((a, b) => a + b, 0) * widths.tiers[0].line <= LEGEND_SWATCH_PX, "a whole cycle shows");
     });
   }
-  // Plain US English, what it is and why, naming the source; no jargon, no colour as the only cue.
-  assert.match(UNKNOWN_SURFACE_LEGEND, /^A park path or trail away from roads with no surface mapped in OpenStreetMap, so it may be paved or unpaved: short dashes in the LTS 1 colors, with no edge lines\. A trail beside a road, or a path built for bicycles \(a bike path or a path signed for bicycles\), with no surface mapped shows as a paved path\.$/);
+  // Plain US English, what it is, in a few words; no jargon, no colour as the only cue.
+  assert.equal(UNKNOWN_SURFACE_LEGEND, "Trail, surface not mapped");
   assert.doesNotMatch(UNKNOWN_SURFACE_LEGEND, /colour|tile|property|null/);
 });
 
@@ -535,5 +529,5 @@ test("the legend lists each half step after its level, with its words and when t
   assert.equal((html.match(/class="half-step"/g) ?? []).length, 4);
   // The default draws 3.5 in today's orange on its red edge.
   assert.match(html, /stroke="#f28c28"/);
-  assert.match(html, /Half steps show from zoom 15/);
+  assert.match(html, /Half steps from zoom 15; further out, as the level below\./);
 });
