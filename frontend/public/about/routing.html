@@ -716,7 +716,8 @@ own junction reading.</p>
 
 
 <p>Junctions costing at least 800 ft [244 m] are marked orange in the route description, and
-those costing at least 3,100 ft [945 m] are marked red. Each warning describes the road, the
+those costing at least 3,100 ft [945 m] are marked red. On long routes, red then orange junctions are asked round; a way round
+is kept if it adds no red and makes busy crossings cheaper. Each warning describes the road, the
 movement and the control in words.</p>
 <p>When routes are compared, a junction marked red also counts as extra riding on top of its cost, more the calmer
 the traffic slider is set: 25 minutes at the calm end, about 20 at Low-stress, 18 at Prefers quiet, and 2.5 at the
@@ -1334,7 +1335,8 @@ through" that day) and ends once it is
 gone. It is routed around, naming its agency and linking its alert. What the agent cannot place, such as a whole park
 or work that may leave the trail open, goes to the owner as before. A page with a closure the agent could not place is read again each hour, so a
 fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. Arlington
-and Prince George's have no page the agent reads yet.</li>
+and Prince George's have no page the agent reads yet. It also reads MPD's traffic advisories hourly; a street open to local
+traffic, or only posted no parking, is not closed.</li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
 <li><strong>Go round</strong> in a ride marks the road ahead closed for that ride only. Where a
@@ -1574,8 +1576,7 @@ park paths.</p>
 <svg viewBox="0 0 760 220" role="img" aria-labelledby="fig-uturn-t fig-uturn-d" focusable="false" style="min-width:547px">
 <title id="fig-uturn-t">The U-turn rule when re-routing</title>
 <desc id="fig-uturn-d">A rider heading east goes off route. RouteMaker plans on from the rider&#x27;s heading, so the default new route continues ahead. A route that turns back, setting off 120 degrees or more from the heading, is used only if it is at least half a mile, 0.8 km, shorter, or there is no way ahead, and then the first cue
-says Make a U-turn. On a busy road it is made only at a traffic signal within half a mile ahead; after two
-U-turns ridden past, the route ahead is kept whatever turning back would save.</desc>
+says Make a U-turn. After two U-turns ridden past, the route ahead is kept whatever turning back would save.</desc>
 <defs><marker id="ah-uturn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <path d="M60,140 L360,140" stroke="#57a06c" stroke-width="8" fill="none"/>
 <circle cx="300" cy="140" r="9" class="fillacc"/>
@@ -1593,8 +1594,7 @@ U-turns ridden past, the route ahead is kept whatever turning back would save.</
 <svg viewBox="0 0 320 306" role="img" aria-labelledby="fig-uturn-n-t fig-uturn-n-d" focusable="false">
 <title id="fig-uturn-n-t">The U-turn rule when re-routing</title>
 <desc id="fig-uturn-n-d">A rider heading east goes off route. RouteMaker plans on from the rider&#x27;s heading, so the default new route continues ahead. A route that turns back, setting off 120 degrees or more from the heading, is used only if it is at least half a mile, 0.8 km, shorter, or there is no way ahead, and then the first cue
-says Make a U-turn. On a busy road it is made only at a traffic signal within half a mile ahead; after two
-U-turns ridden past, the route ahead is kept whatever turning back would save.</desc>
+says Make a U-turn. After two U-turns ridden past, the route ahead is kept whatever turning back would save.</desc>
 <defs><marker id="ah-uturn-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="t" x="10" y="24" text-anchor="start">Route behind you: kept only if</text>
 <text class="t" x="10" y="44" text-anchor="start">at least 0.5 mi [0.8 km] shorter</text>
@@ -1608,8 +1608,8 @@ U-turns ridden past, the route ahead is kept whatever turning back would save.</
 <text class="ts" x="10" y="286" text-anchor="start">from your heading counts as a U-turn.</text>
 </svg>
 </div>
-<figcaption>Re-routing keeps your heading. A U-turn is offered only when it saves at least 0.5 mi [0.8 km] or there is no way ahead (on a busy road, at a
-signal ahead; after two ridden past, only when there is no way ahead), and the cue says so plainly.</figcaption>
+<figcaption>Re-routing keeps your heading. It turns you round only to save 0.5 mi [0.8 km] or when there is no way ahead; on a busy road, only at a
+signal ahead.</figcaption>
 </figure>
 <details class="more"><summary>More: While you ride</summary>
 <div class="more-body">
@@ -1667,9 +1667,8 @@ pressed part way along) on a route that passes the same spot twice, such as an o
 knows which way you are going: your heading once you ride at 4.5 mph [2 m/s] or more, or the way you have moved
 once you have gone 65 ft [20 m]. A loop started on its last street, riding toward the start, waits until the start. A
 ride that starts within 330 ft [100 m] of its end arrives only after you ride on.</li>
-<li><strong>Re-routing</strong> plans on from where you are, in the direction you are heading, and on a busy road
-turns you round only at a traffic signal ahead, within half a mile [800 m], or where there is no way ahead. Turn off the route and the new one goes on from the street you took, not back round the block, unless that saves
-about half a mile [800 m].</li>
+<li><strong>Re-routing</strong> plans on the way you're heading, from the street you took. It sends you
+back only to save about half a mile [800 m]; on a busy road it turns you round only at a signal ahead.</li>
 <li><strong>A U-turn you keep riding past.</strong> After two "Make a U-turn" re-routes in a row that you
 ride on past, the third is planned in the direction you are heading first, and that route is kept: "New route
 found. Keep going ahead." If even that route turns round, because there is no way ahead, it

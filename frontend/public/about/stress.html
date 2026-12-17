@@ -1457,7 +1457,9 @@ once, for its hardest approach, so the same movement has the same color from eve
 rests on" lists what the raters were given: the signal or sign mapped there and each road's speed limit, traffic and lanes, as
 in a road's own panel. A value from a record shows its source; one inferred is marked "estimated". The card also says
 what no map holds (signal timing, which approaches stop, sight lines), which the raters took as the ordinary
-case.</p>
+case. From v0.43.0, raters also get a computed wait for a gap where the busiest road does
+not stop, after Furth et al. <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>)</span>,
+as a starting point for its seconds.</p>
 <details class="more"><summary>More: Junction warnings</summary>
 <div class="more-body">
     
@@ -1655,6 +1657,7 @@ case.</p>
   <li id="ref-30">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/stress/intersections.md">Junction costs (docs/stress/intersections.md)</a> (v0.43.0).</li>
   <li id="ref-31">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/flow.py">Mass Ride model (src/routemaker/flow.py)</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/massflow.py">massflow.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/SOURCES.md#the-mass-ride-flow-model-literature-checked-video-check-pending-followup-flow-calibration">DC Bike Party rider counts from video (docs/SOURCES.md, the Mass Ride flow model)</a> (v0.43.0).</li>
   <li id="ref-32">Arlington County, BikeArlington. <a href="https://www.bikearlington.com/wp-content/uploads/2024/12/bikearlington-bicycle-comfort-level-map-methodolgy-2024.pdf">Bicycle Comfort Level Map methodology</a> (2024).</li>
+  <li id="ref-33">Furth, Obeng-Amoako and others. <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2026/07/JTRG-D-26-01066.pdf">Intersections as Barriers to Low-Stress Cycling</a> (manuscript, 2026).</li>
 </ol>
     <p>Every source, with links and licenses, is on the
     <a href="/about/acknowledgements.html">Acknowledgements</a> page.</p>

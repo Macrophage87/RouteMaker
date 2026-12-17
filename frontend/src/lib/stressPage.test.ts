@@ -207,7 +207,7 @@ test("the sources are credited in text", () => {
     "Furth",
     "Broach, Dill and Gliebe",
     "Eugene",
-    "RouteMaker Mass Ride model",
+    "Mass Ride model (src/routemaker/flow.py)",
   ]) {
     assert.ok(text.includes(credit), credit);
   }
