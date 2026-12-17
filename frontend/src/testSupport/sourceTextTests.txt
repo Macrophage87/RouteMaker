@@ -167,7 +167,6 @@ lib/stopsAndVias.test.ts
 lib/streetPhoto.test.ts
 lib/stressBar.test.ts
 lib/stressLegend.test.ts
-lib/stressProtocol.test.ts
 lib/summary.test.ts
 lib/terrainSection.test.ts
 lib/themeClock.test.ts
