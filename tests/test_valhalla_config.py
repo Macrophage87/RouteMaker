@@ -614,10 +614,14 @@ def test_the_routers_give_back_search_memory_between_requests(config: dict) -> N
     assert config["mjolnir"]["max_cache_size"] == 64 * 1024 * 1024
 
 
-def test_every_router_runs_with_two_malloc_arenas() -> None:
-    """glibc's default is up to eight arenas per core, each keeping what its threads freed."""
+def test_every_router_runs_with_the_memory_allocator_settings() -> None:
+    """glibc's default is up to eight arenas per core, each keeping what its threads freed, and a
+    threshold that rises after each freed large block, so search arrays stay in the heap. A fixed
+    4 MiB threshold hands them back (reports/router-memory-2026-12-17/HILL-CLIMB.md)."""
     compose = yaml.safe_load((Path(__file__).resolve().parents[1] / "compose.yaml").read_text())
     routers = {name: s for name, s in compose["services"].items() if name.startswith("valhalla-")}
     assert len(routers) == 8
     for name, service in routers.items():
-        assert service.get("environment", {}).get("MALLOC_ARENA_MAX") == "2", name
+        env = service.get("environment", {})
+        assert env.get("MALLOC_ARENA_MAX") == "2", name
+        assert env.get("MALLOC_MMAP_THRESHOLD_") == str(4 * 1024 * 1024), name

@@ -6044,10 +6044,14 @@ frees a search's label arrays after each request, the `max_reserved_labels_count
 100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
 index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
 tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
-router runs with `MALLOC_ARENA_MAX=2`. Checked on a test graph with the old and the new settings:
-48 of 48 answers byte-identical (route with alternates, trace, isochrone, matrix, height), peak
-memory 449 MB to 332 MB at two workers. Worker counts and memory caps are unchanged until measured on
-the beta.
+router runs with `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=4194304` (our default, measured
+on a synthetic bench: a search's arrays over 4 MiB go back to the kernel after the request). Checked
+on a synthetic test graph at three workers against the old settings: every answer byte-identical
+(route with alternates, trace, isochrone, matrix, height; one client and four at once). Peak memory
+545 MB to 296 MB with one client, 686 MB to about 500 MB with four; memory held after the load 557 MB
+to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
+their arrays back in). Beta's figures will differ (`reports/router-memory-2026-12-17/HILL-CLIMB.md`).
+Worker counts and memory caps are unchanged until measured on the beta.
 
 ## After a rebuild: restart the routers
 
