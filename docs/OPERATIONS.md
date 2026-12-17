@@ -60,6 +60,7 @@ Contents:
 - [The Grocery chip needs photon recreated once (v0.14.0)](#the-grocery-chip-needs-photon-recreated-once-v0140)
 - [Manual mode's heights need the routers restarted once (v0.9.1)](#manual-modes-heights-need-the-routers-restarted-once-v091)
 - [Best order needs the routers restarted once (OWNER-DECISIONS 449)](#best-order-needs-the-routers-restarted-once-owner-decisions-449)
+- [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
 - [Maryland traffic counts (MDOT SHA)](#maryland-traffic-counts-mdot-sha)
