@@ -1646,8 +1646,8 @@ empty cluster looks healthy.
       3), and **abort without starting anything else** if not (the bind-race
       signature).
    5. Start caddy, the four routers, api, worker, rebuild, photon (recreated when
-      COLD, only the stopped ones when WARM), then valhalla-offroad and
-      valhalla-mtb, each only when `${DATA_ROOT}/tiles/<variant>/current` leads to
+      COLD, only the stopped ones when WARM), then valhalla-offroad,
+      valhalla-mtb, valhalla-paved and valhalla-paved-weekend, each only when `${DATA_ROOT}/tiles/<variant>/current` leads to
       a readable build (otherwise a log line, never a failed boot: those rides are
       then planned on the standard graph).
    6. Route, geocode and the stress tile must return 200, and the tile must not

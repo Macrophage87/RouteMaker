@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -232,7 +232,7 @@ screen reader is told.</li>
 <p>Open Settings: in Plan it is the last button in the bar at the bottom of the planner, and in Go it is
 the Settings gear on the top bar. It has three tabs: the
 riding settings are under Riding and the rest under Display, and Account has your account. Each is kept on the device you set it on,
-not in your account, so set them once on each phone or computer you use<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup>.</p>
+not in your account, so set them once on each phone or computer you use <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.</p>
 <figure id="fig-a11y-where" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 232" role="img" aria-labelledby="fig-a11y-where-t fig-a11y-where-d" focusable="false" style="min-width:547px">
@@ -397,11 +397,11 @@ alone: each level has its own dash pattern and width.</p>
 <li><strong>High contrast</strong> (Settings, Display) draws the stress lines and their outlines
 bolder, makes the panel's borders and gray text stronger, gives the street names on the map stronger contrast, and
 switches the stress map to colors that don't rely on red and green. The dash patterns stay the same.
-It turns on by itself when your device asks for more contrast<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup> and you haven't chosen,
+It turns on by itself when your device asks for more contrast <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> and you haven't chosen,
 and then says so; you can turn it off there. It is in Settings, Display, under Accessibility mode.</li>
 <li><strong>Fonts.</strong> The app is set in Atkinson Hyperlegible, and the street names on the map in
 Atkinson Hyperlegible Next, typefaces designed by the Braille Institute for low-vision
-readers<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>. Vietnamese and Turkish use the device's own fonts, as
+readers <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. Vietnamese and Turkish use the device's own fonts, as
 Atkinson Hyperlegible lacks some of their letters, and the other scripts (Arabic, Chinese, Ge'ez and the rest) take
 the device's fonts for their letters. Street names sit on a white outline (a dark one on the dark map) so they stay readable over the colored
 lines. Major trails are named along the line in purple, from the zoom where every street appears: a
@@ -427,7 +427,7 @@ instead follow your phone's setting, or stay always light or always dark. During
 from sunset to sunrise unless you chose Always light, and in a tunnel the whole screen turns dark, panels included, then goes
 back to your Colors choice once you are out. The map's zoom buttons, scale and credits turn dark
 whenever the map does. The stress colors stay the same; on the dark map, a line whose color would not stand out gets a white
-edge. Windows' contrast themes are supported<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>.</li>
+edge. Windows' contrast themes are supported <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
 <li><strong>Less motion.</strong> When your device asks for reduced motion, the turning section arrows
 and the sliding of points as you reorder them are turned off. At the start of a ride, the map turns to the phone's compass in a jump, at most once
 a second, rather than smoothly.</li>
@@ -746,7 +746,7 @@ large text, one figure to a line, with nothing smaller than 16 pt.</li>
 
 </div></details>
 <h2 id="android">In the Android app</h2>
-<p>The Android app keeps cues going with the screen locked<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>.</p>
+<p>The Android app keeps cues going with the screen locked <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>.</p>
 <details class="more"><summary>More: In the Android app</summary>
 <div class="more-body">
 
@@ -772,23 +772,23 @@ of buttons. Not yet: the map's snow and ice report badges cannot be reached with
 
 </div></details>
 <h2 id="standards">What RouteMaker aims for</h2>
-<p>The aim is WCAG 2.2 level AA<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup> for everything outside the map itself, with nothing shown by
+<p>The aim is WCAG 2.2 level AA <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> for everything outside the map itself, with nothing shown by
 color alone and a non-map way to do every action. Screen reader users and blind stokers on tandems are
 part of the intended audience, and each release is checked in a real browser for focus order, contrast
 and screen reader names.</p>
 
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker's accessibility settings, in the code. <a href="https://github.com/Macrophage87/RouteMaker/blob/main/frontend/src/lib/accessibilitySwitch.ts">accessibilitySwitch.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/main/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/main/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/main/frontend/src/lib/rideOutput.ts">rideOutput.ts</a></li>
-  <li id="ref-2">The prefers-contrast and forced-colors media features, Media Queries Level 5. <a href="https://www.w3.org/TR/mediaqueries-5/#prefers-contrast">w3.org/TR/mediaqueries-5</a></li>
-  <li id="ref-3">Braille Institute, Atkinson Hyperlegible, and the Atkinson Hyperlegible Next project. <a href="https://www.brailleinstitute.org/freefont/">brailleinstitute.org/freefont</a>; <a href="https://github.com/googlefonts/atkinson-hyperlegible-next">github.com/googlefonts/atkinson-hyperlegible-next</a></li>
-  <li id="ref-4">RouteMaker's Android app. <a href="https://github.com/Macrophage87/RouteMaker/blob/main/mobile/README.md">mobile/README.md</a></li>
-  <li id="ref-5">W3C, Web Content Accessibility Guidelines 2.2. <a href="https://www.w3.org/TR/WCAG22/">w3.org/TR/WCAG22</a></li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/lib/accessibilitySwitch.ts">Accessibility settings</a> (frontend/src/lib/accessibilitySwitch.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/lib/rideOutput.ts">rideOutput.ts</a> (v0.43.0).</li>
+  <li id="ref-2">W3C. <a href="https://www.w3.org/TR/mediaqueries-5/#prefers-contrast">Media Queries Level 5: prefers-contrast and forced-colors</a>.</li>
+  <li id="ref-3">Braille Institute. <a href="https://www.brailleinstitute.org/freefont/">Atkinson Hyperlegible</a>. SIL Open Font License 1.1. Also: <a href="https://github.com/googlefonts/atkinson-hyperlegible-next">Atkinson Hyperlegible Next</a>.</li>
+  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.43.0).</li>
+  <li id="ref-5">W3C. <a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines (WCAG) 2.2</a> (2023).</li>
 </ol>
 <p class="next">Next: <a href="/about/ride-types.html">Ride types</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
