@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "Dağ bisikleti patikaları şu an kullanılamayan stres haritası gerektirir.",
   "Topo lines are not available on this server yet.": "Eş yükselti eğrileri bu sunucuda henüz yok.",
   "Topo lines": "Eş yükselti eğrileri",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Her {coarse} bir eğri, 13 yakınlıkta {middle}, 14'ten itibaren {fine}.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "Uzaklaşınca her {coarse}, yakınlaşınca {fine} aralığa kadar.",
   "Not available on this server yet.": "Bu sunucuda henüz yok.",
   "High contrast": "Yüksek kontrast",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "Daha kalın çizgiler, daha belirgin kenarlar ve metin, kırmızı ve yeşile dayanmayan renkler. Bu tarayıcıda saklanır.",

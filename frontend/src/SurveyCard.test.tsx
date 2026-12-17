@@ -98,7 +98,12 @@ async function permitCard(reply: { done: string[]; count: number; closed?: boole
   const sent: unknown[] = [];
   const fetcher = async (url: string, init?: RequestInit) => {
     if (url.endsWith("/questions")) {
-      const options = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+      const options = [
+        { value: "open", label: "Fully open" },
+        { value: "debris", label: "Debris, no delays" },
+        { value: "delays", label: "Open, with delays" },
+        { value: "closed", label: "Fully closed" },
+      ];
       return new Response(JSON.stringify({ questions: [{ key: "road_closed", text: "Is this road closed?", options }] }), { status: 200 });
     }
     sent.push(JSON.parse(String(init?.body)));
@@ -109,7 +114,9 @@ async function permitCard(reply: { done: string[]; count: number; closed?: boole
   return { screen, sent };
 }
 
-async function answerPermit(screen: Awaited<ReturnType<typeof render>>, said: "Yes" | "No") {
+type PermitAnswer = "Fully open" | "Debris, no delays" | "Open, with delays" | "Fully closed";
+
+async function answerPermit(screen: Awaited<ReturnType<typeof render>>, said: PermitAnswer) {
   await click(screen.get("radio", said));
   await click(screen.button("Send"));
   await settle();
@@ -123,20 +130,36 @@ test("a long road-closure permit's spot asks only whether the road is closed, an
   await settle();
   assert.match(screen.text(), /Pick an answer\./);
   assert.equal(sent.length, 0);
-  await answerPermit(screen, "Yes");
-  assert.deepEqual(sent, [{ spot: "permit-TN1", answers: { road_closed: "yes" } }]);
-  assert.match(screen.text(), /Thanks\. We'll check it\./, "a rider's Yes goes to an admin");
+  await answerPermit(screen, "Fully closed");
+  assert.deepEqual(sent, [{ spot: "permit-TN1", answers: { road_closed: "closed" } }]);
+  assert.match(screen.text(), /Thanks\. We'll check it\./, "a rider's Fully closed goes to an admin");
 });
 
-test("a permit spot's thanks: an admin's Yes says the road is closed now; a No just thanks", async () => {
+test("a permit spot's thanks: an admin's Fully closed says the road is closed now; an open road just thanks", async () => {
   const admin = await permitCard({ done: [], count: 0, closed: true });
-  await answerPermit(admin.screen, "Yes");
+  await answerPermit(admin.screen, "Fully closed");
   assert.match(admin.screen.text(), /Thanks\. It's closed for routing now\./);
   await admin.screen.unmount();
-  const no = await permitCard({ done: ["permit-TN1"], count: 0 });
-  await answerPermit(no.screen, "No");
-  assert.match(no.screen.text(), /Thanks\./);
-  assert.doesNotMatch(no.screen.text(), /check it|closed for routing/);
+  for (const [said, value] of [
+    ["Fully open", "open"],
+    ["Debris, no delays", "debris"],
+    ["Open, with delays", "delays"],
+  ] as const) {
+    const open = await permitCard({ done: ["permit-TN1"], count: 0 });
+    await answerPermit(open.screen, said);
+    assert.deepEqual(open.sent, [{ spot: "permit-TN1", answers: { road_closed: value } }]);
+    assert.match(open.screen.text(), /Thanks\./);
+    assert.doesNotMatch(open.screen.text(), /check it|closed for routing/, said);
+    await open.screen.unmount();
+  }
+});
+
+test("the permit question offers its four short answers, in order", async () => {
+  const { screen } = await permitCard({ done: [], count: 0 });
+  assert.deepEqual(
+    screen.all("radio").map((r) => r.closest("label")?.textContent),
+    ["Fully open", "Debris, no delays", "Open, with delays", "Fully closed"],
+  );
 });
 
 test("Cancel closes as not sent, so a ride's remaining spots stop there", async () => {
@@ -222,4 +245,114 @@ test("the ride's summary offers the spots it passed, and the line hands them ove
   assert.deepEqual(passed[0].map((s) => s.id), ["s101", "s202"]);
   await screen.rerender(<RideSummaryCard {...props} surveyPassed={[]} onSurvey={() => {}} />);
   assert.equal(screen.all("button", /survey spot/).length, 0, "no line when it passed none");
+});
+
+test("the card shows where the spot is on a small map, labeled for a screen reader, even with no map drawn", async () => {
+  const { screen } = await card();
+  const map = screen.get("img", "Spot map");
+  assert.ok(map, "the map's box and its mark show in a DOM that cannot draw a map");
+  const text = screen.text();
+  assert.ok(text.indexOf("Survey: Ohio Drive Southwest") < text.indexOf("When were you last here?"));
+});
+
+async function queuedCard(at: number, of: number) {
+  const { fetcher, sent } = server();
+  const skipped: number[] = [];
+  const closed: boolean[] = [];
+  const screen = await render(
+    <SurveyCard
+      spot={spot}
+      origin=""
+      signedIn
+      fetcher={fetcher}
+      progress={{ at, of }}
+      onSkip={() => skipped.push(at)}
+      onSent={() => {}}
+      onClose={(s) => closed.push(s)}
+    />,
+  );
+  await settle();
+  return { screen, sent, skipped, closed };
+}
+
+test("a ride's spots one after another: the card says which it is, and Skip goes on without sending", async () => {
+  const { screen, sent, skipped, closed } = await queuedCard(2, 5);
+  assert.match(screen.text(), /2 of 5/);
+  await click(screen.get("radio", "Today"));
+  await click(screen.button("Skip"));
+  assert.deepEqual(skipped, [2]);
+  assert.equal(sent.length, 0, "a skipped spot sends nothing");
+  assert.deepEqual(closed, [], "Skip is not Cancel");
+});
+
+test("Skip goes once the spot is sent: Done moves on", async () => {
+  const { screen } = await queuedCard(1, 3);
+  await click(screen.get("radio", "Today"));
+  await click(screen.button("Send"));
+  await settle();
+  assert.equal(screen.all("button", "Skip").length, 0);
+  assert.ok(screen.button("Done"));
+});
+
+test("the last of a ride's spots: its count, and no Skip (Cancel covers it)", async () => {
+  const { screen } = await queuedCard(3, 3);
+  assert.match(screen.text(), /3 of 3/);
+  assert.equal(screen.all("button", "Skip").length, 0);
+  assert.ok(screen.button("Cancel"));
+});
+
+test("no Skip while an answer is on its way, and a late reply for the last spot leaves the next spot's card as it is", async () => {
+  let reply: (r: Response) => void = () => {};
+  const sentFor: string[] = [];
+  const fetcher = async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/questions")) return new Response(JSON.stringify({ questions: QUESTIONS }), { status: 200 });
+    sentFor.push(JSON.parse(String(init?.body)).spot);
+    return new Promise<Response>((resolve) => (reply = resolve));
+  };
+  const got: string[] = [];
+  const next: SurveySpot = { ...spot, id: "s202", road: "4th Street Northeast" };
+  const at = (s: SurveySpot, n: number) => (
+    <SurveyCard spot={s} origin="" signedIn fetcher={fetcher} progress={{ at: n, of: 3 }} onSkip={() => {}} onSent={(sp) => got.push(sp.id)} onClose={() => {}} />
+  );
+  const screen = await render(at(spot, 1));
+  await settle();
+  await click(screen.get("radio", "Today"));
+  await click(screen.button("Send"));
+  await settle();
+  assert.deepEqual(sentFor, ["s101"]);
+  assert.equal(screen.all("button", "Skip").length, 0, "no Skip while sending");
+  await screen.rerender(at(next, 2));
+  await settle();
+  assert.ok(screen.dialog("Survey: 4th Street Northeast"));
+  assert.ok(screen.button("Skip"), "the next spot can be skipped");
+  await act(async () => reply(new Response(JSON.stringify({ done: ["s101"], count: 1 }), { status: 200 })));
+  await settle();
+  assert.deepEqual(got, ["s101"], "the answer kept still takes the first spot off the map");
+  assert.ok(screen.get("radio", "Today"), "the next spot still asks its questions");
+  assert.ok(screen.button("Send"));
+  assert.doesNotMatch(screen.text(), /Thanks\./);
+});
+
+test("when the card moves on to the ride's next spot, the focus goes to its heading", async () => {
+  const { fetcher } = server();
+  const next: SurveySpot = { ...spot, id: "s202", road: "4th Street Northeast" };
+  const at = (s: SurveySpot, n: number) => (
+    <SurveyCard spot={s} origin="" signedIn fetcher={fetcher} progress={{ at: n, of: 3 }} onSkip={() => {}} onSent={() => {}} onClose={() => {}} />
+  );
+  const screen = await render(at(spot, 1));
+  await settle();
+  const heading = screen.get("heading", "Survey: Ohio Drive Southwest");
+  assert.ok(heading.ownerDocument.activeElement !== heading, "not on first opening");
+  await screen.rerender(at(next, 2));
+  await settle();
+  const moved = screen.get("heading", "Survey: 4th Street Northeast");
+  assert.ok(moved.ownerDocument.activeElement === moved, "the new spot's heading has the focus");
+});
+
+test("one spot alone: no count and no Skip", async () => {
+  const { screen } = await queuedCard(1, 1);
+  assert.doesNotMatch(screen.text(), /1 of 1/);
+  assert.equal(screen.all("button", "Skip").length, 0);
+  const plain = await card();
+  assert.equal(plain.screen.all("button", "Skip").length, 0);
 });

@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "เส้นทางจักรยานเสือภูเขาต้องใช้แผนที่ความเครียด ซึ่งใช้ไม่ได้ตอนนี้",
   "Topo lines are not available on this server yet.": "เส้นชั้นความสูงยังไม่มีบนเซิร์ฟเวอร์นี้",
   "Topo lines": "เส้นชั้นความสูง",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "หนึ่งเส้นทุก {coarse} {middle} ที่ซูม 13 {fine} ตั้งแต่ 14",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "ซูมออกทุก {coarse} ซูมเข้าละเอียดถึง {fine}",
   "Not available on this server yet.": "ยังไม่มีบนเซิร์ฟเวอร์นี้",
   "High contrast": "ความคมชัดสูง",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "เส้นหนาขึ้น ขอบและตัวอักษรชัดขึ้น สีที่ไม่พึ่งแดงกับเขียว บันทึกในเบราว์เซอร์นี้",

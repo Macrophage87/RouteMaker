@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "山地單車徑要壓力地圖，但暫時用唔到。",
   "Topo lines are not available on this server yet.": "呢部伺服器未有等高線。",
   "Topo lines": "等高線",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "每 {coarse} 一條，縮放 13 係 {middle}，14 起係 {fine}。",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "縮細時每 {coarse} 一條，放大後細至 {fine}。",
   "Not available on this server yet.": "呢部伺服器未有。",
   "High contrast": "高對比",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "粗啲嘅線、清楚啲嘅邊同字、唔靠紅綠嘅顏色。儲存喺呢個瀏覽器。",

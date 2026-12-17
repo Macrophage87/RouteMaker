@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "Jalur sepeda gunung perlu peta stres, yang tidak tersedia untuk saat ini.",
   "Topo lines are not available on this server yet.": "Garis kontur belum tersedia di server ini.",
   "Topo lines": "Garis kontur",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Kontur setiap {coarse}, {middle} pada zoom 13, {fine} mulai 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "Setiap {coarse} saat diperkecil, hingga {fine} saat diperbesar.",
   "Not available on this server yet.": "Belum tersedia di server ini.",
   "High contrast": "Kontras tinggi",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "Garis lebih tebal, tepi dan teks lebih tegas, dan warna yang tidak bergantung pada merah dan hijau. Disimpan di peramban ini.",

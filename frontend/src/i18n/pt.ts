@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "As trilhas de mountain bike precisam do mapa de estresse, indisponível agora.",
   "Topo lines are not available on this server yet.": "As curvas de nível ainda não estão disponíveis neste servidor.",
   "Topo lines": "Curvas de nível",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Curvas a cada {coarse}, {middle} no zoom 13, {fine} a partir do 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "A cada {coarse} com o mapa afastado, até {fine} com o mapa aproximado.",
   "Not available on this server yet.": "Ainda não disponível neste servidor.",
   "High contrast": "Alto contraste",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "Linhas mais grossas, bordas e texto mais fortes e cores que não dependem de vermelho e verde. Guardado neste navegador.",

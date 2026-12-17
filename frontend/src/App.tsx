@@ -276,8 +276,9 @@ import { useSeeEveryone } from "./app/useSeeEveryone.ts";
 import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
 import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
-import { SurveyCard } from "./SurveyCard.tsx";
-import { loadSurveyMine, spotsNear, spotsPassed, readSurveyLayer, saveSurveyLayer, surveyCountText, SURVEY_SIGN_IN, SURVEY_UNAVAILABLE, type SurveyMine, type SurveySpot } from "./lib/surveySpots.ts";
+// A survey spot's card: loaded when a spot first opens (the first-load budget), then kept mounted by <Once>.
+const SurveyCard = later(() => import("./SurveyCard.tsx").then((m) => m.SurveyCard));
+import { loadSurveyMine, spotsNear, spotsPassed, readSurveyLayer, saveSurveyLayer, surveyCountText, surveyRun, surveyRunNext, surveyRunProgress, SURVEY_SIGN_IN, SURVEY_UNAVAILABLE, type SurveyMine, type SurveyRun, type SurveySpot } from "./lib/surveySpots.ts";
 import { intervalsAtLeast, intervalsStatusText, readIntervalsLayer, readIntervalsMinutes, saveIntervalsLayer, saveIntervalsMinutes, type IntervalsMinutes } from "./lib/intervals.ts";
 import { readScenicLayer, saveScenicLayer, scenicShown, scenicStatus } from "./lib/scenicLayer.ts";
 import {
@@ -1017,8 +1018,7 @@ export function App() {
     saveSurveyLayer(on);
   };
   // The spot whose card is open, the spots still to answer after a ride (one card after another), and the rider's count.
-  const [surveySpot, setSurveySpot] = useState<SurveySpot | null>(null);
-  const [surveyQueue, setSurveyQueue] = useState<SurveySpot[]>([]);
+  const [surveyOpen, setSurveyOpen] = useState<SurveyRun>(() => surveyRun([]));
   const [surveyMine, setSurveyMine] = useState<SurveyMine | null>(null);
   const [intervalsMinutes, setIntervalsMinutesState] = useState<IntervalsMinutes>(() => readIntervalsMinutes());
   const changeIntervalsMinutes = (minutes: IntervalsMinutes) => {
@@ -5431,8 +5431,7 @@ export function App() {
   }, [surveyShown, me.signed_in]);
   // A spot picked on the map (or from the Layers list) drops what was left of a ride's queue.
   const pickSurveySpot = useCallback((spot: SurveySpot) => {
-    setSurveyQueue([]);
-    setSurveySpot(spot);
+    setSurveyOpen(surveyRun([spot]));
   }, []);
   const saveEndedDraft = (draft: OpenDraft) => {
     if (draftSave.saving) return;
@@ -7918,21 +7917,22 @@ export function App() {
       <IntervalsOverlay getMap={getMap} on={intervalsShown} data={intervalsDrawn} />
       {winterHeld && <WinterMarks getMap={getMap} />}
       <SurveyOverlay getMap={getMap} on={surveyShown} spots={survey.spots} onPick={pickSurveySpot} />
-      <SurveyCard
-        spot={surveySpot}
-        origin={window.location.origin}
-        signedIn={me.signed_in}
-        onSent={(spot, mine) => {
-          survey.drop(spot.id);
-          setSurveyMine(mine);
-        }}
-        onClose={(sent) => {
-          // Done after a send moves on to the next spot the ride passed; Cancel or Escape stops there.
-          const [next, ...rest] = sent ? surveyQueue : [];
-          setSurveyQueue(rest);
-          setSurveySpot(next ?? null);
-        }}
-      />
+      <Once when={surveyOpen.spot !== null}>
+        <SurveyCard
+          spot={surveyOpen.spot}
+          origin={window.location.origin}
+          signedIn={me.signed_in}
+          onSent={(spot, mine) => {
+            survey.drop(spot.id);
+            setSurveyMine(mine);
+          }}
+          // Done after a send moves on to the next spot the ride passed; Cancel or Escape stops there. Skip moves on
+          // without sending: the skipped one stays on the map, to be asked another time.
+          onClose={(sent) => setSurveyOpen((run) => (sent ? surveyRunNext(run) : surveyRun([])))}
+          progress={surveyRunProgress(surveyOpen)}
+          onSkip={() => setSurveyOpen(surveyRunNext)}
+        />
+      </Once>
       <BikeshareDocksOverlay
         active={docksActive}
         getMap={getMap}
@@ -8318,9 +8318,7 @@ export function App() {
           goDefault={endedGoDefault}
           surveyPassed={me.signed_in && survey.spots && rideEnded.line ? spotsPassed(rideEnded.line, survey.spots) : []}
           onSurvey={(passed) => {
-            const [first, ...rest] = passed;
-            setSurveyQueue(rest);
-            setSurveySpot(first ?? null);
+            setSurveyOpen(surveyRun(passed));
           }}
         />
       )}

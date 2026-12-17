@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "መንገድታት ብሽክለታ ጎቦ ካርታ ጸቕጢ የድልዮም፣ ሕጂ ግን የለን።",
   "Topo lines are not available on this server yet.": "መስመራት ብራኸ ኣብዚ ሰርቨር ገና የለዉን።",
   "Topo lines": "መስመራት ብራኸ",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "ኣብ ነፍሲ ወከፍ {coarse} ሓደ መስመር፣ ኣብ ቅርበት 13 {middle}፣ ካብ 14 {fine}።",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "ርሒቕካ ኣብ ነፍሲ ወከፍ {coarse}፣ ቀሪብካ ክሳብ {fine}።",
   "Not available on this server yet.": "ኣብዚ ሰርቨር ገና የለን።",
   "High contrast": "ልዑል ፍልልይ",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "ረጒድ መስመራት፣ ዝጸንዑ ደረታትን ጽሑፍን፣ ኣብ ቀይሕን ቀጠልያን ዘይምርኮሱ ሕብርታት። ኣብዚ መርበብ ይዕቀብ።",

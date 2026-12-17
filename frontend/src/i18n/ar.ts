@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "دروب الدراجات الجبلية تحتاج خريطة الضغط، وهي غير متاحة الآن.",
   "Topo lines are not available on this server yet.": "خطوط الكنتور غير متوفرة على هذا الخادم بعد.",
   "Topo lines": "خطوط الكنتور",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "خط كل {coarse}، و{middle} عند التقريب 13، و{fine} من 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "خط كل {coarse} عند التبعيد، حتى {fine} عند التقريب.",
   "Not available on this server yet.": "غير متوفر على هذا الخادم بعد.",
   "High contrast": "تباين عالٍ",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "خطوط أعرض، وحواف ونصوص أوضح، وألوان لا تعتمد على الأحمر والأخضر. يُحفظ في هذا المتصفح.",

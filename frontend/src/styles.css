@@ -13203,6 +13203,49 @@ dialog.plan-ride-settings .dial-ends {
   margin: 0;
   flex: none;
 }
+/* "2 of 5": which of a ride's spots this is. */
+.survey-card .survey-progress {
+  margin: -4px 0 8px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+/* The spot's small still map (rideStopMap.ts), its "?" over the middle, as on the Survey spots layer. */
+.survey-card-map {
+  position: relative;
+  height: 120px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* The base map's land, light and dark, where the map is still loading or cannot be drawn. */
+  background: #e8e4dc;
+}
+:root.theme-dark .survey-card-map {
+  background: #2a2c30;
+}
+.survey-card-base {
+  position: absolute;
+  inset: 0;
+}
+.survey-card-pin {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0369a1;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.1rem;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #1f2937, 0 1px 6px rgba(0, 0, 0, 0.45);
+}
 /* Send and Cancel stay in view at the foot of the card, however many questions it has. */
 .survey-card .survey-actions {
   position: sticky;

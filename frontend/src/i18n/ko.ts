@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "산악자전거 트레일에는 스트레스 지도가 필요하지만 지금 쓸 수 없습니다.",
   "Topo lines are not available on this server yet.": "이 서버에는 아직 등고선이 없습니다.",
   "Topo lines": "등고선",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "{coarse}마다 한 줄, 확대 13에서 {middle}, 14부터 {fine}.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "축소하면 {coarse}마다, 확대하면 {fine}까지.",
   "Not available on this server yet.": "이 서버에는 아직 없습니다.",
   "High contrast": "고대비",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "굵은 선, 선명한 테두리와 글자, 빨강·초록에 기대지 않는 색. 이 브라우저에 저장됩니다.",
