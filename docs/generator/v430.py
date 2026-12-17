@@ -272,9 +272,10 @@ STRESS_CITED = [
     ("mdclosures", "Road Closure"), ("baltimore", "Baltimore"), ("furth", "Furth"), ("census", "TIGER"),
     ("capitolregs", "Capitol Police"), ("namacomp", "Compendium"),
 ]
+# furth2026 first: it is cited in the text (R_GAP_WAIT), so the cited numbers run on unbroken.
 STRESS_MORE = [
-    "md_speed_law", "va_speed_law", "wv_speed_law", "mekuria", "odot_apm", "moco_appd", "broach", "zimmermann",
-    "skov", "caviedes", "rm_junctions", ("rm_flow_code", "rm_dcbp_counts"), "arlington_bci", "furth2026",
+    "furth2026", "md_speed_law", "va_speed_law", "wv_speed_law", "mekuria", "odot_apm", "moco_appd", "broach", "zimmermann",
+    "skov", "caviedes", "rm_junctions", ("rm_flow_code", "rm_dcbp_counts"), "arlington_bci",
 ]
 
 # Gap waits for the junction raters (src/routemaker/gap_wait.py): the wait for a gap where the busiest road
