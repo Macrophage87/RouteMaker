@@ -1197,10 +1197,11 @@ export interface RouteResponse {
   /** On a candidate: how far past the rider's target distance it is (OWNER-DECISIONS 271). */
   over_target_m?: number | null;
   /**
-   * Set by the page, never by the API: a candidate that is Go's "More direct" or "Calmer" (lib/neighbours.ts), the
-   * traffic setting it was planned at and its tradeoff against the rider's own route in one line.
+   * Set by the page, never by the API: a candidate that is one of the options (lib/neighbours.ts), the
+   * traffic setting it was planned at and its tradeoff against the rider's own route in one line; `start` where Go
+   * shows it as a Start button of its own (lib/neighbours.ts keptNeighbours).
    */
-  neighbour?: { kind: NeighbourKind; stress: number; line: string } | null;
+  neighbour?: { kind: NeighbourKind; stress: number; line: string; start?: boolean } | null;
   preset: PresetId;
   variant: "standard" | "no-trail" | "ebike" | "weekend" | "offroad" | "mtb" | "paved" | "paved-weekend";
   /** A ride type that skips dirt trails rides one here (a point on one opened it, core/trail_touch.py). A ride then opens them all to its re-plans. */
@@ -1449,10 +1450,9 @@ export function routeErrorShown(error: RouteError, goPlace: string | null, offli
   return { title: error.title, message: error.message, retry };
 }
 
-/** Go's "More direct" (two notches more traffic tolerant) and "Calmer" (one notch calmer); core.presets stress_notches. */
-/** Go's More direct and Calmer, and the named options at the rider's own setting (the backlog's "fewer turns" item). */
-export type NeighbourKind = "direct" | "calmer" | "fewer_turns" | "paved";
-const NEIGHBOUR_KINDS: readonly NeighbourKind[] = ["direct", "calmer", "fewer_turns", "paved"];
+/** Go's More direct and Calmer (core.presets stress_notches), and the named options at the rider's own setting. */
+export type NeighbourKind = "direct" | "calmer" | "fewer_turns" | "paved" | "less_waiting";
+const NEIGHBOUR_KINDS: readonly NeighbourKind[] = ["direct", "calmer", "fewer_turns", "paved", "less_waiting"];
 export interface NeighbourOption {
   kind: NeighbourKind;
   stress: number;

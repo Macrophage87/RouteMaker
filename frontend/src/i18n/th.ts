@@ -1722,8 +1722,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "ตรงกว่า",
   "Fewer turns": "เลี้ยวน้อยกว่า",
   "All paved": "ทางลาดยางทั้งหมด",
-  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // The short figures on Go's option Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "ถนนพลุกพล่าน {change}",
+  "Less waiting": "รอน้อยกว่า",
+  "{change} turns": "เลี้ยว {change}",
+  "{change} unpaved": "ทางไม่ลาดยาง {change}",
+  "{change} waiting": "รอ {change}",
   "Nearest by bike from here": "ใกล้ที่สุดเมื่อปั่นจากที่นี่",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "วางแผนการต่อ Metro หรือรถบัสที่นี่ไม่ได้ ลองปั่นตลอดทาง",
   "No bikeshare plan": "ไม่มีแผนจักรยานสาธารณะ",

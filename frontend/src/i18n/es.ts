@@ -832,8 +832,12 @@ export const ES: Readonly<Record<string, string>> = {
   "More direct": "Más directa",
   "Fewer turns": "Menos giros",
   "All paved": "Todo pavimentado",
-  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // The short figures on Go's option Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} con tráfico",
+  "Less waiting": "Menos espera",
+  "{change} turns": "{change} giros",
+  "{change} unpaved": "{change} sin pavimentar",
+  "{change} waiting": "{change} de espera",
   "1 alert": "1 alerta",
   "{count} alerts": "{count} alertas",
   "{count} routes": "{count} rutas",

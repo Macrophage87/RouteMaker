@@ -281,6 +281,10 @@ EndingName = Literal[bikeshare.ENDING_DOCK, bikeshare.ENDING_OUTSIDE]
 StationId = Annotated[str, Field(min_length=1, max_length=64)]
 
 
+# The options POST /api/route/neighbours plans (`route_neighbours`).
+NeighbourKind = Literal["direct", "calmer", "fewer_turns", "paved", "less_waiting"]
+
+
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -406,13 +410,14 @@ class RouteIn(Schema):
             " types."
         ),
     )
-    options: list[Literal["direct", "calmer", "fewer_turns", "paved"]] | None = Field(
+    options: list[NeighbourKind] | None = Field(
         default=None,
-        max_length=4,
+        max_length=5,
         description=(
             "POST /api/route/neighbours only: which options to plan beside the rider's route."
             " null: direct and calmer (Go's More direct and Calmer). fewer_turns and"
-            " paved are the same setting with `fewer_turns` or `paved` on. Ignored by"
+            " paved are the same setting with `fewer_turns` or `paved` on; less_waiting"
+            " with `wait_weight` at its most (Go's Less waiting). Ignored by"
             " POST /api/route."
         ),
     )
@@ -5412,8 +5417,9 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
 # --- Go's "More direct" and "Calmer" (the owner, 2026-10-16) --------------------------------
 #
 # POST /api/route/neighbours plans the rider's trip a step more traffic tolerant and a step
-# calmer than the rider's own setting (`presets.stress_notches`), for Go to offer beside
-# the rider's own route. Go asks once its own route is shown, and never waits on the answer:
+# calmer than the rider's own setting (`presets.stress_notches`), and the named options asked
+# for (`options`), for Go to offer beside the rider's own route (its two that change the most
+# as Starts). Go asks once its own route is shown, and never waits on the answer:
 # a plan or a ride's re-route asked for meanwhile is sent at once (frontend
 # lib/routeScheduler.ts). So this request never takes a slot a plan needs (on a pool of
 # two, beta's, a slot the rider's own plan needs: `ratelimit._free_beside`): it has routing's
@@ -5440,11 +5446,12 @@ LOOP_SHAPES_COST = 3
 
 
 class NeighbourOut(Schema):
-    kind: Literal["direct", "calmer", "fewer_turns", "paved"] = Field(
+    kind: NeighbourKind = Field(
         description=(
             "`direct`: two notches more traffic tolerant. `calmer`: the top of the slider"
             " (Go's Calmer). `fewer_turns`, `paved`: the rider's own setting with"
-            " `fewer_turns` or `paved` on (asked for with `options`)."
+            " `fewer_turns` or `paved` on; `less_waiting`: with `wait_weight` at"
+            " `presets.MAX_WAIT_WEIGHT` (asked for with `options`)."
         )
     )
     stress: int = Field(description="The traffic slider's position it was planned at.")
@@ -5520,6 +5527,11 @@ def route_neighbours(request, body: RouteIn):
         >= presets.FEWER_TURNS_PENALTY_S
         else same,
         "paved": None if body.paved or body.preset == presets.ROAD_BIKE else same,
+        # "Less waiting" (the owner, 2026-12-16: "less stop time"): junction waits weighed
+        # the most a caller may (`presets.MAX_WAIT_WEIGHT`); not where they already are.
+        "less_waiting": None
+        if presets.wait_weight_for(body.preset, body.wait_weight) >= presets.MAX_WAIT_WEIGHT
+        else same,
     }
     wanted = [
         (kind, at[kind])
@@ -5533,20 +5545,27 @@ def route_neighbours(request, body: RouteIn):
             )
         )
     ]
-    # Each plan past the two the decorator counted is counted too (Go's More direct and
-    # Calmer, then Fewer turns and All paved): where the client has not the room, the
-    # last ones are left out, never the request refused, and nothing is counted for them
-    # (`ratelimit.take`), so the client's next plan is not refused for options it never got.
-    # A plan of many points counts as several (`plan_cost`), each option alike.
-    extra = len(wanted) * plan_cost(body.points) - NEIGHBOURS_COST
-    if extra > 0:
+    # Each plan past the two the decorator counted is counted too (in the order asked: Go's
+    # More direct and Calmer, then Fewer turns, All paved and Less waiting): where the client
+    # has not the room for all, the last ones are left out, as many as it takes, never the
+    # request refused, and nothing is counted for them (`ratelimit.take`), so the client's
+    # next plan is not refused for options it never got. A plan of many points counts as
+    # several (`plan_cost`), each option alike.
+    cost = plan_cost(body.points)
+    if len(wanted) * cost > NEIGHBOURS_COST:
         client = ratelimit.client_key(ratelimit.client_address(request))
-        if not ratelimit.take(ratelimit.ROUTING, client, extra).allowed:
-            # Only what the decorator's count already paid for. A plan of more than 25 points
-            # costs more than the decorator's two, so there none is planned: one plan of up to
-            # 200 points for two would be a cheap way past the many-point charge (the v0.28.0
-            # release review).
-            wanted = wanted[: NEIGHBOURS_COST // plan_cost(body.points)]
+        # At least what the decorator's count already paid for. A plan of more than 25 points
+        # costs more than the decorator's two, so there none is planned without room: one
+        # plan of up to 200 points for two would be a cheap way past the many-point charge
+        # (the v0.28.0 release review).
+        paid = NEIGHBOURS_COST // cost
+        keep = len(wanted)
+        while (
+            keep > paid
+            and not ratelimit.take(ratelimit.ROUTING, client, keep * cost - NEIGHBOURS_COST).allowed
+        ):
+            keep -= 1
+        wanted = wanted[:keep]
     # The plans' budget runs out NEIGHBOURS_BUDGET_S from now, read as a plan's own budget.
     started = routing.clock() - (routing.PLAN_BUDGET_S - NEIGHBOURS_BUDGET_S)
     bodies = {
@@ -5557,6 +5576,7 @@ def route_neighbours(request, body: RouteIn):
                 "candidates": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
+                **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
             }
         )
         for kind, notch in wanted
