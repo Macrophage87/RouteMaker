@@ -97,7 +97,15 @@ from typing import NamedTuple
 
 from .geo import Point, distance_to_line, haversine
 from .override_manifest import live_paths
-from .tags import ONEWAY_JUNCTIONS, cycleway_sides, is_oneway, posted_maxspeed, side_buffered
+from .surfaces import is_paved_surface
+from .tags import (
+    ONEWAY_JUNCTIONS,
+    cycleway_sides,
+    has_shoulder,
+    is_oneway,
+    posted_maxspeed,
+    side_buffered,
+)
 from .tags import lanes_per_direction as osm_lanes_per_direction
 
 METRES_PER_FOOT = 0.3048
@@ -113,6 +121,12 @@ FDOT_AGENCY = "fdot-rci"
 # (`NUMOFLANES`), for the Virginia joined area: the state's own record of the roads it
 # keeps, and of the city and town streets it inventories.
 VDOT_AGENCY = "vdot"
+# PennDOT's Roadway Management System (`roadwaysegments`, `roadwayadmin`, `roadwayshoulder`
+# on gis.penndot.gov `opendata`), for the Western Maryland and Pittsburgh area: the state's
+# record of the roads it keeps; and its local roads layer (`pennsylvanialocalroads`), read
+# for the surface only.
+PENNDOT_AGENCY = "penndot"
+PENNDOT_LOCAL_AGENCY = "penndot-local"
 
 
 @dataclass(frozen=True)
@@ -144,6 +158,10 @@ ADAPTERS: dict[str, Adapter] = {
         Adapter(ALEXANDRIA_AGENCY, classed=True, city_only=True),
         Adapter(FDOT_AGENCY, state_roads_only=True),
         Adapter(VDOT_AGENCY, state_roads_only=True),
+        Adapter(PENNDOT_AGENCY, state_roads_only=True),
+        # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
+        # taking a differently named local road's record.
+        Adapter(PENNDOT_LOCAL_AGENCY, classed=True),
     )
 }
 
@@ -544,6 +562,11 @@ class RoadFacts:
     # Travel lanes a direction that are part-time parking (a lane override,
     # OWNER-DECISIONS 412): counted for the classifier, left out of the Mass Ride width.
     part_time_parking_lanes: int | None = None
+    # The paved shoulder's width, feet, the narrower side's where both are recorded
+    # (PennDOT's `roadwayshoulder`); 0 for none. Fills OSM's silence only (`overlay`).
+    shoulder_width_ft: float | None = None
+    # The road's surface as an OSM `surface` value; fills OSM's silence only (`overlay`).
+    surface: str | None = None
 
     def to_json(self) -> dict:
         """Only what is present, so a block with little to say costs little."""
@@ -979,6 +1002,136 @@ def parse_vdot_lanes(properties: Mapping, other_recorded: bool = False) -> RoadF
     )
 
 
+# -- PennDOT (Western Maryland and Pittsburgh) -------------------------------------
+#
+# Codes from PennDOT's RMS data dictionaries (RMSSEG, RMSADMIN, RMSTRAFFIC on PASDA,
+# read 2026-12-17); the layers carry no domains of their own.
+
+# `SURF_TYPE` as an OSM surface; 98 (bridge deck) and 99 (undefined) say nothing.
+PENNDOT_SURFACES = {
+    "20": "dirt",  # earth, unimproved
+    "30": "dirt",  # earth, graded and drained
+    "40": "gravel",  # stabilized soil, gravel or stone
+    "51": "chipseal",  # bituminous surface treatment
+    "52": "asphalt",
+    "53": "asphalt",
+    "61": "asphalt",
+    "62": "asphalt",
+    **{code: "concrete" for code in ("71", "72", "73", "74", "75", "76")},
+    "80": "bricks",  # brick or block
+}
+# `pennsylvanialocalroads` gives its surface as miles of each kind: the most miles wins.
+PENNDOT_LOCAL_SURFACE_MILES = (
+    ("UNIMPROVED_MILES", "dirt"),
+    ("GRAVEL_MILES", "gravel"),
+    ("SEAL_COATED_MILES", "chipseal"),
+    ("BITUMINOUS_MILES", "asphalt"),
+    ("BRICK_MILES", "bricks"),
+    ("CONCRETE_MILES", "concrete"),
+)
+# `FAC_TYPE` 1 is a one-way record: one carriageway of a divided road (`DIR_IND` N, S, E
+# or W) or a one-way street (`O`); 2 is a two-way road, its `LANE_CNT` both directions.
+PENNDOT_ONE_WAY = "1"
+# `DIR_IND` of one carriageway of a divided road, whose traffic count is that direction's.
+PENNDOT_CARRIAGEWAY = frozenset({"N", "S", "E", "W"})
+
+
+def penndot_layer(properties: Mapping) -> str | None:
+    """Which PennDOT road layer a record is from, by its fields: `segments`, `admin`,
+    `shoulder` or `local`; None for another (the traffic layer installs as a count)."""
+    if "LR_NAME" in properties:
+        return "local"
+    if "SHLD_SIDE_IND" in properties:
+        return "shoulder"
+    if "FAC_TYPE" in properties:
+        return "segments"
+    if "SPEED_LIMIT" in properties:
+        return "admin"
+    return None
+
+
+def _penndot_local_surface(properties: Mapping) -> str | None:
+    miles = [
+        (_float(properties.get(key)) or 0.0, surface)
+        for key, surface in PENNDOT_LOCAL_SURFACE_MILES
+    ]
+    most, surface = max(miles, key=lambda item: item[0])
+    return surface if most > 0 else None
+
+
+def parse_penndot(properties: Mapping) -> RoadFacts | None:
+    """One record of a PennDOT road layer as `RoadFacts`.
+
+    * `roadwaysegments`: the through lanes (`LANE_CNT`, turning and passing lanes left out
+      by PennDOT), read as FDOT's are: a one-way record's (`FAC_TYPE` 1) count is its own
+      direction's, a two-way record's both together; and the surface (`SURF_TYPE`).
+    * `roadwayadmin`: the posted speed (`SPEED_LIMIT`, the daytime limit) and the FHWA
+      functional class (`FHWA_FUNC_CLS`).
+    * `roadwayshoulder`: one side's paved shoulder width (`SHLD_PAVE_WIDTH`, feet); a way
+      lying along both sides' records takes the narrower (`aggregate`).
+    * `pennsylvanialocalroads`: the surface only, under `PENNDOT_LOCAL_AGENCY` and the
+      street's name; its speed and lanes are almost all empty.
+
+    None for a record with nothing the classifier reads.
+    """
+    layer = penndot_layer(properties)
+    if layer == "local":
+        surface = _penndot_local_surface(properties)
+        if surface is None:
+            return None
+        name = " ".join(
+            part
+            for part in (
+                (properties.get("LR_NAME") or "").strip(),
+                (properties.get("LR_TYPE") or "").strip(),
+            )
+            if part
+        )
+        return RoadFacts(agency=PENNDOT_LOCAL_AGENCY, name=name or None, surface=surface)
+    key = (properties.get("ST_RT_NO") or "").strip() or None
+    if layer == "segments":
+        count = _int(properties.get("LANE_CNT"))
+        lanes: dict[str, int] = {}
+        if count and count > 0:
+            if (properties.get("FAC_TYPE") or "").strip() == PENNDOT_ONE_WAY:
+                lanes["total"] = count * 2
+            else:
+                lanes = {"total": count + count % 2, "composite": count}
+        surface = PENNDOT_SURFACES.get((properties.get("SURF_TYPE") or "").strip())
+        if not lanes and surface is None:
+            return None
+        return RoadFacts(agency=PENNDOT_AGENCY, lanes=lanes, surface=surface, block_key=key)
+    if layer == "admin":
+        speed = _posted(properties.get("SPEED_LIMIT"))
+        if speed is None:
+            return None
+        return RoadFacts(
+            agency=PENNDOT_AGENCY,
+            speed_mph={"posted": speed},
+            functional_class=(properties.get("FHWA_FUNC_CLS") or "").strip() or None,
+            block_key=key,
+        )
+    if layer == "shoulder":
+        width = _float(properties.get("SHLD_PAVE_WIDTH"))
+        if width is None or width < 0:
+            return None
+        return RoadFacts(agency=PENNDOT_AGENCY, shoulder_width_ft=width, block_key=key)
+    return None
+
+
+def penndot_count(properties: Mapping) -> tuple[int, int | None] | None:
+    """A `roadwaytraffic` record's daily count both ways and the year of the count it is
+    factored from (`CUR_AADT`, `BASE_ADT_YR`). One carriageway's record (`DIR_IND` N, S, E
+    or W) counts its own direction: taken twice, the two directions alike (our default,
+    unmeasured; the other carriageway's record is not paired). None without a count."""
+    count = _int(properties.get("CUR_AADT"))
+    if not count or count <= 0:
+        return None
+    if (properties.get("DIR_IND") or "").strip() in PENNDOT_CARRIAGEWAY:
+        count *= 2
+    return count, _int(properties.get("BASE_ADT_YR"))
+
+
 def _feature_lines(geometry: Mapping | None) -> Iterator[list]:
     if not geometry:
         return
@@ -1220,6 +1373,10 @@ class WayFacts:
     # The count most of the way carries (`_typical_block`), not the busiest block's.
     aadt: int | None = None
     aadt_year: int | None = None
+    # The narrowest paved shoulder on any block, feet, and the least paved surface: the
+    # worst stretch, as for the speed and lanes. Each fills only what OSM leaves unsaid.
+    shoulder_width_ft: float | None = None
+    surface: str | None = None
     names_agree: bool | None = None
     # Each block's own record, in the order of `blocks`: the Mass Ride width reads
     # the blocks one by one (`massflow.usable_width_m`, OWNER-DECISIONS 404), not
@@ -1629,6 +1786,10 @@ def aggregate(
     weights = list(shares) if shares is not None else [1.0] * len(facts)
     counted = [(f, w) for f, w in zip(facts, weights, strict=True) if f.aadt and f.aadt > 0]
     typical = _typical_block(counted)
+    shoulders = [f.shoulder_width_ft for f in facts if f.shoulder_width_ft is not None]
+    surfaces = sorted(
+        {f.surface for f in facts if f.surface}, key=lambda s: (is_paved_surface(s), s)
+    )
 
     return WayFacts(
         agency=facts[0].agency,
@@ -1659,6 +1820,8 @@ def aggregate(
         lane_beside_parking=lane_beside_parking,
         aadt=typical.aadt if typical else None,
         aadt_year=typical.aadt_year if typical else None,
+        shoulder_width_ft=min(shoulders) if shoulders else None,
+        surface=surfaces[0] if surfaces else None,
         names_agree=names,
         block_facts=tuple(facts),
     )
@@ -2336,6 +2499,18 @@ def overlay(
         sources["parking"] = SOURCE_OSM if has_parking else SOURCE_DEFAULT
         if parking_unplaced:
             disagreements.append("parking: the block's count is both carriageways', OSM kept")
+
+    # -- shoulder and surface (PennDOT): filled only where OSM's tags say nothing of them.
+    if facts.shoulder_width_ft is not None and has_shoulder(dict(tags)) is None:
+        if facts.shoulder_width_ft > 0:
+            out["shoulder"] = "yes"
+            out["shoulder:width"] = f"{facts.shoulder_width_ft * METRES_PER_FOOT:.1f}"
+        else:
+            out["shoulder"] = "no"
+        sources["shoulder"] = agency
+    if facts.surface and not tags.get("surface"):
+        out["surface"] = facts.surface
+        sources["surface"] = agency
 
     # The count's source is not the overlay's to say: a block's count is used
     # only where no count layer reached the way, so the caller records the

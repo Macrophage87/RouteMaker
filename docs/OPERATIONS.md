@@ -4201,6 +4201,36 @@ are fetched again over this area's boxes.
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
 
+PennDOT's road layers are the state's record for Pennsylvania's roads
+(`routemaker.agency_roads.parse_penndot`, `penndot_count`; docs/SOURCES.md, "PennDOT road
+layers"): posted speed, through lanes, paved shoulder width and surface on the state roads, and
+the surface of local roads. Each is fetched once over the Pennsylvania box, with a new
+`--out-dir` (the owner's go per download):
+
+    for layer in roadwaysegments roadwayadmin roadwayshoulder roadwaytraffic pennsylvanialocalroads; do
+        python3 scripts/fetch_agency_layer.py --slug penndot-$layer \
+            --layer https://gis.penndot.gov/arcgis/rest/services/opendata/$layer/MapServer/0 \
+            --bbox=-80.53,39.72,-78.60,41.18 --out-dir ~/rmdata/datasets/penndot-YYYYMMDD --credit PennDOT
+    done
+
+Statewide they hold about 114,000, 235,000, 124,000, 44,000 and 622,000 records; the box takes a
+part. Copy the five `.geojson` files to `/data/reference/inputs/` as the FDOT layers are. They
+install with the other street layers and counts, which rewrite `roadway.json` and
+`volume.json`, so the layers and counts in use are given in the same run:
+
+    install_reference_data.py ... --penndot /data/reference/inputs/penndot-roadwaysegments.geojson \
+        --penndot /data/reference/inputs/penndot-roadwayadmin.geojson \
+        --penndot /data/reference/inputs/penndot-roadwayshoulder.geojson \
+        --penndot /data/reference/inputs/penndot-pennsylvanialocalroads.geojson \
+        --volume /data/reference/inputs/penndot-roadwaytraffic.geojson \
+            --volume-source penndot --aadt-property CUR_AADT
+
+Each PennDOT count row takes its own year (`BASE_ADT_YR`, the count `CUR_AADT` is factored
+from), whatever `--volume-year` says; a carriageway's count is one direction's and is taken
+twice. The speed and lanes win over OSM's on the state
+road classes, as VDOT's do; the shoulder and surface fill only where OSM says nothing. Spot-check
+a few divided roads' lanes and shoulders against OSM before the first build.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild will prepare the map in chunks and then

@@ -856,6 +856,7 @@ class ReferenceData:
                 facts=lane_overrides.apply(
                     agency_roads.RoadFacts.from_json(row["facts"]), row["coordinates"], overrides
                 ),
+                layer=row.get("layer"),
             )
             for row in json.loads(path.read_text())
         )

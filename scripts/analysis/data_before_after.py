@@ -113,6 +113,7 @@ def main() -> int:
             feature_id=row["id"],
             coordinates=[tuple(c) for c in row["coordinates"]],
             facts=agency_roads.RoadFacts.from_json(row["facts"]),
+            layer=row.get("layer"),
         )
         for row in json.loads(args.roadway.read_text())
     )
