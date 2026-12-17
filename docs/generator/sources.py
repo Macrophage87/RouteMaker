@@ -110,7 +110,7 @@ REGISTRY: dict[str, Source] = {
     "rm_flow_calibration": _rm("The Mass Ride flow model against the literature (docs/FLOW-CALIBRATION.md)",
                                "docs/FLOW-CALIBRATION.md"),
     "rm_flow_code": _rm("Mass Ride model (src/routemaker/flow.py)", "src/routemaker/flow.py",
-                        (("massflow.py", "src/routemaker/massflow.py"),)),
+                        (("Mass Ride flow engine (src/routemaker/massflow.py)", "src/routemaker/massflow.py"),)),
     "rm_mass_charts": _rm("Mass Ride route charts (frontend/src/lib/profileChart.ts)", "frontend/src/lib/profileChart.ts",
                           (("docs/DEVELOPMENT.md", "docs/DEVELOPMENT.md"),)),
     "rm_dcbp_counts": Source(title="DC Bike Party rider counts from video (docs/SOURCES.md, the Mass Ride flow model)",
@@ -506,8 +506,16 @@ def _also(s: Source) -> list[str]:
     return ["Also: " + ", ".join(_link(u, label) for label, u in s.also) + "."] if s.also else []
 
 
+def _named_link(url: str, label: str) -> str:
+    """A link to one of RouteMaker's own files, named in words: a file path the label ends with,
+    "Junction costs (docs/stress/intersections.md)", is printed after the link, not in it, so a
+    screen reader reads the link's name and not a path (the a11y suite's stress page check)."""
+    m = re.fullmatch(r"(.+?) (\([^()]*\))", label)
+    return f"{_link(url, m.group(1))} {m.group(2)}" if m else _link(url, label)
+
+
 def _own_links(s: Source) -> list[str]:
-    return [_link(s.url, s.title)] + [_link(u, label) for label, u in s.also]
+    return [_named_link(s.url, s.title)] + [_named_link(u, label) for label, u in s.also]
 
 
 def _own_cite(group: list[Source]) -> str:
