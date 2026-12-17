@@ -3006,10 +3006,11 @@ if (mine(4)) {
     shape.h1 === 1 && shape.first === 1 && shape.ordered && shape.landmarks && shape.swatches && shape.lang === "en", JSON.stringify(shape));
   // The accessibility re-check of r4: a link off the site opens in the same tab and is named
   // in words, so a screen reader neither lands in a new tab unwarned nor spells out a URL.
+  // v0.43.0's numbered Sources list (the citation registry) links many sources, not one.
   const away = await p.eval(`[...document.querySelectorAll('a[href^="http"]')].map((a) => ({
     href: a.href, target: a.getAttribute('target'), name: a.textContent.replace(/\\s+/g, ' ').trim() }))`);
-  check("stress page: its one link off the site opens in the same tab and is named in words, not by a bare URL",
-    away.length === 1 && away.every((a) => a.target === null && a.name.length > 0 && !/https?:|www\.|github\.com|\.md\b/i.test(a.name)), JSON.stringify(away));
+  check("stress page: every link off the site opens in the same tab and is named in words, not by a bare URL",
+    away.length > 1 && away.every((a) => a.target === null && a.name.length > 0 && !/https?:|www\.|github\.com|\.md\b/i.test(a.name)), JSON.stringify(away));
   await p.tab();
   await sleep(100);
   const skip = await p.eval(`(() => { const a = document.activeElement; const r = a?.getBoundingClientRect();

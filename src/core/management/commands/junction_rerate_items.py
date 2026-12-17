@@ -10,7 +10,8 @@ raters were given: its level, through lanes a direction, speed, count and bike f
 (`core.junction_rated_facts.live_legs`). Everything else stays as the raters saw it (names,
 classes, bearings, the control tags), so a re-rate reads the same item with today's roads. A
 road the live map no longer has is kept as it was and marked `not_on_live_map`. Each item gains
-`refreshed` (the day) and `changed` (what moved, from the nightly check).
+`refreshed` (the day), `changed` (what moved, from the nightly check) and `gap_wait_s` (the wait
+for a gap across its busiest road, `routemaker.gap_wait`).
 
 Then `scripts/analysis/junction_rerate_input.py --export items.jsonl` adds the turn lanes and
 splits chained junctions, and the raters rate the result with the lean junction brief
@@ -27,6 +28,7 @@ from django.utils import timezone
 
 from core import junction_rated_facts as jrf
 from core import stress_edits
+from routemaker.gap_wait import item_gap_wait_s
 
 
 def _key(arm: dict, fact: str) -> str:
@@ -60,6 +62,7 @@ def refresh(item: dict, live: dict[int, dict]) -> dict:
                 if fact == "count" and isinstance(arm.get(key), dict):
                     value = None if value is None else {"min": value, "max": value}
                 arm[key] = value
+    item["gap_wait_s"] = item_gap_wait_s(item)
     return item
 
 

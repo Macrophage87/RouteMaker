@@ -59,7 +59,7 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from routemaker import osm_place
+from routemaker import dc_closures, osm_place
 from routemaker import park_alerts as pa
 
 from . import closure_feed, stress_edits
@@ -87,6 +87,8 @@ MAX_TOKENS = 16000
 CALLS_PER_DAY = 120
 # A page's text past this is cut (and the run line says so): our default.
 PAGE_CHARS_MAX = 60_000
+# MPD's advisories read as one text run longer (about 104k for 40 on 2026-12-16): our default.
+MPD_CHARS_MAX = 120_000
 FETCH_TIMEOUT_S = 30
 # One ask waits at most this long, tried at most twice, so a pass fits its 15-minute deadline.
 ASK_TIMEOUT_S = 120.0
@@ -131,6 +133,14 @@ class Source:
     page: str
     area: str  # where its places are, for the map search ("Fairfax County, Virginia")
 
+
+# MPD's traffic advisories (the owner, 2026-12-16: holiday markets). Our defaults, unmeasured.
+MPD_LIST = "https://mpdc.dc.gov/newsroom?keys=TRAFFIC+ADVISORY"
+MPD_SORT = "&sort_by=field_date_value&sort_order=DESC"  # after `page`, or the site redirects
+MPD_PAGES = 4
+MPD_ADVISORIES = 40
+MPD_DAYS = 120
+MPD_BUDGET_S = BUDGET_S / 3
 
 # The pages. The first three are the ones the person-read watch has followed since v0.26.0; the
 # rest were found on 2026-11-28 to list closures as text. Baltimore County's and Laurel's answered
@@ -216,6 +226,7 @@ SOURCES = (
         "https://laurelmd.gov/1620/Current-Road-Closures",
         "Laurel, Maryland",
     ),
+    Source("mpd", "DC Metropolitan Police Department", MPD_LIST, "Washington, DC"),
 )
 BY_KEY = {s.key: s for s in SOURCES}
 
@@ -230,10 +241,12 @@ SYSTEM = (
 List each closure the page states that closes one named way (a trail, path, towpath or road) to
 people on bicycles between two places on that way, so the planner can route round it. A road
 closed to traffic counts; a lane closure, a closed building, parking lot, field or programme does
-not. A detour counts as a closure of the way it takes riders off.
+not. A detour counts as a closure of the way it takes riders off. A street open to local traffic
+only, or only posted no parking, is not closed.
 
 For each closure give:
-- way: the way's name as the page writes it ("W&OD Trail", "B&A Trail", "Fourth Street").
+- way: the way's name as the page writes it ("W&OD Trail", "B&A Trail", "Fourth Street"), with
+  its quadrant where the page gives one ("F Street NW"), and the places' too.
 - from_place and to_place: the two cross streets or places on the way that bound the closed part,
   as the page names them. Where the page gives only one place, or none, leave the closure out,
   except a closed structure below.
@@ -244,7 +257,8 @@ For each closure give:
   park's where the page names no trail. Otherwise "".
 - mileposts: for the C&O Canal towpath, the two mileposts that bound it (e.g. [4.7, 5.2]);
   otherwise [].
-- first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none.
+- first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
+  where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
 - reason: why it is closed, in a few plain words ("tree down", "bridge repair").
 
@@ -377,10 +391,57 @@ def page_text(page: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def read(source: Source, get=http_get) -> str:
+_MPD_ROW = re.compile(
+    r'content="(\d{4}-\d\d-\d\d)T.*?<a href="(/release/[^"]+)"[^>]*>(.*?)</a>', re.S
+)
+
+
+def mpd_links(listing: str, today: date | None = None) -> list[str]:
+    """The search's releases titled "TRAFFIC ADVISORY" in the last `MPD_DAYS`, newest first."""
+    out: list[str] = []
+    for row in re.split(r'class="views-row\b', listing)[1:]:
+        found = _MPD_ROW.search(row)
+        if found is None:
+            continue
+        posted, path, title = found.groups()
+        if not re.match(r"traffic\s+advisory\b", page_text(title), re.I):
+            continue
+        if today and (today - date.fromisoformat(posted)).days > MPD_DAYS:
+            continue
+        url = urllib.parse.urljoin(MPD_LIST, html.unescape(path))
+        if url not in out:
+            out.append(url)
+    return out[:MPD_ADVISORIES]
+
+
+_H1 = re.compile(r'(?is)<h1\b[^>]*id="page-title"[^>]*>(.*?)</h1>')
+
+
+def mpd_release(page: str) -> str:
+    """An MPD release's heading and body, without the page's sidebars and related lists."""
+    found = _H1.search(page)
+    heading = page_text(found.group(1)) if found else ""
+    return "\n".join(
+        [heading, *dc_closures.mpd_release_body(page_text(page).splitlines(), heading)]
+    )
+
+
+def read(source: Source, get=http_get, today: date | None = None, clock=time.monotonic) -> str:
     """The text Claude reads for one source. The three watched agencies' items as their tested
-    readers give them (NOVA's alerts are a page each, linked from its home page); the rest, the
-    page's text."""
+    readers give them (NOVA's alerts are a page each, linked from its home page); MPD's
+    advisories, a page each (`mpd_links`); the rest, the page's text."""
+    if source.key == "mpd":
+        # A changed search or an error page fails the read, so no advisory's closure is ended.
+        until = clock() + MPD_BUDGET_S
+        pages = [get(f"{source.page}&page={n}{MPD_SORT}") for n in range(MPD_PAGES)]
+        if 'class="views-row' not in pages[0]:
+            raise ValueError("MPD's search listed no releases")
+        texts = []
+        for url in mpd_links("".join(pages), today):
+            if clock() > until:
+                raise TimeoutError("MPD's advisories took past their share of the run")
+            texts.append(f"{url}\n{mpd_release(get(url))}")
+        return "\n\n".join(texts)
     if source.key == "nova":
         items = []
         for url in pa.nova_links(get(pa.NOVA.page)):
@@ -739,14 +800,15 @@ def run(
             continue
         kept = dict(pages.get(source.key) or {})
         try:
-            text = read(source, get)
+            text = read(source, get, today, clock)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
             failed.append(f"{source.key} ({type(error).__name__})")
             pages[source.key] = kept
             continue
         read_ok += 1
-        if len(text) > PAGE_CHARS_MAX:
-            text = text[:PAGE_CHARS_MAX]
+        limit = MPD_CHARS_MAX if source.key == "mpd" else PAGE_CHARS_MAX
+        if len(text) > limit:
+            text = text[:limit]
             cut.append(source.key)
         digest = hashlib.sha256(text.encode()).hexdigest()
         # Drawn again where the map could not be read last time, with or without an old line,
@@ -896,6 +958,8 @@ __all__ = [
     "apply",
     "closure_key",
     "ask",
+    "mpd_links",
+    "mpd_release",
     "page_text",
     "place",
     "read",

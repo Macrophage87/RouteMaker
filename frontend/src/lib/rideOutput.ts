@@ -370,6 +370,9 @@ export function voiceFor(voices: readonly VoiceLike[], tags: readonly string[] =
   return null;
 }
 
+/** "Press Resume" said as the verb, not résumé (the owner, 2026-12-17); the screen keeps the word. */
+const forEnglishVoice = (text: string) => text.replace(/\b([Rr])esume\b/g, "$1ezoom");
+
 export function browserSpeech(): SpeechEnv {
   const page = typeof window !== "undefined" && "speechSynthesis" in window ? (window.speechSynthesis as unknown as SpeechApi) : undefined;
   // A turn cue's tone first (lib/cueTone.ts), through Web Audio.
@@ -531,7 +534,7 @@ export class Voice {
       this.env.synth?.tone?.(chime ?? "turn");
       return this.next();
     }
-    const said = english ?? text;
+    const said = english !== null || language() === "en" ? forEnglishVoice(english ?? text) : text;
     const utterance = this.env.utterance(said);
     utterance.lang = english !== null ? speechLang("en") : speechLang();
     if (voice && english === null) utterance.voice = voice;

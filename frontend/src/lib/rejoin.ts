@@ -27,6 +27,37 @@ const REJOIN_SAME_M = 50;
 export const WAY_BACK_STEP_M = 15;
 
 /**
+ * An automatic re-route keeps off the planned line from a little behind the rider's last place on it to this far ahead
+ * (about two city blocks), unless going back to it saves half a mile (the API's `left_line`), and the way back joins it
+ * past there (the owner, 2026-12-16: "people will make turns due to current conditions, like a right turn at a red
+ * light ... It shouldn't just try putting back on the route"). Our default, unmeasured.
+ */
+export const LEFT_AHEAD_M = 250;
+/** ...and from this far behind it, so a place held a little short of the corner still covers it. Our default, unmeasured. */
+export const LEFT_BEHIND_M = 20;
+/** The API takes a line of at most this many points. */
+const LEFT_MOST_POINTS = 50;
+
+/**
+ * The stretch of the planned line the rider just left (LEFT_BEHIND_M behind `progressM` to LEFT_AHEAD_M ahead, never
+ * past the next stop or via point not yet reached, as rejoinTargets' cap), with where it ends along the line. Null
+ * where under 2 m is left. The API keeps the rider's own corner open.
+ */
+export function leftStretch(model: RideModel, progressM: number, kept?: readonly number[]): { line: LonLat[]; untilM: number } | null {
+  const from = Math.max(0, progressM - LEFT_BEHIND_M);
+  const to = Math.min(progressM + LEFT_AHEAD_M, model.lengthM, nextStopM(model, progressM, kept));
+  if (!(to - from >= 2)) return null;
+  const inner: LonLat[] = [];
+  model.along.forEach((m, i) => {
+    if (m > from && m < to) inner.push(model.coordinates[i]);
+  });
+  // Evenly thinned to the API's limit, the ends kept.
+  const room = LEFT_MOST_POINTS - 2;
+  const thinned = inner.length > room ? Array.from({ length: room }, (_, k) => inner[Math.floor((k * inner.length) / room)]) : inner;
+  return { line: [pointAt(model, from), ...thinned, pointAt(model, to)], untilM: to };
+}
+
+/**
  * Whether Ride shows (and draws) the way back to the planned line: off the route, where no new route is coming,
  * that is with no signal for a re-plan (its note `noSignal`), after Keep the planned route, or on a fixed route.
  * With no signal the rider had only "the planned route is still shown" before (backlog 2026-11-12, area 06 item 4a).
@@ -93,7 +124,8 @@ export function rejoinsFirst(
  * there (`joinRoutes`). `kept` is navigate.ts replanKept's answer for the plan's points. A failure that a
  * further point would meet too (no signal, slow down) ends the tries, as does `cancelled` (Keep the planned
  * route, End ride, a newer re-plan). `notBeforeM`: a stretch the rider marked closed ends there on the planned line
- * (lib/roadClosed.ts), so the way back joins it past that, never on it.
+ * (lib/roadClosed.ts), so the way back joins it past that, never on it. `pastM`: the end of the stretch an automatic
+ * re-route left (leftStretch), which the way back joins past too, where the next stop allows.
  */
 export async function wayBackRoute(
   planned: RouteResponse,
@@ -104,11 +136,12 @@ export async function wayBackRoute(
   request: (points: LonLat[]) => Promise<RouteResult>,
   cancelled: () => boolean = () => false,
   notBeforeM = -Infinity,
+  pastM = -Infinity,
 ): Promise<{ route: RouteResponse } | { failed: ErrorKind | null }> {
   // A kept point's index in the new plan's points: after the rider's position, in order.
   const renumber = new Map(kept.map((old, i) => [old, i + 1] as const));
   let failed: ErrorKind | null = null;
-  for (const target of rejoinTargets(model, progressM, here, notBeforeM, kept)) {
+  for (const target of rejoinTargets(model, progressM, here, notBeforeM, kept, pastM)) {
     if (cancelled()) break;
     // Through the target and on to a point a little further along the line (`onward`), so the way back arrives going
     // the line's way: a plain end could be reached from ahead, and the rider sent back along the line to it and then
@@ -140,16 +173,17 @@ export const REJOIN_ONWARD_M = 50;
  * Where the way back may join the planned route, nearest first: the line's nearest point to `here` ahead
  * of the rider's last place on it (as wayBack finds it), a little past that, then further along. Never
  * past the next stop or via point not yet reached, so none is skipped; never before `notBeforeM` (the end of a
- * stretch the rider marked closed) and a little past it. Empty when none is left ahead. With `kept` (the re-plan's
- * points, navigate.ts replanKept), a stop or via point it leaves out (one taken as reached) does not hold the way back.
+ * stretch the rider marked closed) and a little past it, nor before `pastM` (leftStretch's end) where the cap allows.
+ * Empty when none is left ahead. With `kept` (the re-plan's points, navigate.ts replanKept), a stop or via point it
+ * leaves out (one taken as reached) does not hold the way back.
  */
-export function rejoinTargets(model: RideModel, progressM: number, here: LonLat, notBeforeM = -Infinity, kept?: readonly number[]): RejoinTarget[] {
+export function rejoinTargets(model: RideModel, progressM: number, here: LonLat, notBeforeM = -Infinity, kept?: readonly number[], pastM = -Infinity): RejoinTarget[] {
   const cap = Math.min(model.lengthM, nextStopM(model, progressM, kept));
   if (!(cap > progressM)) return [];
   if (notBeforeM >= cap) return [];
   const nearest = snap(model, here, Math.max(progressM, notBeforeM), cap);
   if (!nearest) return [];
-  const first = Math.min(Math.max(nearest.alongM, notBeforeM) + REJOIN_AHEAD_M, cap);
+  const first = Math.min(Math.max(nearest.alongM, notBeforeM, pastM) + REJOIN_AHEAD_M, cap);
   const out: RejoinTarget[] = [];
   for (const m of [first, ...REJOIN_FURTHER_M.map((d) => Math.min(first + d, cap))]) {
     if (out.length && m - out[out.length - 1].atM < REJOIN_SAME_M) continue;

@@ -316,7 +316,7 @@ Undo: `rm .env` (only before the database exists; after, keep it).
 cd "$RM_SRC"
 "${RM_PY:-python3}" scripts/check_beta_compose.py --render            # the overlay itself, with dummy values
 "${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # THE GATE: the overlay with this server's .env
-scripts/beta/beta-compose.sh config --services            # exactly: api migrate photon postgis valhalla-ebike valhalla-no-trail valhalla-standard valhalla-weekend worker
+scripts/beta/beta-compose.sh config --services            # exactly: api memcached migrate photon postgis valhalla-ebike valhalla-no-trail valhalla-standard valhalla-weekend worker
 ```
 
 Both checker runs need pyyaml and print the memory table and "beta compose: ok". `--env-file`
@@ -1475,6 +1475,9 @@ ships the same way (a data path's sudo line, printed in the refusal, goes first;
 sudo line is printed at the end). A compose image line, an odd file name, a removed migration and a
 migration that reads the map tables (it must run after the new map is in) are still shipped by hand. It also waits out a running pre-draw and the nightly backup's slot. If the map fails after the code is live, the code stays, the agent stays
 paused, and the report says what to run next.
+Typed over SSH, `ship-held` (but `--map`), `rollback` and `rollback-map` run on by themselves; a
+dropped connection stops only the view of them (`auto-release.sh status` then). With `--map` it
+stays in the terminal for sudo, and a dropped connection mid-deploy rolls the code back.
 
 ### The release workflow
 

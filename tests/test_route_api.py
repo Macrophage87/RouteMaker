@@ -51,6 +51,7 @@ CONTRACT_KEYS = {
     "climb_m",
     "descent_m",
     "junction_delay_s",
+    "turns_at_m",
     # Additive, the ride's arrival times (2026-10-26): where along the line the time falls.
     "time_marks",
     "stress_m",
