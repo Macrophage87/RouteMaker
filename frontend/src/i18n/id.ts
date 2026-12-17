@@ -1724,6 +1724,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "All paved": "Semua beraspal",
   // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} di jalan ramai",
+  "Less stopping": "Lebih sedikit berhenti",
+  "{change} turns": "{change} belokan",
+  "{change} unpaved": "{change} tak beraspal",
+  "{change} stopped": "{change} berhenti",
   "Nearest by bike from here": "Terdekat dengan sepeda dari sini",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Tidak ada kombinasi Metro atau bus yang dapat direncanakan di sini. Coba bersepeda sepanjang jalan.",
   "No bikeshare plan": "Tidak ada rencana sepeda sewa",

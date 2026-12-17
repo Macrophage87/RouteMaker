@@ -240,6 +240,25 @@ class TestFewerTurnsAndAllPaved:
         answer = post(client, body_for("gravel", options=options)).json()
         assert [o["kind"] for o in answer["options"]] == ["fewer_turns", "paved"]
 
+    def test_less_stopping_is_the_riders_own_setting_with_waits_weighed_the_most(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+    ) -> None:
+        # The owner, 2026-12-16: "less stop time" as an option for Go.
+        router(standard_router())
+        answer = post(client, body_for(stress=70, options=["less_waiting"])).json()
+        assert [(o["kind"], o["stress"]) for o in answer["options"]] == [("less_waiting", 70)]
+        dials = answer["options"][0]["route"]["dials"]
+        assert dials["wait_weight"] == presets.MAX_WAIT_WEIGHT
+        assert (dials["fewer_turns"], dials["paved"]) == (False, False)
+        # Not where the rider's waits already weigh the most, nor on a transit ride type.
+        most = body_for(stress=70, options=["less_waiting"], wait_weight=presets.MAX_WAIT_WEIGHT)
+        assert post(client, most).json()["options"] == []
+        transit = body_for("bike-transit", options=["less_waiting"])
+        assert post(client, transit).json()["options"] == []
+
     def test_without_options_it_is_go_as_before(
         self,
         client,

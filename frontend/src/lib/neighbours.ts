@@ -7,11 +7,12 @@
  * They join Go's routes to choose from after the rider's own, which stays first and chosen. Choosing one rides it and
  * changes no setting: the rider's traffic setting, and the saved default (the Ride sheet's Edit default), stay as
  * they are. Bike-only ride types and plain Bikeshare (its ride between the same docks); not the multimodal trips, and
- * not Mass Ride, whose slider is locked.
+ * not Mass Ride, whose slider is locked. Go shows the two most consequential of all its options as Start buttons
+ * (the owner, 2026-12-16), Less stopping among them.
  */
 import type { NeighbourKind, NeighbourOption, RouteResponse } from "./api.ts";
 import { t } from "./i18n.ts";
-import type { Dials } from "./dials.ts";
+import { WAIT_WEIGHT_MAX, type Dials } from "./dials.ts";
 import { formatDistanceChange, formatDuration, formatMilesChange } from "./format.ts";
 import { isTransit, type PresetId } from "./presets.ts";
 import { isMtb } from "./mtbMode.ts";
@@ -38,14 +39,18 @@ export const NEIGHBOUR_NAME: Readonly<Record<NeighbourKind, string>> = {
   get paved() {
     return t("All paved");
   },
+  // The owner, 2026-12-16: "less stop time" (the rider's own setting with junction waits weighed the most).
+  get less_waiting() {
+    return t("Less stopping");
+  },
 };
 
 /**
- * The options Go shows as Start buttons of their own above Start ride (app/RoutePanel.tsx NeighbourStarts): More
- * direct and Calmer. Go's Fewer turns and All paved stay rows of its routes chip, as Plan's are.
+ * Whether Go shows the option as a Start button of its own above Start ride (app/RoutePanel.tsx NeighbourStarts): the
+ * MAX_GO_OPTIONS most consequential (keptNeighbours). Go's others stay rows of its routes chip, as Plan's are.
  */
-export function isStartOption(kind?: NeighbourKind): boolean {
-  return kind === "direct" || kind === "calmer";
+export function isStartOption(neighbour?: RouteResponse["neighbour"]): boolean {
+  return neighbour?.start === true;
 }
 
 /** "Fewer turns" is asked for only where the route has at least this many turns (our default, unmeasured). */
@@ -55,6 +60,10 @@ export const FEWER_TURNS_BY = 3;
 export const FEWER_TURNS_SHARE = 0.25;
 /** "All paved" is asked for, and kept, only where it takes at least this much unpaved riding off: 0.1 mi (160 m). */
 export const PAVED_BY_M = 160;
+/** "Less stopping" is asked for in Go only where the route waits at least this long at junctions, and kept only where it
+ * waits at least LESS_STOPPING_BY less (our defaults, unmeasured). */
+export const ASK_LESS_STOPPING_S = 120;
+export const LESS_STOPPING_BY = 60;
 
 function turnsOf(route: RouteResponse): number {
   return route.description == null ? 0 : turnTotal(route);
@@ -64,11 +73,16 @@ function unpavedOf(route: RouteResponse): number {
   return unpavedMetres(route.stress_spans) ?? 0;
 }
 
+function waitOf(route: RouteResponse): number {
+  return route.junction_delay_s ?? 0;
+}
+
 /**
  * The options to ask for beside the rider's own route, in order of want (POST /api/route/neighbours `options`): Go's
- * More direct and Calmer (`go`), then Fewer turns where the route has ASK_FEWER_TURNS_AT turns or more, and All
- * paved where it rides PAVED_BY_M unpaved or more. Plan has its traffic slider for the first two, so asks only the
- * named ones; null where there is nothing to ask.
+ * More direct and Calmer (`go`), then Fewer turns where the route has ASK_FEWER_TURNS_AT turns or more, All
+ * paved where it rides PAVED_BY_M unpaved or more, and Go's Less stopping where it waits ASK_LESS_STOPPING_S or more.
+ * Plan has its traffic slider for the first two and its own wait weight, so asks only Fewer turns and All paved; null
+ * where there is nothing to ask.
  */
 export function neighbourKinds(final: RouteResponse, go: boolean): NeighbourKind[] | null {
   const kinds: NeighbourKind[] = go ? ["direct", "calmer"] : [];
@@ -78,6 +92,8 @@ export function neighbourKinds(final: RouteResponse, go: boolean): NeighbourKind
   if (turnsOf(final) >= ASK_FEWER_TURNS_AT && final.dials?.fewer_turns !== true) kinds.push("fewer_turns");
   // Nor where it was already planned Paved only (the Surface setting): the API answers none.
   if (unpavedOf(final) >= PAVED_BY_M && final.dials?.paved !== true) kinds.push("paved");
+  // Nor where its waits already weigh the most (the Ride settings' Stops).
+  if (go && waitOf(final) >= ASK_LESS_STOPPING_S && (final.dials?.wait_weight ?? 1) < WAIT_WEIGHT_MAX) kinds.push("less_waiting");
   return kinds.length ? kinds : null;
 }
 
@@ -92,9 +108,14 @@ export function pavedEnough(own: RouteResponse, other: RouteResponse): boolean {
   return unpavedOf(own) - unpavedOf(other) >= PAVED_BY_M;
 }
 
-/** Whether two routes read the same on the figures a named option is chosen by: the same turns, unpaved and length. */
+/** Whether two routes read the same on the figures a named option is chosen by: the same turns, unpaved, waits and length. */
 function sameNamedFigures(a: RouteResponse, b: RouteResponse): boolean {
-  return turnsOf(a) === turnsOf(b) && Math.abs(unpavedOf(a) - unpavedOf(b)) < SAID_M && Math.abs(a.distance_m - b.distance_m) < SAID_M;
+  return (
+    turnsOf(a) === turnsOf(b) &&
+    Math.abs(unpavedOf(a) - unpavedOf(b)) < SAID_M &&
+    Math.abs(waitOf(a) - waitOf(b)) < SAID_S &&
+    Math.abs(a.distance_m - b.distance_m) < SAID_M
+  );
 }
 
 /**
@@ -208,6 +229,8 @@ export function tradeoffLine(own: RouteResponse, other: RouteResponse, kind?: Ne
   if (kind === "fewer_turns" && fewer > 0) gains.push(fewer === 1 ? "1 fewer turn" : `${fewer} fewer turns`);
   const dUnpaved = unpavedOf(other) - unpavedOf(own);
   if (kind === "paved" && dUnpaved <= -SAID_M) gains.push(`${formatDistanceChange(dUnpaved)} less unpaved`);
+  const dWait = waitOf(other) - waitOf(own);
+  if (kind === "less_waiting" && dWait <= -SAID_S) gains.push(`${formatDuration(-dWait)} less stopping`);
   const dt = other.duration_s - own.duration_s;
   const time = formatDuration(Math.abs(dt));
   if (dt <= -SAID_S) gains.push(`${time} faster`);
@@ -234,8 +257,24 @@ function holdsLts4(preset: PresetId, dials: Pick<Dials, "carrying"> | undefined)
 
 /** Go's route choice holds at most this many rows: the rider's own, its routes to choose from, then the options. */
 export const MAX_ROWS = 4;
-/** Go's options as Start buttons above Start ride (isStartOption): More direct and Calmer, two at most. */
+/** Go's options as Start buttons above Start ride (isStartOption): two at most. */
 export const MAX_GO_OPTIONS = 2;
+
+/**
+ * How consequential an option is against the rider's own route (the owner, 2026-12-16: "just show the 2 most
+ * consequential differences"): its largest gain as a share of that figure on the rider's own route, of time, busy
+ * riding, turns, unpaved riding and junction waits. 0 to 1.
+ */
+export function consequence(own: RouteResponse, other: RouteResponse): number {
+  const share = (mine: number, theirs: number) => (mine > 0 ? Math.max(0, 1 - theirs / mine) : 0);
+  return Math.max(
+    share(own.duration_s, other.duration_s),
+    share(busy(own), busy(other)),
+    share(turnsOf(own), turnsOf(other)),
+    share(unpavedOf(own), unpavedOf(other)),
+    share(waitOf(own), waitOf(other)),
+  );
+}
 
 /**
  * The options to offer beside `answer`, more direct first, each a route tagged with its kind, setting and line. Kept
@@ -245,9 +284,9 @@ export const MAX_GO_OPTIONS = 2;
  * route, the answer. The choice stays at MAX_ROWS rows and the options come before the answer's own last routes to
  * choose from (the owner, 2026-10-19: "I never see the options"; at the top of the slider the router's three filled
  * it), except the first `keepRouter` of those, the one the rider has already chosen and those before it. In Go
- * (`go`), More direct and Calmer are Start buttons of their own (isStartOption), with their own room, MAX_GO_OPTIONS;
- * Fewer turns and All paved are rows of the routes chip there, in the rows the router's own routes leave, never in
- * their place (the 2026-12-14 review, S2).
+ * (`go`), the MAX_GO_OPTIONS most consequential (`consequence`) are Start buttons of their own (isStartOption), most
+ * first, with their own room; the others are rows of the routes chip there, in the rows the router's own routes
+ * leave, never in their place (the 2026-12-14 review, S2).
  */
 export function keptNeighbours(
   answer: RouteResponse,
@@ -260,16 +299,12 @@ export function keptNeighbours(
   const shown = [answer, ...(answer.candidates ?? [])];
   const room = MAX_ROWS - 1 - (go ? shown.length - 1 : Math.min(keepRouter, shown.length - 1));
   const kept: RouteResponse[] = [];
-  // Go's Start buttons are counted apart from the rows (keptNeighbours' doc).
-  const full = (kind: NeighbourKind) =>
-    go && isStartOption(kind)
-      ? kept.filter((r) => isStartOption(r.neighbour!.kind)).length >= MAX_GO_OPTIONS
-      : kept.filter((r) => !go || !isStartOption(r.neighbour!.kind)).length >= room;
-  const order: NeighbourKind[] = ["direct", "calmer", "fewer_turns", "paved"];
+  const order: NeighbourKind[] = ["direct", "calmer", "fewer_turns", "paved", "less_waiting"];
   for (const option of [...options].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))) {
-    if (full(option.kind)) continue;
+    // Go's Starts and rows are chosen after (keptNeighbours' doc).
+    if (!go && kept.length >= room) continue;
     const route = option.route;
-    const named = option.kind === "fewer_turns" || option.kind === "paved";
+    const named = option.kind !== "direct" && option.kind !== "calmer";
     // A named option differs in what it is named for, which time and stress may not show; it is left out only where a
     // route already in the choice reads the same.
     if ([...shown, ...kept].some((r) => (named ? sameNamedFigures(r, route) : !differsEnough(r, route)))) continue;
@@ -277,26 +312,31 @@ export function keptNeighbours(
     if (option.kind === "calmer" && busy(route) > busy(answer) - SAID_M) continue;
     if (option.kind === "fewer_turns" && !fewerTurnsEnough(answer, route)) continue;
     if (option.kind === "paved" && !pavedEnough(answer, route)) continue;
+    if (option.kind === "less_waiting" && waitOf(answer) - waitOf(route) < LESS_STOPPING_BY) continue;
     // Never more heavy traffic to be more direct, nor for fewer turns or pavement, on a ride that holds LTS 4.
     if (option.kind !== "calmer" && holdsLts4(preset, dials) && lts4(route) > lts4(answer) + LTS4_ROUNDING_M) continue;
     const line = tradeoffLine(answer, route, option.kind);
     if (!line) continue;
     kept.push({ ...route, neighbour: { kind: option.kind, stress: option.stress, line } });
   }
-  return kept;
+  if (!go) return kept;
+  // A stable sort: a tie keeps the kinds' order.
+  const starts = [...kept].sort((a, b) => consequence(answer, b) - consequence(answer, a)).slice(0, MAX_GO_OPTIONS);
+  const rows = kept.filter((r) => !starts.includes(r)).slice(0, Math.max(0, room));
+  return [...starts.map((r) => ({ ...r, neighbour: { ...r.neighbour!, start: true } })), ...rows];
 }
 
 /**
  * The answer with the options after as many of its own routes to choose from as still fit in MAX_ROWS rows (the
  * options have their room first, keptNeighbours); the answer itself where there are none. In Go (`go`) every one of
- * its own routes stays, then the options that are rows (Fewer turns, All paved), then the Start buttons' More direct
- * and Calmer last, so the routes chip's rows (withoutStartOptions) keep their indices.
+ * its own routes stays, then the options that are rows, then the Start buttons' last, most consequential first, so
+ * the routes chip's rows (withoutStartOptions) keep their indices.
  */
 export function withNeighbours(answer: RouteResponse | null, kept: readonly RouteResponse[], go = false): RouteResponse | null {
   if (!answer || kept.length === 0) return answer;
   if (go) {
-    const starts = kept.filter((r) => isStartOption(r.neighbour!.kind));
-    const rows = kept.filter((r) => !isStartOption(r.neighbour!.kind));
+    const starts = kept.filter((r) => isStartOption(r.neighbour));
+    const rows = kept.filter((r) => !isStartOption(r.neighbour));
     return { ...answer, candidates: [...(answer.candidates ?? []), ...rows, ...starts] };
   }
   const own = (answer.candidates ?? []).slice(0, Math.max(0, MAX_ROWS - 1 - kept.length));
@@ -312,8 +352,8 @@ export function withNeighbours(answer: RouteResponse | null, kept: readonly Rout
  */
 export function neighboursSaid(kept: readonly RouteResponse[], displaced = 0, go = false): string {
   if (go) {
-    const starts = neighboursSaid(kept.filter((r) => isStartOption(r.neighbour!.kind)));
-    const rows = neighboursSaid(kept.filter((r) => !isStartOption(r.neighbour!.kind)));
+    const starts = neighboursSaid(kept.filter((r) => isStartOption(r.neighbour)));
+    const rows = neighboursSaid(kept.filter((r) => !isStartOption(r.neighbour)));
     return [starts.replace(/ to the route choice\.$/, " above Start ride."), rows].filter(Boolean).join(" ");
   }
   const names = kept.flatMap((r) => (r.neighbour ? [NEIGHBOUR_NAME[r.neighbour.kind]] : []));
@@ -339,12 +379,13 @@ export function displacedBy(answer: RouteResponse | null, picked: RouteResponse 
 export function rideDials(planDials: Dials, shown: RouteResponse | null): Dials {
   const neighbour = shown?.neighbour;
   if (!neighbour) return planDials;
-  // A named option's re-plans keep its choice too ("Fewer turns", "All paved").
+  // A named option's re-plans keep its choice too ("Fewer turns", "All paved", "Less stopping").
   const dials: Dials = {
     ...planDials,
     stress: neighbour.stress,
     ...(neighbour.kind === "fewer_turns" ? { fewerTurns: true } : {}),
     ...(neighbour.kind === "paved" ? { paved: true } : {}),
+    ...(neighbour.kind === "less_waiting" ? { waitWeight: WAIT_WEIGHT_MAX } : {}),
   };
   // All paved and Easy MTB trails are never both (the Surface setting, 2026-11-21): All paved wins.
   if (neighbour.kind === "paved") {
@@ -367,16 +408,24 @@ function signed(delta: number, figure: string): string {
  * <start icon>" then show - 4 min, + 4 mi busy"): time and busy riding against the rider's own route, signed, gains
  * first: "−4 min, +0.6 mi busy", "−0.9 mi busy, +3 min". The rider's first unit alone, compact (miles, or kilometres
  * in metric); no trail named and no kind of road: tradeoffLine says those, in Plan's rows. A figure under what is said
- * (a minute, about 250 ft (80 m)) is left out.
+ * (a minute, about 250 ft (80 m)) is left out. A named option says first what it is named for ("−5 turns", "−0.6 mi
+ * unpaved", "−2 min stopped"), then its cost: two figures at most.
  */
-export function shortTradeoff(own: RouteResponse, other: RouteResponse): string {
+export function shortTradeoff(own: RouteResponse, other: RouteResponse, kind?: NeighbourKind): string {
   const gains: string[] = [];
   const costs: string[] = [];
+  const fewer = turnsOf(own) - turnsOf(other);
+  if (kind === "fewer_turns" && fewer > 0) gains.push(t("{change} turns", { change: signed(-fewer, String(fewer)) }));
+  const dUnpaved = unpavedOf(other) - unpavedOf(own);
+  if (kind === "paved" && dUnpaved <= -SAID_M) gains.push(t("{change} unpaved", { change: signed(dUnpaved, formatMilesChange(dUnpaved)) }));
+  const dWait = waitOf(other) - waitOf(own);
+  if (kind === "less_waiting" && dWait <= -SAID_S) gains.push(t("{change} stopped", { change: signed(dWait, formatDuration(-dWait)) }));
   const dt = other.duration_s - own.duration_s;
   if (Math.abs(dt) >= SAID_S) (dt < 0 ? gains : costs).push(signed(dt, formatDuration(Math.abs(dt))));
   const d = busy(other) - busy(own);
   if (Math.abs(d) >= SAID_M) (d < 0 ? gains : costs).push(t("{change} busy", { change: signed(d, formatMilesChange(d)) }));
-  return [...gains, ...costs].join(", ");
+  const figures = [...gains, ...costs];
+  return (figures.length > 2 ? [gains[0], costs[0] ?? gains[1]] : figures).join(", ");
 }
 
 /** One Start: its row in the choice (0 is the rider's own route), its kind and its short figures (shortTradeoff). */
@@ -386,11 +435,11 @@ export interface NeighbourStart {
   short: string;
 }
 
-/** More direct and Calmer in `picked` (withNeighbours), in their order, each with its row in the choice; or none. */
+/** Go's Starts in `picked` (withNeighbours), in their order, each with its row in the choice; or none. */
 export function neighbourStarts(picked: RouteResponse | null): NeighbourStart[] {
   if (!picked) return [];
   return (picked.candidates ?? []).flatMap((route, i) =>
-    route.neighbour && isStartOption(route.neighbour.kind) ? [{ index: i + 1, kind: route.neighbour.kind, short: shortTradeoff(picked, route) }] : [],
+    route.neighbour && isStartOption(route.neighbour) ? [{ index: i + 1, kind: route.neighbour.kind, short: shortTradeoff(picked, route, route.neighbour.kind) }] : [],
   );
 }
 
@@ -399,6 +448,6 @@ export function neighbourStarts(picked: RouteResponse | null): NeighbourStart[] 
  * own. They come last (withNeighbours), so each row keeps its index. The same object where there are none.
  */
 export function withoutStartOptions(picked: RouteResponse | null): RouteResponse | null {
-  if (!picked?.candidates?.some((route) => route.neighbour && isStartOption(route.neighbour.kind))) return picked;
-  return { ...picked, candidates: picked.candidates.filter((route) => !route.neighbour || !isStartOption(route.neighbour.kind)) };
+  if (!picked?.candidates?.some((route) => isStartOption(route.neighbour))) return picked;
+  return { ...picked, candidates: picked.candidates.filter((route) => !isStartOption(route.neighbour)) };
 }

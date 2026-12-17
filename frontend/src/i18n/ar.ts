@@ -1724,6 +1724,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "All paved": "معبّد بالكامل",
   // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} على شوارع مزدحمة",
+  "Less stopping": "توقف أقل",
+  "{change} turns": "{change} انعطافات",
+  "{change} unpaved": "{change} غير معبّد",
+  "{change} stopped": "{change} توقف",
   "Nearest by bike from here": "الأقرب بالدراجة من هنا",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "لا يمكن تخطيط أي جمع بين Metro والحافلات هنا. جرّب ركوب الدراجة طوال الطريق.",
   "No bikeshare plan": "لا خطة للدراجات المشتركة",

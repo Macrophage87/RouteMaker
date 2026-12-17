@@ -1724,6 +1724,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "All paved": "Tamamen asfalt",
   // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} yoğun yolda",
+  "Less stopping": "Daha az durma",
+  "{change} turns": "{change} dönüş",
+  "{change} unpaved": "{change} asfaltsız",
+  "{change} stopped": "{change} durma",
   "Nearest by bike from here": "Buradan bisikletle en yakın",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Burada hiçbir Metro veya otobüs bağlantısı planlanamıyor. Tüm yolu bisikletle gitmeyi deneyin.",
   "No bikeshare plan": "Paylaşımlı bisiklet planı yok",

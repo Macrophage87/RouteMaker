@@ -1724,6 +1724,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "All paved": "पूरी तरह पक्की सड़क",
   // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} व्यस्त सड़क पर",
+  "Less stopping": "कम रुकना",
+  "{change} turns": "{change} मोड़",
+  "{change} unpaved": "{change} कच्ची सड़क",
+  "{change} stopped": "{change} रुकना",
   "Nearest by bike from here": "यहाँ से साइकिल से सबसे पास",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "यहाँ Metro या बस का कोई मेल नहीं बन सकता। पूरा रास्ता साइकिल से आज़माएँ।",
   "No bikeshare plan": "बाइकशेयर योजना नहीं",

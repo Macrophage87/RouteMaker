@@ -326,11 +326,33 @@ def _use_roads(name: str, html: str) -> str:
     return html
 
 
+# Go's Starts are its two options that change the most (the owner, 2026-12-16: "just show the 2 most
+# consequential differences"), Less stopping among them (lib/neighbours.ts keptNeighbours).
+R_GO_STARTS = {
+    "using": [
+        (
+            """In Go, <strong>More direct</strong> and <strong>Calmer</strong> sit above
+<strong>Start ride</strong>""",
+            """In Go, the two options that change the most, such as <strong>More direct</strong>,
+<strong>Calmer</strong> or <strong>Less stopping</strong>, sit above <strong>Start ride</strong>""",
+            1,
+        ),
+    ],
+    "ride-types": [
+        (
+            """In Go, press <strong>More direct</strong> or <strong>Calmer</strong> above Start ride""",
+            """In Go, press one of the two options above Start ride, such as <strong>Calmer</strong>
+or <strong>Less stopping</strong>,""",
+            1,
+        ),
+    ],
+}
+
 def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
     html = _use_roads(name, html)
-    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND
+    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND, R_GO_STARTS
     for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

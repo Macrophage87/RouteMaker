@@ -8,7 +8,10 @@ import { candidateFieldset } from "./candidatePicker.ts";
 import { announceHow, candidateRoute, candidateRows, candidatesHint, NEIGHBOURS_HINT, YOUR_SETTING } from "./candidates.ts";
 import { startDials } from "./dials.ts";
 import {
+  ASK_LESS_STOPPING_S,
+  consequence,
   differsEnough,
+  LESS_STOPPING_BY,
   displacedBy,
   keptNeighbours,
   MAX_GO_OPTIONS,
@@ -524,38 +527,41 @@ test("the short figures are in the rider's units: kilometres alone in metric", (
   }
 });
 
-test("each Start: its row in the choice, its name and its short figures; none without More direct or Calmer", () => {
+test("each Start: its row in the choice, its name and its short figures, most consequential first; none without any", () => {
   const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
   const other = route({ duration_s: 2400 });
   const answer = { ...OWN, candidates: [other] };
   const picked = withNeighbours(answer, keptNeighbours(answer, [option("direct", DIRECT), option("calmer", calmer)], "default", undefined, 0, true), true);
+  // Calmer takes all the busy riding off; More direct saves 4 min of 30.
   assert.deepEqual(neighbourStarts(picked), [
-    { index: 2, kind: "direct", short: "−4 min, +0.6 mi busy" },
-    { index: 3, kind: "calmer", short: "−0.6 mi busy, +3 min" },
+    { index: 2, kind: "calmer", short: "−0.6 mi busy, +3 min" },
+    { index: 3, kind: "direct", short: "−4 min, +0.6 mi busy" },
   ]);
-  assert.equal(candidateRoute(picked, 3)?.neighbour?.kind, "calmer", "each index is that option's row");
+  assert.equal(candidateRoute(picked, 2)?.neighbour?.kind, "calmer", "each index is that option's row");
   assert.deepEqual(withoutStartOptions(picked)?.candidates, [other], "the routes chip: the router's own route");
   assert.deepEqual(neighbourStarts(answer), []);
   assert.deepEqual(neighbourStarts(null), []);
   assert.equal(withoutStartOptions(answer), answer);
 });
 
-test("Go: More direct and Calmer have their own room; Fewer turns and All paved are rows, and none pushes out the router's own routes (S2); said as above Start ride (S3)", () => {
+test("Go: the two most consequential options are Starts, the others rows, and none pushes out the router's own routes (S2); said as above Start ride (S3)", () => {
   const calmer = route({ duration_s: 1980, s: [4448, 2000, 0, 0] });
   const both = [option("direct", DIRECT), option("calmer", calmer)];
   const [r2, r3] = [route({ duration_s: 2400 }), route({ duration_s: 2600 })];
   const three = { ...OWN, candidates: [r2, r3] };
   const kept = keptNeighbours(three, both, "default", undefined, 0, true);
-  assert.deepEqual(kept.map((r) => r.neighbour?.kind), ["direct", "calmer"]);
+  assert.deepEqual(kept.map((r) => r.neighbour?.kind), ["calmer", "direct"]);
+  assert.ok(kept.every((r) => r.neighbour?.start));
   const picked = withNeighbours(three, kept, true);
   assert.deepEqual(picked?.candidates?.slice(0, 2), [r2, r3], "Route 2 and Route 3 stay");
   assert.equal(picked?.candidates?.length, 4);
   assert.equal(displacedBy(three, picked, kept), 0);
-  assert.equal(neighboursSaid(kept, 0, true), "More direct and Calmer added above Start ride.");
-  assert.equal(neighboursSaid(kept.slice(1), 0, true), "Calmer added above Start ride.");
+  assert.equal(neighboursSaid(kept, 0, true), "Calmer and More direct added above Start ride.");
+  assert.equal(neighboursSaid(kept.slice(1), 0, true), "More direct added above Start ride.");
   // A route already chosen does not hold the Starts back in Go: they are not rows of the routes chip.
   assert.equal(keptNeighbours(three, both, "default", undefined, 2, true).length, 2);
-  // All four: More direct and Calmer as Starts, at most MAX_GO_OPTIONS, and Fewer turns and All paved as rows.
+  // All four: Calmer and All paved take all the busy and all the unpaved riding off (a tie keeps the kinds' order);
+  // Fewer turns half the turns, More direct 5 min of 30. Those two are rows.
   const own = route({ description: turning(16), stress_spans: unpavedSpans(1000) });
   const fewer = route({ description: turning(8), stress_spans: unpavedSpans(1000) });
   const paved = route({ description: turning(16), stress_spans: unpavedSpans(0), distance_m: 6200 });
@@ -566,22 +572,61 @@ test("Go: More direct and Calmer have their own room; Fewer turns and All paved 
     option("paved", paved),
   ];
   const all = keptNeighbours(own, four, "default", undefined, 0, true);
-  assert.deepEqual(all.map((r) => r.neighbour?.kind), ["direct", "calmer", "fewer_turns", "paved"]);
+  assert.deepEqual(all.map((r) => r.neighbour?.kind), ["calmer", "paved", "direct", "fewer_turns"]);
   const pickedAll = withNeighbours(own, all, true);
   // The rows first, the Starts last, so the routes chip's rows keep their indices.
-  assert.deepEqual(pickedAll?.candidates?.map((r) => r.neighbour?.kind), ["fewer_turns", "paved", "direct", "calmer"]);
+  assert.deepEqual(pickedAll?.candidates?.map((r) => r.neighbour?.kind), ["direct", "fewer_turns", "calmer", "paved"]);
   assert.equal(neighbourStarts(pickedAll).length, MAX_GO_OPTIONS);
-  assert.deepEqual(neighbourStarts(pickedAll).map((s) => s.index), [3, 4]);
-  assert.deepEqual(withoutStartOptions(pickedAll)?.candidates?.map((r) => r.neighbour?.kind), ["fewer_turns", "paved"]);
-  assert.equal(neighboursSaid(all, 0, true), "More direct and Calmer added above Start ride. Fewer turns and All paved added to the route choice.");
-  // With the router's own two, one row is left: Fewer turns has it, and Route 2 and Route 3 stay.
+  assert.deepEqual(neighbourStarts(pickedAll).map((s) => [s.index, s.kind]), [[3, "calmer"], [4, "paved"]]);
+  assert.deepEqual(withoutStartOptions(pickedAll)?.candidates?.map((r) => r.neighbour?.kind), ["direct", "fewer_turns"]);
+  assert.equal(neighboursSaid(all, 0, true), "Calmer and All paved added above Start ride. More direct and Fewer turns added to the route choice.");
+  // With the router's own two, one row is left: More direct has it, and Route 2 and Route 3 stay.
   const withTwo = { ...own, candidates: [r2, r3] };
   const keptTwo = keptNeighbours(withTwo, four, "default", undefined, 0, true);
-  assert.deepEqual(keptTwo.map((r) => r.neighbour?.kind), ["direct", "calmer", "fewer_turns"]);
+  assert.deepEqual(keptTwo.map((r) => r.neighbour?.kind), ["calmer", "paved", "direct"]);
   assert.deepEqual(withNeighbours(withTwo, keptTwo, true)?.candidates?.slice(0, 3), [r2, r3, keptTwo[2]]);
-  // With three of its own, the rows are full: no Fewer turns or All paved, and the Starts still come.
+  // With three of its own, the rows are full: only the Starts come.
   const withThree = { ...own, candidates: [r2, r3, route({ duration_s: 2700 })] };
-  assert.deepEqual(keptNeighbours(withThree, four, "default", undefined, 0, true).map((r) => r.neighbour?.kind), ["direct", "calmer"]);
+  assert.deepEqual(keptNeighbours(withThree, four, "default", undefined, 0, true).map((r) => r.neighbour?.kind), ["calmer", "paved"]);
+});
+
+test("consequence: an option's largest gain as a share of that figure on the rider's own route", () => {
+  assert.ok(Math.abs(consequence(OWN, DIRECT) - 240 / 1800) < 1e-9, "4 min of 30");
+  assert.equal(consequence(OWN, route({ s: [4000, 2000, 0, 0] })), 1, "all the busy riding off");
+  assert.equal(consequence(route({ junction_delay_s: 300 }), route({ junction_delay_s: 120 })), 0.6, "3 of 5 min stopped");
+  assert.equal(consequence(OWN, route({ duration_s: 2000 })), 0, "a cost alone gains nothing");
+});
+
+// --- Less stopping (the owner, 2026-12-16: "less stop time") ------------------------------------------------------------
+
+test("Less stopping is asked for in Go only, where the route waits 2 min or more and its waits do not weigh the most already", () => {
+  const waits = route({ junction_delay_s: ASK_LESS_STOPPING_S });
+  assert.deepEqual(neighbourKinds(waits, true), ["direct", "calmer", "less_waiting"]);
+  assert.equal(neighbourKinds(waits, false), null, "Plan has its own wait weight");
+  assert.deepEqual(neighbourKinds(route({ junction_delay_s: ASK_LESS_STOPPING_S - 1 }), true), ["direct", "calmer"]);
+  const most = route({ junction_delay_s: 600, dials: { wait_weight: 5 } as RouteResponse["dials"] });
+  assert.deepEqual(neighbourKinds(most, true), ["direct", "calmer"]);
+  assert.deepEqual(neighbourKinds({ ...waits, preset: "bikeshare" }, true), ["direct", "calmer"]);
+});
+
+test("Less stopping is kept only where it waits a minute or more less; its line, its Start's figures and a ride on it", () => {
+  const own = route({ junction_delay_s: 300 });
+  const less = route({ junction_delay_s: 300 - LESS_STOPPING_BY, duration_s: 1860, distance_m: 6100 });
+  const kept = keptNeighbours(own, [option("less_waiting", less)], "default", undefined, 0, true);
+  assert.equal(kept[0].neighbour?.line, "1 min less stopping, 1 min longer");
+  assert.equal(shortTradeoff(own, less, "less_waiting"), "−1 min stopped, +1 min");
+  assert.deepEqual(keptNeighbours(own, [option("less_waiting", route({ junction_delay_s: 300 - LESS_STOPPING_BY + 1 }))], "default", undefined, 0, true), []);
+  const dials = startDials("default");
+  assert.deepEqual(rideDials(dials, kept[0]), { ...dials, stress: 70, waitWeight: 5 });
+});
+
+test("a named option's Start says what it is named for first, then its cost: two figures at most", () => {
+  const own = route({ description: turning(16) });
+  // 8 fewer turns, 3 min longer and 0.6 mi more busy: the turns and the first cost.
+  const fewer = route({ description: turning(8), duration_s: 1980, s: [3000, 2000 - 966, 1000 + 966, 0] });
+  assert.equal(shortTradeoff(own, fewer, "fewer_turns"), "−8 turns, +3 min");
+  assert.equal(shortTradeoff(own, route({ stress_spans: unpavedSpans(0) }), "paved"), "");
+  assert.equal(shortTradeoff(route({ stress_spans: unpavedSpans(1000) }), route({ stress_spans: unpavedSpans(0), duration_s: 1500 }), "paved"), "−0.6 mi unpaved, −5 min");
 });
 
 test("a ride on an option chosen by its Start re-routes at that option's setting (S4)", () => {

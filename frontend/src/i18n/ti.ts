@@ -1724,6 +1724,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "All paved": "ኩሉ ዝተነጸፈ",
   // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} ብዙሕ ትራፊክ ዘለዎ",
+  "Less stopping": "ውሑድ ምቁራጽ",
+  "{change} turns": "{change} ምጥዋያት",
+  "{change} unpaved": "{change} ዘይተነጸፈ",
+  "{change} stopped": "{change} ደው ምባል",
   "Nearest by bike from here": "ካብዚ ብብሽክለታ ዝቐረበ",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "ኣብዚ ዝኾነ ምትእስሳር Metro ወይ ኣውቶቡስ ክውጠን ኣይክእልን። ምሉእ መገዲ ብብሽክለታ ፈትኑ።",
   "No bikeshare plan": "መደብ ሓባር ብሽክለታ የለን",

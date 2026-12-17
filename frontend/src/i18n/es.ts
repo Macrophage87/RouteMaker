@@ -834,6 +834,10 @@ export const ES: Readonly<Record<string, string>> = {
   "All paved": "Todo pavimentado",
   // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} con tráfico",
+  "Less stopping": "Menos paradas",
+  "{change} turns": "{change} giros",
+  "{change} unpaved": "{change} sin pavimentar",
+  "{change} stopped": "{change} detenido",
   "1 alert": "1 alerta",
   "{count} alerts": "{count} alertas",
   "{count} routes": "{count} rutas",

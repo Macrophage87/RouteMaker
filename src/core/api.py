@@ -281,6 +281,10 @@ EndingName = Literal[bikeshare.ENDING_DOCK, bikeshare.ENDING_OUTSIDE]
 StationId = Annotated[str, Field(min_length=1, max_length=64)]
 
 
+# The options POST /api/route/neighbours plans (`route_neighbours`).
+NeighbourKind = Literal["direct", "calmer", "fewer_turns", "paved", "less_waiting"]
+
+
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -406,13 +410,14 @@ class RouteIn(Schema):
             " types."
         ),
     )
-    options: list[Literal["direct", "calmer", "fewer_turns", "paved"]] | None = Field(
+    options: list[NeighbourKind] | None = Field(
         default=None,
-        max_length=4,
+        max_length=5,
         description=(
             "POST /api/route/neighbours only: which options to plan beside the rider's route."
             " null: direct and calmer (Go's More direct and Calmer). fewer_turns and"
-            " paved are the same setting with `fewer_turns` or `paved` on. Ignored by"
+            " paved are the same setting with `fewer_turns` or `paved` on; less_waiting"
+            " with `wait_weight` at its most (Go's Less stopping). Ignored by"
             " POST /api/route."
         ),
     )
@@ -5440,11 +5445,12 @@ LOOP_SHAPES_COST = 3
 
 
 class NeighbourOut(Schema):
-    kind: Literal["direct", "calmer", "fewer_turns", "paved"] = Field(
+    kind: NeighbourKind = Field(
         description=(
             "`direct`: two notches more traffic tolerant. `calmer`: the top of the slider"
             " (Go's Calmer). `fewer_turns`, `paved`: the rider's own setting with"
-            " `fewer_turns` or `paved` on (asked for with `options`)."
+            " `fewer_turns` or `paved` on; `less_waiting`: with `wait_weight` at"
+            " `presets.MAX_WAIT_WEIGHT` (asked for with `options`)."
         )
     )
     stress: int = Field(description="The traffic slider's position it was planned at.")
@@ -5520,6 +5526,11 @@ def route_neighbours(request, body: RouteIn):
         >= presets.FEWER_TURNS_PENALTY_S
         else same,
         "paved": None if body.paved or body.preset == presets.ROAD_BIKE else same,
+        # "Less stopping" (the owner, 2026-12-16: "less stop time"): junction waits weighed
+        # the most a caller may (`presets.MAX_WAIT_WEIGHT`); not where they already are.
+        "less_waiting": None
+        if presets.wait_weight_for(body.preset, body.wait_weight) >= presets.MAX_WAIT_WEIGHT
+        else same,
     }
     wanted = [
         (kind, at[kind])
@@ -5557,6 +5568,7 @@ def route_neighbours(request, body: RouteIn):
                 "candidates": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
+                **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
             }
         )
         for kind, notch in wanted
