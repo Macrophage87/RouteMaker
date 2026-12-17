@@ -1,12 +1,15 @@
 # Playbook: from an empty host to a recorded acceptance run
 
+> **Phase-1 history.** No acceptance run was recorded. The guides below are current; releases ship
+> by docs/RELEASING.md.
+
 This is the order of operations, with the commands, for standing RouteMaker up on a real host and
 running the phase-1 acceptance checklist (`docs/ACCEPTANCE.md`, `scripts/acceptance.py`) against
 it. It does not replace the three guides — `docs/DEPLOYMENT.md` says why each piece is the way it
 is, `docs/OPERATIONS.md` is the runbook for the second week, `docs/DEVELOPMENT.md` explains the
 variables — it puts their first-day steps in one line each, in the sequence they have to happen.
 Every command is copied from those guides; where this document and a guide disagree, the guide
-is wrong and this document is the newer one, so fix the guide.
+wins.
 
 Budget for a first pass: an afternoon to the first rebuild, then the rebuild itself (hours; the
 elevation download and eight Valhalla tile builds, one per routing graph, the list in
@@ -46,7 +49,7 @@ What changes locally:
   its true peak for a DC-region build is unmeasured (`handoff.md` §7), which is why the plan sizes
   the host at 32 GB; 16 GB will probably do, less is a gamble. Disk: 50 GB free for the extract,
   the elevation tiles and two tile sets, and the rebuild refuses to start under 20 GiB.
-- **Time.** The same as on a server; the elevation download and the seven tile builds take hours
+- **Time.** The same as on a server; the elevation download and the eight tile builds take hours
   wherever they run.
 - **What it cannot tell you.** Whether the certificate is issued, the name resolves, the firewall
   is right, or the sizing holds under real traffic. Everything else in A1 to A6 is the same path.
@@ -236,8 +239,8 @@ On a fresh host this is the runbook's two-phase first rebuild, and the script fo
           --volume-source ddot --volume-year 2024 --aadt-property AADT
   ```
 
-- **Second run** (hours): elevation tiles from 3DEP, the seven variant tile builds (standard,
-  no-trail, ebike, weekend, offroad, mtb and paved), validation,
+- **Second run** (hours): elevation tiles from 3DEP, the eight variant tile builds (standard,
+  no-trail, ebike, weekend, offroad, mtb, paved and paved-weekend), validation,
   the swap. The script polls the run row every minute up to eight hours; `docker compose logs -f
   rebuild` in another terminal shows the stages. When it succeeds the script checks the promotion
   links, restarts the routers that are running, sends a canary route to each, and runs `check_operations`.

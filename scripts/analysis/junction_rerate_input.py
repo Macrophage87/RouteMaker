@@ -20,7 +20,9 @@ rated for Constitution Ave (LTS 4.5) was read for every left at Pennsylvania Ave
   roads, into one item per group, each with the arms on its own nodes and the other nodes
   nearest it, and a new id (`j` and its smallest node id, as the export's);
 - adds `rider_reports` from `--reports` (`{"<node id>": ["what the rider saw", ...]}`), to the
-  item holding that node: what a rider saw on the spot, which the brief weighs as evidence.
+  item holding that node: what a rider saw on the spot, which the brief weighs as evidence;
+- adds `gap_wait_s`, the computed wait for a gap across the busiest road where nothing stops
+  it (`routemaker.gap_wait`), for the raters to weigh.
 
 Ways and nodes are read from the OpenStreetMap API in batches (`--cache` keeps them); an arm
 whose way is gone from the map is left out. Writes `items.jsonl` (the raters' input) and
@@ -36,9 +38,13 @@ import argparse
 import gzip
 import json
 import math
+import sys
 import time
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from routemaker.gap_wait import item_gap_wait_s  # noqa: E402
 
 API = "https://api.openstreetmap.org/api/0.6"
 # Two junction nodes this far apart are two intersections, not the carriageways of one road:
@@ -180,6 +186,7 @@ def items_of(item: dict, ways: dict, nodes: dict, reports: dict[str, list[str]])
     if len(parts) <= 1:
         _with_turn_lanes(item, ways)
         _add_reports(item, reports)
+        item["gap_wait_s"] = item_gap_wait_s(item)
         return [item]
     # Crosswalk, driveway and path nodes go with the nearest intersection.
     fixed = [frozenset(g) for g in parts]
@@ -214,6 +221,7 @@ def items_of(item: dict, ways: dict, nodes: dict, reports: dict[str, list[str]])
         piece["lat"] = round(sum(p[1] for p in pts) / len(pts), 6)
         _with_turn_lanes(piece, ways)
         _add_reports(piece, reports)
+        piece["gap_wait_s"] = item_gap_wait_s(piece)
         out.append(piece)
     return out
 

@@ -128,8 +128,22 @@ TIME = Question(
 
 #: A long DDOT road-closure permit's one question (core.survey_spots permit spots; the owner,
 #: 2026-12-14: "Maybe a permit closure could be a survey spot that if is marked yes turns it on").
-#: Asked alone: no "When", no time of day.
-ROAD_CLOSED = Question("road_closed", "Is this road closed?", (("yes", "Yes"), ("no", "No")))
+#: Asked alone: no "When", no time of day. Four answers, short (the owner, 2026-12-16: "We don't
+#: want a novel on a routing app"); only "closed" counts as closed, and the other three as open.
+ROAD_CLOSED = Question(
+    "road_closed",
+    "Is this road closed?",
+    (
+        ("open", "Fully open"),
+        ("debris", "Debris, no delays"),
+        ("delays", "Open, with delays"),
+        ("closed", "Fully closed"),
+    ),
+)
+#: The permit answer that says the road is closed; every other one says it is open.
+ROAD_SHUT = "closed"
+#: The Yes and No an older app still sends, read as the answers they meant.
+ROAD_CLOSED_OLD = {"yes": "closed", "no": "open"}
 
 _ORDER = ("bike_lane", "side_path", "lanes", "traffic", "speed_sign", "shoulder", "bikes_allowed")
 

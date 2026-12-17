@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -247,7 +247,8 @@ racks, scooter corrals with bike racks and its 2021 inventory of public racks)</
 speed limits, lane counts and traffic counts on state roads, from its Roadway Characteristics Inventory</td><td>Florida
 public records, public domain; published with FDOT's no warranties and disclaimer of liability notice</td></tr>
 <tr><th scope="row"><a href="https://ca.dep.state.fl.us/arcgis/rest/services/OpenData/OGT/MapServer/3">Florida DEP, Office of Greenways and Trails</a></th><td>Southwest Florida:
-which trails are open to bikes, from its Existing Trails layer</td><td>Florida public records, public
+which trails are open to bikes, and, once the Florida map is rebuilt, paved surfaces
+OpenStreetMap lacks, from its Existing Trails layer</td><td>Florida public records, public
 domain</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86">National
 Park Service, National Capital Region</a></th><td>Which park roads in the Washington area are open to cars, for the
@@ -337,7 +338,7 @@ weather sheet</td><td>U.S. public domain</td></tr>
 chance of thunder</td><td>U.S. government open data</td></tr>
 <tr><th scope="row"><a href="https://open-meteo.com/">Open-Meteo</a></th><td>Rain, thunderstorm and wind forecast along a route, in 15-minute steps from NOAA's models, and the hourly
 forecast (temperature, rain, snow, wind, drying) for the ride weather sheet</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td></tr>
-<tr><th scope="row"><a href="https://developer.garmin.com/gc-developer-program/courses-api/">Garmin Connect Developer Program, Courses API</a></th><td>Send to Garmin: courses you choose, sent to your Garmin Connect account</td><td>Garmin Connect Developer Program agreement</td></tr>
+<tr><th scope="row"><a href="https://developer.garmin.com/gc-developer-program/enterprise/courses-api/">Garmin Connect Developer Program, Courses API</a></th><td>Send to Garmin: courses you choose, sent to your Garmin Connect account</td><td>Garmin Connect Developer Program agreement</td></tr>
 <tr><th scope="row"><a href="https://cloud-api.wahooligan.com/">Wahoo Fitness Cloud API</a></th><td>Send to Wahoo: routes you choose, sent to your Wahoo app</td><td>Wahoo API agreement</td></tr>
 </tbody>
 </table>
@@ -406,6 +407,7 @@ forecast (temperature, rain, snow, wind, drying) for the ride weather sheet</td>
 <tr><th scope="row"><a href="https://doi.org/10.1016/j.trf.2018.06.032">Caviedes and Figliozzi (2018)</a></th><td>Stress at rush hour</td></tr>
 <tr><th scope="row"><a href="https://www.accessmagazine.org/spring-2001/bicyclists-hate-stop-signs">Fajans and Curry (2001)</a></th><td>The time a stop sign costs a rider</td></tr>
 <tr><th scope="row"><a href="https://www.trb.org/Main/Blurbs/175169.aspx">Highway Capacity Manual, 6th edition (2016)</a></th><td>Waiting for a gap in a busier road</td></tr>
+<tr><th scope="row"><a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2026/07/JTRG-D-26-01066.pdf">Furth, Obeng-Amoako and others (2026), crossing stress (xLTS)</a></th><td>The wait for a gap our junction raters are given</td></tr>
 <tr><th scope="row"><a href="https://transweb.sjsu.edu/sites/default/files/1711-Fang-Bicycle-Level-of-Stress-Crowdsourced-Route-Satisfaction.pdf">Harvey, Fang and Rodriguez (2019)</a></th><td>Why LTS levels are never averaged</td></tr>
 <tr><th scope="row"><a href="https://doi.org/10.17226/22350">NCHRP Report 766 and the bicycle-flow studies</a></th><td>Mass Ride capacity</td></tr>
 </tbody>
@@ -427,14 +429,14 @@ says "adapted".</li>
 Bike Comfort Index is cited, not credited: where the owner's review rates an Arlington street differently, the road
 panel's Why note says what the index calls it and why ours differs. Every Arlington
 street the index rates ends its Why line with the index's level, where it agrees too. Arlington's terms are still
-pending.</li>
+pending. The index's method: Arlington County, BikeArlington. <a href="https://www.bikearlington.com/wp-content/uploads/2024/12/bikearlington-bicycle-comfort-level-map-methodolgy-2024.pdf">Bicycle Comfort Level Map methodology</a> (2024).</li>
 </ul>
 
 </div></details>
 <p class="next">That is the last page. <a href="/about/how-it-works.html">Back to the overview</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

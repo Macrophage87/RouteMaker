@@ -281,6 +281,10 @@ EndingName = Literal[bikeshare.ENDING_DOCK, bikeshare.ENDING_OUTSIDE]
 StationId = Annotated[str, Field(min_length=1, max_length=64)]
 
 
+# The options POST /api/route/neighbours plans (`route_neighbours`).
+NeighbourKind = Literal["direct", "calmer", "fewer_turns", "paved", "less_waiting"]
+
+
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -406,13 +410,14 @@ class RouteIn(Schema):
             " types."
         ),
     )
-    options: list[Literal["direct", "calmer", "fewer_turns", "paved"]] | None = Field(
+    options: list[NeighbourKind] | None = Field(
         default=None,
-        max_length=4,
+        max_length=5,
         description=(
             "POST /api/route/neighbours only: which options to plan beside the rider's route."
             " null: direct and calmer (Go's More direct and Calmer). fewer_turns and"
-            " paved are the same setting with `fewer_turns` or `paved` on. Ignored by"
+            " paved are the same setting with `fewer_turns` or `paved` on; less_waiting"
+            " with `wait_weight` at its most (Go's Less waiting). Ignored by"
             " POST /api/route."
         ),
     )
@@ -540,6 +545,18 @@ class RouteIn(Schema):
             'v0.8.2, Ride\'s "Road closed" button: stretches of road the rider found closed on'
             " this ride, each a line of [lon, lat] pairs, left out of the plan as a closure is."
             " Sent with the ride's re-plans only; never remembered by the server."
+        ),
+    )
+    left_line: list[LonLat] = Field(
+        default_factory=list,
+        max_length=50,
+        description=(
+            "With `ride_replan`: the stretch of the planned line the rider just left on an"
+            " automatic re-route, [lon, lat] pairs. The route is planned without it first, so"
+            " the rider is sent on from the street they turned onto rather than back round to"
+            " it; the route back along it is kept only where that saves half a mile or nothing"
+            " else is found. Not a closure: nothing is said of it. Never remembered by the"
+            " server."
         ),
     )
     lang: str = Field(
@@ -3393,6 +3410,9 @@ class RouteBody(Schema):
     # The seconds of `duration_s` the route's junctions add (stops, yields, signals;
     # `routemaker.junction_delay`), which the router's own time leaves out.
     junction_delay_s: float = 0.0
+    # A ride's re-route on a busy road turned round at the signal ahead
+    # (`routing._turn_at_signal`): the metres along the line to it. Null on every other route.
+    turns_at_m: float | None = None
     # Where along the line `duration_s` falls, as [fraction of the length, seconds], hills
     # and junction waits in place (`routemaker.time_marks`), for a ride's arrival times.
     # Null where the router gave no time; the front end then spreads the time evenly.
@@ -3499,10 +3519,10 @@ class RouteBody(Schema):
         default=None,
         description=(
             "What the red-crossing pass did (`core.red_crossings`): where the crossing search"
-            " did not run over the whole route, the way round a red junction still on it, asked"
-            " for once. Null where the pass did not run (the search covered the route, a loop,"
-            " a first route, a followed or drawn line, a Mass Ride) and on the routes to choose"
-            " from."
+            " did not run over the whole route, the way round the red junctions, then the"
+            " orange ones, still on it, stretch by stretch and then one by one. Null where the"
+            " pass did not run (the search covered the route, a loop, a first route, a followed"
+            " or drawn line, a Mass Ride) and on the routes to choose from."
         ),
     )
     winding: WindingOut | None = Field(
@@ -3696,12 +3716,36 @@ class RedCrossingsOut(Schema):
     )
     limited: str | None = Field(
         description=(
-            "Why it stopped short: `time`, `unread` (the route or the way round could not be"
-            " read), `no_route` (the router has no way round) or `error`; null where it ran."
+            "Why it stopped short: `time` (out of the plan's time), `time_orange` (out of time"
+            " after every red; only oranges left), `asks` (its most router calls made, or its"
+            " own time spent), `unread` (the route or the way round could not be read),"
+            " `no_route` (the router has no way round) or `error`; null where it ran."
         )
     )
     reds_after: int | None = Field(
         description="The red junctions on the way round; null where none was read."
+    )
+    busy: int | None = Field(
+        default=None,
+        description=(
+            "The busy crossings on the route it read, and on each way round it took: the reds,"
+            " and where no search ran the orange ones (LTS 3 or worse) too; null where it"
+            " could not read it."
+        ),
+    )
+    asked: int = Field(
+        default=0,
+        description=(
+            "The busy crossings it asked a way round, alone or with the others on their"
+            " stretch, once the router answered."
+        ),
+    )
+    avoided: int = Field(default=0, description="The busy crossings it took a way round.")
+    unasked: int | None = Field(
+        default=None,
+        description=(
+            "The busy crossings left that it never asked round; null where the route was not read."
+        ),
     )
     lts4_refused: int = Field(
         default=0,
@@ -5373,8 +5417,9 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
 # --- Go's "More direct" and "Calmer" (the owner, 2026-10-16) --------------------------------
 #
 # POST /api/route/neighbours plans the rider's trip a step more traffic tolerant and a step
-# calmer than the rider's own setting (`presets.stress_notches`), for Go to offer beside
-# the rider's own route. Go asks once its own route is shown, and never waits on the answer:
+# calmer than the rider's own setting (`presets.stress_notches`), and the named options asked
+# for (`options`), for Go to offer beside the rider's own route (its two that change the most
+# as Starts). Go asks once its own route is shown, and never waits on the answer:
 # a plan or a ride's re-route asked for meanwhile is sent at once (frontend
 # lib/routeScheduler.ts). So this request never takes a slot a plan needs (on a pool of
 # two, beta's, a slot the rider's own plan needs: `ratelimit._free_beside`): it has routing's
@@ -5401,11 +5446,12 @@ LOOP_SHAPES_COST = 3
 
 
 class NeighbourOut(Schema):
-    kind: Literal["direct", "calmer", "fewer_turns", "paved"] = Field(
+    kind: NeighbourKind = Field(
         description=(
             "`direct`: two notches more traffic tolerant. `calmer`: the top of the slider"
             " (Go's Calmer). `fewer_turns`, `paved`: the rider's own setting with"
-            " `fewer_turns` or `paved` on (asked for with `options`)."
+            " `fewer_turns` or `paved` on; `less_waiting`: with `wait_weight` at"
+            " `presets.MAX_WAIT_WEIGHT` (asked for with `options`)."
         )
     )
     stress: int = Field(description="The traffic slider's position it was planned at.")
@@ -5481,6 +5527,11 @@ def route_neighbours(request, body: RouteIn):
         >= presets.FEWER_TURNS_PENALTY_S
         else same,
         "paved": None if body.paved or body.preset == presets.ROAD_BIKE else same,
+        # "Less waiting" (the owner, 2026-12-16: "less stop time"): junction waits weighed
+        # the most a caller may (`presets.MAX_WAIT_WEIGHT`); not where they already are.
+        "less_waiting": None
+        if presets.wait_weight_for(body.preset, body.wait_weight) >= presets.MAX_WAIT_WEIGHT
+        else same,
     }
     wanted = [
         (kind, at[kind])
@@ -5494,20 +5545,27 @@ def route_neighbours(request, body: RouteIn):
             )
         )
     ]
-    # Each plan past the two the decorator counted is counted too (Go's More direct and
-    # Calmer, then Fewer turns and All paved): where the client has not the room, the
-    # last ones are left out, never the request refused, and nothing is counted for them
-    # (`ratelimit.take`), so the client's next plan is not refused for options it never got.
-    # A plan of many points counts as several (`plan_cost`), each option alike.
-    extra = len(wanted) * plan_cost(body.points) - NEIGHBOURS_COST
-    if extra > 0:
+    # Each plan past the two the decorator counted is counted too (in the order asked: Go's
+    # More direct and Calmer, then Fewer turns, All paved and Less waiting): where the client
+    # has not the room for all, the last ones are left out, as many as it takes, never the
+    # request refused, and nothing is counted for them (`ratelimit.take`), so the client's
+    # next plan is not refused for options it never got. A plan of many points counts as
+    # several (`plan_cost`), each option alike.
+    cost = plan_cost(body.points)
+    if len(wanted) * cost > NEIGHBOURS_COST:
         client = ratelimit.client_key(ratelimit.client_address(request))
-        if not ratelimit.take(ratelimit.ROUTING, client, extra).allowed:
-            # Only what the decorator's count already paid for. A plan of more than 25 points
-            # costs more than the decorator's two, so there none is planned: one plan of up to
-            # 200 points for two would be a cheap way past the many-point charge (the v0.28.0
-            # release review).
-            wanted = wanted[: NEIGHBOURS_COST // plan_cost(body.points)]
+        # At least what the decorator's count already paid for. A plan of more than 25 points
+        # costs more than the decorator's two, so there none is planned without room: one
+        # plan of up to 200 points for two would be a cheap way past the many-point charge
+        # (the v0.28.0 release review).
+        paid = NEIGHBOURS_COST // cost
+        keep = len(wanted)
+        while (
+            keep > paid
+            and not ratelimit.take(ratelimit.ROUTING, client, keep * cost - NEIGHBOURS_COST).allowed
+        ):
+            keep -= 1
+        wanted = wanted[:keep]
     # The plans' budget runs out NEIGHBOURS_BUDGET_S from now, read as a plan's own budget.
     started = routing.clock() - (routing.PLAN_BUDGET_S - NEIGHBOURS_BUDGET_S)
     bodies = {
@@ -5518,6 +5576,7 @@ def route_neighbours(request, body: RouteIn):
                 "candidates": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
+                **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
             }
         )
         for kind, notch in wanted
@@ -7455,6 +7514,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         ride_replan=body.ride_replan,
         dirt_ridden=body.ride_replan and body.dirt_ridden,
         ahead_only=body.ahead_only,
+        left=tuple((p[0], p[1]) for p in body.left_line) if body.ride_replan else (),
         dirt_closed=body.ride_replan and body.dirt_closed,
         mtb_done=(body.ride_replan and body.mtb_done) or _no_mtb_trails(body),
     )
