@@ -63,3 +63,25 @@ def test_the_ride_types_page_gives_the_codes_slider_start_and_gate_price() -> No
     assert gate_min == 15
     assert re.search(rf"few gates or barriers \(each counts about {gate_min:.0f} minutes", page)
     assert "about 5 minutes, against 30" not in page
+
+
+def test_from_v0_43_0_citations_are_parenthetical_numbers_linking_their_sources(
+    tmp_path: Path,
+) -> None:
+    """The owner, 2026-12-16: "The numbered list with parenthetical citations." From v0.43.0 a
+    citation reads "(3)" or "(3, 7)", each number a link to its item in the numbered Sources list
+    named "Source n"; no superscript "[n]" is left (docs/generator/v430.py)."""
+    build(tmp_path, DOCS_RELEASE="0.43.0")
+    one = r'<a href="#ref-(\d+)" aria-label="Source \1">\1</a>'
+    marker = re.compile(rf'<span class="cite">\({one}(?:, {one.replace("1", "2")})*\)</span>')
+    cited_pages = 0
+    for p in sorted(tmp_path.glob("*.html")):
+        page = p.read_text(encoding="utf-8")
+        assert '<sup class="cite">' not in page and not re.search(r">\[\d+\]</a>", page), p.name
+        spans = re.findall(r'<span class="cite">.*?</span>', page)
+        odd = [s for s in spans if not marker.fullmatch(s)]
+        assert odd == [], (p.name, odd[:1])
+        listed = set(re.findall(r'<li id="ref-(\d+)">', page))
+        assert set(re.findall(r'href="#ref-(\d+)"', page)) <= listed, p.name
+        cited_pages += bool(spans)
+    assert cited_pages >= 9

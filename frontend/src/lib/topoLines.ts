@@ -7,8 +7,11 @@
  * The owner, 2026-10-10: "For topo, have the lines scale with zoom." So the spacing follows the zoom:
  * every 100 ft (30 m) at zoom 12 and below, 40 ft (12 m) at zoom 13, 20 ft (6 m) from zoom 14 in;
  * every fifth line an index line, heavier and labelled in feet with metres in brackets; and every
- * line widens as the map zooms in. The archive's three layers carry the lines by the coarsest spacing
- * each belongs to (`c100`, `c40`, `c20`), each only from the zoom it is first drawn at, so this file
+ * line widens as the map zooms in. The owner, 2026-12-17: "show topo lines at every map zoom, just reduce
+ * the frequency of the lines": below zoom 10, every 200 ft (61 m) at zoom 9, 500 ft (152 m) at 8 and
+ * 1,000 ft (305 m) at 7, the map's lowest. The archive's three layers carry the lines by the coarsest
+ * spacing each belongs to (`c100`, `c40`, `c20`), each only from the zoom it is first drawn at, and three
+ * overview layers (`c1000`, `c500`, `c200`) every multiple of their spacing at one zoom each, so this file
  * and the build script share the numbers below (tests/test_build_contours.py reads them from here).
  *
  * The look is written here for this map: brown lines under the roads and labels, as topographic maps
@@ -34,8 +37,8 @@ export const TOPO_PATH = "/basemap/contours.pmtiles";
 export const TOPO_URL = `pmtiles://${TOPO_PATH}`;
 /** The archive's elevation property: whole feet. */
 export const TOPO_ELEVATION = "ele_ft";
-/** The first zoom drawn (the archive's own lowest zoom), and the archive's highest (overzoomed past it). */
-export const TOPO_MIN_ZOOM = 10;
+/** The first zoom drawn (the archive's own lowest zoom, the map's lowest), and the archive's highest (overzoomed past it). */
+export const TOPO_MIN_ZOOM = 7;
 export const TOPO_MAX_ZOOM = 14;
 /** Every so many lines is an index line. */
 export const TOPO_INDEX_EVERY = 5;
@@ -52,9 +55,12 @@ export interface TopoBand {
   sourceLayers: readonly string[];
 }
 
-/** The owner's spacing by zoom (2026-10-10). Zoom 12 and below, 13, then 14 and in. */
+/** The owner's spacing by zoom (2026-10-10; below zoom 10, 2026-12-17). Zoom 7, 8, 9, 10 to 12, 13, then 14 and in. */
 export const TOPO_BANDS: readonly TopoBand[] = [
-  { minzoom: TOPO_MIN_ZOOM, maxzoom: 13, intervalFt: 100, sourceLayers: ["c100"] },
+  { minzoom: TOPO_MIN_ZOOM, maxzoom: 8, intervalFt: 1000, sourceLayers: ["c1000"] },
+  { minzoom: 8, maxzoom: 9, intervalFt: 500, sourceLayers: ["c500"] },
+  { minzoom: 9, maxzoom: 10, intervalFt: 200, sourceLayers: ["c200"] },
+  { minzoom: 10, maxzoom: 13, intervalFt: 100, sourceLayers: ["c100"] },
   { minzoom: 13, maxzoom: 14, intervalFt: 40, sourceLayers: ["c100", "c40"] },
   { minzoom: 14, maxzoom: 24, intervalFt: 20, sourceLayers: ["c100", "c40", "c20"] },
 ];
@@ -64,6 +70,13 @@ export const TOPO_SOURCE_LAYERS: readonly { layer: string; intervalFt: number; m
   { layer: "c100", intervalFt: 100, minzoom: 10 },
   { layer: "c40", intervalFt: 40, minzoom: 13 },
   { layer: "c20", intervalFt: 20, minzoom: 14 },
+];
+
+/** The overview layers below zoom 10, each every multiple of its spacing, tiled at its one zoom (build_contours.py OVERVIEWS). */
+export const TOPO_OVERVIEW_LAYERS: readonly { layer: string; intervalFt: number; zoom: number }[] = [
+  { layer: "c1000", intervalFt: 1000, zoom: 7 },
+  { layer: "c500", intervalFt: 500, zoom: 8 },
+  { layer: "c200", intervalFt: 200, zoom: 9 },
 ];
 
 /**
@@ -96,9 +109,14 @@ export const TOPO_WIDTHS = {
   index: [10, 0.8, 13, 1.1, 15, 1.5, 18, 2.4] as const,
 };
 
-/** Short, read on every focus; the spacings through lib/format.ts, feet first. */
-export const TOPO_LINES_HINT = t("Contours every {coarse}, {middle} at zoom 13, {fine} from 14.", { coarse: formatClimb(100 * METRES_PER_FOOT), middle: formatClimb(40 * METRES_PER_FOOT), fine: formatClimb(20 * METRES_PER_FOOT) });
+/** Short, read on every focus; the coarsest and finest spacings through lib/format.ts, feet first. */
+export const TOPO_LINES_HINT = t("Every {coarse} zoomed out, down to {fine} zoomed in.", { coarse: formatClimb(1000 * METRES_PER_FOOT), fine: formatClimb(20 * METRES_PER_FOOT) });
 export const TOPO_LINES_UNAVAILABLE_HINT = t("Not available on this server yet.");
+
+/** A band's index spacing: every fifth line, but every 1,000 ft zoomed out, so the few lines there are labelled. */
+export function topoIndexFt(band: TopoBand): number {
+  return Math.min(band.intervalFt * TOPO_INDEX_EVERY, Math.max(band.intervalFt, 1000));
+}
 
 type Expr = unknown[];
 const ele: Expr = ["get", TOPO_ELEVATION];
@@ -120,7 +138,7 @@ export function topoLayers(visible = true, dark: boolean = darkMapOn()): Record<
   const visibility = visible ? "visible" : "none";
   const colours = dark ? TOPO_DARK_COLOURS : TOPO_COLOURS;
   for (const band of TOPO_BANDS) {
-    const index = band.intervalFt * TOPO_INDEX_EVERY;
+    const index = topoIndexFt(band);
     for (const sourceLayer of band.sourceLayers) {
       const base = {
         source: TOPO_SOURCE_ID,

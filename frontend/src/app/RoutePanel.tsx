@@ -334,7 +334,7 @@ export interface RouteSectionProps {
   setScrubPoint: (point: LonLat | null) => void;
   choose: (index: number) => void;
   startRide: () => void;
-  /** Go's More direct and Calmer Starts (NeighbourStarts): chooses that row of the choice and starts the ride on it. */
+  /** Go's option Starts (NeighbourStarts): chooses that row of the choice and starts the ride on it. */
   startChoice?: (index: number) => void;
   /** Start pressed before Ride mode's code is in (lib/rideCodeWait.ts): shown busy while it waits. */
   startBusy?: boolean;
@@ -406,11 +406,11 @@ export interface TransitControls {
 export const RouteSection = planScoped(function RouteSection(props: RouteSectionProps) {
   const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
   const goMode = mode === "go";
-  // Go's More direct and Calmer are Start buttons of their own above Start (RouteSummary), so Go's radio group holds
-  // the router's own routes to choose from and Fewer turns and All paved, where there are any. While one of them is the
+  // Go's two most consequential options are Start buttons of their own above Start (RouteSummary), so Go's radio group
+  // holds the router's own routes to choose from and the other options, where there are any. While a Start's is the
   // route chosen (a ride on it just ended, or its line pressed on the map), the group holds every route, so the chosen
   // one shows checked (the v0.41.0 accessibility review, S1): none checked would say no route is chosen.
-  const startChosen = choice > 0 && isStartOption(candidateRoute(answer, choice)?.neighbour?.kind);
+  const startChosen = choice > 0 && isStartOption(candidateRoute(answer, choice)?.neighbour);
   const pickable = goMode && !startChosen ? withoutStartOptions(answer) : answer;
   const pickerRows = candidateRows(pickable);
   return (
@@ -514,7 +514,8 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
 });
 
 /**
- * Go's More direct and Calmer as Start buttons (the owner, 2026-12-14: "have a separate button for those, which state
+ * Go's two most consequential options as Start buttons, in the options' own order (lib/neighbours.ts keptNeighbours;
+ * first More direct and Calmer: the owner, 2026-12-14: "have a separate button for those, which state
  * the costs and benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy"
  * and "make the button one large color. Grey for more direct, green for calmer"): side by side above Start ride, each
  * one solid colour, its short name and the start icon, then its figures signed against the rider's own route
@@ -1010,8 +1011,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   // Start: the big button (Go), or the first of its row (Plan). In a browser, short rides only; a longer one goes to a bike computer (OD 255). The phone app rides any length.
   const start = rideable ? (
     <>
-      {/* Not marked busy where the ride opening is on Go's More direct or Calmer: its own Start is (NeighbourStarts). */}
-      <button type="button" className="start-button" ref={ride.startRef} onClick={ride.onStart} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour?.kind))) || undefined} aria-disabled={ride.busy || undefined} aria-describedby="start-ride-hint">
+      {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
+      <button type="button" className="start-button" ref={ride.startRef} onClick={ride.onStart} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || undefined} aria-describedby="start-ride-hint">
         <Icon name="play" />
         {startWord}
         <span className={goMode ? undefined : "visually-hidden"}>{rideWord}</span>
@@ -1308,7 +1309,7 @@ export const RouteSummary = planScoped(function RouteSummary({
             is last on screen. */}
         {/* Always there, Start or not: Send link needs no ride (Share live comes with Start alone). */}
         <div className="actions start-ride go-start">
-          {/* Go's More direct and Calmer as Start buttons, above Start ride: they come in after the route, and above
+          {/* Go's two option Starts, above Start ride: they come in after the route, and above
               it Start ride stays where it is, at the sheet's bottom edge (the 2026-12-14 review, B3). */}
           {!go.peek && start && ride.onStartChoice && (
             <NeighbourStarts

@@ -794,6 +794,60 @@ def blocked_rings(lines) -> list[list[list[float]]]:
     return rings[::-1]
 
 
+def left_rings(line, near=()) -> list[list[list[float]]]:
+    """The strips of the stretch of the planned line a rider just left on a re-route
+    (`routing.Dials.left`): trimmed `rules.TRIM_M` at its ends and cut where a way crosses it, as
+    a marked road is (`blocked_rings`), and never within `rules.NEAR_POINT_M` of `near` (the
+    rider), so the street they turned onto, and its corner, stay open."""
+    if len(line) < 2:
+        return []
+    cut = crossings([line])[0]
+    return rules.line_rings(line, rules.TRIM_M, near, crossings=cut)
+
+
+# A route rides back along the stretch the rider left (`rides_left`) where this much of it, past
+# the rider's corner (`rules.NEAR_POINT_M`) and its trimmed ends, lies within `LEFT_NEAR_M` of the
+# route's line: more than a cross street takes crossing it. Our default, unmeasured.
+LEFT_RIDDEN_M = 40.0
+LEFT_NEAR_M = rules.HALF_WIDTH_M
+LEFT_STEP_M = 5.0
+
+
+def rides_left(coordinates, line, near=()) -> bool:
+    """Whether the route's line (lon, lat pairs) runs along the stretch the rider left
+    (`left_rings`' `line`) for `LEFT_RIDDEN_M` or more, outside what `left_rings` keeps open."""
+    if len(coordinates) < 2 or len(line) < 2:
+        return False
+    lat0 = line[0][1]
+    stretch = [rules._xy(p[0], p[1], lat0) for p in line]
+    if rules._length(stretch) <= 2 * rules.TRIM_M:
+        return False
+    rider = [rules._xy(p[0], p[1], lat0) for p in near]
+    samples = [
+        s
+        for s in rules._samples(rules._trim(stretch, rules.TRIM_M), LEFT_STEP_M)
+        if all(math.dist(s, r) > rules.NEAR_POINT_M for r in rider)
+    ]
+    if not samples:
+        return False
+    xs = [x for x, _ in samples]
+    ys = [y for _, y in samples]
+    pad = LEFT_NEAR_M
+    route = [rules._xy(c[0], c[1], lat0) for c in coordinates]
+    segments = [
+        (a, b)
+        for a, b in zip(route, route[1:], strict=False)
+        if max(a[0], b[0]) >= min(xs) - pad
+        and min(a[0], b[0]) <= max(xs) + pad
+        and max(a[1], b[1]) >= min(ys) - pad
+        and min(a[1], b[1]) <= max(ys) + pad
+    ]
+    ridden = sum(
+        1 for s in samples if any(rules._to_segment(s, a, b) <= LEFT_NEAR_M for a, b in segments)
+    )
+    return ridden * LEFT_STEP_M >= LEFT_RIDDEN_M
+
+
 def foot_zones(
     points,
     when: str,

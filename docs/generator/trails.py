@@ -817,7 +817,7 @@ can count. Garmin's minimum grade is 3%.</li>
 <h3>How a climb is rated</h3>
 <p>Climb categories come from bike racing. The Tour de France ranks the climbs on each stage,
 from Category 4, the smallest, to Category 1, and above those "hors catégorie" (HC), French for beyond
-category{c('tdf')}. Race organizers choose each climb's category by judgement. Strava and Garmin turned
+category{c('tdf')}. Race organizers choose each climb's category by judgment. Strava and Garmin turned
 the idea into a formula, so that any climb anywhere can be categorized the same way, and RouteMaker
 uses their formula.</p>
 <p>A climb's score is its length in meters times its average grade in percent. This is the scale

@@ -52,8 +52,8 @@ test("the cue card keeps its height: a two-line slot for the instruction, one li
   assert.match(css, /\.cue-sheet-list li \{[^}]*font-size: max\(20px, 1em\);/);
   assert.match(css, /\.cue-sheet-list li\.cue-sheet-next \{\s*font-size: max\(24px, 1\.2em\);/);
   assert.match(ride, /for \(let px = Math\.floor\(parseFloat\(getComputedStyle\(line\)\.fontSize\)\) - 1; px >= CUE_TEXT_MIN_PX; px -= 1\)/);
-  // The small print is always there, empty too, so the card does not change height between cues.
-  assert.match(ride, /<p className="cue-more" aria-hidden="true">\s*\{cueShown\.rest\}\s*<\/p>/);
+  // The small print is always there, empty too, so the card does not change height between cues: rendered in
+  // RideNextStop.test.tsx ("the end with no side known").
 });
 
 test("the side buttons' words: under the round buttons where they fit, else 44 px pills, one column either way", () => {
