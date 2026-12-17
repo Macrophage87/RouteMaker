@@ -1019,6 +1019,8 @@ export function App() {
   // The spot whose card is open, the spots still to answer after a ride (one card after another), and the rider's count.
   const [surveySpot, setSurveySpot] = useState<SurveySpot | null>(null);
   const [surveyQueue, setSurveyQueue] = useState<SurveySpot[]>([]);
+  /** How many spots the ride's queue began with, for the card's "2 of 5". */
+  const [surveyOf, setSurveyOf] = useState(1);
   const [surveyMine, setSurveyMine] = useState<SurveyMine | null>(null);
   const [intervalsMinutes, setIntervalsMinutesState] = useState<IntervalsMinutes>(() => readIntervalsMinutes());
   const changeIntervalsMinutes = (minutes: IntervalsMinutes) => {
@@ -5432,6 +5434,7 @@ export function App() {
   // A spot picked on the map (or from the Layers list) drops what was left of a ride's queue.
   const pickSurveySpot = useCallback((spot: SurveySpot) => {
     setSurveyQueue([]);
+    setSurveyOf(1);
     setSurveySpot(spot);
   }, []);
   const saveEndedDraft = (draft: OpenDraft) => {
@@ -7932,6 +7935,13 @@ export function App() {
           setSurveyQueue(rest);
           setSurveySpot(next ?? null);
         }}
+        progress={{ at: surveyOf - surveyQueue.length, of: surveyOf }}
+        onSkip={() => {
+          // On to the next spot without sending: the skipped one stays on the map, to be asked another time.
+          const [next, ...rest] = surveyQueue;
+          setSurveyQueue(rest);
+          setSurveySpot(next ?? null);
+        }}
       />
       <BikeshareDocksOverlay
         active={docksActive}
@@ -8320,6 +8330,7 @@ export function App() {
           onSurvey={(passed) => {
             const [first, ...rest] = passed;
             setSurveyQueue(rest);
+            setSurveyOf(passed.length);
             setSurveySpot(first ?? null);
           }}
         />

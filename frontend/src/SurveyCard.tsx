@@ -4,16 +4,24 @@
  * Only "When" must be answered. A long DDOT permit's spot (the owner, 2026-12-14) asks only "Is this road closed?",
  * which must be answered. Send keeps the answers and the spot leaves the rider's map; Cancel keeps nothing.
  * Signed out, the card says to sign in and asks nothing. Escape is Cancel; on close the focus goes back where it was.
+ *
+ * The owner, 2026-12-16: a small still map shows where the spot is (rideStopMap.ts, the stop card's; the "?" drawn
+ * over it here, so it shows where no map can be made). The permit question has four short answers (Fully open,
+ * Debris no delays, Open with delays, Fully closed; only Fully closed is a Yes). With a ride's spots one after another
+ * (`progress`), the card says "2 of 5" and offers Skip: on to the next without sending, the skipped spot still asked
+ * on the map and after a later ride.
  */
 import { useEffect, useId, useRef, useState } from "react";
 import {
   loadSurveyQuestions,
   sendSurveyAnswers,
   surveyHeading,
+  surveyProgress,
   SURVEY_CANCEL,
   SURVEY_DONE,
   SURVEY_FAILED,
   SURVEY_LOADING,
+  SURVEY_MAP_LABEL,
   SURVEY_NEED_ANSWER,
   SURVEY_NEED_WHEN,
   SURVEY_SEND,
@@ -22,6 +30,7 @@ import {
   SURVEY_SENT_CLOSED,
   SURVEY_SENT_NO,
   SURVEY_SIGN_IN,
+  SURVEY_SKIP,
   type Fetch,
   type SurveyMine,
   type SurveyQuestion,
@@ -29,12 +38,24 @@ import {
 } from "./lib/surveySpots.ts";
 import { language, planLanguageAttributes } from "./lib/i18n.ts";
 
+/** Whether this browser can draw a map at all (a test's DOM cannot), as the stop card asks (RideStopCard.tsx). */
+function canDrawMap(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return !!(canvas.getContext?.("webgl2") ?? canvas.getContext?.("webgl"));
+  } catch {
+    return false;
+  }
+}
+
 export function SurveyCard({
   spot,
   origin,
   signedIn,
   onSent,
   onClose,
+  progress,
+  onSkip,
   fetcher,
 }: {
   spot: SurveySpot | null;
@@ -44,9 +65,14 @@ export function SurveyCard({
   onSent: (spot: SurveySpot, mine: SurveyMine) => void;
   /** `sent` when it closes on Done after a send (the next spot passed may follow); false on Cancel or Escape. */
   onClose: (sent: boolean) => void;
+  /** Which of a ride's spots this is: "2 of 5" shows, with Skip, when there is more than one. */
+  progress?: { at: number; of: number } | null;
+  /** Skip: on to the next spot without sending (the last one's Skip closes). */
+  onSkip?: () => void;
   fetcher?: Fetch;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
   const [questions, setQuestions] = useState<SurveyQuestion[] | null>(null);
@@ -88,6 +114,31 @@ export function SurveyCard({
     };
   }, [spot, signedIn, origin, fetcher]);
 
+  // The spot's small map, while its card is open: one per spot. The box and its "?" show on their own where no map can
+  // be made (no WebGL, a test's DOM).
+  useEffect(() => {
+    const host = mapRef.current;
+    if (!spot || !host || !canDrawMap()) return;
+    let gone = false;
+    let remove: (() => void) | null = null;
+    void import("./rideStopMap.ts")
+      .then(({ showStopMap }) => {
+        if (gone) return;
+        try {
+          remove = showStopMap(host, [spot.lon, spot.lat], []);
+        } catch {
+          // No map after all: the box and its mark on their own.
+        }
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      remove?.();
+    };
+  }, [spot]);
+
+  const queued = progress && progress.of > 1 ? progress : null;
+
   const send = async () => {
     if (!spot || sending) return;
     // "When" where the spot asks it; else (a permit's spot) every question.
@@ -101,7 +152,7 @@ export function SurveyCard({
     setSending(false);
     if (result.ok) {
       setSent(true);
-      const permitSaid = answers.road_closed !== "yes" ? SURVEY_SENT_NO : result.mine.closed ? SURVEY_SENT_CLOSED : SURVEY_SENT_CHECK;
+      const permitSaid = answers.road_closed !== "closed" ? SURVEY_SENT_NO : result.mine.closed ? SURVEY_SENT_CLOSED : SURVEY_SENT_CHECK;
       setSaid(asksWhen ? SURVEY_SENT : permitSaid);
       onSent(spot, result.mine);
     } else setSaid(result.said);
@@ -128,6 +179,13 @@ export function SurveyCard({
           }}
         >
           <h2 id={headingId}>{surveyHeading(spot.road)}</h2>
+          {queued && <p className="survey-progress">{surveyProgress(queued.at, queued.of)}</p>}
+          <div className="survey-card-map" role="img" aria-label={SURVEY_MAP_LABEL}>
+            <div ref={mapRef} className="survey-card-base" />
+            <span className="survey-card-pin" aria-hidden="true">
+              ?
+            </span>
+          </div>
           {!signedIn && <p>{SURVEY_SIGN_IN}</p>}
           {signedIn &&
             !sent &&
@@ -158,6 +216,11 @@ export function SurveyCard({
             {signedIn && !sent && questions && (
               <button type="submit" className="primary" aria-disabled={sending ? true : undefined}>
                 {SURVEY_SEND}
+              </button>
+            )}
+            {queued && onSkip && !sent && (
+              <button type="button" className="secondary" onClick={onSkip}>
+                {SURVEY_SKIP}
               </button>
             )}
             <button type="button" className="secondary" onClick={() => onClose(sent)}>

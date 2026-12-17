@@ -985,7 +985,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   NPS and Park Police closures often missing; the card says "Permit: road closed until Oct 20".
 - Use (v0.41.0): a permit that allows closing the road for 30 days or more in all is also a survey
   spot asking "Is this road closed?" while it is in force (`core.survey_spots`); an admin's Yes
-  closes the road until the permit ends.
+  closes the road until the permit ends. Since v0.43.0 the answers are Fully open, Debris, no
+  delays, Open, with delays, and Fully closed; only Fully closed counts as a Yes.
 - Publisher: District Department of Transportation.
 - Licence: CC BY 4.0 (confirmed by the owner, 2026-10-15 20:22 UTC). Not legal advice.
 

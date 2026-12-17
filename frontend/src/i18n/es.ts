@@ -2765,6 +2765,8 @@ export const ES: Readonly<Record<string, string>> = {
   "List spots near the map's center": "Ver los puntos cerca del centro del mapa",
   "You passed {n} survey spots. Answer them": "Pasaste por {n} puntos de encuesta. Respóndelos",
   "You passed 1 survey spot. Answer it": "Pasaste por 1 punto de encuesta. Respóndelo",
+  "{at} of {of}": "{at} de {of}",
+  "Map of the spot": "Mapa del punto",
   // Plan's Interval stretches layer (lib/intervals.ts, the v0.27.3 review); Spanish needs a native check.
   "Interval stretches": "Tramos para intervalos",
   "3 minutes or more with no stops, busy crossings or sharp turns, flat or uphill.": "3 minutos o más sin paradas, cruces con mucho tráfico ni curvas cerradas, en llano o cuesta arriba.",

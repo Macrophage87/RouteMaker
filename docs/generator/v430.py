@@ -12,6 +12,10 @@ Florida. The connector keeps out only points in no known area; the site refuses 
 Shenandoah Valley (core/offline_packs.py JOINED_REGIONS) and Southwest Florida (AREA_PACK_NAMES).
 The home area's closure sources cover Virginia's boxes too (core/workzones.py SOURCE_AREAS).
 
+v0.43.0: the survey card shows its spot on a small map; a permit spot's question has four answers (only
+Fully closed is a Yes); a ride's spots come one after another with "2 of 5" and Skip (the owner,
+2026-12-16).
+
 v0.43.0: in a national park, a road's `bicycle=yes` no longer opens it (only designated
 does), and a way leading into a park (an end inside) counts at 100 m inside, not only at half
 (`pipeline.restricted_areas.nps_closures`; Shenandoah's Red Gate and Fork Mountain fire roads).
@@ -122,6 +126,39 @@ ratings</a>.""",
             """The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.""",
+            1,
+        ),
+    ],
+}
+
+
+# The survey card (the owner, 2026-12-16; frontend/src/SurveyCard.tsx, routemaker.survey ROAD_CLOSED): a small
+# map of the spot, a permit's four answers (only Fully closed is a Yes), and a ride's spots one after another
+# with "2 of 5" and Skip.
+R_SURVEY_CARD = {
+    "using": [
+        (
+            """the spots you passed and have not answered.</li>""",
+            """the spots you passed and have not answered, one after another: the card says which it is, such as
+2 of 5, and <strong>Skip</strong> goes on to the next without sending, so a skipped spot stays on your map. Each
+card shows the spot on a small map.</li>""",
+            1,
+        ),
+        (
+            """asking <strong>Is this road closed?</strong> (Yes or No); an
+admin confirms a Yes before routes change.</li>""",
+            """asking <strong>Is this road closed?</strong> (Fully open, Debris, no
+delays, Open, with delays, or Fully closed); an admin confirms a Fully closed before routes change.</li>""",
+            1,
+        ),
+    ],
+    "routing": [
+        (
+            """A Yes from an admin makes it a reviewer closure until the permit ends, with the permit as its source; anyone
+else's Yes is a closure report for an admin to confirm.</li>""",
+            """It has four answers: Fully open, Debris, no delays, Open, with delays, and Fully closed. Only Fully
+closed counts as closed: from an admin it makes a reviewer closure until the permit ends, with the permit as its
+source; from anyone else it is a closure report for an admin to confirm.</li>""",
             1,
         ),
     ],
@@ -330,7 +367,7 @@ def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
     html = _use_roads(name, html)
-    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND
+    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND, R_SURVEY_CARD
     for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

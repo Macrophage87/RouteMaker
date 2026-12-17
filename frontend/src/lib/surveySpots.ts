@@ -33,6 +33,9 @@ const ALREADY = "You've already answered this spot.";
 const NEAR = "List spots near the map's center";
 const PASSED = "You passed {n} survey spots. Answer them";
 const PASSED_ONE = "You passed 1 survey spot. Answer it";
+const SKIP = "Skip";
+const PROGRESS = "{at} of {of}";
+const MAP = "Map of the spot";
 
 export const SURVEY_LABEL = t(LABEL);
 export const SURVEY_HINT = t(HINT);
@@ -44,7 +47,7 @@ export const SURVEY_DONE = t(DONE);
 export const SURVEY_SENT = t(SENT);
 export const SURVEY_NEED_WHEN = t(NEED_WHEN);
 export const SURVEY_NEED_ANSWER = t(NEED_ANSWER);
-/** After a permit spot's answer: an admin's Yes closed the road; anyone else's Yes is checked; a No. */
+/** After a permit spot's answer: an admin's Fully closed closed the road; anyone else's is checked; an open road. */
 export const SURVEY_SENT_CLOSED = t(SENT_CLOSED);
 export const SURVEY_SENT_CHECK = t(SENT_CHECK);
 export const SURVEY_SENT_NO = t(SENT_NO);
@@ -52,6 +55,11 @@ export const SURVEY_FAILED = t(FAILED);
 export const SURVEY_ALREADY = t(ALREADY);
 export const SURVEY_NEAR = t(NEAR);
 export const SURVEY_LOADING = t(LOADING);
+/** A ride's spots, one after another (the owner, 2026-12-16): Skip goes on to the next without sending, and the card
+ * says which it is, "2 of 5". The card's small map of the spot is labeled for a screen reader. */
+export const SURVEY_SKIP = t(SKIP);
+export const SURVEY_MAP_LABEL = t(MAP);
+export const surveyProgress = (at: number, of: number) => t(PROGRESS, { at, of });
 export const surveyHeading = (road: string) => t(HEADING, { road });
 export const surveyCountText = (n: number, today: number) => t(COUNT, { n, today });
 export const surveyPassedText = (n: number) => (n === 1 ? t(PASSED_ONE) : t(PASSED, { n }));
@@ -89,7 +97,7 @@ export interface SurveyQuestion {
 export interface SurveyMine {
   done: string[];
   count: number;
-  /** A permit spot's answer that closed the road (an admin's Yes). */
+  /** A permit spot's answer that closed the road (an admin's Fully closed). */
   closed?: boolean;
 }
 
