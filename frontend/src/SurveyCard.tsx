@@ -198,8 +198,9 @@ export function SurveyCard({
               {surveyProgress(queued.at, queued.of)}
             </p>
           )}
-          {/* The heading names the road; the map is for the eye only. */}
-          <div className="survey-card-map" aria-hidden="true">
+          {/* The heading names the road; the map's drawing and its "?" are for the eye only (rideStopMap.ts hides the
+              canvas), while the map's attribution in the box stays reachable. */}
+          <div className="survey-card-map">
             <div ref={mapRef} className="survey-card-base" />
             <span className="survey-card-pin" aria-hidden="true">
               ?

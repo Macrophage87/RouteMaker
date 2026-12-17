@@ -247,11 +247,12 @@ test("the ride's summary offers the spots it passed, and the line hands them ove
   assert.equal(screen.all("button", /survey spot/).length, 0, "no line when it passed none");
 });
 
-test("the card shows where the spot is on a small map, hidden from a screen reader, even with no map drawn", async () => {
+test("the card shows where the spot is on a small map, its mark hidden from a screen reader, even with no map drawn", async () => {
   const { screen } = await card();
   const map = screen.container.querySelector(".survey-card-map");
   assert.ok(map, "the map's box and its mark show in a DOM that cannot draw a map");
-  assert.equal(map.getAttribute("aria-hidden"), "true", "the heading names the road; the map is for the eye");
+  assert.equal(map.getAttribute("aria-hidden"), null, "the box is not hidden, so the map's attribution stays reachable");
+  assert.equal(map.querySelector(".survey-card-pin")?.getAttribute("aria-hidden"), "true", "the heading names the road; the mark is for the eye");
   const text = screen.text();
   assert.ok(text.indexOf("Survey: Ohio Drive Southwest") < text.indexOf("When were you last here?"));
 });

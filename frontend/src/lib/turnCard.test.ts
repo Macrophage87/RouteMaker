@@ -108,8 +108,8 @@ function withStop(side: "left" | "right" | null): RouteResponse {
 test("the end's card: its side in few words with an arrow, never the long sentence Android cuts (Stephen, 2026-12-16)", () => {
   setUnitsForTest("us");
   for (const [side, words] of [
-    ["right", "\u2068On your right\u2069 →"],
-    ["left", "← \u2068On your left\u2069"],
+    ["right", "\u2066\u2068On your right\u2069 →\u2069"],
+    ["left", "\u2066← \u2068On your left\u2069\u2069"],
   ] as const) {
     const model = rideModel({ ...zRoute(), arrival_side: side });
     const card = turnCard(model, 2880)!;
@@ -127,12 +127,12 @@ test("the end's card: its side in few words with an arrow, never the long senten
 test("a stop's card: 'Stop 1 · on your left' early in the title, its name below it; no side, as before", () => {
   setUnitsForTest("us");
   const named = turnCard(rideModel(withStop("left"), [], new Map([[1, "Joe's Coffee"]])), 1380)!;
-  assert.equal(named.title, "400 ft · ← \u2068Stop 1 · on your left\u2069");
+  assert.equal(named.title, "400 ft · \u2066← \u2068Stop 1 · on your left\u2069\u2069");
   assert.equal(named.arrow, "stop");
   assert.equal(named.body.split("\n")[0], "Joe's Coffee");
   assert.doesNotMatch(named.body, /Destination/);
   const right = turnCard(rideModel(withStop("right")), 1380)!;
-  assert.equal(right.title, "400 ft · \u2068Stop 1 · on your right\u2069 →");
+  assert.equal(right.title, "400 ft · \u2066\u2068Stop 1 · on your right\u2069 →\u2069");
   assert.match(right.body, /^Then in 0\.3 mi · Right · D St/);
   // The turn before it: the stop after it in short.
   assert.equal(turnCard(rideModel(withStop("left")), 900)!.body.split("\n")[1], "Then in 0.3 mi · Stop 1");

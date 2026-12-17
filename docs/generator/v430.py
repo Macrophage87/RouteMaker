@@ -426,7 +426,7 @@ routes chip lists the routes planned at the top of the traffic slider, and Fewer
 offered.</li>""",
             """In Go, the two options that gain the most for what they cost sit above <strong>Start ride</strong>,
 with what each changes, such as "−4 min, +0.6 mi busy"; one press starts the ride on it. <strong>Less
-waiting</strong> (Go only) avoids lights and stop signs. You can also press a line on the map to choose
+waiting</strong> (Go only) avoids lights and stop signs where it can. You can also press a line on the map to choose
 it, and Start ride then rides that line. Your own setting doesn't change. Plan shows Fewer turns and All paved under
 Other routes; Go's routes chip lists the routes planned at the top of the traffic slider and the other
 options.</li>""",
@@ -446,20 +446,22 @@ waiting</strong>, to ride it at once;""",
     ],
 }
 
-# Re-routing (#1750-#1752): on from the street the rider took, and on a busy road a U-turn only at a signal ahead.
+# Re-routing (#1750-#1752): on from the street the rider took, and to save distance on a busy road a U-turn only at a
+# signal ahead (with no way ahead it may turn round anywhere).
 R_REROUTE = {
     "routing": [
         (
             """A U-turn is offered only when it saves at least 0.5 mi [0.8 km] or there is no way ahead (after two ridden
 past, only when there is no way ahead), and the cue says so plainly.""",
-            """It turns you round only to save 0.5 mi [0.8 km] or when there is no way ahead; on a busy road, only at a
-signal ahead.""",
+            """It turns you round only to save 0.5 mi [0.8 km] or when there is no way ahead; to save distance on a
+busy road, it turns you round only at a signal ahead.""",
             1,
         ),
         (
             """<li><strong>Re-routing</strong> plans on from where you are, in the direction you are heading.</li>""",
             """<li><strong>Re-routing</strong> plans on the way you're heading, from the street you took. It sends you
-back only to save about half a mile [800 m]; on a busy road it turns you round only at a signal ahead.</li>""",
+back only to save about half a mile [800 m]; to save distance on a busy road, it turns you round only at a signal
+ahead.</li>""",
             1,
         ),
     ],
