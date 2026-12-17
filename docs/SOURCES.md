@@ -1233,6 +1233,16 @@ map's credits (301 is about data sources). It is credited where the font is, in 
   start, interval end, summit, turnaround, regroup and sprint (his "Sprint sounds good too"). Same commit, same checks, same licence; sha256 in `fixtures/icons/README.md`.
 - Records: `fixtures/icons/README.md`; docs/DEVELOPMENT.md, "Avoid-rated junctions".
 
+## Junction gap waits (literature, v0.43.0)
+
+- Furth, Obeng-Amoako and others (2026). "Intersections as Barriers to Low-Stress
+  Cycling." Manuscript (JTRG-D-26-01066).
+  https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2026/07/JTRG-D-26-01066.pdf
+  Used for: the wait for a gap where the busiest road does not stop, given to the junction
+  raters as `gap_wait_s` (`src/routemaker/gap_wait.py`). What we take and what differs:
+  [stress/literature.md](stress/literature.md). Shown on the stress page's Sources and in
+  Acknowledgements.
+
 ## The Mass Ride flow model (literature checked; video check pending: FOLLOWUP-FLOW-CALIBRATION)
 
 - Credit: on the chart's source line, "Riders per minute: estimated from road widths (in

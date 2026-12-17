@@ -6,9 +6,10 @@ Poisson arrivals: a rider needing a gap of T seconds in q cars a second waits on
 (docs/stress/intersections.md): each carriageway carries half the road's count. The raters weigh
 it; they still set `delay_s` themselves (docs/stress/briefs/JUNCTION-BRIEF-LEAN.md).
 
-Items are the raters' input as the 2026-11-14 export writes it (`legs`, each with its `arms`);
-lanes and count are read under its names or the Florida run's (as `core.junction_rated_facts`,
-which needs Django, which the re-rate script runs without).
+Items are the raters' input as the 2026-11-14 export writes it (`legs`, each with its `arms`, or
+a bare arm); lanes and count are read under its names or the Florida run's, in
+`core.junction_rated_facts.ARM_KEYS` order, and parsed as its `_number` does (that module needs
+Django, which the re-rate script runs without).
 """
 
 from __future__ import annotations
@@ -27,9 +28,10 @@ LANE_FT = 11.0
 STOP_START_S = 3.0
 CAP_S = 600.0
 
-# The export's name, then the Florida run's (its count may be a {"min", "max"} range).
-LANES = ("lanes", "through_lanes_each_way")
-COUNT = ("aadt", "count_per_day")
+# As core.junction_rated_facts.ARM_KEYS: the first key an arm has wins, even if null (a count may
+# be a {"min", "max"} range).
+LANES = ("through_lanes_each_way", "lanes_each_way", "lanes")
+COUNT = ("count_per_day", "aadt", "count", "traffic")
 CAR_CLASSES = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified"}
 CAR_CLASSES |= {"residential", "living_street"} | {f"{c}_link" for c in CAR_CLASSES}
 
@@ -51,12 +53,33 @@ def gap_wait_s(count_per_day: float | None, lanes: int | tuple[int, int]) -> flo
     return min(CAP_S, sum(_stage_s(share, n) for n in stages) + STOP_START_S)
 
 
-def _fact(arm: dict, keys: tuple[str, str]) -> float | None:
+def _number(value: object) -> float | None:
+    """A number as the runs write it: 12000, "12,000", "12000 (est)" or a {"min", "max"} range
+    (its middle); None for anything else."""
+    if isinstance(value, dict):
+        low, high = _number(value.get("min")), _number(value.get("max"))
+        return None if low is None or high is None else (low + high) / 2
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        value = value.strip().split(" ")[0].replace(",", "")
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _fact(arm: dict, keys: tuple[str, ...]) -> float | None:
     value = next((arm[k] for k in keys if k in arm), None)
-    if isinstance(value, dict):  # a range: its middle
-        low, high = value.get("min"), value.get("max")
-        value = None if low is None or high is None else (low + high) / 2
-    return value or None
+    return _number(value) or None
+
+
+def _arms(leg: object) -> list[dict]:
+    """A leg's arms, as junction_rerate_items.refresh reads them: its `arms`, or the leg itself as
+    one bare arm; anything not an object is skipped."""
+    arms = leg["arms"] if isinstance(leg, dict) and "arms" in leg else [leg]
+    return [a for a in arms or [] if isinstance(a, dict)]
 
 
 def _is_signal(tags: dict | None) -> bool:
@@ -94,12 +117,13 @@ def _leg_lanes(arms: list[dict]) -> int | tuple[int, int]:
 def item_gap_wait_s(item: dict) -> int | None:
     """`gap_wait_s` for a rater item: crossing its busiest road (by count) at its widest leg,
     where nothing stops that road's traffic; None at a signal or all-way stop, or with no count."""
-    legs = item.get("legs") or []
-    if _stopped(item, [arm for leg in legs for arm in leg["arms"]]):
+    legs = [leg for leg in item.get("legs") or [] if isinstance(leg, dict)]
+    if _stopped(item, [arm for leg in legs for arm in _arms(leg)]):
         return None
     roads: dict[str | None, list[list[dict]]] = {}
     for leg in legs:
-        roads.setdefault(leg.get("leg"), []).append(leg["arms"])
+        if arms := _arms(leg):
+            roads.setdefault(leg.get("leg"), []).append(arms)
     if len(roads) < 2:
         return None  # nothing to cross from
 

@@ -107,7 +107,7 @@ bikes) rate it as a side path from its own facts, about 1.5 to 2.5 by how many d
 A sidewalk with no driveways or side streets along it (on a bridge, say) has no hooks to price: it
 usually rates by its width and its walkers, about 1.5 to 2 at 8 ft or wider with few walkers and a
 railing or barrier from traffic, 2.5 to 3 at 5 to 8 ft or with steady foot traffic that slows a
-rider. Steady (not crowded) foot traffic on such a sidewalk under about 12 ft wide usually puts it
+rider. Steady or busy (but not crowded) foot traffic on such a sidewalk under about 12 ft wide usually puts it
 at the top of that band (3), because most riders can't share it comfortably. With no width or walker facts, take the
 upper end. Depart from these with the facts that justify it, and say which. Its road crossings are
 junctions, not part of this level. Call it `last resort` (level 4, ridden only where nothing else
