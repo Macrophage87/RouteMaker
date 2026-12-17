@@ -25,20 +25,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import type { LonLat } from "./lib/geo.ts";
 import type { RideStopMark } from "./lib/pointKinds.ts";
 import { MAKE_NEXT, MARK_DONE } from "./lib/rideStops.ts";
+import { canDrawMap } from "./lib/canDrawMap.ts";
 import { STOP_CLOSE, STOP_DETAILS_REGION, STOP_MAP_LABEL, STOP_SKIP, riderAwaySaid, riderAwayShown, riderOnCard, stopCardLine, stopCardTitle } from "./lib/rideStopSpot.ts";
 
 /** The map's size where it cannot be measured (a test's DOM): a phone's card. */
 const FALLBACK = { width: 320, height: 168 };
-
-/** Whether this browser can draw a map at all (a test's DOM cannot). */
-function canDrawMap(): boolean {
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(canvas.getContext?.("webgl2") ?? canvas.getContext?.("webgl"));
-  } catch {
-    return false;
-  }
-}
 
 export function RideStopCard({
   stop,
