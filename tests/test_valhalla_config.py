@@ -599,3 +599,29 @@ def test_the_routers_trace_every_leg_the_route_api_answers(config: dict) -> None
     assert routing.TRACE_MAX_ROUTED_M >= 2.5 * api.MAX_SPAN_M
     assert trace["max_distance"] >= routing.TRACE_MAX_ROUTED_M
     assert trace["max_shape"] / trace["max_distance"] >= 32000 / 200000
+
+
+def test_the_routers_give_back_search_memory_between_requests(config: dict) -> None:
+    """Router memory cut (reports/router-memory-2026-12-17, the owner's A, B and E). Each is
+    capacity, not a search limit, in Valhalla 3.9.1: label arrays grow on demand past their
+    reserve, and both tile caches hand back the same mmapped tiles. So routes do not change."""
+    thor = config["thor"]
+    assert thor["clear_reserved_memory"] is True
+    for kind in ("astar", "bidir_astar", "dijkstras", "bidir_dijkstras"):
+        assert 50_000 <= thor[f"max_reserved_labels_count_{kind}"] <= 250_000, kind
+    assert config["mjolnir"]["use_simple_mem_cache"] is True
+    # A tile read from tiles.tar counts as 1 KB, so this still holds 65,536 tiles.
+    assert config["mjolnir"]["max_cache_size"] == 64 * 1024 * 1024
+
+
+def test_every_router_runs_with_the_memory_allocator_settings() -> None:
+    """glibc's default is up to eight arenas per core, each keeping what its threads freed, and a
+    threshold that rises after each freed large block, so search arrays stay in the heap. A fixed
+    4 MiB threshold hands them back (reports/router-memory-2026-12-17/HILL-CLIMB.md)."""
+    compose = yaml.safe_load((Path(__file__).resolve().parents[1] / "compose.yaml").read_text())
+    routers = {name: s for name, s in compose["services"].items() if name.startswith("valhalla-")}
+    assert len(routers) == 8
+    for name, service in routers.items():
+        env = service.get("environment", {})
+        assert env.get("MALLOC_ARENA_MAX") == "2", name
+        assert env.get("MALLOC_MMAP_THRESHOLD_") == str(4 * 1024 * 1024), name
