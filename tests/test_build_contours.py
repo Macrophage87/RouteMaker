@@ -114,12 +114,33 @@ def test_the_layer_sql_splits_the_lines_as_band_of_does() -> None:
     assert seen == {ft: mod.band_of(ft).layer for ft in feet}
 
 
+def test_each_overview_holds_every_multiple_of_its_spacing() -> None:
+    """Below zoom 10 (the owner, 2026-12-17: "show topo lines at every map zoom, just reduce the
+    frequency of the lines"): 1,000 ft at zoom 7, 500 ft at 8, 200 ft at 9, each layer whole."""
+    assert [(o.layer, o.interval_ft, o.zoom) for o in mod.OVERVIEWS] == [
+        ("c1000", 1000, 7),
+        ("c500", 500, 8),
+        ("c200", 200, 9),
+    ]
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE contour (ele_m REAL, geom BLOB)")
+    feet = mod.levels_ft()
+    db.executemany("INSERT INTO contour VALUES (?, x'00')", [(m,) for m in mod.levels_m(feet)])
+    for o in mod.OVERVIEWS:
+        got = [ele for ele, _ in db.execute(mod.overview_sql(o))]
+        assert got == [ft for ft in feet if ft % o.interval_ft == 0], o.layer
+    assert mod.MINZOOM == 7
+
+
 def test_the_tiles_carry_each_layer_from_its_own_zoom() -> None:
     conf = mod.tile_conf()
     assert conf == {
         "c100": {"target_name": "c100", "minzoom": 10, "maxzoom": 14},
         "c40": {"target_name": "c40", "minzoom": 13, "maxzoom": 14},
         "c20": {"target_name": "c20", "minzoom": 14, "maxzoom": 14},
+        "c1000": {"target_name": "c1000", "minzoom": 7, "maxzoom": 7},
+        "c500": {"target_name": "c500", "minzoom": 8, "maxzoom": 8},
+        "c200": {"target_name": "c200", "minzoom": 9, "maxzoom": 9},
     }
 
 
@@ -134,16 +155,19 @@ def test_each_box_is_traced_on_its_own_and_every_box_goes_in_each_layer(tmp_path
         per_box=[(mod.BBOX, home), (mod.SOUTHWEST_FLORIDA_BBOX, florida)],
     )
     tools = [c[0] for c in cmds]
-    assert tools == ["gdalbuildvrt", "gdal_translate", "gdal_contour"] * 2 + ["ogr2ogr"] * 7
+    assert tools == ["gdalbuildvrt", "gdal_translate", "gdal_contour"] * 2 + ["ogr2ogr"] * 13
     assert cmds[0][-1] == str(home[0]) and cmds[3][-2:] == [str(f) for f in florida]
     second = cmds[4]
     projwin = second[second.index("-projwin") + 1 : second.index("-projwin") + 5]
     west, south, east, north = mod.SOUTHWEST_FLORIDA_BBOX
     assert [float(v) for v in projwin] == [west, north, east, south]
-    splits = cmds[6:12]
+    splits = cmds[6:18]
     assert "-update" not in splits[0] and all("-append" in c for c in splits[1:])
     assert [c[-1] for c in splits] == [
-        str(tmp_path / "work" / f"contours-{i}.gpkg") for _ in mod.BANDS for i in (0, 1)
+        str(tmp_path / "work" / f"contours-{i}.gpkg") for _ in mod.layers() for i in (0, 1)
+    ]
+    assert [c[c.index("-nln") + 1] for c in splits[::2]] == [
+        "c100", "c40", "c20", "c1000", "c500", "c200"
     ]
 
 
@@ -151,27 +175,19 @@ def test_the_commands_trace_split_and_tile_through_a_temporary_name(tmp_path: Pa
     cells = [tmp_path / "a.tif", tmp_path / "b.tif"]
     cmds = mod.commands(tmp_path / "work", tmp_path / "out", cells)
     tools = [c[0] for c in cmds]
-    assert tools == [
-        "gdalbuildvrt",
-        "gdal_translate",
-        "gdal_contour",
-        "ogr2ogr",
-        "ogr2ogr",
-        "ogr2ogr",
-        "ogr2ogr",
-    ]
+    assert tools == ["gdalbuildvrt", "gdal_translate", "gdal_contour"] + ["ogr2ogr"] * 7
     contour = cmds[2]
     levels = contour[contour.index("-fl") + 1 : -2]
     assert len(levels) == len(mod.levels_ft()) and float(levels[0]) == pytest.approx(6.096)
     assert "GEOMETRY_NAME=geom" in contour
     # The first band creates the GeoPackage, the others add to it.
     assert "-update" not in cmds[3] and "-update" in cmds[4] and "-update" in cmds[5]
-    assert all("-append" in c for c in cmds[4:6])
+    assert all("-append" in c for c in cmds[4:9])
     tiles = cmds[-1]
     assert tiles[tiles.index("-f") + 1] == "PMTiles"
     conf = next(o for o in tiles if o.startswith("CONF="))
     assert json.loads(conf.removeprefix("CONF=")) == mod.tile_conf()
-    assert "MINZOOM=10" in tiles and "MAXZOOM=14" in tiles
+    assert "MINZOOM=7" in tiles and "SIMPLIFICATION=1" in tiles and "MAXZOOM=14" in tiles
     assert tiles[-2] == str(tmp_path / "out" / ".contours.pmtiles.part"), (
         "never half a file under the served name"
     )
@@ -189,6 +205,9 @@ def test_the_front_end_reads_the_same_layers_and_file() -> None:
         )
     assert f'TOPO_PATH = "/basemap/{mod.OUTPUT_NAME}"' in text
     assert f"TOPO_MAX_ZOOM = {mod.MAXZOOM}" in text
+    assert f"TOPO_MIN_ZOOM = {mod.MINZOOM}" in text
+    for o in mod.OVERVIEWS:
+        assert f'{{ layer: "{o.layer}", intervalFt: {o.interval_ft}, zoom: {o.zoom} }}' in text
 
 
 def test_print_plan_needs_no_network(

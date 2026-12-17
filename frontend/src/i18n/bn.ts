@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "মাউন্টেন বাইক পথে চাপের মানচিত্র লাগে, যা এখন নেই।",
   "Topo lines are not available on this server yet.": "উচ্চতা রেখা এই সার্ভারে এখনও নেই।",
   "Topo lines": "উচ্চতা রেখা",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "প্রতি {coarse}-এ একটি রেখা, জুম ১৩-তে {middle}, ১৪ থেকে {fine}।",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "দূর থেকে প্রতি {coarse}-এ একটি রেখা, কাছে গেলে {fine} পর্যন্ত।",
   "Not available on this server yet.": "এই সার্ভারে এখনও নেই।",
   "High contrast": "উচ্চ কনট্রাস্ট",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "মোটা রেখা, স্পষ্ট কিনারা ও লেখা, লাল-সবুজের ওপর নির্ভর না করা রং। এই ব্রাউজারে সংরক্ষিত হয়।",

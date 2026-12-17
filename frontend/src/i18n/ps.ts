@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "د غرني بایسکل لارې د فشار نقشې ته اړتیا لري، چې اوس نشته.",
   "Topo lines are not available on this server yet.": "د ارتفاع کرښې لا په دې سرور کې نشته.",
   "Topo lines": "د ارتفاع کرښې",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "هر {coarse} یوه کرښه، په ۱۳ نږدې کېدو {middle}، له ۱۴ څخه {fine}.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "په لرې لید کې هر {coarse}، په نږدې لید کې تر {fine} پورې.",
   "Not available on this server yet.": "لا په دې سرور کې نشته.",
   "High contrast": "لوړ تضاد",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "پلنې کرښې، روښانه څنډې او متن، داسې رنګونه چې پر سور او شین تکیه نه کوي. په دې براوزر کې خوندي کېږي.",

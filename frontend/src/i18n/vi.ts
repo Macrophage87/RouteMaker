@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "Đường mòn xe đạp địa hình cần bản đồ căng thẳng, hiện chưa có.",
   "Topo lines are not available on this server yet.": "Đường đồng mức chưa có trên máy chủ này.",
   "Topo lines": "Đường đồng mức",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Một đường mỗi {coarse}, {middle} ở mức 13, {fine} từ mức 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "Mỗi {coarse} khi thu nhỏ, đến {fine} khi phóng to.",
   "Not available on this server yet.": "Chưa có trên máy chủ này.",
   "High contrast": "Tương phản cao",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "Đường đậm hơn, viền và chữ rõ hơn, màu không dựa vào đỏ và xanh lá. Lưu trong trình duyệt này.",

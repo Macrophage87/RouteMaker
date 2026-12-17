@@ -99,6 +99,31 @@ trail to bikes or designates a road for them, it is part of a bike route""",
 }
 
 
+# v0.43.0: topo lines at every zoom (the owner, 2026-12-17: "show topo lines at every map zoom, just
+# reduce the frequency of the lines"): 1,000 ft at zoom 7, 500 ft at 8, 200 ft at 9
+# (frontend/src/lib/topoLines.ts TOPO_BANDS, scripts/build_contours.py OVERVIEWS). The contours
+# are redrawn with the next map update.
+_TOPO_FROM = """They
+show from zoom 10. The spacing follows the zoom:</p>"""
+_TOPO_LOW = """<li>every 1,000 ft [305 m] at zoom 7, 500 ft [152 m] at zoom 8 and 200 ft [61 m] at zoom 9;</li>
+<li>every 100 ft [30 m] from zoom 10 to 12;</li>"""
+R_TOPO = {
+    "trails": common.next_map(
+        "0.43.0",
+        [(_TOPO_FROM, _TOPO_FROM.replace("zoom 10.", "zoom 10 (from the next map update, every zoom)."), 1)],
+        [
+            (_TOPO_FROM, _TOPO_FROM.replace("show from zoom 10.", "show at every zoom."), 1),
+            ("<li>every 100 ft [30 m] up to zoom 12;</li>", _TOPO_LOW, 1),
+        ],
+    ),
+    "architecture": common.next_map(
+        "0.43.0",
+        [],
+        [("drawn at 20, 40 and 100 ft [6, 12 and 30 m]", "drawn every 20 to 1,000 ft [6 to 305 m], by zoom,", 1)],
+    ),
+}
+
+
 # The map key's detail v0.42.2 cut to a few words a row (lib/stressLegend.ts; the owner said yes
 # to keeping it here). Path rails: stressStyle.js FACILITIES and stressFilters (none on an unpaved
 # trail or an unknown surface); unknown surface: surfaceUnknown, UNKNOWN_SURFACE_DASH,
@@ -330,7 +355,7 @@ def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
     html = _use_roads(name, html)
-    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND
+    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND, R_TOPO
     for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
