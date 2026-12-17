@@ -1197,10 +1197,11 @@ export interface RouteResponse {
   /** On a candidate: how far past the rider's target distance it is (OWNER-DECISIONS 271). */
   over_target_m?: number | null;
   /**
-   * Set by the page, never by the API: a candidate that is Go's "More direct" or "Calmer" (lib/neighbours.ts), the
-   * traffic setting it was planned at and its tradeoff against the rider's own route in one line.
+   * Set by the page, never by the API: a candidate that is one of the options (lib/neighbours.ts), the
+   * traffic setting it was planned at and its tradeoff against the rider's own route in one line; `start` where Go
+   * shows it as a Start button of its own (lib/neighbours.ts keptNeighbours).
    */
-  neighbour?: { kind: NeighbourKind; stress: number; line: string } | null;
+  neighbour?: { kind: NeighbourKind; stress: number; line: string; start?: boolean } | null;
   preset: PresetId;
   variant: "standard" | "no-trail" | "ebike" | "weekend" | "offroad" | "mtb" | "paved" | "paved-weekend";
   /** A ride type that skips dirt trails rides one here (a point on one opened it, core/trail_touch.py). A ride then opens them all to its re-plans. */
@@ -1363,6 +1364,8 @@ export interface RouteResponse {
   intersection_groups?: JunctionGroupSummary[] | null;
   /** The seconds the route waits at signals and stop signs (`routemaker.junction_delay`), inside `duration_s`; absent from an older API. */
   junction_delay_s?: number | null;
+  /** A ride's re-route on a busy road that turns round at the signal ahead: the metres along the line to it (lib/navigate.ts uturnStep). */
+  turns_at_m?: number | null;
   /** The route in words, stretch by stretch; null where it could not be built, absent from an older API. */
   description?: DescriptionEntry[] | null;
   /** The same route with stretches under a quarter of a mile merged (OWNER-DECISIONS 226); null where unbuilt. */
@@ -1447,10 +1450,9 @@ export function routeErrorShown(error: RouteError, goPlace: string | null, offli
   return { title: error.title, message: error.message, retry };
 }
 
-/** Go's "More direct" (two notches more traffic tolerant) and "Calmer" (one notch calmer); core.presets stress_notches. */
-/** Go's More direct and Calmer, and the named options at the rider's own setting (the backlog's "fewer turns" item). */
-export type NeighbourKind = "direct" | "calmer" | "fewer_turns" | "paved";
-const NEIGHBOUR_KINDS: readonly NeighbourKind[] = ["direct", "calmer", "fewer_turns", "paved"];
+/** Go's More direct and Calmer (core.presets stress_notches), and the named options at the rider's own setting. */
+export type NeighbourKind = "direct" | "calmer" | "fewer_turns" | "paved" | "less_waiting";
+const NEIGHBOUR_KINDS: readonly NeighbourKind[] = ["direct", "calmer", "fewer_turns", "paved", "less_waiting"];
 export interface NeighbourOption {
   kind: NeighbourKind;
   stress: number;
@@ -1781,6 +1783,8 @@ export interface RouteRequestOptions {
   aheadOnly?: boolean;
   /** With `rideReplan`: the rider marked a dirt trail closed this ride, so the re-plan rides none (`dirt_closed`). */
   dirtClosed?: boolean;
+  /** With `rideReplan`, an automatic re-route: the stretch of the planned line the rider just left (lib/rejoin.ts leftStretch; `left_line`). */
+  left?: readonly LonLat[] | null;
   /** With `rideReplan`: the rider pressed End mountain biking this ride (lib/mtbDone.ts), so the re-plan keeps off mountain-bike trails (`mtb_done`). */
   mtbDone?: boolean;
   /** Settings' Avoid stairs (lib/avoidStairs.ts); unset, as this device keeps it. Sent on Bikeshare and transit only. */
@@ -1837,7 +1841,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     ...(options.heading != null && Number.isFinite(options.heading) ? { heading: ((options.heading % 360) + 360) % 360, ...(options.aheadOnly ? { ahead_only: true } : {}) } : {}),
     // A ride's re-plan starts at the rider: a dirt trail there, or one ridden earlier, opens them all.
     ...(options.rideReplan
-      ? { ride_replan: true, ...(options.dirtRidden ? { dirt_ridden: true } : {}), ...(options.dirtClosed ? { dirt_closed: true } : {}), ...(options.mtbDone ? { mtb_done: true } : {}) }
+      ? { ride_replan: true, ...(options.dirtRidden ? { dirt_ridden: true } : {}), ...(options.dirtClosed ? { dirt_closed: true } : {}), ...(options.mtbDone ? { mtb_done: true } : {}), ...(options.left && options.left.length > 1 ? { left_line: options.left.map((p) => [p[0], p[1]]) } : {}) }
       : {}),
     // Avoid stairs (Settings): the trip's walks keep off flights of steps. Only the ride types that walk on their own
     // send it; a walk beside the rider's own bike always keeps off them.

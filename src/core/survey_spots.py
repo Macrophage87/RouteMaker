@@ -18,7 +18,9 @@ Answers are evidence for the next re-rate, never a rating by themselves.
 
 Permit spots (the owner, 2026-12-14): a DDOT TOPS permit that allows closing the road is flagged,
 never routed round, as most close nothing. One in force now that runs `PERMIT_MIN_DAYS` or more
-in all becomes a spot for each block it names, with one question, "Is this road closed?". They are
+in all becomes a spot for each block it names, with one question, "Is this road closed?" (Fully
+open, Debris no delays, Open with delays, Fully closed; the owner, 2026-12-16: only Fully closed
+is a Yes, the other three a No). They are
 read from the closure feed's copy each time (`core.workzones.snapshot`), so they come and go with
 the permits. An answer keeps no account, so one rider's Yes never closes a road by itself: an
 instance admin's Yes enters a reviewer closure at once, through the permit's last day, with the
@@ -43,7 +45,15 @@ from django.db import DatabaseError, IntegrityError, connection, transaction
 
 from pipeline.schema import validate_schema_name
 from routemaker import workzones as rules
-from routemaker.survey import QUESTIONS, ROAD_CLOSED, TIME, WHEN, answer_problems
+from routemaker.survey import (
+    QUESTIONS,
+    ROAD_CLOSED,
+    ROAD_CLOSED_OLD,
+    ROAD_SHUT,
+    TIME,
+    WHEN,
+    answer_problems,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -193,15 +203,21 @@ def _closure_lines(now: datetime) -> list[tuple[tuple[float, float], ...]]:
     return [z.line for z in reviewed_closures.zones(now)]
 
 
+#: What an admin's open answer is kept as: every answer but "closed", and an older app's No (kept
+#: as "no" before the four answers).
+_OPEN_SAID = sorted({v for v, _ in ROAD_CLOSED.options if v != ROAD_SHUT} | {"no"})
+
+
 def _held(today) -> set[str]:
-    """The permit spots an admin answered No to in the last `PERMIT_NO_DAYS` days."""
+    """The permit spots an admin said were open (any answer but "closed", or an older app's No) in
+    the last `PERMIT_NO_DAYS` days."""
     from .models import SurveyAnswer
 
     return set(
         SurveyAnswer.objects.filter(
             spot_id__startswith=PERMIT_PREFIX,
             day__gt=today - timedelta(days=PERMIT_NO_DAYS),
-            answers__road_closed="no",
+            answers__road_closed__in=_OPEN_SAID,
             answers__reviewer="yes",
         ).values_list("spot_id", flat=True)
     )
@@ -501,7 +517,8 @@ def _report(s: PermitSpot) -> None:
         half=half,
         reasons=[CLOSED],
         reason=(
-            f"{REASONS[CLOSED]}. A rider answered Yes at a survey spot: DDOT permit {s.permit}"
+            f"{REASONS[CLOSED]}. A rider answered Fully closed at a survey spot:"
+            f" DDOT permit {s.permit}"
             f" allows closing it through {_last_day(s.end).isoformat()}"
             + (f" ({s.url})" if s.url else "")
         ),
@@ -527,8 +544,10 @@ def _close(user, s: PermitSpot) -> None:
 
 
 def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None, dict | None]:
-    """One answer at a permit spot: {"road_closed": "yes" | "no"}. See the module's notes. The
-    answer is `closed` when it closed the road (an admin's Yes)."""
+    """One answer at a permit spot: {"road_closed": one of `ROAD_CLOSED`'s four}, or an older
+    app's "yes" or "no", kept as "closed" or "open". Only "closed" is a Yes (a report, or an
+    admin's closure); "open", "debris" and "delays" are a No. See the module's notes. The answer
+    is `closed` when it closed the road (an admin's Yes)."""
     from . import reviewed_closures, stress_edits
     from .models import SurveyAnswer, SurveyDone
 
@@ -541,6 +560,10 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
     if not isinstance(answers, dict) or set(answers) != {ROAD_CLOSED.key}:
         return "road_closed: required, and nothing else", None
     said = answers[ROAD_CLOSED.key]
+    # Not a string (a list or an object) is refused before any lookup: neither hashes.
+    if not isinstance(said, str):
+        return "road_closed: not one of the choices", None
+    said = ROAD_CLOSED_OLD.get(said, said)
     if said not in {v for v, _ in ROAD_CLOSED.options}:
         return "road_closed: not one of the choices", None
     if not reviewed_closures.may_review(user):
@@ -551,10 +574,10 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
             except IntegrityError:
                 return "you have already answered this spot", None
             SurveyAnswer.objects.create(spot_id=spot_id, day=day, answers={ROAD_CLOSED.key: said})
-            if said == "yes":
+            if said == ROAD_SHUT:
                 _report(s)
         return None, mine(user)
-    if said == "yes":
+    if said == ROAD_SHUT:
         try:
             _close(user, s)
         except stress_edits.EditRefused as refused:
@@ -563,4 +586,4 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
         SurveyAnswer.objects.create(
             spot_id=spot_id, day=day, answers={ROAD_CLOSED.key: said, "reviewer": "yes"}
         )
-    return None, {**mine(user), "closed": said == "yes"}
+    return None, {**mine(user), "closed": said == ROAD_SHUT}
