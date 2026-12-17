@@ -42,7 +42,7 @@ import { BROADCAST_HOLD_HINT } from "./lib/broadcastQr.ts";
 import { useHold } from "./lib/useHold.ts";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
 import { HoldTimer } from "./lib/holdTimer.ts";
-import { rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
+import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/regionPack.ts";
 import { OFFLINE_RECHECK_MS, plannerReachable } from "./lib/offlinePlan.ts";
@@ -679,6 +679,33 @@ function WalkTurnCard({ model, state, weak }: { model: RideModel; state: RideSta
         </p>
       </div>
     </div>
+  );
+}
+
+/**
+ * The side the destination or a stop is on, its words with a bold arrow pointing that way (Stephen, 2026-12-16: "add
+ * an arrow to the destination so it's more obvious"): the left arrow before the words, the right one after them.
+ * Shown only (the card's line is aria-hidden); never cut short (styles.css .cue-text-side, .cue-more-side).
+ */
+export function SideWords({ side, words }: { side: "left" | "right"; words: string }) {
+  const arrow = (
+    <svg className={`cue-side-arrow cue-side-arrow-${side}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d={side === "left" ? "M21 12 H4.5 M11 5 L4 12 L11 19" : "M3 12 H19.5 M13 5 L20 12 L13 19"}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+  return (
+    <span className="cue-side" dir="ltr">
+      {side === "left" && arrow}
+      <span dir="auto">{words}</span>
+      {side === "right" && arrow}
+    </span>
   );
 }
 
@@ -1670,8 +1697,8 @@ export function RideMode({
   }, [showToast]);
   // A ride's one route request (a re-plan, a detour, the way to the start): the route alone, at the ride's own dials,
   // as the leg's ride type takes them (a Bikeshare or transit leg's plain one: rideTrip.ts legDials).
-  const askRoute = (to: LonLat[], heading: number | null, aheadOnly: boolean) =>
-    requestRoute(to, preset, { dials: legDials({ ...dialsRef.current, loop: false }, preset, legBike), vias: viaIndices(to, VIA_MARKS.isVia), straight: drawnLegs(to), routeOnly: true, confirmLong: true, blocked: blockedRef.current, heading, aheadOnly, rideReplan: true, dirtRidden: dirtRidden.current, dirtClosed: dirtClosed.current, mtbDone: mtbDone.current });
+  const askRoute = (to: LonLat[], heading: number | null, aheadOnly: boolean, left: LonLat[] | null = null) =>
+    requestRoute(to, preset, { dials: legDials({ ...dialsRef.current, loop: false }, preset, legBike), vias: viaIndices(to, VIA_MARKS.isVia), straight: drawnLegs(to), routeOnly: true, confirmLong: true, blocked: blockedRef.current, heading, aheadOnly, left, rideReplan: true, dirtRidden: dirtRidden.current, dirtClosed: dirtClosed.current, mtbDone: mtbDone.current });
   // The re-plan (plan section 4): one POST /api/route from here through the stops not yet passed to the end.
   // With `via`, a detour: from here to that place first, then on through what was left (the nearest water
   // or restroom, below). A detour's place becomes a stop of the new route, so it is cued and arrived at.
@@ -1780,7 +1807,12 @@ export function RideMode({
       }, REPLAN_TIMEOUT_MS);
       // The rider is riding a plan already made: a long one is not asked to be confirmed again (a signed-out
       // rider's re-plan of a long ride was refused for want of it).
-      const ask = (to: LonLat[]) => askRoute(to, heading, aheadOnly);
+      // An automatic re-route keeps off the stretch of the planned line the rider just turned off, unless going back
+      // saves half a mile, and its way back joins past it (lib/rejoin.ts leftStretch). Not when asked, a detour, Road
+      // closed, a held U-turn's check, a restart, a skipped or restored stop, a new order or a fixed route; nor when the
+      // rider is not off the line (a stop reached out of order or marked Done, a rough way back retried online).
+      const leftLine = current.off && !prompt && !jumpedRef.current && !asked && !via && !turnRound && !check && !done && skip === undefined && !back && !order && !fixedRef.current ? leftStretch(modelRef.current, progressM, keptPoints) : null;
+      const ask = (to: LonLat[]) => askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
       let found: RouteResponse | null = null;
       let failed: ErrorKind | null = null;
       let note = REPLAN_FOUND;
@@ -1822,7 +1854,7 @@ export function RideMode({
       }
       const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
       if (backFirst) {
-        const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed);
+        const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed, leftLine?.untilM);
         if ("route" in back) {
           found = back.route;
           // The planned route ahead, so its kept points without a loop's shape point (its stops numbered as joined).
@@ -1863,7 +1895,7 @@ export function RideMode({
         // pass. The no-signal timer runs on through it.
         if (!result.ok && !backFirst && !via && !check && startsWayBack(result.error.kind) && !voided()) {
           const kept = keptPoints;
-          const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed);
+          const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed, leftLine?.untilM);
           if ("route" in back) {
             found = back.route;
             points = keptBack;
@@ -1969,7 +2001,7 @@ export function RideMode({
       // a re-route made while stopped (no heading; not Road closed) leaves the count as it is.
       // A Calmer or Flatter press is not riding past a U-turn either: it leaves the count as it is (lib/rideEase.ts).
       const press = easing.current?.ticket === ticket ? easing.current : null;
-      const counted = uturnStep(uturns.current, { kind: "rerouted", turned, aheadOnly, stopped: (heading === null && !turnRound) || press !== null, note, now: Date.now() });
+      const counted = uturnStep(uturns.current, { kind: "rerouted", turned, atSignal: found.turns_at_m != null, aheadOnly, stopped: (heading === null && !turnRound) || press !== null, note, now: Date.now() });
       uturns.current = counted.state;
       note = counted.note ?? note;
       // "Skipping via point. New route found." (or its U-turn or keep-ahead form), briefly.
@@ -2481,7 +2513,7 @@ export function RideMode({
       }
       say(out.events);
       // Turned round as asked: the next U-turn re-route counts from one again.
-      uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM }).state;
+      uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
       // A fixed route: leaving it says the way back, once, as Keep the planned route does.
       if (fixedRef.current && out.events.some((e) => e.kind === "off-route")) {
         const back = wayBack(modelRef.current, out.state);
@@ -3796,6 +3828,8 @@ export function RideMode({
   // server's words in the cue, turned at arrival, turned round now.
   const unitsNow = useSyncExternalStore(subscribeUnits, units);
   const cueWords = cue?.card ?? cueParts(cue ? (cue.rideText ?? cue.text) : "");
+  // An end or stop whose side is known: the arrow beside the line that says it (lib/navigate.ts endCard, stopCardParts).
+  const cueSide = cue?.card?.side ?? null;
   const cueShown = { ...cueWords, head: unitsFirst(cueWords.head), rest: unitsFirst(cueWords.rest) };
   // A detour row's place ahead on the route or behind the rider, where the rider is on it (detourRowShown). Where each
   // place falls along the route is worked out once a list (or route), not each fix; only the rider's side of it moves.
@@ -4827,15 +4861,17 @@ export function RideMode({
                 </span>
               </p>
               {/* The instruction large, the rest in small print, street words shortened; the whole sentence for screen readers. */}
-              <p className="cue-text">
-                <span aria-hidden="true">{withoutFullStop(cueShown.head)}</span>
+              <p className={cueSide?.on === "head" ? "cue-text cue-text-side" : "cue-text"}>
+                <span aria-hidden="true">
+                  {cueSide?.on === "head" ? <SideWords side={cueSide.to} words={withoutFullStop(cueShown.head)} /> : withoutFullStop(cueShown.head)}
+                </span>
                 <span className="visually-hidden">{unitsFirst(cue.card?.said ?? cue.rideText ?? cue.text)}</span>
                 {/* The border's colour in words: the level the raters gave this move. */}
                 {ratedCue && <span className="visually-hidden"> {ratedLevelText(ratedCue)}.</span>}
               </p>
               {/* At most one short line, always there (empty too), so the card keeps its height between turns. */}
-              <p className="cue-more" aria-hidden="true">
-                {cueShown.rest}
+              <p className={cueSide?.on === "rest" ? "cue-more cue-more-side" : "cue-more"} aria-hidden="true">
+                {cueSide?.on === "rest" ? <SideWords side={cueSide.to} words={cueShown.rest} /> : cueShown.rest}
               </p>
               {cue.citation && <p className="cue-citation">{cue.citation}</p>}
             </div>

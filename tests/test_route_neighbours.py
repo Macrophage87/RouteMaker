@@ -240,6 +240,25 @@ class TestFewerTurnsAndAllPaved:
         answer = post(client, body_for("gravel", options=options)).json()
         assert [o["kind"] for o in answer["options"]] == ["fewer_turns", "paved"]
 
+    def test_less_waiting_is_the_riders_own_setting_with_waits_weighed_the_most(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+    ) -> None:
+        # The owner, 2026-12-16: "less stop time" as an option for Go.
+        router(standard_router())
+        answer = post(client, body_for(stress=70, options=["less_waiting"])).json()
+        assert [(o["kind"], o["stress"]) for o in answer["options"]] == [("less_waiting", 70)]
+        dials = answer["options"][0]["route"]["dials"]
+        assert dials["wait_weight"] == presets.MAX_WAIT_WEIGHT
+        assert (dials["fewer_turns"], dials["paved"]) == (False, False)
+        # Not where the rider's waits already weigh the most, nor on a transit ride type.
+        most = body_for(stress=70, options=["less_waiting"], wait_weight=presets.MAX_WAIT_WEIGHT)
+        assert post(client, most).json()["options"] == []
+        transit = body_for("bike-transit", options=["less_waiting"])
+        assert post(client, transit).json()["options"] == []
+
     def test_without_options_it_is_go_as_before(
         self,
         client,
@@ -279,6 +298,27 @@ class TestFewerTurnsAndAllPaved:
         RateLimitWindow.objects.update(hits=ratelimit.ROUTING.requests - 2)
         answer = post(client, body_for(stress=70, options=four)).json()
         assert [o["kind"] for o in answer["options"]] == ["direct", "calmer"]
+        assert list(RateLimitWindow.objects.values_list("hits", flat=True)) == [
+            ratelimit.ROUTING.requests
+        ]
+
+    def test_less_waiting_asked_last_is_the_one_left_out_uncounted_without_room_for_it(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+    ) -> None:
+        """Go asks for all five in order of want: with room for two plans past Go's two and
+        not three, Less waiting, asked last, is the one left out, and nothing is counted for it
+        (the 2026-12-17 review)."""
+        from core.models import RateLimitWindow
+
+        router(standard_router())
+        five = ["direct", "calmer", "fewer_turns", "paved", "less_waiting"]
+        post(client, body_for(stress=70))
+        RateLimitWindow.objects.update(hits=ratelimit.ROUTING.requests - 4)
+        answer = post(client, body_for(stress=70, options=five)).json()
+        assert [o["kind"] for o in answer["options"]] == five[:4]
         assert list(RateLimitWindow.objects.values_list("hits", flat=True)) == [
             ratelimit.ROUTING.requests
         ]

@@ -95,3 +95,46 @@ test("a note card says the sentence with no distance", () => {
   assert.equal(card.still, "Off the planned route.");
   assert.equal(card.body, "");
 });
+
+/** The Z route with a stop halfway along B Street. */
+function withStop(side: "left" | "right" | null): RouteResponse {
+  const route = zRoute();
+  const description = [...route.description];
+  description.splice(2, 0, { ...stretch(1500, 1500, "Stop 1."), kind: "via", via: 1 } as DescriptionEntry);
+  const geometry = { type: "LineString" as const, coordinates: [at(0, 0), at(1000, 0), at(1000, 500), at(1000, 1000), at(2000, 1000)] };
+  return { ...route, geometry, description, leg_ends: [2, 4], leg_arrival_sides: [side, null] } as RouteResponse;
+}
+
+test("the end's card: its side in few words with an arrow, never the long sentence Android cuts (Stephen, 2026-12-16)", () => {
+  setUnitsForTest("us");
+  for (const [side, words] of [
+    ["right", "\u2066\u2068On your right\u2069 →\u2069"],
+    ["left", "\u2066← \u2068On your left\u2069\u2069"],
+  ] as const) {
+    const model = rideModel({ ...zRoute(), arrival_side: side });
+    const card = turnCard(model, 2880)!;
+    assert.equal(card.title, `400 ft · ${words}`);
+    assert.equal(card.arrow, "end", "the flag says it is the end");
+    assert.equal(card.body, "");
+    assert.equal(card.still, words);
+    // The turn before it: the end after it in short, without its side's sentence.
+    assert.equal(turnCard(model, 1900)!.body.split("\n")[1], "Then in 0.6 mi · The end of the route");
+  }
+  // No side known: as before.
+  assert.equal(turnCard(rideModel({ ...zRoute(), arrival_side: null }), 2880)!.title, "400 ft · The end of the route");
+});
+
+test("a stop's card: 'Stop 1 · on your left' early in the title, its name below it; no side, as before", () => {
+  setUnitsForTest("us");
+  const named = turnCard(rideModel(withStop("left"), [], new Map([[1, "Joe's Coffee"]])), 1380)!;
+  assert.equal(named.title, "400 ft · \u2066← \u2068Stop 1 · on your left\u2069\u2069");
+  assert.equal(named.arrow, "stop");
+  assert.equal(named.body.split("\n")[0], "Joe's Coffee");
+  assert.doesNotMatch(named.body, /Destination/);
+  const right = turnCard(rideModel(withStop("right")), 1380)!;
+  assert.equal(right.title, "400 ft · \u2066\u2068Stop 1 · on your right\u2069 →\u2069");
+  assert.match(right.body, /^Then in 0\.3 mi · Right · D St/);
+  // The turn before it: the stop after it in short.
+  assert.equal(turnCard(rideModel(withStop("left")), 900)!.body.split("\n")[1], "Then in 0.3 mi · Stop 1");
+  assert.equal(turnCard(rideModel(withStop(null)), 1380)!.title, "400 ft · Stop 1");
+});

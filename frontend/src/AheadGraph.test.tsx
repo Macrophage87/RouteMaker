@@ -39,9 +39,14 @@ test("a stop beside a busy junction: both drawn, neither hiding the other", () =
   assert.deepEqual(drawn[1].stop, { number: 3, icon: null }, "the stop kept");
 });
 
-test("a named stop's card: the name large, 'Stop 2.' and where it is in the small print; no name, no change", () => {
-  assert.deepEqual(stopCardParts({ kind: "stop", stop: 2, stopName: "Joe's Coffee", side: "right" }), { head: "Joe's Coffee", rest: "Stop 2. Destination on your right." });
+test("a stop's card: the name large, 'Stop 2 · on your right' in the small print; no name, the side large over 'Stop 2' (no full stop, as the named one's); neither, no change", () => {
+  assert.deepEqual(stopCardParts({ kind: "stop", stop: 2, stopName: "Joe's Coffee", side: "right" }), {
+    head: "Joe's Coffee",
+    rest: "Stop 2 · on your right",
+    side: { to: "right", on: "rest" },
+  });
   assert.deepEqual(stopCardParts({ kind: "stop", stop: 2, stopName: "Joe's Coffee" }), { head: "Joe's Coffee", rest: "Stop 2." });
+  assert.deepEqual(stopCardParts({ kind: "stop", stop: 2, side: "left" }), { head: "On your left", rest: "Stop 2", side: { to: "left", on: "head" } });
   assert.equal(stopCardParts({ kind: "stop", stop: 2 }), null);
   assert.equal(stopCardParts({ kind: "turn", stop: null, stopName: "x" }), null);
 });

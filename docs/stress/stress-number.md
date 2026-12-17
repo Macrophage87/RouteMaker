@@ -552,5 +552,5 @@ quiet street is 1, answered it). The differences:
 - **Mass Ride** has its own three charts instead (above). Half steps are read at their
   midpoints (above).
 
-Still **planned**: the junction revision (467, 468, 468a with 469c-e's time bands; none of it is built), and
-4.5's entry charge (section 3, an owner question).
+Still **planned**: 4.5's entry charge (section 3, an owner question). The junction revision (467, 468,
+468a with 469c-e's time bands) is **built** ([intersections.md](intersections.md)).

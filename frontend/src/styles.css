@@ -6055,6 +6055,35 @@ dialog.plan-ride-settings h2:focus {
   overflow: visible;
 }
 
+/* The side an end or a stop is on (RideMode's SideWords; Stephen, 2026-12-16: "don't truncate"): a few words and a
+   bold arrow, never clamped or cut; the slot grows rather than cut them. */
+.ride .cue-next .cue-text.cue-text-side {
+  height: auto;
+  min-height: 3.75rem;
+}
+
+.ride .cue-next .cue-text.cue-text-side > [aria-hidden],
+.ride .cue-next .cue-more.cue-more-side {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
+}
+
+.cue-side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1em 0.3em;
+}
+
+.cue-side-arrow {
+  flex: none;
+  /* The lines' own height (the small print's line-height is 1.25), so the arrow never makes a line, or the card, taller. */
+  width: 1.25em;
+  height: 1.25em;
+}
+
 /* The turns ahead while GPS is weak (RideMode's cue sheet): the next one first, larger and bold. */
 .cue-sheet-list {
   margin: 4px 0;
@@ -11219,7 +11248,7 @@ summary.closure-notices-heading {
   flex-basis: 100%;
 }
 
-/* Go's More direct and Calmer as Start buttons above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner,
+/* Go's two option Starts above Start ride (app/RoutePanel.tsx NeighbourStarts; the owner,
    2026-12-14: "make the button one large color. Grey for more direct, green for calmer"): side by side in one row (two
    fit at 320 px), each one solid fill with white text, its name and the start icon on one line, its figures on the
    next; at least 44 px tall. White on each fill: #4b5563 7.6:1, #15803d 5.0:1, so the small figures
@@ -13173,6 +13202,49 @@ dialog.plan-ride-settings .dial-ends {
   height: 20px;
   margin: 0;
   flex: none;
+}
+/* "2 of 5": which of a ride's spots this is. */
+.survey-card .survey-progress {
+  margin: -4px 0 8px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+/* The spot's small still map (rideStopMap.ts), its "?" over the middle, as on the Survey spots layer. */
+.survey-card-map {
+  position: relative;
+  height: 120px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* The base map's land, light and dark, where the map is still loading or cannot be drawn. */
+  background: #e8e4dc;
+}
+:root.theme-dark .survey-card-map {
+  background: #2a2c30;
+}
+.survey-card-base {
+  position: absolute;
+  inset: 0;
+}
+.survey-card-pin {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0369a1;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.1rem;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #1f2937, 0 1px 6px rgba(0, 0, 0, 0.45);
 }
 /* Send and Cancel stay in view at the foot of the card, however many questions it has. */
 .survey-card .survey-actions {

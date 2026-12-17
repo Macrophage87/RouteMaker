@@ -126,7 +126,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     into `reference/agency-lts.json` by `scripts/install_agency_lts.py` (docs/OPERATIONS.md,
     "Agency stress ratings (agency-lts.json)"); the road panel names "DDOT" beside its
     level. Item id, size, sha256 and the licence text verbatim: the download's README, to
-    be copied here.
+    be copied here. The item, confirmed 2026-12-16 from its ArcGIS item JSON (owner DDOTGIS,
+    title "Bicycle Level of Traffic Stress (LTS)", "LTS by LRS segment updated for the 2020
+    moveDC update", feature service LTS_Segments_2020): 9c802555362e402c8cedfbcc26643824,
+    <https://www.arcgis.com/home/item.html?id=9c802555362e402c8cedfbcc26643824>; that the
+    download came from this item is still to be checked against its README. The help pages cite it.
   - **DDOT Bike Lane Projects** (District Department of Transportation),
     https://bikelanes.ddot.dc.gov/, read 2026-11-13: the Completed Projects tables
     (2020-2024) and the 2025-2026 project pages, by street, block range, facility type
@@ -341,8 +345,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map
   draws no tide; the beach note in Go is kept short)
-- Publisher: NOAA Center for Operational Oceanographic Products and Services (CO-OPS),
-  `api.tidesandcurrents.noaa.gov/api/prod/datagetter`, `product=predictions`,
+- Publisher: NOAA Center for Operational Oceanographic Products and Services (CO-OPS,
+  <https://tidesandcurrents.noaa.gov/>; API documentation <https://api.tidesandcurrents.noaa.gov/api/prod/>,
+  read 2026-12-16), `api.tidesandcurrents.noaa.gov/api/prod/datagetter`, `product=predictions`,
   `interval=hilo`, `datum=MLLW`, `time_zone=gmt`, `units=english`.
 - Stations: eight on the open Gulf by the Southwest Florida beaches
   (`scripts/build_tides.py` `STATIONS`, from NOAA's station list, 2026-11-23).
@@ -374,6 +379,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   "Hiking/Biking" or "Biking/Equestrian"), and "Multi-Use", opens the trail ways OSM is silent about
   for bicycles (`routemaker.trail_uses`; the owner, 2026-11-25, "Most of the trails that
   are advertised for biking are closed for biking"). A way's own `bicycle` tag wins.
+  `SURFACE` gives a trail way's hard surface where OSM has none.
 - Installed with `scripts/install_reference_data.py --fl-trail-uses` as
   `trail-uses.json`; fetched with `scripts/fetch_agency_layer.py` after the owner
   approves the download (2026-11-26: 5,732 records, project files
@@ -978,8 +984,9 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   closures are ignored. DDOT's own limits: one point a permit, start and end times unreliable,
   NPS and Park Police closures often missing; the card says "Permit: road closed until Oct 20".
 - Use (v0.41.0): a permit that allows closing the road for 30 days or more in all is also a survey
-  spot asking "Is this road closed?" while it is in force (`core.survey_spots`); an admin's Yes
-  closes the road until the permit ends.
+  spot asking "Is this road closed?" while it is in force (`core.survey_spots`); an admin's Fully
+  closed closes the road until the permit ends. Since v0.43.0 the answers are "Fully open",
+  "Debris, no delays", "Open, with delays" or "Fully closed"; only "Fully closed" counts as a Yes.
 - Publisher: District Department of Transportation.
 - Licence: CC BY 4.0 (confirmed by the owner, 2026-10-15 20:22 UTC). Not legal advice.
 
@@ -994,7 +1001,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   the link under "Check before you go", never guessed. Such a District-wide notice (MPD's or
   AlertDC's) is shown only on a route with a point inside the District's boundary
   (`core/geodata/dc-boundary.geojson`), not on one wholly in Maryland or Virginia (routing hunt 4,
-  C4-3).
+  C4-3). From v0.43.0 the closure agent (`core.closure_agent`, source `mpd`) also reads the
+  advisories it finds through the newsroom's search, <https://mpdc.dc.gov/newsroom?keys=TRAFFIC+ADVISORY>.
 - Publisher: Metropolitan Police Department, District of Columbia.
 - Terms: public government releases (inferred public; not a licensed dataset). Not legal advice.
 
@@ -1114,7 +1122,8 @@ the shipped `licenses.txt`, which the map's "Software licences" link opens (384:
 - What it is: the typeface the panel is set in (OWNER-DECISIONS 312, 384), self-hosted as
   `frontend/src/fonts/atkinson-hyperlegible-regular.woff2` (400) and
   `atkinson-hyperlegible-bold.woff2` (700), served as hashed `/assets/*.woff2` files.
-- Publisher: Braille Institute of America, Inc. (copyright 2020).
+- Publisher: Braille Institute of America, Inc. (copyright 2020), <https://www.brailleinstitute.org/freefont/>
+  (read 2026-12-16).
 - Licence: SIL Open Font License 1.1, the full text in `frontend/src/fonts/OFL.txt`
   (sha256 `f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143`) and, with the
   credit, in the built `licenses.txt` (the `licenceNotices` plugin,
@@ -1125,7 +1134,8 @@ the shipped `licenses.txt`, which the map's "Software licences" link opens (384:
 
 ## Atkinson Hyperlegible Next (the map's labels; not a map credit)
 
-A bundled asset like Atkinson Hyperlegible above, credited in the shipped `licenses.txt`.
+A bundled asset like Atkinson Hyperlegible above, credited in the shipped `licenses.txt`. Source:
+<https://github.com/googlefonts/atkinson-hyperlegible-next>.
 
 - What it is: the face every map label is set in (the owner, 2026-10-20): Regular (400) where the
   layers name Noto Sans Regular, SemiBold (600) for Noto Sans Medium and the street names, Italic
@@ -1222,6 +1232,16 @@ map's credits (301 is about data sources). It is credited where the font is, in 
   chequered flag, snow-capped mountain, right arrow curving left, busts in silhouette and high voltage, for interval
   start, interval end, summit, turnaround, regroup and sprint (his "Sprint sounds good too"). Same commit, same checks, same licence; sha256 in `fixtures/icons/README.md`.
 - Records: `fixtures/icons/README.md`; docs/DEVELOPMENT.md, "Avoid-rated junctions".
+
+## Junction gap waits (literature, v0.43.0)
+
+- Furth, Obeng-Amoako and others (2026). "Intersections as Barriers to Low-Stress
+  Cycling." Manuscript (JTRG-D-26-01066).
+  https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2026/07/JTRG-D-26-01066.pdf
+  Used for: the wait for a gap where the busiest road does not stop, given to the junction
+  raters as `gap_wait_s` (`src/routemaker/gap_wait.py`). What we take and what differs:
+  [stress/literature.md](stress/literature.md). Shown on the stress page's Sources and in
+  Acknowledgements.
 
 ## The Mass Ride flow model (literature checked; video check pending: FOLLOWUP-FLOW-CALIBRATION)
 
@@ -1739,20 +1759,25 @@ Maryland, Virginia, West Virginia, Florida and Pennsylvania towns it reads figur
 (`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`, `FL_URBAN_DEFAULT_MPH`,
 `PA_URBAN_DEFAULT_MPH`) drawn from these laws:
 
+Each law's page was read 2026-12-16.
+
 - DC: 20 mph on all streets, 15 in alleys (DDOT, "Speeding laws, fines and safety tips",
-  ddot.dc.gov/page/speeding-laws-fines-and-safety-tips).
-- Maryland: Transportation 21-801.1 (MDOT SHA, roads.maryland.gov): business district 30;
+  <https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips>).
+- Maryland: Transportation 21-801.1 (MDOT SHA, roads.maryland.gov;
+  <https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtr&section=21-801.1&enactments=false>): business district 30;
   residential 30, or 35 divided; elsewhere 50, or 55 divided.
-- Virginia: Code of Virginia 46.2-870 to 46.2-878 and 46.2-1300 (VDOT, vdot.virginia.gov):
+- Virginia: Code of Virginia 46.2-870 to 46.2-878 and 46.2-1300 (VDOT, vdot.virginia.gov;
+  <https://law.lis.virginia.gov/vacode/title46.2/chapter8/section46.2-870/>,
+  <https://law.lis.virginia.gov/vacode/title46.2/chapter13/section46.2-1300/>):
   25 in business and residence districts, 55 elsewhere, 35 on a road that is not surface
   treated.
-- West Virginia: W. Va. Code 17C-6-1(b) (code.wvlegislature.gov/17c-6-1/, read 2026-10-30):
+- West Virginia: W. Va. Code 17C-6-1(b) (<https://code.wvlegislature.gov/17C-6-1/>, read 2026-10-30):
   25 in a business or residence district, 55 on open country highways; no separate unpaved
   figure.
-- Florida: Fla. Stat. 316.183(2) (flsenate.gov/Laws/Statutes/2025/316.183): 30 in a business or
+- Florida: Fla. Stat. 316.183(2) (<https://www.flsenate.gov/Laws/Statutes/2025/316.183>): 30 in a business or
   residence district, 55 elsewhere (`FL_URBAN_DEFAULT_MPH`).
 - Pennsylvania (v0.37.0, for the Western Maryland and Pittsburgh area, off until built): 75 Pa.C.S.
-  3362(a): 35 in an urban district, 25 in a residence district on a local road with no route
+  3362(a) (<https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=75&div=0&chapter=33&section=62&subsctn=0>): 35 in an urban district, 25 in a residence district on a local road with no route
   number, 55 elsewhere. The 35 and 25 bind only where posted (3362(b)); an unposted town street is
   read at them (the owner, 2026-12-10: "Let's go with the statute speeds";
   `PA_URBAN_DEFAULT_MPH`, `StateLaw.residence_mph`, `src/routemaker/state_law.py`). Sidewalk
@@ -1812,6 +1837,9 @@ boundaries; core/report_log.py).
   gets a FIT course file (`core.wahoo_routes`). A saved route sent again updates the same
   course or route.
 - Terms: each service's developer agreement (Garmin Connect Developer Program, Wahoo API).
+- Pages (read 2026-12-16): Garmin's Courses API,
+  <https://developer.garmin.com/gc-developer-program/enterprise/courses-api/> (its old
+  `gc-developer-program/courses-api/` page is gone); Wahoo's API reference, <https://cloud-api.wahooligan.com/>.
   Partner terms are re-checked before an integration changes (PLAN.md, Working conventions).
 - Records: the connections are `core.garmin` and `core.wahoo`. Every route sent to Wahoo is
   remembered on the connection, so deleting the account can take it out of the rider's Wahoo
