@@ -6052,6 +6052,19 @@ time limits and per-client 60 requests a minute as Best order and `/route` (one 
 the route a Ride here then plans count twice), and a place over 93 mi (150 km) away is measured in a
 straight line without asking the router.
 
+## Router memory settings (v0.44.0)
+
+Four settings cut the routers' memory without changing a route (the owner's pick from
+`reports/router-memory-2026-12-17`). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
+frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
+100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
+index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
+tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
+router runs with `MALLOC_ARENA_MAX=2`. Checked on a test graph with the old and the new settings:
+48 of 48 answers byte-identical (route with alternates, trace, isochrone, matrix, height), peak
+memory 449 MB to 332 MB at two workers. Worker counts and memory caps are unchanged until measured on
+the beta.
+
 ## After a rebuild: restart the routers
 
 **`valhalla_service` does not reload tiles.** It opens `mjolnir.tile_extract`
