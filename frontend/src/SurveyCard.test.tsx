@@ -247,10 +247,11 @@ test("the ride's summary offers the spots it passed, and the line hands them ove
   assert.equal(screen.all("button", /survey spot/).length, 0, "no line when it passed none");
 });
 
-test("the card shows where the spot is on a small map, labeled for a screen reader, even with no map drawn", async () => {
+test("the card shows where the spot is on a small map, hidden from a screen reader, even with no map drawn", async () => {
   const { screen } = await card();
-  const map = screen.get("img", "Spot map");
+  const map = screen.container.querySelector(".survey-card-map");
   assert.ok(map, "the map's box and its mark show in a DOM that cannot draw a map");
+  assert.equal(map.getAttribute("aria-hidden"), "true", "the heading names the road; the map is for the eye");
   const text = screen.text();
   assert.ok(text.indexOf("Survey: Ohio Drive Southwest") < text.indexOf("When were you last here?"));
 });
@@ -278,6 +279,9 @@ async function queuedCard(at: number, of: number) {
 test("a ride's spots one after another: the card says which it is, and Skip goes on without sending", async () => {
   const { screen, sent, skipped, closed } = await queuedCard(2, 5);
   assert.match(screen.text(), /2 of 5/);
+  const heading = screen.container.querySelector("h2");
+  const described = heading?.getAttribute("aria-describedby");
+  assert.equal(described && screen.container.querySelector(`[id="${described}"]`)?.textContent, "2 of 5", "the heading is described by its count");
   await click(screen.get("radio", "Today"));
   await click(screen.button("Skip"));
   assert.deepEqual(skipped, [2]);
