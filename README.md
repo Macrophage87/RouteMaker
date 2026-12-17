@@ -21,8 +21,7 @@ Release 0.43.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
 open beta: anyone can sign up from the app, and no account is needed to plan or ride.
 It works from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest
-Florida. Virginia has been on the beta since 2026-12-16, Southwest Florida (Sarasota to
-Shark Valley) since 2026-12-08. The help
+Florida. The help
 pages in the app (`frontend/public/about/`, built by `docs/generator/`) say what
 it does today. [docs/BETA-RUNBOOK.md](docs/BETA-RUNBOOK.md) is how that server is
 set up and updated. Decisions live in [PLAN.md](PLAN.md): its "Implemented
