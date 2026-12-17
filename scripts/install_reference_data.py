@@ -553,7 +553,7 @@ def roadway_rows(
             if facts is None:
                 continue
             useful = facts.speed_mph or facts.lanes or facts.way or facts.bike or facts.aadt
-            useful = useful or facts.surface or facts.shoulder_width_ft is not None
+            useful = useful or facts.surface or facts.shoulder_ft
             if not useful and facts.parking_lanes is None:
                 continue
             object_id = properties.get("OBJECTID", feature.get("id", number))
@@ -568,13 +568,12 @@ def roadway_rows(
                     continue
                 seen.add((layer, object_id))
             # PennDOT's layers share one centerline, so the matcher contests a way's probes
-            # within each (`conflation.road_facts_by_way`), and each side of its shoulders
-            # is a layer of its own. The other layers keep the one contest they had.
+            # within each layer (`conflation.road_facts_by_way`), whatever box's file it came
+            # in, and each side of its shoulders is a layer of its own. The other layers keep
+            # the one contest they had.
             contest = None
             if prefix.startswith("penndot-"):
-                contest = prefix
-                if facts.shoulder_width_ft is not None:
-                    contest = f"{prefix}-{properties.get('SHLD_SIDE_IND') or ''}"
+                contest = "-".join([layer, *sorted(facts.shoulder_ft)])
             for part, line in enumerate(lines(feature.get("geometry"))):
                 if len(line) < 2:
                     continue

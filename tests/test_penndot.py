@@ -18,6 +18,7 @@ from rebuild_fixtures import REPO
 from pipeline.conflation import RoadFeature, overlay_road_facts, road_facts_by_way
 from pipeline.run import ReferenceData
 from routemaker import agency_roads as A
+from routemaker.tags import has_shoulder, shoulder_width_m
 
 DATA = REPO / "tests" / "data" / "penndot"
 SCRIPT = REPO / "scripts" / "install_reference_data.py"
@@ -42,25 +43,28 @@ def test_each_layer_is_told_apart_by_its_fields() -> None:
 def test_segment_lanes_are_read_by_one_way_or_two_way_record() -> None:
     """`FAC_TYPE` 1 is one carriageway (or a one-way street), its count that direction's;
     2 is a two-way road, its count both directions (I-279's carriageways, two lanes each)."""
-    carriageway = A.parse_penndot(record("roadwaysegments", ST_RT_NO="0279", FAC_TYPE="1"))
+    i279 = record("roadwaysegments", ST_RT_NO="0279", SEG_NO="0007")
+    assert (i279["FAC_TYPE"], i279["DIR_IND"], i279["LANE_CNT"]) == ("1", "S", 2)
+    carriageway = A.parse_penndot(i279)
     assert carriageway.agency == A.PENNDOT_AGENCY
-    assert A.lanes_per_direction(carriageway) == carriageway.lanes["total"] // 2
-    assert "composite" not in carriageway.lanes
-    two_way = next(
-        A.parse_penndot(r)
-        for r in records("roadwaysegments")
-        if r["FAC_TYPE"] == "2" and r["LANE_CNT"] == 2
-    )
-    assert two_way.lanes == {"total": 2, "composite": 2}
-    assert A.lanes_per_direction(two_way) == 1
+    assert A.lanes_per_direction(carriageway) == 2
+    # Two-way streets: Sixth Street two lanes in all, one each way; Liberty Avenue four, two.
+    sixth = record("roadwaysegments", STREET_NAME="SIXTH ST")
+    assert (sixth["FAC_TYPE"], sixth["LANE_CNT"]) == ("2", 2)
+    assert A.lanes_per_direction(A.parse_penndot(sixth)) == 1
+    liberty = record("roadwaysegments", STREET_NAME="LIBERTY AV", SEG_NO="0030")
+    assert (liberty["FAC_TYPE"], liberty["LANE_CNT"]) == ("2", 4)
+    assert A.lanes_per_direction(A.parse_penndot(liberty)) == 2
 
 
 def test_segment_surfaces_follow_the_data_dictionary() -> None:
-    by_code = {r["SURF_TYPE"]: A.parse_penndot(r).surface for r in records("roadwaysegments")}
-    assert by_code["61"] == "asphalt"
-    assert by_code["71"] == "concrete"
-    assert by_code.get("98") is None  # a bridge deck says nothing of the road
-    assert A.PENNDOT_SURFACES["40"] == "gravel"
+    def surface(street: str) -> str | None:
+        return A.parse_penndot(record("roadwaysegments", STREET_NAME=street)).surface
+
+    assert surface("SIXTH ST") == "asphalt"  # 61, bituminous pavement
+    assert surface("PRIDE ST") == "concrete"  # 71
+    assert surface("GRANT ST") == "bricks"  # 80, brick or block
+    assert surface("PENN LINCOLN PY") is None  # 98, a bridge deck says nothing of the road
 
 
 def test_admin_records_give_the_posted_speed_and_class() -> None:
@@ -72,10 +76,10 @@ def test_admin_records_give_the_posted_speed_and_class() -> None:
 
 
 def test_a_shoulder_record_is_one_side_s_paved_width() -> None:
-    wide = A.parse_penndot(record("roadwayshoulder", ST_RT_NO="0579", SHLD_PAVE_WIDTH=10))
-    assert wide.shoulder_width_ft == 10
-    none = A.parse_penndot(record("roadwayshoulder", SHLD_TYPE="CU"))
-    assert none.shoulder_width_ft == 0
+    left = record("roadwayshoulder", ST_RT_NO="0579", SEG_BGN="0002", SHLD_SIDE_IND="L")
+    right = record("roadwayshoulder", ST_RT_NO="0579", SEG_BGN="0002", SHLD_SIDE_IND="R")
+    assert A.parse_penndot(left).shoulder_ft == {"left": 0}
+    assert A.parse_penndot(right).shoulder_ft == {"right": 10}
 
 
 def test_a_local_road_gives_its_surface_and_name_only() -> None:
@@ -93,9 +97,16 @@ def test_a_local_road_gives_its_surface_and_name_only() -> None:
 def test_a_carriageway_count_is_taken_both_ways() -> None:
     both = record("roadwaytraffic", DIR_IND="B")
     assert A.penndot_count(both) == (both["CUR_AADT"], both["BASE_ADT_YR"])
-    north = record("roadwaytraffic", DIR_IND="N")
-    assert A.penndot_count(north)[0] == 2 * north["CUR_AADT"]
+    # I-376 westbound, one carriageway of the Parkway: 33,802 its own way, 67,604 both.
+    parkway = record("roadwaytraffic", ST_RT_NO="0376", DIR_IND="W")
+    assert A.penndot_count(parkway) == (67604, 2026)
     assert A.penndot_count({"CUR_AADT": 0}) is None
+
+
+def test_a_ramp_count_is_the_ramp_s_own() -> None:
+    """A ramp (route 8078, `DIR_IND` N) is one-way, not one carriageway of a divided road."""
+    ramp = record("roadwaytraffic", ST_RT_NO="8078", DIR_IND="N")
+    assert A.penndot_count(ramp) == (8731, 2021)
 
 
 def install(tmp_path, *args: str) -> subprocess.CompletedProcess:
@@ -126,12 +137,17 @@ def test_the_layers_install_and_load(tmp_path) -> None:
     assert len({b.feature_id for b in blocks}) == len(blocks)
     assert not any(b.feature_id.startswith("penndot-5-") for b in blocks)
     assert any(b.facts.speed_mph for b in blocks)
-    assert any(b.facts.shoulder_width_ft for b in blocks)
+    assert any(b.facts.shoulder_ft for b in blocks)
     assert any(b.facts.surface == "concrete" for b in blocks)
-    # Each file contests a way's probes on its own, and each side of the shoulders too.
-    shoulder_layers = {b.layer for b in blocks if b.facts.shoulder_width_ft is not None}
-    assert shoulder_layers == {"penndot-3-L", "penndot-3-R"}
-    assert all(b.layer and b.layer.startswith("penndot-") for b in blocks)
+    # Each layer contests a way's probes on its own, whatever file it came in, and each side
+    # of the shoulders too.
+    assert {b.layer for b in blocks} == {
+        "penndot-segments",
+        "penndot-admin",
+        "penndot-shoulder-left",
+        "penndot-shoulder-right",
+        "penndot-local",
+    }
     counts = json.loads((reference / "volume.json").read_text())
     assert counts and {row["agency"] for row in counts} == {"penndot"}
     assert {row["source"] for row in counts} == {"state"}
@@ -155,16 +171,18 @@ def _overlay(way: _Way, *facts: A.RoadFacts):
 
 
 def test_a_state_road_takes_the_speed_and_fills_shoulder_and_surface() -> None:
-    """The posted speed wins over OSM's, as VDOT's does; the narrower side's shoulder
-    and the surface fill only what OSM leaves unsaid."""
+    """The posted speed wins over OSM's, as VDOT's does; the shoulders, each side, and
+    the surface fill only what OSM leaves unsaid. A two-way road reads the narrower side."""
     speed = A.RoadFacts(A.PENNDOT_AGENCY, speed_mph={"posted": 45})
-    left = A.RoadFacts(A.PENNDOT_AGENCY, shoulder_width_ft=8)
-    right = A.RoadFacts(A.PENNDOT_AGENCY, shoulder_width_ft=4)
+    left = A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"left": 8})
+    right = A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"right": 4})
     paved = A.RoadFacts(A.PENNDOT_AGENCY, surface="asphalt", lanes={"total": 2, "composite": 2})
     road = _Way(1, {"highway": "secondary", "maxspeed": "35 mph"}, LINE)
     result = _overlay(road, speed, left, right, paved)
     assert result.tags["maxspeed"] == "45 mph"
-    assert (result.tags["shoulder"], result.tags["shoulder:width"]) == ("yes", "1.2")
+    assert result.tags["shoulder:left:width"] == "2.4"
+    assert result.tags["shoulder:right:width"] == "1.2"
+    assert shoulder_width_m(result.tags) == 1.2
     assert result.tags["surface"] == "asphalt"
     assert result.sources["shoulder"] == result.sources["surface"] == A.PENNDOT_AGENCY
     mapped = _Way(2, {"highway": "secondary", "shoulder": "no", "surface": "concrete"}, LINE)
@@ -172,9 +190,32 @@ def test_a_state_road_takes_the_speed_and_fills_shoulder_and_surface() -> None:
     assert (kept.tags["shoulder"], kept.tags["surface"]) == ("no", "concrete")
     assert "shoulder" not in kept.sources and "surface" not in kept.sources
     curb = _overlay(
-        _Way(3, {"highway": "primary"}, LINE), A.RoadFacts(A.PENNDOT_AGENCY, shoulder_width_ft=0)
+        _Way(3, {"highway": "primary"}, LINE),
+        A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"left": 0}),
+        A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"right": 0}),
     )
-    assert curb.tags["shoulder"] == "no"
+    assert curb.tags["shoulder:left"] == curb.tags["shoulder:right"] == "no"
+    assert has_shoulder(curb.tags) is False
+
+
+def test_a_carriageway_keeps_its_right_shoulder() -> None:
+    """One carriageway of a divided road, no shoulder on the median side and ten feet on
+    the right: a one-way way reads the wider side, 3.0 m, not none."""
+    carriageway = _Way(7, {"highway": "primary", "oneway": "yes"}, LINE)
+    result = _overlay(
+        carriageway,
+        A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"left": 0}),
+        A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"right": 10}),
+    )
+    assert shoulder_width_m(result.tags) == 3.0
+    # Drawn the other way along the record's line, the sides swap with it.
+    reverse = _Way(8, {"highway": "primary", "oneway": "yes"}, LINE[::-1])
+    flipped = _overlay(
+        reverse,
+        A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"left": 0}),
+        A.RoadFacts(A.PENNDOT_AGENCY, shoulder_ft={"right": 10}),
+    )
+    assert (flipped.tags["shoulder:right"], flipped.tags["shoulder:left:width"]) == ("no", "3.0")
 
 
 def test_records_on_one_line_reach_the_way_only_from_layers_of_their_own() -> None:

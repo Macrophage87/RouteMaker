@@ -562,9 +562,9 @@ class RoadFacts:
     # Travel lanes a direction that are part-time parking (a lane override,
     # OWNER-DECISIONS 412): counted for the classifier, left out of the Mass Ride width.
     part_time_parking_lanes: int | None = None
-    # The paved shoulder's width, feet, the narrower side's where both are recorded
-    # (PennDOT's `roadwayshoulder`); 0 for none. Fills OSM's silence only (`overlay`).
-    shoulder_width_ft: float | None = None
+    # The paved shoulder's width, feet, by the side of the line it is on (`left`,
+    # `right`; PennDOT's `roadwayshoulder`); 0 for none. Fills OSM's silence only (`overlay`).
+    shoulder_ft: dict[str, float] = field(default_factory=dict)
     # The road's surface as an OSM `surface` value; fills OSM's silence only (`overlay`).
     surface: str | None = None
 
@@ -1032,8 +1032,12 @@ PENNDOT_LOCAL_SURFACE_MILES = (
 # `FAC_TYPE` 1 is a one-way record: one carriageway of a divided road (`DIR_IND` N, S, E
 # or W) or a one-way street (`O`); 2 is a two-way road, its `LANE_CNT` both directions.
 PENNDOT_ONE_WAY = "1"
-# `DIR_IND` of one carriageway of a divided road, whose traffic count is that direction's.
+# `DIR_IND` of a one-way record in a direction: one carriageway of a divided road, whose
+# traffic count is that direction's, unless it is a ramp, a route numbered 8000 to 8999.
 PENNDOT_CARRIAGEWAY = frozenset({"N", "S", "E", "W"})
+PENNDOT_RAMP_ROUTES = range(8000, 9000)
+# `SHLD_SIDE_IND`: the side of the line a shoulder record is on.
+PENNDOT_SHOULDER_SIDES = {"L": "left", "R": "right"}
 
 
 def penndot_layer(properties: Mapping) -> str | None:
@@ -1067,8 +1071,8 @@ def parse_penndot(properties: Mapping) -> RoadFacts | None:
       direction's, a two-way record's both together; and the surface (`SURF_TYPE`).
     * `roadwayadmin`: the posted speed (`SPEED_LIMIT`, the daytime limit) and the FHWA
       functional class (`FHWA_FUNC_CLS`).
-    * `roadwayshoulder`: one side's paved shoulder width (`SHLD_PAVE_WIDTH`, feet); a way
-      lying along both sides' records takes the narrower (`aggregate`).
+    * `roadwayshoulder`: one side's paved shoulder width (`SHLD_PAVE_WIDTH`, feet), on the
+      left or right of the line (`SHLD_SIDE_IND`); each side is kept (`aggregate`).
     * `pennsylvanialocalroads`: the surface only, under `PENNDOT_LOCAL_AGENCY` and the
       street's name; its speed and lanes are almost all empty.
 
@@ -1113,9 +1117,10 @@ def parse_penndot(properties: Mapping) -> RoadFacts | None:
         )
     if layer == "shoulder":
         width = _float(properties.get("SHLD_PAVE_WIDTH"))
-        if width is None or width < 0:
+        side = PENNDOT_SHOULDER_SIDES.get((properties.get("SHLD_SIDE_IND") or "").strip())
+        if width is None or width < 0 or side is None:
             return None
-        return RoadFacts(agency=PENNDOT_AGENCY, shoulder_width_ft=width, block_key=key)
+        return RoadFacts(agency=PENNDOT_AGENCY, shoulder_ft={side: width}, block_key=key)
     return None
 
 
@@ -1123,11 +1128,13 @@ def penndot_count(properties: Mapping) -> tuple[int, int | None] | None:
     """A `roadwaytraffic` record's daily count both ways and the year of the count it is
     factored from (`CUR_AADT`, `BASE_ADT_YR`). One carriageway's record (`DIR_IND` N, S, E
     or W) counts its own direction: taken twice, the two directions alike (our default,
-    unmeasured; the other carriageway's record is not paired). None without a count."""
+    unmeasured; the other carriageway's record is not paired). A ramp's (route 8000 to
+    8999) is the whole one-way ramp's and is taken as it stands. None without a count."""
     count = _int(properties.get("CUR_AADT"))
     if not count or count <= 0:
         return None
-    if (properties.get("DIR_IND") or "").strip() in PENNDOT_CARRIAGEWAY:
+    ramp = _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES
+    if (properties.get("DIR_IND") or "").strip() in PENNDOT_CARRIAGEWAY and not ramp:
         count *= 2
     return count, _int(properties.get("BASE_ADT_YR"))
 
@@ -1373,9 +1380,11 @@ class WayFacts:
     # The count most of the way carries (`_typical_block`), not the busiest block's.
     aadt: int | None = None
     aadt_year: int | None = None
-    # The narrowest paved shoulder on any block, feet, and the least paved surface: the
-    # worst stretch, as for the speed and lanes. Each fills only what OSM leaves unsaid.
-    shoulder_width_ft: float | None = None
+    # The narrowest paved shoulder on any block on each side of the way (its own left and
+    # right), feet, and the least paved surface: the worst stretch, as for the speed and
+    # lanes. Each fills only what OSM leaves unsaid.
+    shoulder_left_ft: float | None = None
+    shoulder_right_ft: float | None = None
     surface: str | None = None
     names_agree: bool | None = None
     # Each block's own record, in the order of `blocks`: the Mass Ride width reads
@@ -1786,7 +1795,17 @@ def aggregate(
     weights = list(shares) if shares is not None else [1.0] * len(facts)
     counted = [(f, w) for f, w in zip(facts, weights, strict=True) if f.aadt and f.aadt > 0]
     typical = _typical_block(counted)
-    shoulders = [f.shoulder_width_ft for f in facts if f.shoulder_width_ft is not None]
+    # A block's sides are the way's where the way runs with its line, swapped where it
+    # runs against it, and count on both where that is not known.
+    shoulders: dict[str, list[float]] = {"left": [], "right": []}
+    for f, along in zip(facts, alongs, strict=True):
+        for side, width in f.shoulder_ft.items():
+            if along is None:
+                shoulders["left"].append(width)
+                shoulders["right"].append(width)
+            else:
+                other = "right" if side == "left" else "left"
+                shoulders[side if along else other].append(width)
     surfaces = sorted(
         {f.surface for f in facts if f.surface}, key=lambda s: (is_paved_surface(s), s)
     )
@@ -1820,7 +1839,8 @@ def aggregate(
         lane_beside_parking=lane_beside_parking,
         aadt=typical.aadt if typical else None,
         aadt_year=typical.aadt_year if typical else None,
-        shoulder_width_ft=min(shoulders) if shoulders else None,
+        shoulder_left_ft=min(shoulders["left"]) if shoulders["left"] else None,
+        shoulder_right_ft=min(shoulders["right"]) if shoulders["right"] else None,
         surface=surfaces[0] if surfaces else None,
         names_agree=names,
         block_facts=tuple(facts),
@@ -2501,12 +2521,18 @@ def overlay(
             disagreements.append("parking: the block's count is both carriageways', OSM kept")
 
     # -- shoulder and surface (PennDOT): filled only where OSM's tags say nothing of them.
-    if facts.shoulder_width_ft is not None and has_shoulder(dict(tags)) is None:
-        if facts.shoulder_width_ft > 0:
-            out["shoulder"] = "yes"
-            out["shoulder:width"] = f"{facts.shoulder_width_ft * METRES_PER_FOOT:.1f}"
-        else:
-            out["shoulder"] = "no"
+    # Each side on its own: `tags.shoulder_width_m` takes the wider on a one-way, the
+    # narrower on a two-way road.
+    shoulders = {"left": facts.shoulder_left_ft, "right": facts.shoulder_right_ft}
+    if any(w is not None for w in shoulders.values()) and has_shoulder(dict(tags)) is None:
+        for side, width in shoulders.items():
+            if width is None:
+                continue
+            if width > 0:
+                out[f"shoulder:{side}"] = "yes"
+                out[f"shoulder:{side}:width"] = f"{width * METRES_PER_FOOT:.1f}"
+            else:
+                out[f"shoulder:{side}"] = "no"
         sources["shoulder"] = agency
     if facts.surface and not tags.get("surface"):
         out["surface"] = facts.surface

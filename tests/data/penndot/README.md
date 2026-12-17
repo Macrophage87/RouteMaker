@@ -11,5 +11,5 @@ parse_penndot`, `penndot_count`), so the tests run on the real field names and c
 - Cut down: every few records of each layer (all 51 shoulder records, and every local road with
   brick), only the fields named in the tests or worth a reviewer's look kept, coordinates rounded
   to six decimals. The local roads' editor fields (`DG_CREATE_USER`, `DG_UPDATE_USER`) are left out.
-- Licence: the services say only "PennDOT Open Data"; no terms text was found. Used and cited
+- License: the services say only "PennDOT Open Data"; no terms text was found. Used and cited
   as VDOT's are (docs/SOURCES.md).
