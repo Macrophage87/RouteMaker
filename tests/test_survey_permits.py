@@ -198,6 +198,21 @@ def test_bad_permit_answers_are_refused(permits) -> None:
 
 
 @db
+@pytest.mark.parametrize("said", [{"closed": True}, ["closed"], 1, None])
+def test_a_permit_answer_that_is_not_a_word_is_refused(permits, said) -> None:
+    rider, csrf = client_for(admin=False)
+    got = rider.post(
+        "/api/survey/answer",
+        json.dumps({"spot": "permit-TN1", "answers": {"road_closed": said}}),
+        content_type="application/json",
+        HTTP_X_CSRFTOKEN=csrf,
+        **addr(),
+    )
+    assert got.status_code == 400
+    assert not SurveyAnswer.objects.exists()
+
+
+@db
 @pytest.mark.parametrize("said", ["open", "debris", "delays"])
 def test_open_debris_and_delays_are_a_no(permits, client, said) -> None:
     rider, csrf = client_for(admin=False)

@@ -35,7 +35,7 @@ const PASSED = "You passed {n} survey spots. Answer them";
 const PASSED_ONE = "You passed 1 survey spot. Answer it";
 const SKIP = "Skip";
 const PROGRESS = "{at} of {of}";
-const MAP = "Map of the spot";
+const MAP = "Spot map";
 
 export const SURVEY_LABEL = t(LABEL);
 export const SURVEY_HINT = t(HINT);
@@ -60,6 +60,20 @@ export const SURVEY_LOADING = t(LOADING);
 export const SURVEY_SKIP = t(SKIP);
 export const SURVEY_MAP_LABEL = t(MAP);
 export const surveyProgress = (at: number, of: number) => t(PROGRESS, { at, of });
+
+/** The spot whose card is open and the ride's spots still to come, one card after another (the owner, 2026-12-16):
+ * `of` is how many the run began with, for the card's "2 of 5". A spot picked on the map is a run of one. */
+export interface SurveyRun {
+  spot: SurveySpot | null;
+  rest: SurveySpot[];
+  of: number;
+}
+/** A run over these spots, in order: the first one's card opens. None: no card. */
+export const surveyRun = (spots: SurveySpot[]): SurveyRun => ({ spot: spots[0] ?? null, rest: spots.slice(1), of: Math.max(spots.length, 1) });
+/** On to the run's next spot (after Done or Skip); after the last, no card. */
+export const surveyRunNext = (run: SurveyRun): SurveyRun => ({ spot: run.rest[0] ?? null, rest: run.rest.slice(1), of: run.of });
+/** Which of the run's spots the open card is: 1 of N at the start. */
+export const surveyRunProgress = (run: SurveyRun) => ({ at: run.of - run.rest.length, of: run.of });
 export const surveyHeading = (road: string) => t(HEADING, { road });
 export const surveyCountText = (n: number, today: number) => t(COUNT, { n, today });
 export const surveyPassedText = (n: number) => (n === 1 ? t(PASSED_ONE) : t(PASSED, { n }));

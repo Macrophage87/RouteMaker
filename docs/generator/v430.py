@@ -139,16 +139,15 @@ R_SURVEY_CARD = {
     "using": [
         (
             """the spots you passed and have not answered.</li>""",
-            """the spots you passed and have not answered, one after another: the card says which it is, such as
-2 of 5, and <strong>Skip</strong> goes on to the next without sending, so a skipped spot stays on your map. Each
-card shows the spot on a small map.</li>""",
+            """the spots you passed and have not answered, one at a time ("2 of 5"); <strong>Skip</strong> moves on
+without sending. Each card maps its spot.</li>""",
             1,
         ),
         (
             """asking <strong>Is this road closed?</strong> (Yes or No); an
 admin confirms a Yes before routes change.</li>""",
-            """asking <strong>Is this road closed?</strong> (Fully open, Debris, no
-delays, Open, with delays, or Fully closed); an admin confirms a Fully closed before routes change.</li>""",
+            """asking <strong>Is this road closed?</strong> ("Fully open", "Debris, no
+delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully closed" before routes change.</li>""",
             1,
         ),
     ],
@@ -156,8 +155,8 @@ delays, Open, with delays, or Fully closed); an admin confirms a Fully closed be
         (
             """A Yes from an admin makes it a reviewer closure until the permit ends, with the permit as its source; anyone
 else's Yes is a closure report for an admin to confirm.</li>""",
-            """It has four answers: Fully open, Debris, no delays, Open, with delays, and Fully closed. Only Fully
-closed counts as closed: from an admin it makes a reviewer closure until the permit ends, with the permit as its
+            """It has four answers: "Fully open", "Debris, no delays", "Open, with delays" or "Fully closed". Only
+"Fully closed" counts as closed: from an admin it makes a reviewer closure until the permit ends, with the permit as its
 source; from anyone else it is a closure report for an admin to confirm.</li>""",
             1,
         ),

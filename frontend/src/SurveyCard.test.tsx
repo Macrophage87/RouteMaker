@@ -249,7 +249,7 @@ test("the ride's summary offers the spots it passed, and the line hands them ove
 
 test("the card shows where the spot is on a small map, labeled for a screen reader, even with no map drawn", async () => {
   const { screen } = await card();
-  const map = screen.get("img", "Map of the spot");
+  const map = screen.get("img", "Spot map");
   assert.ok(map, "the map's box and its mark show in a DOM that cannot draw a map");
   const text = screen.text();
   assert.ok(text.indexOf("Survey: Ohio Drive Southwest") < text.indexOf("When were you last here?"));
@@ -292,6 +292,61 @@ test("Skip goes once the spot is sent: Done moves on", async () => {
   await settle();
   assert.equal(screen.all("button", "Skip").length, 0);
   assert.ok(screen.button("Done"));
+});
+
+test("the last of a ride's spots: its count, and no Skip (Cancel covers it)", async () => {
+  const { screen } = await queuedCard(3, 3);
+  assert.match(screen.text(), /3 of 3/);
+  assert.equal(screen.all("button", "Skip").length, 0);
+  assert.ok(screen.button("Cancel"));
+});
+
+test("no Skip while an answer is on its way, and a late reply for the last spot leaves the next spot's card as it is", async () => {
+  let reply: (r: Response) => void = () => {};
+  const sentFor: string[] = [];
+  const fetcher = async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/questions")) return new Response(JSON.stringify({ questions: QUESTIONS }), { status: 200 });
+    sentFor.push(JSON.parse(String(init?.body)).spot);
+    return new Promise<Response>((resolve) => (reply = resolve));
+  };
+  const got: string[] = [];
+  const next: SurveySpot = { ...spot, id: "s202", road: "4th Street Northeast" };
+  const at = (s: SurveySpot, n: number) => (
+    <SurveyCard spot={s} origin="" signedIn fetcher={fetcher} progress={{ at: n, of: 3 }} onSkip={() => {}} onSent={(sp) => got.push(sp.id)} onClose={() => {}} />
+  );
+  const screen = await render(at(spot, 1));
+  await settle();
+  await click(screen.get("radio", "Today"));
+  await click(screen.button("Send"));
+  await settle();
+  assert.deepEqual(sentFor, ["s101"]);
+  assert.equal(screen.all("button", "Skip").length, 0, "no Skip while sending");
+  await screen.rerender(at(next, 2));
+  await settle();
+  assert.ok(screen.dialog("Survey: 4th Street Northeast"));
+  assert.ok(screen.button("Skip"), "the next spot can be skipped");
+  await act(async () => reply(new Response(JSON.stringify({ done: ["s101"], count: 1 }), { status: 200 })));
+  await settle();
+  assert.deepEqual(got, ["s101"], "the answer kept still takes the first spot off the map");
+  assert.ok(screen.get("radio", "Today"), "the next spot still asks its questions");
+  assert.ok(screen.button("Send"));
+  assert.doesNotMatch(screen.text(), /Thanks\./);
+});
+
+test("when the card moves on to the ride's next spot, the focus goes to its heading", async () => {
+  const { fetcher } = server();
+  const next: SurveySpot = { ...spot, id: "s202", road: "4th Street Northeast" };
+  const at = (s: SurveySpot, n: number) => (
+    <SurveyCard spot={s} origin="" signedIn fetcher={fetcher} progress={{ at: n, of: 3 }} onSkip={() => {}} onSent={() => {}} onClose={() => {}} />
+  );
+  const screen = await render(at(spot, 1));
+  await settle();
+  const heading = screen.get("heading", "Survey: Ohio Drive Southwest");
+  assert.ok(heading.ownerDocument.activeElement !== heading, "not on first opening");
+  await screen.rerender(at(next, 2));
+  await settle();
+  const moved = screen.get("heading", "Survey: 4th Street Northeast");
+  assert.ok(moved.ownerDocument.activeElement === moved, "the new spot's heading has the focus");
 });
 
 test("one spot alone: no count and no Skip", async () => {

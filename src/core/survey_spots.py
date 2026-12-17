@@ -559,7 +559,10 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
     if not isinstance(answers, dict) or set(answers) != {ROAD_CLOSED.key}:
         return "road_closed: required, and nothing else", None
     said = answers[ROAD_CLOSED.key]
-    said = ROAD_CLOSED_OLD.get(said, said) if isinstance(said, str) else said
+    # Not a string (a list or an object) is refused before any lookup: neither hashes.
+    if not isinstance(said, str):
+        return "road_closed: not one of the choices", None
+    said = ROAD_CLOSED_OLD.get(said, said)
     if said not in {v for v, _ in ROAD_CLOSED.options}:
         return "road_closed: not one of the choices", None
     if not reviewed_closures.may_review(user):
