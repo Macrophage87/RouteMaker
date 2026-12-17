@@ -106,6 +106,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Walk your bike.": "Camine con su bicicleta.",
   "Destination on your left.": "El destino está a su izquierda.",
   "Destination on your right.": "El destino está a su derecha.",
+  "On your left": "A su izquierda",
+  "On your right": "A su derecha",
+  "Stop {number} · on your left": "Parada {number} · a su izquierda",
+  "Stop {number} · on your right": "Parada {number} · a su derecha",
   // A destination across a busy road, said early (round-2 audit D26).
   "In {distance}, the destination is across {street}, on your left.": "En {distance}, el destino está al otro lado de {street}, a su izquierda.",
   "The end of the route.": "El final de la ruta.",
@@ -828,8 +832,12 @@ export const ES: Readonly<Record<string, string>> = {
   "More direct": "Más directa",
   "Fewer turns": "Menos giros",
   "All paved": "Todo pavimentado",
-  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // The short figures on Go's option Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} con tráfico",
+  "Less waiting": "Menos espera",
+  "{change} turns": "{change} giros",
+  "{change} unpaved": "{change} sin pavimentar",
+  "{change} waiting": "{change} de espera",
   "1 alert": "1 alerta",
   "{count} alerts": "{count} alertas",
   "{count} routes": "{count} rutas",
@@ -1376,7 +1384,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Adjust": "Ajustar",
   "Calm detour: up to about {rate} of extra riding for every mile of busy road (LTS 3) avoided. Twice that for a heavy-traffic road (LTS 4). Three times that for a road best avoided. The route can be many times the straight-line distance. The route summary says how much longer it is.": "Desvío tranquilo: hasta unos {rate} de recorrido extra por cada milla de calle con mucho tráfico (LTS 3) evitada. El doble para una calle de tráfico pesado (LTS 4). El triple para una calle que es mejor evitar. La ruta puede ser muchas veces la distancia en línea recta. El resumen de la ruta dice cuánto más larga es.",
   "Climbs": "Subidas",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Curvas de nivel cada {coarse}, {middle} en el zoom 13, {fine} desde el 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "Cada {coarse} de lejos, hasta {fine} de cerca.",
   "Custom (based on {type})": "Personalizado (basado en {type})",
   "Done": "Listo",
   "From zoom {zoom}. Changes no route.": "Desde el zoom {zoom}. No cambia ninguna ruta.",
@@ -2761,6 +2769,7 @@ export const ES: Readonly<Record<string, string>> = {
   "List spots near the map's center": "Ver los puntos cerca del centro del mapa",
   "You passed {n} survey spots. Answer them": "Pasaste por {n} puntos de encuesta. Respóndelos",
   "You passed 1 survey spot. Answer it": "Pasaste por 1 punto de encuesta. Respóndelo",
+  "{at} of {of}": "{at} de {of}",
   // Plan's Interval stretches layer (lib/intervals.ts, the v0.27.3 review); Spanish needs a native check.
   "Interval stretches": "Tramos para intervalos",
   "3 minutes or more with no stops, busy crossings or sharp turns, flat or uphill.": "3 minutos o más sin paradas, cruces con mucho tráfico ni curvas cerradas, en llano o cuesta arriba.",

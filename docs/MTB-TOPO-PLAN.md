@@ -1,5 +1,9 @@
 # Mountain-bike and topo: plan
 
+> **Shipped.** Slices 1, 2, 4, 5 and 6 are built and live. Slice 3 (Gravel's "roughest I'll ride")
+> is not built. Kept as the record of the decisions; the Trails and gravel help page says what the
+> app does now.
+
 The backlog item "MTB/topo modes". This plan collects what the owner has decided, splits the
 work into slices that each ship on their own, and says which defaults were picked where nothing
 settles a detail. Owner decision numbers refer to the owner decisions record

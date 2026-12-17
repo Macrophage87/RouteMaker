@@ -590,6 +590,10 @@ class Context:
     # (the 2026-11-08 hunt, P1 and P2).
     level_excludes: list = field(default_factory=list)
     red_excludes: list = field(default_factory=list)
+    # And the orange (stress 3) crossings the red pass went round where no search ran, which
+    # the dodge pass keeps out of a main road's stretch as it does the reds (the Avoid-junction
+    # pass need not: it asks round Avoid-rated junctions only).
+    busy_excludes: list = field(default_factory=list)
     # The traffic slider's position (0 to 100) the plan was asked at, which the direct guard's
     # ratio reads between Default and the old top, where `rate` is 0 throughout
     # (`routing._guard_ratio`). None: not said (the worth rule's own ratio).
@@ -3383,7 +3387,7 @@ def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
     # `refine_long` leaves it): these are the plans whose every reading is long.
     stop_at = min(
         routing.clock() + ICE_BUDGET_S,
-        ctx.deadline.at - REFINE_TRACE_RESERVE_S - LONG_RED_RESERVE_S,
+        ctx.deadline.at - REFINE_TRACE_RESERVE_S - red_reserve_s(best.length_m),
     )
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
@@ -4945,6 +4949,23 @@ LONG_FINAL_RESERVE_S = REFINE_TRACE_RESERVE_S
 # reserve, so the last leg searched could end exactly where the pass needed to start and
 # a leg whose only fault was a red crossing kept it (the 2026-11-08 hunt, S2). Seconds.
 LONG_RED_RESERVE_S = 8.0
+# On a long route the pass asks again stretch by stretch with every busy crossing (red and
+# orange) left out (`red_crossings.cut`), so its time grows with the route: RED_PASS_S_PER_KM
+# seconds a kilometer of route, never under LONG_RED_RESERVE_S nor over RED_PASS_MAX_S (DC to
+# Richmond, 314 km: about 25 s for its 12 stretches, about 2 s each: a window route of about
+# 25 km and a reading with only that stretch traced again). Both numbers our default,
+# unmeasured; well inside every plan budget (`routing.plan_budget_s`).
+RED_PASS_S_PER_KM = 0.08
+RED_PASS_MAX_S = 30.0
+
+
+def red_reserve_s(length_m: float) -> float:
+    """The red-crossing pass's own time on a route of `length_m` (`RED_PASS_S_PER_KM`):
+    what a long Trailmaxxing plan's leg searches leave it (`refine_long`), and how long it
+    may go on asking past `red_crossings.MAX_ASKS`."""
+    return min(RED_PASS_MAX_S, max(LONG_RED_RESERVE_S, RED_PASS_S_PER_KM * length_m / 1000.0))
+
+
 # A leg's share of its time that goes to the exclusion rounds; the rest is the
 # seek's.
 LONG_SEARCH_SHARE = 0.7
@@ -6516,8 +6537,9 @@ def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
         key=lambda j: (-(reads[j].lts4_m + reads[j].avoid_junction_m), -reads[j].lts3_m, j),
     )
     limited: str | None = None
-    # The legs' searches end before the red pass's own time (LONG_RED_RESERVE_S).
-    search_stop = hard_stop - LONG_RED_RESERVE_S
+    # The legs' searches end before the red pass's own time, longer on a longer route
+    # (`red_reserve_s`).
+    search_stop = hard_stop - red_reserve_s(whole.length_m)
     # The legs do not depend on each other until the detour is shared out below: with
     # LONG_PARALLEL_LEGS set past 1, up to that many are searched at once on the pool (the
     # routing speed panel of 2026-12-13, batch 2 item 8), each to its own deadline, and read
