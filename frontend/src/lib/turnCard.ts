@@ -9,7 +9,7 @@
  *
  * Nothing here is kept or sent; the card is cleared at End ride.
  */
-import { cueSheet, cueShort, type Cue, type RideModel } from "./navigate.ts";
+import { cueSheet, cueShort, endWords, sideLine, stopText, type Cue, type RideModel } from "./navigate.ts";
 import { cardDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 
@@ -43,6 +43,16 @@ function split(short: string): { turn: string; street: string } {
   return at < 0 ? { turn: short, street: "" } : { turn: short.slice(0, at), street: short.slice(at + 3) };
 }
 
+/** The side an end or a stop is on, in the Ride card's few words with an arrow (navigate.ts sideLine). */
+export const sideTitle = sideLine;
+
+/** The turn after, in short: an end or a stop without its side's sentence ("The end of the route", "Stop 2"). */
+function thenShort(cue: Cue): string {
+  if (cue.kind === "end") return cueShort(endWords(null));
+  if (cue.kind === "stop" && cue.stop !== null) return cueShort(stopText(cue.stop, cue.stopName));
+  return cueShort(cue.rideText ?? cue.text);
+}
+
 /**
  * The card at `progressM`: the next turn, stop or end ahead, as the cue sheet lists them (a jog's second turn is in the
  * first's words), and the one after. Null with nothing ahead, or before the first good fix.
@@ -54,13 +64,15 @@ export function turnCard(model: RideModel, progressM: number | null): TurnCard |
   if (!first) return null;
   const cue = model.cues.find((c) => c.index === first.index);
   if (!cue) return null;
-  const short = cueShort(cue.rideText ?? cue.text);
-  const { turn, street } = split(short);
+  // An end or stop with its side: the side's few words, and a stop's name below them.
+  const side = sideTitle(cue);
+  const short = side ?? cueShort(cue.rideText ?? cue.text);
+  const { turn, street } = side ? { turn: side, street: cue.kind === "stop" ? (cue.stopName ?? "") : "" } : split(short);
   const lines = street ? [street] : [];
   const second = rows[1] && model.cues.find((c) => c.index === rows[1].index);
   if (second) {
     const after = t("Then in {distance}", { distance: cardDistance(second.atM - cue.atM) });
-    lines.push(`${after} · ${cueShort(second.rideText ?? second.text)}`);
+    lines.push(`${after} · ${thenShort(second)}`);
   }
   return {
     title: `${cardDistance(cue.atM - progressM)} · ${turn}`,

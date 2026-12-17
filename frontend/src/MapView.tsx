@@ -37,13 +37,12 @@ import { AT_ZOOM } from "./lib/planHash.ts";
 import { accuracyRing } from "./lib/geolocation.ts";
 import {
   MAP_ATTRIBUTION,
+  MASS_SOURCE_ID,
   OPENING_ZOOM,
   STRESS_SOURCE_ID,
   buildStyle,
-  refreshStressTiles,
   stressTileTemplate,
 } from "./lib/mapStyle.ts";
-import { tileRev } from "./lib/tileRev.ts";
 import { bundledFace } from "./lib/mapGlyphs.ts";
 import { mapGlyphRequest } from "./lib/mapGlyphAssets.ts";
 import { fontStacks } from "./lib/corridor.ts";
@@ -116,7 +115,7 @@ import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazar
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
 import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/railStations.ts";
 import { attachRailInteraction, type StationFound } from "./railInteraction.ts";
-import { stressProbe } from "./lib/stressProtocol.ts";
+import { failedTiles, stressProbe, type TileErrorEvent } from "./lib/stressProtocol.ts";
 import federalLandUrl from "./federal-data/federal-land.json?url";
 import restrictedSitesUrl from "./restricted-data/restricted-sites.json?url&no-inline";
 import { addRestrictedSites } from "./lib/restrictedSites.ts";
@@ -1449,14 +1448,21 @@ export function MapView(props: Props) {
     // Ask the endpoint; if it does not answer, say so and ask again later, so
     // one bad minute does not take the overlay away for the whole visit
     // (stressProtocol.ts, stressProbe).
+    // A tile that failed while the server was down is asked for again once it is back, by place
+    // (stressProtocol.ts, failedTiles).
+    const failedStress = failedTiles(map, [STRESS_SOURCE_ID, MASS_SOURCE_ID]);
     const stressCheck = stressProbe(origin, STRESS_RECHECK_MS, {
       add: addStress,
       report: (availability) => callbacks.current.onStressAvailability(availability),
-      // A tile that failed while the server was down is asked for again once it is back: the edit
-      // generation's refresh, under the generation the tiles already have.
-      reload: () => refreshStressTiles(map, origin, tileRev()),
+      reload: () => failedStress.retry(),
       disposed: () => disposed,
     });
+    // Back in view or online (a phone that slept or changed networks): check now if tiles failed.
+    const wakeStress = () => {
+      if (document.visibilityState !== "hidden") stressCheck.wake();
+    };
+    document.addEventListener("visibilitychange", wakeStress);
+    window.addEventListener("online", wakeStress);
 
     // A pan or zoom that got under way is not a long press.
     map.on("movestart", () => longPress.cancel());
@@ -1955,11 +1961,10 @@ export function MapView(props: Props) {
     });
 
     map.on("error", (event) => {
-      // A stress tile that failed after the endpoint had answered: check the
+      // A stress (or Mass Ride) tile that failed after the endpoint had answered: check the
       // endpoint again rather than trusting one tile's failure either way, and
       // if it answers, ask for the tiles again (stressProbe's reload).
-      const source = (event as { sourceId?: string }).sourceId;
-      if (source === STRESS_SOURCE_ID) stressCheck.later(5_000);
+      if (failedStress.add(event as TileErrorEvent)) stressCheck.later(5_000);
     });
 
     return () => {
@@ -1978,6 +1983,8 @@ export function MapView(props: Props) {
       climbsSync.current = null;
       climbCardOpener.current = null;
       stressCheck.cancel();
+      document.removeEventListener("visibilitychange", wakeStress);
+      window.removeEventListener("online", wakeStress);
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
       gesture.cancel();
       longPress.cancel();
