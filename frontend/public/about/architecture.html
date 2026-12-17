@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -142,7 +142,7 @@
 
 <p class="lead">RouteMaker is a web app backed by one server. A weekly rebuild turns OpenStreetMap and
 public agency data into a rated road network and routing graphs; the app server plans routes on them
-and adds live data such as closures, bikeshare and transit. Everything is open source<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup>.</p>
+and adds live data such as closures, bikeshare and transit. Everything is open source <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.</p>
 
 <div class="glance">
 <h2 id="glance">At a glance</h2>
@@ -356,23 +356,23 @@ sealed text, for 2 minutes.</li>
 <text class="ts" x="298" y="622" text-anchor="end">new map</text>
 </svg>
 </div>
-<figcaption>Everything runs as Docker containers on one machine. Only the web server is reachable from the internet.<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup></figcaption>
+<figcaption>Everything runs as Docker containers on one machine. Only the web server is reachable from the internet. <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span></figcaption>
 </figure>
 <details class="more"><summary>More: The running system</summary>
 <div class="more-body">
 
 <ul>
-<li><strong>Web server:</strong> Caddy<sup class="cite"><a href="#ref-12" aria-label="source 12">[12]</a></sup> handles encryption, serves the app's files and
+<li><strong>Web server:</strong> Caddy <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span> handles encryption, serves the app's files and
 the map archives, and passes everything else to the app server. It refuses to be framed by other
 sites and sends a strict content security policy.</li>
-<li><strong>App server:</strong> Django and Django Ninja<sup class="cite"><a href="#ref-10" aria-label="source 10">[10]</a></sup>, the planning API, accounts,
+<li><strong>App server:</strong> Django and Django Ninja <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>, the planning API, accounts,
 saved and shared routes, and the stress tiles.</li>
-<li><strong>Routers:</strong> one Valhalla<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup> process per graph variant (below).</li>
-<li><strong>Database:</strong> PostgreSQL with PostGIS<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup>: every rated road segment,
+<li><strong>Routers:</strong> one Valhalla <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> process per graph variant (below).</li>
+<li><strong>Database:</strong> PostgreSQL with PostGIS <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>: every rated road segment,
 accounts, saved routes, closures and the job queue.</li>
-<li><strong>Background worker:</strong> Procrastinate<sup class="cite"><a href="#ref-11" aria-label="source 11">[11]</a></sup>, a job queue kept in the same
+<li><strong>Background worker:</strong> Procrastinate <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>, a job queue kept in the same
 database, for closures, feeds, alerts on saved routes and backups.</li>
-<li><strong>Place search:</strong> a self-hosted Photon<sup class="cite"><a href="#ref-13" aria-label="source 13">[13]</a></sup> index of the region, so searches
+<li><strong>Place search:</strong> a self-hosted Photon <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span> index of the region, so searches
 never leave the server.</li>
 </ul>
 <div class="table-wrap" tabindex="0" role="region" aria-label="The eight router graphs">
@@ -483,13 +483,13 @@ never leave the server.</li>
 <text class="ts" x="160" y="654" text-anchor="middle">kept for rollback.</text>
 </svg>
 </div>
-<figcaption>The rebuild runs weekly, or on a rented cloud machine when needed<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a><a href="#ref-3" aria-label="source 3">[3]</a><a href="#ref-4" aria-label="source 4">[4]</a><a href="#ref-5" aria-label="source 5">[5]</a><a href="#ref-2" aria-label="source 2">[2]</a></sup>.</figcaption>
+<figcaption>The rebuild runs weekly, or on a rented cloud machine when needed <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>, <a href="#ref-3" aria-label="Source 3">3</a>, <a href="#ref-4" aria-label="Source 4">4</a>, <a href="#ref-5" aria-label="Source 5">5</a>)</span>.</figcaption>
 </figure>
 <details class="more"><summary>More: The weekly rebuild</summary>
 <div class="more-body">
 
-<p>The rebuild downloads OpenStreetMap extracts<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>, merges and clips them to the coverage
-area with Osmium<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>, and converts USGS elevation<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup> into the height files Valhalla
+<p>The rebuild downloads OpenStreetMap extracts <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>, merges and clips them to the coverage
+area with Osmium <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, and converts USGS elevation <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> into the height files Valhalla
 reads. It then rates every road (see <a href="/about/stress.html#which-rating">Which rating
 wins</a>), writes the levels into the map data with a Lua script that Valhalla's graph builder runs, and
 builds each router graph. A new map goes live only after a report of every rating that changed, by
@@ -534,7 +534,7 @@ county, has been checked; the old map is kept so a bad build can be rolled back.
 </figure>
 <p>The base map, contour lines, place search index and transit timetables are refreshed on their own,
 less often. Contours are drawn at 20, 40 and 100 ft [6, 12 and 30 m] from USGS 1/3 arc-second
-elevation with GDAL<sup class="cite"><a href="#ref-14" aria-label="source 14">[14]</a></sup>.</p>
+elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14">14</a>)</span>.</p>
 
 </div></details>
 <h2 id="request">Planning a route</h2>
@@ -698,7 +698,7 @@ the new plan goes without waiting for it to finish.</p>
 <text class="tb" x="310" y="350" text-anchor="end">Bottom</text>
 </svg>
 </div>
-<figcaption>MapLibre draws every layer in the browser<sup class="cite"><a href="#ref-9" aria-label="source 9">[9]</a></sup>. The base map and contours are single files read a piece at a time with range requests<sup class="cite"><a href="#ref-8" aria-label="source 8">[8]</a></sup>; the stress lines are vector tiles<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup> made by PostGIS<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup> and cached. Each
+<figcaption>MapLibre draws every layer in the browser <span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span>. The base map and contours are single files read a piece at a time with range requests <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>; the stress lines are vector tiles <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span> made by PostGIS <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span> and cached. Each
 stress tile also holds a second layer of the long trails' names, one joined and smoothed line per name, so a name
 has room to fit along it.</figcaption>
 </figure>
@@ -713,8 +713,8 @@ has room to fit along it.</figcaption>
 <caption>Live data and how often it is read</caption>
 <thead><tr><th scope="col">Feed</th><th scope="col">Read</th><th scope="col">Used for</th></tr></thead>
 <tbody>
-<tr><th scope="row">Capital Bikeshare (GBFS)<sup class="cite"><a href="#ref-19" aria-label="source 19">[19]</a></sup></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
-<tr><th scope="row">WMATA<sup class="cite"><a href="#ref-18" aria-label="source 18">[18]</a></sup></th><td>Every 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
+<tr><th scope="row">Capital Bikeshare (GBFS) <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
+<tr><th scope="row">WMATA <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Maryland and Virginia work zones (WZDx)</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter</th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
 <tr><th scope="row">Montgomery County DOT road closures</th><td>Every 15 minutes</td><td>Closures on Montgomery County's roads, which it does not post to the state's Reporter</td></tr>
@@ -755,7 +755,7 @@ offline on a planned route (up to 10).</li>
 or in the background once the page is idle. The service worker keeps it with the app's other files, so once the
 app has opened with a signal, rides start offline as before. With neither, Start says the ride needs a connection,
 and you stay where you were.</li>
-<li><strong>Android app.</strong> A thin Capacitor<sup class="cite"><a href="#ref-15" aria-label="source 15">[15]</a></sup> shell around the site that adds
+<li><strong>Android app.</strong> A thin Capacitor <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span> shell around the site that adds
 background location, a screen wake lock and spoken cues during a ride, and, from its next update, Android's own share sheet for sharing a route or ride.</li>
 <li><strong>Accounts.</strong> Sign-in uses Discord with the narrowest permission (your user id), or, where
 they are set up, Google or Apple through OpenID Connect, asking for nothing past the sign-in itself (Google's
@@ -972,7 +972,7 @@ copies taken just before RouteMaker is updated are not encrypted; they stay on t
 check.</li>
 </ul>
 </div></details></li>
-<li><strong>AI assistants.</strong> RouteMaker has a Model Context Protocol<sup class="cite"><a href="#ref-16" aria-label="source 16">[16]</a></sup> server, so an AI
+<li><strong>AI assistants.</strong> RouteMaker has a Model Context Protocol <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span> server, so an AI
 assistant can find places and plan and revise routes. Through the site's connector, after you sign
 in, it can save routes to your account, and Settings, Account, lists each connected assistant with a Disconnect
 button; instance admins can also have it draft Featured routes posts. Run on your own computer, the
@@ -988,7 +988,7 @@ assistants</a>.</li>
 <div class="more-body">
 
 <ul>
-<li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA<sup class="cite"><a href="#ref-17" aria-label="source 17">[17]</a></sup> for
+<li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span> for
 everything outside the map canvas, nothing shown by color alone, and a non-map way to do every
 route-shaping action. Screen-reader users and blind stokers on tandems are part of the intended
 audience. Accessibility mode adds keyboard map tools.</li>
@@ -1002,30 +1002,30 @@ release has short rider-facing notes.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source code, MIT license. <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>; the original specification: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/PLAN.md">PLAN.md</a>; operations guide: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/OPERATIONS.md">docs/OPERATIONS.md</a></li>
-  <li id="ref-2">Valhalla routing engine, version 3.9.1. <a href="https://github.com/valhalla/valhalla">github.com/valhalla/valhalla</a>; Lua tag transform and graph build: <a href="https://valhalla.github.io/valhalla/">valhalla.github.io</a></li>
-  <li id="ref-3">Geofabrik OpenStreetMap extracts. <a href="https://download.geofabrik.de/">download.geofabrik.de</a>; OpenStreetMap data © OpenStreetMap contributors, ODbL. <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a></li>
-  <li id="ref-4">Osmium tool and PyOsmium, for merging, clipping and reading OpenStreetMap files. <a href="https://osmcode.org/">osmcode.org</a></li>
-  <li id="ref-5">USGS 3D Elevation Program. <a href="https://www.usgs.gov/3d-elevation-program">usgs.gov/3d-elevation-program</a></li>
-  <li id="ref-6">PostgreSQL and PostGIS, including <code>ST_AsMVT</code> for vector tiles. <a href="https://postgis.net/docs/ST_AsMVT.html">postgis.net</a></li>
-  <li id="ref-7">Mapbox Vector Tile specification. <a href="https://github.com/mapbox/vector-tile-spec">github.com/mapbox/vector-tile-spec</a></li>
-  <li id="ref-8">PMTiles, a single-file tile archive read with HTTP range requests, and the Protomaps base map. <a href="https://docs.protomaps.com/pmtiles/">docs.protomaps.com/pmtiles</a>; <a href="https://protomaps.com/">protomaps.com</a></li>
-  <li id="ref-9">MapLibre GL JS. <a href="https://maplibre.org/">maplibre.org</a></li>
-  <li id="ref-10">Django and Django Ninja. <a href="https://www.djangoproject.com/">djangoproject.com</a>; <a href="https://django-ninja.dev/">django-ninja.dev</a></li>
-  <li id="ref-11">Procrastinate, a PostgreSQL-backed task queue. <a href="https://procrastinate.readthedocs.io/">procrastinate.readthedocs.io</a></li>
-  <li id="ref-12">Caddy web server. <a href="https://caddyserver.com/">caddyserver.com</a></li>
-  <li id="ref-13">Photon geocoder by komoot. <a href="https://github.com/komoot/photon">github.com/komoot/photon</a></li>
-  <li id="ref-14">GDAL, including <code>gdal_contour</code>. <a href="https://gdal.org/">gdal.org</a></li>
-  <li id="ref-15">Capacitor, the Android app shell. <a href="https://capacitorjs.com/">capacitorjs.com</a></li>
-  <li id="ref-16">Model Context Protocol. <a href="https://modelcontextprotocol.io/">modelcontextprotocol.io</a></li>
-  <li id="ref-17">W3C, Web Content Accessibility Guidelines 2.2. <a href="https://www.w3.org/TR/WCAG22/">w3.org/TR/WCAG22</a></li>
-  <li id="ref-18">GTFS static and realtime transit data. <a href="https://gtfs.org/">gtfs.org</a></li>
-  <li id="ref-19">General Bikeshare Feed Specification. <a href="https://gbfs.org/">gbfs.org</a></li>
+  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.43.0).</li>
+  <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). MIT. Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>.</li>
+  <li id="ref-3">Geofabrik. <a href="https://download.geofabrik.de/">OpenStreetMap extracts</a>. ODbL 1.0. OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
+  <li id="ref-4">OSM Code. <a href="https://osmcode.org/">Osmium tool and PyOsmium</a>. GPL 3; BSD-2-Clause.</li>
+  <li id="ref-5">U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
+  <li id="ref-6">PostGIS Project. <a href="https://postgis.net/docs/ST_AsMVT.html">ST_AsMVT</a>. GPL 2.</li>
+  <li id="ref-7">Mapbox. <a href="https://github.com/mapbox/vector-tile-spec">Vector Tile Specification</a> (2.1).</li>
+  <li id="ref-8">Protomaps. <a href="https://docs.protomaps.com/pmtiles/">PMTiles</a>. BSD-3-Clause. Also: <a href="https://protomaps.com/">Protomaps base map</a>.</li>
+  <li id="ref-9">MapLibre. <a href="https://maplibre.org/">MapLibre GL JS</a>. BSD-3-Clause.</li>
+  <li id="ref-10">Django Software Foundation. <a href="https://www.djangoproject.com/">Django</a>. BSD-3-Clause. Also: <a href="https://django-ninja.dev/">Django Ninja</a>.</li>
+  <li id="ref-11">Procrastinate contributors. <a href="https://procrastinate.readthedocs.io/">Procrastinate</a>. MIT.</li>
+  <li id="ref-12">Caddy contributors. <a href="https://caddyserver.com/">Caddy web server</a>. Apache 2.0.</li>
+  <li id="ref-13">komoot. <a href="https://github.com/komoot/photon">Photon geocoder</a>. Apache 2.0.</li>
+  <li id="ref-14">GDAL/OGR contributors. <a href="https://gdal.org/">GDAL</a>. MIT.</li>
+  <li id="ref-15">Ionic. <a href="https://capacitorjs.com/">Capacitor</a>. MIT.</li>
+  <li id="ref-16"><a href="https://modelcontextprotocol.io/">Model Context Protocol</a>.</li>
+  <li id="ref-17">W3C. <a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines (WCAG) 2.2</a> (2023).</li>
+  <li id="ref-18">MobilityData. <a href="https://gtfs.org/">GTFS: static and realtime transit data</a>.</li>
+  <li id="ref-19">MobilityData. <a href="https://gbfs.org/">General Bikeshare Feed Specification</a>.</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

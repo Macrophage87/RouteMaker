@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -297,8 +297,8 @@ and the 160 ft are our defaults, not measured. See
 <a href="/about/stress.html">stress ratings in detail</a>.</li>
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
-<li><strong>Wet trails:</strong> a trail mapped as closed when wet<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup> is never used. RouteMaker
-cannot know today's ground, so the trail panel links to the trail's page: MORE's<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup> in the
+<li><strong>Wet trails:</strong> a trail mapped as closed when wet <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> is never used. RouteMaker
+cannot know today's ground, so the trail panel links to the trail's page: MORE's <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span> in the
 DC-Baltimore area, the land manager's own page (such as CREW Land &amp; Water Trust) in Florida, and in
 Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
 Park).</li>
@@ -485,7 +485,7 @@ measured. It may ride unrated trails and Green trails. The traffic slider starts
 <text class="ts" x="10" y="709" text-anchor="start">Neither tagged: Not rated.</text>
 </svg>
 </div>
-<figcaption>S1 matches IMBA 1, S2 matches IMBA 2, and so on; the steepest three steps of mtb:scale share level 4<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a><a href="#ref-2" aria-label="source 2">[2]</a><a href="#ref-12" aria-label="source 12">[12]</a></sup>.</figcaption>
+<figcaption>S1 matches IMBA 1, S2 matches IMBA 2, and so on; the steepest three steps of mtb:scale share level 4 <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>, <a href="#ref-12" aria-label="Source 12">12</a>)</span>.</figcaption>
 </figure>
 <details class="more"><summary>More: Trail ratings and who may ride them</summary>
 <div class="more-body">
@@ -494,22 +494,22 @@ measured. It may ride unrated trails and Green trails. The traffic slider starts
 OpenStreetMap. Two tags rate how hard a trail is to ride:</p>
 <ul>
 <li><strong>mtb:scale</strong>, from S0 (easy) to S6 (hardest), describes the trail's technical
-difficulty<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup>.</li>
+difficulty <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.</li>
 <li><strong>mtb:scale:imba</strong>, from 0 to 4, follows the International Mountain Bicycling
 Association's trail difficulty ratings, the green, blue and black symbols seen at
-trailheads<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>.</li>
+trailheads <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
 </ul>
 <h3 id="two-scales">Why there are two scales, and why they are merged</h3>
 <p>The two scales were made for different jobs:</p>
 <ul>
 <li><strong>mtb:scale</strong> comes from the Singletrail-Skala, a European scale for alpine
-singletrack<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup>. It rates only how technical the riding surface is in dry weather: S0 is a
+singletrack <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>. It rates only how technical the riding surface is in dry weather: S0 is a
 smooth gravel or dirt path, S1 has roots and loose stones, S2 bigger roots, steps and tight turns, and
 S3 to S6 are blocky, steep or exposed ground that few riders can ride. It says nothing about a trail's
 length, climbing or how easy it is to get lost.</li>
 <li><strong>The IMBA rating</strong> is the American trailhead system, borrowed from ski slopes: a
 green circle (easy), a blue square (more difficult), a black diamond (very difficult) and a double
-black diamond (extremely difficult)<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>. It rates the whole trail as a ride, taking in its
+black diamond (extremely difficult) <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. It rates the whole trail as a ride, taking in its
 width, grade, surface and obstacles. It is what the signs at local trail systems show.</li>
 </ul>
 <p>Mappers around here use one tag, the other, or both, and they do not always agree. A route needs one
@@ -549,7 +549,7 @@ says "Not rated: no difficulty is mapped for this trail."</li>
 <p>Other tags do not change the level. The hiking scale (sac_scale) and how easy a trail is to follow
 (trail_visibility) help decide whether bikes may use a trail at all. A trail with a demanding hiking
 grade counts as a mountain-bike trail. A trail with a hiking grade or a faint line and no sign that
-bikes are allowed is closed. The panel shows both, where mapped<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>.</p>
+bikes are allowed is closed. The panel shows both, where mapped <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.</p>
 <h3>Who may ride each level</h3>
 <figure id="fig-access" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -760,7 +760,7 @@ bikes are allowed is closed. The panel shows both, where mapped<sup class="cite"
 <text class="ts" x="10" y="1340" text-anchor="start">Blue, Black, Red: Mountain Bike only.</text>
 </svg>
 </div>
-<figcaption>Each level has its own color and its own dash pattern, so color is never the only cue. A rating comes from OpenStreetMap's mtb:scale<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup> or IMBA rating<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>, whichever is harder.<sup class="cite"><a href="#ref-12" aria-label="source 12">[12]</a></sup></figcaption>
+<figcaption>Each level has its own color and its own dash pattern, so color is never the only cue. A rating comes from OpenStreetMap's mtb:scale <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span> or IMBA rating <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, whichever is harder. <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span></figcaption>
 </figure>
 <p>Some trails stay closed to every ride type:</p>
 <ul>
@@ -866,7 +866,7 @@ show, a small key under the zoom buttons lists each look: Unrated, 1 Green, 2 Bl
 <text class="ts" x="10" y="421" text-anchor="start">traffic to rate.</text>
 </svg>
 </div>
-<figcaption>A detail the trail's mappers did not record is left out, never guessed<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>.</figcaption>
+<figcaption>A detail the trail's mappers did not record is left out, never guessed <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.</figcaption>
 </figure>
 <details class="more"><summary>More: Tapping a trail</summary>
 <div class="more-body">
@@ -874,11 +874,11 @@ show, a small key under the zoom buttons lists each look: Unrated, 1 Green, 2 Bl
 
 <ul>
 <li><strong>What it is like:</strong> the surface as mapped (dirt, rock, gravel), smoothness, width,
-how easy the trail is to follow, its climbing rating and its hiking scale, where mapped<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>.</li>
+how easy the trail is to follow, its climbing rating and its hiking scale, where mapped <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.</li>
 <li><strong>Difficulty:</strong> its level and the scale that set it, such as "S2", "IMBA 2", "S2 and IMBA 2
 (rated on both scales)" or "IMBA 3 (also rated S2, easier)", or "Not rated: no difficulty is mapped for this trail."</li>
 <li><strong>Elevation profile:</strong> heights every 98 ft [30 m] along this section (further
-apart on a long one), from USGS elevation data<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup>. It gives the length, the height gained and lost, and the steepest grade.
+apart on a long one), from USGS elevation data <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>. It gives the length, the height gained and lost, and the steepest grade.
 Each end is marked, on the map and on the chart, by a round marker with its compass point in it (N ... S); a
 loop's ends stay plain dots. The profile reads from north to south, or from west to east, whichever way the trail
 mostly runs, and a screen reader hears it, such as "Runs north to south." A one-way trail's profile runs the way it
@@ -892,7 +892,7 @@ its elevation profile. A click opens the full panel.</li>
 your ride type uses the trail. Otherwise the panel says which ride types do.</li>
 <li><strong>No traffic stress:</strong> a trail has no traffic, so its panel has no stress level and
 no way to suggest one.</li>
-<li>Where MORE has a page for the trail system, the panel links to it<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup>. In Florida, and in
+<li>Where MORE has a page for the trail system, the panel links to it <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>. In Florida, and in
 Virginia beyond the DC area, the panel links to the trail's land manager instead, such as CREW Land &amp; Water Trust,
 Florida State Parks or Virginia State Parks. A Virginia trail is matched by its name, or by a box around its trail system
 where a name is shared (Belle Isle) or a long trail leaves the land manager's ground (the Tuscarora),
@@ -958,7 +958,7 @@ the layer on, and its climb search uses the same climbs.</p>
 <text class="ts" x="10" y="447" text-anchor="start">5 (smallest) to 1, then HC.</text>
 </svg>
 </div>
-<figcaption>The climb card and the list of climbs on your route say the surface and the steepness in words too.<sup class="cite"><a href="#ref-8" aria-label="source 8">[8]</a><a href="#ref-12" aria-label="source 12">[12]</a></sup></figcaption>
+<figcaption>The climb card and the list of climbs on your route say the surface and the steepness in words too. <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>, <a href="#ref-12" aria-label="Source 12">12</a>)</span></figcaption>
 </figure>
 <details class="more"><summary>More: The Climbs layer</summary>
 <div class="more-body">
@@ -977,7 +977,7 @@ road. The color says what bike suits it; it never changes the category.</li>
 the same color. Summit symbols show from zoom 9.</li>
 </ul>
 <h3 id="climb-names">How a climb is named</h3>
-<p>Once the climb list is next rebuilt, each climb is named from OpenStreetMap<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>: by its
+<p>Once the climb list is next rebuilt, each climb is named from OpenStreetMap <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>: by its
 roads and, where it has one, the named hill or gap it climbs.</p>
 <ul>
 <li><strong>Roads:</strong> any named road (or route number, such as MD 77) that carries at least a
@@ -1020,7 +1020,7 @@ nearly all Category 5, many of them short climbs out of Rock Creek Park.</p>
 <h3>How a climb is found</h3>
 <ul>
 <li><strong>Heights:</strong> every way is sampled every 98 ft [30 m] on USGS 1 arc-second elevation
-data<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup>. Each way is read in both directions, and a climb against a one-way street is
+data <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>. Each way is read in both directions, and a climb against a one-way street is
 dropped.</li>
 <li><strong>Breaks, not tops:</strong> a short dip or a flat stretch does not end a climb. A dip ends
 it only past a fifth of the height gained so far (at least 33 ft [10 m], at most 165 ft [50 m]). A
@@ -1034,11 +1034,11 @@ can count. Garmin's minimum grade is 3%.</li>
 <h3>How a climb is rated</h3>
 <p>Climb categories come from bike racing. The Tour de France ranks the climbs on each stage,
 from Category 4, the smallest, to Category 1, and above those "hors catégorie" (HC), French for beyond
-category<sup class="cite"><a href="#ref-9" aria-label="source 9">[9]</a></sup>. Race organizers choose each climb's category by judgement. Strava and Garmin turned
+category <span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span>. Race organizers choose each climb's category by judgement. Strava and Garmin turned
 the idea into a formula, so that any climb anywhere can be categorized the same way, and RouteMaker
 uses their formula.</p>
 <p>A climb's score is its length in meters times its average grade in percent. This is the scale
-Strava and Garmin use; RouteMaker adds a Category 5<sup class="cite"><a href="#ref-8" aria-label="source 8">[8]</a></sup>. Length times grade comes to 100
+Strava and Garmin use; RouteMaker adds a Category 5 <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>. Length times grade comes to 100
 times the height gained in meters, so the category depends on the net gain. A climb scoring under
 4,000 is not a climb. For example, a climb of 1 mi [1.6 km] at 5% scores about 8,050: Category 4.</p>
 <figure id="fig-cats" class="has-narrow">
@@ -1138,7 +1138,7 @@ times the height gained in meters, so the category depends on the net gain. A cl
 <text class="ts" x="10" y="592" text-anchor="start">Right: height gained.</text>
 </svg>
 </div>
-<figcaption>Each category needs double the score of the one below it, except HC, which starts at 80,000. The dashed box is too small to be a climb<sup class="cite"><a href="#ref-8" aria-label="source 8">[8]</a></sup>.</figcaption>
+<figcaption>Each category needs double the score of the one below it, except HC, which starts at 80,000. The dashed box is too small to be a climb <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>.</figcaption>
 </figure>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Climb categories">
 <table>
@@ -1167,8 +1167,8 @@ on, or on Mountain Bike.</li>
 
 </div></details>
 <h2 id="topo">Topo lines</h2>
-<p>Topo lines are contour lines over the map, from USGS 1/3 arc-second elevation<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup>. They
-show from zoom 10. The spacing follows the zoom:</p>
+<p>Topo lines are contour lines over the map, from USGS 1/3 arc-second elevation <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>. They
+show from zoom 10 (from the next map update, every zoom). The spacing follows the zoom:</p>
 <details class="more"><summary>More: Topo lines</summary>
 <div class="more-body">
 
@@ -1178,7 +1178,7 @@ show from zoom 10. The spacing follows the zoom:</p>
 <li>every 20 ft [6 m] from zoom 14.</li>
 </ul>
 <p>Every fifth line is a heavier index line, labeled in feet with meters in brackets, or meters first with Units set to Kilometers and meters. The brown look follows
-OpenTopoMap<sup class="cite"><a href="#ref-10" aria-label="source 10">[10]</a></sup>.</p>
+OpenTopoMap <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>.</p>
 
 </div></details>
 <h2 id="layers">Layers each ride type turns on</h2>
@@ -1261,7 +1261,7 @@ OpenTopoMap<sup class="cite"><a href="#ref-10" aria-label="source 10">[10]</a></
 <text class="ts" x="10" y="358" text-anchor="start">Off: off until you turn it on.</text>
 </svg>
 </div>
-<figcaption>A ride type turns a layer on when you switch to it from a ride type that does not. You can still turn the layer off, and RouteMaker does not save that as your own choice.<sup class="cite"><a href="#ref-12" aria-label="source 12">[12]</a></sup></figcaption>
+<figcaption>A ride type turns a layer on when you switch to it from a ride type that does not. You can still turn the layer off, and RouteMaker does not save that as your own choice. <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span></figcaption>
 </figure>
 <p>All three layers are under Layers, Trails and terrain (in Go and Plan, Trails, terrain and training, where
 Interval stretches sits beside Climbs), for every ride type. Each has its key
@@ -1385,7 +1385,7 @@ the roles above stay the same.</p>
 <text class="ts" x="41.0" y="393.0" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5px">Mountain Bike 0</text>
 </svg>
 </div>
-<figcaption>Where each ride type starts. You can move both sliders. Gravel and Mountain Goat plan as a cyclocross bike, which takes gravel in its stride; Mountain Bike plans as a mountain bike, which takes every surface<sup class="cite"><a href="#ref-11" aria-label="source 11">[11]</a><a href="#ref-12" aria-label="source 12">[12]</a></sup>.</figcaption>
+<figcaption>Where each ride type starts. You can move both sliders. Gravel and Mountain Goat plan as a cyclocross bike, which takes gravel in its stride; Mountain Bike plans as a mountain bike, which takes every surface <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>, <a href="#ref-12" aria-label="Source 12">12</a>)</span>.</figcaption>
 </figure>
 <details class="more"><summary>More: Starting settings and sliders</summary>
 <div class="more-body">
@@ -1417,23 +1417,23 @@ color and climbs have no names.</p>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">OpenStreetMap wiki, Key:mtb:scale, the mountain-bike difficulty scale S0 to S6. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale">wiki.openstreetmap.org</a></li>
-  <li id="ref-2">OpenStreetMap wiki, Key:mtb:scale:imba, the International Mountain Bicycling Association (IMBA) trail difficulty rating as mapped in OpenStreetMap. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale:imba">wiki.openstreetmap.org</a>; IMBA: <a href="https://www.imba.com/">imba.com</a></li>
-  <li id="ref-3">OpenStreetMap wiki pages for the trail details RouteMaker reads: <a href="https://wiki.openstreetmap.org/wiki/Key:surface">surface</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:smoothness">smoothness</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:width">width</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:trail_visibility">trail_visibility</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale">mtb:scale:uphill</a> and <a href="https://wiki.openstreetmap.org/wiki/Key:sac_scale">sac_scale</a></li>
-  <li id="ref-4">OpenStreetMap wiki pages for the names climbs are given: <a href="https://wiki.openstreetmap.org/wiki/Key:natural">natural</a> (peaks, hills, ridges and gaps), <a href="https://wiki.openstreetmap.org/wiki/Key:mountain_pass">mountain_pass</a> and <a href="https://wiki.openstreetmap.org/wiki/Key:place">place</a></li>
-  <li id="ref-5">OpenStreetMap wiki, Conditional restrictions (for example <code>bicycle:conditional=no @ wet</code>). <a href="https://wiki.openstreetmap.org/wiki/Conditional_restrictions">wiki.openstreetmap.org</a></li>
-  <li id="ref-6">Mid-Atlantic Off-Road Enthusiasts (MORE), trail guide and trail conditions. <a href="https://more-mtb.org/collections/trails">more-mtb.org</a></li>
-  <li id="ref-7">U.S. Geological Survey, 3D Elevation Program (3DEP), public domain. Route and trail heights and climbs use the 1 arc-second tiles; the topo lines use the 1/3 arc-second tiles. <a href="https://www.usgs.gov/3d-elevation-program">usgs.gov/3d-elevation-program</a></li>
-  <li id="ref-8">Climb categories by length times grade, the scale Strava and Garmin ClimbPro use, with a Category 5 added. <a href="https://support.strava.com/hc/en-us/articles/216917057-Climb-Categorization">Strava: Climb Categorization</a>; <a href="https://www8.garmin.com/manuals/webhelp/GUID-08ACA9FC-DEE6-4C8D-8A95-F62181C512E9/EN-US/GUID-EBAEC138-B55A-4730-8C10-DF21A40302A9.html">Garmin ClimbPro manual</a></li>
-  <li id="ref-9">Mountains classification in the Tour de France, and hors catégorie, Wikipedia. <a href="https://en.wikipedia.org/wiki/Mountains_classification_in_the_Tour_de_France">en.wikipedia.org</a>; <a href="https://en.wikipedia.org/wiki/Hors_cat%C3%A9gorie">en.wikipedia.org</a></li>
-  <li id="ref-10">OpenTopoMap, the look the topo lines follow (brown contours, heavier index lines). Nothing of its style code is copied. <a href="https://opentopomap.org/">opentopomap.org</a></li>
-  <li id="ref-11">Valhalla bicycle costing options (<code>bicycle_type</code>, <code>use_roads</code>, <code>use_hills</code>, <code>avoid_bad_surfaces</code>). <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">valhalla.github.io</a></li>
-  <li id="ref-12">RouteMaker's plan and code for mountain biking, topo and climbs: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/MTB-TOPO-PLAN.md">docs/MTB-TOPO-PLAN.md</a>; ride type settings in <a href="https://github.com/Macrophage87/RouteMaker/blob/main/src/core/presets.py">src/core/presets.py</a></li>
+  <li id="ref-1">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale">Key:mtb:scale</a>. CC BY-SA 2.0.</li>
+  <li id="ref-2">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale:imba">Key:mtb:scale:imba</a>. CC BY-SA 2.0. Also: <a href="https://www.imba.com/">IMBA</a>.</li>
+  <li id="ref-3">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:surface">Key:surface</a>. CC BY-SA 2.0. Also: <a href="https://wiki.openstreetmap.org/wiki/Key:smoothness">smoothness</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:width">width</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:trail_visibility">trail_visibility</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:sac_scale">sac_scale</a>.</li>
+  <li id="ref-4">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:natural">Key:natural</a>. CC BY-SA 2.0. Also: <a href="https://wiki.openstreetmap.org/wiki/Key:mountain_pass">mountain_pass</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:place">place</a>.</li>
+  <li id="ref-5">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Conditional_restrictions">Conditional restrictions</a>. CC BY-SA 2.0.</li>
+  <li id="ref-6">Mid-Atlantic Off-Road Enthusiasts (MORE). <a href="https://more-mtb.org/collections/trails">Trail guide and trail conditions</a>.</li>
+  <li id="ref-7">U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
+  <li id="ref-8">Strava. <a href="https://support.strava.com/en-us/articles/15402015-how-does-strava-categorize-climbs">How does Strava categorize climbs?</a> Also: <a href="https://www8.garmin.com/manuals/webhelp/GUID-08ACA9FC-DEE6-4C8D-8A95-F62181C512E9/EN-US/GUID-EBAEC138-B55A-4730-8C10-DF21A40302A9.html">Garmin ClimbPro manual</a>.</li>
+  <li id="ref-9">Wikipedia. <a href="https://en.wikipedia.org/wiki/Mountains_classification_in_the_Tour_de_France">Mountains classification in the Tour de France</a>. CC BY-SA 4.0. Also: <a href="https://en.wikipedia.org/wiki/Hors_cat%C3%A9gorie">Hors catégorie</a>.</li>
+  <li id="ref-10">OpenTopoMap. <a href="https://opentopomap.org/">OpenTopoMap (the look only; no style code copied)</a>.</li>
+  <li id="ref-11">Valhalla contributors. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a> (3.9.1). MIT.</li>
+  <li id="ref-12">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/MTB-TOPO-PLAN.md">Mountain biking, topo and climbs plan (docs/MTB-TOPO-PLAN.md)</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/core/presets.py">Ride type settings (src/core/presets.py)</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.43.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/mass-ride.html">Mass Ride</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

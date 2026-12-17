@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -227,10 +227,10 @@ archived and left out.</li>
 </nav>
 
 <h2 id="what">What it is</h2>
-<p>RouteMaker speaks the Model Context Protocol<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup>, an open standard that lets an AI assistant
+<p>RouteMaker speaks the Model Context Protocol <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>, an open standard that lets an AI assistant
 use outside tools. Any assistant app that supports it can plan routes with RouteMaker, not only Claude.
 There are two ways in: Claude on the web and the phone apps connect to the site itself, and assistant
-apps on your own computer can run RouteMaker's server there<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>.</p>
+apps on your own computer can run RouteMaker's server there <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</p>
 <figure id="fig-mcp-paths" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 196" role="img" aria-labelledby="fig-mcp-paths-t fig-mcp-paths-d" focusable="false" style="min-width:547px">
@@ -297,7 +297,7 @@ apps on your own computer can run RouteMaker's server there<sup class="cite"><a 
 <div class="more-body">
 
 
-<p>Either way, the assistant goes through the same route request the app makes<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>, so a
+<p>Either way, the assistant goes through the same route request the app makes <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>, so a
 route has the same ratings, costs, closures and ride types as one planned in the app. On the web each
 rider's requests count against their own limits, as in the app.</p>
 
@@ -543,7 +543,7 @@ trips. Roads only, nothing said about a neighborhood; it says that miles joined 
 </div></details>
 <h2 id="metro-loop">Loops near Metro</h2>
 <p>One tool builds a loop of about the length you ask for that stays near Metro, so you can bail out
-by train. Distances to Metro are in a straight line, from the same station file the map uses<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>.</p>
+by train. Distances to Metro are in a straight line, from the same station file the map uses <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>.</p>
 <figure id="fig-mcp-loop" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 140" role="img" aria-labelledby="fig-mcp-loop-t fig-mcp-loop-d" focusable="false" style="min-width:547px">
@@ -687,7 +687,7 @@ cannot see My routes and saves nothing to the site at all.</p>
 
 
 <ul>
-<li><strong>On the web</strong>, the connection uses OAuth<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup>: your assistant app registers
+<li><strong>On the web</strong>, the connection uses OAuth <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>: your assistant app registers
 itself, you sign in to RouteMaker as usual and choose Allow, and the app gets a token for
 routes only. RouteMaker keeps only SHA-256 fingerprints of the tokens, never the tokens themselves. A
 token lasts an hour and is renewed while you use it; a connection unused for 30 days has to be
@@ -740,7 +740,7 @@ button.</p>
 <h3 id="mcp-posts">Featured routes posts, for instance admins</h3>
 <p>Signed in as an instance admin, the connector also lets you ask the assistant to write a Featured
 routes post (title, about, who it is for, season, and highlighted sections with their miles) and send
-it to the site<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>. The post always lands as a draft: only admins see its page, and you
+it to the site <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. The post always lands as a draft: only admins see its page, and you
 publish it yourself in the admin under <strong>Status &gt; Published</strong>, where you can change
 anything first.</p>
 <ul>
@@ -797,18 +797,18 @@ password.</li>
   -e ROUTEMAKER_BASE_URL=https://routes.example.org \
   -- python3 /path/to/RouteMaker/mcp/routemaker_mcp.py</code></pre>
 <p>Claude Desktop and other apps take the same command, path and settings in their own configuration.
-The <a href="https://github.com/Macrophage87/RouteMaker/blob/main/mcp/README.md">server's README</a><sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup> has a Claude Desktop example, including
+The <a href="https://github.com/Macrophage87/RouteMaker/blob/main/mcp/README.md">server's README</a> <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> has a Claude Desktop example, including
 Windows with the copy in WSL.</p>
 
 </div></details>
 <h2 id="limits">Limits</h2>
-<p>The planner covers DC to Baltimore and Southwest Florida (one area per route), and a long loop can take a while: about a minute per request on
+<p>The planner works from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest Florida (one area per route). A long loop can take a while: about a minute per request on
 the web, a few minutes on your own computer.</p>
 <details class="more"><summary>More: Limits</summary>
 <div class="more-body">
 
 <ul>
-<li><strong>Coverage.</strong> Points outside the DC to Baltimore area and Southwest Florida are refused.</li>
+<li><strong>Coverage.</strong> Points outside the areas the site serves are refused.</li>
 <li><strong>Time.</strong> Each plan of a long ride can take up to a minute, or a minute and a half for one at
 Trailmaxxing's top. On the web a request
 answers within about a minute, so a long loop may be planned in fewer rounds; the answer says when it
@@ -826,16 +826,16 @@ planned.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">Model Context Protocol, an open standard for connecting AI assistants to tools. <a href="https://modelcontextprotocol.io/">modelcontextprotocol.io</a></li>
-  <li id="ref-2">RouteMaker's MCP server and its README. <a href="https://github.com/Macrophage87/RouteMaker/blob/main/mcp/README.md">mcp/README.md</a>; <a href="https://github.com/Macrophage87/RouteMaker/blob/main/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a></li>
-  <li id="ref-3">RouteMaker's web connector, at /mcp on the site. <a href="https://github.com/Macrophage87/RouteMaker/blob/main/src/core/connector.py">src/core/connector.py</a></li>
-  <li id="ref-4">Metro Station Entrances and Metro Stations, Open Data DC, CC BY 4.0. <a href="https://opendata.dc.gov/">opendata.dc.gov</a></li>
-  <li id="ref-5">OAuth 2.1 with PKCE, and Dynamic Client Registration (RFC 7591). <a href="https://oauth.net/2.1/">oauth.net/2.1</a>; <a href="https://www.rfc-editor.org/rfc/rfc7591">rfc-editor.org/rfc/rfc7591</a></li>
+  <li id="ref-1"><a href="https://modelcontextprotocol.io/">Model Context Protocol</a>.</li>
+  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/mcp/README.md">MCP server and its README (mcp/README.md)</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.43.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/core/connector.py">Web connector, at /mcp on the site (src/core/connector.py)</a> (v0.43.0).</li>
+  <li id="ref-4">DC GIS. <a href="https://opendata.dc.gov/datasets/ab5661e1a4d74a338ee51cd9533ac787">Metro Station Entrances in DC</a> (item ab5661e1a4d74a338ee51cd9533ac787). DC Open Data. CC BY 4.0.</li>
+  <li id="ref-5"><a href="https://oauth.net/2.1/">OAuth 2.1</a>. Also: <a href="https://www.rfc-editor.org/rfc/rfc7591">RFC 7591, Dynamic Client Registration</a>.</li>
 </ol>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
