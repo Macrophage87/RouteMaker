@@ -334,7 +334,7 @@ export interface RouteSectionProps {
   setScrubPoint: (point: LonLat | null) => void;
   choose: (index: number) => void;
   startRide: () => void;
-  /** Go's More direct and Calmer Starts (NeighbourStarts): chooses that row of the choice and starts the ride on it. */
+  /** Go's option Starts (NeighbourStarts): chooses that row of the choice and starts the ride on it. */
   startChoice?: (index: number) => void;
   /** Start pressed before Ride mode's code is in (lib/rideCodeWait.ts): shown busy while it waits. */
   startBusy?: boolean;
@@ -514,7 +514,8 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
 });
 
 /**
- * Go's two most consequential options as Start buttons (lib/neighbours.ts keptNeighbours; first More direct and Calmer: the owner, 2026-12-14: "have a separate button for those, which state
+ * Go's two most consequential options as Start buttons, in the options' own order (lib/neighbours.ts keptNeighbours;
+ * first More direct and Calmer: the owner, 2026-12-14: "have a separate button for those, which state
  * the costs and benefits of those"; then "Too many words. Do a "Direct <start icon>" then show - 4 min, + 4 mi busy"
  * and "make the button one large color. Grey for more direct, green for calmer"): side by side above Start ride, each
  * one solid colour, its short name and the start icon, then its figures signed against the rider's own route
@@ -1308,7 +1309,7 @@ export const RouteSummary = planScoped(function RouteSummary({
             is last on screen. */}
         {/* Always there, Start or not: Send link needs no ride (Share live comes with Start alone). */}
         <div className="actions start-ride go-start">
-          {/* Go's More direct and Calmer as Start buttons, above Start ride: they come in after the route, and above
+          {/* Go's two option Starts, above Start ride: they come in after the route, and above
               it Start ride stays where it is, at the sheet's bottom edge (the 2026-12-14 review, B3). */}
           {!go.peek && start && ride.onStartChoice && (
             <NeighbourStarts

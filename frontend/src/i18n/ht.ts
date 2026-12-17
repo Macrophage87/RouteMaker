@@ -1722,12 +1722,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "Pi dirèk",
   "Fewer turns": "Mwens vire",
   "All paved": "Tout asfalte",
-  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // The short figures on Go's option Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} nan lari ki chaje",
-  "Less stopping": "Mwens kanpe",
+  "Less waiting": "Mwens tann",
   "{change} turns": "{change} vire",
   "{change} unpaved": "{change} pa asfalte",
-  "{change} stopped": "{change} kanpe",
+  "{change} waiting": "{change} tann",
   "Nearest by bike from here": "Ki pi pre a an bisiklèt depi isit la",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "Nou pa ka planifye okenn konbinezon Metro oswa bis isit la. Eseye fè tout wout la an bisiklèt.",
   "No bikeshare plan": "Pa gen plan bisiklèt pataje",

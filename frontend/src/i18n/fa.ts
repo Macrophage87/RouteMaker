@@ -1722,12 +1722,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "مستقیم‌تر",
   "Fewer turns": "پیچ\u200cهای کمتر",
   "All paved": "تماماً آسفالت",
-  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // The short figures on Go's option Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "{change} در خیابان شلوغ",
-  "Less stopping": "توقف کمتر",
+  "Less waiting": "انتظار کمتر",
   "{change} turns": "{change} پیچ",
   "{change} unpaved": "{change} آسفالت‌نشده",
-  "{change} stopped": "{change} توقف",
+  "{change} waiting": "{change} انتظار",
   "Nearest by bike from here": "نزدیک‌ترین با دوچرخه از اینجا",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "هیچ ترکیبی از Metro یا اتوبوس اینجا برنامه‌ریزی نمی‌شود. تمام راه را با دوچرخه امتحان کنید.",
   "No bikeshare plan": "برنامهٔ دوچرخهٔ اشتراکی نیست",

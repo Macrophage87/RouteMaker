@@ -3,7 +3,8 @@
 // more direct and calmer to make it clearer"): above Start ride, one solid button per option, its short name and the
 // start icon, its signed figures under it and read as its description; a press chooses that route and starts the ride
 // on it, and does nothing while a start is under way. Plan keeps its routes to choose from. Since 2026-12-16 ("just show
-// the 2 most consequential differences") Go's Starts are the two options that change the most, Less stopping among them.
+// the 2 most consequential differences") Go's Starts are the two options that change the most, Less waiting among them,
+// shown in the options' own order (the 2026-12-17 review).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { useState } from "react";
@@ -263,7 +264,7 @@ test("plan: the options stay in the routes to choose from, by name, with no opti
   assert.equal(started.length, 0, "choosing in Plan starts nothing");
 });
 
-test("go: of four options the two most consequential are the Starts, the most first; the others are rows of the routes chip", async () => {
+test("go: of four options the two most consequential are the Starts, in the options' own order; the others are rows of the routes chip", async () => {
   // The rider's own route waits 5 min at junctions and rides 0.6 mi busy, over 16 turns.
   const turns = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: "stretch", from_m: i * 100, to_m: i * 100 + 100, street: `Street ${i}`, tier: 1, facility: "none", turn: { movement: "left" } }));
   const own = route(1800, 8000, { stress_m: { "1": 7034, "3": 966 }, junction_delay_s: 300, description: turns(16) } as Partial<RouteResponse>);
@@ -275,15 +276,15 @@ test("go: of four options the two most consequential are the Starts, the most fi
     { kind: "calmer", stress: 100, route: like({ duration_s: 1980, distance_m: 8600, stress_m: { "1": 8600 } }) },
     // 4 of 16 turns fewer.
     { kind: "fewer_turns", stress: 80, route: like({ duration_s: 1830, distance_m: 8100, description: turns(12) as never }) },
-    // 4 of 5 min stopped off, a minute longer.
-    { kind: "less_waiting", stress: 80, route: like({ duration_s: 1860, distance_m: 8200, junction_delay_s: 60 }) },
+    // All 5 min waiting off, 4 min more riding: a minute faster. It ranks first, but shows after Calmer.
+    { kind: "less_waiting", stress: 80, route: like({ duration_s: 1740, distance_m: 8200, junction_delay_s: 0 }) },
   ];
   const answer = withNeighbours(own, keptNeighbours(own, options, "default", undefined, 0, true), true)!;
   const screen = await render(<Section mode="go" answer={answer} started={[]} />);
-  assert.deepEqual(screen.all("button", / Start ride$/).map(nameOf), [CALMER_NAME, "Less stopping Start ride"]);
-  assert.equal(seen(screen.button("Less stopping Start ride")), `Less stopping${MINUS}4 min stopped, +1 min`);
+  assert.deepEqual(screen.all("button", / Start ride$/).map(nameOf), [CALMER_NAME, "Less waiting Start ride"]);
+  assert.equal(seen(screen.button("Less waiting Start ride")), `Less waiting${MINUS}5 min waiting, ${MINUS}1 min`);
   await click(screen.button("3 routes"));
   assert.ok(screen.get("radio", /^More direct/));
   assert.ok(screen.get("radio", /^Fewer turns/));
-  assert.equal(screen.all("radio", /^(Calmer|Less stopping)/).length, 0, "a Start is not a row too");
+  assert.equal(screen.all("radio", /^(Calmer|Less waiting)/).length, 0, "a Start is not a row too");
 });

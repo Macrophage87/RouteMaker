@@ -327,22 +327,32 @@ def _use_roads(name: str, html: str) -> str:
 
 
 # Go's Starts are its two options that change the most (the owner, 2026-12-16: "just show the 2 most
-# consequential differences"), Less stopping among them (lib/neighbours.ts keptNeighbours).
+# consequential differences"), Less waiting among them, shown in the options' own order (lib/neighbours.ts
+# keptNeighbours).
 R_GO_STARTS = {
     "using": [
         (
             """In Go, <strong>More direct</strong> and <strong>Calmer</strong> sit above
-<strong>Start ride</strong>""",
-            """In Go, the two options that change the most, such as <strong>More direct</strong>,
-<strong>Calmer</strong> or <strong>Less stopping</strong>, sit above <strong>Start ride</strong>""",
+<strong>Start ride</strong> with what each changes against your route, such as "−4 min, +0.6 mi busy"; one press
+starts the ride on it. You can also press a line on the map to choose it, and Start ride then rides that line. Your
+own setting doesn't change. Plan shows Fewer turns and All paved under Other routes, each with a longer line; Go's
+routes chip lists the routes planned at the top of the traffic slider, and Fewer turns and All paved where they are
+offered.</li>""",
+            """In Go, the two options that change your route most sit above <strong>Start ride</strong>,
+with what each changes, such as "−4 min, +0.6 mi busy"; one press starts the ride on it. <strong>Less
+waiting</strong> (Go only) counts waits at lights and stops the most. You can also press a line on the map to choose
+it, and Start ride then rides that line. Your own setting doesn't change. Plan shows Fewer turns and All paved under
+Other routes; Go's routes chip lists the routes planned at the top of the traffic slider and the other
+options.</li>""",
             1,
         ),
     ],
     "ride-types": [
         (
-            """In Go, press <strong>More direct</strong> or <strong>Calmer</strong> above Start ride""",
-            """In Go, press one of the two options above Start ride, such as <strong>Calmer</strong>
-or <strong>Less stopping</strong>,""",
+            """In Go, press <strong>More direct</strong> or <strong>Calmer</strong> above Start ride to ride one at
+once;""",
+            """In Go, press an option above Start ride, such as <strong>Calmer</strong> or <strong>Less
+waiting</strong>, to ride it at once;""",
             1,
         ),
     ],

@@ -1722,12 +1722,12 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "More direct": "より直接的",
   "Fewer turns": "曲がる回数が少ない",
   "All paved": "すべて舗装路",
-  // The short figures on Go's More direct and Calmer Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
+  // The short figures on Go's option Starts (app/RoutePanel.tsx NeighbourStarts, 2026-12-14).
   "{change} busy": "交通量の多い道 {change}",
-  "Less stopping": "停止が少ない",
+  "Less waiting": "待ちが少ない",
   "{change} turns": "曲がる回数 {change}",
   "{change} unpaved": "未舗装 {change}",
-  "{change} stopped": "停止 {change}",
+  "{change} waiting": "待ち {change}",
   "Nearest by bike from here": "ここから自転車で最も近い",
   "No Metro or bus combination can be planned here. Try riding the whole way.": "ここではMetroやバスの組み合わせを計画できません。全行程を自転車で試してください。",
   "No bikeshare plan": "シェアサイクルの計画なし",
