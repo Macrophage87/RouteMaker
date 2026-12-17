@@ -31,14 +31,24 @@ OHIOPYLE = (-79.4948, 39.8687)
 MEYERSDALE = (-79.0247, 39.8137)
 MORGANTOWN = (-79.9559, 39.6295)
 BUTLER = (-79.8953, 40.8612)
+# West Virginia between Maryland's western tip and the home box, south to 38.2 (the owner,
+# 2026-12-17: "go to the western tip of Maryland and all the way down to the current box").
+BERKELEY_SPRINGS = (-78.2275, 39.6265)
+ROMNEY = (-78.7564, 39.3418)
+KEYSER = (-78.9761, 39.4407)
+MOOREFIELD = (-78.9692, 39.0626)
+SENECA_ROCKS = (-79.3700, 38.8346)
 INSIDE = (PITTSBURGH, CUMBERLAND, FROSTBURG, OAKLAND_MD, HANCOCK_MD, OHIOPYLE, MEYERSDALE,
-          MORGANTOWN, BUTLER)  # fmt: skip
-# Left out by the pick: Johnstown and Bedford PA. In a box but outside the outline: Berkeley
-# Springs WV (the strip's corner) and Kingwood WV (Preston County, beside Garrett's tip).
+          MORGANTOWN, BUTLER, BERKELEY_SPRINGS, ROMNEY, KEYSER, MOOREFIELD,
+          SENECA_ROCKS)  # fmt: skip
+# Left out by the pick: Johnstown and Bedford PA. In a box but outside the outline: Kingwood WV
+# (Preston County, beside Garrett's tip), and Harrisonburg VA, which is Virginia's.
 JOHNSTOWN = (-78.9220, 40.3267)
 BEDFORD = (-78.5039, 40.0187)
-BERKELEY_SPRINGS = (-78.2275, 39.6265)
 KINGWOOD = (-79.6834, 39.4718)
+HARRISONBURG = (-78.8689, 38.4496)
+# West of Maryland's tip: Parsons WV (Tucker County) stays out.
+PARSONS = (-79.6812, 39.0965)
 
 
 def joined(*names: str) -> dict:
@@ -111,9 +121,10 @@ def test_the_clip_takes_the_outline_not_the_boxes(tmp_path, settings) -> None:
     context.joined_areas = tuple(b for boxes in coverage.joined().values() for b in boxes)
     context.joined_outlines = tuple(a["outline"] for a in settings.COVERAGE_JOINED.values())
     clip = shape(json.loads(run.clip_region(context, tmp_path).read_text())["geometry"])
-    for place in (*INSIDE, WHITE_HOUSE, (-77.4360, 37.5407)):  # and Richmond, Virginia's
+    # and Richmond and Harrisonburg, Virginia's
+    for place in (*INSIDE, WHITE_HOUSE, (-77.4360, 37.5407), HARRISONBURG):
         assert clip.contains(Point(*place)), place
-    for place in (JOHNSTOWN, BEDFORD, BERKELEY_SPRINGS, KINGWOOD):
+    for place in (JOHNSTOWN, BEDFORD, KINGWOOD, PARSONS):
         assert not clip.contains(Point(*place)), place
 
 
@@ -134,7 +145,7 @@ def test_every_box_is_needed_and_no_outline_overlaps_another() -> None:
     assert all(not box(*HOME).contains(b) for b in boxes)
     for place in INSIDE:
         assert outline.contains(Point(*place)), place
-    for place in (JOHNSTOWN, BEDFORD, BERKELEY_SPRINGS, KINGWOOD):
+    for place in (JOHNSTOWN, BEDFORD, KINGWOOD, HARRISONBURG, PARSONS):
         assert not outline.contains(Point(*place)), place
     # The clip is even-odd: no outline may overlap the home box or another joined area's.
     assert not outline.intersects(box(*HOME).buffer(-1e-9))

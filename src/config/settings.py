@@ -286,7 +286,10 @@ COVERAGE_AREA_LABELS = {
 # greater Pittsburgh (Stephen, 2026-12-10: "After Virginia, I'd like to do another section for
 # Western Maryland and up to the greater Pittsburgh area", his card pick "Metro plus GAP
 # corridor"): Garrett and Allegany MD, Pittsburgh's metro counties with Somerset and Greene PA,
-# and Morgantown WV, joined to the home box along the Mason-Dixon line west of Hancock.
+# and Morgantown WV, joined to the home box along the Mason-Dixon line west of Hancock. Stephen,
+# 2026-12-17: "go to the western tip of Maryland and all the way down to the current box": north
+# of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
+# western Maryland area.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
 KNOWN_JOINED_AREAS = ("virginia", "western-md-pittsburgh")
 JOINED_AREA_LABELS = {

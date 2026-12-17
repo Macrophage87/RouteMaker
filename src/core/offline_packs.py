@@ -243,8 +243,9 @@ JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
             id="va-valley",
             name="Shenandoah Valley",
             # West of the home box's -78.05: Winchester, Front Royal, Luray and the US 29 side
-            # through Madison and Culpeper.
-            outline=_box_outline((-78.76, 38.2, -78.05, 39.72)),
+            # through Madison and Culpeper, and from 2026-12-17 on to Maryland's western tip
+            # (-79.49): Harrisonburg and the George Washington National Forest's north end.
+            outline=_box_outline((-79.49, 38.2, -78.05, 39.72)),
             outside_beltway=False,
             separate=True,
         ),
@@ -256,16 +257,11 @@ JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
             id="md-west",
             name="Western Maryland",
             # Hancock to Cumberland, Frostburg and Garrett County: the C&O Canal's upper end,
-            # the Western Maryland Rail Trail and the GAP's first miles.
-            outline=(
-                (-79.49, 39.19),
-                (-78.93, 39.19),
-                (-78.93, 39.43),
-                (-78.05, 39.43),
-                (-78.05, 39.72),
-                (-79.49, 39.72),
-                (-79.49, 39.19),
-            ),
+            # the Western Maryland Rail Trail and the GAP's first miles; and from 2026-12-17 West
+            # Virginia south to 38.2 (Berkeley Springs, Romney, Moorefield, Seneca Rocks). The
+            # same rectangle as the Shenandoah Valley pack, so Virginia's strip is in both (our
+            # default: a pack keeps one name, and the two areas' outlines are not boxes).
+            outline=_box_outline((-79.49, 38.2, -78.05, 39.72)),
             outside_beltway=False,
             separate=True,
         ),
