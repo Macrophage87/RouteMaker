@@ -19,6 +19,7 @@ import {
   TOPO_MIN_ZOOM,
   TOPO_SOURCE_ID,
   TOPO_OVERVIEW_LAYERS,
+  topoIndexFt,
   TOPO_SOURCE_LAYERS,
   TOPO_STORAGE_KEY,
   TOPO_WIDTHS,
@@ -107,13 +108,14 @@ test("every zoom shows lines, fewer zoomed out: 1,000 ft at zoom 7, 500 ft at 8,
   for (let i = 1; i < TOPO_BANDS.length; i++) assert.equal(TOPO_BANDS[i].minzoom, TOPO_BANDS[i - 1].maxzoom, "no zoom left out");
 });
 
-test("every fifth line is an index line, drawn once, heavier, and labelled; the rest are plain lines", () => {
+test("every fifth line is an index line (every 1,000 ft zoomed out), drawn once, heavier, and labelled; the rest are plain lines", () => {
+  assert.deepEqual(TOPO_BANDS.map(topoIndexFt), [1000, 1000, 1000, 500, 200, 100]);
   for (const band of TOPO_BANDS) {
     const zoom = band.minzoom;
     for (let k = 1; k <= 20; k++) {
       const feet = k * band.intervalFt;
       const got = kinds(feet, zoom);
-      if (k % TOPO_INDEX_EVERY === 0) assert.deepEqual(got, new Set(["index", "label"]), `${feet} ft at ${zoom}`);
+      if (feet % topoIndexFt(band) === 0) assert.deepEqual(got, new Set(["index", "label"]), `${feet} ft at ${zoom}`);
       else assert.deepEqual(got, new Set(["line"]), `${feet} ft at ${zoom}`);
     }
   }

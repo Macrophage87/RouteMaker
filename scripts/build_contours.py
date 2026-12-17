@@ -372,6 +372,10 @@ def _tiles_command(temporary: Path, bands: Path) -> list[str]:
         f"MAXZOOM={MAXZOOM}",
         "-dsco",
         f"CONF={json.dumps(tile_conf(), separators=(',', ':'))}",
+        # Drop the DEM's pixel zigzags (in tile units): unsimplified, one line could pass MapLibre's
+        # 65,535 vertices a bucket and draw stray straight lines (a test build, 2026-12-17).
+        "-dsco",
+        "SIMPLIFICATION=1",
         "-dsco",
         f"NAME={NAME}",
         "-dsco",

@@ -113,6 +113,11 @@ export const TOPO_WIDTHS = {
 export const TOPO_LINES_HINT = t("Every {coarse} zoomed out, down to {fine} zoomed in.", { coarse: formatClimb(1000 * METRES_PER_FOOT), fine: formatClimb(20 * METRES_PER_FOOT) });
 export const TOPO_LINES_UNAVAILABLE_HINT = t("Not available on this server yet.");
 
+/** A band's index spacing: every fifth line, but every 1,000 ft zoomed out, so the few lines there are labelled. */
+export function topoIndexFt(band: TopoBand): number {
+  return Math.min(band.intervalFt * TOPO_INDEX_EVERY, Math.max(band.intervalFt, 1000));
+}
+
 type Expr = unknown[];
 const ele: Expr = ["get", TOPO_ELEVATION];
 const multipleOf = (n: number): Expr => ["==", ["%", ele, n], 0];
@@ -133,7 +138,7 @@ export function topoLayers(visible = true, dark: boolean = darkMapOn()): Record<
   const visibility = visible ? "visible" : "none";
   const colours = dark ? TOPO_DARK_COLOURS : TOPO_COLOURS;
   for (const band of TOPO_BANDS) {
-    const index = band.intervalFt * TOPO_INDEX_EVERY;
+    const index = topoIndexFt(band);
     for (const sourceLayer of band.sourceLayers) {
       const base = {
         source: TOPO_SOURCE_ID,

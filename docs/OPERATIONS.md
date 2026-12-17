@@ -4698,7 +4698,8 @@ docker run --rm -v <DATA_ROOT>/basemap:/out:ro ghcr.io/osgeo/gdal:ubuntu-small-3
   ogrinfo -so /out/contours.pmtiles        # name=RouteMaker contours, minzoom=7, maxzoom=14
 ```
 
-then turn the switch on in the app at zoom 8 (500 ft lines on the hills), then 12, 13 and 15: 100 ft lines with 500 ft index lines, then
+then turn the switch on in the app at zoom 8 (500 ft lines on the hills), then 12, 13 and 15:
+100 ft lines with 500 ft index lines, then
 40 ft with 200 ft, then 20 ft with 100 ft, each index line heavier and labelled "500 ft (152 m)".
 
 Source and licence: docs/SOURCES.md, "USGS 3D Elevation Program" (U.S. public domain; the map's

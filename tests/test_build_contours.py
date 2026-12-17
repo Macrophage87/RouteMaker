@@ -187,7 +187,7 @@ def test_the_commands_trace_split_and_tile_through_a_temporary_name(tmp_path: Pa
     assert tiles[tiles.index("-f") + 1] == "PMTiles"
     conf = next(o for o in tiles if o.startswith("CONF="))
     assert json.loads(conf.removeprefix("CONF=")) == mod.tile_conf()
-    assert "MINZOOM=7" in tiles and "MAXZOOM=14" in tiles
+    assert "MINZOOM=7" in tiles and "SIMPLIFICATION=1" in tiles and "MAXZOOM=14" in tiles
     assert tiles[-2] == str(tmp_path / "out" / ".contours.pmtiles.part"), (
         "never half a file under the served name"
     )
