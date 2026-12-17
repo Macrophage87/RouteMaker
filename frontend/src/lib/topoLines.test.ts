@@ -16,7 +16,9 @@ import {
   TOPO_LINES_HINT,
   TOPO_LINES_LABEL,
   TOPO_LINES_UNAVAILABLE_HINT,
+  TOPO_MIN_ZOOM,
   TOPO_SOURCE_ID,
+  TOPO_OVERVIEW_LAYERS,
   TOPO_SOURCE_LAYERS,
   TOPO_STORAGE_KEY,
   TOPO_WIDTHS,
@@ -42,8 +44,13 @@ function memoryStorage(initial: Record<string, string> = {}) {
   return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
 }
 
-/** What each archive layer holds: elevations whose coarsest spacing is its own (scripts/build_contours.py band_of). */
+/**
+ * What each archive layer holds: an overview every multiple of its spacing (build_contours.py OVERVIEWS),
+ * the others elevations whose coarsest spacing is their own (band_of).
+ */
 function holds(layer: string, feet: number): boolean {
+  const overview = TOPO_OVERVIEW_LAYERS.find((o) => o.layer === layer);
+  if (overview) return feet % overview.intervalFt === 0;
   const coarsest = TOPO_SOURCE_LAYERS.find((s) => feet % s.intervalFt === 0);
   return coarsest?.layer === layer;
 }
@@ -81,7 +88,23 @@ test("the spacing follows the zoom: 100 ft to zoom 12, 40 ft at zoom 13, 20 ft f
   for (const zoom of [10, 11, 12, 12.9]) assert.deepEqual(drawnAt(zoom), Array.from({ length: 12 }, (_, i) => (i + 1) * 100), `zoom ${zoom}`);
   assert.deepEqual(drawnAt(13), Array.from({ length: 30 }, (_, i) => (i + 1) * 40));
   for (const zoom of [14, 16, 20]) assert.deepEqual(drawnAt(zoom), Array.from({ length: 60 }, (_, i) => (i + 1) * 20), `zoom ${zoom}`);
-  assert.deepEqual(drawnAt(9), [], "nothing below the archive's lowest zoom");
+});
+
+test("every zoom shows lines, fewer zoomed out: 1,000 ft at zoom 7, 500 ft at 8, 200 ft at 9 (the owner, 2026-12-17)", () => {
+  const drawnAt = (zoom: number) => {
+    const out: number[] = [];
+    for (let feet = 20; feet <= 4000; feet += 20) if (kinds(feet, zoom).size) out.push(feet);
+    return out;
+  };
+  const every = (step: number) => Array.from({ length: 4000 / step }, (_, i) => (i + 1) * step);
+  for (const zoom of [7, 7.9]) assert.deepEqual(drawnAt(zoom), every(1000), `zoom ${zoom}`);
+  assert.deepEqual(drawnAt(8), every(500));
+  assert.deepEqual(drawnAt(9.5), every(200));
+  assert.deepEqual(drawnAt(10), every(100));
+  // From the map's lowest zoom, which is the archive's.
+  assert.equal(TOPO_MIN_ZOOM, 7);
+  assert.equal(TOPO_BANDS[0].minzoom, TOPO_MIN_ZOOM);
+  for (let i = 1; i < TOPO_BANDS.length; i++) assert.equal(TOPO_BANDS[i].minzoom, TOPO_BANDS[i - 1].maxzoom, "no zoom left out");
 });
 
 test("every fifth line is an index line, drawn once, heavier, and labelled; the rest are plain lines", () => {
@@ -96,7 +119,7 @@ test("every fifth line is an index line, drawn once, heavier, and labelled; the 
   }
   // No line is drawn twice at a zoom: exactly one line layer and at most one label.
   for (let feet = 20; feet <= 2000; feet += 20) {
-    for (const zoom of [10, 13, 14, 17]) {
+    for (const zoom of [7, 8, 9, 10, 13, 14, 17]) {
       const lines = topoLayers().filter((l) => l.type === "line" && shows(l, feet, zoom));
       assert.ok(lines.length <= 1, `${feet} ft at ${zoom}: ${lines.map((l) => l.id)}`);
     }
@@ -132,10 +155,19 @@ test("the archive's layers are the build script's: names, spacings and tile zoom
   for (const { layer, intervalFt, minzoom } of TOPO_SOURCE_LAYERS) {
     assert.match(script, new RegExp(`Band\\("${layer}", ${intervalFt}, ${minzoom}\\)`), layer);
   }
+  for (const { layer, intervalFt, zoom } of TOPO_OVERVIEW_LAYERS) {
+    assert.match(script, new RegExp(`Overview\\("${layer}", ${intervalFt}, ${zoom}\\)`), layer);
+  }
   assert.match(script, /^MAXZOOM = 14$/m);
   assert.match(script, /^OUTPUT_NAME = "contours\.pmtiles"$/m);
   // A band reads every archive layer that holds a line it draws, and none that holds none.
   for (const band of TOPO_BANDS) {
+    const overview = TOPO_OVERVIEW_LAYERS.find((o) => o.zoom === band.minzoom);
+    if (overview) {
+      // Below zoom 10 a band reads its zoom's one overview layer, which holds every line it draws.
+      assert.deepEqual(band, { minzoom: overview.zoom, maxzoom: overview.zoom + 1, intervalFt: overview.intervalFt, sourceLayers: [overview.layer] });
+      continue;
+    }
     for (const { layer, minzoom } of TOPO_SOURCE_LAYERS) {
       let any = false;
       for (let feet = 20; feet <= 2000; feet += 20) if (holds(layer, feet) && feet % band.intervalFt === 0) any = true;
@@ -223,7 +255,7 @@ test("the switch is a real switch with a name, a state and a description; unavai
   assert.ok(on.includes(TOPO_LINES_HINT.replace(/'/g, "&#x27;")));
   assert.match(on, /aria-live="polite"/);
   assert.ok(TOPO_LINES_HINT.length < 150, "short: read on every focus");
-  assert.match(TOPO_LINES_HINT, /100 ft \(30 m\).*40 ft \(12 m\).*20 ft \(6 m\)/);
+  assert.match(TOPO_LINES_HINT, /1,000 ft \(305 m\).*20 ft \(6 m\)/);
   const off = renderToStaticMarkup(createElement(TopoLinesSwitch, { on: false, onChange: () => {}, available: false }));
   assert.match(off, /aria-checked="false"/);
   assert.ok(off.includes(TOPO_LINES_UNAVAILABLE_HINT));

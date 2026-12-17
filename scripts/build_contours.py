@@ -4,7 +4,10 @@
 The owner, 2026-10-10 (5:34 pm): "For topo, have the lines scale with zoom." So the
 contours are drawn at a spacing that follows the zoom:
 
-- zoom 12 and below: every 100 ft (30 m), every 500 ft an index line;
+- zoom 7: every 1,000 ft (305 m); zoom 8: every 500 ft (152 m); zoom 9: every 200 ft (61 m)
+  (the owner, 2026-12-17: "show topo lines at every map zoom, just reduce the frequency of
+  the lines"; zoom 7 is the map's lowest);
+- zoom 10 to 12: every 100 ft (30 m), every 500 ft an index line;
 - zoom 13: every 40 ft (12 m), every 200 ft an index line;
 - zoom 14 and in: every 20 ft (6 m), every 100 ft an index line;
 
@@ -33,9 +36,10 @@ nothing):
    (the DEM's unit) so each line is exactly a whole number of feet;
 4. splits the lines into three layers by the coarsest spacing each belongs to (`c100`:
    multiples of 100 ft; `c40`: of 40 ft but not 100; `c20`: the rest), each tiled only
-   from the zoom it is first drawn at, so the zoomed-out tiles carry the 100 ft lines
-   alone; and
-5. writes `contours.pmtiles` (GDAL's PMTiles driver, zoom 10 to 14; MapLibre overzooms
+   from the zoom it is first drawn at, so the zoom 10 tiles carry the 100 ft lines
+   alone; and three overview layers below zoom 10 (`c1000`, `c500`, `c200`), each every
+   multiple of its spacing, tiled at its one zoom (7, 8, 9); and
+5. writes `contours.pmtiles` (GDAL's PMTiles driver, zoom 7 to 14; MapLibre overzooms
    past 14) into the output directory, through a temporary name, so the edge never
    serves half a file.
 
@@ -124,13 +128,34 @@ BANDS = (
     Band("c20", 20, 14),
 )
 MAXZOOM = 14
+
+
+@dataclass(frozen=True)
+class Overview:
+    """A zoomed-out layer: every line on a multiple of `interval_ft`, tiled at `zoom` alone.
+
+    Apart from BANDS (which split the lines), so the zoom 10 to 14 layers are as before and a
+    front end older than these reads a new archive unchanged."""
+
+    layer: str
+    interval_ft: int
+    zoom: int
+
+
+OVERVIEWS = (
+    Overview("c1000", 1000, 7),
+    Overview("c500", 500, 8),
+    Overview("c200", 200, 9),
+)
+MINZOOM = min([b.minzoom for b in BANDS] + [o.zoom for o in OVERVIEWS])
 # The archive's metadata. The look is drawn in topoLines.ts, written for this app; the
 # map's attribution credits "USGS 3DEP" already (frontend/src/lib/credits.json).
 NAME = "RouteMaker contours"
 ATTRIBUTION = "USGS 3DEP"
 DESCRIPTION = (
     "Contours every 20 ft from the USGS 3DEP 1/3 arc-second DEM; "
-    "ele_ft is the elevation in feet. Layers c100, c40 and c20 by coarsest spacing."
+    "ele_ft is the elevation in feet. Layers c100, c40 and c20 by coarsest spacing; "
+    "c1000, c500 and c200 every multiple, at zoom 7, 8 and 9."
 )
 OUTPUT_NAME = "contours.pmtiles"
 
@@ -201,21 +226,42 @@ def band_of(ele_ft: int) -> Band:
     raise ValueError(f"{ele_ft} ft is not on the {BASE_INTERVAL_FT} ft grid")
 
 
+def _ele(source_layer: str) -> str:
+    return f"CAST(ROUND({source_layer}.ele_m * {FEET_PER_METRE!r}) AS INTEGER)"
+
+
 def band_sql(band: Band, source_layer: str = "contour") -> str:
     """The OGR SQL (SQLite dialect) that picks one band's lines and gives them `ele_ft`."""
-    ele = f"CAST(ROUND({source_layer}.ele_m * {FEET_PER_METRE!r}) AS INTEGER)"
+    ele = _ele(source_layer)
     coarser = [b.interval_ft for b in BANDS[: BANDS.index(band)]]
     where = [f"({ele}) % {band.interval_ft} = 0"]
     where += [f"({ele}) % {c} != 0" for c in coarser]
     return f"SELECT {ele} AS ele_ft, geom FROM {source_layer} WHERE " + " AND ".join(where)
 
 
+def overview_sql(overview: Overview, source_layer: str = "contour") -> str:
+    """The OGR SQL for one overview layer: every line on a multiple of its spacing."""
+    ele = _ele(source_layer)
+    return (
+        f"SELECT {ele} AS ele_ft, geom FROM {source_layer} "
+        f"WHERE ({ele}) % {overview.interval_ft} = 0"
+    )
+
+
+def layers() -> list[tuple[str, str]]:
+    """Every tile layer and its SQL: the bands, then the overviews."""
+    return [(b.layer, band_sql(b)) for b in BANDS] + [(o.layer, overview_sql(o)) for o in OVERVIEWS]
+
+
 def tile_conf() -> dict:
-    """The MVT/PMTiles driver's CONF: each layer tiled from its own zoom."""
-    return {
+    """The MVT/PMTiles driver's CONF: each band tiled from its own zoom, each overview at its one zoom."""
+    conf = {
         band.layer: {"target_name": band.layer, "minzoom": band.minzoom, "maxzoom": MAXZOOM}
         for band in BANDS
     }
+    for o in OVERVIEWS:
+        conf[o.layer] = {"target_name": o.layer, "minzoom": o.zoom, "maxzoom": o.zoom}
+    return conf
 
 
 def commands(
@@ -245,7 +291,7 @@ def commands(
             box,
             levels,
         )
-    for index, band in enumerate(BANDS):
+    for index, (layer, sql) in enumerate(layers()):
         for number, lines in enumerate(traced):
             first = index == 0 and number == 0
             cmds.append(
@@ -257,9 +303,9 @@ def commands(
                     "-dialect",
                     "SQLite",
                     "-sql",
-                    band_sql(band),
+                    sql,
                     "-nln",
-                    band.layer,
+                    layer,
                     str(bands),
                     str(lines),
                 ]
@@ -321,7 +367,7 @@ def _tiles_command(temporary: Path, bands: Path) -> list[str]:
         "-f",
         "PMTiles",
         "-dsco",
-        f"MINZOOM={min(b.minzoom for b in BANDS)}",
+        f"MINZOOM={MINZOOM}",
         "-dsco",
         f"MAXZOOM={MAXZOOM}",
         "-dsco",
@@ -406,6 +452,8 @@ def print_plan(names: Sequence[str] | None = None, areas_dir: Path | None = None
             f"  layer {band.layer}: coarsest spacing {band.interval_ft} ft,"
             f" tiled from zoom {band.minzoom}"
         )
+    for o in OVERVIEWS:
+        print(f"  layer {o.layer}: every {o.interval_ft} ft, tiled at zoom {o.zoom}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

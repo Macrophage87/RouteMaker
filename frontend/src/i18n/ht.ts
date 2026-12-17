@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "Chemen bisiklèt mòn bezwen kat estrès la, ki pa disponib kounye a.",
   "Topo lines are not available on this server yet.": "Liy topo poko disponib sou sèvè sa a.",
   "Topo lines": "Liy topo",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Liy chak {coarse}, {middle} nan zoom 13, {fine} depi 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "Chak {coarse} lè ou lwen, jiska {fine} lè ou pre.",
   "Not available on this server yet.": "Poko disponib sou sèvè sa a.",
   "High contrast": "Gwo kontras",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "Liy pi epè, bò ak tèks pi fò, ak koulè ki pa depann de wouj ak vèt. Kenbe nan navigatè sa a.",
