@@ -254,7 +254,8 @@ def layers() -> list[tuple[str, str]]:
 
 
 def tile_conf() -> dict:
-    """The MVT/PMTiles driver's CONF: each band tiled from its own zoom, each overview at its one zoom."""
+    """The MVT/PMTiles driver's CONF: each band tiled from its own zoom, each overview at its
+    one zoom."""
     conf = {
         band.layer: {"target_name": band.layer, "minzoom": band.minzoom, "maxzoom": MAXZOOM}
         for band in BANDS

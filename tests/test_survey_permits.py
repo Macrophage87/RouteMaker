@@ -1,7 +1,7 @@
 """Permit spots (core.survey_spots; the owner, 2026-12-14): a long DDOT permit that allows closing
 the road asks "Is this road closed?". An admin's Fully closed closes it; anyone else's is a report.
-The four answers (the owner, 2026-12-16): only "closed" is a Yes; "open", "debris" and "delays" are a
-No. An older app's "yes" and "no" are still taken, kept as "closed" and "open"."""
+The four answers (the owner, 2026-12-16): only "closed" is a Yes; "open", "debris" and "delays"
+are a No. An older app's "yes" and "no" are still taken, kept as "closed" and "open"."""
 
 from __future__ import annotations
 
@@ -236,7 +236,8 @@ def test_an_older_apps_yes_and_no_are_still_taken(permits, client) -> None:
     admin, admin_csrf = client_for(admin=True)
     got = answer(admin, admin_csrf, "no")
     assert got.status_code == 200 and got.json()["closed"] is False
-    assert {"road_closed": "open", "reviewer": "yes"} in [a.answers for a in SurveyAnswer.objects.all()]
+    answers = [a.answers for a in SurveyAnswer.objects.all()]
+    assert {"road_closed": "open", "reviewer": "yes"} in answers
     assert shown(client) == [], "an admin's No still holds the spot"
 
 

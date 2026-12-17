@@ -517,7 +517,8 @@ def _report(s: PermitSpot) -> None:
         half=half,
         reasons=[CLOSED],
         reason=(
-            f"{REASONS[CLOSED]}. A rider answered Fully closed at a survey spot: DDOT permit {s.permit}"
+            f"{REASONS[CLOSED]}. A rider answered Fully closed at a survey spot:"
+            f" DDOT permit {s.permit}"
             f" allows closing it through {_last_day(s.end).isoformat()}"
             + (f" ({s.url})" if s.url else "")
         ),
