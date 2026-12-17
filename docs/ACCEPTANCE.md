@@ -1,5 +1,7 @@
 # Phase-1 acceptance checklist
 
+> **Phase-1 history.** No acceptance run was recorded. Releases ship by docs/RELEASING.md.
+
 The checklist that ends phase 1, as a program: `scripts/acceptance.py`. It replaces "six reviewers
 report zero blockers in the same round" with six things a deployment either does or does not do,
 each answered PASS, FAIL or SKIP with the evidence beside it, on a real host with a Docker daemon.

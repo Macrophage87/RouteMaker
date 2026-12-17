@@ -1,7 +1,7 @@
 # Chunked map builds: the plan
 
 The owner wants the map to grow toward the whole United States. Today every rebuild prepares
-the whole map in one process (every way of every area held at once) and then builds the seven
+the whole map in one process (every way of every area held at once) and then builds the eight
 Valhalla graphs from it. Preparation, not Valhalla, is what grows with area, and its memory is
 the sum of the areas. This plan prepares the map in chunks and keeps one joint graph build.
 
@@ -36,7 +36,7 @@ work. The first slice (groundwork) is done; nothing in it changes a rebuild's ou
    states' extracts clipped to the chunk and strip, its reference data, its override rows and
    the code. A chunk whose fingerprint matches a stored result is not prepared again.
 4. **One joint Valhalla graph build over all chunks.** The chunks' extracts are merged and the
-   seven graphs are built once, as today. Valhalla tiles built apart do not fit together where
+   eight graphs are built once, as today. Valhalla tiles built apart do not fit together where
    regions touch, so the graph stays one build; only preparation is split. Measured on
    Valhalla 3.9.3 with synthetic road grids: one connected grid split at a line into west and
    east and tiled apart, against the same grid tiled whole, gave 0 of 29 tiles matching, with 7
@@ -116,7 +116,7 @@ width for land borders.
 
 1. **Per-stage timing and memory by chunk** (logging only): what each chunk costs, before any
    split, so the saving can be checked.
-2. **Measure the joint graph build at size, before more chunks are added.** Build the seven
+2. **Measure the joint graph build at size, before more chunks are added.** Build the eight
    graphs over several whole states (for example DC, MD, VA, WV and PA in full) on the box and
    record peak memory and time per graph; from that, estimate a US build and whether it fits
    the PC's 8G cap, the box, or neither. Until this is measured, no chunk is added beyond the
@@ -137,7 +137,7 @@ width for land borders.
    chunk's slot), since a change to which states a chunk holds or which slot it mints from
    changes its result even where no extract changed.
 7. **Merge and the joint graph build.** Load the chunks' rows into one staging schema, merge
-   their variant extracts, build the seven graphs once, then VALIDATE_TILES, SWAP and
+   their variant extracts, build the eight graphs once, then VALIDATE_TILES, SWAP and
    RECONCILE as now.
 8. **Chunks side by side.** Run chunk preparations in parallel on the box's idle cores, within
    the memory cap, once each chunk's peak is known.

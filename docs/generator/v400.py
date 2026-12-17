@@ -33,26 +33,23 @@ where it is not Go's already.""", 1),
     "trails": [
         ("""<p>The climbs data built on November 9, 2026 has 3,820 climbs. Most are small: nine in ten are
 Category 5. The region's hills top out at Category 2; nothing reaches Category 1 or HC.</p>""",
-         """<p>The climbs data built on December 12, 2026 has 7,234 climbs. By where each starts: 3,942 around
-DC and Baltimore, 3,210 beyond them in Virginia and West Virginia's eastern panhandle, and 82 just past
+         """<p>The climbs data built on December 14, 2026 has 7,202 climbs. By where each starts: 3,939 around
+DC and Baltimore, 3,182 beyond them in Virginia and West Virginia's eastern panhandle, and 81 just past
 the map's edge. Southwest Florida has none: nothing there is long or steep enough for
-Category 5. Most are small: eight in ten are Category 5. One reaches Category 1, on the Blue Ridge;
-nothing reaches HC.</p>""", 1),
-        ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
-         """<tr><th scope="row">1</th><td class="num">1</td><td>Skyland Fire Road up Bushytop, Blue Ridge: 3.20 mi [5.15 km] at 12.6%, 2,136 ft [651 m]</td></tr>""", 1),
+Category 5. Most are small: eight in ten are Category 5. Nothing reaches Category 1 or HC.</p>""", 1),
         ("""<td class="num">2</td><td>From Thurmont up Catoctin Mountain""",
-         """<td class="num">40</td><td>Taylor Mountain Road, Blue Ridge: 2.85 mi [4.59 km] at 11.3%, 1,699 ft [518 m]; from Thurmont up Catoctin Mountain""", 1),
-        ("""<td class="num">55</td><td>Middlepoint Road""", """<td class="num">249</td><td>Middlepoint Road""", 1),
-        ("""<td class="num">385</td><td>Ilchester Road""", """<td class="num">962</td><td>Ilchester Road""", 1),
-        ("""<td class="num">3,378</td>""", """<td class="num">5,982</td>""", 1),
+         """<td class="num">38</td><td>Taylor Mountain Road, Blue Ridge: 2.40 mi [3.86 km] at 12.1%, 1,532 ft [467 m]; from Thurmont up Catoctin Mountain""", 1),
+        ("""<td class="num">55</td><td>Middlepoint Road""", """<td class="num">246</td><td>Middlepoint Road""", 1),
+        ("""<td class="num">385</td><td>Ilchester Road""", """<td class="num">951</td><td>Ilchester Road""", 1),
+        ("""<td class="num">3,378</td>""", """<td class="num">5,967</td>""", 1),
         ("""<p>The two Category 2 climbs are both on Catoctin Mountain west of Frederick: one 7.5 mi
 [12.1 km] long from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and one 3.5 mi [5.7 km] long from the
 west edge of Frederick, gaining 1,073 ft [327 m] at 5.7%. All 55 Category 3 climbs are in the
 mountains west of Frederick and along the Blue Ridge.""",
-         """<p>Three of the 40 Category 2 climbs start around DC and Baltimore, in the mountains west of
+         """<p>Three of the 38 Category 2 climbs start around DC and Baltimore, in the mountains west of
 Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
 start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
-of the Shenandoah Valley. Of the 249 Category 3 climbs, 62 start around DC and Baltimore, in the
+of the Shenandoah Valley. Of the 246 Category 3 climbs, 61 start around DC and Baltimore, in the
 mountains west of Frederick and along the Blue Ridge.""", 1),
     ],
 }
@@ -344,13 +341,10 @@ narrow dirt trails.</p>""",
          """Mountain Bike, Gravel, Mountain Goat and Easy MTB trails, and off the other ride types. Such paths are most often
 narrow dirt trails. In a National Park Service park such a path is closed to every ride type instead, unless the park
 designates it for bikes (above).</p>""", 1),
-        # Skyland Fire Road is an unpaved way in Shenandoah, closed by the NPS rule (R_NPS).
-        ("""One reaches Category 1, on the Blue Ridge;
-nothing reaches HC.</p>""",
-         """One reaches Category 1, on the Blue Ridge;
-nothing reaches HC. Climbs on ways the National Park Service's bike rule closes (see
-<a href="/about/routing.html#nps-bikes">Routing</a>), such as Skyland Fire Road
-in Shenandoah, leave the list when the climbs are next rebuilt.</p>""", 1),
+        # Fire roads in Shenandoah are unpaved ways closed by the NPS rule (R_NPS); the 2026-12-14 file leaves them out.
+        ("""Nothing reaches Category 1 or HC.</p>""",
+         """Nothing reaches Category 1 or HC. Climbs on ways the National Park Service's bike rule closes (see
+<a href="/about/routing.html#nps-bikes">Routing</a>), such as fire roads in Shenandoah, are not in the list.</p>""", 1),
     ],
     # The documentation check of 2026-12-13, on drift from before this release.
     # A U-turn's cornering speed: sqrt(g x 2.5 m x tan 15 degrees), 9.2 km/h (core/refine.py TURN_RADIUS_M).

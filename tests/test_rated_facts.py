@@ -296,8 +296,9 @@ def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
     pinned = _live_stress_ways()
     found = rf.load(OVERRIDES)
     covered = sum(1 for w, adj in pinned.items() if w in found and found[w].adjustment_id == adj)
-    # The 2026-12-10 sidewalk re-rate (`rerate-sidewalks-…`) and the 2026-12-12 bridge-sidewalk
-    # re-rate (`rerate-bridge-sidewalks-…`) were rated on sidewalk facts (width, railing,
+    # The 2026-12-10 sidewalk re-rate (`rerate-sidewalks-…`), the 2026-12-12 bridge-sidewalk
+    # re-rate (`rerate-bridge-sidewalks-…`), and the 2026-12-15 busy-narrow sidewalk re-rate
+    # (`rerate-busy-narrow-sidewalks-…`) were rated on sidewalk facts (width, railing,
     # driveways, the road beside) that `FACT_KEYS` cannot hold, so they state none; so was
     # South President Street's separately mapped lane in the 2026-12-13 Baltimore re-rate
     # (a highway=cycleway way rated on the facts of the road beside it). Their ways count only
@@ -306,6 +307,7 @@ def test_nearly_every_pinned_way_has_the_facts_it_was_rated_on() -> None:
     unstated = (
         "rerate-sidewalks-",
         "rerate-bridge-sidewalks-",
+        "rerate-busy-narrow-sidewalks-",
         "rerate-balt-separated-20261213-pres-cycleway-",
     )
     rerate = [
