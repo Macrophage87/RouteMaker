@@ -370,16 +370,8 @@ export function voiceFor(voices: readonly VoiceLike[], tags: readonly string[] =
   return null;
 }
 
-/**
- * Words English voices misread, respelled for the ear only (the screen keeps the word). "Press Resume" was read as
- * the job document, not the verb (the owner, 2026-12-17).
- */
-const SAID_AS: readonly [RegExp, string][] = [[/\b([Rr])esume\b/g, "$1ezoom"]];
-
-/** `text` as an English voice should be given it (SAID_AS). */
-export function forEnglishVoice(text: string): string {
-  return SAID_AS.reduce((said, [word, sound]) => said.replace(word, sound), text);
-}
+/** "Press Resume" said as the verb, not résumé (the owner, 2026-12-17); the screen keeps the word. */
+const forEnglishVoice = (text: string) => text.replace(/\b([Rr])esume\b/g, "$1ezoom");
 
 export function browserSpeech(): SpeechEnv {
   const page = typeof window !== "undefined" && "speechSynthesis" in window ? (window.speechSynthesis as unknown as SpeechApi) : undefined;

@@ -12,7 +12,6 @@ import {
   RIDE_PREFS_KEY,
   ScreenWake,
   Voice,
-  forEnglishVoice,
   STUCK_BASE_MS,
   STUCK_PER_CHAR_MS,
   voiceFor,
@@ -585,5 +584,17 @@ test("Voice: Resume is said as the verb, not the job document (the owner, 2026-1
   const { env, calls } = speech();
   new Voice(env).speak("Ride paused at your destination to save battery. Press Resume to continue.", true);
   assert.deepEqual(calls, ["speak:Ride paused at your destination to save battery. Press Rezoom to continue."]);
-  assert.equal(forEnglishVoice("Roam resumed. resume"), "Roam resumed. rezoom");
+  new Voice(env).speak("Roam resumed.", true);
+  assert.equal(calls.at(-1), "speak:Roam resumed.");
+  // A language with its own voice keeps its own words.
+  setLanguageForTest("fr");
+  try {
+    const spoken: UtteranceLike[] = [];
+    const synth = { speak: (u: UtteranceLike) => void spoken.push(u), cancel: () => {}, speaking: false };
+    const utterance = (text: string): UtteranceLike => ({ text, lang: "", onend: null });
+    new Voice({ synth, utterance, voices: () => [{ lang: "fr-FR" }] }).speak("Appuyez sur resume.", true);
+    assert.equal(spoken[0].text, "Appuyez sur resume.");
+  } finally {
+    setLanguageForTest("en");
+  }
 });
