@@ -12,6 +12,7 @@ import {
   RIDE_PREFS_KEY,
   ScreenWake,
   Voice,
+  forEnglishVoice,
   STUCK_BASE_MS,
   STUCK_PER_CHAR_MS,
   voiceFor,
@@ -577,4 +578,12 @@ test("Mandarin takes a Taiwan Mandarin voice before a Hong Kong (Cantonese) one 
   } finally {
     setLanguageForTest("en");
   }
+});
+
+test("Voice: Resume is said as the verb, not the job document (the owner, 2026-12-17)", () => {
+  setLanguageForTest("en");
+  const { env, calls } = speech();
+  new Voice(env).speak("Ride paused at your destination to save battery. Press Resume to continue.", true);
+  assert.deepEqual(calls, ["speak:Ride paused at your destination to save battery. Press Rezoom to continue."]);
+  assert.equal(forEnglishVoice("Roam resumed. resume"), "Roam resumed. rezoom");
 });
