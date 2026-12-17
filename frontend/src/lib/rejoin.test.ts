@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { DescriptionEntry, RouteResponse, RouteResult, StressSpan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, UTURN_START, replanKept, replanPoints, replanTold, rideModel, uturnStep } from "./navigate.ts";
-import { REJOIN_AHEAD_M, WAY_BACK_STEP_M, joinRoutes, rejoinTargets, rejoinsFirst, ridesChosenRoute, startsWayBack, steadyPoint, triesWayBack, wayBackRoute, wayBackShown } from "./rejoin.ts";
+import { LEFT_AHEAD_M, LEFT_BEHIND_M, REJOIN_AHEAD_M, WAY_BACK_STEP_M, joinRoutes, leftStretch, rejoinTargets, rejoinsFirst, ridesChosenRoute, startsWayBack, steadyPoint, triesWayBack, wayBackRoute, wayBackShown } from "./rejoin.ts";
 import { usableSpans } from "./routeColours.ts";
 
 const M_PER_DEG = 111_195;
@@ -229,9 +229,8 @@ test("Ride mode: a re-plan that finds no route asks for the way back, not for a 
   const askRoute = ride.slice(ride.indexOf("const askRoute = "), ride.indexOf("const replan = useCallback("));
   assert.match(askRoute, /confirmLong: true/);
   assert.match(askRoute, /blocked: blockedRef\.current/);
-  assert.match(replan, /const ask = \(to: LonLat\[\]\) => askRoute\(to, heading, aheadOnly\);/);
+  // The way back asked after no route to the end, past the stretch left: rendered in RideMode.test.tsx.
   assert.match(replan, /if \(!result\.ok && !backFirst && !via && !check && startsWayBack\(result\.error\.kind\) && !voided\(\)\)/);
-  assert.match(replan, /await wayBackRoute\(routeRef\.current, modelRef\.current, progressM, here, kept, ask, voided, closed\);/);
   // The no-signal timer runs until the way back settles.
   assert.ok(replan.lastIndexOf("window.clearTimeout(timer);") > replan.lastIndexOf("await wayBackRoute("));
   assert.match(replan, /setReplanNote\(note\);\s*tell\(note\);/);
@@ -349,4 +348,50 @@ test("Ride says the way back with No signal, and draws it on the map", () => {
   assert.match(app, /wayBackTo=\{riding \? \(rideView\?\.wayBackTo \?\? null\) : null\}/);
   const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
   assert.match(map, /id: "ride-way-back",/);
+});
+
+test("an automatic re-route keeps off the stretch just left: from a little behind the rider's place to LEFT_AHEAD_M on", () => {
+  const model = rideModel(planned());
+  const left = leftStretch(model, 300);
+  assert.ok(left);
+  close(left.untilM, 300 + LEFT_AHEAD_M);
+  close(left.line[0][0], at(300 - LEFT_BEHIND_M, 0)[0], 1e-6);
+  close(left.line[left.line.length - 1][0], at(300 + LEFT_AHEAD_M, 0)[0], 1e-6);
+  // Round the corner: its vertex is kept, so the stretch follows the line.
+  const corner = leftStretch(model, 900);
+  assert.ok(corner);
+  assert.deepEqual(corner.line[1], at(1000, 0));
+  close(corner.line[corner.line.length - 1][1], at(1000, 900 + LEFT_AHEAD_M - 1000)[1], 1e-6);
+  // At the end: nothing left.
+  assert.equal(leftStretch(model, model.lengthM + LEFT_BEHIND_M), null);
+});
+
+test("the stretch left ends at a stop not yet reached, and its line is never longer than the API takes", () => {
+  const withStop = route(
+    planned().geometry.coordinates,
+    [...(planned().description ?? []), { ...stretch(400, 400, "Stop 1"), kind: "via", via: 1, street: null }],
+    planned().stress_spans ?? [],
+  );
+  const left = leftStretch(rideModel(withStop), 300);
+  assert.ok(left);
+  close(left.untilM, 400);
+  const dense = Array.from({ length: 400 }, (_, i) => at(i, 0));
+  const many = leftStretch(rideModel(route(dense, [stretch(0, 399, "A Street")], [span(0, 399, 1)])), 100);
+  assert.ok(many && many.line.length <= 50, String(many?.line.length));
+});
+
+test("the way back of an automatic re-route joins the line past the stretch left, never past the next stop", () => {
+  const model = rideModel(planned());
+  // Turned off A Street at 300 m, now 50 m north of it.
+  const left = leftStretch(model, 300);
+  assert.ok(left);
+  const targets = rejoinTargets(model, 300, at(320, 50), -Infinity, undefined, left.untilM);
+  assert.equal(Math.round(targets[0].atM), Math.round(300 + LEFT_AHEAD_M + REJOIN_AHEAD_M));
+  const withStop = route(
+    planned().geometry.coordinates,
+    [...(planned().description ?? []), { ...stretch(450, 450, "Stop 1"), kind: "via", via: 1, street: null }],
+    planned().stress_spans ?? [],
+  );
+  const capped = rejoinTargets(rideModel(withStop), 300, at(320, 50), -Infinity, undefined, 300 + LEFT_AHEAD_M);
+  assert.ok(capped.length > 0 && capped.every((t) => t.atM <= 450.01), JSON.stringify(capped));
 });

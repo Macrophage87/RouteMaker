@@ -129,6 +129,12 @@ def test_every_citation_has_its_source_and_every_source_is_cited(name: str) -> N
     cited = {int(n) for n in re.findall(r'<a href="#ref-(\d+)"', page)}
     listed = [int(n) for n in re.findall(r'<li id="ref-(\d+)">', page)]
     assert listed == list(range(1, len(listed) + 1)) and listed, name
+    if name == "stress" and len(listed) > len(cited):
+        # From v0.43.0 the stress page's plain credits (data it is built on, cited nowhere in
+        # its text) follow its cited sources in one numbered list (docs/generator/v430.py
+        # STRESS_MORE).
+        assert cited == set(range(1, len(cited) + 1)), (cited, listed)
+        return
     assert cited == set(listed), (cited, listed)
 
 

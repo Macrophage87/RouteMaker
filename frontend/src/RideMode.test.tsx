@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { ROAD_CLOSED_NAME } from "./lib/roadClosed.ts";
+import { REPLAN_REJOIN } from "./lib/navigate.ts";
 import { RIDE_MORE_NAME, RideMode } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -130,19 +131,25 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide() {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number } = {}) {
   const { VIA_MARKS } = await import("./lib/pointKinds.ts");
   const points = [along(0), VIA_MARKS.via(along(2000)), along(4000)];
   const planned = { ...easterly(along(0), 4000, 2000) };
   const asked: LonLat[][] = [];
+  const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
-    const body = JSON.parse(String(init?.body)) as { points: LonLat[] };
+    const body = JSON.parse(String(init?.body)) as { points: LonLat[]; left_line?: LonLat[] };
     asked.push(body.points);
+    bodies.push(body);
     const from = body.points[0];
+    // No route from here to the end: only a way back to a point on the line is answered.
+    if (over.noRouteToEnd && same(body.points[body.points.length - 1], points[2])) return new Response(JSON.stringify({ detail: "No route found." }), { status: 422 });
     // Through the via point: 200 s to it on the planned line from 1,000 m, 620 s on this one.
     const answer = body.points.length === 3 ? easterly(from, 5100, 3100) : easterly(from, 3000);
+    // A busy road's re-route that turns round at the signal ahead (the API's `turns_at_m`).
+    if (over.turnsAtM !== undefined) answer.turns_at_m = over.turnsAtM;
     return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
   let send: ((position: unknown) => void) | null = null;
@@ -174,10 +181,14 @@ async function viaRide() {
     globalThis.fetch = realFetch;
     Date.now = realNow;
   };
-  return { screen, asked, fix, rideEast, goNorth, settle, done, via: points[1] };
+  return { screen, asked, bodies, fix, rideEast, goNorth, settle, done, via: points[1] };
 }
 
-const same = (a: LonLat, b: LonLat) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+function same(a: LonLat, b: LonLat): boolean {
+  return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+}
+/** Metres along the line (due east) of a point on it. */
+const eastM = (p: LonLat) => (p[0] + 77.05) * KX;
 
 test("an automatic off-route re-route keeps the via point in its one request, though it takes 7 minutes longer", async () => {
   const r = await viaRide();
@@ -204,6 +215,77 @@ test("Road closed, 7 minutes longer to the via point: planned again without it, 
     assert.equal(r.asked[0].length, 3);
     assert.equal(r.asked[1].length, 2, "from here to the end");
     assert.match(r.screen.text(), /Skipping via point\./);
+  } finally {
+    r.done();
+  }
+});
+
+// The owner, 2026-12-16: "people will make turns due to current conditions, like a right turn at a red light ... It
+// shouldn't just try putting back on the route."
+test("turned off the route: the re-route asks to keep off the stretch of the line just left, about 250 m from the turn", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    await r.goNorth(1000);
+    const left = r.bodies[0].left_line;
+    assert.ok(left && left.length >= 2, "the stretch left is sent");
+    assert.ok(left.every((p) => Math.abs(p[1] - 38.9) < 1e-6), "along the planned line");
+    const from = eastM(left[0]);
+    const to = eastM(left[left.length - 1]);
+    assert.ok(from > 900 && from <= 1000, String(from));
+    assert.ok(Math.abs(to - from - 270) < 30, String(to - from));
+  } finally {
+    r.done();
+  }
+});
+
+test("Road closed's re-route sends no stretch left: turning round is its point", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    assert.ok(r.bodies.length > 0);
+    assert.ok(r.bodies.every((b) => b.left_line === undefined));
+  } finally {
+    r.done();
+  }
+});
+
+test("no route to the end after turning off: the way back joins the line past the stretch left, before the via point", async () => {
+  const r = await viaRide({ noRouteToEnd: true });
+  try {
+    await r.rideEast(0, 1000);
+    await r.goNorth(1000);
+    await r.settle();
+    const back = r.bodies.slice(1);
+    assert.ok(back.length > 0, "a way back was asked for");
+    // Through its target to a point a little further on: the target is the via point's or past the stretch left.
+    const target = back[0].points[1];
+    assert.ok(eastM(target) >= 1000 - 20 + 270 + 100 - 20, String(eastM(target)));
+    assert.ok(eastM(target) <= 2000 + 1, String(eastM(target)));
+    assert.ok(back[0].left_line, "the way back keeps off the stretch left too");
+    assert.ok(r.screen.text().includes(REPLAN_REJOIN));
+  } finally {
+    r.done();
+  }
+});
+
+// The owner, 2026-10-20: "give two reroutes and on the third time assume that the user wants to stay on that path".
+test("two re-routes that turn round at a signal, ridden past: the third keeps ahead, and none says Make a U-turn", async () => {
+  const r = await viaRide({ turnsAtM: 200 });
+  try {
+    await r.rideEast(0, 1000);
+    // On north, off each new route (it sets off east) until the third re-route is asked for.
+    for (let n = 15; n <= 3000 && r.bodies.length < 3; n += 15) {
+      await r.fix(along(1000, n), 0);
+      if (n % 150 === 0) await r.settle();
+      assert.doesNotMatch(r.screen.text(), /Make a U-turn/);
+    }
+    assert.deepEqual(
+      r.bodies.map((b) => b.ahead_only === true),
+      [false, false, true],
+    );
   } finally {
     r.done();
   }
