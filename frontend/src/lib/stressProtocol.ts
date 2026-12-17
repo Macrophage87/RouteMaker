@@ -388,6 +388,8 @@ export function stressProbe(origin: string, recheckMs: number, deps: StressProbe
   let tileFailed = false;
   let unavailable = false;
   let reloadedAt = -Infinity;
+  /** The latest check's number: an older check that answers late (wake started a newer one) is dropped. */
+  let latest = 0;
 
   const schedule = (ms: number) => {
     if (waiting !== null) return;
@@ -398,8 +400,9 @@ export function stressProbe(origin: string, recheckMs: number, deps: StressProbe
   };
 
   async function probe(): Promise<void> {
+    const mine = ++latest;
     const available = await answer(origin);
-    if (deps.disposed()) return;
+    if (deps.disposed() || mine !== latest) return;
     if (available) {
       deps.add();
       const decision = reloadAfterCheck(available, tileFailed, now() - reloadedAt, recheckMs);

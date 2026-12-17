@@ -709,6 +709,31 @@ test("wake: back in view or online, a failed tile or a missing endpoint is check
   assert.deepEqual(fine.events, ["add", "available"]);
 });
 
+test("wake: a check still waiting from before the phone slept cannot undo the newer one's answer", async () => {
+  // The old check hangs through a network switch; waking checks again and finds the endpoint.
+  const pending: Array<(a: boolean) => void> = [];
+  const events: string[] = [];
+  const timers: number[] = [];
+  const check = stressProbe("https://example.test", 60_000, {
+    answer: () => new Promise<boolean>((resolve) => pending.push(resolve)),
+    add: () => events.push("add"),
+    reload: () => events.push("reload"),
+    report: (a) => events.push(a),
+    disposed: () => false,
+    setTimer: (_run, ms) => timers.push(ms),
+    clearTimer: () => {},
+  });
+  check.later(5_000);
+  void check.probe();
+  check.wake();
+  pending[1](true);
+  await new Promise((r) => setTimeout(r, 0));
+  pending[0](false);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(events, ["add", "reload", "available"], "the late, older answer is dropped");
+  assert.deepEqual(timers, [5_000], "no minute's recheck from the stale answer");
+});
+
 test("a waiter that got its place, and the waits between attempts, leave no cancel listener behind", async () => {
   let listeners = 0;
   const signal = new AbortController().signal;
