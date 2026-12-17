@@ -1380,7 +1380,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Adjust": "Ajustar",
   "Calm detour: up to about {rate} of extra riding for every mile of busy road (LTS 3) avoided. Twice that for a heavy-traffic road (LTS 4). Three times that for a road best avoided. The route can be many times the straight-line distance. The route summary says how much longer it is.": "Desvío tranquilo: hasta unos {rate} de recorrido extra por cada milla de calle con mucho tráfico (LTS 3) evitada. El doble para una calle de tráfico pesado (LTS 4). El triple para una calle que es mejor evitar. La ruta puede ser muchas veces la distancia en línea recta. El resumen de la ruta dice cuánto más larga es.",
   "Climbs": "Subidas",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "Curvas de nivel cada {coarse}, {middle} en el zoom 13, {fine} desde el 14.",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "Cada {coarse} de lejos, hasta {fine} de cerca.",
   "Custom (based on {type})": "Personalizado (basado en {type})",
   "Done": "Listo",
   "From zoom {zoom}. Changes no route.": "Desde el zoom {zoom}. No cambia ninguna ruta.",

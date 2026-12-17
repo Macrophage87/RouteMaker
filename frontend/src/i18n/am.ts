@@ -1285,7 +1285,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mountain-bike trails need the stress map, unavailable for now.": "የተራራ ብስክሌት መንገዶች የጭንቀት ካርታ ያስፈልጋቸዋል፣ አሁን ግን አይገኝም።",
   "Topo lines are not available on this server yet.": "የከፍታ መስመሮች በዚህ አገልጋይ ላይ ገና የሉም።",
   "Topo lines": "የከፍታ መስመሮች",
-  "Contours every {coarse}, {middle} at zoom 13, {fine} from 14.": "በየ{coarse} አንድ መስመር፣ በቅርበት 13 {middle}፣ ከ14 ጀምሮ {fine}።",
+  "Every {coarse} zoomed out, down to {fine} zoomed in.": "ሲያርቁ በየ{coarse}፣ ሲያቀርቡ እስከ {fine}።",
   "Not available on this server yet.": "በዚህ አገልጋይ ላይ ገና የለም።",
   "High contrast": "ከፍተኛ ንፅፅር",
   "Bolder lines, stronger borders and text, and colors that don't rely on red and green. Kept in this browser.": "ወፍራም መስመሮች፣ ጠንካራ ጠርዞች እና ጽሑፍ፣ በቀይ እና አረንጓዴ ላይ የማይመሰረቱ ቀለሞች። በዚህ አሳሽ ውስጥ ይቀመጣል።",

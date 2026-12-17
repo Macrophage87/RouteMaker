@@ -4635,7 +4635,8 @@ as the bucket listed them on 2026-10-11): it downloads them (kept in its work di
 run downloads nothing; each checked against the bucket's Content-Length, since 3DEP publishes no
 checksum), clips the mosaic to the coverage, traces every 20 ft contour (`gdal_contour`), splits them
 into three layers by the coarsest spacing each belongs to (100, 40 and 20 ft, tiled from zoom 10, 13
-and 14), and writes the archive (GDAL's PMTiles driver, zoom 10 to 14) through a `.part` name, so the
+and 14), adds three zoomed-out layers (every 1,000, 500 and 200 ft, at zoom 7, 8 and 9 alone), and
+writes the archive (GDAL's PMTiles driver, zoom 7 to 14) through a `.part` name, so the
 edge never serves half a file. `--print-plan` lists the cells, URLs and levels without touching the
 network.
 
@@ -4694,10 +4695,11 @@ GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
 docker run --rm -v <DATA_ROOT>/basemap:/out:ro ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
-  ogrinfo -so /out/contours.pmtiles        # name=RouteMaker contours, minzoom=10, maxzoom=14
+  ogrinfo -so /out/contours.pmtiles        # name=RouteMaker contours, minzoom=7, maxzoom=14
 ```
 
-then turn the switch on in the app at zoom 12, 13 and 15: 100 ft lines with 500 ft index lines, then
+then turn the switch on in the app at zoom 8 (500 ft lines on the hills), then 12, 13 and 15:
+100 ft lines with 500 ft index lines, then
 40 ft with 200 ft, then 20 ft with 100 ft, each index line heavier and labelled "500 ft (152 m)".
 
 Source and licence: docs/SOURCES.md, "USGS 3D Elevation Program" (U.S. public domain; the map's
