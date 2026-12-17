@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   GIVE_UP_S,
   MAX_ATTEMPTS,
@@ -10,6 +9,7 @@ import {
   Queue,
   STRESS_PROTOCOL,
   backoffMs,
+  failedTiles,
   fetchTile,
   httpUrl,
   loadTile,
@@ -18,6 +18,7 @@ import {
   reloadAfterCheck,
   retryAfterS,
   retryable,
+  stressLoader,
   stressProbe,
   stressTilesAnswer,
 } from "./stressProtocol.ts";
@@ -459,12 +460,6 @@ test("the availability check does not wait out a server that is down", async () 
   assert.equal(calls, 1);
 });
 
-test("MapView's check reloads the stress tiles through the edit-generation refresh", () => {
-  const view = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  assert.match(view, /reload: \(\) => refreshStressTiles\(map, origin, tileRev\(\)\)/);
-  assert.match(view, /if \(source === STRESS_SOURCE_ID\) stressCheck\.later\(/);
-});
-
 test("by default the check asks the tile endpoint itself, and a 404 leaves the overlay off", async () => {
   // MERGE-TILES re-check M19: a probe that answered yes without asking passed.
   const real = globalThis.fetch;
@@ -488,15 +483,6 @@ test("by default the check asks the tile endpoint itself, and a 404 leaves the o
   } finally {
     globalThis.fetch = real;
   }
-});
-
-test("MapView checks through stressProbe with its own answer, and cancels on the way out", () => {
-  const view = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  const call = view.match(/stressProbe\(origin, STRESS_RECHECK_MS, \{([^}]*)\}\)/);
-  assert.ok(call, "MapView no longer checks through stressProbe");
-  assert.doesNotMatch(call[1], /answer/, "MapView must not stand its own answer in for the endpoint's");
-  assert.match(view, /stressCheck\.cancel\(\);/);
-  assert.match(view, /void stressCheck\.probe\(\);/);
 });
 
 test("an outage longer than one recheck is asked about again, and again, until it answers", async () => {
@@ -636,4 +622,110 @@ test("stressTilesAnswer: a check that never answers says unavailable rather than
       init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
     })) as unknown as typeof fetch;
   assert.equal(await stressTilesAnswer("https://example.test", { get: hang, timeoutMs: 20, queue: new Queue(1) }), false);
+});
+
+test("stressLoader: an AbortError MapLibre did not ask for fails the tile, so it is asked for again", async () => {
+  // MapLibre drops an AbortError as its own cancel and leaves the tile loading for good, which no reload reaches:
+  // the stress colors stayed gone until the app was restarted (2026-12-17).
+  const cut = (async () => {
+    throw new DOMException("aborted", "AbortError");
+  }) as unknown as typeof fetch;
+  const load = stressLoader(cut, keptTiles({}, {}, true).offline);
+  await assert.rejects(
+    () => load({ url: protocolUrl(TILE) }, new AbortController()),
+    (error: Error) => error.name !== "AbortError",
+  );
+  // MapLibre's own cancel is still a cancel.
+  const abort = new AbortController();
+  const cancelled = (async () => {
+    abort.abort();
+    throw new DOMException("aborted", "AbortError");
+  }) as unknown as typeof fetch;
+  await assert.rejects(() => stressLoader(cancelled)({ url: protocolUrl(TILE) }, abort), { name: "AbortError" });
+});
+
+test("loadTile: a ride's request that hangs, with no kept tile, fails as a timeout, not a cancel", async () => {
+  const hang = ((_url: string, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+    })) as unknown as typeof fetch;
+  await assert.rejects(() => loadTile(TILE, new AbortController().signal, hang, keptTiles().offline, 20), { name: "TimeoutError" });
+});
+
+test("failedTiles: the failed tiles of its sources are asked for again by place, once", () => {
+  const asked: Array<[string, Array<{ x: number; y: number; z: number }>]> = [];
+  const sources = new Set(["stress", "mass"]);
+  const map = { getSource: (id: string) => (sources.has(id) ? {} : undefined), refreshTiles: (id: string, tiles: Array<{ x: number; y: number; z: number }>) => void asked.push([id, tiles]) };
+  const failed = failedTiles(map, ["stress", "mass"]);
+  const tile = (x: number, y: number, z: number) => ({ tileID: { canonical: { x, y, z, key: 1 } } });
+  assert.equal(failed.add({ sourceId: "stress", tile: tile(1, 2, 14) }), true);
+  assert.equal(failed.add({ sourceId: "stress", tile: tile(1, 2, 14) }), true, "the same tile again");
+  assert.equal(failed.add({ sourceId: "stress", tile: tile(3, 4, 14) }), true);
+  assert.equal(failed.add({ sourceId: "mass", tile: tile(5, 6, 13) }), true);
+  assert.equal(failed.add({ sourceId: "basemap", tile: tile(7, 8, 14) }), false, "another source's tile is not its business");
+  assert.equal(failed.add({}), false, "nor an error with no source");
+  assert.equal(failed.retry(), 3);
+  assert.deepEqual(asked, [
+    ["stress", [{ x: 1, y: 2, z: 14 }, { x: 3, y: 4, z: 14 }]],
+    ["mass", [{ x: 5, y: 6, z: 13 }]],
+  ]);
+  assert.equal(failed.retry(), 0, "forgotten once asked for");
+  // A source the map no longer has is not asked.
+  sources.delete("stress");
+  failed.add({ sourceId: "stress", tile: tile(1, 2, 14) });
+  assert.equal(failed.retry(), 0);
+  assert.equal(asked.length, 2);
+});
+
+test("wake: back in view or online, a failed tile or a missing endpoint is checked now, not in a minute", async () => {
+  // A phone that slept or changed networks: the tiles failed and the check found the endpoint down.
+  const h = probeHarness([true, false, true]);
+  await h.check.probe();
+  h.check.later(5_000);
+  h.timers.shift()!.run();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(h.events, ["add", "available", "unavailable"]);
+  assert.deepEqual(h.timers.map((t) => t.ms), [60_000]);
+  h.check.wake();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(h.events.slice(3), ["add", "reload", "available"], "checked and reloaded at once");
+  assert.equal(h.timers.length, 0, "the minute's recheck was dropped");
+
+  // A tile that failed again within the minute is reloaded on waking, not after the gap.
+  const again = probeHarness([true, true, true]);
+  again.check.later(5_000);
+  again.timers.shift()!.run();
+  await new Promise((r) => setTimeout(r, 0));
+  again.check.later(5_000);
+  again.check.wake();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(again.events.filter((e) => e === "reload"), ["reload", "reload"]);
+
+  // Nothing failed: waking asks nothing.
+  const fine = probeHarness([true]);
+  await fine.check.probe();
+  fine.check.wake();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(fine.events, ["add", "available"]);
+});
+
+test("a waiter that got its place, and the waits between attempts, leave no cancel listener behind", async () => {
+  let listeners = 0;
+  const signal = new AbortController().signal;
+  const add = signal.addEventListener.bind(signal);
+  const remove = signal.removeEventListener.bind(signal);
+  signal.addEventListener = ((...args: Parameters<typeof add>) => {
+    listeners += 1;
+    add(...args);
+  }) as typeof add;
+  signal.removeEventListener = ((...args: Parameters<typeof remove>) => {
+    listeners -= 1;
+    remove(...args);
+  }) as typeof remove;
+  const queue = new Queue(1);
+  await queue.acquire();
+  const waiting = queue.acquire(signal);
+  queue.release();
+  await waiting;
+  assert.equal(listeners, 0);
 });

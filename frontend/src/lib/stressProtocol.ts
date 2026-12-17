@@ -69,11 +69,15 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
       reject(aborted());
       return;
     }
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
+    const stop = () => {
       clearTimeout(timer);
       reject(aborted());
-    });
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
@@ -98,15 +102,21 @@ export class Queue {
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
-      const entry = { go: () => resolve() };
-      this.waiting.push(entry);
-      signal?.addEventListener("abort", () => {
+      const leave = () => {
         const at = this.waiting.indexOf(entry);
         if (at >= 0) {
           this.waiting.splice(at, 1);
           reject(aborted());
         }
-      });
+      };
+      const entry = {
+        go: () => {
+          signal?.removeEventListener("abort", leave);
+          resolve();
+        },
+      };
+      this.waiting.push(entry);
+      signal?.addEventListener("abort", leave, { once: true });
     });
   }
 
@@ -246,7 +256,8 @@ export function withTimeout(get: typeof fetch, ms: number): typeof fetch {
     const outer = init?.signal;
     if (outer?.aborted) controller.abort();
     else outer?.addEventListener("abort", () => controller.abort(), { once: true });
-    setTimeout(() => controller.abort(), ms);
+    // A TimeoutError, not an AbortError: MapLibre takes an AbortError for its own cancel (see stressLoader).
+    setTimeout(() => controller.abort(new DOMException("timed out", "TimeoutError")), ms);
     return get(input, { ...init, signal: controller.signal });
   }) as typeof fetch;
 }
@@ -292,10 +303,27 @@ export async function loadTile(
  */
 export function registerStressProtocol(host: ProtocolHost, get?: typeof fetch, offline?: OfflineTiles): void {
   if (registered) return;
-  host.addProtocol(STRESS_PROTOCOL, async (params, abort) => ({
-    data: await loadTile(httpUrl(params.url), abort.signal, get, offline),
-  }));
+  host.addProtocol(STRESS_PROTOCOL, stressLoader(get, offline));
   registered = true;
+}
+
+/**
+ * The protocol's loader. MapLibre takes an AbortError for its own cancel and drops it, leaving a tile it
+ * did not cancel "loading" for good: never failed, so never asked for again, and out of reach of any
+ * reload, so the map showed only the coarser tiles above it until the app was restarted. A ride's request
+ * cut at NETWORK_TIMEOUT_MS did this (2026-12-17), so any AbortError MapLibre did not ask for is a failure.
+ */
+export function stressLoader(get?: typeof fetch, offline?: OfflineTiles): Loader {
+  return async (params, abort) => {
+    try {
+      return { data: await loadTile(httpUrl(params.url), abort.signal, get, offline) };
+    } catch (error) {
+      if (!abort.signal.aborted && (error as { name?: unknown } | null)?.name === "AbortError") {
+        throw new Error("stress tile request cut");
+      }
+      throw error;
+    }
+  };
 }
 
 /** The tile the availability check asks for: central DC at z12. */
@@ -358,6 +386,7 @@ export function stressProbe(origin: string, recheckMs: number, deps: StressProbe
   let waiting: unknown = null;
   const now = deps.now ?? Date.now;
   let tileFailed = false;
+  let unavailable = false;
   let reloadedAt = -Infinity;
 
   const schedule = (ms: number) => {
@@ -381,8 +410,10 @@ export function stressProbe(origin: string, recheckMs: number, deps: StressProbe
       } else if (decision === "wait") {
         schedule(recheckMs - (now() - reloadedAt));
       }
+      unavailable = false;
       deps.report("available");
     } else {
+      unavailable = true;
       deps.report("unavailable");
       schedule(recheckMs);
     }
@@ -398,6 +429,71 @@ export function stressProbe(origin: string, recheckMs: number, deps: StressProbe
     cancel() {
       if (waiting !== null) clearTimer(waiting);
       waiting = null;
+    },
+    /**
+     * The app is back in view or online: if a tile failed or the endpoint did not answer, check now and
+     * reload then, rather than after the minute's recheck. A phone that slept or changed networks failed
+     * its tiles while it could not reach the server, and the rider looked at a map without colors.
+     */
+    wake() {
+      if (!tileFailed && !unavailable) return;
+      this.cancel();
+      reloadedAt = -Infinity;
+      void probe();
+    },
+  };
+}
+
+/** A tile's place, as MapLibre's `refreshTiles` takes it. */
+export interface TilePlace {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** The part of a MapLibre map `failedTiles` uses. */
+export interface RetryMap {
+  getSource(id: string): unknown;
+  refreshTiles(sourceId: string, tiles: TilePlace[]): void;
+}
+
+/** A map "error" event, as far as a failed tile's says which. */
+export interface TileErrorEvent {
+  sourceId?: string;
+  tile?: { tileID?: { canonical?: TilePlace } };
+}
+
+/**
+ * The tiles of `sourceIds` that failed, to be asked for again by place (stressProbe's `reload`).
+ * MapLibre 6 keeps a failed tile failed, and reloading the whole source (setTiles) turns it into one
+ * that waits for ever, so it is asked for again with refreshTiles, which loads it afresh.
+ */
+export function failedTiles(map: RetryMap, sourceIds: readonly string[]) {
+  const failed = new Map<string, Map<string, TilePlace>>();
+  return {
+    /** Remember the event's tile; whether it was one of these sources'. */
+    add(event: TileErrorEvent): boolean {
+      const source = event.sourceId;
+      if (source === undefined || !sourceIds.includes(source)) return false;
+      const place = event.tile?.tileID?.canonical;
+      if (place) {
+        const tiles = failed.get(source) ?? new Map<string, TilePlace>();
+        tiles.set(`${place.z}/${place.x}/${place.y}`, { x: place.x, y: place.y, z: place.z });
+        failed.set(source, tiles);
+      }
+      return true;
+    },
+    /** Ask for every remembered tile again, and forget them; how many were asked for. */
+    retry(): number {
+      let asked = 0;
+      for (const [source, tiles] of failed) {
+        if (map.getSource(source)) {
+          map.refreshTiles(source, [...tiles.values()]);
+          asked += tiles.size;
+        }
+      }
+      failed.clear();
+      return asked;
     },
   };
 }
