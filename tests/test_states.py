@@ -52,6 +52,72 @@ class TestRings:
         assert (len(closed), dropped) == (2, 0)
 
 
+class TestBridgedRings:
+    # Nodes 1-4 a square about 1 km a side near Marcus Hook; node 5 is 0.3 km past node 4.
+    AT = {
+        1: (-75.40, 39.800),
+        2: (-75.40, 39.809),
+        3: (-75.39, 39.809),
+        4: (-75.39, 39.800),
+        5: (-75.3897, 39.800),
+        6: (-75.20, 39.800),  # about 16 km east of node 4
+    }
+
+    def test_a_short_gap_between_two_chains_is_closed(self) -> None:
+        closed, dropped, gaps = states.rings_bridged([[1, 2, 3], [4, 5]], self.AT)
+        assert dropped == 0 and len(closed) == 1
+        assert closed[0][0] == closed[0][-1] and set(closed[0]) == {1, 2, 3, 4, 5}
+        assert len(gaps) == 2  # 3-4 and 5-1: both ends of the pair are open
+        assert max(gaps) < 1.5
+
+    def test_a_chain_that_nearly_closes_on_itself_is_closed(self) -> None:
+        closed, dropped, gaps = states.rings_bridged([[1, 2, 3, 4]], self.AT)
+        assert (len(closed), dropped, len(gaps)) == (1, 0, 1)
+        assert closed[0] == [1, 2, 3, 4, 1]
+        assert gaps[0] == pytest.approx(0.85, abs=0.1)
+
+    def test_a_gap_over_the_limit_is_still_dropped(self) -> None:
+        closed, dropped, gaps = states.rings_bridged([[1, 2, 3, 4, 6]], self.AT)
+        assert (closed, dropped, gaps) == ([], 1, [])
+        assert states.rings_bridged([[1, 2, 3, 4]], self.AT, max_gap_km=0.5) == ([], 1, [])
+
+    def test_an_end_without_a_location_is_not_bridged(self) -> None:
+        at = {k: v for k, v in self.AT.items() if k != 4}
+        assert states.rings_bridged([[1, 2, 3, 4]], at) == ([], 1, [])
+
+    def test_closed_rings_are_unchanged_and_need_no_bridge(self) -> None:
+        ways = [[1, 2, 3], [5, 4, 3], [5, 6, 1]]
+        assert states.rings_bridged(ways, {}) == (*states.rings(ways), [])
+        ways = [[1, 2, 3, 1], [7, 8, 9], [9, 7]]
+        assert states.rings_bridged(ways, {}) == (*states.rings(ways), [])
+
+    def test_the_state_polygon_closes_a_short_gap(self, tmp_path, caplog) -> None:
+        source = tmp_path / "gap.osm.pbf"
+        writer = osmium.SimpleWriter(str(source))
+        try:
+            for nid, (lon, lat) in self.AT.items():
+                writer.add_node(
+                    osmium.osm.mutable.Node(id=nid, location=(lon, lat), tags={}, version=1)
+                )
+            writer.add_way(osmium.osm.mutable.Way(id=10, nodes=[1, 2, 3], tags={}, version=1))
+            writer.add_way(osmium.osm.mutable.Way(id=11, nodes=[4, 1], tags={}, version=1))
+            writer.add_relation(
+                osmium.osm.mutable.Relation(
+                    id=20,
+                    members=[("w", 10, "outer"), ("w", 11, "outer")],
+                    tags={"boundary": "administrative", "admin_level": "4", "ISO3166-2": "US-PA"},
+                    version=1,
+                )
+            )
+        finally:
+            close_writer(writer)
+        with caplog.at_level("WARNING"):
+            polygons = states.state_polygons(source)
+        assert "PA" in polygons
+        assert polygons["PA"].area > 0
+        assert any("PA" in r.message and "bridged" in r.message for r in caplog.records)
+
+
 def test_the_extracts_boundaries_become_one_polygon_a_state(boundaries) -> None:
     polygons = states.state_polygons(boundaries)
     assert set(polygons) == set(STATE_BOXES)
