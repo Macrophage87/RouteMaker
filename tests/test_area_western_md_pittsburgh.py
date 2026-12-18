@@ -97,6 +97,15 @@ def test_it_is_named_after_the_home_area(with_area) -> None:
     ]
 
 
+def test_a_point_in_both_areas_boxes_goes_by_the_outline(settings) -> None:
+    # Virginia is listed first and its north box reaches western Maryland and West Virginia.
+    settings.COVERAGE_JOINED = joined("virginia", NAME)
+    for place in (FROSTBURG, OAKLAND_MD, BERKELEY_SPRINGS, ROMNEY):
+        assert coverage.joined_area_of(*place) == NAME, place
+    assert coverage.joined_area_of(-78.46, 38.66) == "virginia"  # Luray, in the Shenandoah
+    assert coverage.joined_area_of(*HARRISONBURG) == "virginia"
+
+
 @pytest.mark.parametrize("names", [(NAME,), ("virginia", NAME)])
 def test_the_home_area_is_one_ring(settings, names) -> None:
     from shapely.geometry import Polygon, box

@@ -18,6 +18,7 @@ any of them is in the home area and a route runs from DC into Virginia.
 
 from __future__ import annotations
 
+import functools
 import json
 from collections.abc import Iterable, Sequence
 
@@ -104,10 +105,30 @@ def joined_area_of(lon: float, lat: float) -> str | None:
     joined area as the home area, for what needs to know which part it is (trail links)."""
     if in_box(_settings().COVERAGE_BBOX, lon, lat):
         return None
-    for name, boxes_of in joined().items():
-        if any(in_box(box, lon, lat) for box in boxes_of):
-            return name
-    return None
+    found = [
+        name
+        for name, boxes_of in joined().items()
+        if any(in_box(box, lon, lat) for box in boxes_of)
+    ]
+    if len(found) > 1:
+        # Joined areas' boxes overlap (Virginia's north box reaches western Maryland and
+        # West Virginia): the area whose outline holds the point wins.
+        from shapely.geometry import Point
+
+        config = getattr(_settings(), "COVERAGE_JOINED", None) or {}
+        for name in found:
+            outline = config[name].get("outline")
+            if outline and _outline_shape(str(outline)).covers(Point(lon, lat)):
+                return name
+    return found[0] if found else None
+
+
+@functools.lru_cache(maxsize=8)
+def _outline_shape(path: str):
+    from shapely.geometry import shape
+    from shapely.prepared import prep
+
+    return prep(shape(outline_geometry(path)))
 
 
 def box_of(lon: float, lat: float) -> Box | None:
