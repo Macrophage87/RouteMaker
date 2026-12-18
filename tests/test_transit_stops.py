@@ -1,0 +1,177 @@
+"""The map's transit layer: the stations and bus stops inside the map's view
+(core.transit.map_stops, GET /api/transit/stops), and a bus stop's card
+(GET /api/transit/station-times with `bus`), against the synthetic schedule of
+tests/data/transit (test_transit.py says what is in it). The owner, 2026-12-18:
+"Do all the busses too for the transit layer"."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import date
+
+import pytest
+from test_transit import FIXTURES, at, installed, schedule_from  # noqa: F401
+
+from core import ratelimit, transit
+
+# The fixture's places: Capitol Hill and downtown DC (Metro, Metrobus B10, MARC at Union
+# Station), and downtown Baltimore (MARC, Light RailLink).
+DC = (-77.05, 38.87, -76.95, 38.92)
+BALTIMORE = (-76.65, 39.27, -76.6, 39.32)
+EVERYWHERE = (-77.5, 38.5, -76.5, 39.5)
+
+db = pytest.mark.django_db
+
+
+@pytest.fixture
+def schedule():
+    return schedule_from(date(2026, 9, 28))
+
+
+def names(stops) -> list[tuple[str, str, bool]]:
+    return [(s.system, s.name, s.bus) for s in stops]
+
+
+def test_rail_from_mid_zoom_and_bus_stops_only_close_in(schedule) -> None:
+    assert transit.map_stops(schedule, EVERYWHERE, 9.9) == ([], False)
+    rail, cut = transit.map_stops(schedule, DC, 12)
+    assert not cut
+    # Metro is drawn from the map's own files: left out. MARC's DC station is here.
+    assert names(rail) == [("MARC", "Union Station MARC", False)]
+    close, _ = transit.map_stops(schedule, DC, 15)
+    assert names(close) == [
+        ("MARC", "Union Station MARC", False),
+        ("Metrobus", "Lincoln Park", True),
+        ("Metrobus", "Stanton Park", True),
+        ("Metrobus", "Union Station Bus Bay", True),
+    ]
+
+
+def test_only_the_stops_inside_the_box(schedule) -> None:
+    found, _ = transit.map_stops(schedule, BALTIMORE, 13)
+    assert sorted(n for _system, n, _bus in names(found)) == [
+        "Baltimore Penn Station",
+        "Camden Station",
+        "Camden Yards",
+        "Convention Center",
+        "Lexington Market",
+        "Penn Station",
+        "University Center/Baltimore St",
+    ]
+    assert all(BALTIMORE[0] <= s.point[0] <= BALTIMORE[2] for s in found)
+    # The Far Away Loop (-76.9, 38.95) is outside DC's box, inside the wide one.
+    assert "Far Away Loop" not in [s.name for s in transit.map_stops(schedule, DC, 16)[0]]
+    wide = transit.map_stops(schedule, (-77.0, 38.9, -76.8, 39.0), 16)[0]
+    assert "Far Away Loop" in [s.name for s in wide]
+
+
+def test_a_stations_platforms_are_one_point_and_a_stop_with_no_bike_is_left_out(schedule) -> None:
+    penn = next(s for s in schedule.stops if s.name == "Baltimore Penn Station")
+    other_platform = replace(penn, index=len(schedule.stops), point=(-76.6158, 39.3076))
+    no_bike = replace(
+        penn, index=len(schedule.stops) + 1, name="Low Platform", point=(-76.62, 39.29), bike=False
+    )
+    grown = transit.Schedule(
+        schedule.systems,
+        [*schedule.stops, other_platform, no_bike],
+        schedule.patterns,
+        schedule.services,
+        schedule.start,
+        schedule.days,
+    )
+    found = [s.name for s in transit.map_stops(grown, BALTIMORE, 12)[0]]
+    assert found.count("Baltimore Penn Station") == 1
+    assert "Low Platform" not in found
+
+
+def test_never_more_than_the_most_in_one_answer_rail_kept_first(schedule, monkeypatch) -> None:
+    monkeypatch.setattr(transit, "MAP_STOPS_MAX", 2)
+    found, cut = transit.map_stops(schedule, DC, 16)
+    assert cut
+    assert names(found) == [
+        ("MARC", "Union Station MARC", False),
+        ("Metrobus", "Lincoln Park", True),
+    ]
+
+
+def test_a_bus_stops_card_says_its_buses_and_a_stations_still_no_buses(schedule) -> None:
+    stanton = (-76.9993, 38.8935)
+    buses = transit.station_times(schedule, stanton, at(2026, 9, 30, 8, 0), bus=True)
+    assert buses and {(t.system.name, t.route) for t in buses} == {("Metrobus", "B10")}
+    assert all(t.stop.name == "Stanton Park" for t in buses)
+    # A station's card: its trains only, as before.
+    union = transit.station_times(schedule, (-77.0063, 38.8971), at(2026, 9, 30, 8, 0))
+    assert union and all(t.stop.rail for t in union)
+    # Not a bus stop's card 40 m off the stop.
+    assert (
+        transit.station_times(schedule, (-76.9993, 38.8939), at(2026, 9, 30, 8, 0), bus=True) == []
+    )
+
+
+@db
+@pytest.mark.usefixtures("weekday_clock")
+class TestTheEndpoint:
+    def test_the_stops_in_the_box_cached_an_hour(self, client, installed) -> None:  # noqa: F811
+        w, s, e, n = DC
+        response = client.get("/api/transit/stops", {"w": w, "s": s, "e": e, "n": n, "zoom": 15})
+        assert response.status_code == 200, response.content
+        assert response["Cache-Control"] == "public, max-age=3600"
+        body = response.json()
+        assert body["truncated"] is False
+        assert body["stops"][0] == {
+            "system": "MARC",
+            "name": "Union Station MARC",
+            "lon": -77.0063,
+            "lat": 38.8971,
+            "bus": False,
+        }
+        assert [stop["name"] for stop in body["stops"] if stop["bus"]] == [
+            "Lincoln Park",
+            "Stanton Park",
+            "Union Station Bus Bay",
+        ]
+        mid = client.get("/api/transit/stops", {"w": w, "s": s, "e": e, "n": n, "zoom": 11})
+        assert [stop["bus"] for stop in mid.json()["stops"]] == [False]
+        far = client.get("/api/transit/stops", {"w": w, "s": s, "e": e, "n": n, "zoom": 8})
+        assert far.json()["stops"] == []
+
+    def test_a_box_too_wide_for_its_zoom_or_inside_out_is_refused(self, client, installed) -> None:  # noqa: F811
+        wide_bus = {"w": -77.2, "s": 38.8, "e": -76.8, "n": 39.0, "zoom": 15}
+        assert client.get("/api/transit/stops", wide_bus).status_code == 400
+        # The same box at a rail zoom is fine.
+        assert client.get("/api/transit/stops", {**wide_bus, "zoom": 12}).status_code == 200
+        huge = {"w": -84.0, "s": 36.0, "e": -75.0, "n": 40.0, "zoom": 10}
+        assert "too wide" in client.get("/api/transit/stops", huge).json()["error"]
+        inside_out = {"w": -76.9, "s": 38.8, "e": -77.0, "n": 38.9, "zoom": 12}
+        assert client.get("/api/transit/stops", inside_out).status_code == 400
+        assert client.get("/api/transit/stops", {"w": -77.0}).status_code in (400, 422)
+
+    def test_no_schedule_installed_is_no_stops_and_an_unreadable_one_a_503(
+        self, client, settings, tmp_path
+    ) -> None:
+        w, s, e, n = DC
+        box = {"w": w, "s": s, "e": e, "n": n, "zoom": 15}
+        # None installed: Metro's typical timetable alone, which the map draws itself.
+        settings.TRANSIT_SCHEDULE_PATH = tmp_path / "none.json"
+        response = client.get("/api/transit/stops", box)
+        assert response.status_code == 200 and response.json()["stops"] == []
+        settings.TRANSIT_SCHEDULE_PATH = tmp_path / "broken.json"
+        settings.TRANSIT_SCHEDULE_PATH.write_text("{")
+        response = client.get("/api/transit/stops", box)
+        assert response.status_code == 503
+        assert response.json()["code"] == "transit_unavailable"
+
+    def test_a_bus_stops_times_are_its_buses(self, client, installed) -> None:  # noqa: F811
+        asked = {"lon": -76.9993, "lat": 38.8935, "at": "2026-09-30T08:00:00"}
+        body = client.get("/api/transit/station-times", {**asked, "bus": 1}).json()
+        assert body["lines"] and {(t["system"], t["mode"], t["line"]) for t in body["lines"]} == {
+            ("Metrobus", "bus", "B10")
+        }
+        assert body["live"] is None
+        # Without `bus`, the same point is no station.
+        assert client.get("/api/transit/station-times", asked).json()["lines"] == []
+
+    def test_the_layer_has_its_own_limit(self) -> None:
+        limit = ratelimit.TRANSIT_STOPS
+        assert limit.scope not in {ratelimit.STATION_TIMES.scope, ratelimit.TILES.scope}
+        assert limit.requests >= 60

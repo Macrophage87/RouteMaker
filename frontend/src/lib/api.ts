@@ -728,6 +728,8 @@ export interface StationAlert {
 export interface StationLineTime {
   /** "Metro", "MARC", "VRE", "Light RailLink". */
   system: string;
+  /** The system's mode: "metro", "rail", "bus", ... (absent from an older server). */
+  mode?: string;
   /** "Red Line", "Penn Line". */
   line: string;
   /** The stop's name in the timetable. */

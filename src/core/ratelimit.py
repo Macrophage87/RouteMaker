@@ -176,6 +176,10 @@ COVERAGE = Limit(scope="coverage", requests=60, window_s=60)
 # each cached by the browser for a minute, so PLAN's figure for unauthenticated paths.
 STATION_TIMES = Limit(scope="station-times", requests=60, window_s=60)
 
+# The map's transit layer (GET /api/transit/stops): one request per pan or zoom that leaves the
+# snapped box, at rail or bus zooms, cached by the browser for an hour; like a few tiles a minute.
+TRANSIT_STOPS = Limit(scope="transit-stops", requests=120, window_s=60)
+
 # Where the next train or bus is (GET /api/transit/next-vehicle, v0.9.0): asked about every 25 s
 # by a page whose rider is waiting at a boarding, so a few a minute; room for a second tab.
 NEXT_VEHICLE = Limit(scope="next-vehicle", requests=12, window_s=60)

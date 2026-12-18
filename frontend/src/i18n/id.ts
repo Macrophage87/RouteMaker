@@ -1344,6 +1344,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Beberapa jalur: satu potong masing-masing",
   "Elevator, the way in with a bike (street zoom)": "Lift, jalan masuk dengan sepeda (zoom jalan)",
   "Stairs or escalator entrance (closer in)": "Pintu masuk tangga atau eskalator (lebih dekat)",
+  "Other rail (diamond)": "Kereta lain (belah ketupat)",
+  "Bus stop (ring, closer in)": "Halte bus (cincin, lebih dekat)",
   "Chosen": "Dipilih",
   "Press the chosen station again to let the plan choose.": "Ketuk lagi stasiun yang dipilih agar rencana yang memilih.",
   "Your 311 checklist": "Daftar 311 Anda",

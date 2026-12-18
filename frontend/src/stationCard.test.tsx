@@ -1,0 +1,104 @@
+// A station's card on the map, as the rider sees it (railInteraction.ts): opened for a Metro station and for a stop of
+// the transit layer's other systems (lib/transitStops.ts), against a stand-in map (the real one needs WebGL), with the
+// card's own MapLibre popup. Replaces the card's source-text checks in lib/stationTimes.test.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as maplibregl from "maplibre-gl";
+import { click, renderHtml, spokenText } from "./testSupport/render.ts";
+import { attachRailInteraction } from "./railInteraction.ts";
+import { clearStationTimes } from "./lib/stationTimes.ts";
+import type { LonLat } from "./lib/geo.ts";
+import type { Station, StationRole } from "./lib/railStations.ts";
+
+const UNION: Station = { id: "metro-A99", name: "Union Station", point: [-77.0063, 38.8973], metro: ["red"], penn: false, elevators: [[-77.0062, 38.8972]], osmElevators: [], entrances: [] };
+const SQUARE: Station = { id: "stop:r:-80.0046,40.4339", name: "Station Square", point: [-80.0046, 40.4339], metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: "PRT Light Rail" };
+const POLE: Station = { id: "stop:b:-77.12,39.05", name: "Rockville Pike & Edson Ln", point: [-77.12, 39.05], metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: "Ride On", bus: true };
+
+function standInMap(container: HTMLElement) {
+  const map = {
+    on: () => map,
+    off: () => map,
+    once: () => map,
+    getContainer: () => container,
+    getCanvas: () => container,
+    getCanvasContainer: () => container,
+    _canvasContainer: container,
+    getLayer: () => undefined,
+    getZoom: () => 14,
+    queryRenderedFeatures: () => [],
+    project: () => new maplibregl.Point(100, 100),
+    _getUIString: () => "Close popup",
+    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), width: 800, height: 600 } },
+  };
+  return map as unknown as maplibregl.Map;
+}
+
+async function openCard(station: Station, answer: unknown, status = 200, closedReason: (station: Station) => string | null = () => null) {
+  clearStationTimes();
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify(answer), { status });
+  }) as typeof fetch;
+  const screen = await renderHtml("");
+  const placed: Array<{ role: StationRole; point: LonLat; name: string }> = [];
+  const rail = attachRailInteraction(standInMap(screen.container), {
+    station: () => station,
+    stations: [],
+    pennColour: "#8a6500",
+    visibility: () => ({ metro: true, marc: true }),
+    pointCount: () => 1,
+    closedReason,
+    onStationPoint: (role, point, place) => placed.push({ role, point, name: place.name }),
+  });
+  rail.openCard({ hit: { id: station.id }, station });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return { screen, asked, placed };
+}
+
+const TIMES = (system: string, mode: string, line: string, toward: string) => ({
+  service_day: "2026-12-18",
+  source: "scheduled",
+  lines: [{ system, mode, line, station: "x", kind: "next", every_min: null, toward, time: "5:42 pm", at: null, today: true }],
+});
+
+test("a Metro station's card says its lines, its times (emoji hidden, words said) and its elevator", async () => {
+  const { screen, asked } = await openCard(UNION, { service_day: "2026-12-18", source: "scheduled", lines: [{ system: "Metro", mode: "metro", line: "Red Line", station: "Union Station", kind: "every", every_min: 8, toward: null, time: null, at: null, today: true }] });
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.00630&lat=38.89730"]);
+  const times = screen.get("list", "Trains");
+  assert.equal(spokenText(times), "Red Line every 8 minutes, scheduled");
+  assert.match(screen.text(), /Red line/);
+  assert.match(screen.text(), /Routes use its elevator/);
+  // Nothing new to press in the times.
+  assert.equal(times.querySelectorAll("button, input").length, 0);
+});
+
+test("another system's station: named by its system, its times, and Start here puts the point on it", async () => {
+  const { screen, asked, placed } = await openCard(SQUARE, TIMES("PRT Light Rail", "light-rail", "RED", "South Hills Village"));
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-80.00460&lat=40.43390"]);
+  assert.match(screen.text(), /Station Square\s*PRT Light Rail/);
+  assert.equal(spokenText(screen.get("list", "Trains")), "PRT Light Rail RED to South Hills Village 5:42 pm, scheduled");
+  // No ways in are known: nothing said about elevators.
+  assert.doesNotMatch(screen.text(), /elevator|entrance/i);
+  await click(screen.button("Start here"));
+  assert.deepEqual(placed, [{ role: "start", point: SQUARE.point, name: "Station Square" }]);
+});
+
+test("a bus stop's card asks for its buses and says them as buses", async () => {
+  const { screen, asked } = await openCard(POLE, TIMES("Ride On", "bus", "46", "Medical Center"));
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.12000&lat=39.05000&bus=1"]);
+  assert.match(screen.text(), /Rockville Pike & Edson Ln\s*Ride On/);
+  assert.equal(spokenText(screen.get("list", "Trains")), "bus 46 to Medical Center 5:42 pm, scheduled");
+});
+
+test("with no timetable (503) the card shows no times and still offers its actions", async () => {
+  const { screen } = await openCard(SQUARE, {}, 503);
+  assert.equal(screen.all("list", "Trains").length, 0);
+  assert.ok(screen.button("Start here"));
+});
+
+test("a closed station keeps its closed words and says no times", async () => {
+  const { screen } = await openCard(UNION, TIMES("Metro", "metro", "Red Line", "Glenmont"), 200, () => "no Metro service today");
+  assert.match(screen.text(), /Union Station, closed: no Metro service today/);
+  assert.equal(screen.all("list", "Trains").length, 0);
+});

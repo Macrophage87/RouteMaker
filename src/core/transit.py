@@ -2625,6 +2625,8 @@ STATION_NEAR_M = 400.0  # a stop this close to the map's station is at it (railC
 # 6 m apart, both "Penn Station MARC" by `station_name`) with no parent station, and the card
 # needs both to say each way's next train.
 PLATFORM_M = 200.0
+# A bus stop's card: the stops this close to the one tapped (the same curb, another agency's pole).
+BUS_STOP_NEAR_M = 30.0
 FREQUENT_MODES = (METRO, LIGHT_RAIL, SUBWAY)
 EVERY_SEEN_MIN = 60  # a frequent line's interval is read from its trains within this
 EVERY_SEEN = 3  # and only from at least this many of them: fewer are said one by one
@@ -2694,12 +2696,13 @@ def _every_min(times: list[float]) -> int | None:
     return max(1, round((seen[-1] - seen[0]) / (len(seen) - 1)))
 
 
-def station_times(schedule: Schedule, point, when: datetime) -> list[LineTime]:
+def station_times(schedule: Schedule, point, when: datetime, bus: bool = False) -> list[LineTime]:
     """The lines at the rail stops within `STATION_NEAR_M` of `point` (the nearest of each
     system), at `when`: in the schedule's system order, then its route order. Bus stops are left
     out, and beyond the installed window nothing is said. Between midnight and 3 am (the day
     before's service day), a way with no more trains that night gives the first one of the new
-    day instead of "no more trains today"."""
+    day instead of "no more trains today". `bus`: the bus stops within `BUS_STOP_NEAR_M` instead,
+    a bus stop's card on the map's transit layer (`map_stops`)."""
     moment = moment_of(when)
     if not schedule.covers(moment.service_day):
         return []
@@ -2707,7 +2710,8 @@ def station_times(schedule: Schedule, point, when: datetime) -> list[LineTime]:
     morning = None
     if moment.service_day != moment.date and schedule.covers(moment.date):
         morning = (schedule.active(moment.date), moment.date)
-    nearby = [stop for _distance_m, stop in schedule.near(point, STATION_NEAR_M) if stop.rail]
+    reach = BUS_STOP_NEAR_M if bus else STATION_NEAR_M
+    nearby = [stop for _distance_m, stop in schedule.near(point, reach) if stop.rail != bus]
     nearest: dict[int, Stop] = {}
     for stop in nearby:
         nearest.setdefault(stop.system, stop)
@@ -3716,3 +3720,76 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
                 saved=max(1, bike_min - total_min),
             )
     return out
+
+
+# --- The map's transit layer (the owner, 2026-12-18) ---------------------------------------
+#
+# "Do all the busses too for the transit layer", and rail "if they allow bikes and have
+# reasonable headways": every stop of the installed schedule a bike may board at, for the map's
+# station layer (GET /api/transit/stops). Metro is left out: the map draws its stations from the
+# committed files (frontend/src/rail-data), as it does MARC's Penn Line, whose stations the map
+# leaves out of these itself. A rail station's platforms are one point; a bus stop's poles of one
+# name at one curb are one too. Rail from mid zoom, bus stops only close in, and never more than
+# `MAP_STOPS_MAX` in one answer.
+
+MAP_LEFT_OUT = frozenset({METRO_SYSTEM})
+MAP_RAIL_MIN_ZOOM = 10
+MAP_BUS_MIN_ZOOM = 15
+MAP_RAIL_SPAN_DEG = 6.0  # the widest box asked for at rail zooms, each way
+MAP_BUS_SPAN_DEG = 0.3  # and at bus zooms
+MAP_STOPS_MAX = 2000
+MAP_BUS_SAME_M = 20.0
+
+
+@dataclass(frozen=True)
+class MapStop:
+    system: str  # the system's name: "PRT Light Rail", "Ride On"
+    name: str
+    point: tuple[float, float]
+    bus: bool
+
+
+_map_stops: dict[int, tuple[Schedule, tuple[MapStop, ...]]] = {}
+
+
+def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
+    """Every stop the layer can show, rail first; kept for the schedule (it is cached too)."""
+    cached = _map_stops.get(id(schedule))
+    if cached is not None and cached[0] is schedule:
+        return cached[1]
+    rail: list[MapStop] = []
+    buses: list[MapStop] = []
+    seen: dict[tuple[int, str], list[tuple[float, float]]] = {}
+    for stop in schedule.stops:
+        system = schedule.systems[stop.system]
+        if system.id in MAP_LEFT_OUT or not stop.bike:
+            continue
+        same = seen.setdefault((stop.system, stop.name), [])
+        reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
+        if any(_distance(p, stop.point) <= reach for p in same):
+            continue
+        same.append(stop.point)
+        (rail if stop.rail else buses).append(
+            MapStop(system.name, stop.name, stop.point, not stop.rail)
+        )
+    out = tuple(rail + buses)
+    if len(_map_stops) > 8:
+        _map_stops.clear()
+    _map_stops[id(schedule)] = (schedule, out)
+    return out
+
+
+def map_stops(schedule: Schedule, box, zoom: float) -> tuple[list[MapStop], bool]:
+    """The stops inside `box` (west, south, east, north) at `zoom`: rail stations from
+    `MAP_RAIL_MIN_ZOOM`, bus stops too from `MAP_BUS_MIN_ZOOM`; and whether `MAP_STOPS_MAX` cut
+    the list (rail kept first)."""
+    if zoom < MAP_RAIL_MIN_ZOOM:
+        return [], False
+    west, south, east, north = box
+    bus = zoom >= MAP_BUS_MIN_ZOOM
+    found = [
+        s
+        for s in _all_map_stops(schedule)
+        if (bus or not s.bus) and west <= s.point[0] <= east and south <= s.point[1] <= north
+    ]
+    return found[:MAP_STOPS_MAX], len(found) > MAP_STOPS_MAX

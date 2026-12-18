@@ -1166,6 +1166,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Skip to the route planner": "Ir al planificador de rutas",
   "Some extra climbing": "Algo más de subida",
   "Stairs or escalator entrance (closer in)": "Entrada con escaleras o escalera mecánica (más de cerca)",
+  "Other rail (diamond)": "Otro tren (rombo)",
+  "Bus stop (ring, closer in)": "Parada de autobús (anillo, más de cerca)",
   "Start: finding your location…": "Inicio: buscando su ubicación…",
   "Start: none yet; type a start": "Inicio: aún ninguno; escriba un inicio",
   "Start: your current location": "Inicio: su ubicación actual",

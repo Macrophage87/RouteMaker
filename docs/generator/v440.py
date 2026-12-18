@@ -3,7 +3,9 @@
 v0.44.0 (the owner, 2026-12-18: rail "if they allow bikes and have reasonable headways", and "Do all
 the busses too for the transit layer"): the transit ride types use 19 more bus agencies and
 Pittsburgh Regional Transit's light rail and inclines, each where its own rule lets a bike on
-(src/core/transitdata/systems.json; docs/SOURCES.md, "Added 2026-12-18").
+(src/core/transitdata/systems.json; docs/SOURCES.md, "Added 2026-12-18"). The map's Rail stations
+show them too, with no switch of their own: other rail stations as diamonds from mid zoom, bus stops as rings
+close in, each with the station's card (GET /api/transit/stops; frontend/src/lib/transitStops.ts).
 """
 
 import common
@@ -17,6 +19,14 @@ R_TRANSIT = {
             f"""and VRE {_VRE}.</li>""",
             f"""VRE {_VRE}, Pittsburgh's light rail and inclines, and the buses of 19 more agencies, Baltimore to
 Richmond, Pittsburgh and Southwest Florida, that carry bikes (<a href="{SOURCES_MD}">the list</a>).</li>""",
+            1,
+        ),
+    ],
+    "using": [
+        (
+            """names its line, such as Penn Line.</li>""",
+            """names its line, such as Penn Line. Other rail stations show as diamonds, and bus stops as rings when zoomed
+in close; tap one for its card and next times.</li>""",
             1,
         ),
     ],

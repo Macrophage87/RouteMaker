@@ -2503,6 +2503,19 @@ be read answers 503 `transit_unavailable` ("Transit times are not available on t
 now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer 503 too
 (the station cards then show no times). Every other ride type is unaffected.
 
+**The map's transit layer (v0.44.0).** The same file feeds `GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
+the stations and bus stops a bike may board at inside the map's view (`core.transit.map_stops`),
+which the map draws with its Rail stations switch (no switch of their own;
+`frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
+6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
+left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
+250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
+rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
+limited to 120 a minute per address (`ratelimit.TRANSIT_STOPS`). Without the file the answer is no
+stops, and the map shows Metro and the Penn Line as before; a file that cannot be read is a 503 and
+draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
+(the buses within 30 m), and its trains otherwise.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.

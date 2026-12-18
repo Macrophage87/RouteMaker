@@ -1,0 +1,148 @@
+// The transit layer's other systems (lib/transitStops.ts): which box is asked for, what is drawn, and the stations
+// their cards open with; against a stand-in map, as railLayer.test.ts does (the real map needs WebGL).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  BUS_STOPS,
+  RAIL_STOPS,
+  STOPS_SOURCE,
+  STOP_ICON,
+  STOP_NAMES,
+  attachTransitStops,
+  diamondIcon,
+  stopFeatures,
+  stopsBox,
+  type MapStop,
+} from "./transitStops.ts";
+import { stationPlaceName, type Station } from "./railStations.ts";
+import { clearStationTimes, requestStationTimes, stationTimeRows, stationTimesUrl } from "./stationTimes.ts";
+import type { StationLineTime } from "./api.ts";
+
+const UNION: Station = { id: "metro-1", name: "Union Station", point: [-77.0063, 38.8973], metro: ["red"], penn: true, elevators: [], osmElevators: [], entrances: [] };
+const STATION_SQUARE: MapStop = { system: "PRT Light Rail", name: "Station Square", lon: -80.0046, lat: 40.4339, bus: false };
+const VRE_AT_UNION: MapStop = { system: "VRE", name: "Union Station", lon: -77.0065, lat: 38.8975, bus: false };
+const BUS_AT_UNION: MapStop = { system: "Metrobus", name: "Union Station", lon: -77.0064, lat: 38.8974, bus: true };
+
+test("rail stations from mid zoom and bus stops close in, the box snapped so a pan back is the browser's cache", () => {
+  assert.equal(stopsBox(-80.1, 40.3, -79.9, 40.5, 9.9), null);
+  assert.equal(stopsBox(-80.1, 40.3, -79.9, 40.5, 12), "w=-81&s=40&e=-79&n=41&zoom=10");
+  assert.equal(stopsBox(-80.012, 40.431, -79.998, 40.441, 15.5), "w=-80.05&s=40.4&e=-79.95&n=40.45&zoom=15");
+  // Moved a little: the same box.
+  assert.equal(stopsBox(-80.011, 40.432, -79.999, 40.44, 16), stopsBox(-80.012, 40.431, -79.998, 40.441, 15.5));
+});
+
+test("a station the map already draws keeps its own card; a bus stop beside it is still drawn", () => {
+  const { stations, data } = stopFeatures([STATION_SQUARE, VRE_AT_UNION, BUS_AT_UNION], [UNION]);
+  assert.deepEqual(data.features.map((f) => [f.properties.name, f.properties.bus]), [["Station Square", false], ["Union Station", true]]);
+  const square = stations.get(data.features[0].properties.id);
+  assert.equal(square?.system, "PRT Light Rail");
+  assert.deepEqual(square?.point, [-80.0046, 40.4339]);
+  // Its point keeps its own name, not "... MARC station".
+  assert.equal(stationPlaceName(square!), "Station Square");
+  assert.equal(stations.get(data.features[1].properties.id)?.bus, true);
+});
+
+test("a station is a diamond: filled at its middle, empty at its corners", () => {
+  const icon = diamondIcon(2);
+  const alpha = (x: number, y: number) => icon.data[(y * icon.width + x) * 4 + 3];
+  const c = icon.width / 2;
+  assert.equal(alpha(c, c), 255);
+  assert.equal(alpha(1, 1), 0);
+  assert.equal(alpha(icon.width - 2, icon.height - 2), 0);
+  // Light on the dark map, dark on the light one: the middle's red channel.
+  const red = (i: typeof icon) => i.data[((i.width / 2) * i.width + i.width / 2) * 4];
+  assert.ok(red(diamondIcon(2, true)) > 200 && red(icon) < 60);
+});
+
+function standIn(zoom: number, bounds: [number, number, number, number]) {
+  const layers = new Map<string, Record<string, unknown>>();
+  const layout = new Map<string, unknown>();
+  const sources = new Map<string, { data: unknown; setData(data: unknown): void }>();
+  const images = new Set<string>();
+  let moveend: (() => void) | null = null;
+  const map = {
+    zoom,
+    bounds,
+    getSource: (id: string) => sources.get(id),
+    addSource(id: string, source: { data: unknown }) {
+      const entry = { data: source.data, setData(data: unknown) { entry.data = data; } };
+      sources.set(id, entry);
+    },
+    addLayer: (layer: { id: string }) => void layers.set(layer.id, layer),
+    getLayer: (id: string) => layers.get(id),
+    hasImage: (id: string) => images.has(id),
+    addImage: (id: string) => void images.add(id),
+    setLayoutProperty: (id: string, name: string, value: unknown) => void layout.set(`${id}.${name}`, value),
+    getZoom: () => map.zoom,
+    getBounds: () => ({ getWest: () => map.bounds[0], getSouth: () => map.bounds[1], getEast: () => map.bounds[2], getNorth: () => map.bounds[3] }),
+    on: (_event: "moveend", listener: () => void) => void (moveend = listener),
+    move: () => moveend?.(),
+  };
+  return { map, layers, layout, sources, images };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("the layer asks for its box, draws the answer, and opens a stop's card by its id; hidden with the switch off", async () => {
+  const asked: string[] = [];
+  const answer = { stops: [STATION_SQUARE, { ...STATION_SQUARE, name: "Smithfield", lon: -80.0001, lat: 40.4401 }], truncated: false };
+  const fetchImpl = async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify(answer), { status: 200 });
+  };
+  let on = true;
+  const { map, layers, layout, sources, images } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
+  const stops = attachTransitStops(map, { visible: () => on, drawn: [UNION], pixelRatio: 2, fetchImpl });
+  assert.deepEqual([...layers.keys()], [BUS_STOPS, RAIL_STOPS, STOP_NAMES]);
+  assert.ok(images.has(STOP_ICON));
+  await settle();
+  assert.deepEqual(asked, ["/api/transit/stops?w=-81&s=40&e=-79&n=41&zoom=10"]);
+  const data = sources.get(STOPS_SOURCE)?.data as { features: Array<{ properties: { id: string; name: string } }> };
+  assert.deepEqual(data.features.map((f) => f.properties.name), ["Station Square", "Smithfield"]);
+  assert.equal(stops.station(data.features[1].properties.id)?.name, "Smithfield");
+  assert.equal(layout.get(`${RAIL_STOPS}.visibility`), "visible");
+  // A small pan inside the box asks nothing; zoomed out past mid zoom, nothing either.
+  map.bounds = [-80.05, 40.41, -79.95, 40.49];
+  map.move();
+  map.zoom = 8;
+  map.move();
+  assert.equal(asked.length, 1);
+  // The switch off: hidden, and nothing asked.
+  on = false;
+  map.zoom = 16;
+  stops.sync();
+  assert.equal(layout.get(`${BUS_STOPS}.visibility`), "none");
+  assert.equal(asked.length, 1);
+  // On again at street level: the bus stops' box.
+  on = true;
+  map.bounds = [-80.01, 40.43, -80.0, 40.44];
+  stops.sync();
+  await settle();
+  assert.equal(asked[1], "/api/transit/stops?w=-80.05&s=40.4&e=-80&n=40.45&zoom=15");
+});
+
+test("with no schedule (503) the layer draws nothing and the map stays as it was", async () => {
+  const { map, sources } = standIn(12, [-77.1, 38.8, -76.9, 39.0]);
+  attachTransitStops(map, { visible: () => true, drawn: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
+  await settle();
+  assert.deepEqual((sources.get(STOPS_SOURCE)?.data as { features: unknown[] }).features, []);
+});
+
+const busLine = (over: Partial<StationLineTime>): StationLineTime => ({
+  system: "Ride On", mode: "bus", line: "46", station: "Rockville Pike", kind: "next", every_min: null, toward: "Medical Center", time: "5:42 pm", at: null, today: true, ...over,
+});
+
+test("a bus stop's card asks for its buses and says them as buses", async () => {
+  clearStationTimes();
+  const point: [number, number] = [-77.12, 39.05];
+  assert.equal(stationTimesUrl(point, true), "/api/transit/station-times?lon=-77.12000&lat=39.05000&bus=1");
+  const asked: string[] = [];
+  await requestStationTimes(point, { bus: true, fetchImpl: async (url) => (asked.push(url), new Response(JSON.stringify({ service_day: "2026-12-18", source: "scheduled", lines: [] }))) });
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.12000&lat=39.05000&bus=1"]);
+  const [next] = stationTimeRows([busLine({})]);
+  assert.equal(next.shown, "🚌46 to Medical Center 5:42 pm, scheduled");
+  assert.equal(next.spoken, "bus 46 to Medical Center 5:42 pm, scheduled");
+  const [none] = stationTimeRows([busLine({ kind: "none", time: null })]);
+  assert.match(none.spoken, /no more buses today/);
+  clearStationTimes();
+});

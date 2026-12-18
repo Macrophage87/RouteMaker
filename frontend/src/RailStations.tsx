@@ -119,6 +119,18 @@ export function RailStationsLegend() {
           <span className="stress-label">{t("Several lines: one slice each")}</span>
         </li>
         <li>
+          <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
+            <path d="M8 1 15 8 8 15 1 8Z" fill={OUTLINE} stroke="#fff" />
+          </svg>
+          <span className="stress-label">{t("Other rail (diamond)")}</span>
+        </li>
+        <li>
+          <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
+            <circle cx="8" cy="8" r="4" fill="#fff" stroke={OUTLINE} strokeWidth="2" />
+          </svg>
+          <span className="stress-label">{t("Bus stop (ring, closer in)")}</span>
+        </li>
+        <li>
           <ElevatorSwatch />
           <span className="stress-label">{t("Elevator, the way in with a bike (street zoom)")}</span>
         </li>
