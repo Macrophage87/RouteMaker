@@ -6502,7 +6502,7 @@ TOOLS = [
         "name": "find_place",
         "title": "Find a place",
         "description": (
-            "Search RouteMaker's place search (from Baltimore to Richmond and the northern"
+            "Search RouteMaker's place search (from Pittsburgh and Baltimore to Richmond and the"
             " Shenandoah Valley, and in Southwest Florida where the site serves it) for a place,"
             " address or street;"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
@@ -11235,7 +11235,7 @@ def prompt_text(name: str, arguments: dict) -> dict:
 # The playbook in the server's instructions: which ride type for which ask, and the order of
 # calls, kept short (the tool descriptions hold the detail).
 PLAYBOOK = (
-    "RouteMaker plans bike routes from Baltimore to Richmond and the northern Shenandoah"
+    "RouteMaker plans bike routes from Pittsburgh and Baltimore to Richmond and the Shenandoah"
     " Valley, and in Southwest Florida (Sarasota to Naples and Shark Valley) where the site"
     " serves it. The two areas are not joined: one route stays in one. Routes are rated by"
     " traffic stress (LTS 1 calmest to 4, plus Avoid)."

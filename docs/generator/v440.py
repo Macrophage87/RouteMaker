@@ -15,6 +15,9 @@ v0.44.0 (#1763-#1765): the closure agent reads 27 more pages, each where the map
 (core.closure_agent SOURCES, `served`), and every NPS unit in our areas by its alerts
 (routemaker.nps_units); a road closed to motor vehicles counts unless the page lets bikes through.
 Prince George's parks are read now (`pgparks`).
+
+The map that opens the area (build 20261218T135804Z): its road segments, rebuild time and climb
+counts (R_BUILD, with R_AREAS once common.WMD_OPEN).
 """
 
 import common
@@ -95,12 +98,55 @@ forest pages</a>, each read once the map reaches it</th>""", 1),
          """<tr><th scope="row">National Park Service alerts</th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>""", 1),
     ],
 }
+# R_AGENT's "once mapped" is said plainly once the beta serves the area (applied after R_AGENT).
+R_AREAS["routing"].append(
+    ("""(and in western Maryland,
+Pittsburgh and West Virginia once mapped)""", """(and in western Maryland,
+Pittsburgh and West Virginia)""", 1),
+)
+
+# The facts of the map that opens the area: build 20261218T135804Z (commit 6050dc34),
+# measured on the cloud box and the PC. The graph size is not measured yet, so the 1.1 GB stands.
+R_BUILD = {
+    "architecture": [
+        ("""About 1.36 million road segments on 1.34 million OpenStreetMap ways.""",
+         """About 2.74 million road segments. A full rebuild of the December 18, 2026 map took 5 h 23 min
+on a cloud machine; the bar shows an earlier, smaller build's stages.""", 1),
+    ],
+    "trails": [
+        ("""<p>The climbs data built on December 14, 2026 has 7,202 climbs. By where each starts: 3,939 around
+DC and Baltimore, 3,182 beyond them in Virginia and West Virginia's eastern panhandle, and 81 just past
+the map's edge. Southwest Florida has none: nothing there is long or steep enough for
+Category 5. Most are small: eight in ten are Category 5. Nothing reaches Category 1 or HC.""",
+         """<p>The climbs data built on December 18, 2026 has 23,968 climbs, from Pittsburgh and western
+Maryland to Richmond and the Shenandoah Valley. Southwest Florida has none: nothing there is long or
+steep enough for Category 5. Most are small: seven in ten are Category 5. Three reach Category 1;
+nothing reaches HC.""", 1),
+        ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
+         """<tr><th scope="row">1</th><td class="num">3</td><td></td></tr>""", 1),
+        ("""<td class="num">38</td><td>Taylor Mountain Road""",
+         """<td class="num">192</td><td>Taylor Mountain Road""", 1),
+        ("""<td class="num">246</td><td>Middlepoint Road""",
+         """<td class="num">985</td><td>Middlepoint Road""", 1),
+        ("""<td class="num">951</td><td>Ilchester Road""",
+         """<td class="num">5,573</td><td>Ilchester Road""", 1),
+        ("""<td class="num">5,967</td>""", """<td class="num">17,215</td>""", 1),
+        ("""<p>Three of the 38 Category 2 climbs start around DC and Baltimore, in the mountains west of
+Frederick, such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%. The rest
+start in Virginia and West Virginia's eastern panhandle: the Blue Ridge, Massanutten and the ridges west
+of the Shenandoah Valley. Of the 246 Category 3 climbs, 61 start around DC and Baltimore, in the
+mountains west of Frederick and along the Blue Ridge. In and around DC""",
+         """<p>Around DC and Baltimore, the Category 2 and 3 climbs are in the mountains west of Frederick,
+such as the 7.5 mi [12.1 km] climb from Thurmont, gaining 1,207 ft [368 m] at 3.0%, and along the Blue
+Ridge. In and around DC""", 1),
+    ],
+}
 
 
 def apply(name: str, html: str) -> str:
     if not common.V440:
         return html
-    layers = (R_PENNDOT, R_AGENT) + ((R_AREAS,) if common.WMD_OPEN else ())
+    layers = (R_PENNDOT, R_AGENT) + ((R_AREAS, R_BUILD) if common.WMD_OPEN else ())
     for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

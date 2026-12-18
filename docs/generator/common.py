@@ -109,8 +109,9 @@ MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.40.0")
 # pages said "once it opens"). DOCS_SWFL_OPEN=0 builds the pages as they were before.
 SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "1") == "1"
 # Whether the beta serves western Maryland, eastern West Virginia and Pittsburgh's area
-# (RM_COVERAGE_AREAS with western-md-pittsburgh). Off until the map's data PR; DOCS_WMD_OPEN=1 says it.
-WMD_OPEN = os.environ.get("DOCS_WMD_OPEN", "0") == "1"
+# (RM_COVERAGE_AREAS with western-md-pittsburgh). On from the map's data PR (build 20261218T135804Z);
+# DOCS_WMD_OPEN=0 builds the pages as they were before.
+WMD_OPEN = os.environ.get("DOCS_WMD_OPEN", "1") == "1"
 
 
 def map_live(release: str) -> bool:
