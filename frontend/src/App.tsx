@@ -3061,7 +3061,7 @@ export function App() {
       if (!result.ok || !insideCoverage(result.fix.point)) return;
       const follows = rebalanceFollows.current();
       if (goStartRef.current.kind === "here" && (pointsRef.current.length === 0 || follows)) {
-        const fly = goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
+        const fly = was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
         setHere(result.fix);
         setGoStart(goHereStart(result.fix.point));
         if (follows) rebalanceFrom.current(result.fix.point);
