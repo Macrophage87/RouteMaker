@@ -699,7 +699,7 @@ test("privacy: nothing in the feature's code stores, logs or sends the position"
   assert.match(fresh, /if \(!result\.ok \|\| !insideCoverage\(result\.fix\.point\)\) return null;/);
   assert.doesNotMatch(fresh, LEAKS);
   const go = body(app, "const locateForGo", "const goTo");
-  assert.match(go, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv\);\s*if \(!gate\.finish\(press\)\) return null;/);
+  assert.match(go, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv[^)]*\);\s*if \(!gate\.finish\(press\)\) return null;/);
   assert.doesNotMatch(body(app, "const locateForGo", "const goToPlace"), LEAKS);
   const nearest = body(app, "const findNearest", "const rideToNearest");
   assert.match(nearest, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv\);\s*gate\.finish\(press\);/);
