@@ -341,6 +341,32 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   licence text, time, count, sha256), to the project files `data/fdot-2026-11-23-wide/`
   (the wider box, Sarasota to Shark Valley; `data/fdot-2026-11-23/` is the first, smaller box).
 
+## PennDOT road layers (Western Maryland and Pittsburgh)
+
+- Credit: `PennDOT`. Not yet in the map's credits: added when the area's first map ships.
+- Publisher: Pennsylvania Department of Transportation, its Roadway Management System (RMS) and
+  local roads, on PennDOT's own ArcGIS Server,
+  `https://gis.penndot.gov/arcgis/rest/services/opendata/<layer>/MapServer/0`. No ArcGIS Online
+  item; codes from PennDOT's RMS data dictionaries on PASDA (`RMSSEG.pdf`, `RMSADMIN.pdf`,
+  `RMSTRAFFIC.pdf`, read 2026-12-17).
+- Layers read by the rebuild (`scripts/install_reference_data.py --penndot`, `--volume
+  --volume-source penndot`; `routemaker.agency_roads.parse_penndot`, `penndot_count`):
+  `roadwaysegments` (`LANE_CNT` by `FAC_TYPE`, 1 one-way or one carriageway, 2 two-way;
+  `SURF_TYPE`), `roadwayadmin` (`SPEED_LIMIT`, `FHWA_FUNC_CLS`), `roadwayshoulder`
+  (`SHLD_PAVE_WIDTH`, each side, `SHLD_SIDE_IND`), `roadwaytraffic` (`CUR_AADT`,
+  `BASE_ADT_YR`; `DIR_IND` N, S, E or W is one carriageway's count, added to the other
+  carriageway's beside it (taken twice where there is none), except on a ramp, a route
+  numbered 8000 to 8999) and
+  `pennsylvanialocalroads` (the surface only, from its miles of each kind; its speed, lanes
+  and sidewalks are almost all empty). The speed and lanes win over OSM's on the state road
+  classes (`agency_roads.STATE_ROAD_HIGHWAYS`); the shoulder (each side's) and the
+  surface fill only what OSM leaves unsaid. Not read: bike lane (Y/N, no side or kind), parking,
+  divider, total width, urban/rural (the Census urban areas decide), pavement condition, truck
+  percentage. The layers share one centerline, so each installed file (and each side of the
+  shoulders) is matched to the ways on its own (`RoadFeature.layer`).
+- License: the services say only "PennDOT Open Data"; no terms text found. Treated as VDOT's
+  are: used and cited, the raw record kept private, a link only in the public data release.
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map

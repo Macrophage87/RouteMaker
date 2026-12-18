@@ -648,9 +648,10 @@ class StressResult:
     adjustment: StressAdjustment | None = None
     # Where each input the classifier read came from, as (attribute, source)
     # pairs, on a way an agency's street layer was matched to: `maxspeed`,
-    # `lanes`, `oneway`, `bike`, `parking` and `aadt` each name the agency
-    # (`dc-roadway-block`, `baltimore-centerline`, `alexandria-transport-streets`,
-    # `fdot-rci`, `vdot`) where its value took precedence, `osm` where the way's own tag stood,
+    # `lanes`, `oneway`, `bike`, `parking` and `aadt` (and PennDOT's `shoulder` and
+    # `surface`) each name the agency (`dc-roadway-block`, `baltimore-centerline`,
+    # `alexandria-transport-streets`, `fdot-rci`, `vdot`, `penndot`, `penndot-local`)
+    # where its value took precedence, `osm` where the way's own tag stood,
     # `default` where neither said and the classifier assumed. Empty on a way no
     # agency layer reached.
     attr_sources: tuple[tuple[str, str], ...] = ()

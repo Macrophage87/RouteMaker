@@ -4203,6 +4203,27 @@ are fetched again over this area's boxes.
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
 
+PennDOT's road layers (docs/SOURCES.md, "PennDOT road layers") are fetched once over the
+Pennsylvania box, with a new `--out-dir` (the owner's go per download):
+
+    for layer in roadwaysegments roadwayadmin roadwayshoulder roadwaytraffic pennsylvanialocalroads; do
+        python3 scripts/fetch_agency_layer.py --slug penndot-$layer \
+            --layer https://gis.penndot.gov/arcgis/rest/services/opendata/$layer/MapServer/0 \
+            --bbox=-80.53,39.72,-78.60,41.18 --out-dir ~/rmdata/datasets/penndot-YYYYMMDD --credit PennDOT
+    done
+
+and installed, copied to `/data/reference/inputs/`, in the same run as the other street layers
+and counts:
+
+    install_reference_data.py ... --penndot /data/reference/inputs/penndot-roadwaysegments.geojson \
+        --penndot /data/reference/inputs/penndot-roadwayadmin.geojson \
+        --penndot /data/reference/inputs/penndot-roadwayshoulder.geojson \
+        --penndot /data/reference/inputs/penndot-pennsylvanialocalroads.geojson \
+        --volume /data/reference/inputs/penndot-roadwaytraffic.geojson \
+            --volume-source penndot --aadt-property CUR_AADT
+
+Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-year` says.
+
 ## When the map grows to a new area
 
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
