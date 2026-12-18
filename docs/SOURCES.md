@@ -357,8 +357,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `BASE_ADT_YR`; `DIR_IND` N, S, E or W is one carriageway's count, added to the other
   carriageway's beside it (taken twice where there is none), except on a ramp, a route
   numbered 8000 to 8999) and
-  `pennsylvanialocalroads` (the surface only, from its miles of each kind; its speed, lanes
-  and sidewalks are almost all empty). The speed and lanes win over OSM's on the state road
+  `pennsylvanialocalroads` (the surface only, from its miles of each kind, and only on a way
+  whose street name agrees; its speed, lanes and sidewalks are almost all empty). The speed and lanes win over OSM's on the state road
   classes (`agency_roads.STATE_ROAD_HIGHWAYS`); the shoulder (each side's) and the
   surface fill only what OSM leaves unsaid. Not read: bike lane (Y/N, no side or kind), parking,
   divider, total width, urban/rural (the Census urban areas decide), pavement condition, truck

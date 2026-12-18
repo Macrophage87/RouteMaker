@@ -3,8 +3,8 @@
 v0.44.0 (#1759): the map reaches west to Maryland's tip. Virginia's box goes on to -79.49 north of
 38.2 (Harrisonburg; src/config/areas/virginia.json), and the western Maryland area takes eastern
 West Virginia down to 38.2 (Berkeley Springs, Romney, Moorefield, Seneca Rocks) with Pittsburgh's
-counties (src/config/areas/western-md-pittsburgh.json). Map for no signal adds Western MD and WV
-and Greater Pittsburgh (core/offline_packs.py JOINED_REGIONS). Said only once the beta serves the
+counties (src/config/areas/western-md-pittsburgh.json). Map for no signal adds Western Maryland and
+West Virginia, and Greater Pittsburgh (core/offline_packs.py JOINED_REGIONS). Said only once the beta serves the
 area (common.WMD_OPEN).
 
 v0.44.0 (#1760): PennDOT's road layers. Speed and lanes win over OpenStreetMap's on state roads;
@@ -18,19 +18,22 @@ Prince George's parks are read now (`pgparks`).
 """
 
 import common
+import v430
 
 OLD_AREAS = "from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest Florida"
 # The areas the site serves, in one phrase everywhere (pages, README, mcp/README.md, the connector).
-AREAS = ("from Pittsburgh and Baltimore to Richmond, across western Maryland, eastern West Virginia and "
-         "the Shenandoah Valley, and in Southwest Florida")
+AREAS = "from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest Florida"
+
+# The stress page's source number for PennDOT: the traffic counts' slot, which holds it from v0.44.0.
+_PENNDOT_N = 1 + next((i for i, (keys, _) in enumerate(v430.STRESS_CITED) if "penndot_rms" in keys), 0)
 
 R_AREAS = {
     page: [(OLD_AREAS, AREAS, 1)] for page in ("welcome", "how-it-works", "assistants")
 }
 R_AREAS["using"] = [
     ("""Maryland, Central Virginia, Shenandoah Valley and Southwest Florida)""",
-     """Maryland, Central Virginia, Shenandoah Valley, Western MD and WV, Greater
-Pittsburgh and Southwest Florida)""", 1),
+     """Maryland, Central Virginia, Shenandoah Valley, Western Maryland and West
+Virginia, Greater Pittsburgh and Southwest Florida)""", 1),
 ]
 R_AREAS["architecture"] = [
     ("DC, Maryland, Virginia, West Virginia and Florida.", "DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida.", 2),
@@ -53,8 +56,8 @@ R_AREAS["stress"] = [
     level there rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania, PennDOT's speed limits and
     lane counts win over the map's on state roads, and its shoulders and surfaces fill what the map leaves out.</p>""", 1),
     ("""<td>VDOT</td><td>VDOT work zones</td><td></td></tr>""",
-     """<td>VDOT</td><td>VDOT work zones</td><td></td></tr>
-<tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail) read by the closure agent</td><td></td></tr>
+     f"""<td>VDOT</td><td>VDOT work zones</td><td></td></tr>
+<tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none <span class="cite">(<a href="#ref-{_PENNDOT_N}" aria-label="Source {_PENNDOT_N}">{_PENNDOT_N}</a>)</span></td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail) read by the closure agent</td><td></td></tr>
 <tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap</td><td>None</td><td>WV511 travel delays and Monongahela National Forest alerts, read by the closure agent</td><td></td></tr>""", 1),
 ]
 
@@ -62,9 +65,8 @@ _VDOT_ROW = """<td>Open; signals as provided, without guarantee; SmarterRoads us
 R_PENNDOT = {
     "acknowledgements": [
         (_VDOT_ROW, _VDOT_ROW + """
-<tr><th scope="row"><a href="https://gis.penndot.gov/arcgis/rest/services/opendata">PennDOT</a></th><td>Pennsylvania: posted
-speed limits and lane counts on state roads, paved shoulders and surfaces where OpenStreetMap has none, and traffic
-counts, from its Roadway Management System and local roads layers</td><td>PennDOT Open Data (no terms published)</td></tr>""", 1),
+<tr><th scope="row"><a href="https://gis.penndot.gov/arcgis/rest/services/opendata">PennDOT</a></th><td>Speed limits, lanes, shoulders,
+surfaces and traffic counts in Pennsylvania</td><td>PennDOT Open Data (no terms published)</td></tr>""", 1),
     ],
 }
 
@@ -73,19 +75,20 @@ R_AGENT = {
         ("""Arlington
 and Prince George's have no page the agent reads yet.""",
          """The agent also reads Prince George's
-parks, more counties' road closures, Virginia's and Southwest Florida's trail, park and road pages, those of
-western Maryland, Pittsburgh and West Virginia once the map reaches them, and the alerts of every National Park
-Service unit in the map's areas. Arlington has no page the agent reads yet.""", 1),
+parks, more county road closures, park and trail pages in Virginia and Southwest Florida (and in western Maryland,
+Pittsburgh and West Virginia once mapped), and every National Park Service unit's alerts. Arlington has no page the
+agent reads yet.""", 1),
         ("""traffic, or only posted no parking, is not closed.</li>""",
          """traffic, or only posted no parking, is not closed; a road closed to motor vehicles is, unless the page lets
 bikes through.</li>""", 1),
     ],
     "acknowledgements": [
         ("""(its trail status line and each stream valley park's page)</th>""",
-         """(its trail status line and each stream valley park's page), and 27 more county, state, trail and
-forest pages listed in docs/SOURCES.md, each read once the map reaches it</th>""", 1),
+         """(its trail status line and each stream valley park's page), and <a
+href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/docs/SOURCES.md">27 more county, state, trail and
+forest pages</a>, each read once the map reaches it</th>""", 1),
         ("""<td>Park alerts, shown as notes</td>""",
-         """<td>Park alerts, shown as notes; every unit's in the map's areas also read hourly by the closure agent</td>""", 1),
+         """<td>Park alerts, shown as notes; the closure agent also reads every park's alerts in the map's areas each hour</td>""", 1),
     ],
     "architecture": [
         ("""<tr><th scope="row">National Park Service alerts</th><td>Every 30 minutes</td><td>Park notes</td></tr>""",
