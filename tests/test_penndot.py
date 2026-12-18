@@ -1,7 +1,7 @@
 """PennDOT's road layers for the Western Maryland and Pittsburgh area.
 
-Read from a small sample of the real layers (tests/data/penndot, downtown Pittsburgh), so a
-field PennDOT renames or a code read wrongly fails here: the parse
+Read from made-up records in the layers' own fields and codes (tests/data/penndot), so a code
+read wrongly fails here: the parse
 (`agency_roads.parse_penndot`, `penndot_count`), the install (`--penndot`, `--volume ...
 --volume-source penndot`) read back with the production loader, and what the overlay writes
 onto a way.
@@ -43,29 +43,29 @@ def test_each_layer_is_told_apart_by_its_fields() -> None:
 
 def test_segment_lanes_are_read_by_one_way_or_two_way_record() -> None:
     """`FAC_TYPE` 1 is one carriageway (or a one-way street), its count that direction's;
-    2 is a two-way road, its count both directions (I-279's carriageways, two lanes each)."""
-    i279 = record("roadwaysegments", ST_RT_NO="0279", SEG_NO="0007")
-    assert (i279["FAC_TYPE"], i279["DIR_IND"], i279["LANE_CNT"]) == ("1", "S", 2)
-    carriageway = A.parse_penndot(i279)
+    2 is a two-way road, its count both directions."""
+    one = record("roadwaysegments", ST_RT_NO="0079", SEG_NO="0007")
+    assert (one["FAC_TYPE"], one["DIR_IND"], one["LANE_CNT"]) == ("1", "S", 2)
+    carriageway = A.parse_penndot(one)
     assert carriageway.agency == A.PENNDOT_AGENCY
     assert A.lanes_per_direction(carriageway) == 2
-    # Two-way streets: Sixth Street two lanes in all, one each way; Liberty Avenue four, two.
-    sixth = record("roadwaysegments", STREET_NAME="SIXTH ST")
-    assert (sixth["FAC_TYPE"], sixth["LANE_CNT"]) == ("2", 2)
-    assert A.lanes_per_direction(A.parse_penndot(sixth)) == 1
-    liberty = record("roadwaysegments", STREET_NAME="LIBERTY AV", SEG_NO="0030")
-    assert (liberty["FAC_TYPE"], liberty["LANE_CNT"]) == ("2", 4)
-    assert A.lanes_per_direction(A.parse_penndot(liberty)) == 2
+    # Two-way streets: two lanes in all, one each way; four, two.
+    first = record("roadwaysegments", STREET_NAME="FIRST ST")
+    assert (first["FAC_TYPE"], first["LANE_CNT"]) == ("2", 2)
+    assert A.lanes_per_direction(A.parse_penndot(first)) == 1
+    second = record("roadwaysegments", STREET_NAME="SECOND AV", SEG_NO="0030")
+    assert (second["FAC_TYPE"], second["LANE_CNT"]) == ("2", 4)
+    assert A.lanes_per_direction(A.parse_penndot(second)) == 2
 
 
 def test_segment_surfaces_follow_the_data_dictionary() -> None:
     def surface(street: str) -> str | None:
         return A.parse_penndot(record("roadwaysegments", STREET_NAME=street)).surface
 
-    assert surface("SIXTH ST") == "asphalt"  # 61, bituminous pavement
-    assert surface("PRIDE ST") == "concrete"  # 71
-    assert surface("GRANT ST") == "bricks"  # 80, brick or block
-    assert surface("PENN LINCOLN PY") is None  # 98, a bridge deck says nothing of the road
+    assert surface("FIRST ST") == "asphalt"  # 61, bituminous pavement
+    assert surface("THIRD ST") == "concrete"  # 71
+    assert surface("FOURTH ST") == "bricks"  # 80, brick or block
+    assert surface("EXAMPLE PY") is None  # 98, a bridge deck says nothing of the road
 
 
 def test_admin_records_give_the_posted_speed_and_class() -> None:
@@ -77,20 +77,20 @@ def test_admin_records_give_the_posted_speed_and_class() -> None:
 
 
 def test_a_shoulder_record_is_one_side_s_paved_width() -> None:
-    left = record("roadwayshoulder", ST_RT_NO="0579", SEG_BGN="0002", SHLD_SIDE_IND="L")
-    right = record("roadwayshoulder", ST_RT_NO="0579", SEG_BGN="0002", SHLD_SIDE_IND="R")
+    left = record("roadwayshoulder", ST_RT_NO="0100", SEG_BGN="0002", SHLD_SIDE_IND="L")
+    right = record("roadwayshoulder", ST_RT_NO="0100", SEG_BGN="0002", SHLD_SIDE_IND="R")
     assert A.parse_penndot(left).shoulder_ft == {"left": 0}
     assert A.parse_penndot(right).shoulder_ft == {"right": 10}
 
 
 def test_a_local_road_gives_its_surface_and_name_only() -> None:
-    street = A.parse_penndot(record("pennsylvanialocalroads", LR_NAME="CASSATT"))
+    street = A.parse_penndot(record("pennsylvanialocalroads", LR_NAME="ELM"))
     assert street.agency == A.PENNDOT_LOCAL_AGENCY
-    assert (street.name, street.surface) == ("CASSATT STREET", "asphalt")
+    assert (street.name, street.surface) == ("ELM STREET", "asphalt")
     assert not street.speed_mph and not street.lanes
-    assert A.parse_penndot(record("pennsylvanialocalroads", LR_NAME="ISABELLA")).surface == "bricks"
+    assert A.parse_penndot(record("pennsylvanialocalroads", LR_NAME="OAK")).surface == "bricks"
     # Mostly asphalt with a stretch of brick: the most miles win.
-    mixed = record("pennsylvanialocalroads", LR_NAME="PROTECTORY", BITUMINOUS_MILES=0.11)
+    mixed = record("pennsylvanialocalroads", LR_NAME="PINE", BITUMINOUS_MILES=0.11)
     assert A.parse_penndot(mixed).surface == "asphalt"
     assert A.parse_penndot({"LR_NAME": "X", "BITUMINOUS_MILES": None}) is None
 
@@ -98,16 +98,16 @@ def test_a_local_road_gives_its_surface_and_name_only() -> None:
 def test_a_carriageway_count_is_taken_both_ways() -> None:
     both = record("roadwaytraffic", DIR_IND="B")
     assert A.penndot_count(both) == (both["CUR_AADT"], both["BASE_ADT_YR"])
-    # I-376 westbound, one carriageway of the Parkway: 33,802 its own way, 67,604 both.
-    parkway = record("roadwaytraffic", ST_RT_NO="0376", DIR_IND="W")
-    assert A.penndot_count(parkway) == (67604, 2026)
+    # One carriageway of a divided road: 30,000 its own way, 60,000 both.
+    carriageway = record("roadwaytraffic", ST_RT_NO="0079", DIR_IND="W")
+    assert A.penndot_count(carriageway) == (60000, 2026)
     assert A.penndot_count({"CUR_AADT": 0}) is None
 
 
 def test_a_ramp_count_is_the_ramp_s_own() -> None:
     """A ramp (route 8078, `DIR_IND` N) is one-way, not one carriageway of a divided road."""
     ramp = record("roadwaytraffic", ST_RT_NO="8078", DIR_IND="N")
-    assert A.penndot_count(ramp) == (8731, 2021)
+    assert A.penndot_count(ramp) == (5000, 2022)
 
 
 def install(tmp_path, *args: str) -> subprocess.CompletedProcess:
@@ -254,11 +254,11 @@ def test_an_unnamed_way_takes_no_local_record() -> None:
 
 
 def test_a_divided_road_s_count_is_its_two_carriageways_added() -> None:
-    """PA 228 east of Mars Crider Road: PennDOT gives the eastbound carriageway the station's
-    whole 16,162 a day and the westbound 302, so each taken twice read 32,324 and 604. The
-    two carriageways' counts are added instead, each side the road's; where they are split
-    evenly (8,081 each way west of it) that is what twice one of them was. SR 1012's
-    two-way records stand as they are."""
+    """Made up after PA 228 east of Mars Crider Road, where PennDOT gives the eastbound
+    carriageway the station's whole count and the westbound about 300, so each taken twice
+    read double and tiny. The two carriageways' counts are added instead, each side the
+    road's; where they are split evenly that is what twice one of them was. Two-way records
+    stand as they are."""
     spec = importlib.util.spec_from_file_location("install_reference_data", SCRIPT)
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
@@ -276,10 +276,11 @@ def test_a_divided_road_s_count_is_its_two_carriageways_added() -> None:
         ]
         return row["aadt"]
 
-    assert (count("0228", "0130", "E"), count("0228", "0131", "W")) == (16463, 16459)
-    assert 15000 < count("0228", "0151", "W") < 20000
-    assert count("0228", "0127", "W") == 16162
-    assert (count("1012", "0010", "B"), count("1012", "0050", "B")) == (1554, 800)
+    assert (count("0500", "0130", "E"), count("0500", "0131", "W")) == (16390, 16390)
+    # Beside two eastbound records, half each: their counts weighted by how much each runs beside.
+    assert count("0500", "0151", "W") == 16500
+    assert (count("0500", "0127", "E"), count("0500", "0127", "W")) == (9300, 9300)
+    assert (count("1500", "0010", "B"), count("1500", "0050", "B")) == (1200, 700)
     # Without the other carriageway beside it a record is still taken twice.
     assert A.penndot_count({"CUR_AADT": 302, "DIR_IND": "W", "ST_RT_NO": "0228"}) == (604, None)
     assert A.penndot_count({"CUR_AADT": 302, "DIR_IND": "W"}, 16162.0) == (16464, None)
