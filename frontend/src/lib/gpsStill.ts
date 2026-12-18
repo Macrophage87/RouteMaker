@@ -34,11 +34,13 @@ export const STILL_RADIUS_M = 60;
 
 /**
  * Braking for a light (Stephen, 2026-12-18: "It also still says gps is weak when stopped at a light"): with the 4 m
- * filter the last fix before a stop is sent up to 4 m short of it, often still at 2-4 m/s. A last fix under this that
- * is slower than the one before it is a rider braking, so it counts as STILL_LAST_SPEED_MS does. A rider riding on at
- * an even speed is not braking. About 9 mph; our default, unmeasured.
+ * filter the last fix before a stop is sent up to 4 m short of it, often still at 2-4 m/s. A last fix under this, at
+ * least STILL_BRAKING_DROP_MS slower than the one before it, is a rider braking: stopped, as under STILL_LAST_SPEED_MS.
+ * About 9 mph; our default, unmeasured.
  */
 export const STILL_BRAKING_MS = 4;
+/** The drop that is braking, not GPS jitter at an even speed (about 2 mph). Our default, unmeasured. */
+export const STILL_BRAKING_DROP_MS = 1;
 
 /**
  * What a rough fix is weighed against: the last good fix with a speed of its own, when (`at`, the caller's clock) the
@@ -53,14 +55,13 @@ export interface StillAnchor {
 /**
  * The anchor after `fix` at `at`. A good fix with a speed starts it afresh. A good fix with none (a 20-50 m Wi-Fi
  * reading, common once the rider stops) says nothing of moving: near the anchor it only renews its time, so the slow
- * speed before it still counts. Before, such a fix took the anchor's place, and the rough fixes after it, having no
- * speed to go by, brought the note. A rough fix leaves it as it is.
+ * speed before it still counts. A rough fix leaves it as it is.
  */
 export function stillAnchor(prev: StillAnchor | null, fix: RideFix, at: number): StillAnchor | null {
   if (!(fix.accuracyM <= POOR_FIX_M)) return prev;
   if (fix.speedMs !== null) {
     const before = prev?.fix.speedMs ?? null;
-    return { fix, at, braking: before !== null && fix.speedMs < before };
+    return { fix, at, braking: before !== null && fix.speedMs <= before - STILL_BRAKING_DROP_MS };
   }
   if (prev && haversineM(prev.fix.point, fix.point) <= STILL_RADIUS_M) return { ...prev, at };
   return { fix, at, braking: false };
@@ -75,8 +76,7 @@ export function stillAtLight(anchor: StillAnchor | null, fix: RideFix, now: numb
   if (now - anchor.at > STILL_MS) return false;
   // A real speed only: with none, a rider at any speed would pass (review of #1478).
   const speed = anchor.fix.speedMs;
-  if (speed === null) return false;
-  if (speed >= STILL_LAST_SPEED_MS && !(anchor.braking && speed < STILL_BRAKING_MS)) return false;
+  if (speed === null || speed >= (anchor.braking ? STILL_BRAKING_MS : STILL_LAST_SPEED_MS)) return false;
   if (fix.speedMs !== null && fix.speedMs >= STILL_SPEED_MS) return false;
   return haversineM(anchor.fix.point, fix.point) <= Math.min(fix.accuracyM, STILL_RADIUS_M);
 }

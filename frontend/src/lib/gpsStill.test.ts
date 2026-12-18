@@ -91,8 +91,8 @@ test("braking from 9 mph to a stop holds the clock: the 4 m filter's last fix is
   assert.equal(ride(fixes), false);
 });
 
-test("riding on at an even 8 mph under rough GPS is not braking: the note comes", () => {
-  const fixes = [3.6, 3.6, 3.6].map((speedMs, i) => ({ at: i * 1_000, fix: fix({ point: north(i * 4), speedMs }) }));
+test("riding on at about 8 mph under rough GPS, speeds jittering, is not braking: the note comes", () => {
+  const fixes = [3.6, 3.9, 3.5].map((speedMs, i) => ({ at: i * 1_000, fix: fix({ point: north(i * 4), speedMs }) }));
   for (let t = 3_000; t <= 3_000 + GPS_WEAK_MS + 4_000; t += 2_000) fixes.push({ at: t, fix: fix({ accuracyM: 80, speedMs: null }) });
   assert.equal(ride(fixes), true);
 });
@@ -105,4 +105,10 @@ test("a speedless Wi-Fi fix after the stop keeps the slow speed before it", () =
   // Far from the anchor, a speedless good fix starts afresh with no speed to go by.
   const moved = stillAnchor(at0(fix({ speedMs: 1 })), fix({ point: north(STILL_RADIUS_M + 20), accuracyM: 30, speedMs: null }), 3_000);
   assert.equal(moved?.fix.speedMs, null);
+});
+
+test("braking from faster, the last fix still at 4 m/s or more, is not taken as stopped", () => {
+  const fixes = [7, 5.5, 4.2].map((speedMs, i) => ({ at: i * 1_000, fix: fix({ point: north(i * 4), speedMs }) }));
+  for (let t = 3_000; t <= 3_000 + GPS_WEAK_MS + 4_000; t += 2_000) fixes.push({ at: t, fix: fix({ point: north(8), accuracyM: 80, speedMs: null }) });
+  assert.equal(ride(fixes), true);
 });
