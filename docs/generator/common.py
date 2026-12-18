@@ -86,6 +86,8 @@ V410 = RELEASE >= (0, 41, 0)
 V420 = RELEASE >= (0, 42, 0)
 # v0.43.0 (v430.py): Virginia named as a map area, the stale-docs audit of 2026-12-16, one citation registry.
 V430 = RELEASE >= (0, 43, 0)
+# v0.44.0 (v440.py): the bus agencies and Pittsburgh's light rail and inclines join the transit ride types.
+V440 = RELEASE >= (0, 44, 0)
 # #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
 RESUME_JOIN = V152
 # v0.13.0 (#570): Purple Line construction closures, read by hand.

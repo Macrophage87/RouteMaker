@@ -652,8 +652,9 @@ def parse(doc: dict) -> Schedule:
             ),
             tuple(s["point"]),
             tuple(s.get("bike_entrance") or s["point"]),
-            # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb.
-            bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE,
+            # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
+            # never a station its system's own rule leaves out (`no_bike`: the T's low platforms).
+            not s.get("no_bike") and (bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE),
             tuple(tuple(e) for e in s.get("entrances") or [s["point"]]),
             int(s["system"]),
             systems[int(s["system"])].mode != BUS,

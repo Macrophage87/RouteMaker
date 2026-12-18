@@ -1458,6 +1458,8 @@ map credits:
 - Credit: MDOT MTA GTFS (scheduled times). Shown with a plan that uses MARC, Light RailLink or
   Metro SubwayLink.
 - Credit: VRE GTFS (scheduled times). Shown with a plan that uses VRE.
+- Credit: each other system's operator GTFS (scheduled times), as systems.json `credit` names it
+  (2026-12-18, below).
 - Credit: Data: WMATA. Shown with every live value (v0.7.0, below): a Metro station card's next
   trains, an elevator out, a rail incident, and a plan's live lines.
 
@@ -1646,25 +1648,62 @@ docs/OPERATIONS.md, "Transit schedule". Systems, rules and sources are listed in
   - The feed's route short names are numbers (2, 4), so a step names a line by its long name
     ("the VRE Manassas Line"; systems.json `route_name` long).
 
-### Checked, for the next PR (not used yet)
+### Added 2026-12-18: the bus agencies and Pittsburgh's rail
 
-Unclear bike access counts as closed for a rider with their own bike. A walk to or from a stop
-needs no bike access.
+The owner, 2026-12-18: rail stations go in "if they allow bikes and have reasonable headways",
+and "Do all the busses too for the transit layer". Unclear bike access counts as closed for a
+rider with their own bike. "Reasonable" is our default, not measured: at least hourly through a
+weekday midday (10 am to 3 pm), read from each feed. Each system is in systems.json with its feed,
+its rule (one short line) and the agency's own page, read 2026-12-18. The feeds' terms were not
+read one by one: like the feeds above, they stay on the host and are never committed, and each
+plan names its source. No key is needed for any of them.
 
-- **MTA Local and CityLink buses** (`https://feeds.mta.maryland.gov/gtfs/local-bus`).
-  <https://www.mta.maryland.gov/bike>: a front rack for two bikes, no bikes inside. The feed terms
-  are as for MARC above.
-- **MTA Commuter Bus** (`https://feeds.mta.maryland.gov/gtfs/commuter-bus`). The bike page does not
-  cover commuter buses, so bike access is unclear and counts as closed. Bikeshare + 🚶🚆🚌 could
-  still walk to them.
-- **Fairfax Connector**
-  (`https://www.fairfaxcounty.gov/connector/sites/connector/files/assets/connector_gtfs.zip`).
-  The terms require the line "Visit fairfaxconnector.com for more information" and use that helps
-  transit riders.
-- **DASH** (`http://dashbus.com/google_transit.zip`) and **ART**. Both feeds are listed by Virginia
-  DRPT's GTFS clearinghouse (the design note has ART's address).
-- **Ride On and TheBus.** Feeds and bike rules are not yet checked.
-- **DC Streetcar.** Service ended March 31, 2026 (DDOT), so there is nothing to add.
+| System | Feed | Bike rule, from |
+| --- | --- | --- |
+| LocalLink (MDOT MTA buses) | `https://feeds.mta.maryland.gov/gtfs/local-bus` | <https://www.mta.maryland.gov/bike>: front rack, two bikes |
+| Ride On | montgomerycountymd.gov `RideOnGTFS.zip` | <https://montgomerycountymd.gov/DOT-Transit/routesandschedules/brochures/bike_program.html>: a rack on every bus |
+| Fairfax Connector | fairfaxcounty.gov `connector_gtfs.zip` | <https://www.fairfaxcounty.gov/connector/riders/bike>: racks on all buses. Its terms ask for "Visit fairfaxconnector.com for more information": in its credit |
+| DASH | `https://dashbus.com/google_transit.zip` | <https://www.dashbus.com/bike/>: all buses and King Street Trolleys |
+| ART | arlingtontransit.com `google_transit.zip` | <https://www.arlingtontransit.com/rider-info-fares/how-to-ride/>: the bike rack |
+| CUE | fairfaxva.gov `cue-gtfs.zip` | <https://www.fairfaxva.gov/cycling>: "allowed on all City CUE Buses" |
+| Loudoun County Transit | `https://www.loudoun.gov/loudountransitgtfs` | <https://www.loudoun.gov/localbus>: all local buses. Commuter buses need a bike-on-bus permit, so routes 2xx, 4xx, 6xx and 8xx take no bike (`no_routes`) |
+| OmniRide | omniride.com `google_transit.zip` | <https://www.omniride.com/services/general-rider-information/policies/>: Local, East-West and Metro Express buses; none on Express (three-digit routes and the lot connectors), and route 60 (Manassas Metro Express) sometimes runs without racks, so none there |
+| Frederick TransIT | passio3.com `frederick/.../google_transit.zip` (the county's feed host) | <https://frederickcountymd.gov/Faq.aspx?QID=616>: "Yes." |
+| RTA Central Maryland | data.trilliumtransit.com `centralmarylandrta-md-us.zip` | <https://www.transitrta.com/bike-to-work-week-2022/>: a rack on all RTA buses |
+| GRTC | ridegrtc.com `gtfs.zip` (linked from its home page) | <https://www.ridegrtc.com/rider-guide/how-to-ride/>: the bike rack |
+| Charlottesville Area Transit | `https://apps.charlottesville.gov/publicfiles/GTFS.zip` | <https://catchacat.org/getting-around/bike-and-ride/>: all fixed-route buses |
+| WATA (Williamsburg) | gtfs.wata.cadavl.com `GTFS_WATA.zip` | <https://gowata.org/162/Bike-Rack-Instructions>: all buses and trolleys |
+| HRT buses | `https://gtfs.gohrt.com/gtfs/google_transit.zip`, route type 3 | <https://gohrt.com/customer-service/faqs/>: the front rack. The Tide is in the same feed but Norfolk is outside the map |
+| PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
+| Mountain Line (Morgantown) | site.busride.org `google_transit.zip` | <https://www.busride.org/bicycles>: all buses on regular routes |
+| MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
+| LeeTran | leegov.com `leetran/Documents/GTFS.zip` | <https://www.leegov.com/leetran/Pages/Bicycles.aspx>: all buses |
+| Collier Area Transit | cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
+
+- **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
+  and leaves only at the stations it names "... STATION" (23 of 54: downtown, the Overbrook and
+  South Hills stations), our stand-in, not PRT's list; the street stops are left out
+  (`bike.stations_named`). Midday the Red and Silver Lines run about every 20 minutes, the inclines
+  every 15.
+- **Not added, rail.** Amtrak (<https://www.amtrak.com/bikes>): a bike needs a reservation and a
+  fee on each train, and Amtrak's own feed (`https://content.amtrak.com/content/gtfs/GTFS.zip`,
+  a January 2027 weekday) has the Floridian (the old Capitol Limited's route) twice a day at
+  Cumberland and Harpers Ferry, the Pennsylvanian and Floridian six times a day at Pittsburgh,
+  and Charlottesville, Manassas and Fredericksburg below hourly at midday. The Tide and HRT's ferry: outside the map. DC Streetcar:
+  service ended March 31, 2026 (DDOT).
+- **Not added, buses (bike access unclear, or no current feed found).** MTA Commuter Bus (its bike
+  page does not cover it); Prince George's TheBus, now GoPGC (no rack rule found; its feed link
+  was not reachable); Annapolis Transit, Washington County Transit, Allegany County Transit,
+  Charles County VanGO, St. Mary's (racks on "some" buses), Calvert, Queen Anne's, Harford,
+  Carroll, the Charm City Circulator; Fredericksburg FXBGO and WinTran (racks named only by
+  third parties; their sites refused the cloud), Virginia Regional Transit (racks named only on
+  the Culpeper trolley), Petersburg, Farmville; Harrisonburg HDPT (racks, but its only feed ended
+  in 2021); Breeze Transit, Sarasota (current feed at
+  `https://breezerider.tripsparkhost.com/gtfs/Static/google_transit.zip`, but no bike rule found
+  from the county); Beaver County, Westmoreland, Mid Mon Valley, Freedom Transit, FACT, IndiGO,
+  CamTran, New Castle, Butler, Fairmont and PanTran (no rule or feed found). Demand-response
+  services (Charlotte County, Garrett, Jaunt's) are not timetabled. Roanoke, Blacksburg and
+  Lynchburg are outside the map; Miami-Dade's buses do not reach it.
 
 ### Limits
 

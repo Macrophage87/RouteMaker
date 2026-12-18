@@ -1,0 +1,257 @@
+"""The transit systems list (src/core/transitdata/systems.json) and the rules that let one
+agency's feed hold several systems: `route_types`, `bike.no_routes` and `bike.stations_named`
+(scripts/build_transit_schedule.py, core.transit.parse). The feed here is a tiny invented one,
+written by the test: a bus route, a commuter route with no bike, a light-rail line with one
+high-platform station, and an incline."""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+from core import transit
+
+REPO = Path(__file__).resolve().parents[1]
+SYSTEMS = REPO / "src" / "core" / "transitdata" / "systems.json"
+
+
+def _module(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+build = _module("build_transit_schedule")
+fetch_gtfs = _module("fetch_transit_gtfs")
+
+
+def _write(folder: Path, name: str, header: list[str], rows: list[list]) -> None:
+    with open(folder / name, "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(header)
+        out.writerows(rows)
+
+
+def _feed(folder: Path) -> Path:
+    folder.mkdir()
+    _write(
+        folder,
+        "agency.txt",
+        ["agency_id", "agency_name", "agency_url", "agency_timezone"],
+        [["A", "Agency", "https://example.test", "America/New_York"]],
+    )
+    _write(
+        folder,
+        "calendar.txt",
+        [
+            "service_id",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            "start_date",
+            "end_date",
+        ],
+        [["WK", 1, 1, 1, 1, 1, 0, 0, "20260101", "20271231"]],
+    )
+    _write(
+        folder,
+        "routes.txt",
+        ["route_id", "route_short_name", "route_long_name", "route_type"],
+        [
+            ["b1", "54", "Local", 3],
+            ["b2", "612", "Commuter Express", 3],
+            ["t1", "RED", "RED LINE", 1],
+            ["i1", "MI", "MONONGAHELA INCLINE", 7],
+        ],
+    )
+    stops = [
+        ["s1", "MAIN ST AT 1ST", 40.440, -80.000],
+        ["s2", "MAIN ST AT 9TH", 40.450, -80.000],
+        ["r1", "STEEL PLAZA STATION", 40.440, -79.995],
+        ["r2", "PALM GARDEN", 40.400, -80.030],
+        ["i_low", "LOWER STATION", 40.431, -80.006],
+        ["i_up", "UPPER STATION", 40.427, -80.008],
+    ]
+    _write(folder, "stops.txt", ["stop_id", "stop_name", "stop_lat", "stop_lon"], stops)
+    trips, times = [], []
+    for route, a, b in (
+        ("b1", "s1", "s2"),
+        ("b2", "s1", "s2"),
+        ("t1", "r1", "r2"),
+        ("i1", "i_low", "i_up"),
+    ):
+        for n in range(4):
+            trip = f"{route}-{n}"
+            trips.append([route, "WK", trip])
+            start = 10 * 60 + 15 * n
+            times.append(
+                [
+                    trip,
+                    f"{start // 60:02d}:{start % 60:02d}:00",
+                    f"{start // 60:02d}:{start % 60:02d}:00",
+                    a,
+                    1,
+                ]
+            )
+            end = start + 10
+            times.append(
+                [
+                    trip,
+                    f"{end // 60:02d}:{end % 60:02d}:00",
+                    f"{end // 60:02d}:{end % 60:02d}:00",
+                    b,
+                    2,
+                ]
+            )
+    _write(folder, "trips.txt", ["route_id", "service_id", "trip_id"], trips)
+    _write(
+        folder,
+        "stop_times.txt",
+        ["trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence"],
+        times,
+    )
+    return folder
+
+
+def _systems(path: Path) -> Path:
+    shared = {"file": "agency-gtfs.zip", "url": "https://example.test/gtfs.zip"}
+    bike = {"vehicle": "all", "rule": "Use the rack.", "source": "https://example.test/bikes"}
+    path.write_text(
+        json.dumps(
+            {
+                "systems": [
+                    {
+                        "id": "ag-bus",
+                        "name": "AG",
+                        "operator": "Agency",
+                        "mode": "bus",
+                        "words": "AG {route}",
+                        "credit": "c",
+                        "feed": shared,
+                        "route_types": [3],
+                        "bike": {**bike, "station": "any", "no_routes": "[0-9]{3}"},
+                    },
+                    {
+                        "id": "ag-rail",
+                        "name": "the T",
+                        "operator": "Agency",
+                        "mode": "light-rail",
+                        "words": "the T {route}",
+                        "route_name": "long",
+                        "credit": "c",
+                        "feed": shared,
+                        "route_types": [1],
+                        "bike": {**bike, "station": "station", "stations_named": "STATION$"},
+                    },
+                    {
+                        "id": "ag-incline",
+                        "name": "Inclines",
+                        "operator": "Agency",
+                        "mode": "light-rail",
+                        "words": "the {route}",
+                        "route_name": "long",
+                        "credit": "c",
+                        "feed": shared,
+                        "route_types": [7],
+                        "bike": {**bike, "station": "station"},
+                    },
+                ]
+            }
+        )
+    )
+    return path
+
+
+def _built(tmp_path: Path) -> dict:
+    feed = _feed(tmp_path / "feed")
+    systems = _systems(tmp_path / "systems.json")
+    doc, _report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed},
+        date(2026, 12, 14),
+        systems_path=systems,
+    )
+    return doc
+
+
+def test_one_feed_splits_into_its_systems_by_route_type(tmp_path) -> None:
+    doc = _built(tmp_path)
+
+    routes = {doc["systems"][p["system"]]["id"]: set() for p in doc["patterns"]}
+    for p in doc["patterns"]:
+        routes[doc["systems"][p["system"]]["id"]].add(p["route"])
+    assert routes == {
+        "ag-bus": {"54", "612"},
+        # Capitals said as a name has them.
+        "ag-rail": {"Red Line"},
+        "ag-incline": {"Monongahela Incline"},
+    }
+
+
+def test_a_route_the_agency_carries_no_bike_on_keeps_its_trips_without_one(tmp_path) -> None:
+    doc = _built(tmp_path)
+
+    bikes = {
+        p["route"]: {d % 2 for deps in p["trips"].values() for d in deps} for p in doc["patterns"]
+    }
+    assert bikes["54"] == {1}
+    assert bikes["612"] == {0}, "kept for walking, with no bike"
+
+
+def test_a_bike_boards_only_at_the_stations_the_rule_names(tmp_path) -> None:
+    doc = _built(tmp_path)
+    schedule = transit.parse(doc)
+
+    rail = {s.name: s.bike for s in schedule.stops if schedule.systems[s.system].id == "ag-rail"}
+    assert rail == {"STEEL PLAZA STATION": True, "PALM GARDEN": False}
+    incline = [s.bike for s in schedule.stops if schedule.systems[s.system].id == "ag-incline"]
+    assert incline == [True, True]
+
+
+def test_a_feed_several_systems_share_is_fetched_once(tmp_path, monkeypatch) -> None:
+    import io
+    import zipfile
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for name in sorted(fetch_gtfs.REQUIRED):
+            archive.writestr(name, "x\n")
+    asked = []
+    monkeypatch.setattr(
+        fetch_gtfs, "fetch", lambda url, headers: asked.append(url) or out.getvalue()
+    )
+
+    only = ["--only", "prt-bus", "--only", "prt-light-rail", "--only", "prt-inclines"]
+    assert fetch_gtfs.main(["--out-dir", str(tmp_path), *only]) == 0
+
+    assert len(asked) == 1
+    assert (tmp_path / "README.md").read_text().count("`prt-gtfs.zip`") == 1
+
+
+def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
+    systems = json.loads(SYSTEMS.read_text())["systems"]
+
+    assert len({s["id"] for s in systems}) == len(systems)
+    urls: dict[str, str] = {}
+    for s in systems:
+        assert s["mode"] in transit.TRANSIT_MODES, s["id"]
+        assert s["bike"]["source"].startswith("https://"), s["id"]
+        # A short rule: the owner hates wordy text.
+        assert 0 < len(s["bike"]["rule"].split()) <= 12, s["id"]
+        assert s["bike"]["vehicle"] in ("all", "trip", "offpeak", "none"), s["id"]
+        for key in ("no_routes", "stations_named"):
+            if key in s["bike"]:
+                re.compile(s["bike"][key])
+        # Systems sharing a zip share its address.
+        assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
+        assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]

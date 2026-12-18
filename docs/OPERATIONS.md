@@ -2510,7 +2510,7 @@ Once a build includes WMATA's rail GTFS, it replaces the typical timetable with 
 When WMATA changes its published hours or train frequency, edit `hours` and `lines` in
 metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line/<colour>/info`).
 
-**Build it on the home PC.** The agencies' servers cannot be reached from the cloud.
+**Build it on the home PC.** Some agencies' servers cannot be reached from the cloud.
 
     export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
@@ -2520,7 +2520,9 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
 - The fetch writes one zip per system in `src/core/transitdata/systems.json`, plus a README with
   each zip's URL, size, sha256 and time. The key is read from the environment variable only and is
   never printed. `--only marc` fetches one system. The systems: WMATA Metro and Metrobus (key),
-  MARC, Light RailLink, Metro SubwayLink and VRE (`--only vre`; no key). A failed download says its
+  MARC, Light RailLink, Metro SubwayLink, VRE and, since 2026-12-18, the bus agencies and
+  Pittsburgh's rail below (no key). A zip several systems share (`prt-gtfs.zip`: PRT's buses,
+  light rail and inclines; `hrt-gtfs.zip`) is fetched once. A failed download says its
   HTTP status: a 401 or 403 from WMATA means the key is wrong or expired, and is not retried; a
   5xx or a network error is retried 3 times.
 - The build prints a report: stops and patterns per system, any Metro platform it could not match
@@ -2533,6 +2535,21 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
   `shapes.txt`, a bus, or Metro on its typical timetable is drawn straight from stop to stop, as
   before. A schedule built before this keeps working, with straight lines, until the next refresh.
+
+**More systems (2026-12-18).** The owner: rail "if they allow bikes and have reasonable headways",
+and "Do all the busses too". systems.json now also lists LocalLink (MDOT MTA), Ride On, Fairfax
+Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_routes` takes the
+bike off its commuter routes, which need a permit), OmniRide (none on its commuter Express buses
+or route 60), Frederick TransIT, RTA, GRTC, Charlottesville CAT, WATA, HRT's buses, PRT's buses,
+light rail (bikes on and off only at the stations PRT's feed names "... STATION", our stand-in
+for its high platforms) and inclines, Mountain Line (Morgantown), MCAT, LeeTran and Collier CAT,
+each with its agency's bike rule and page. A system missing its zip is left out, as before, so
+the fetch and build need nothing new; just run them. Measured 2026-12-18 from the cloud with
+every new feed but Mountain Line, LeeTran and Collier CAT (their servers refused the cloud) and
+without WMATA's: the build took 21 s and 250 MB, the file grew from 0.36 MB to 7.0 MB (1.2 MB
+gzipped; 27,107 stops, 1,993 patterns), the api parses it in about 2 s once per change, and a
+plan took 0.04 to 0.25 s. Ride On's, GRTC's and WATA's feeds then ended inside the 45 days:
+the build warns, and they drop out of plans on that day until fetched again.
 
 **Refresh at least every 45 days.** The file holds 45 days of service from the build date
 (`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on
