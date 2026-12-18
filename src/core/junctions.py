@@ -461,7 +461,7 @@ def _two_ends(shape: str) -> str:
 
 
 # The fields of a `RawJunction` that `node_from_locate` reads, and the only ones its node
-# depends on besides the answers (`_node_kept`'s key; tests/test_junctions.py holds it to them).
+# depends on besides the answers (`_node_kept`'s key; tests/test_speed_hill_climb.py holds it to them).
 NODE_RAW_FIELDS = ("in_edge_id", "out_edge_id", "out_way", "out_heading", "back_edge_ids")
 
 
@@ -1039,7 +1039,7 @@ def _node_kept(answer: dict, raw: RawJunction, around: dict | None, memo: dict |
     Within a plan each place's answers are the same objects from one reading to the next (the
     plan's `located`, and `_merged_kept`), so the key is those fields and the answers' identities,
     and the entry holds the answers themselves: an identity is never another answer's while
-    its entry is kept. Answers asked afresh (no `located`) are new objects and miss."""
+    its entry is kept. Answers asked afresh (no `located`) may be new objects, and then miss."""
     approaches = around is not None
     if memo is None:
         return node_from_locate(answer, raw, around, approaches=approaches)

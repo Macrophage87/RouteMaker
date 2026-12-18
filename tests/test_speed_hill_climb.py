@@ -90,6 +90,8 @@ def test_answers_asked_afresh_are_read_afresh() -> None:
     for key, value in memo.items():
         if key[0] == "node":
             assert id(value[0]) in key
+        if key[0] == "merged":
+            assert tuple(map(id, value[0])) == key[1:]
 
 
 def test_the_node_reads_only_its_listed_fields_of_the_junction() -> None:
