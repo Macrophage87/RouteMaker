@@ -213,6 +213,7 @@ parts = [("Preparing data and rating roads", 157), ("Building router tiles", 75)
 if common.V440 and common.WMD_OPEN:
     # Build 20261218T135804Z stage-timings.json: fetch, volumes, stress and tags 113.6 min;
     # write_segments 137.6; tiles, export, beta bundle and upload about 72 (5 h 23 min in all).
+    # Whole minutes (114 up, 137 down), rounded so the three add up to the measured 323 min total.
     parts = [("Preparing data and rating roads", 114), ("Writing and checking road segments", 137),
              ("Router tiles and upload", 72)]
 TOTAL = sum(m for _, m in parts)

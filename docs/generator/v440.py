@@ -110,12 +110,12 @@ Pittsburgh and West Virginia)""", 1),
 R_BUILD = {
     "architecture": [
         ("""About 1.36 million road segments on 1.34 million OpenStreetMap ways. Each router graph is about 1.1 GB on disk.""",
-         """About 2.74 million road segments on 2.7 million OpenStreetMap ways: the December 18, 2026 map,
-rebuilt in 5 h 23 min on a cloud machine. Each router graph is about 2.2 GB on disk, 17.2 GB for all eight.""", 1),
+         """About 2.74 million road segments on 2.7 million OpenStreetMap ways (the December 18, 2026 map, a 5 h 23 min
+rebuild). Each router graph is about 2.2 GB on disk, 17.2 GB for all eight.""", 1),
     ],
     "using": [
         ("""Arrows mark one that holds one way only.""",
-         """Arrows mark one that holds one way only. The map has 28,232 of them (December 18, 2026).""", 1),
+         """Arrows mark one that holds one way only. There are 28,232 stretches in all (December 18, 2026).""", 1),
     ],
     "trails": [
         ("""<p>The climbs data built on December 14, 2026 has 7,202 climbs. By where each starts: 3,939 around
@@ -125,11 +125,11 @@ Category 5. Most are small: eight in ten are Category 5. Nothing reaches Categor
          """<p>The climbs data built on December 18, 2026 has 23,968 climbs, from Pittsburgh and western
 Maryland to Richmond and the Shenandoah Valley. Southwest Florida has none: nothing there is long or
 steep enough for Category 5. Most are small: seven in ten are Category 5. Three reach
-Category 1, all in Virginia by the West Virginia line; nothing reaches HC.""", 1),
+Category 1, on both sides of the Virginia and West Virginia line; nothing reaches HC.""", 1),
         ("""<tr><th scope="row">1</th><td class="num">0</td><td>None in the region</td></tr>""",
-         """<tr><th scope="row">1</th><td class="num">3</td><td>Smith Creek Road and Robs Road up Kile Knob:
+         """<tr><th scope="row">1</th><td class="num">3</td><td>Smith Creek Road and Robs Road up Kile Knob, Pendleton County, WV:
 8.7 mi [14.1 km] at 5.6%, 2,589 ft [789 m]; Maple Springs Trail up
-Dundore Mountain, unpaved: 4.8 mi [7.7 km] at 8.8%, 2,224 ft [678 m]</td></tr>""", 1),
+Dundore Mountain, Virginia, unpaved: 4.8 mi [7.7 km] at 8.8%, 2,224 ft [678 m]</td></tr>""", 1),
         ("""<td class="num">38</td><td>Taylor Mountain Road""",
          """<td class="num">192</td><td>Taylor Mountain Road""", 1),
         ("""<td class="num">246</td><td>Middlepoint Road""",
