@@ -741,10 +741,10 @@ test("go start: the dot follows a rider who has moved, on a sure fix, and stays 
   assert.ok(GO_FOLLOW_MS >= 10_000 && GO_FOLLOW_MS <= 30_000, "often enough to follow, rare enough for the battery");
 });
 
-test("go start: coming back to the app after being away looks the location up again (Stephen 2026-12-18)", () => {
+test("go start: coming back to the app after being away looks the location up again (the owner, 2026-12-18)", () => {
   const found = 1_000_000;
   const here = goHereStart([-77.03, 38.9], found);
-  // In view, the follow look-up keeps the start's time fresh: a quick glance away does not look again.
+  // In view, the follow look-up keeps the start's time fresh: a quick glance away usually does not look again.
   assert.equal(goBackInViewLooks(here, found + GO_FOLLOW_MS - 1), false);
   // Away for longer than one follow look-up (well under GO_START_MAX_AGE_MS): looked up again.
   assert.equal(goBackInViewLooks(here, found + GO_FOLLOW_MS), true);

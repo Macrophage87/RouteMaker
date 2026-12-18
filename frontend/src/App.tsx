@@ -3039,9 +3039,8 @@ export function App() {
   // How many times the rough start below has been looked up again (GO_ROUGH_TRIES); the page back in view starts again.
   const roughTries = useRef(0);
   const roughBusy = useRef(false);
-  // Go's start is looked up again, with no cached fix, when the page or the phone app comes back into view after being
-  // away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18), so the dot and the first destination picked start
-  // from where the rider is now. When the rider has moved (goFollowTo) and the old dot was in view, the map moves to them. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
+  // Back in view after being away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18): Go's start is looked up
+  // again with no cached fix; if the rider moved (goFollowTo) and the old dot was in view, the map follows. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
   // looks it up itself (goPickAction).
   useEffect(() => {
     const refresh = async () => {
@@ -3050,8 +3049,10 @@ export function App() {
       if (document.visibilityState !== "visible" || modeRef.current !== "go" || (pointsRef.current.length > 0 && !rebalanceFollows.current())) return;
       const was = goStartRef.current;
       if (!goBackInViewLooks(was)) return;
-      // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words).
-      const result = await locateForGo(true, true);
+      // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words). The follow and rough
+      // look-ups wait meanwhile, so neither moves the start first.
+      roughBusy.current = true;
+      const result = await locateForGo(true, true).finally(() => { roughBusy.current = false; });
       if (result === null) return;
       if (goWaitingRef.current()) {
         goSettleRef.current(result);
@@ -3060,8 +3061,7 @@ export function App() {
       if (!result.ok || !insideCoverage(result.fix.point)) return;
       const follows = rebalanceFollows.current();
       if (goStartRef.current.kind === "here" && (pointsRef.current.length === 0 || follows)) {
-        // Nothing else set the start meanwhile, the rider has moved and the old dot was in view: the map follows.
-        const fly = goStartRef.current === was && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
+        const fly = goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
         setHere(result.fix);
         setGoStart(goHereStart(result.fix.point));
         if (follows) rebalanceFrom.current(result.fix.point);
