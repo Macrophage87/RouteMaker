@@ -6767,13 +6767,9 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
   newsroom search in the last 120 days. "Local traffic only" is not a closure; a road "closed to
   motor vehicles" is, unless the page lets bicycles through (v0.44.0).
-- **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`). The NPS parks' pages load their alerts by
-  script, so the agent's read of Rock Creek's conditions page never held them, and the NPS feed
-  above makes them only park-level notices: Beach Drive's closure of 2026-12-18 to 21 was missed.
-  Each park in `dc_closures.NPS_PARKS` (rocr, nama, gwmp, choh, anac) is now a page whose text is
-  followed by its "Park Closure", "Danger" and "Caution" alerts from `developer.nps.gov`, read
-  with the worker's `NPS_API_KEY` (the `X-Api-Key` header). Without the key each park is its page
-  alone and the run line says "NPS alerts not read (no NPS_API_KEY)".
+- **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
+  Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
+  the key: page only, and the run line says so.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and

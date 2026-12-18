@@ -238,7 +238,10 @@ SOURCES = (
         "Washington, DC",
     ),
     Source(
-        "gwmp", "NPS, George Washington Memorial Parkway", dc_closures.PARKS["gwmp"].url, "Virginia"
+        "gwmp",
+        "NPS, George Washington Memorial Parkway",
+        dc_closures.PARKS["gwmp"].url,
+        "Virginia and Maryland",
     ),
     Source("anac", "NPS, Anacostia Park", dc_closures.PARKS["anac"].url, "Washington, DC"),
 )
@@ -443,9 +446,7 @@ def mpd_release(page: str) -> str:
     )
 
 
-# An NPS park's alerts (Rock Creek's Beach Drive closure of 2026-12-18 was missed): its pages
-# load them by script, so their text lacks them. The NPS API gives them with the owner's key
-# (`closure_sources.NPS_KEY_ENV`, sent as a header, never in a URL); without it, the page only.
+# Rock Creek's Beach Drive closure (2026-12-18) was missed: park pages load alerts by script.
 NPS_ALERTS = closure_sources.URLS[closure_sources.NPS]
 
 

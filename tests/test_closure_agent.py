@@ -1018,6 +1018,17 @@ def test_without_the_nps_key_a_park_is_its_page_alone(monkeypatch) -> None:
     assert len(asked) == 1
 
 
+def test_a_failed_alerts_read_fails_the_park_read(monkeypatch) -> None:
+    """A failed alerts read fails the park's read, so none of its closures is ended."""
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+
+    def get(url, headers=None):
+        return "<html>busy</html>" if "developer.nps.gov" in url else CONDITIONS
+
+    with pytest.raises(ValueError):
+        agent.read(agent.BY_KEY["rocr"], get)
+
+
 @db
 def test_a_park_alerts_road_closure_to_motor_vehicles_is_entered(live, monkeypatch) -> None:
     """A road closed to motor vehicles counts unless the agency lets bicycles through (the
