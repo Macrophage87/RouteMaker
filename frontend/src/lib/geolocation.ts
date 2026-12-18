@@ -43,13 +43,35 @@ export const RETRY_WATCHDOG_MS = RETRY_OPTIONS.timeout + 5_000;
  */
 export const PROMPT_WATCHDOG_MS = 60_000;
 
+/** A position as the browser gives it; `timestamp` is when the phone took the fix (ms since 1970). */
+export interface GeoPosition {
+  coords: { latitude: number; longitude: number; accuracy: number };
+  timestamp?: number;
+}
+
 /** The part of the browser's Geolocation the page uses. */
 export interface GeoApi {
   getCurrentPosition(
-    ok: (position: { coords: { latitude: number; longitude: number; accuracy: number } }) => void,
+    ok: (position: GeoPosition) => void,
     fail: (error: { code: number }) => void,
     options?: { enableHighAccuracy?: boolean; timeout?: number; maximumAge?: number },
   ): void;
+}
+
+/**
+ * Leeway past the look-up's own maximumAge before a fix counts as old (the owner, 2026-12-18: Go "got a location from
+ * the day prior"). An Android phone that has not looked for a while can answer first with the last place it
+ * remembers, whatever maximumAge asked; such a fix is set aside and the look-up asks again. Our default,
+ * unmeasured: room for a phone clock a little off.
+ */
+export const OLD_FIX_LEEWAY_MS = 30_000;
+/** How soon the phone is asked again after an old fix. Our default, unmeasured. */
+export const OLD_FIX_AGAIN_MS = 1_000;
+
+/** Whether a fix was taken longer ago than the look-up allows (a fix with no time is taken as new). */
+export function fixTooOld(timestamp: number | undefined, maximumAge: number, now: number = Date.now()): boolean {
+  if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return false;
+  return now - timestamp > maximumAge + OLD_FIX_LEEWAY_MS;
 }
 
 /** The part of a PermissionStatus the watchdog reads: whether the prompt is open, and when that changes. */
@@ -188,6 +210,8 @@ function attempt(
     let status: PermissionLike | undefined;
     const fire = () => settle({ ok: false, reason: "timeout" }, true);
     let timer = setTimeout(fire, watchdogMs);
+    // The next ask after an old fix (below).
+    let again: ReturnType<typeof setTimeout> | undefined;
     const restart = (ms: number) => {
       clearTimeout(timer);
       timer = setTimeout(fire, ms);
@@ -201,6 +225,7 @@ function attempt(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(again);
       status?.removeEventListener("change", answered);
       resolve({ result, watchdog });
     };
@@ -213,21 +238,32 @@ function attempt(
       },
       () => undefined,
     );
-    try {
-      api.getCurrentPosition(
-        ({ coords }) => {
-          if (!usable(coords.latitude, coords.longitude)) {
-            settle({ ok: false, reason: "unavailable" });
-            return;
-          }
-          settle({ ok: true, fix: { point: [coords.longitude, coords.latitude], accuracyM: cleanAccuracy(coords.accuracy) } });
-        },
-        (error) => settle({ ok: false, reason: failureFor(error.code) }),
-        { ...options },
-      );
-    } catch {
-      settle({ ok: false, reason: "unavailable" });
-    }
+    const take = ({ coords }: GeoPosition) => {
+      if (!usable(coords.latitude, coords.longitude)) {
+        settle({ ok: false, reason: "unavailable" });
+        return;
+      }
+      settle({ ok: true, fix: { point: [coords.longitude, coords.latitude], accuracyM: cleanAccuracy(coords.accuracy) } });
+    };
+    const failed = (error: { code: number }) => settle({ ok: false, reason: failureFor(error.code) });
+    // An old fix (fixTooOld) is set aside, and the phone is asked again for a new one (no cached fix) every
+    // OLD_FIX_AGAIN_MS until the watchdog: the first ask woke its GPS, so a new fix follows.
+    const ask = (asked: { enableHighAccuracy: boolean; timeout: number; maximumAge: number }) => {
+      try {
+        api.getCurrentPosition(
+          (position) => {
+            if (settled) return;
+            if (!fixTooOld(position.timestamp, asked.maximumAge)) take(position);
+            else again = setTimeout(() => !settled && ask({ ...options, maximumAge: 0 }), OLD_FIX_AGAIN_MS);
+          },
+          failed,
+          { ...asked },
+        );
+      } catch {
+        settle({ ok: false, reason: "unavailable" });
+      }
+    };
+    ask(options);
   });
 }
 

@@ -41,6 +41,8 @@ import {
   locateSupport,
   locationMatches,
   locationSaid,
+  fixTooOld,
+  OLD_FIX_LEEWAY_MS,
   maxPointsNotice,
   movedFromHere,
   placeFix,
@@ -891,4 +893,26 @@ test("the Home Screen app's denied notice gets the iPhone Settings steps; no oth
   for (const file of ["../app/Go.tsx", "../app/Planner.tsx", "../RoamMode.tsx", "../RideMode.tsx"]) {
     assert.match(readFileSync(new URL(file, import.meta.url), "utf8"), /<IosLocationHelp notice=/, file);
   }
+});
+
+test("an old fix (yesterday's, remembered by the phone) is set aside for a new one (the owner, 2026-12-18)", async () => {
+  const now = Date.now();
+  assert.equal(fixTooOld(undefined, 30_000, now), false, "no time given: taken as new");
+  assert.equal(fixTooOld(now - 30_000 - OLD_FIX_LEEWAY_MS, 30_000, now), false);
+  assert.equal(fixTooOld(now - 30_000 - OLD_FIX_LEEWAY_MS - 1, 30_000, now), true);
+  const yesterday = now - 24 * 60 * 60_000;
+  // The phone's first answer is the remembered fix; asked again with no cached fix, it gives a new one.
+  const asked: (number | undefined)[] = [];
+  const api: GeoApi = {
+    getCurrentPosition: (success, _fail, options) => {
+      asked.push(options?.maximumAge);
+      const old = asked.length === 1;
+      success({ coords: { latitude: old ? 38.0 : 38.9, longitude: old ? -77.0 : -77.03, accuracy: 8 }, timestamp: old ? yesterday : Date.now() });
+    },
+  };
+  assert.deepEqual(await locate(env(api)), { ok: true, fix: { point: [-77.03, 38.9], accuracyM: 8 } });
+  assert.deepEqual(asked, [30_000, 0]);
+  // Only ever old: never the answer; the look-up ends as a timeout at its watchdog.
+  const stuck: GeoApi = { getCurrentPosition: (success) => success({ coords: { latitude: 38.0, longitude: -77.0, accuracy: 10 }, timestamp: yesterday }) };
+  assert.deepEqual(await locate(env(stuck), { first: 2_500, retry: 2_500 }), { ok: false, reason: "timeout" });
 });
