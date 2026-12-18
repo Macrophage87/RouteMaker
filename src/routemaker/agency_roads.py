@@ -2373,6 +2373,7 @@ def overlay(
         and tags.get("highway") not in PENNDOT_UNPOSTED_KEPT_HIGHWAYS
     ):
         agency_speed = None
+        disagreements.append("maxspeed: PennDOT 55 read as its unposted default")
     if agency_speed is not None and not (agency in SPEED_FILLS_ONLY and osm_speed):
         out["maxspeed"] = f"{agency_speed} mph"
         sources["maxspeed"] = agency
