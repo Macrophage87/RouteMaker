@@ -3038,7 +3038,8 @@ export function App() {
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   // How many times the rough start below has been looked up again (GO_ROUGH_TRIES); the page back in view starts again.
   const roughTries = useRef(0);
-  const roughBusy = useRef(false);
+  // Look-ups running (rough, follow, back in view): busy while not 0, so one ending never clears another's.
+  const roughBusy = useRef(0);
   // Back in view after being away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18): Go's start is looked up
   // again with no cached fix; if the rider moved (goFollowTo) and the old dot was in view, the map follows. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
   // looks it up itself (goPickAction).
@@ -3051,8 +3052,8 @@ export function App() {
       if (!goBackInViewLooks(was)) return;
       // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words). The follow and rough
       // look-ups wait meanwhile, so neither moves the start first.
-      roughBusy.current = true;
-      const result = await locateForGo(true, true).finally(() => { roughBusy.current = false; });
+      roughBusy.current += 1;
+      const result = await locateForGo(true, true).finally(() => { roughBusy.current -= 1; });
       if (result === null) return;
       if (goWaitingRef.current()) {
         goSettleRef.current(result);
@@ -3086,9 +3087,9 @@ export function App() {
       const before = hereRef.current?.accuracyM ?? 0;
       if (was.kind !== "here" || !goRoughAgain(was, before, roughTries.current)) return;
       roughTries.current += 1;
-      roughBusy.current = true;
+      roughBusy.current += 1;
       void locate(geoEnv, undefined, undefined, true).then((result) => {
-        roughBusy.current = false;
+        roughBusy.current -= 1;
         if (!result.ok || !insideCoverage(result.fix.point)) return;
         // Anything else that set the start meanwhile (Locate, a pick, a typed start) wins.
         if (!inGo() || goStartRef.current !== was) return;
@@ -3114,9 +3115,9 @@ export function App() {
       if (document.visibilityState !== "visible" || !inGo() || roughBusy.current) return;
       const was = goStartRef.current;
       if (was.kind !== "here" || goRough(hereRef.current?.accuracyM ?? 0)) return;
-      roughBusy.current = true;
+      roughBusy.current += 1;
       void locate(geoEnv, undefined, undefined, true).then((result) => {
-        roughBusy.current = false;
+        roughBusy.current -= 1;
         if (!result.ok) return;
         // Anything else that set the start meanwhile (Locate, a pick, a typed start) wins.
         if (!inGo() || goStartRef.current !== was) return;

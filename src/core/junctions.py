@@ -461,7 +461,8 @@ def _two_ends(shape: str) -> str:
 
 
 # The fields of a `RawJunction` that `node_from_locate` reads, and the only ones its node
-# depends on besides the answers (`_node_kept`'s key; tests/test_speed_hill_climb.py holds it to them).
+# depends on besides the answers (`_node_kept`'s key; tests/test_speed_hill_climb.py holds it
+# to them).
 NODE_RAW_FIELDS = ("in_edge_id", "out_edge_id", "out_way", "out_heading", "back_edge_ids")
 
 

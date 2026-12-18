@@ -97,6 +97,44 @@ def test_it_is_named_after_the_home_area(with_area) -> None:
     ]
 
 
+def test_a_point_in_both_areas_boxes_goes_by_the_outline(settings) -> None:
+    # Virginia is listed first and its north box reaches western Maryland and West Virginia.
+    settings.COVERAGE_JOINED = joined("virginia", NAME)
+    for place in (FROSTBURG, OAKLAND_MD, BERKELEY_SPRINGS, ROMNEY):
+        assert coverage.joined_area_of(*place) == NAME, place
+    assert coverage.joined_area_of(-78.46, 38.66) == "virginia"  # Luray, in the Shenandoah
+    assert coverage.joined_area_of(*HARRISONBURG) == "virginia"
+
+
+def test_the_outline_test_needs_no_shapely(settings, monkeypatch) -> None:
+    # The api image has GeoDjango's GEOS but not shapely (docker/requirements-api.txt).
+    import sys
+
+    for module in [m for m in sys.modules if m == "shapely" or m.startswith("shapely.")]:
+        monkeypatch.delitem(sys.modules, module)
+    monkeypatch.setitem(sys.modules, "shapely", None)
+    settings.COVERAGE_JOINED = joined("virginia", NAME)
+    assert coverage.joined_area_of(*ROMNEY) == NAME
+    assert coverage.joined_area_of(*HARRISONBURG) == "virginia"
+
+
+def test_in_both_boxes_and_neither_outline_the_first_listed_wins(settings, tmp_path) -> None:
+    def square(name: str, west: float, east: float) -> str:
+        ring = [[west, 39.0], [east, 39.0], [east, 39.2], [west, 39.2], [west, 39.0]]
+        path = tmp_path / f"{name}.geojson"
+        path.write_text(json.dumps({"type": "Polygon", "coordinates": [ring]}))
+        return str(path)
+
+    box = (-79.0, 39.0, -78.6, 39.2)  # beyond the home box, in both areas' boxes
+    settings.COVERAGE_JOINED = {
+        "first": {"boxes": [box], "outline": square("first", -79.0, -78.9)},
+        "second": {"boxes": [box], "outline": square("second", -78.7, -78.6)},
+    }
+    assert coverage.joined_area_of(-78.95, 39.1) == "first"
+    assert coverage.joined_area_of(-78.65, 39.1) == "second"
+    assert coverage.joined_area_of(-78.8, 39.1) == "first"  # in neither outline
+
+
 @pytest.mark.parametrize("names", [(NAME,), ("virginia", NAME)])
 def test_the_home_area_is_one_ring(settings, names) -> None:
     from shapely.geometry import Polygon, box

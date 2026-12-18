@@ -76,11 +76,11 @@ OVERRIDES: dict = {
         "hierarchy": True,
         "shortcuts": True,
         "concurrency": 4,
-        # Router memory (reports/router-memory-2026-12-17). The routers read tiles.tar through
-        # an mmap, so each cached tile costs one pointer and counts as 1 KB: 64 MB still holds
-        # 65,536 tiles, far more than a graph has, and only shrinks the cache's reserve. The
-        # simple cache is a hash map; the default flat cache allocates an 8.5 MB index per
-        # reader, two readers per worker. Both caches hand back the same tiles.
+        # Router memory (router-memory-2026-12-17 in the project files). The routers read tiles.tar
+        # through an mmap, so each cached tile costs one pointer and counts as 1 KB: 64 MB still
+        # holds 65,536 tiles, far more than a graph has, and only shrinks the cache's reserve. The
+        # simple cache is a hash map; the default flat cache allocates an 8.5 MB index per reader,
+        # two readers per worker. Both caches hand back the same tiles.
         "max_cache_size": 64 * 1024 * 1024,
         "use_simple_mem_cache": True,
     },

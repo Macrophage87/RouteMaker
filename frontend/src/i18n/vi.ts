@@ -2318,7 +2318,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "Nam Maryland",
   "Central Virginia": "Trung Virginia",
   "Shenandoah Valley": "Thung lũng Shenandoah",
-  "Western Maryland": "Tây Maryland",
+  "Western Maryland and West Virginia": "Tây Maryland và Tây Virginia",
   "Greater Pittsburgh": "Vùng Pittsburgh",
   "Go starts on {ride}.": "Go bắt đầu với {ride}.",
   "My ride types": "Kiểu đạp xe của tôi",
