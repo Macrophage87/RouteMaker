@@ -70,7 +70,7 @@ x-logging: &logging
 
 # The routers' allocator (glibc: the Valhalla image is ubuntu:24.04). By default glibc gives a
 # many-threaded process up to eight malloc arenas per core, and each keeps the memory its
-# threads freed; two arenas keep less (reports/router-memory-2026-12-17). A fixed mmap
+# threads freed; two arenas keep less (router-memory-2026-12-17 in the project files). A fixed mmap
 # threshold (our default, measured on a synthetic bench: HILL-CLIMB.md there) stops glibc
 # raising it after each freed search, so label arrays over 4 MiB go back to the kernel after the
 # request instead of staying in the heap. Allocation only: routes do not change.

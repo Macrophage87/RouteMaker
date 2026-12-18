@@ -6091,7 +6091,7 @@ straight line without asking the router.
 ## Router memory settings (v0.44.0)
 
 Four settings cut the routers' memory without changing a route (the owner's pick from
-`reports/router-memory-2026-12-17`). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
+`router-memory-2026-12-17` in the project files). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
 frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
 100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
 index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
@@ -6102,7 +6102,7 @@ on a synthetic test graph at three workers against the old settings: every answe
 (route with alternates, trace, isochrone, matrix, height; one client and four at once). Peak memory
 545 MB to 296 MB with one client, 686 MB to about 500 MB with four; memory held after the load 557 MB
 to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
-their arrays back in). Beta's figures will differ (`reports/router-memory-2026-12-17/HILL-CLIMB.md`).
+their arrays back in). Beta's figures will differ (its `HILL-CLIMB.md` in the project files).
 Worker counts and memory caps are unchanged until measured on the beta.
 
 ## After a rebuild: restart the routers
