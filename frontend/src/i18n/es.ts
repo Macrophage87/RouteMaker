@@ -2990,7 +2990,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Southern Maryland": "Sur de Maryland",
   "Central Virginia": "Virginia central",
   "Shenandoah Valley": "Valle de Shenandoah",
-  "Western MD and WV": "Oeste de Maryland y Virginia Occidental",
+  "Western Maryland and West Virginia": "Oeste de Maryland y Virginia Occidental",
   "Greater Pittsburgh": "Gran Pittsburgh",
   "Keyboard shortcuts": "Atajos de teclado",
   "Go to the search box": "Ir al cuadro de búsqueda",

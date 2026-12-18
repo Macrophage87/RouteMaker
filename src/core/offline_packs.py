@@ -281,7 +281,7 @@ JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
     "western-md-pittsburgh": (
         Region(
             id="md-west",
-            name="Western MD and WV",
+            name="Western Maryland and West Virginia",
             # Hancock to Cumberland, Frostburg and Garrett County: the C&O Canal's upper end,
             # the Western Maryland Rail Trail and the GAP's first miles; and from 2026-12-17 West
             # Virginia down to the Virginia line (Berkeley Springs, Romney, Moorefield, Seneca
