@@ -4,7 +4,9 @@ The owner, 2026-11-28: "build it now, as if this computer is off, then it would 
 is more useful", and "Should we expand further than just those 3 agencies? there's a bunch",
 "Roadway too". The agencies below post their trail and road closures only as words on a page,
 with no feed: the feeds that exist (DDOT, MPD, AlertDC, NPS, SHA, MoCo, the work zones) have
-their own readers (`core.closure_sources`, `core.workzones`).
+their own readers (`core.closure_sources`, `core.workzones`). The NPS parks' alerts, which the
+NPS feed gives only as park-level notices, are read here too, after each park's page
+(`nps_alerts`, v0.44.0).
 
 - **Reading.** Every hour (config.procrastinate `run_closure_agent`) each page in `SOURCES` is
   read and made plain text. Only a page whose text changed since the last read is sent to Claude
@@ -62,7 +64,7 @@ from django.utils import timezone
 from routemaker import dc_closures, osm_place
 from routemaker import park_alerts as pa
 
-from . import closure_feed, stress_edits
+from . import closure_feed, closure_sources, stress_edits
 from . import reviewed_closures as rc
 from .models import BikeshareFeedCache, ReviewedClosure
 from .runs import STALE_AFTER
@@ -97,8 +99,9 @@ ASK_TRIES = 3
 # Tries counted from this release on (the state row keeps it): see run().
 TRIES_FROM = "0.31.2"
 # Each page is read afresh once from this release on (the state row keeps it): its last reading
-# was asked under an older prompt (v0.33.1: one-place structures were left out).
-READ_AFRESH_FROM = "0.33.1"
+# was asked under an older prompt (v0.33.1: one-place structures were left out; v0.44.0: a road
+# closed to motor vehicles counts unless the page lets bicycles through).
+READ_AFRESH_FROM = "0.44.0"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -227,6 +230,17 @@ SOURCES = (
         "Laurel, Maryland",
     ),
     Source("mpd", "DC Metropolitan Police Department", MPD_LIST, "Washington, DC"),
+    # The other NPS parks the DC notices cover (`dc_closures.NPS_PARKS`): their alerts below.
+    Source(
+        "nama",
+        "NPS, National Mall and Memorial Parks",
+        dc_closures.PARKS["nama"].url,
+        "Washington, DC",
+    ),
+    Source(
+        "gwmp", "NPS, George Washington Memorial Parkway", dc_closures.PARKS["gwmp"].url, "Virginia"
+    ),
+    Source("anac", "NPS, Anacostia Park", dc_closures.PARKS["anac"].url, "Washington, DC"),
 )
 BY_KEY = {s.key: s for s in SOURCES}
 
@@ -240,7 +254,8 @@ SYSTEM = (
 
 List each closure the page states that closes one named way (a trail, path, towpath or road) to
 people on bicycles between two places on that way, so the planner can route round it. A road
-closed to traffic counts; a lane closure, a closed building, parking lot, field or programme does
+closed to traffic counts, and so does one closed to motor vehicles unless the page says people on
+bicycles may still use it; a lane closure, a closed building, parking lot, field or programme does
 not. A detour counts as a closure of the way it takes riders off. A street open to local traffic
 only, or only posted no parking, is not closed.
 
@@ -359,12 +374,14 @@ def _site(url: str) -> str | None:
     return host.removeprefix("www.") or None
 
 
-def http_get(url: str, limit: int = PAGE_READ_MAX, opener=None) -> str:
+def http_get(url: str, limit: int = PAGE_READ_MAX, opener=None, headers: dict | None = None) -> str:
     """One page, following a move only on the same site (`REDIRECTS_MAX` at most)."""
     opener = opener or _OPENER
     site, current = _site(url), url
     for _ in range(REDIRECTS_MAX + 1):
-        request = urllib.request.Request(current, headers={"User-Agent": USER_AGENT})
+        request = urllib.request.Request(
+            current, headers={"User-Agent": USER_AGENT, **(headers or {})}
+        )
         try:
             with opener.open(request, timeout=FETCH_TIMEOUT_S) as answer:
                 return answer.read(limit).decode("utf-8", "replace")
@@ -426,10 +443,47 @@ def mpd_release(page: str) -> str:
     )
 
 
+# An NPS park's alerts (Rock Creek's Beach Drive closure of 2026-12-18 was missed): its pages
+# load them by script, so their text lacks them. The NPS API gives them with the owner's key
+# (`closure_sources.NPS_KEY_ENV`, sent as a header, never in a URL); without it, the page only.
+NPS_ALERTS = closure_sources.URLS[closure_sources.NPS]
+
+
+def nps_alerts(park: str, get=http_get) -> str:
+    """An NPS park's alerts that may close a way (`dc_closures.NPS_CATEGORIES`), as text."""
+    query = urllib.parse.urlencode({"parkCode": park, "limit": 50})
+    answer = json.loads(
+        get(f"{NPS_ALERTS}?{query}", headers={"X-Api-Key": closure_sources.nps_key()})
+    )
+    data = answer.get("data") if isinstance(answer, dict) else None
+    if not isinstance(data, list):
+        raise ValueError("not an NPS alerts answer")
+    items = []
+    for alert in sorted((a for a in data if isinstance(a, dict)), key=lambda a: str(a.get("id"))):
+        if str(alert.get("category") or "").strip().lower() not in dc_closures.NPS_CATEGORIES:
+            continue
+        if str(alert.get("parkCode") or "").strip().lower() != park:
+            continue
+        words = page_text(f"<p>{alert.get('title') or ''}: {alert.get('description') or ''}</p>")
+        day = str(alert.get("lastIndexedDate") or "")[:10]
+        items.append(f"{words} (updated {day})" if day else words)
+    return "\n\n".join(items)
+
+
 def read(source: Source, get=http_get, today: date | None = None, clock=time.monotonic) -> str:
     """The text Claude reads for one source. The three watched agencies' items as their tested
     readers give them (NOVA's alerts are a page each, linked from its home page); MPD's
-    advisories, a page each (`mpd_links`); the rest, the page's text."""
+    advisories, a page each (`mpd_links`); the rest, the page's text. An NPS park's alerts
+    (`nps_alerts`) follow its page's text where the worker has the NPS key."""
+    text = _read(source, get, today, clock)
+    if source.key in dc_closures.NPS_PARKS and closure_sources.nps_key():
+        alerts = nps_alerts(source.key, get)
+        if alerts:
+            text = f"{text}\n\nThe park's alerts:\n{alerts}"
+    return text
+
+
+def _read(source: Source, get, today: date | None, clock) -> str:
     if source.key == "mpd":
         # A changed search or an error page fails the read, so no advisory's closure is ended.
         until = clock() + MPD_BUDGET_S
@@ -922,6 +976,8 @@ def run(
     never = sorted(s.key for s in SOURCES if not (pages.get(s.key) or {}).get("good_at"))
     if never:
         parts.append("never read: " + ", ".join(never))
+    if not closure_sources.nps_key() and any(s.key in dc_closures.NPS_PARKS for s in SOURCES):
+        parts.append(f"NPS alerts not read (no {closure_sources.NPS_KEY_ENV})")
     problems = []
     held = state.get("held") or {}
     if held and now - datetime.fromisoformat(held["at"]) < timedelta(seconds=HOLD_ALERT_S):

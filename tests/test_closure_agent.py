@@ -974,3 +974,77 @@ def test_an_mpd_advisory_is_read_and_its_closure_entered(live, monkeypatch) -> N
     line = ran(get=mpd_get([], "<html>Service unavailable</html>"), client=claude)
     assert "failed mpd (ValueError)" in line and "ended 0" in line, line
     assert ReviewedClosure.objects.get().ended_at is None
+
+
+# Rock Creek Park's alerts from the NPS API, saved from developer.nps.gov on 2026-12-18. The
+# park's own pages load them by script, so the agent's read of its conditions page missed
+# Beach Drive's closure of Dec. 18 to 21 (v0.44.0).
+NPS_ROCR = (CLOSURES / "nps-rocr-alerts.json").read_text()
+CONDITIONS = "<html><body><h1>Current Conditions</h1><p>Check the alerts.</p></body></html>"
+
+
+def nps_get(asked: list):
+    def get(url, headers=None):
+        asked.append((url, headers))
+        if url.startswith(agent.NPS_ALERTS):
+            return NPS_ROCR
+        assert url == agent.BY_KEY["rocr"].page, url
+        return CONDITIONS
+
+    return get
+
+
+def test_each_nps_park_is_read_with_its_alerts(monkeypatch) -> None:
+    """The alerts follow the park page's words, asked with the key in a header, not the URL."""
+    assert set(agent.dc_closures.NPS_PARKS) <= set(agent.BY_KEY)
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    asked: list = []
+    text = agent.read(agent.BY_KEY["rocr"], nps_get(asked), date(2026, 12, 18))
+    assert text.startswith("Current Conditions")
+    assert "Beach Drive will be closed to motor vehicles from Rock Creek Parkway to Porter" in text
+    assert "Temporary Closure on Rock Creek & Potomac Parkway" in text
+    assert "Waterside Drive" not in text  # an "Information" alert, as the NPS notices leave out
+    (url, headers) = asked[1]
+    assert "parkCode=rocr" in url and "test-key" not in url
+    assert headers == {"X-Api-Key": "test-key"}
+
+
+def test_without_the_nps_key_a_park_is_its_page_alone(monkeypatch) -> None:
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+    asked: list = []
+    assert (
+        agent.read(agent.BY_KEY["rocr"], nps_get(asked)) == "Current Conditions\nCheck the alerts."
+    )
+    assert len(asked) == 1
+
+
+@db
+def test_a_park_alerts_road_closure_to_motor_vehicles_is_entered(live, monkeypatch) -> None:
+    """A road closed to motor vehicles counts unless the agency lets bicycles through (the
+    project's rule: unclear bicycle access is closed)."""
+    rule = " ".join(agent.SYSTEM.split())
+    assert "closed to motor vehicles unless the page says people on bicycles may still" in rule
+    monkeypatch.setattr(agent, "SOURCES", (agent.BY_KEY["rocr"],))
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    beach = dict(
+        TREE,
+        way="Beach Drive",
+        from_place="Rock Creek Parkway",
+        to_place="Porter Street",
+        first_day="2026-12-18",
+        last_day=today(3),
+        reason="bridge replacement deliveries",
+    )
+    claude = Claude([beach])
+    line = ran(get=nps_get([]), client=claude)
+    assert "entered 1" in line and "NPS alerts not read" not in line, line
+    (ask,) = claude.asks
+    assert "Edgewater Stables bridge replacement" in ask["messages"][0]["content"]
+    row = ReviewedClosure.objects.get()
+    assert row.agent_key.startswith("a:rocr:")
+    (said,) = workzones.closures_on(LINE)["closures"]
+    assert said["source"] == "nps.gov", said  # the agency's page, never the API's address
+    assert row.reason == "Beach Drive closed: bridge replacement deliveries (NPS, Rock Creek Park)"
+
+    monkeypatch.delenv("NPS_API_KEY")
+    assert "NPS alerts not read (no NPS_API_KEY)" in ran(get=nps_get([]), client=claude)
