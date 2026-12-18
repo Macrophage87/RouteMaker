@@ -912,7 +912,22 @@ test("an old fix (yesterday's, remembered by the phone) is set aside for a new o
   };
   assert.deepEqual(await locate(env(api)), { ok: true, fix: { point: [-77.03, 38.9], accuracyM: 8 } });
   assert.deepEqual(asked, [30_000, 0]);
-  // Only ever old: never the answer; the look-up ends as a timeout at its watchdog.
-  const stuck: GeoApi = { getCurrentPosition: (success) => success({ coords: { latitude: 38.0, longitude: -77.0, accuracy: 10 }, timestamp: yesterday }) };
+  // Only ever the same old fix: never the answer; the look-up ends as a timeout at its watchdog, and asks no more.
+  let asks = 0;
+  const stuck: GeoApi = {
+    getCurrentPosition: (success) => {
+      asks += 1;
+      success({ coords: { latitude: 38.0, longitude: -77.0, accuracy: 10 }, timestamp: yesterday });
+    },
+  };
   assert.deepEqual(await locate(env(stuck), { first: 2_500, retry: 2_500 }), { ok: false, reason: "timeout" });
+  const askedByWatchdog = asks;
+  await new Promise((done) => setTimeout(done, 1_500));
+  assert.equal(asks, askedByWatchdog, "no ask after the watchdog");
+  // A phone clock running ahead makes a new fix look old: asked again, a fix taken after the first is new.
+  const ahead = now - 5 * 60_000;
+  let n = 0;
+  const skewed: GeoApi = { getCurrentPosition: (success) => success({ coords: { latitude: 38.9, longitude: -77.03, accuracy: 8 }, timestamp: ahead + 1_000 * n++ }) };
+  assert.deepEqual(await locate(env(skewed)), { ok: true, fix: { point: [-77.03, 38.9], accuracyM: 8 } });
+  assert.equal(n, 2);
 });

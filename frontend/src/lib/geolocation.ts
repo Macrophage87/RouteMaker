@@ -247,14 +247,21 @@ function attempt(
     };
     const failed = (error: { code: number }) => settle({ ok: false, reason: failureFor(error.code) });
     // An old fix (fixTooOld) is set aside, and the phone is asked again for a new one (no cached fix) every
-    // OLD_FIX_AGAIN_MS until the watchdog: the first ask woke its GPS, so a new fix follows.
+    // OLD_FIX_AGAIN_MS until the watchdog: the first ask woke its GPS, so a new fix follows. Asked again, any fix
+    // taken after the set-aside one is new, so a phone clock running ahead never sets aside every fix.
+    let oldAt: number | undefined;
     const ask = (asked: { enableHighAccuracy: boolean; timeout: number; maximumAge: number }) => {
       try {
         api.getCurrentPosition(
           (position) => {
             if (settled) return;
-            if (!fixTooOld(position.timestamp, asked.maximumAge)) take(position);
-            else again = setTimeout(() => !settled && ask({ ...options, maximumAge: 0 }), OLD_FIX_AGAIN_MS);
+            const isNew = oldAt === undefined ? !fixTooOld(position.timestamp, asked.maximumAge) : !(typeof position.timestamp === "number" && position.timestamp <= oldAt);
+            if (isNew) {
+              take(position);
+              return;
+            }
+            oldAt ??= position.timestamp;
+            again = setTimeout(() => !settled && ask({ ...options, maximumAge: 0 }), OLD_FIX_AGAIN_MS);
           },
           failed,
           { ...asked },
