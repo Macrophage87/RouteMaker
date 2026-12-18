@@ -1132,18 +1132,32 @@ def parse_penndot(properties: Mapping) -> RoadFacts | None:
     return None
 
 
-def penndot_count(properties: Mapping) -> tuple[int, int | None] | None:
+def penndot_carriageway(properties: Mapping) -> str | None:
+    """The direction (`DIR_IND` N, S, E or W) of a `roadwaytraffic` record that is one
+    carriageway of a divided road; None for a two-way record, a one-way street (`O`) or a
+    ramp (route 8000 to 8999), whose count is the whole road's."""
+    direction = (properties.get("DIR_IND") or "").strip()
+    if direction not in PENNDOT_CARRIAGEWAY:
+        return None
+    return None if _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES else direction
+
+
+def penndot_count(
+    properties: Mapping, opposite: float | None = None
+) -> tuple[int, int | None] | None:
     """A `roadwaytraffic` record's daily count both ways and the year of the count it is
-    factored from (`CUR_AADT`, `BASE_ADT_YR`). One carriageway's record (`DIR_IND` N, S, E
-    or W) counts its own direction: taken twice, the two directions alike (our default,
-    unmeasured; the other carriageway's record is not paired). A ramp's (route 8000 to
-    8999) is the whole one-way ramp's and is taken as it stands. None without a count."""
+    factored from (`CUR_AADT`, `BASE_ADT_YR`). One carriageway's record
+    (`penndot_carriageway`) counts its own direction: added to `opposite`, the other
+    carriageway's count over the same stretch, or taken twice where there is none. Added,
+    not each taken twice, because PennDOT does not always split a station's count evenly:
+    PA 228 east of Mars Crider Road carries the station's whole 16,162 a day on its
+    eastbound record and 302 on the westbound, so each taken twice gave 32,324 and 604.
+    None without a count."""
     count = _int(properties.get("CUR_AADT"))
     if not count or count <= 0:
         return None
-    ramp = _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES
-    if (properties.get("DIR_IND") or "").strip() in PENNDOT_CARRIAGEWAY and not ramp:
-        count *= 2
+    if penndot_carriageway(properties):
+        count += round(opposite) if opposite is not None else count
     return count, _int(properties.get("BASE_ADT_YR"))
 
 

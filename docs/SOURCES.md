@@ -354,8 +354,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `roadwaysegments` (`LANE_CNT` by `FAC_TYPE`, 1 one-way or one carriageway, 2 two-way;
   `SURF_TYPE`), `roadwayadmin` (`SPEED_LIMIT`, `FHWA_FUNC_CLS`), `roadwayshoulder`
   (`SHLD_PAVE_WIDTH`, each side, `SHLD_SIDE_IND`), `roadwaytraffic` (`CUR_AADT`,
-  `BASE_ADT_YR`; `DIR_IND` N, S, E or W is one carriageway's count, taken twice, except on
-  a ramp, a route numbered 8000 to 8999) and
+  `BASE_ADT_YR`; `DIR_IND` N, S, E or W is one carriageway's count, added to the other
+  carriageway's beside it (taken twice where there is none), except on a ramp, a route
+  numbered 8000 to 8999) and
   `pennsylvanialocalroads` (the surface only, from its miles of each kind; its speed, lanes
   and sidewalks are almost all empty). The speed and lanes win over OSM's on the state road
   classes (`agency_roads.STATE_ROAD_HIGHWAYS`); the shoulder (each side's) and the

@@ -9,6 +9,7 @@ onto a way.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -244,3 +245,35 @@ def test_a_state_record_stays_off_a_side_street_and_a_local_one_reaches_it() -> 
     assert _overlay(street, other) is None
     freeway = _Way(5, {"highway": "motorway", "name": "Penn Lincoln Parkway"}, LINE)
     assert _overlay(freeway, other) is None
+
+
+def test_a_divided_road_s_count_is_its_two_carriageways_added() -> None:
+    """PA 228 east of Mars Crider Road: PennDOT gives the eastbound carriageway the station's
+    whole 16,162 a day and the westbound 302, so each taken twice read 32,324 and 604. The
+    two carriageways' counts are added instead, each side the road's; where they are split
+    evenly (8,081 each way west of it) that is what twice one of them was. SR 1012's
+    two-way records stand as they are."""
+    spec = importlib.util.spec_from_file_location("install_reference_data", SCRIPT)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    path = DATA / "penndot-roadwaytraffic-mars.geojson"
+    rows = script.volume_rows(path, "penndot", None, "CUR_AADT")
+    properties = {p["OBJECTID"]: p for p in records("roadwaytraffic-mars")}
+
+    def count(route: str, segment: str, direction: str) -> int:
+        (row,) = [
+            row
+            for row in rows
+            if (p := properties[int(row["id"].split("-")[-2])])["ST_RT_NO"] == route
+            and p["SEG_BGN"] == segment
+            and p["DIR_IND"] == direction
+        ]
+        return row["aadt"]
+
+    assert (count("0228", "0130", "E"), count("0228", "0131", "W")) == (16463, 16459)
+    assert 15000 < count("0228", "0151", "W") < 20000
+    assert count("0228", "0127", "W") == 16162
+    assert (count("1012", "0010", "B"), count("1012", "0050", "B")) == (1554, 800)
+    # Without the other carriageway beside it a record is still taken twice.
+    assert A.penndot_count({"CUR_AADT": 302, "DIR_IND": "W", "ST_RT_NO": "0228"}) == (604, None)
+    assert A.penndot_count({"CUR_AADT": 302, "DIR_IND": "W"}, 16162.0) == (16464, None)

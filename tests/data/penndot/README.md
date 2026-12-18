@@ -13,3 +13,13 @@ parse_penndot`, `penndot_count`), so the tests run on the real field names and c
   to six decimals. The local roads' editor fields (`DG_CREATE_USER`, `DG_UPDATE_USER`) are left out.
 - License: the services say only "PennDOT Open Data"; no terms text was found. Used and cited
   as VDOT's are (docs/SOURCES.md).
+
+## `penndot-roadwaytraffic-mars.geojson`
+
+Every `roadwaytraffic` record of PA 228 (Mars Road, Butler County, `ST_RT_NO` 0228, segments
+0125 to 0185) and of SR 1012 (McCully Road, Cedar Run Road and Church Lane, Allegheny County),
+fetched 2026-12-18 from the same service with
+`where=(CTY_CODE='10' AND ST_RT_NO='0228' AND SEG_BGN>='0120' AND SEG_BGN<='0190') OR
+(CTY_CODE='02' AND ST_RT_NO='1012')`; the fields the count reads (and the count's type and
+station) kept, coordinates rounded to six decimals. On PA 228's divided stretch the eastbound
+records carry the station's whole count and the westbound 300 or 302.

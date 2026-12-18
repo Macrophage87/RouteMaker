@@ -125,6 +125,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import sys
@@ -344,6 +345,55 @@ def install_counties(counties: Path, target: Path) -> int:
     return len(features)
 
 
+# How far apart a divided road's two carriageways in PennDOT's traffic layer may run and
+# still be read as one road (`penndot_opposite_counts`), and how much of a carriageway the
+# other one must run beside.
+PENNDOT_PAIR_M = 60.0
+PENNDOT_PAIR_SHARE = 0.5
+
+
+def penndot_opposite_counts(features: Sequence) -> dict[int, float]:
+    """For each PennDOT carriageway record (`agency_roads.penndot_carriageway`), by its
+    position in `features` ((geometry, properties) pairs), the other carriageway's count:
+    the records of the same route in the opposite direction within PENNDOT_PAIR_M,
+    weighted by how much of this one each runs beside; none where they run beside less
+    than PENNDOT_PAIR_SHARE of it (`penndot_count` then takes its own twice)."""
+    from shapely.ops import transform
+
+    from routemaker import agency_roads
+
+    opposite = {"N": "S", "S": "N", "E": "W", "W": "E"}
+    lines: dict[int, tuple[str, str, object, float]] = {}
+    for number, (geometry, properties) in enumerate(features):
+        direction = agency_roads.penndot_carriageway(properties)
+        if direction and agency_roads.penndot_count(properties) and not geometry.is_empty:
+            route = (properties.get("ST_RT_NO") or "").strip()
+            lines[number] = (route, direction, geometry, float(properties["CUR_AADT"]))
+    if not lines:
+        return {}
+    # Metres, near enough over one region: degrees of longitude shrink with latitude.
+    latitude = sum(g.centroid.y for _r, _d, g, _c in lines.values()) / len(lines)
+    scale = math.cos(math.radians(latitude))
+    for number, (route, direction, geometry, count) in lines.items():
+        metres = transform(lambda x, y, *_z: (x * 111_320 * scale, y * 110_574), geometry)
+        lines[number] = (route, direction, metres, count)
+    by_route: dict[tuple[str, str], list[int]] = {}
+    for number, (route, direction, _g, _c) in lines.items():
+        by_route.setdefault((route, direction), []).append(number)
+    found = {}
+    for number, (route, direction, line, _count) in lines.items():
+        beside = [
+            (line.intersection(other.buffer(PENNDOT_PAIR_M, cap_style="flat")).length, count)
+            for other_number in by_route.get((route, opposite[direction]), ())
+            for _r, _d, other, count in (lines[other_number],)
+            if line.distance(other) <= PENNDOT_PAIR_M
+        ]
+        length = sum(share for share, _c in beside)
+        if line.length and length >= PENNDOT_PAIR_SHARE * line.length:
+            found[number] = sum(share * count for share, count in beside) / length
+    return found
+
+
 def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str) -> list[dict]:
     """Agency count lines in the shape `conflation.AgencyFeature` is built from.
 
@@ -398,15 +448,17 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
         )
         print(f"  {volume}: {shortened} Maryland sections cut at a busy junction")
     penndot = agency == "penndot"
+    opposite = penndot_opposite_counts(features) if penndot else {}
     for number, (geometry, properties) in enumerate(features):
         value = properties.get(aadt_property)
         if value in (None, ""):
             continue
         row_year = year
         # PennDOT's `roadwaytraffic` (`agency_roads.penndot_count`): a carriageway's count
-        # is one direction's, and each row names the year of its own count.
+        # is one direction's, added to the other carriageway's, and each row names the
+        # year of its own count.
         if penndot:
-            count = agency_roads.penndot_count(properties)
+            count = agency_roads.penndot_count(properties, opposite.get(number))
             if count is None:
                 skipped += 1
                 continue
