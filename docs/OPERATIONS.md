@@ -6770,6 +6770,10 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
+- **Every NPS unit in our areas** (v0.44.0, `routemaker.nps_units`, 70 units: DC-Baltimore,
+  Virginia, Western MD-Pittsburgh, Southwest Florida): the rest are read by their alerts alone,
+  all in one API call a run (`nps_alerts_all`). A unit with no such alert costs no ask; a failed
+  call is named once ("NPS alerts") and changes nothing. To add a unit, add it to `UNITS`.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and
