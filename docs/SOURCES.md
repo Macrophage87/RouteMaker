@@ -971,10 +971,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 
 ### Closure agent pages for more areas (2026-12-18)
 
-- The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand. Check to
-  see if there are missing closure sources and add them." Pages, each in words with no feed, read
-  every hour by the closure agent (`core.closure_agent` SOURCES) where the map serves the area;
-  each was read as text with the agent's own request on 2026-12-18:
+- The owner, 2026-12-18: "...add them." Pages with no feed, read hourly by the closure agent
+  where the map serves the area; each checked with the agent's request that day:
   - DC to Baltimore:
     - Frederick County Highway Operations, Roads Closed, <https://www.frederickcountymd.gov/5052/Roads-Closed> (`fredco`)
     - Harford County Public Works, Road Closures, <https://www.harfordcountymd.gov/1164/Road-Closures> (`harford`)
@@ -1002,14 +1000,11 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
     - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
     - USFS, Monongahela National Forest, Alerts, <https://www.fs.usda.gov/r09/monongahela/alerts> (`monnf`)
-- Left out, as their sites refuse the beta's worker (bot screens): Sarasota County, the City of
+- Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
   Roanoke, Fredericksburg, James City County, Hampton, Albemarle County and Prince William parks.
-- Use: a closure the agent can place is routed around, its lines OpenStreetMap's (ODbL); each
-  names its agency and links the page it came from. One off the map is refused.
-- The facts of a notice (which way, which stretch, which days) are used with a link to the page;
-  no notice text is republished. Not legal advice.
+- Use and credit: as "Montgomery Parks trail status and park pages" above.
 
 ### DDOT occupancy permits (TOPS)
 

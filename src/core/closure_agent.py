@@ -137,9 +137,8 @@ class Source:
     page: str
     area: str  # where its places are, for the map search ("Fairfax County, Virginia")
     alerts_only: bool = False  # an NPS unit read by its alerts alone (`NPS_UNITS`)
-    # The map area its places are in (`routemaker.coverage`, by name: "virginia",
-    # "southwest-florida"), or None for the home area. A page is read only where the map serves
-    # its area, so no ask is spent on closures no router has the ways for.
+    # The map area (coverage name) its places are in; None for the home area.
+    # Read only where served.
     map_area: str | None = None
 
 
@@ -258,10 +257,8 @@ SOURCES = (
         "Virginia and Maryland",
     ),
     Source("anac", "NPS, Anacostia Park", dc_closures.PARKS["anac"].url, "Washington, DC"),
-    # The pages below were added 2026-12-18 (the owner: "Make it a standing rule to update
-    # closure lists as we expand. Check to see if there are missing closure sources and add
-    # them"), each read that day as text with no script. A page is read only where the map
-    # serves its `map_area`; a closure off the map is refused, never entered.
+    # Added 2026-12-18 (the owner: "update closure lists as we expand");
+    # each read as plain text that day.
     # DC to Baltimore: counties' road closures and Prince George's parks' alerts.
     Source(
         "fredco",
@@ -300,8 +297,6 @@ SOURCES = (
         "Loudoun County, Virginia",
     ),
     # Virginia: its trails, state parks, national forest, and cities' and counties' alerts.
-    # Roanoke County and the New River Trail are past the map's first Virginia pass: their
-    # closures are refused until the map reaches them.
     Source(
         "vacap",
         "Virginia Capital Trail Foundation",
@@ -439,7 +434,14 @@ SOURCES = (
 # read by its alerts alone, all units' in one API call a run (`nps_alerts_all`); its home page
 # is the rider's link. A unit with no alert has a blank text and costs no ask.
 SOURCES += tuple(
-    Source(u.code, f"NPS, {u.name}", u.page, u.place, alerts_only=True)
+    Source(
+        u.code,
+        f"NPS, {u.name}",
+        u.page,
+        u.place,
+        alerts_only=True,
+        map_area=None if u.area == nps_units.DC_BALTIMORE else u.area,
+    )
     for u in nps_units.UNITS
     if u.code not in {s.key for s in SOURCES}
 )
@@ -1008,8 +1010,7 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                     closure = rc.extend(rc.WORKER, live[key].pk, last or None)
                     counts["extended"] += closure.end != before
                 elif not all(coverage.inside(p[0], p[1]) for p in line):
-                    # Off the map (`reviewed_closures.clean_line` refuses it): never held, so a
-                    # statewide page's far closures do not set off the brake's alert.
+                    # Off the map: refused, not held, so far closures don't trip the brake.
                     counts["refused"] += 1
                 elif allow is not None and counts["entered"] >= allow:
                     counts["held"] += 1
@@ -1099,7 +1100,6 @@ def run(
     asked = missed = unread = read_ok = screened = ask_failed = 0
     failed, cut, capped, gave_up, waiting, late = [], [], [], [], [], []
     # Without the NPS key the units read by their alerts alone are passed over, as before them.
-    # Only the pages of the areas the map serves (`served`).
     sources = [s for s in SOURCES if served(s) and (not s.alerts_only or closure_sources.nps_key())]
     alerts: dict | Exception | None = None
     if closure_sources.nps_key():
@@ -1110,7 +1110,7 @@ def run(
             failed.append(f"NPS alerts ({type(error).__name__})")
     # A different page first each hour, so a spent allowance does not always fall on the last
     # (hours since 1970, not the hour of the day, so every page takes its turn, not the first 24).
-    turn = int(now.timestamp() // 3600) % len(sources)
+    turn = int(now.timestamp() // 3600) % max(len(sources), 1)
     for source in sources[turn:] + sources[:turn]:
         if clock() - started > BUDGET_S:
             late.append(source.key)

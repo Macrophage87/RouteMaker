@@ -310,8 +310,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   docs/OPERATIONS.md, "The closure agent on the worker"): `api.anthropic.com`,
   `nominatim.openstreetmap.org`, `api.openstreetmap.org`, `discord.com`, and the agencies' pages:
   `www.novaparks.com`, `www.nps.gov`, `www.aacounty.org`, `www.fairfaxcounty.gov`,
-  `www.montgomeryparks.org`, `www.baltimorecountymd.gov`, `laurelmd.gov`, `mpdc.dc.gov`; from
-  2026-12-18 `www.frederickcountymd.gov`, `www.harfordcountymd.gov`, `www.washco-md.net`,
+  `www.montgomeryparks.org`, `www.baltimorecountymd.gov`, `laurelmd.gov`, `mpdc.dc.gov`,
+  `www.frederickcountymd.gov`, `www.harfordcountymd.gov`, `www.washco-md.net`,
   `local.nixle.com`, `www.loudoun.gov`, `www.virginiacapitaltrail.org`, `www.fs.usda.gov`,
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,

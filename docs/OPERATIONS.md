@@ -4194,17 +4194,17 @@ Cumberland to Pittsburgh.
 ## When the map grows to a new area
 
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
-area goes on, check for missing closure sources and add them:
+area goes on, add its closure sources:
 
 - **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
-  A page must answer the worker's `RouteMaker-closures` request with its closures in the HTML; a
-  bot screen or a page drawn by script is listed as left out, with why.
+  The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
+  out, with why.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
   owner (docs/SOURCES.md, "Work zones").
 - **Closure feeds** (`core.closure_sources`) and the NPS units in the area
-  (`dc_closures.NPS_PARKS`).
+  (`routemaker.nps_units.UNITS`).
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
@@ -6786,15 +6786,9 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
   newsroom search in the last 120 days. "Local traffic only" is not a closure; a road "closed to
   motor vehicles" is, unless the page lets bicycles through (v0.44.0).
-- **More areas** (the owner, 2026-12-18: "Make it a standing rule to update closure lists as we
-  expand"): 29 more pages, each read as text that day. Frederick, Harford and Washington counties'
-  road closures, Prince George's parks (Nixle) and Loudoun County's alerts are read now. Virginia's
-  trails, state parks, national forest and cities' and counties' alerts are read where the map
-  serves `virginia`, and FDOT District One's RoadWatch, the water district, Charlotte County and
-  Sanibel where it serves `southwest-florida` (a `Source`'s `map_area`). Garrett County, the GAP,
-  the Montour Trail, WV511 and the Monongahela National Forest wait for `western-md-pittsburgh`.
-  A closure off the map (Roanoke County and the New River Trail, past Virginia's first pass) is
-  refused, not held. "When the map grows to a new area" has the checklist.
+- **More areas** (the owner, 2026-12-18: "update closure lists as we expand"): 27 pages, listed
+  in docs/SOURCES.md. Each is read only where the map serves its `map_area`; a closure off the map
+  is refused. Checklist: "When the map grows to a new area".
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
@@ -6898,16 +6892,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   at boot before Docker starts: `/etc/tmpfiles.d/anthropic-wif.conf` holds
   `d /run/anthropic-wif 0750 root anthropic-wif -`. The worker does not ask the instance's
   metadata service for the role's own credentials.
-- **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
-  api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov,
-  mpdc.dc.gov (v0.43.0), and discord.com for the #closure-feed posts (v0.34.0). From 2026-12-18:
-  www.frederickcountymd.gov, www.harfordcountymd.gov, www.washco-md.net, local.nixle.com,
-  www.loudoun.gov, www.virginiacapitaltrail.org, www.fs.usda.gov, www.dcr.virginia.gov,
-  www.charlottesville.gov, www.roanokecountyva.gov, henrico.gov, www.rva.gov,
-  www.swflroads.com, www.sfwmd.gov, www.charlottecountyfl.gov, www.mysanibel.com; and, once the
-  map serves western Maryland and Pittsburgh, www.garrettcountymd.gov, gaptrail.org,
-  montourtrail.org and wv511.org.
+- Outbound hosts: docs/BETA-RUNBOOK.md, "Outbound hosts".
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 
