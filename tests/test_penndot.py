@@ -247,6 +247,12 @@ def test_a_state_record_stays_off_a_side_street_and_a_local_one_reaches_it() -> 
     assert _overlay(freeway, other) is None
 
 
+def test_an_unnamed_way_takes_no_local_record() -> None:
+    gravel = A.RoadFacts(A.PENNDOT_LOCAL_AGENCY, name="BERTHA STREET", surface="gravel")
+    for highway in ("residential", "unclassified"):
+        assert _overlay(_Way(9, {"highway": highway}, LINE), gravel) is None, highway
+
+
 def test_a_divided_road_s_count_is_its_two_carriageways_added() -> None:
     """PA 228 east of Mars Crider Road: PennDOT gives the eastbound carriageway the station's
     whole 16,162 a day and the westbound 302, so each taken twice read 32,324 and 604. The

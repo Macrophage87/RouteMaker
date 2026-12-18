@@ -156,6 +156,8 @@ class Adapter:
     direction_and_lanes_ignored: bool = False
     # Its record overrides OSM's own tagging where they disagree (`RECORD_WINS`).
     record_wins: bool = False
+    # A way takes its record only where the street names agree (`NAME_REQUIRED_AGENCIES`).
+    name_required: bool = False
 
 
 ADAPTERS: dict[str, Adapter] = {
@@ -168,8 +170,8 @@ ADAPTERS: dict[str, Adapter] = {
         Adapter(VDOT_AGENCY, state_roads_only=True),
         Adapter(PENNDOT_AGENCY, state_roads_only=True),
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
-        # taking a differently named local road's record.
-        Adapter(PENNDOT_LOCAL_AGENCY, classed=True),
+        # taking a differently named local road's record, and an unnamed way takes none.
+        Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
     )
 }
 
@@ -221,6 +223,9 @@ UNBUILT_HIGHWAYS = frozenset({"proposed"})
 # Ways of these classes take a street block only where the street name agrees: a
 # service road or a track runs beside a street without being it.
 NAME_REQUIRED_HIGHWAYS = frozenset({"service", "track"})
+
+# Layers whose records reach a way of any class only where the street name agrees.
+NAME_REQUIRED_AGENCIES = _agencies("name_required")
 
 # Ways of these classes are matched to a block whatever the two names say:
 # agencies and OSM name freeways differently (OSM's "Anacostia Freeway" is DC's

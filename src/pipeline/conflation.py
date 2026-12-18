@@ -1219,7 +1219,8 @@ def conflate_blocks(
     agrees with the way's: a service road or a farm track, which runs beside a
     street all the time (a parking aisle, a driveway, an alley behind the
     houses) and is not that street. Measured on Baltimore, where the unnamed
-    service ways beside streets took 118 miles of the street's 25 mph.
+    service ways beside streets took 118 miles of the street's 25 mph. A block of a
+    name-required layer (`agency_roads.NAME_REQUIRED_AGENCIES`) holds every way to that.
 
     `name_free` is the ways a block naming a different street does *not* veto;
     every other way may not take such a block. A frontage road lies beside a
@@ -1299,7 +1300,9 @@ def conflate_blocks(
             if measured is None:
                 continue
             agrees = names_agree(way_name, feature.facts.name)
-            if way_id in required and agrees is not True:
+            if agrees is not True and (
+                way_id in required or feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+            ):
                 continue
             if veto and agrees is False and (vetoed or not _freeway_block(feature)):
                 continue
