@@ -952,13 +952,12 @@ class TestNodesAt:
         asked = [p for p in asked if p["costing"] == "bicycle"]
         same = sorted(str((p["locations"], p["verbose"])) for p in cars)
         assert same == sorted(str((p["locations"], p["verbose"])) for p in asked)
-        # The node, then around each node with no signal for its approaches. A round's
-        # batches are asked at once on the router pool (review speed-2), so in any order.
-        rounds = [asked[:3], asked[3:]]
-        assert [p["locations"][0]["radius"] for p in asked] == [1, 1, 1, 30, 30, 30]
-        asked = [
-            p for batches in rounds for p in sorted(batches, key=lambda p: p["locations"][0]["lon"])
-        ]
+        # The node, and around each node with no signal for its approaches. The batches are
+        # asked at once on the router pool (review speed-2), and the approaches may be asked
+        # ahead, beside the first pass, so in any order: grouped by radius, then by place.
+        assert sorted(p["locations"][0]["radius"] for p in asked) == [1, 1, 1, 30, 30, 30]
+        asked = sorted(asked, key=lambda p: (p["locations"][0]["radius"], p["locations"][0]["lon"]))
+        assert all(len({loc["radius"] for loc in p["locations"]}) == 1 for p in asked)
         assert [len(p["locations"]) for p in asked] == [50, 50, 20, 50, 50, 20]
         assert all(p["verbose"] and p["costing"] == "bicycle" for p in asked)
         assert asked[0]["locations"][1] == {"lon": raws[1].lon, "lat": raws[1].lat, "radius": 1}
