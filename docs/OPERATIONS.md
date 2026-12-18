@@ -4113,7 +4113,8 @@ With Southwest Florida on:
 A joined area is more of the home map beyond the home box (`config.settings.COVERAGE_JOINED`,
 `routemaker.coverage.joined`): Virginia, pass 1 (the owner, 2026-11-14 and 2026-12-08: with the
 home box, west to -78.76 and south to 37.1: Richmond, Williamsburg, Charlottesville, Winchester,
-Luray; the rest of the state later). It is turned
+Luray; north of 38.2 west to -79.49, Maryland's western tip, since 2026-12-17: Harrisonburg; the
+rest of the state later). It is turned
 on like any area, `RM_COVERAGE_AREAS=dc-baltimore,virginia` (with `southwest-florida` too where
 served), the same on the rebuild box, the PC and beta, and only once its first map is built.
 Unlike Southwest Florida its roads join the home area's: its boxes count as the home area, so a
@@ -4151,7 +4152,10 @@ owner's go per download):
         --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/NUMOFLANES/FeatureServer/0 \
         --bbox=-78.76,37.1,-76.02,38.2 --out-dir ~/rmdata/datasets/vdot-YYYYMMDD --credit VDOT
 
-and `vdot-speed-2`, `vdot-lanes-2` with the second box's `--bbox`. They install with the other
+and `vdot-speed-2`, `vdot-lanes-2` with the second box's `--bbox` (`-79.49,38.2,-78.05,39.72`
+since 2026-12-17: a fetch made over the old `-78.76` box misses Harrisonburg's roads; rerun
+`install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
+contours with the same `RM_COVERAGE_AREAS` too, or the strip's towns read as rural). They install with the other
 street layers (`install_reference_data.py ... --vdot-speed .../vdot-speed-1.geojson --vdot-speed
 .../vdot-speed-2.geojson --vdot-lanes .../vdot-lanes-1.geojson --vdot-lanes .../vdot-lanes-2.geojson`),
 which rewrites `roadway.json`, so the DC, Baltimore, Alexandria and FDOT layers in use are
@@ -4164,27 +4168,35 @@ The second joined area (the owner, 2026-12-10: "After Virginia, I'd like to do a
 for Western Maryland and up to the greater Pittsburgh area"; his pick "Metro plus GAP corridor"):
 Garrett, Allegany and the rest of Washington County MD; Allegheny, Armstrong, Beaver, Butler,
 Fayette, Washington and Westmoreland PA (Pittsburgh's metro) with Somerset and Greene, so the
-Great Allegheny Passage is in from Cumberland to Pittsburgh; and Monongalia WV (Morgantown). It
-meets the home box along the Mason-Dixon line west of Hancock. It is turned on as Virginia is,
+Great Allegheny Passage is in from Cumberland to Pittsburgh; and Monongalia WV (Morgantown). Since
+2026-12-17 (the owner: "go to the western tip of Maryland and all the way down to the current
+box") it also takes all of West Virginia between Maryland's western tip (-79.49) and the home box,
+south to 38.2: Morgan, Hampshire, Mineral, Hardy, Grant and Pendleton (Virginia's part of that
+rectangle is Virginia's). It meets the home box along the Mason-Dixon line west of Hancock. It is turned on as Virginia is,
 by name, `RM_COVERAGE_AREAS=dc-baltimore,western-md-pittsburgh` (with `virginia` and
 `southwest-florida` too where served), and only once its first map is built.
 
 Its file, `src/config/areas/western-md-pittsburgh.json`, holds three boxes (the strip below the
-Mason-Dixon line, Garrett's southern tip, the Pennsylvania counties above it) and names the
-outline, `western-md-pittsburgh-outline.geojson`: the thirteen counties from the Census Bureau's
-2023 county boundaries (public domain), joined, 2 km buffer, cut to the boxes less the home box.
-So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston and Morgan WV and Ohio bring
-no roads in. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
+Mason-Dixon line, the rectangle south of it to 38.2, the Pennsylvania counties above it) and names
+the outline, `western-md-pittsburgh-outline.geojson`: the thirteen counties from the Census
+Bureau's 2023 county boundaries and West Virginia and Maryland inside the rectangle from its
+state boundaries (public domain), joined, 2 km buffer, cut to the boxes less the home box and
+less Virginia's outline (the rectangle's box overlaps Virginia's; the clip's polygons must not).
+So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston WV and Ohio bring no roads
+in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on together: with
+this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
-(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh.
+(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh;
+Western Maryland and Virginia's Shenandoah Valley pack meet at the West Virginia line.
 The plan, data sources and order of work are in the project's own files, outside this repository.
 
 As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
 with the area starts fresh; `install_reference_data.py` (urban areas, Census blocks and LODES for
 Pennsylvania and West Virginia), `fetch_basemap.sh`, `import_photon.sh` and `refresh_places.py`
 are run with the same `RM_COVERAGE_AREAS` (without Pennsylvania's urban areas installed the build
-refuses: no Pennsylvania way would be in a town); contour lines stay over the home box. Maryland's
+refuses: no Pennsylvania way would be in a town), as are the contours (`build_contours.py`, each
+shared box traced once). Maryland's
 agency layers (MDOT SHA counts, Bicycle LTS, signals) were downloaded clipped to the home box and
 are fetched again over this area's boxes.
 
