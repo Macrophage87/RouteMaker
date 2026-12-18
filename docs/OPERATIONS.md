@@ -6770,6 +6770,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 70): the rest are read by
+  alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and
