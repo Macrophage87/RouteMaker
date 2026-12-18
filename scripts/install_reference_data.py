@@ -358,7 +358,7 @@ def penndot_opposite_counts(features: Sequence) -> dict[int, float]:
     the records of the same route in the opposite direction within PENNDOT_PAIR_M,
     weighted by how much of this one each runs beside; none where they run beside less
     than PENNDOT_PAIR_SHARE of it (`penndot_count` then takes its own twice)."""
-    from shapely.ops import transform
+    from shapely import affinity
 
     from routemaker import agency_roads
 
@@ -375,7 +375,7 @@ def penndot_opposite_counts(features: Sequence) -> dict[int, float]:
     latitude = sum(g.centroid.y for _r, _d, g, _c in lines.values()) / len(lines)
     scale = math.cos(math.radians(latitude))
     for number, (route, direction, geometry, count) in lines.items():
-        metres = transform(lambda x, y, *_z: (x * 111_320 * scale, y * 110_574), geometry)
+        metres = affinity.scale(geometry, 111_320 * scale, 110_574, origin=(0, 0))
         lines[number] = (route, direction, metres, count)
     by_route: dict[tuple[str, str], list[int]] = {}
     for number, (route, direction, _g, _c) in lines.items():
