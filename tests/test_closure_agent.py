@@ -872,10 +872,16 @@ def test_an_nps_unit_outside_the_home_area_is_read_only_where_served(settings) -
         assert not agent.served(agent.BY_KEY[code]), code
 
 
-def test_virginias_pages_beyond_its_boxes_are_not_read(every_area) -> None:
+def test_pages_beyond_their_areas_boxes_are_not_read(every_area, settings) -> None:
     from config import settings as config_settings
 
-    # Each one's place, all outside Virginia's boxes; when the boxes take one in, read it.
+    western = "western-md-pittsburgh"
+    settings.COVERAGE_JOINED = {
+        **settings.COVERAGE_JOINED,
+        western: config_settings._joined_area(western),
+    }
+
+    # Each one's place, all outside its area's boxes; when the boxes take one in, read it.
     beyond = {
         "newriver": [(-80.91, 36.66), (-80.78, 37.06)],  # Galax to Pulaski
         "rococo": [(-80.05, 37.27)],
@@ -884,15 +890,27 @@ def test_virginias_pages_beyond_its_boxes_are_not_read(every_area) -> None:
         "bowa": [(-79.73, 37.12)],
         "apco": [(-78.80, 37.38)],
         "fomr": [(-76.31, 37.00)],
+        "alpo": [(-78.55, 40.46)],  # east of western Maryland and Pittsburgh's western box
+        "deso": [(-82.64, 27.52)],  # north of Southwest Florida's box
     }
     assert set(beyond) == agent.BEYOND_BOXES
-    boxes = config_settings._joined_area("virginia")["boxes"]
+
+    def boxes_of(area: str):
+        if area in config_settings.KNOWN_COVERAGE_AREAS:
+            return [config_settings.KNOWN_COVERAGE_AREAS[area]]
+        return config_settings._joined_area(area)["boxes"]
+
     for key, places in beyond.items():
-        assert agent.BY_KEY[key].map_area == "virginia"
+        assert agent.BY_KEY[key].map_area is not None, key
         assert not agent.served(agent.BY_KEY[key]), key
         for place in places:
-            assert not any(coverage.in_box(box, *place) for box in boxes), key
+            assert not any(
+                coverage.in_box(box, *place) for box in boxes_of(agent.BY_KEY[key].map_area)
+            ), key
+            assert coverage.area_of(*place) is None, key
     for key in ("vacap", "highbrdg", "cville", "henrico", "jrps", "colo", "shen", "pete"):
+        assert agent.served(agent.BY_KEY[key]), key
+    for key in ("flni", "fone", "ever", "bicy"):
         assert agent.served(agent.BY_KEY[key]), key
 
 

@@ -142,11 +142,15 @@ class Source:
     map_area: str | None = None
 
 
-# Virginia's pages whose places lie wholly outside its boxes as built (Richmond and the northern
-# Shenandoah): the New River Trail, Roanoke County, Cumberland Gap, the Blue Ridge Parkway,
-# Booker T. Washington, Appomattox and Fort Monroe. Not read, so no ask is spent on them, until
-# the boxes take them in (tests/test_closure_agent.py holds each one's place outside them).
-BEYOND_BOXES = frozenset({"newriver", "rococo", "cuga", "blri", "bowa", "apco", "fomr"})
+# The pages whose places lie wholly outside their area's boxes as built. Virginia's (Richmond
+# and the northern Shenandoah): the New River Trail, Roanoke County, Cumberland Gap, the Blue
+# Ridge Parkway, Booker T. Washington, Appomattox and Fort Monroe; western Maryland and
+# Pittsburgh's: the Allegheny Portage Railroad, east of its western box; Southwest Florida's: De
+# Soto, north of its box. Not read, so no ask is spent on them, until an area's boxes take them
+# in (tests/test_closure_agent.py holds each one's place outside them).
+BEYOND_BOXES = frozenset(
+    {"newriver", "rococo", "cuga", "blri", "bowa", "apco", "fomr", "alpo", "deso"}
+)
 
 
 def served(source: Source) -> bool:
