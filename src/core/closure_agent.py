@@ -142,8 +142,17 @@ class Source:
     map_area: str | None = None
 
 
+# Virginia's pages whose places lie wholly outside its boxes as built (Richmond and the northern
+# Shenandoah): the New River Trail, Roanoke County, Cumberland Gap, the Blue Ridge Parkway,
+# Booker T. Washington, Appomattox and Fort Monroe. Not read, so no ask is spent on them, until
+# the boxes take them in (tests/test_closure_agent.py holds each one's place outside them).
+BEYOND_BOXES = frozenset({"newriver", "rococo", "cuga", "blri", "bowa", "apco", "fomr"})
+
+
 def served(source: Source) -> bool:
     """Whether the map serves the area `source`'s places are in."""
+    if source.key in BEYOND_BOXES:
+        return False
     return source.map_area is None or source.map_area in {
         *coverage.area_boxes(),
         *coverage.joined(),

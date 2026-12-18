@@ -19,7 +19,7 @@ from core import closure_agent as agent
 from core import reviewed_closures as rc
 from core import runs, workzones
 from core.models import AuditLogEntry, BikeshareFeedCache, ReviewedClosure
-from routemaker import ridetime
+from routemaker import coverage, ridetime
 
 FIXTURES = (live, midday)
 # MPD's newsroom search and one advisory, saved from mpdc.dc.gov on 2026-12-16 and cut down.
@@ -870,6 +870,30 @@ def test_an_nps_unit_outside_the_home_area_is_read_only_where_served(settings) -
     assert agent.served(agent.BY_KEY["rocr"])
     for code in ("colo", "shen", "ever", "bicy"):
         assert not agent.served(agent.BY_KEY[code]), code
+
+
+def test_virginias_pages_beyond_its_boxes_are_not_read(every_area) -> None:
+    from config import settings as config_settings
+
+    # Each one's place, all outside Virginia's boxes; when the boxes take one in, read it.
+    beyond = {
+        "newriver": [(-80.91, 36.66), (-80.78, 37.06)],  # Galax to Pulaski
+        "rococo": [(-80.05, 37.27)],
+        "cuga": [(-83.67, 36.60)],
+        "blri": [(-78.86, 38.03), (-80.40, 36.57)],  # Rockfish Gap to the North Carolina line
+        "bowa": [(-79.73, 37.12)],
+        "apco": [(-78.80, 37.38)],
+        "fomr": [(-76.31, 37.00)],
+    }
+    assert set(beyond) == agent.BEYOND_BOXES
+    boxes = config_settings._joined_area("virginia")["boxes"]
+    for key, places in beyond.items():
+        assert agent.BY_KEY[key].map_area == "virginia"
+        assert not agent.served(agent.BY_KEY[key]), key
+        for place in places:
+            assert not any(coverage.in_box(box, *place) for box in boxes), key
+    for key in ("vacap", "highbrdg", "cville", "henrico", "jrps", "colo", "shen", "pete"):
+        assert agent.served(agent.BY_KEY[key]), key
 
 
 @db
