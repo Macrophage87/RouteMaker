@@ -21,7 +21,11 @@ On 2026-11-18 the windy-path rule (`WINDY_PATH_DEG_PER_KM`: more than 200 degree
 
 That file predated the bollard rule (2026-11-18): it cut at bollards and had no `k`.
 
-## Current file (2026-12-01)
+## Current file (2026-12-18, the wider map)
+
+Written on the PC on 2026-12-18 by `manage.py build_intervals --schema staging` (the code of v0.40.0's rebuild image, identical in the builder's files to the build's 6050dc34), from map build 20261218T135804Z while it sat in staging, before its swap (areas dc-baltimore, virginia, western-md-pittsburgh and southwest-florida; 1,025,495 segments read), that build's own extract, and the elevation tiles with the nine the wider map adds (N38W080, N39W080, N39W081, N40W079, N40W080, N40W081, N41W079, N41W080, N41W081, made on the PC from 3DEP one-arcsecond cells). **28,232 stretches** (3,609 both ways, 24,623 one way), 543 s, container peak 4.36 GiB. 10,226,391 bytes, sha256 `3c23102535fd5ca94fd6cf5a038a4a9986d6ac5050813eea5bdb9506c5a0a217`. No ground for N38W076, N39W076 (east of 76 W) and N40W078 (outside every box): stretches there are left out. It goes with that map: ship it with the swap, not before.
+
+## Earlier file (2026-12-01, rewritten to 2026-12-16)
 
 Written on the PC on 2026-12-01 by `manage.py build_intervals` (the running rebuild image, a0aa01ab) from the live table after map build 20261130T173941Z was swapped in (628,024 segments, both map areas) and the 2026-12-01 OpenStreetMap extract (Geofabrik, merged and clipped as the rebuild does; the cloud build's own extract did not come home): 5,583 stretches, 386 both ways and 5,197 one way, in 121 s. The file is 1,924,349 bytes (sha256 cb502be15abc21a061ebd821163b35523dcce100e0edb578a4b218ddde77157c); 2,735 of the stretches are under a mile. None is in Southwest Florida: the PC has no elevation tiles there, and the builder cuts a stretch where it has no heights.
 

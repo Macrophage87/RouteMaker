@@ -24,6 +24,21 @@ read, the keys of each entry and the one-way rule are in `pipeline.climb_layer`'
 
 ## Status
 
+Written on the PC on 2026-12-18 by `manage.py build_climbs --schema staging` (the code of v0.40.0's rebuild image, identical in the builder's files to the build's 6050dc34), from map build 20261218T135804Z while it sat in staging, before its swap (areas dc-baltimore, virginia, western-md-pittsburgh and southwest-florida), named from that build's extract: 1,025,495 segments read, **23,968 climbs** (23,837 named), 293 s, container peak 3.97 GiB. Elevation: the tiles above plus the nine the wider map adds (N38W080, N39W080, N39W081, N40W079, N40W080, N40W081, N41W079, N41W080, N41W081, made on the PC from 3DEP one-arcsecond cells); no ground in N38W076, N39W076, N40W078, so climbs there are left out. 10,109,297 bytes, sha256 `1bac933a88511b7bd32b941eda6320acb8801484dcab2241bd3481a7931aef56`. It goes with that map: ship it with the swap, not before.
+
+| Category | Climbs |
+| --- | --- |
+| HC | 0 |
+| 1 | 3 |
+| 2 | 192 |
+| 3 | 985 |
+| 4 | 5,573 |
+| 5 | 17,215 |
+
+The three Cat 1 climbs are all on the new Virginia strip by the West Virginia line: Smith Creek Road and Robs Road up Kile Knob (14.1 km, 789 m, 5.6%), Maple Springs Trail up Dundore Mountain (7.7 km, 678 m, 8.8%, unpaved) and Briery Branch Road to Briery Branch Gap (15.4 km, 673 m, 4.4%).
+
+## Earlier file (2026-12-16)
+
 Written on the PC by `manage.py build_climbs` during the Virginia map swap (the file says
 2026-12-16), from the live table of map build 20261214T001441Z (areas dc-baltimore, virginia and
 southwest-florida; code v0.40.0 at 801bc58b), named from that build's extract: 801,264 segments
