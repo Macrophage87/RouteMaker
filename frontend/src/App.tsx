@@ -3051,8 +3051,10 @@ export function App() {
       if (!goBackInViewLooks(was)) return;
       // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words). The follow and rough
       // look-ups wait meanwhile, so neither moves the start first.
+      // A rough or follow look-up already running keeps its flag, and clears it when it ends.
+      const mine = !roughBusy.current;
       roughBusy.current = true;
-      const result = await locateForGo(true, true).finally(() => { roughBusy.current = false; });
+      const result = await locateForGo(true, true).finally(() => { if (mine) roughBusy.current = false; });
       if (result === null) return;
       if (goWaitingRef.current()) {
         goSettleRef.current(result);
