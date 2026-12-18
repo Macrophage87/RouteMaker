@@ -306,6 +306,17 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   (`refresh_work_zones`, every 5 minutes) `filter.ritis.org` (Maryland) and
   `data.511-atis-ttrip-prod.iteriscloud.com` (Virginia, with `SMARTERROADS_TOKEN`). It also reaches
   Photon and the Valhalla containers on the compose network, as the api does.
+- **worker** (`run_closure_agent`, every hour, with the `ANTHROPIC_*` variables;
+  docs/OPERATIONS.md, "The closure agent on the worker"): `api.anthropic.com`,
+  `nominatim.openstreetmap.org`, `api.openstreetmap.org`, `discord.com`, and the agencies' pages:
+  `www.novaparks.com`, `www.nps.gov`, `www.aacounty.org`, `www.fairfaxcounty.gov`,
+  `www.montgomeryparks.org`, `www.baltimorecountymd.gov`, `laurelmd.gov`, `mpdc.dc.gov`; from
+  2026-12-18 `www.frederickcountymd.gov`, `www.harfordcountymd.gov`, `www.washco-md.net`,
+  `local.nixle.com`, `www.loudoun.gov`, `www.virginiacapitaltrail.org`, `www.fs.usda.gov`,
+  `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
+  `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
+  `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
+  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 

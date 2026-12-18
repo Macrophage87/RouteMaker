@@ -9,10 +9,11 @@ NPS feed gives only as park-level notices, are read here too, after each park's 
 (`nps_alerts`, v0.44.0).
 
 - **Reading.** Every hour (config.procrastinate `run_closure_agent`) each page in `SOURCES` is
-  read and made plain text. Only a page whose text changed since the last read is sent to Claude
-  (`ask`), which lists the closures it states that close one named way, trail or road, between
-  two places on it, with their days where the page gives them (`SCHEMA`). An unchanged page costs
-  nothing; at most `CALLS_PER_DAY` asks a day. The page is the evidence: only what it says.
+  read and made plain text, where the map serves its area (`served`). Only a page whose text
+  changed since the last read is sent to Claude (`ask`), which lists the closures it states that
+  close one named way, trail or road, between two places on it, with their days where the page
+  gives them (`SCHEMA`). An unchanged page costs nothing; at most `CALLS_PER_DAY` asks a day. The
+  page is the evidence: only what it says.
 - **Placing.** Each closure is drawn along its way between its two places from OpenStreetMap
   (`routemaker.osm_place.between`; the C&O towpath by its mileposts, `park_alerts.towpath_lines`;
   a closed bridge, boardwalk, underpass or ford at one place by `osm_place.spot`, v0.33.1).
@@ -61,7 +62,7 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from routemaker import dc_closures, osm_place
+from routemaker import coverage, dc_closures, osm_place
 from routemaker import park_alerts as pa
 
 from . import closure_feed, closure_sources, stress_edits
@@ -135,6 +136,18 @@ class Source:
     name: str
     page: str
     area: str  # where its places are, for the map search ("Fairfax County, Virginia")
+    # The map area its places are in (`routemaker.coverage`, by name: "virginia",
+    # "southwest-florida"), or None for the home area. A page is read only where the map serves
+    # its area, so no ask is spent on closures no router has the ways for.
+    map_area: str | None = None
+
+
+def served(source: Source) -> bool:
+    """Whether the map serves the area `source`'s places are in."""
+    return source.map_area is None or source.map_area in {
+        *coverage.area_boxes(),
+        *coverage.joined(),
+    }
 
 
 # MPD's traffic advisories (the owner, 2026-12-16: holiday markets). Our defaults, unmeasured.
@@ -244,6 +257,182 @@ SOURCES = (
         "Virginia and Maryland",
     ),
     Source("anac", "NPS, Anacostia Park", dc_closures.PARKS["anac"].url, "Washington, DC"),
+    # The pages below were added 2026-12-18 (the owner: "Make it a standing rule to update
+    # closure lists as we expand. Check to see if there are missing closure sources and add
+    # them"), each read that day as text with no script. A page is read only where the map
+    # serves its `map_area`; a closure off the map is refused, never entered.
+    # DC to Baltimore: counties' road closures and Prince George's parks' alerts.
+    Source(
+        "fredco",
+        "Frederick County Highway Operations",
+        "https://www.frederickcountymd.gov/5052/Roads-Closed",
+        "Frederick County, Maryland",
+    ),
+    Source(
+        "harford",
+        "Harford County Public Works",
+        "https://www.harfordcountymd.gov/1164/Road-Closures",
+        "Harford County, Maryland",
+    ),
+    Source(
+        "washco",
+        "Washington County Highway Department",
+        "https://www.washco-md.net/news_category/traffic/",
+        "Washington County, Maryland",
+    ),
+    Source(
+        "pgparks",
+        "M-NCPPC Prince George's Parks",
+        "https://local.nixle.com/m-ncppc-department-of-parks-and-recreation/",
+        "Prince George's County, Maryland",
+    ),
+    Source(
+        "loudoun",
+        "Loudoun County",
+        "https://www.loudoun.gov/CivicAlerts.aspx?CID=10",
+        "Loudoun County, Virginia",
+    ),
+    Source(
+        "loudprcs",
+        "Loudoun County Parks",
+        "https://www.loudoun.gov/CivicAlerts.aspx?CID=7",
+        "Loudoun County, Virginia",
+    ),
+    # Virginia: its trails, state parks, national forest, and cities' and counties' alerts.
+    # Roanoke County and the New River Trail are past the map's first Virginia pass: their
+    # closures are refused until the map reaches them.
+    Source(
+        "vacap",
+        "Virginia Capital Trail Foundation",
+        "https://www.virginiacapitaltrail.org/trailalerts",
+        "Richmond to Williamsburg, Virginia",
+        "virginia",
+    ),
+    Source(
+        "gwj",
+        "USFS, George Washington and Jefferson National Forests",
+        "https://www.fs.usda.gov/r08/gwj/alerts",
+        "Virginia",
+        "virginia",
+    ),
+    Source(
+        "highbrdg",
+        "Virginia State Parks, High Bridge Trail",
+        "https://www.dcr.virginia.gov/state-parks/high-bridge-trail",
+        "Farmville, Virginia",
+        "virginia",
+    ),
+    Source(
+        "newriver",
+        "Virginia State Parks, New River Trail",
+        "https://www.dcr.virginia.gov/state-parks/new-river-trail",
+        "Southwest Virginia",
+        "virginia",
+    ),
+    Source(
+        "cville",
+        "City of Charlottesville",
+        "https://www.charlottesville.gov/CivicAlerts.aspx?CID=11",
+        "Charlottesville, Virginia",
+        "virginia",
+    ),
+    Source(
+        "rococo",
+        "Roanoke County",
+        "https://www.roanokecountyva.gov/CivicAlerts.aspx?CID=18",
+        "Roanoke County, Virginia",
+        "virginia",
+    ),
+    Source(
+        "henrico",
+        "Henrico Recreation and Parks",
+        "https://henrico.gov/rec/parks/notices/",
+        "Henrico County, Virginia",
+        "virginia",
+    ),
+    Source(
+        "jrps",
+        "Richmond, James River Park System",
+        "https://www.rva.gov/parks-recreation/james-river-park-system",
+        "Richmond, Virginia",
+        "virginia",
+    ),
+    # Southwest Florida: FDOT District One's RoadWatch by county, the water district's lands,
+    # Charlotte County and Sanibel.
+    *(
+        Source(
+            key,
+            f"FDOT District One, {county} County",
+            f"https://www.swflroads.com/roadwatch/County/{county}",
+            f"{county} County, Florida",
+            "southwest-florida",
+        )
+        for key, county in (
+            ("fdotsar", "Sarasota"),
+            ("fdotlee", "Lee"),
+            ("fdotcol", "Collier"),
+            ("fdotcha", "Charlotte"),
+            ("fdotman", "Manatee"),
+        )
+    ),
+    Source(
+        "sfwmd",
+        "South Florida Water Management District",
+        "https://www.sfwmd.gov/community-residents/recreation",
+        "Southwest Florida",
+        "southwest-florida",
+    ),
+    Source(
+        "charco",
+        "Charlotte County",
+        "https://www.charlottecountyfl.gov/news/",
+        "Charlotte County, Florida",
+        "southwest-florida",
+    ),
+    Source(
+        "sanibel",
+        "City of Sanibel",
+        "https://www.mysanibel.com/CivicAlerts.aspx",
+        "Sanibel, Florida",
+        "southwest-florida",
+    ),
+    # The next build, western Maryland, Pittsburgh and eastern West Virginia: read once the map
+    # serves it.
+    Source(
+        "garrett",
+        "Garrett County Roads",
+        "https://www.garrettcountymd.gov/public-works/roads",
+        "Garrett County, Maryland",
+        "western-md-pittsburgh",
+    ),
+    Source(
+        "gap",
+        "Great Allegheny Passage Conservancy",
+        "https://gaptrail.org/updates/",
+        "Pennsylvania and Maryland",
+        "western-md-pittsburgh",
+    ),
+    Source(
+        "montour",
+        "Montour Trail Council",
+        "https://montourtrail.org/trail-alerts/",
+        "Allegheny County and Washington County, Pennsylvania",
+        "western-md-pittsburgh",
+    ),
+    Source(
+        "wv511",
+        "WV511 (West Virginia Division of Highways)",
+        "https://wv511.org/TravelConditions/TravelDelay.aspx",
+        "West Virginia",
+        "western-md-pittsburgh",
+    ),
+    Source(
+        "monnf",
+        "USFS, Monongahela National Forest",
+        "https://www.fs.usda.gov/r09/monongahela/alerts",
+        "West Virginia",
+        "western-md-pittsburgh",
+    ),
 )
 BY_KEY = {s.key: s for s in SOURCES}
 
@@ -761,6 +950,10 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                     before = live[key].end
                     closure = rc.extend(rc.WORKER, live[key].pk, last or None)
                     counts["extended"] += closure.end != before
+                elif not all(coverage.inside(p[0], p[1]) for p in line):
+                    # Off the map (`reviewed_closures.clean_line` refuses it): never held, so a
+                    # statewide page's far closures do not set off the brake's alert.
+                    counts["refused"] += 1
                 elif allow is not None and counts["entered"] >= allow:
                     counts["held"] += 1
                 else:
@@ -848,9 +1041,12 @@ def run(
     totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0}
     asked = missed = unread = read_ok = screened = ask_failed = 0
     failed, cut, capped, gave_up, waiting, late = [], [], [], [], [], []
+    # Only the pages of the areas the map serves (`served`).
+    sources = tuple(s for s in SOURCES if served(s))
     # A different page first each hour, so a spent allowance does not always fall on the last.
-    turn = now.hour % len(SOURCES)
-    for source in SOURCES[turn:] + SOURCES[:turn]:
+    # Counted in hours, not the hour of the day: with more than 24 pages, every one leads in turn.
+    turn = int(now.timestamp() // 3600) % len(sources)
+    for source in sources[turn:] + sources[:turn]:
         if clock() - started > BUDGET_S:
             late.append(source.key)
             continue
@@ -955,7 +1151,7 @@ def run(
     )
     _save(state)
     parts = [
-        f"read {read_ok} of {len(SOURCES)} pages, screened {screened}, asked {asked}",
+        f"read {read_ok} of {len(sources)} pages, screened {screened}, asked {asked}",
         f"entered {totals['entered']}, extended {totals['extended']}, ended {totals['ended']}",
         f"not placed {missed}",
     ]
@@ -975,10 +1171,10 @@ def run(
         parts.append(f"over the day's {CALLS_PER_DAY} asks: " + ", ".join(capped))
     if late:
         parts.append("out of time: " + ", ".join(late))
-    never = sorted(s.key for s in SOURCES if not (pages.get(s.key) or {}).get("good_at"))
+    never = sorted(s.key for s in sources if not (pages.get(s.key) or {}).get("good_at"))
     if never:
         parts.append("never read: " + ", ".join(never))
-    if not closure_sources.nps_key() and any(s.key in dc_closures.NPS_PARKS for s in SOURCES):
+    if not closure_sources.nps_key() and any(s.key in dc_closures.NPS_PARKS for s in sources):
         parts.append(f"NPS alerts not read (no {closure_sources.NPS_KEY_ENV})")
     problems = []
     held = state.get("held") or {}
@@ -994,7 +1190,7 @@ def run(
         )
     # Only a page read through before can have stopped being read; one never read (a bot screen
     # on day one) is named in the run line instead, so it is not an alert for ever.
-    good = {s.key: (pages.get(s.key) or {}).get("good_at") for s in SOURCES}
+    good = {s.key: (pages.get(s.key) or {}).get("good_at") for s in sources}
     unread_long = [
         key
         for key, at in sorted(good.items())

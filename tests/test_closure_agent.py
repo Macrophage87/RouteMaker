@@ -785,10 +785,66 @@ def test_a_run_starts_no_page_past_its_budget_and_keeps_what_it_asked(live, monk
     monkeypatch.setattr(agent, "SOURCES", (SOURCE, other))
     ticks = iter([0, 0, agent.BUDGET_S + 1])
     claude = Claude([])
-    now = timezone.now().replace(hour=0)
+    now = timezone.now()
+    now -= timedelta(hours=int(now.timestamp() // 3600) % 2)  # an hour this page leads
     line = agent.run(get=page("All open"), client=claude, now=now, clock=lambda: next(ticks))
     assert "read 1 of 2" in line and "out of time: other" in line, line
     assert agent._state()["calls"]["n"] == 1
+
+
+@db
+def test_with_more_than_24_pages_each_leads_in_turn(live, monkeypatch) -> None:
+    many = tuple(
+        agent.Source(f"p{n}", "Parks", f"{PAGE}/{n}", "Test County, Maryland") for n in range(30)
+    )
+    monkeypatch.setattr(agent, "SOURCES", many)
+    first = set()
+    start = timezone.now()
+    for hour in range(30):
+        read: list[str] = []
+        agent.run(
+            get=lambda url, read=read: read.append(url) or "<p>All open</p>",
+            client=Claude([]),
+            now=start + timedelta(hours=hour),
+        )
+        first.add(read[0])
+    assert len(first) == 30
+
+
+@db
+def test_a_page_is_read_only_where_the_map_serves_its_area(live, monkeypatch, settings) -> None:
+    florida = agent.Source(
+        "fl", "Florida", PAGE + "/fl", "Lee County, Florida", "southwest-florida"
+    )
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, florida))
+    read = []
+
+    def get(url: str) -> str:
+        read.append(url)
+        return "<p>All open</p>"
+
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    assert "read 1 of 1" in agent.run(get=get, client=Claude([]))
+    assert read == [PAGE]
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
+    }
+    assert "read 2 of 2" in agent.run(get=get, client=Claude([]))
+    # Every page added for a new area names an area the map knows.
+    known = {*settings.KNOWN_COVERAGE_AREAS, *settings.KNOWN_JOINED_AREAS}
+    assert {s.map_area for s in agent.BY_KEY.values()} - {None} <= known
+
+
+@db
+def test_a_closure_off_the_map_is_refused_not_held(live, monkeypatch) -> None:
+    monkeypatch.setattr(agent, "NEW_PER_DAY", 0)
+    monkeypatch.setattr(
+        agent, "place", lambda source, found, get_json: [[[-81.8, 26.3], [-81.8, 26.31]]]
+    )
+    line = agent.run(get=page("Far Trail closed"), client=Claude([TREE]))
+    assert "refused 1" in line and "held" not in line, line
+    assert not ReviewedClosure.objects.exists()
 
 
 @db

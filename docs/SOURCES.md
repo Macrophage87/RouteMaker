@@ -969,6 +969,48 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 - The facts of a notice (which trail, which stretch, which days) are used with a link to the
   page; no notice text is republished. Not legal advice.
 
+### Closure agent pages for more areas (2026-12-18)
+
+- The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand. Check to
+  see if there are missing closure sources and add them." Pages, each in words with no feed, read
+  every hour by the closure agent (`core.closure_agent` SOURCES) where the map serves the area;
+  each was read as text with the agent's own request on 2026-12-18:
+  - DC to Baltimore:
+    - Frederick County Highway Operations, Roads Closed, <https://www.frederickcountymd.gov/5052/Roads-Closed> (`fredco`)
+    - Harford County Public Works, Road Closures, <https://www.harfordcountymd.gov/1164/Road-Closures> (`harford`)
+    - Washington County (Maryland) Highway Department, traffic news, <https://www.washco-md.net/news_category/traffic/> (`washco`)
+    - M-NCPPC Prince George's Parks, Nixle alerts, <https://local.nixle.com/m-ncppc-department-of-parks-and-recreation/> (`pgparks`)
+    - Loudoun County news flash, roads, <https://www.loudoun.gov/CivicAlerts.aspx?CID=10> (`loudoun`)
+    - Loudoun County news flash, parks, <https://www.loudoun.gov/CivicAlerts.aspx?CID=7> (`loudprcs`)
+  - Virginia (`virginia`):
+    - Virginia Capital Trail Foundation, Trail Alerts, <https://www.virginiacapitaltrail.org/trailalerts> (`vacap`)
+    - USFS, George Washington and Jefferson National Forests, Alerts, <https://www.fs.usda.gov/r08/gwj/alerts> (`gwj`)
+    - Virginia State Parks, High Bridge Trail, <https://www.dcr.virginia.gov/state-parks/high-bridge-trail> (`highbrdg`)
+    - Virginia State Parks, New River Trail, <https://www.dcr.virginia.gov/state-parks/new-river-trail> (`newriver`)
+    - City of Charlottesville news flash, traffic, <https://www.charlottesville.gov/CivicAlerts.aspx?CID=11> (`cville`)
+    - Roanoke County news flash, roads, <https://www.roanokecountyva.gov/CivicAlerts.aspx?CID=18> (`rococo`)
+    - Henrico Recreation and Parks, Notices and Closures, <https://henrico.gov/rec/parks/notices/> (`henrico`)
+    - Richmond, James River Park System, <https://www.rva.gov/parks-recreation/james-river-park-system> (`jrps`)
+  - Southwest Florida (`southwest-florida`):
+    - FDOT District One RoadWatch, Sarasota, Lee, Collier, Charlotte and Manatee counties, <https://www.swflroads.com/roadwatch/County/Sarasota> (fdotsar, fdotlee, fdotcol, fdotcha, fdotman; one page a county)
+    - South Florida Water Management District, Recreation, <https://www.sfwmd.gov/community-residents/recreation> (`sfwmd`)
+    - Charlotte County news, <https://www.charlottecountyfl.gov/news/> (`charco`)
+    - City of Sanibel news flash, <https://www.mysanibel.com/CivicAlerts.aspx> (`sanibel`)
+  - Western Maryland, Pittsburgh and West Virginia (`western-md-pittsburgh`, not read until served):
+    - Garrett County Roads, <https://www.garrettcountymd.gov/public-works/roads> (`garrett`)
+    - Great Allegheny Passage Conservancy, Updates, <https://gaptrail.org/updates/> (`gap`)
+    - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
+    - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
+    - USFS, Monongahela National Forest, Alerts, <https://www.fs.usda.gov/r09/monongahela/alerts> (`monnf`)
+- Left out, as their sites refuse the beta's worker (bot screens): Sarasota County, the City of
+  Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
+  the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
+  Roanoke, Fredericksburg, James City County, Hampton, Albemarle County and Prince William parks.
+- Use: a closure the agent can place is routed around, its lines OpenStreetMap's (ODbL); each
+  names its agency and links the page it came from. One off the map is refused.
+- The facts of a notice (which way, which stretch, which days) are used with a link to the page;
+  no notice text is republished. Not legal advice.
+
 ### DDOT occupancy permits (TOPS)
 
 - Credit: `Road closures: DDOT (TOPS permits), CC BY 4.0`
