@@ -1574,6 +1574,7 @@ def overlay_road_facts(
     divided_ways: Collection[int] = (),
     separate_roads: Collection[int] = (),
     rows: Collection[str] = agency_roads.ROWS_190,
+    urban_ways: Collection[int] = (),
 ) -> dict[int, agency_roads.Overlay]:
     """The overlay (`agency_roads.overlay`) for each way a block reached, with
     what the ways sharing a block say about each other (`agency_roads.
@@ -1583,7 +1584,8 @@ def overlay_road_facts(
     `ways` are the extract's ways (`osm_id`, `tags`, `coordinates`);
     `divided_ways` is `routemaker.divided.carriageways`' result and
     `separate_roads` `routemaker.facility.separate_pairs`' second. `rows` is
-    the OWNER-DECISIONS 190 rows applied (`agency_roads.overlay`).
+    the OWNER-DECISIONS 190 rows applied (`agency_roads.overlay`); `urban_ways` the ways in
+    town.
 
     Row C4 is guarded with a wider carriageway pairing as well
     (`routemaker.divided.carriageway_pairs`): with the District's direction now
@@ -1617,6 +1619,7 @@ def overlay_road_facts(
             length_m=_length_m(way.coordinates),
             rows=rows,
             project_lane=way.osm_id in project_lanes,
+            urban=way.osm_id in urban_ways,
         )
     return overlays
 

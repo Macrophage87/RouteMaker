@@ -127,6 +127,14 @@ VDOT_AGENCY = "vdot"
 # for the surface only.
 PENNDOT_AGENCY = "penndot"
 PENNDOT_LOCAL_AGENCY = "penndot-local"
+# PennDOT records 55, the statutory default, on a segment with no posted limit, so a 55 on an
+# in-town street that is not a through highway is no posted figure (South Main Street, Centre
+# Avenue, Beech Street in Pittsburgh). It is left out there and OSM's `maxspeed` or the state's
+# town default stands; a 55 on these classes, in town or not, stays.
+PENNDOT_UNPOSTED_MPH = 55
+PENNDOT_UNPOSTED_KEPT_HIGHWAYS = frozenset(
+    {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link"}
+)
 
 
 @dataclass(frozen=True)
@@ -2187,6 +2195,7 @@ def overlay(
     length_m: float | None = None,
     rows: Collection[str] = ROWS_190,
     project_lane: bool = False,
+    urban: bool = False,
 ) -> Overlay:
     """The way's tags as the classifier should read them, given its blocks' facts.
 
@@ -2237,6 +2246,9 @@ def overlay(
     A posted speed the owner has withheld for a block (`withheld_blocks`,
     OWNER-DECISIONS 197) is not applied: OSM's stands, and the disagreement is
     reported as an owner override.
+
+    `urban` is whether the way is in town; PennDOT's 55 there on a way below primary is
+    its unposted default and is not read as a speed (`PENNDOT_UNPOSTED_MPH`).
 
     `rows` is the rows applied, all of them unless a report measures what one
     of them does by leaving it out (`scripts/analysis/data_before_after.py`).
@@ -2353,14 +2365,22 @@ def overlay(
 
     # -- posted speed (by direction or as a list too, as the classifier reads it)
     osm_speed = posted_maxspeed(tags)
-    if facts.speed_mph is not None and not (agency in SPEED_FILLS_ONLY and osm_speed):
-        out["maxspeed"] = f"{facts.speed_mph} mph"
+    agency_speed = facts.speed_mph
+    if (
+        agency == PENNDOT_AGENCY
+        and urban
+        and agency_speed == PENNDOT_UNPOSTED_MPH
+        and tags.get("highway") not in PENNDOT_UNPOSTED_KEPT_HIGHWAYS
+    ):
+        agency_speed = None
+    if agency_speed is not None and not (agency in SPEED_FILLS_ONLY and osm_speed):
+        out["maxspeed"] = f"{agency_speed} mph"
         sources["maxspeed"] = agency
     else:
         sources["maxspeed"] = SOURCE_OSM if osm_speed else SOURCE_DEFAULT
-        if facts.speed_mph is not None and osm_speed != f"{facts.speed_mph} mph":
+        if agency_speed is not None and osm_speed != f"{agency_speed} mph":
             disagreements.append("maxspeed: agency and OSM differ, OSM's posted speed kept")
-        elif facts.speed_mph is None and facts.speed_withheld_mph is not None:
+        elif agency_speed is None and facts.speed_withheld_mph is not None:
             disagreements.append(
                 f"maxspeed: agency {facts.speed_withheld_mph} mph withheld by the owner, "
                 f"OSM kept ({OWNER_OVERRIDE})"

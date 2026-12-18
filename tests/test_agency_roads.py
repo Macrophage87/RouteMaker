@@ -548,6 +548,24 @@ def test_with_no_agency_speed_the_way_s_own_stands_and_the_source_says_so() -> N
     assert assumed.sources["maxspeed"] == A.SOURCE_DEFAULT
 
 
+@pytest.mark.parametrize(
+    ("highway", "urban", "mph", "applied"),
+    [
+        ("residential", True, 55, False),
+        ("primary", True, 55, True),
+        ("tertiary", False, 55, True),
+        ("tertiary", True, 35, True),
+    ],
+)
+def test_penndot_55_in_town_below_primary_is_its_unposted_default(highway, urban, mph, applied):
+    facts = A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",), speed_mph=mph)
+    result = A.overlay({"highway": highway}, facts, urban=urban)
+    assert (result.tags.get("maxspeed") == f"{mph} mph") is applied
+    assert (result.sources["maxspeed"] == A.PENNDOT_AGENCY) is applied
+    if not applied:
+        assert result.sources["maxspeed"] == A.SOURCE_DEFAULT
+
+
 def test_the_overlay_does_not_change_the_tags_it_was_given() -> None:
     original = {"highway": "residential", "maxspeed": "35 mph"}
     A.overlay(original, way_facts(speed_mph=25, lanes_per_direction=2, parking_lanes=2))
