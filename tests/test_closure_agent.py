@@ -785,10 +785,102 @@ def test_a_run_starts_no_page_past_its_budget_and_keeps_what_it_asked(live, monk
     monkeypatch.setattr(agent, "SOURCES", (SOURCE, other))
     ticks = iter([0, 0, agent.BUDGET_S + 1])
     claude = Claude([])
-    now = timezone.now().replace(hour=0)
+    now = timezone.now()
+    now -= timedelta(hours=int(now.timestamp() // 3600) % 2)  # an hour this page leads
     line = agent.run(get=page("All open"), client=claude, now=now, clock=lambda: next(ticks))
     assert "read 1 of 2" in line and "out of time: other" in line, line
     assert agent._state()["calls"]["n"] == 1
+
+
+@db
+def test_with_more_than_24_pages_each_leads_in_turn(live, monkeypatch) -> None:
+    many = tuple(
+        agent.Source(f"p{n}", "Parks", f"{PAGE}/{n}", "Test County, Maryland") for n in range(30)
+    )
+    monkeypatch.setattr(agent, "SOURCES", many)
+    first = set()
+    start = timezone.now()
+    for hour in range(30):
+        read: list[str] = []
+        agent.run(
+            get=lambda url, read=read: read.append(url) or "<p>All open</p>",
+            client=Claude([]),
+            now=start + timedelta(hours=hour),
+        )
+        first.add(read[0])
+    assert len(first) == 30
+
+
+@db
+def test_a_page_is_read_only_where_the_map_serves_its_area(live, monkeypatch, settings) -> None:
+    florida = agent.Source(
+        "fl", "Florida", PAGE + "/fl", "Lee County, Florida", map_area="southwest-florida"
+    )
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, florida))
+    read = []
+
+    def get(url: str) -> str:
+        read.append(url)
+        return "<p>All open</p>"
+
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    assert "read 1 of 1" in agent.run(get=get, client=Claude([]))
+    assert read == [PAGE]
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
+    }
+    assert "read 2 of 2" in agent.run(get=get, client=Claude([]))
+    # Every page added for a new area names an area the map knows.
+    known = {*settings.KNOWN_COVERAGE_AREAS, *settings.KNOWN_JOINED_AREAS}
+    assert {s.map_area for s in agent.BY_KEY.values()} - {None} <= known
+
+
+@db
+def test_a_joined_areas_page_is_read_only_where_the_map_joins_it(live, monkeypatch, settings):
+    from config import settings as config_settings
+
+    virginia = agent.Source(
+        "va", "Virginia", PAGE + "/va", "Richmond, Virginia", map_area="virginia"
+    )
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, virginia))
+    read = []
+
+    def get(url: str) -> str:
+        read.append(url)
+        return "<p>All open</p>"
+
+    settings.COVERAGE_JOINED = {}
+    assert "read 1 of 1" in agent.run(get=get, client=Claude([]))
+    assert read == [PAGE]
+    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+    assert "read 2 of 2" in agent.run(get=get, client=Claude([]))
+    assert PAGE + "/va" in read
+
+
+def test_an_nps_unit_outside_the_home_area_is_read_only_where_served(settings) -> None:
+    from routemaker import nps_units
+
+    for unit in nps_units.UNITS:
+        source = agent.BY_KEY[unit.code]
+        home = unit.area == nps_units.DC_BALTIMORE
+        assert source.map_area == (None if home else unit.area), unit.code
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    settings.COVERAGE_JOINED = {}
+    assert agent.served(agent.BY_KEY["rocr"])
+    for code in ("colo", "shen", "ever", "bicy"):
+        assert not agent.served(agent.BY_KEY[code]), code
+
+
+@db
+def test_a_closure_off_the_map_is_refused_not_held(live, monkeypatch) -> None:
+    monkeypatch.setattr(agent, "NEW_PER_DAY", 0)
+    monkeypatch.setattr(
+        agent, "place", lambda source, found, get_json: [[[-81.8, 26.3], [-81.8, 26.31]]]
+    )
+    line = agent.run(get=page("Far Trail closed"), client=Claude([TREE]))
+    assert "refused 1" in line and "held" not in line, line
+    assert not ReviewedClosure.objects.exists()
 
 
 @db
@@ -1067,6 +1159,18 @@ NPS_UNITS = (CLOSURES / "nps-units-alerts.json").read_text()
 UNITS = ("rocr", "colo", "ever", "bicy")
 
 
+@pytest.fixture
+def every_area(settings):
+    """A map serving Virginia (joined) and Southwest Florida, so their units are read."""
+    from config import settings as config_settings
+
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
+    }
+    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+
+
 def units_get(asked: list, alerts: str = NPS_UNITS):
     def get(url, headers=None):
         asked.append(url)
@@ -1129,7 +1233,9 @@ def test_more_alerts_than_a_page_are_read_on(monkeypatch) -> None:
 
 
 @db
-def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(monkeypatch) -> None:
+def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(
+    monkeypatch, every_area
+) -> None:
     monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
     monkeypatch.setenv("NPS_API_KEY", "test-key")
     asked: list = []
@@ -1159,7 +1265,7 @@ def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(monkeypa
 
 
 @db
-def test_without_the_key_the_alerts_only_units_are_passed_over(monkeypatch) -> None:
+def test_without_the_key_the_alerts_only_units_are_passed_over(monkeypatch, every_area) -> None:
     monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
     monkeypatch.delenv("NPS_API_KEY", raising=False)
     asked: list = []
@@ -1169,7 +1275,7 @@ def test_without_the_key_the_alerts_only_units_are_passed_over(monkeypatch) -> N
 
 
 @db
-def test_a_failed_alerts_call_is_named_once(monkeypatch) -> None:
+def test_a_failed_alerts_call_is_named_once(monkeypatch, every_area) -> None:
     monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
     monkeypatch.setenv("NPS_API_KEY", "test-key")
     line = ran(get=units_get([], "<html>busy</html>"), client=Claude([]))
@@ -1211,7 +1317,9 @@ def test_an_alerts_answer_without_all_its_alerts_raises(monkeypatch, answer) -> 
 
 
 @db
-def test_a_units_closures_end_only_when_a_whole_alerts_answer_drops_them(monkeypatch) -> None:
+def test_a_units_closures_end_only_when_a_whole_alerts_answer_drops_them(
+    monkeypatch, every_area
+) -> None:
     """A unit read by its alerts alone: a failed, totalless or cut-off answer keeps its closures;
     a whole answer without its alerts ends them."""
     monkeypatch.setattr(agent, "SOURCES", (agent.BY_KEY["colo"],))

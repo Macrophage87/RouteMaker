@@ -37,6 +37,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
@@ -4190,6 +4191,24 @@ are fetched again over this area's boxes.
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
 
+## When the map grows to a new area
+
+The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
+area goes on, add its closure sources:
+
+- **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
+  county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
+  The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
+  out, with why.
+- **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
+  (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
+  owner (docs/SOURCES.md, "Work zones").
+- **Closure feeds** (`core.closure_sources`) and the NPS units in the area
+  (`routemaker.nps_units.UNITS`).
+- **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
+  "Outbound hosts" and deploy/beta/env.beta.template.
+- **docs/SOURCES.md**: each new page or feed.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild will prepare the map in chunks and then
@@ -6767,6 +6786,9 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
   newsroom search in the last 120 days. "Local traffic only" is not a closure; a road "closed to
   motor vehicles" is, unless the page lets bicycles through (v0.44.0).
+- **More areas** (the owner, 2026-12-18: "update closure lists as we expand"): 27 pages, listed
+  in docs/SOURCES.md. Each is read only where the map serves its `map_area`; a closure off the map
+  is refused. Checklist: "When the map grows to a new area".
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
@@ -6870,10 +6892,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   at boot before Docker starts: `/etc/tmpfiles.d/anthropic-wif.conf` holds
   `d /run/anthropic-wif 0750 root anthropic-wif -`. The worker does not ask the instance's
   metadata service for the role's own credentials.
-- **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
-  api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov,
-  mpdc.dc.gov (v0.43.0), and discord.com for the #closure-feed posts (v0.34.0).
+- Outbound hosts: docs/BETA-RUNBOOK.md, "Outbound hosts".
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 
