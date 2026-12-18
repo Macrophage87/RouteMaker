@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { GO_LOCATION_OFF, GO_START_SAID, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_START_MAX_AGE_MS, GO_PICK_MOVED_M, GO_WARM_AFTER_MS, goWarmDue, goPickStart, goHereStart, goStartStale, goRough, goRoughAgain, goRoughDue, goRoughTriesAfter, GO_ROUGH_M, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, MODE_LABEL, goDestinationLocating, goDestinationNeedsStart, goPickAction, goTapSetsEnd, goDestinationSet, goPressLocatingSaid, goPressNeedsStartSaid, GO_PRESS_LOCATING_SAY_MS, goStartFailedReason, goDestinationNeedsStartBecause, goPressNeedsStartBecause, goTapRoutedSaid, goPlaceName, TAB_MODE_KEY, goRouteStart, goStartLine, goStartSaid, hasPlanLink, shouldAskGoStart, laterMyGoApplies, modeSaid, openingMode, readTabMode, writeTabMode } from "./appMode.ts";
+import { GO_LOCATION_OFF, GO_START_SAID, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_START_MAX_AGE_MS, GO_PICK_MOVED_M, GO_WARM_AFTER_MS, goWarmDue, goPickStart, goHereStart, goStartStale, goRough, goRoughAgain, goRoughDue, goRoughTriesAfter, GO_ROUGH_M, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, MODE_LABEL, goDestinationLocating, goDestinationNeedsStart, goPickAction, goTapSetsEnd, goDestinationSet, goPressLocatingSaid, goPressNeedsStartSaid, GO_PRESS_LOCATING_SAY_MS, goStartFailedReason, goDestinationNeedsStartBecause, goPressNeedsStartBecause, goTapRoutedSaid, goPlaceName, TAB_MODE_KEY, goRouteStart, goStartLine, goStartSaid, hasPlanLink, shouldAskGoStart, laterMyGoApplies, modeSaid, openingMode, readTabMode, writeTabMode } from "./appMode.ts";
 import {
   ACCOUNT_COPY_KEY,
   DEVICE_KEY,
@@ -652,7 +652,7 @@ test("go start: a fix that stays rough is looked up again GO_ROUGH_TRIES times a
 test("go start: Go looks a stale start up again when the page comes back into view", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /document\.addEventListener\("visibilitychange", onVisible\)/);
-  assert.match(app, /if \(!goStartStale\(goStartRef\.current\)\) return;/);
+  // When it looks again: goBackInViewLooks, tested on its own below.
   // A rough one again every GO_ROUGH_AGAIN_MS while Go shows it, dropped when anything else set the start meanwhile,
   // and the map moved only when the rider still has the rough dot in view.
   const rough = app.slice(app.indexOf("const roughTries"), app.indexOf("// A start typed into Go's start box"));
@@ -739,4 +739,18 @@ test("go start: the dot follows a rider who has moved, on a sure fix, and stays 
   assert.equal(goFollowTo(here, { point: [-80, 30], accuracyM: 10 }), null);
   assert.equal(goFollowTo({ kind: "none" }, { point: [-77.06, 38.906], accuracyM: 10 }), null);
   assert.ok(GO_FOLLOW_MS >= 10_000 && GO_FOLLOW_MS <= 30_000, "often enough to follow, rare enough for the battery");
+});
+
+test("go start: coming back to the app after being away looks the location up again (Stephen 2026-12-18)", () => {
+  const found = 1_000_000;
+  const here = goHereStart([-77.03, 38.9], found);
+  // In view, the follow look-up keeps the start's time fresh: a quick glance away does not look again.
+  assert.equal(goBackInViewLooks(here, found + GO_FOLLOW_MS - 1), false);
+  // Away for longer than one follow look-up (well under GO_START_MAX_AGE_MS): looked up again.
+  assert.equal(goBackInViewLooks(here, found + GO_FOLLOW_MS), true);
+  assert.ok(GO_FOLLOW_MS < GO_START_MAX_AGE_MS);
+  assert.equal(goBackInViewLooks(here, found - 1), true, "a clock set back is not trusted");
+  // A start that is not the location (none found, still locating) is not this look-up's.
+  assert.equal(goBackInViewLooks({ kind: "none" }, found + 60 * 60_000), false);
+  assert.equal(goBackInViewLooks({ kind: "locating" }, found + 60 * 60_000), false);
 });

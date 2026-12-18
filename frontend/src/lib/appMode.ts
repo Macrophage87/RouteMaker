@@ -353,6 +353,18 @@ export function goFollowTo(start: GoStart, fix: { point: [number, number]; accur
 }
 
 /**
+ * Whether Go looks its start up again when the app comes back into view (Stephen 2026-12-18: "If you travel away from
+ * the spot and close the app, it still keeps it"). The follow look-up (GO_FOLLOW_MS) keeps a start's time fresh while
+ * Go is in view, so a start older than one follow interval means the app was away and the rider may have moved.
+ * A clock set back counts too, as goStartStale.
+ */
+export function goBackInViewLooks(start: GoStart, now: number = Date.now()): boolean {
+  if (start.kind !== "here") return false;
+  const age = now - start.at;
+  return age < 0 || age >= GO_FOLLOW_MS;
+}
+
+/**
  * Go's warm look-up (routing audit S28): while the rider is in Where to? (the box takes the focus, or an early start
  * fires), a location older than this is looked up again quietly, so the destination's own look-up (GO_PICK_LOOK_MS)
  * gets the browser's recent fix (LOCATE_OPTIONS.maximumAge, 30 s) at once instead of waiting on the GPS. At most one
