@@ -1,0 +1,104 @@
+"""v0.44.0 docs changes.
+
+v0.44.0 (#1759): the map reaches west to Maryland's tip. Virginia's box goes on to -79.49 north of
+38.2 (Harrisonburg; src/config/areas/virginia.json), and the western Maryland area takes eastern
+West Virginia down to 38.2 (Berkeley Springs, Romney, Moorefield, Seneca Rocks) with Pittsburgh's
+counties (src/config/areas/western-md-pittsburgh.json). Map for no signal adds Western Maryland
+(with eastern West Virginia) and Greater Pittsburgh (core/offline_packs.py JOINED_REGIONS). Said
+only once the beta serves the area (common.WMD_OPEN).
+
+v0.44.0 (#1760): PennDOT's road layers. Speed and lanes win over OpenStreetMap's on state roads;
+shoulders and surfaces fill what OpenStreetMap leaves unsaid; its counts are traffic counts
+(routemaker.agency_roads parse_penndot, penndot_count; docs/SOURCES.md, "PennDOT road layers").
+
+v0.44.0 (#1763-#1765): the closure agent reads 27 more pages, each where the map reaches it
+(core.closure_agent SOURCES, `served`), and every NPS unit in our areas by its alerts
+(routemaker.nps_units); a road closed to motor vehicles counts unless the page lets bikes through.
+Prince George's parks are read now (`pgparks`).
+"""
+
+import common
+
+OLD_AREAS = "from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest Florida"
+# The areas the site serves, in one phrase everywhere (pages, README, mcp/README.md, the connector).
+AREAS = ("from Pittsburgh and Baltimore to Richmond, across western Maryland, eastern West Virginia and "
+         "the Shenandoah Valley, and in Southwest Florida")
+
+R_AREAS = {
+    page: [(OLD_AREAS, AREAS, 1)] for page in ("welcome", "how-it-works", "assistants")
+}
+R_AREAS["using"] = [
+    ("""Maryland, Central Virginia, Shenandoah Valley and Southwest Florida)""",
+     """Maryland, Central Virginia, Shenandoah Valley, Western Maryland (with eastern West Virginia), Greater
+Pittsburgh and Southwest Florida)""", 1),
+]
+R_AREAS["architecture"] = [
+    ("DC, Maryland, Virginia, West Virginia and Florida.", "DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida.", 2),
+    ("OSM for DC, MD, VA, WV, FL", "OSM for DC, MD, VA, WV, PA, FL", 2),
+]
+R_AREAS["acknowledgements"] = [
+    ("Daily OpenStreetMap extracts for DC, Maryland, Virginia, West Virginia and Florida<",
+     "Daily OpenStreetMap extracts for DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida<", 1),
+]
+R_AREAS["routing"] = [
+    ("""<p>These sources cover DC to Baltimore and Virginia. Southwest Florida has none yet,""",
+     """<p>These sources cover DC to Baltimore, Virginia and western Maryland. In Pennsylvania and West Virginia
+only the closure agent's pages (below) are read: no state work-zone feed yet. Southwest Florida has none of these,""", 1),
+]
+
+R_AREAS["stress"] = [
+    ("""roads only. Virginia publishes no stress ratings RouteMaker can use, so a Virginia road's level rests on
+    OpenStreetMap, traffic counts and riders' input.</p>""",
+     """roads only. Virginia, Pennsylvania and West Virginia publish no stress ratings RouteMaker can use, so a road's
+    level there rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania, PennDOT's speed limits and
+    lane counts win over the map's on state roads, and its shoulders and surfaces fill what the map leaves out.</p>""", 1),
+    ("""<td>VDOT</td><td>VDOT work zones</td><td></td></tr>""",
+     """<td>VDOT</td><td>VDOT work zones</td><td></td></tr>
+<tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail) read by the closure agent</td><td></td></tr>
+<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap</td><td>None</td><td>WV511 travel delays and Monongahela National Forest alerts, read by the closure agent</td><td></td></tr>""", 1),
+]
+
+_VDOT_ROW = """<td>Open; signals as provided, without guarantee; SmarterRoads use agreement</td></tr>"""
+R_PENNDOT = {
+    "acknowledgements": [
+        (_VDOT_ROW, _VDOT_ROW + """
+<tr><th scope="row"><a href="https://gis.penndot.gov/arcgis/rest/services/opendata">PennDOT</a></th><td>Pennsylvania: posted
+speed limits and lane counts on state roads, paved shoulders and surfaces where OpenStreetMap has none, and traffic
+counts, from its Roadway Management System and local roads layers</td><td>PennDOT Open Data (no terms published)</td></tr>""", 1),
+    ],
+}
+
+R_AGENT = {
+    "routing": [
+        ("""Arlington
+and Prince George's have no page the agent reads yet.""",
+         """The agent also reads Prince George's
+parks, more counties' road closures, Virginia's and Southwest Florida's trail, park and road pages, those of
+western Maryland, Pittsburgh and West Virginia once the map reaches them, and the alerts of every National Park
+Service unit in the map's areas. Arlington has no page the agent reads yet.""", 1),
+        ("""traffic, or only posted no parking, is not closed.</li>""",
+         """traffic, or only posted no parking, is not closed; a road closed to motor vehicles is, unless the page lets
+bikes through.</li>""", 1),
+    ],
+    "acknowledgements": [
+        ("""(its trail status line and each stream valley park's page)</th>""",
+         """(its trail status line and each stream valley park's page), and 27 more county, state, trail and
+forest pages listed in docs/SOURCES.md, each read once the map reaches it</th>""", 1),
+        ("""<td>Park alerts, shown as notes</td>""",
+         """<td>Park alerts, shown as notes; every unit's in the map's areas also read hourly by the closure agent</td>""", 1),
+    ],
+    "architecture": [
+        ("""<tr><th scope="row">National Park Service alerts</th><td>Every 30 minutes</td><td>Park notes</td></tr>""",
+         """<tr><th scope="row">National Park Service alerts</th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>""", 1),
+    ],
+}
+
+
+def apply(name: str, html: str) -> str:
+    if not common.V440:
+        return html
+    layers = (R_PENNDOT, R_AGENT) + ((R_AREAS,) if common.WMD_OPEN else ())
+    for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    return html

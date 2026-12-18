@@ -343,7 +343,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## PennDOT road layers (Western Maryland and Pittsburgh)
 
-- Credit: `PennDOT`. Not yet in the map's credits: added when the area's first map ships.
+- Credit: `PennDOT`
 - Publisher: Pennsylvania Department of Transportation, its Roadway Management System (RMS) and
   local roads, on PennDOT's own ArcGIS Server,
   `https://gis.penndot.gov/arcgis/rest/services/opendata/<layer>/MapServer/0`. No ArcGIS Online
