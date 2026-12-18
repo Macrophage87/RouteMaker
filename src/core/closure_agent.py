@@ -468,13 +468,15 @@ NPS_ALERTS_PAGES = 10
 
 def nps_alerts_all(parks, get=http_get) -> dict[str, str]:
     """Each park's alerts that may close a way (`dc_closures.NPS_CATEGORIES`), as text, from one
-    API call for all of `parks` (more only past `NPS_ALERTS_PAGE` alerts). A park with none
-    has a blank text. A failed or odd answer raises, so no park's closures are ended."""
+    API call for all of `parks` (more only until the answer's `total` is read). A park with
+    none has a blank text. A failed or odd answer raises, so no park's closures are ended: one
+    without a `total`, or one that runs out before it, would leave later parks blank."""
     parks = sorted(set(parks))
     alerts: list[dict] = []
-    for n in range(NPS_ALERTS_PAGES):
+    received = 0
+    for _ in range(NPS_ALERTS_PAGES):
         query = urllib.parse.urlencode(
-            {"parkCode": ",".join(parks), "limit": NPS_ALERTS_PAGE, "start": n * NPS_ALERTS_PAGE}
+            {"parkCode": ",".join(parks), "limit": NPS_ALERTS_PAGE, "start": received}
         )
         answer = json.loads(
             get(f"{NPS_ALERTS}?{query}", headers={"X-Api-Key": closure_sources.nps_key()})
@@ -482,13 +484,16 @@ def nps_alerts_all(parks, get=http_get) -> dict[str, str]:
         data = answer.get("data") if isinstance(answer, dict) else None
         if not isinstance(data, list):
             raise ValueError("not an NPS alerts answer")
-        alerts += [a for a in data if isinstance(a, dict)]
         try:
-            total = int(answer.get("total"))
-        except (TypeError, ValueError):
-            total = 0
-        if len(data) < NPS_ALERTS_PAGE or len(alerts) >= total:
+            total = int(answer["total"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("an NPS alerts answer without its total") from None
+        received += len(data)
+        alerts += [a for a in data if isinstance(a, dict)]
+        if received >= total:
             break
+        if not data:
+            raise ValueError(f"NPS alerts ended at {received} of {total}")
     else:
         raise ValueError(f"more than {NPS_ALERTS_PAGES * NPS_ALERTS_PAGE} NPS alerts")
     items: dict[str, list[str]] = {park: [] for park in parks}
@@ -909,8 +914,9 @@ def run(
         except Exception as error:  # noqa: BLE001 - each unit's read then fails with it
             alerts = error
             failed.append(f"NPS alerts ({type(error).__name__})")
-    # A different page first each hour, so a spent allowance does not always fall on the last.
-    turn = now.hour % len(sources)
+    # A different page first each hour, so a spent allowance does not always fall on the last
+    # (hours since 1970, not the hour of the day, so every page takes its turn, not the first 24).
+    turn = int(now.timestamp() // 3600) % len(sources)
     for source in sources[turn:] + sources[:turn]:
         if clock() - started > BUDGET_S:
             late.append(source.key)

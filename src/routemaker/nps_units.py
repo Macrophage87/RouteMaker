@@ -10,7 +10,7 @@ Canal, Everglades by Shark Valley, De Soto by Sarasota) and every Virginia unit 
 is the joined area's next step). Left out: units that are a single building (a house, a
 theatre), routes drawn only on the map (the national historic trails other than these, the
 Chesapeake Bay office) and those in no area (Philadelphia, Gettysburg, southern West Virginia,
-the rest of Florida). Codes, names and areas only: nothing personal.
+the rest of Florida).
 """
 
 from __future__ import annotations

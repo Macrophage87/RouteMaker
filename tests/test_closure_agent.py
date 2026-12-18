@@ -1175,3 +1175,75 @@ def test_a_failed_alerts_call_is_named_once(monkeypatch) -> None:
     line = ran(get=units_get([], "<html>busy</html>"), client=Claude([]))
     assert "failed NPS alerts (JSONDecodeError), rocr (JSONDecodeError)" in line, line
     assert "colo (" not in line and "read 0 of 4 pages" in line, line
+
+
+def test_a_short_page_is_read_on_until_the_total(monkeypatch) -> None:
+    """The API may give fewer than the limit a page: its `total` alone says when all are read."""
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    data = json.loads(NPS_UNITS)
+    asked: list = []
+
+    def get(url, headers=None):
+        asked.append(url)
+        start = int(url.split("start=")[1])
+        return json.dumps(dict(data, data=data["data"][start : start + 5]))
+
+    alerts = agent.nps_alerts_all(UNITS, get)
+    assert len(asked) == 3 and "start=5" in asked[1] and "start=10" in asked[2]
+    assert "Tamiami Trail" in alerts["ever"] and "Colonial Parkway" in alerts["colo"]
+
+
+@pytest.mark.parametrize("answer", ["no total", "ends early"])
+def test_an_alerts_answer_without_all_its_alerts_raises(monkeypatch, answer) -> None:
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    data = json.loads(NPS_UNITS)
+    if answer == "no total":
+        del data["total"]
+    else:
+        data["total"] = "40"
+
+    def get(url, headers=None):
+        start = int(url.split("start=")[1])
+        return json.dumps(dict(data, data=data["data"][start:]))
+
+    with pytest.raises(ValueError):
+        agent.nps_alerts_all(UNITS, get)
+
+
+@db
+def test_a_units_closures_end_only_when_a_whole_alerts_answer_drops_them(monkeypatch) -> None:
+    """A unit read by its alerts alone: a failed, totalless or cut-off answer keeps its closures;
+    a whole answer without its alerts ends them."""
+    monkeypatch.setattr(agent, "SOURCES", (agent.BY_KEY["colo"],))
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    parkway = dict(TREE, way="Colonial Parkway", reason="rehabilitation", last_day=today(30))
+    claude = Claude([parkway])
+    line = ran(get=units_get([]), client=claude)
+    assert "entered 1" in line, line
+    row = ReviewedClosure.objects.get()
+    assert row.agent_key.startswith("a:colo:")
+
+    data = json.loads(NPS_UNITS)
+    no_total = json.dumps({k: v for k, v in data.items() if k != "total"})
+    cut_off = json.dumps(dict(data, total="40"))  # the next page then comes back empty
+    for answer in ("<html>busy</html>", no_total, cut_off):
+
+        def get(url, headers=None, answer=answer):
+            start = int(url.split("start=")[1])
+            return (
+                answer
+                if start == 0 or not answer.startswith("{")
+                else json.dumps(dict(json.loads(answer), data=[]))
+            )
+
+        line = ran(get=get, client=claude, now=timezone.now() + timedelta(hours=1))
+        assert "failed NPS alerts" in line and "ended 0" in line, line
+        assert ReviewedClosure.objects.get().ended_at is None
+
+    # Every alert of Colonial's is gone: its text is blank and its closure ends, with no ask.
+    gone = dict(data, data=[a for a in data["data"] if a["parkCode"] != "colo"])
+    gone["total"] = str(len(gone["data"]))
+    asks = len(claude.asks)
+    line = ran(get=units_get([], json.dumps(gone)), client=claude)
+    assert "ended 1" in line and len(claude.asks) == asks, line
+    assert ReviewedClosure.objects.get().ended_at is not None
