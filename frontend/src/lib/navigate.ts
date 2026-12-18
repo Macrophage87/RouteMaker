@@ -849,7 +849,11 @@ export function sideLine(cue: Pick<Cue, "kind" | "stop" | "side">): string | nul
   else if (cue.kind === "stop" && cue.stop !== null)
     words = cue.side === "left" ? t("Stop {number} · on your left", { number: cue.stop }) : t("Stop {number} · on your right", { number: cue.stop });
   else return null;
-  return cue.side === "left" ? `\u2190 ${words}` : `${words} \u2192`;
+  // The whole unit set left-to-right (LRI ... PDI) with the words isolated inside it (FSI ... PDI), so in Arabic,
+  // Persian or Pashto pages the arrow still sits on the outer side and points away from the words.
+  return cue.side === "left"
+    ? `\u2066\u2190 \u2068${words}\u2069\u2069`
+    : `\u2066\u2068${words}\u2069 \u2192\u2069`;
 }
 
 /**

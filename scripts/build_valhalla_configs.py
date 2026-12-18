@@ -76,6 +76,24 @@ OVERRIDES: dict = {
         "hierarchy": True,
         "shortcuts": True,
         "concurrency": 4,
+        # Router memory (reports/router-memory-2026-12-17). The routers read tiles.tar through
+        # an mmap, so each cached tile costs one pointer and counts as 1 KB: 64 MB still holds
+        # 65,536 tiles, far more than a graph has, and only shrinks the cache's reserve. The
+        # simple cache is a hash map; the default flat cache allocates an 8.5 MB index per
+        # reader, two readers per worker. Both caches hand back the same tiles.
+        "max_cache_size": 64 * 1024 * 1024,
+        "use_simple_mem_cache": True,
+    },
+    "thor": {
+        # A search's label arrays are freed after each request instead of being kept at their
+        # high-water mark per thread, and the first reserve is smaller. Both are capacity only:
+        # the arrays grow on demand, so no search is cut short and routes do not change.
+        "clear_reserved_memory": True,
+        "max_reserved_labels_count_astar": 250000,
+        "max_reserved_labels_count_bidir_astar": 250000,
+        "max_reserved_labels_count_dijkstras": 250000,
+        # Reserved once per location and direction in a matrix, so smaller.
+        "max_reserved_labels_count_bidir_dijkstras": 100000,
     },
     "additional_data": {"elevation": ELEVATION_DIR},
     "loki": {

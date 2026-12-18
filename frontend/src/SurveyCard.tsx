@@ -23,7 +23,6 @@ import {
   SURVEY_DONE,
   SURVEY_FAILED,
   SURVEY_LOADING,
-  SURVEY_MAP_LABEL,
   SURVEY_NEED_ANSWER,
   SURVEY_NEED_WHEN,
   SURVEY_SEND,
@@ -73,6 +72,7 @@ export function SurveyCard({
   openSpot.current = spot;
   const shownSpot = useRef<SurveySpot | null>(null);
   const headingId = useId();
+  const progressId = useId();
   const [questions, setQuestions] = useState<SurveyQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [said, setSaid] = useState("");
@@ -190,9 +190,17 @@ export function SurveyCard({
             else void send();
           }}
         >
-          <h2 id={headingId} ref={headingRef} tabIndex={-1}>{surveyHeading(spot.road)}</h2>
-          {queued && <p className="survey-progress">{surveyProgress(queued.at, queued.of)}</p>}
-          <div className="survey-card-map" role="img" aria-label={SURVEY_MAP_LABEL}>
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} aria-describedby={queued ? progressId : undefined}>
+            {surveyHeading(spot.road)}
+          </h2>
+          {queued && (
+            <p id={progressId} className="survey-progress">
+              {surveyProgress(queued.at, queued.of)}
+            </p>
+          )}
+          {/* The heading names the road; the map's drawing and its "?" are for the eye only (rideStopMap.ts hides the
+              canvas), while the map's attribution in the box stays reachable. */}
+          <div className="survey-card-map">
             <div ref={mapRef} className="survey-card-base" />
             <span className="survey-card-pin" aria-hidden="true">
               ?

@@ -701,9 +701,9 @@ export function SideWords({ side, words }: { side: "left" | "right"; words: stri
     </svg>
   );
   return (
-    <span className="cue-side">
+    <span className="cue-side" dir="ltr">
       {side === "left" && arrow}
-      <span>{words}</span>
+      <span dir="auto">{words}</span>
       {side === "right" && arrow}
     </span>
   );

@@ -27,8 +27,8 @@ R_TRAIL_SURFACE = {
     "acknowledgements": [
         (
             """which trails are open to bikes, from its Existing Trails layer</td>""",
-            """which trails are open to bikes, and paved surfaces OpenStreetMap lacks, from its
-Existing Trails layer</td>""",
+            """which trails are open to bikes, and, once the Florida map is rebuilt, paved surfaces
+OpenStreetMap lacks, from its Existing Trails layer</td>""",
             1,
         ),
     ],
@@ -150,7 +150,8 @@ R_LEGEND = {
 ratings</a>.""",
             """The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
-path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.""",
+path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
+Zoomed out, a protected lane in the roadway shows with its street.""",
             1,
         ),
     ],
@@ -271,10 +272,29 @@ STRESS_CITED = [
     ("mdclosures", "Road Closure"), ("baltimore", "Baltimore"), ("furth", "Furth"), ("census", "TIGER"),
     ("capitolregs", "Capitol Police"), ("namacomp", "Compendium"),
 ]
+# furth2026 first: it is cited in the text (R_GAP_WAIT), so the cited numbers run on unbroken.
 STRESS_MORE = [
-    "md_speed_law", "va_speed_law", "wv_speed_law", "mekuria", "odot_apm", "moco_appd", "broach", "zimmermann",
+    "furth2026", "md_speed_law", "va_speed_law", "wv_speed_law", "mekuria", "odot_apm", "moco_appd", "broach", "zimmermann",
     "skov", "caviedes", "rm_junctions", ("rm_flow_code", "rm_dcbp_counts"), "arlington_bci",
 ]
+
+# Gap waits for the junction raters (src/routemaker/gap_wait.py): the wait for a gap where the busiest road
+# does not stop, from Furth et al. 2026, cited by its number in the stress page's list.
+_GAP_N = len(STRESS_CITED) + STRESS_MORE.index("furth2026") + 1
+_GAP_CASE = """which the raters took as the ordinary
+case.</p>"""
+R_GAP_WAIT = {
+    "stress": [
+        (
+            _GAP_CASE,
+            _GAP_CASE[:-4]
+            + f""" From v0.43.0, raters also get a computed wait for a gap where the busiest road does
+not stop, after Furth et al.<sup class="cite"><a href="#ref-{_GAP_N}" aria-label="source {_GAP_N}">[{_GAP_N}]</a></sup>,
+as a starting point for its seconds.</p>""",
+            1,
+        ),
+    ],
+}
 
 
 def _items(name: str, html: str) -> tuple[re.Match, list[str]]:
@@ -337,6 +357,11 @@ def _acknowledgements(html: str) -> str:
     old = '<a href="https://developer.garmin.com/gc-developer-program/courses-api/">'
     assert html.count(old) == 1
     html = html.replace(old, f'<a href="{sources.REGISTRY["garmin_courses"].url}">')
+    old = "Waiting for a gap in a busier road</td></tr>"
+    assert html.count(old) == 1
+    furth = sources.REGISTRY["furth2026"].url
+    html = html.replace(old, old + f"""
+<tr><th scope="row"><a href="{furth}">Furth, Obeng-Amoako and others (2026), crossing stress (xLTS)</a></th><td>The wait for a gap our junction raters are given</td></tr>""")
     old = """Arlington's terms are still
 pending.</li>"""
     assert html.count(old) == 1
@@ -399,14 +424,16 @@ starts the ride on it. You can also press a line on the map to choose it, and St
 own setting doesn't change. Plan shows Fewer turns and All paved under Other routes, each with a longer line; Go's
 routes chip lists the routes planned at the top of the traffic slider, and Fewer turns and All paved where they are
 offered.</li>""",
-            """In Go, the two options that change your route most sit above <strong>Start ride</strong>,
+            """In Go, the two options that gain the most for what they cost sit above <strong>Start ride</strong>,
 with what each changes, such as "−4 min, +0.6 mi busy"; one press starts the ride on it. <strong>Less
-waiting</strong> (Go only) counts waits at lights and stops the most. You can also press a line on the map to choose
+waiting</strong> (Go only) avoids lights and stop signs where it can. You can also press a line on the map to choose
 it, and Start ride then rides that line. Your own setting doesn't change. Plan shows Fewer turns and All paved under
 Other routes; Go's routes chip lists the routes planned at the top of the traffic slider and the other
 options.</li>""",
             1,
         ),
+        ("Calmer in teal, each named", "Calmer in teal and any other option in gray, each named", 2),
+        ("or Go's More direct or Calmer)", "or an option chosen in Go)", 1),
     ],
     "ride-types": [
         (
@@ -419,11 +446,69 @@ waiting</strong>, to ride it at once;""",
     ],
 }
 
+# Re-routing (#1750-#1752): on from the street the rider took, and to save distance on a busy road a U-turn only at a
+# signal ahead (with no way ahead it may turn round anywhere).
+R_REROUTE = {
+    "routing": [
+        (
+            """A U-turn is offered only when it saves at least 0.5 mi [0.8 km] or there is no way ahead (after two ridden
+past, only when there is no way ahead), and the cue says so plainly.""",
+            """It turns you round only to save 0.5 mi [0.8 km] or when there is no way ahead; to save distance on a
+busy road, it turns you round only at a signal ahead.""",
+            1,
+        ),
+        (
+            """<li><strong>Re-routing</strong> plans on from where you are, in the direction you are heading.</li>""",
+            """<li><strong>Re-routing</strong> plans on the way you're heading, from the street you took. It sends you
+back only to save about half a mile [800 m]; to save distance on a busy road, it turns you round only at a signal
+ahead.</li>""",
+            1,
+        ),
+    ],
+}
+
+# The closure agent reads MPD's traffic advisories too (#1748; worker closure agent, hourly).
+_AGENT_LAST = """and Prince George's have no page the agent reads yet."""
+R_MPD_AGENT = {
+    "routing": [
+        (
+            _AGENT_LAST,
+            _AGENT_LAST + """ It also reads MPD's traffic advisories hourly; a street open to local
+traffic, or only posted no parking, is not closed.""",
+            1,
+        ),
+    ],
+    "architecture": [
+        (
+            """<tr><th scope="row">MPD</th><td>Every 15 minutes</td>""",
+            """<tr><th scope="row">MPD</th><td>Every 15 minutes, and hourly by the scheduled agent</td>""",
+            1,
+        ),
+    ],
+}
+
+# Long routes ask round busy (orange) crossings too (#1739, routemaker.red_crossings).
+_RED_MARKED = """those costing at least 3,100 ft [945 m] are marked red."""
+R_ORANGE = {
+    "routing": [
+        (
+            _RED_MARKED,
+            _RED_MARKED + """ On long routes, red then orange junctions are asked round; a way round
+is kept if it adds no red and makes busy crossings cheaper.""",
+            1,
+        ),
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if not common.V430:
         return html
     html = _use_roads(name, html)
-    layers = R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND, R_TOPO, R_SURVEY_CARD, R_GO_STARTS
+    layers = (
+        R_TRAIL_SURFACE, R_VIRGINIA, R_NPS, R_LEGEND, R_TOPO, R_SURVEY_CARD, R_GO_STARTS, R_GAP_WAIT,
+        R_REROUTE, R_MPD_AGENT, R_ORANGE,
+    )
     for old, new, n in [r for layer in layers for r in layer.get(name, [])]:
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)

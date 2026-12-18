@@ -785,10 +785,102 @@ def test_a_run_starts_no_page_past_its_budget_and_keeps_what_it_asked(live, monk
     monkeypatch.setattr(agent, "SOURCES", (SOURCE, other))
     ticks = iter([0, 0, agent.BUDGET_S + 1])
     claude = Claude([])
-    now = timezone.now().replace(hour=0)
+    now = timezone.now()
+    now -= timedelta(hours=int(now.timestamp() // 3600) % 2)  # an hour this page leads
     line = agent.run(get=page("All open"), client=claude, now=now, clock=lambda: next(ticks))
     assert "read 1 of 2" in line and "out of time: other" in line, line
     assert agent._state()["calls"]["n"] == 1
+
+
+@db
+def test_with_more_than_24_pages_each_leads_in_turn(live, monkeypatch) -> None:
+    many = tuple(
+        agent.Source(f"p{n}", "Parks", f"{PAGE}/{n}", "Test County, Maryland") for n in range(30)
+    )
+    monkeypatch.setattr(agent, "SOURCES", many)
+    first = set()
+    start = timezone.now()
+    for hour in range(30):
+        read: list[str] = []
+        agent.run(
+            get=lambda url, read=read: read.append(url) or "<p>All open</p>",
+            client=Claude([]),
+            now=start + timedelta(hours=hour),
+        )
+        first.add(read[0])
+    assert len(first) == 30
+
+
+@db
+def test_a_page_is_read_only_where_the_map_serves_its_area(live, monkeypatch, settings) -> None:
+    florida = agent.Source(
+        "fl", "Florida", PAGE + "/fl", "Lee County, Florida", map_area="southwest-florida"
+    )
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, florida))
+    read = []
+
+    def get(url: str) -> str:
+        read.append(url)
+        return "<p>All open</p>"
+
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    assert "read 1 of 1" in agent.run(get=get, client=Claude([]))
+    assert read == [PAGE]
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
+    }
+    assert "read 2 of 2" in agent.run(get=get, client=Claude([]))
+    # Every page added for a new area names an area the map knows.
+    known = {*settings.KNOWN_COVERAGE_AREAS, *settings.KNOWN_JOINED_AREAS}
+    assert {s.map_area for s in agent.BY_KEY.values()} - {None} <= known
+
+
+@db
+def test_a_joined_areas_page_is_read_only_where_the_map_joins_it(live, monkeypatch, settings):
+    from config import settings as config_settings
+
+    virginia = agent.Source(
+        "va", "Virginia", PAGE + "/va", "Richmond, Virginia", map_area="virginia"
+    )
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, virginia))
+    read = []
+
+    def get(url: str) -> str:
+        read.append(url)
+        return "<p>All open</p>"
+
+    settings.COVERAGE_JOINED = {}
+    assert "read 1 of 1" in agent.run(get=get, client=Claude([]))
+    assert read == [PAGE]
+    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+    assert "read 2 of 2" in agent.run(get=get, client=Claude([]))
+    assert PAGE + "/va" in read
+
+
+def test_an_nps_unit_outside_the_home_area_is_read_only_where_served(settings) -> None:
+    from routemaker import nps_units
+
+    for unit in nps_units.UNITS:
+        source = agent.BY_KEY[unit.code]
+        home = unit.area == nps_units.DC_BALTIMORE
+        assert source.map_area == (None if home else unit.area), unit.code
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    settings.COVERAGE_JOINED = {}
+    assert agent.served(agent.BY_KEY["rocr"])
+    for code in ("colo", "shen", "ever", "bicy"):
+        assert not agent.served(agent.BY_KEY[code]), code
+
+
+@db
+def test_a_closure_off_the_map_is_refused_not_held(live, monkeypatch) -> None:
+    monkeypatch.setattr(agent, "NEW_PER_DAY", 0)
+    monkeypatch.setattr(
+        agent, "place", lambda source, found, get_json: [[[-81.8, 26.3], [-81.8, 26.31]]]
+    )
+    line = agent.run(get=page("Far Trail closed"), client=Claude([TREE]))
+    assert "refused 1" in line and "held" not in line, line
+    assert not ReviewedClosure.objects.exists()
 
 
 @db
@@ -974,3 +1066,292 @@ def test_an_mpd_advisory_is_read_and_its_closure_entered(live, monkeypatch) -> N
     line = ran(get=mpd_get([], "<html>Service unavailable</html>"), client=claude)
     assert "failed mpd (ValueError)" in line and "ended 0" in line, line
     assert ReviewedClosure.objects.get().ended_at is None
+
+
+# Rock Creek Park's alerts from the NPS API, saved from developer.nps.gov on 2026-12-18. The
+# park's own pages load them by script, so the agent's read of its conditions page missed
+# Beach Drive's closure of Dec. 18 to 21 (v0.44.0).
+NPS_ROCR = (CLOSURES / "nps-rocr-alerts.json").read_text()
+CONDITIONS = "<html><body><h1>Current Conditions</h1><p>Check the alerts.</p></body></html>"
+
+
+def nps_get(asked: list):
+    def get(url, headers=None):
+        asked.append((url, headers))
+        if url.startswith(agent.NPS_ALERTS):
+            return NPS_ROCR
+        assert url == agent.BY_KEY["rocr"].page, url
+        return CONDITIONS
+
+    return get
+
+
+def test_each_nps_park_is_read_with_its_alerts(monkeypatch) -> None:
+    """The alerts follow the park page's words, asked with the key in a header, not the URL."""
+    assert set(agent.dc_closures.NPS_PARKS) <= set(agent.BY_KEY)
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    asked: list = []
+    text = agent.read(agent.BY_KEY["rocr"], nps_get(asked), date(2026, 12, 18))
+    assert text.startswith("Current Conditions")
+    assert "Beach Drive will be closed to motor vehicles from Rock Creek Parkway to Porter" in text
+    assert "Temporary Closure on Rock Creek & Potomac Parkway" in text
+    assert "Waterside Drive" not in text  # an "Information" alert, as the NPS notices leave out
+    (url, headers) = asked[1]
+    assert "parkCode=rocr" in url and "test-key" not in url
+    assert headers == {"X-Api-Key": "test-key"}
+
+
+def test_without_the_nps_key_a_park_is_its_page_alone(monkeypatch) -> None:
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+    asked: list = []
+    assert (
+        agent.read(agent.BY_KEY["rocr"], nps_get(asked)) == "Current Conditions\nCheck the alerts."
+    )
+    assert len(asked) == 1
+
+
+def test_a_failed_alerts_read_fails_the_park_read(monkeypatch) -> None:
+    """A failed alerts read fails the park's read, so none of its closures is ended."""
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+
+    def get(url, headers=None):
+        return "<html>busy</html>" if "developer.nps.gov" in url else CONDITIONS
+
+    with pytest.raises(ValueError):
+        agent.read(agent.BY_KEY["rocr"], get)
+
+
+@db
+def test_a_park_alerts_road_closure_to_motor_vehicles_is_entered(live, monkeypatch) -> None:
+    """A road closed to motor vehicles counts unless the agency lets bicycles through (the
+    project's rule: unclear bicycle access is closed)."""
+    rule = " ".join(agent.SYSTEM.split())
+    assert "closed to motor vehicles unless the page says people on bicycles may still" in rule
+    monkeypatch.setattr(agent, "SOURCES", (agent.BY_KEY["rocr"],))
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    beach = dict(
+        TREE,
+        way="Beach Drive",
+        from_place="Rock Creek Parkway",
+        to_place="Porter Street",
+        first_day="2026-12-18",
+        last_day=today(3),
+        reason="bridge replacement deliveries",
+    )
+    claude = Claude([beach])
+    line = ran(get=nps_get([]), client=claude)
+    assert "entered 1" in line and "NPS alerts not read" not in line, line
+    (ask,) = claude.asks
+    assert "Edgewater Stables bridge replacement" in ask["messages"][0]["content"]
+    row = ReviewedClosure.objects.get()
+    assert row.agent_key.startswith("a:rocr:")
+    (said,) = workzones.closures_on(LINE)["closures"]
+    assert said["source"] == "nps.gov", said  # the agency's page, never the API's address
+    assert row.reason == "Beach Drive closed: bridge replacement deliveries (NPS, Rock Creek Park)"
+
+    monkeypatch.delenv("NPS_API_KEY")
+    assert "NPS alerts not read (no NPS_API_KEY)" in ran(get=nps_get([]), client=claude)
+
+
+# Every NPS unit in our areas (v0.44.0): the alerts of Rock Creek, Colonial NHP (Virginia),
+# Everglades and Big Cypress (Southwest Florida), saved from developer.nps.gov on 2026-12-18.
+NPS_UNITS = (CLOSURES / "nps-units-alerts.json").read_text()
+UNITS = ("rocr", "colo", "ever", "bicy")
+
+
+@pytest.fixture
+def every_area(settings):
+    """A map serving Virginia (joined) and Southwest Florida, so their units are read."""
+    from config import settings as config_settings
+
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
+    }
+    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+
+
+def units_get(asked: list, alerts: str = NPS_UNITS):
+    def get(url, headers=None):
+        asked.append(url)
+        if url.startswith(agent.NPS_ALERTS):
+            return alerts
+        assert url == agent.BY_KEY["rocr"].page, url
+        return CONDITIONS
+
+    return get
+
+
+def test_every_nps_unit_in_our_areas_is_a_source() -> None:
+    from routemaker import nps_units
+
+    areas = {u.area for u in nps_units.UNITS}
+    assert areas == {"dc-baltimore", "virginia", "western-md-pittsburgh", "southwest-florida"}
+    # The parks the DC notices cover keep their pages; every other unit is read by its alerts.
+    assert set(agent.dc_closures.NPS_PARKS) <= set(nps_units.BY_CODE)
+    for code in agent.dc_closures.NPS_PARKS:
+        assert not agent.BY_KEY[code].alerts_only
+    for code in ("colo", "shen", "ever", "bicy", "flni", "appa"):
+        unit = agent.BY_KEY[code]
+        assert unit.alerts_only and unit.page == f"https://www.nps.gov/{code}/index.htm"
+    assert agent.BY_KEY["colo"].area == "Virginia" and agent.BY_KEY["ever"].area == "Florida"
+
+
+def test_every_units_alerts_come_from_one_call_grouped_by_park(monkeypatch) -> None:
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    asked: list = []
+    alerts = agent.nps_alerts_all(UNITS + ("shen",), units_get(asked))
+    (url,) = asked
+    assert "parkCode=bicy%2Ccolo%2Cever%2Crocr%2Cshen" in url and "test-key" not in url
+    assert "Rehabilitation of Colonial Parkway Continues" in alerts["colo"]
+    assert "Tamiami Trail" in alerts["ever"]
+    assert "Beach Drive" in alerts["rocr"] and "Colonial" not in alerts["rocr"]
+    assert alerts["bicy"] == "" and alerts["shen"] == ""  # only "Information", and none
+    # A unit's read is its alerts alone; a park with a page keeps its page first.
+    text = agent.read(agent.BY_KEY["colo"], units_get(asked), alerts=alerts)
+    assert text.startswith("The park's alerts:\nRehabilitation of Colonial Parkway")
+    assert agent.read(agent.BY_KEY["bicy"], units_get(asked), alerts=alerts) == ""
+    rocr = agent.read(agent.BY_KEY["rocr"], units_get(asked), alerts=alerts)
+    assert rocr.startswith("Current Conditions") and "Beach Drive" in rocr
+    assert len(asked) == 2  # Rock Creek's page; no other alerts call
+
+
+def test_more_alerts_than_a_page_are_read_on(monkeypatch) -> None:
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    monkeypatch.setattr(agent, "NPS_ALERTS_PAGE", 6)
+    data = json.loads(NPS_UNITS)
+    asked: list = []
+
+    def get(url, headers=None):
+        asked.append(url)
+        start = int(url.split("start=")[1])
+        return json.dumps(dict(data, data=data["data"][start : start + 6]))
+
+    alerts = agent.nps_alerts_all(UNITS, get)
+    assert len(asked) == 2 and "start=6" in asked[1]
+    assert "Tamiami Trail" in alerts["ever"] and "Colonial Parkway" in alerts["colo"]
+
+
+@db
+def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(
+    monkeypatch, every_area
+) -> None:
+    monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    asked: list = []
+    claude = Claude([])
+    line = ran(get=units_get(asked), client=claude)
+    assert "read 4 of 4 pages" in line, line
+    assert sum(url.startswith(agent.NPS_ALERTS) for url in asked) == 1  # one call, all units
+    # Rock Creek, Colonial and Everglades have alerts; Big Cypress has none: no ask.
+    asked_about = sorted(
+        a["messages"][0]["content"].count("Colonial Parkway") > 0 for a in claude.asks
+    )
+    assert len(claude.asks) == 3 and asked_about == [False, False, True], line
+    assert "never read" not in line, line
+
+    # The next day Colonial's alert changes: Haiku screens it, then Opus reads it.
+    data = json.loads(NPS_UNITS)
+    for alert in data["data"]:
+        if alert["parkCode"] == "colo":
+            alert["description"] += " The Parkway is closed from Jamestown to Williamsburg."
+    later = timezone.now() + timedelta(hours=1)
+    line = ran(get=units_get([], json.dumps(data)), client=claude, now=later)
+    assert len(claude.screens) == 1 and "Jamestown to Williamsburg" in str(claude.screens[0])
+    assert len(claude.asks) == 4 and "screened 1, asked 1" in line, line
+    # Unchanged: nothing screened, nothing asked.
+    line = ran(get=units_get([], json.dumps(data)), client=claude, now=later)
+    assert len(claude.screens) == 1 and len(claude.asks) == 4 and "asked 0" in line, line
+
+
+@db
+def test_without_the_key_the_alerts_only_units_are_passed_over(monkeypatch, every_area) -> None:
+    monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+    asked: list = []
+    line = ran(get=units_get(asked), client=Claude([]))
+    assert "read 1 of 1 pages" in line and "NPS alerts not read (no NPS_API_KEY)" in line, line
+    assert asked == [agent.BY_KEY["rocr"].page]
+
+
+@db
+def test_a_failed_alerts_call_is_named_once(monkeypatch, every_area) -> None:
+    monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    line = ran(get=units_get([], "<html>busy</html>"), client=Claude([]))
+    assert "failed NPS alerts (JSONDecodeError), rocr (JSONDecodeError)" in line, line
+    assert "colo (" not in line and "read 0 of 4 pages" in line, line
+
+
+def test_a_short_page_is_read_on_until_the_total(monkeypatch) -> None:
+    """The API may give fewer than the limit a page: its `total` alone says when all are read."""
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    data = json.loads(NPS_UNITS)
+    asked: list = []
+
+    def get(url, headers=None):
+        asked.append(url)
+        start = int(url.split("start=")[1])
+        return json.dumps(dict(data, data=data["data"][start : start + 5]))
+
+    alerts = agent.nps_alerts_all(UNITS, get)
+    assert len(asked) == 3 and "start=5" in asked[1] and "start=10" in asked[2]
+    assert "Tamiami Trail" in alerts["ever"] and "Colonial Parkway" in alerts["colo"]
+
+
+@pytest.mark.parametrize("answer", ["no total", "ends early"])
+def test_an_alerts_answer_without_all_its_alerts_raises(monkeypatch, answer) -> None:
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    data = json.loads(NPS_UNITS)
+    if answer == "no total":
+        del data["total"]
+    else:
+        data["total"] = "40"
+
+    def get(url, headers=None):
+        start = int(url.split("start=")[1])
+        return json.dumps(dict(data, data=data["data"][start:]))
+
+    with pytest.raises(ValueError):
+        agent.nps_alerts_all(UNITS, get)
+
+
+@db
+def test_a_units_closures_end_only_when_a_whole_alerts_answer_drops_them(
+    monkeypatch, every_area
+) -> None:
+    """A unit read by its alerts alone: a failed, totalless or cut-off answer keeps its closures;
+    a whole answer without its alerts ends them."""
+    monkeypatch.setattr(agent, "SOURCES", (agent.BY_KEY["colo"],))
+    monkeypatch.setenv("NPS_API_KEY", "test-key")
+    parkway = dict(TREE, way="Colonial Parkway", reason="rehabilitation", last_day=today(30))
+    claude = Claude([parkway])
+    line = ran(get=units_get([]), client=claude)
+    assert "entered 1" in line, line
+    row = ReviewedClosure.objects.get()
+    assert row.agent_key.startswith("a:colo:")
+
+    data = json.loads(NPS_UNITS)
+    no_total = json.dumps({k: v for k, v in data.items() if k != "total"})
+    cut_off = json.dumps(dict(data, total="40"))  # the next page then comes back empty
+    for answer in ("<html>busy</html>", no_total, cut_off):
+
+        def get(url, headers=None, answer=answer):
+            start = int(url.split("start=")[1])
+            return (
+                answer
+                if start == 0 or not answer.startswith("{")
+                else json.dumps(dict(json.loads(answer), data=[]))
+            )
+
+        line = ran(get=get, client=claude, now=timezone.now() + timedelta(hours=1))
+        assert "failed NPS alerts" in line and "ended 0" in line, line
+        assert ReviewedClosure.objects.get().ended_at is None
+
+    # Every alert of Colonial's is gone: its text is blank and its closure ends, with no ask.
+    gone = dict(data, data=[a for a in data["data"] if a["parkCode"] != "colo"])
+    gone["total"] = str(len(gone["data"]))
+    asks = len(claude.asks)
+    line = ran(get=units_get([], json.dumps(gone)), client=claude)
+    assert "ended 1" in line and len(claude.asks) == asks, line
+    assert ReviewedClosure.objects.get().ended_at is not None

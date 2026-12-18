@@ -37,6 +37,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
@@ -58,6 +59,7 @@ Contents:
 - [Contraflow on the no-trail graph: what to check after a rebuild](#contraflow-on-the-no-trail-graph-what-to-check-after-a-rebuild)
 - [Bicycle closures in the tiles: before, during and after a rebuild](#bicycle-closures-in-the-tiles-before-during-and-after-a-rebuild)
 - [Best order and nearest places: the routers' riding-time matrix (OWNER-DECISIONS 449)](#best-order-and-nearest-places-the-routers-riding-time-matrix-owner-decisions-449)
+- [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
 - [Maryland traffic counts (MDOT SHA)](#maryland-traffic-counts-mdot-sha)
@@ -4222,6 +4224,24 @@ and counts:
 
 Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-year` says.
 
+## When the map grows to a new area
+
+The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
+area goes on, add its closure sources:
+
+- **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
+  county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
+  The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
+  out, with why.
+- **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
+  (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
+  owner (docs/SOURCES.md, "Work zones").
+- **Closure feeds** (`core.closure_sources`) and the NPS units in the area
+  (`routemaker.nps_units.UNITS`).
+- **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
+  "Outbound hosts" and deploy/beta/env.beta.template.
+- **docs/SOURCES.md**: each new page or feed.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild will prepare the map in chunks and then
@@ -6068,6 +6088,23 @@ time limits and per-client 60 requests a minute as Best order and `/route` (one 
 the route a Ride here then plans count twice), and a place over 93 mi (150 km) away is measured in a
 straight line without asking the router.
 
+## Router memory settings (v0.44.0)
+
+Four settings cut the routers' memory without changing a route (the owner's pick from
+`reports/router-memory-2026-12-17`). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
+frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
+100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
+index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
+tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
+router runs with `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=4194304` (our default, measured
+on a synthetic bench: a search's arrays over 4 MiB go back to the kernel after the request). Checked
+on a synthetic test graph at three workers against the old settings: every answer byte-identical
+(route with alternates, trace, isochrone, matrix, height; one client and four at once). Peak memory
+545 MB to 296 MB with one client, 686 MB to about 500 MB with four; memory held after the load 557 MB
+to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
+their arrays back in). Beta's figures will differ (`reports/router-memory-2026-12-17/HILL-CLIMB.md`).
+Worker counts and memory caps are unchanged until measured on the beta.
+
 ## After a rebuild: restart the routers
 
 **`valhalla_service` does not reload tiles.** It opens `mjolnir.tile_extract`
@@ -6780,7 +6817,16 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
   The roads the feed readers already cover (DDOT, MPD, AlertDC, NPS, SHA, MoCo, the work zones)
   are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
-  newsroom search in the last 120 days. "Local traffic only" is not a closure.
+  newsroom search in the last 120 days. "Local traffic only" is not a closure; a road "closed to
+  motor vehicles" is, unless the page lets bicycles through (v0.44.0).
+- **More areas** (the owner, 2026-12-18: "update closure lists as we expand"): 27 pages, listed
+  in docs/SOURCES.md. Each is read only where the map serves its `map_area`; a closure off the map
+  is refused. Checklist: "When the map grows to a new area".
+- **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
+  Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
+  the key: page only, and the run line says so.
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 70): the rest are read by
+  alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and
@@ -6879,10 +6925,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   at boot before Docker starts: `/etc/tmpfiles.d/anthropic-wif.conf` holds
   `d /run/anthropic-wif 0750 root anthropic-wif -`. The worker does not ask the instance's
   metadata service for the role's own credentials.
-- **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
-  api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov,
-  mpdc.dc.gov (v0.43.0), and discord.com for the #closure-feed posts (v0.34.0).
+- Outbound hosts: docs/BETA-RUNBOOK.md, "Outbound hosts".
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 

@@ -977,6 +977,10 @@ test("the end's card says only its side, with an arrow that way, never cut; a sc
     const card = cardOf(r.screen);
     assert.equal(card.big, "On your right");
     assert.match(card.bigArrow ?? "", /cue-side-arrow-right/, "an arrow pointing right beside the words");
+    // The arrow keeps its side in a right-to-left language; the words keep their own direction.
+    const sideBox = r.screen.container.querySelector(".cue-next .cue-side");
+    assert.equal(sideBox?.getAttribute("dir"), "ltr");
+    assert.equal(sideBox?.querySelector("span")?.getAttribute("dir"), "auto");
     assert.equal(card.smallArrow, null);
     assert.doesNotMatch(card.big ?? "", /end of the route|…/);
     assert.ok(r.screen.container.querySelector(".cue-next .cue-text-side"), "out of the two-line clamp");

@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -365,7 +365,7 @@ transit.</li>
 <text class="ts" x="10" y="584" text-anchor="start">Shaded: RouteMaker&#x27;s calm search runs.</text>
 </svg>
 </div>
-<figcaption>You can move the slider on every ride type except Mass Ride, Walk, Walk + transit and Run.<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup></figcaption>
+<figcaption>You can move the slider on every ride type except Mass Ride, Walk, Walk + transit and Run. <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span></figcaption>
 </figure>
 <details class="more"><summary>More: Ride types compared</summary>
 <div class="more-body">
@@ -407,7 +407,7 @@ keep their own pace and don't show it. A whole ride averages
 slower: climbs, rough surfaces and waits at junctions all add time (<a href="/about/routing.html#route-time">How
 a route's time is worked out</a>). The Hills column is the grade the Hills slider starts at: the steepest you climb
 comfortably (<a href="/about/routing.html#hills">Hills</a>). "Surfaces" describes Valhalla's bike costing
-settings<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup> that each ride type sends<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>.</p>
+settings <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span> that each ride type sends <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</p>
 
 
 </div></details>
@@ -479,11 +479,11 @@ Rebalance Ride takes a start alone (below).</p>
 <text class="ts" x="10" y="478" text-anchor="start">boarding.</text>
 </svg>
 </div>
-<figcaption>Transit ride types compare riding the whole way with the quickest transit trips<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a><a href="#ref-5" aria-label="source 5">[5]</a><a href="#ref-6" aria-label="source 6">[6]</a></sup>.</figcaption>
+<figcaption>Transit ride types compare riding the whole way with the quickest transit trips <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>, <a href="#ref-5" aria-label="Source 5">5</a>, <a href="#ref-6" aria-label="Source 6">6</a>)</span>.</figcaption>
 </figure>
 <ul>
-<li>Systems: Metro and Metrobus<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>, MARC, Light RailLink and Metro SubwayLink<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup>,
-and VRE<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup>.</li>
+<li>Systems: Metro and Metrobus <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, MARC, Light RailLink and Metro SubwayLink <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>,
+and VRE <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
 direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with
@@ -697,7 +697,7 @@ type, and everything else a route pays for.</p>
 <text class="ts" x="10" y="508" text-anchor="start">route, LTS 3 = 1</text>
 </svg>
 </div>
-<figcaption>Stress-averse and not-in-control ride types also never accept more LTS 4 or Avoid than the router's own first route. Novice and Nervous uses the not-in-control weights and reads every road and junction one level busier than it is.<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup></figcaption>
+<figcaption>Stress-averse and not-in-control ride types also never accept more LTS 4 or Avoid than the router's own first route. Novice and Nervous uses the not-in-control weights and reads every road and junction one level busier than it is. <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span></figcaption>
 </figure>
 <details class="more"><summary>More: How much a busy road costs</summary>
 <div class="more-body">
@@ -891,7 +891,7 @@ swings wide and is slow back to speed (our defaults, unmeasured); the time shown
 <text class="ts" x="10" y="412" text-anchor="start">riding, from live availability.</text>
 </svg>
 </div>
-<figcaption>Capital Bikeshare's live station feed<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup>. The e-bike option can end outside a dock where that is allowed.</figcaption>
+<figcaption>Capital Bikeshare's live station feed <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. The e-bike option can end outside a dock where that is allowed.</figcaption>
 </figure>
 <details class="more"><summary>More: Bikeshare</summary>
 <div class="more-body">
@@ -1020,14 +1020,14 @@ Trailmaxxing.</p>
 <p>Looks for climbs: among a few alternative routes up to half again as long, picks the one that adds the
 most sustained climbing for its extra miles, turns, waits and busy roads, or the direct route where none adds
 enough. Climbs
-are categorised by length times grade, from Category 5 to Hors Catégorie<sup class="cite"><a href="#ref-9" aria-label="source 9">[9]</a></sup>. A wait at a junction counts twice when it chooses between routes, as
+are categorised by length times grade, from Category 5 to Hors Catégorie <span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span>. A wait at a junction counts twice when it chooses between routes, as
 on Trailmaxxing.</p>
 <h3>Mountain Bike</h3>
 <p>Seeks mountain-bike trails up to the level you choose (1 to 4, default 2; unrated trails count as 2),
 joined by calm roads: LTS 2 freely, LTS 3 only for gaps under 0.5 mi [0.8 km]. A trail mile counts as
 half a road mile, or 0.4 at your preferred level. It plans a loop from your start unless you turn the
 loop off, never uses trails closed to bikes or mapped closed when wet, and links to MORE's trail
-conditions<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup>. A wait at a junction counts twice when it chooses between routes, as
+conditions <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>. A wait at a junction counts twice when it chooses between routes, as
 on Trailmaxxing.</p>
 <p>Mountain Bike, Mountain Goat and Gravel each work differently from the road ride types:
 <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a> explains how.</p>
@@ -1063,7 +1063,7 @@ wide and narrow paths count alike. With a dirt surface turned on, unpaved stretc
 preference, never against a one-way street's traffic, few turns, at a parade pace of 6 mph
 [9.7 km/h]. No loops. The slider is locked at 0, because a group of hundreds controls its lane. Its
 map shows how many riders a minute each road can carry instead of traffic stress, for a ride of 100 to
-2,000 riders<sup class="cite"><a href="#ref-8" aria-label="source 8">[8]</a></sup>, along with notes on federal land and reviewed hazard reports.
+2,000 riders <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>, along with notes on federal land and reviewed hazard reports.
 It works inside DC only, as DC is the only place with measured lane widths to work out that capacity from;
 for a point outside DC, the app offers Group Ride with trails off. Its method is
 unlike any other ride type's: <a href="/about/mass-ride.html">Mass Ride</a> explains it.</p>
@@ -1090,28 +1090,28 @@ MTB trails or e-bike ride near such a road is planned both ways, and the better 
 than transit, Rebalance Ride and Mass Ride: <strong>More direct</strong>, up to two notches more
 tolerant of traffic, shown only when it saves at least a minute, and <strong>Calmer</strong>,
 planned at the top of the traffic slider, shown only when it takes at least 250 ft [80 m] off busy
-riding. In Go, press <strong>More direct</strong> or <strong>Calmer</strong> above Start ride to ride one at
-once; each shows what it changes, such as "−0.9 mi busy, +3 min". Or press its line on the map to choose it; your own
+riding. In Go, press an option above Start ride, such as <strong>Calmer</strong> or <strong>Less
+waiting</strong>, to ride it at once; each shows what it changes, such as "−0.9 mi busy, +3 min". Or press its line on the map to choose it; your own
 setting stays as it was.</li>
 </ul>
 
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">Valhalla bicycle costing options (<code>use_roads</code>, <code>use_hills</code>, <code>bicycle_type</code>, <code>avoid_bad_surfaces</code>). <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">valhalla.github.io</a></li>
-  <li id="ref-2">RouteMaker's ride type settings, in the code: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/src/core/presets.py">src/core/presets.py</a>; the cost figures and how they are derived: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/stress/stress-number.md">docs/stress/stress-number.md</a></li>
-  <li id="ref-3">Capital Bikeshare live station data, GBFS feed, under the Capital Bikeshare Data License Agreement. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">gbfs.capitalbikeshare.com</a>; <a href="https://capitalbikeshare.com/data-license-agreement">license</a></li>
-  <li id="ref-4">WMATA developer API and static GTFS (rail and bus), under WMATA's Transit Data Terms of Use; bike rules from <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html">Bikes on Metrorail</a> and <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html">Bikes on Metrobus</a>. <a href="https://developer.wmata.com/">developer.wmata.com</a></li>
-  <li id="ref-5">Maryland Transit Administration GTFS (MARC, Light RailLink, Metro SubwayLink) and bike rules. <a href="https://www.mta.maryland.gov/developer-resources">mta.maryland.gov/developer-resources</a>; <a href="https://www.mta.maryland.gov/MARCbikes">MARC bikes</a></li>
-  <li id="ref-6">Virginia Railway Express GTFS and onboard policies. <a href="https://gtfs.vre.org/containercdngtfsupload/google_transit.zip">gtfs.vre.org</a>; <a href="https://www.vre.org/about/onboard-policies/">vre.org onboard policies</a></li>
-  <li id="ref-7">Mid-Atlantic Off-Road Enthusiasts (MORE), trail conditions. <a href="https://more-mtb.org/collections/trails">more-mtb.org</a></li>
-  <li id="ref-8">Mass Ride capacity model: RouteMaker's own, from OpenStreetMap and DC Roadway Block widths, checked against the bicycle-flow literature listed in <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/SOURCES.md">docs/SOURCES.md</a> (e.g. NCHRP Report 766, <a href="https://doi.org/10.17226/22350">doi.org/10.17226/22350</a>)</li>
-  <li id="ref-9">Climb categories by length times grade, the scale used by Garmin and Strava; elevation from the USGS 3D Elevation Program. <a href="https://www.usgs.gov/3d-elevation-program">usgs.gov/3d-elevation-program</a></li>
+  <li id="ref-1">Valhalla contributors. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a> (3.9.1). MIT.</li>
+  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.43.0).</li>
+  <li id="ref-3">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>.</li>
+  <li id="ref-4">WMATA. <a href="https://developer.wmata.com/">Developer API and static GTFS</a>. WMATA Transit Data Terms of Use. Also: <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html">Bikes on Metrorail</a>, <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html">Bikes on Metrobus</a>.</li>
+  <li id="ref-5">Maryland Transit Administration. <a href="https://www.mta.maryland.gov/developer-resources">Developer resources: MARC, Light RailLink and Metro SubwayLink GTFS</a>. MTA terms. Also: <a href="https://www.mta.maryland.gov/MARCbikes">MARC bikes</a>.</li>
+  <li id="ref-6">Virginia Railway Express. <a href="https://gtfs.vre.org/containercdngtfsupload/google_transit.zip">GTFS feed</a>. Also: <a href="https://www.vre.org/about/onboard-policies/">onboard policies</a>.</li>
+  <li id="ref-7">Mid-Atlantic Off-Road Enthusiasts (MORE). <a href="https://more-mtb.org/collections/trails">Trail guide and trail conditions</a>.</li>
+  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/FLOW-CALIBRATION.md">The Mass Ride flow model against the literature</a> (docs/FLOW-CALIBRATION.md) (v0.43.0). National Cooperative Highway Research Program. <a href="https://doi.org/10.17226/22350">Recommended Bicycle Lane Widths for Various Roadway Characteristics</a> (NCHRP Report 766, 2014). Transportation Research Board.</li>
+  <li id="ref-9">Strava. <a href="https://support.strava.com/en-us/articles/15402015-how-does-strava-categorize-climbs">How does Strava categorize climbs?</a> Also: <a href="https://www8.garmin.com/manuals/webhelp/GUID-08ACA9FC-DEE6-4C8D-8A95-F62181C512E9/EN-US/GUID-EBAEC138-B55A-4730-8C10-DF21A40302A9.html">Garmin ClimbPro manual</a>. U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
 </ol>
 <p class="next">Next: <a href="/about/stress.html">Stress ratings</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

@@ -35,7 +35,6 @@ const PASSED = "You passed {n} survey spots. Answer them";
 const PASSED_ONE = "You passed 1 survey spot. Answer it";
 const SKIP = "Skip";
 const PROGRESS = "{at} of {of}";
-const MAP = "Spot map";
 
 export const SURVEY_LABEL = t(LABEL);
 export const SURVEY_HINT = t(HINT);
@@ -58,7 +57,6 @@ export const SURVEY_LOADING = t(LOADING);
 /** A ride's spots, one after another (the owner, 2026-12-16): Skip goes on to the next without sending, and the card
  * says which it is, "2 of 5". The card's small map of the spot is labeled for a screen reader. */
 export const SURVEY_SKIP = t(SKIP);
-export const SURVEY_MAP_LABEL = t(MAP);
 export const surveyProgress = (at: number, of: number) => t(PROGRESS, { at, of });
 
 /** The spot whose card is open and the ride's spots still to come, one card after another (the owner, 2026-12-16):

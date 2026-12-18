@@ -76,8 +76,29 @@ def test_the_florida_runs_names_are_read():
 
     big = {"class": "trunk", "through_lanes_each_way": 1, "count_per_day": {"min": 3e4, "max": 4e4}}
     assert gw.item_gap_wait_s(junction(("tamiami", big), ELM)) == round(gw.gap_wait_s(35_000, 2))
-    assert set(gw.LANES) <= set(jrf.ARM_KEYS["lanes_each_way"])
-    assert set(gw.COUNT) <= set(jrf.ARM_KEYS["count"])
+    assert gw.LANES == jrf.ARM_KEYS["lanes_each_way"]
+    assert gw.COUNT == jrf.ARM_KEYS["count"]
+
+
+def test_the_first_key_an_arm_has_wins_even_if_null():
+    """As junction_rated_facts: a null under the first name is "not read", not a cue to read on."""
+    big = {"class": "trunk", "count_per_day": None, "aadt": 20_000, "lanes": 2}
+    assert gw.item_gap_wait_s(junction(("big", big), ("elm", arm(2, 1)))) is None
+    big = {"class": "trunk", "through_lanes_each_way": None, "lanes": 3, "aadt": 20_000}
+    assert gw.item_gap_wait_s(junction(("big", big), ELM)) == round(gw.gap_wait_s(20_000, 2))
+
+
+@pytest.mark.parametrize("count", ["12,000", "12000 (est)", " 12000 ", 12_000.0])
+def test_counts_are_read_as_the_runs_write_them(count):
+    big = {"class": "primary", "lanes": "2", "aadt": count}
+    assert gw.item_gap_wait_s(junction(("big", big), ELM)) == round(gw.gap_wait_s(12_000, 4))
+
+
+def test_a_bare_arm_leg_is_read_and_anything_else_skipped():
+    """As junction_rerate_items.refresh: a leg with no `arms` is one arm; non-objects skipped."""
+    item = junction(ELM)
+    item["legs"] += [{"leg": "big"} | arm(1, 2, 20_000), "junk", {"leg": "x", "arms": [None, 7]}]
+    assert gw.item_gap_wait_s(item) == round(gw.gap_wait_s(20_000, 4))
 
 
 def test_the_rerate_input_adds_it():

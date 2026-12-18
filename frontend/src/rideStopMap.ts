@@ -31,6 +31,9 @@ export function showStopMap(host: HTMLElement, stop: LonLat, line: readonly LonL
     transformRequest: mapGlyphRequest,
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+  // The drawing alone is hidden from screen readers (the card names the place); the attribution beside it stays
+  // reachable, its button and links in the tab order.
+  map.getCanvasContainer().setAttribute("aria-hidden", "true");
   map.on("load", () => {
     if (line.length < 2) return;
     map.addSource(LINE, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line.map((p) => [p[0], p[1]]) } } });

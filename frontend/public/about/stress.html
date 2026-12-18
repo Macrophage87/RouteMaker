@@ -67,7 +67,7 @@
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -322,7 +322,7 @@ change it.</li>
 <details class="more"><summary>More: Popular corridors</summary>
 <div class="more-body">
     
-    <p>The corridors are modeled from a year of Capital Bikeshare trips<sup class="cite"><a href="#ref-1" aria-label="source 1">[1]</a></sup>: each
+    <p>The corridors are modeled from a year of Capital Bikeshare trips <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>: each
     trip's two docks are joined by a route over RouteMaker's streets, so they are not traced from
     where riders went. Well-known routes, such as the Rock Creek Trail, the Capital Crescent, the
     Mount Vernon Trail, Q and R Streets and Pennsylvania Avenue, are added by hand and always count in the
@@ -384,7 +384,10 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
       as rough are gray. Dirt, grass and other natural surfaces, and rutted tracks, are
       earth-toned. Both are darker when busier and have a dotted center line. The legend has a
       Gravel row and a Dirt row. Your route's line and its elevation chart use the same colors,
-      and the route's sections say gravel or dirt in words. Most sidewalks show only on a route that
+      and the route's sections say gravel or dirt in words. A paved path has a solid
+      line along each side; an unpaved trail has none. A trail with no surface mapped may be either:
+      it has short dashes and no side lines, unless it runs beside a road or was built for bikes,
+      which shows as paved. A short bridge is drawn like its trail; tap it for its own surface. Most sidewalks show only on a route that
       rides them, or where it is the only link between trails; routes still count its level. On your route's
       line a sidewalk ridden as a last resort, or one beside a street, is light gray with short dark breaks, like
       concrete slabs, not its level's color, and the route's legend lists it as Sidewalk.</li>
@@ -455,14 +458,14 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
       <a href="#review">2026 review of every road</a>, roads rated again when their facts change or riders
       answer a survey spot on them, and the owner's own corrections.</li>
       <li><strong>An estimate from the LTS tables.</strong> Where no rater has rated a road yet, its level is
-      estimated from OpenStreetMap<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup> and
+      estimated from OpenStreetMap <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> and
       street facts with the published tables the raters start from, described below, the same way on both
       sides of every county and state line.</li>
     </ol>
     <p>Montgomery County Planning's Bicycle Level of Traffic
-    Stress<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>, DDOT's Bicycle Level of Traffic Stress in the
-    District<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup> and Maryland DOT State Highway
-    Administration's statewide ratings<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup> are read and
+    Stress <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, DDOT's Bicycle Level of Traffic Stress in the
+    District <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span> and Maryland DOT State Highway
+    Administration's statewide ratings <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span> are read and
     shown beside ours on the road panel, for comparison; none of them sets a road's level (the owner, 13 November
     2026, after finding some badly off: Maryland SHA rated a 50 mph [80 km/h] road with 20,000 cars a day LTS 1). The one exception is
     Maryland SHA's 5, which says bicycles are prohibited: that is about access, not stress, and closes the road. The
@@ -472,9 +475,9 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <caption>How each agency's levels are read</caption>
 <thead><tr><th scope="col">Agency</th><th scope="col">Area</th><th scope="col">Their level</th><th scope="col">Shown on the road panel as</th></tr></thead>
 <tbody>
-<tr><th scope="row">Montgomery County Planning<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup></th><td>Montgomery County</td><td>1 to 4, with half steps</td><td>The same level</td></tr>
+<tr><th scope="row">Montgomery County Planning <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span></th><td>Montgomery County</td><td>1 to 4, with half steps</td><td>The same level</td></tr>
 <tr><th scope="row">Montgomery County Planning</th><td></td><td>5</td><td>LTS 4.5 (very high stress, but allowed)</td></tr>
-<tr><th scope="row">DDOT<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup></th><td>District of Columbia</td><td>1 to 4</td><td>The same level where RouteMaker's estimate agrees, or where there is no traffic count and no painted bike lane. Otherwise the same level, except where a rule below reads DDOT's 2020 level again from DC's traffic count, the through lanes (both directions together) and the bike lane. A protected lane or path still sets a higher DDOT level aside for the estimate's. Why: DDOT's ratings date from 2020 and DC's traffic has changed since, so each rule gives a block the level that similar DC streets have where DDOT and the estimate agree. The rules were set on the estimate's whole levels, so in the rows below an estimate of 2.5 counts as 2, 3.5 as 3, and so on, unless a row says otherwise. Where DDOT is the higher, the reading stays between the estimate's level and DDOT's; where DDOT is calmer than an estimated half step, the reading goes no higher than that half step, except on a painted bike lane (its own row below).</td></tr>
+<tr><th scope="row">DDOT <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span></th><td>District of Columbia</td><td>1 to 4</td><td>The same level where RouteMaker's estimate agrees, or where there is no traffic count and no painted bike lane. Otherwise the same level, except where a rule below reads DDOT's 2020 level again from DC's traffic count, the through lanes (both directions together) and the bike lane. A protected lane or path still sets a higher DDOT level aside for the estimate's. Why: DDOT's ratings date from 2020 and DC's traffic has changed since, so each rule gives a block the level that similar DC streets have where DDOT and the estimate agree. The rules were set on the estimate's whole levels, so in the rows below an estimate of 2.5 counts as 2, 3.5 as 3, and so on, unless a row says otherwise. Where DDOT is the higher, the reading stays between the estimate's level and DDOT's; where DDOT is calmer than an estimated half step, the reading goes no higher than that half step, except on a painted bike lane (its own row below).</td></tr>
 <tr><th scope="row">DDOT</th><td></td><td>1 on a roadway with no bike lane mapped on it that the estimate rates 3 or more (DDOT rated it with a path or lane beside it)</td><td>LTS 2.5 below 6,000 cars a day; 3 from 6,000; 3.5 from 15,000 on three or more lanes; 4 from 30,000</td></tr>
 <tr><th scope="row">DDOT</th><td></td><td>1 on a street with no bike lane that the estimate rates 2</td><td>Below 3,000 cars a day, DDOT's 1; LTS 2 from 3,000; 2.5 from 9,000, or from 6,000 on three or more lanes</td></tr>
 <tr><th scope="row">DDOT</th><td></td><td>2 on a street with no bike lane that the estimate rates above 2 (2.5 included)</td><td>Below 4,500 cars a day, DDOT's 2; LTS 2.5 from 4,500; 3 from 8,000; 3.5 on four or more lanes from 10,000</td></tr>
@@ -484,7 +487,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <tr><th scope="row">DDOT</th><td></td><td>1 to 4 on a street with a painted bike lane, where DDOT and the estimate differ</td><td>By the traffic beside the lane: on one or two lanes (or with no lane count) LTS 2 below 9,000 cars a day (or with no count), 2.5 from 9,000; on three or more lanes 2.5, 3 from 9,000, 3.5 from 15,000. Kept between the two ratings where DDOT is the higher, and never below DDOT where DDOT is calmer</td></tr>
 <tr><th scope="row">DDOT</th><td></td><td>5</td><td>Avoid</td></tr>
 <tr><th scope="row">DDOT</th><td></td><td>100 (not rated)</td><td>Ignored: the estimate rates the road</td></tr>
-<tr><th scope="row">MDOT SHA<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup></th><td>Maryland state roads</td><td>1 to 4</td><td>The same level, except where a rule below reads it again from SHA's own road type, speed, lanes, shoulders, bike lane and traffic count, and whether the road is urban. Urban means inside a Census urban area. Why: matched against Montgomery County's own ratings of the same roads, SHA's levels run high on some kinds of road and low on others; most rules below read those kinds of road the way the county rates them; the other-direction rule fixes a gap in SHA's records.</td></tr>
+<tr><th scope="row">MDOT SHA <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span></th><td>Maryland state roads</td><td>1 to 4</td><td>The same level, except where a rule below reads it again from SHA's own road type, speed, lanes, shoulders, bike lane and traffic count, and whether the road is urban. Urban means inside a Census urban area. Why: matched against Montgomery County's own ratings of the same roads, SHA's levels run high on some kinds of road and low on others; most rules below read those kinds of road the way the county rates them; the other-direction rule fixes a gap in SHA's records.</td></tr>
 <tr><th scope="row">MDOT SHA</th><td></td><td>4 on an urban two-lane collector where SHA assumed 35 mph [56 km/h], up to 15,000 cars a day</td><td>LTS 3; 3.5 at 10,000 to 15,000 cars a day</td></tr>
 <tr><th scope="row">MDOT SHA</th><td></td><td>4 on an urban two-lane street at 30 mph [48 km/h] or less, under 15,000 cars a day</td><td>LTS 2.5; 3 from 7,500 cars a day</td></tr>
 <tr><th scope="row">MDOT SHA</th><td></td><td>3 or less on four or more lanes at 30 to 45 mph [48 to 72 km/h], or two lanes posted 40 to 45 mph [64 to 72 km/h], without a protected bike lane (a two-lane road with a painted bike lane at 40 mph [64 km/h] that SHA rates 3 keeps its 3; a two-lane road whose own posted speed is 35 mph [56 km/h] or less keeps SHA's level, because SHA's record can cover more road than the sign does)</td><td>LTS 4; 3.5 with a painted bike lane</td></tr>
@@ -550,7 +553,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <line class="axis" x1="10" y1="4" x2="10" y2="378"/>
 </svg>
 </div>
-<figcaption>RouteMaker's own comparison, October 2026, over 2,893 mi [4,656 km] of road both agencies rate<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a><a href="#ref-4" aria-label="source 4">[4]</a></sup>. They give the same level on 69% of it, and are within one and a half levels on 92%.</figcaption>
+<figcaption>RouteMaker's own comparison, October 2026, over 2,893 mi [4,656 km] of road both agencies rate <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>, <a href="#ref-4" aria-label="Source 4">4</a>)</span>. They give the same level on 69% of it, and are within one and a half levels on 92%.</figcaption>
 </figure>
     <ul>
       <li><strong>Rural roads upcounty</strong> (about 120 mi [190 km]), such as Peach Tree, Sugarland and
@@ -624,7 +627,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <line class="axis" x1="10" y1="4" x2="10" y2="438"/>
 </svg>
 </div>
-<figcaption>Montgomery County Planning's published levels<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup> against RouteMaker's map levels, 2026-11-06, over 3,001 mi [4,829 km]. The same level on 83.3%; within one and a half levels on 99.8%.</figcaption>
+<figcaption>Montgomery County Planning's published levels <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> against RouteMaker's map levels, 2026-11-06, over 3,001 mi [4,829 km]. The same level on 83.3%; within one and a half levels on 99.8%.</figcaption>
 </figure>
 <figure id="fig-agency-ddot" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -676,7 +679,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <line class="axis" x1="10" y1="4" x2="10" y2="418"/>
 </svg>
 </div>
-<figcaption>DDOT's published levels<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup> against RouteMaker's map levels, 2026-11-06, over 1,115 mi [1,794 km]. The same level on 37.1%; within one and a half levels on 97.4%.</figcaption>
+<figcaption>DDOT's published levels <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span> against RouteMaker's map levels, 2026-11-06, over 1,115 mi [1,794 km]. The same level on 37.1%; within one and a half levels on 97.4%.</figcaption>
 </figure>
 <figure id="fig-agency-mdot-sha" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -729,7 +732,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <line class="axis" x1="10" y1="4" x2="10" y2="438"/>
 </svg>
 </div>
-<figcaption>MDOT SHA's published levels<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup> against RouteMaker's map levels, 2026-11-06, over 25,516 mi [41,065 km]. The same level on 55.9%; within one and a half levels on 97.8%.</figcaption>
+<figcaption>MDOT SHA's published levels <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span> against RouteMaker's map levels, 2026-11-06, over 25,516 mi [41,065 km]. The same level on 55.9%; within one and a half levels on 97.8%.</figcaption>
 </figure>
 <figure id="fig-agency-arlington" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -812,7 +815,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
     and its measured traffic where it has one; the index "agrees" only at the same level and "is close" half a level
     off. Where the two differed by a full level or more (286 stretches, 44 mi [71 km]), the street was checked again
     from measured counts, the web and dated street photos. Alexandria's map is used for comparison only. Alexandria's recorded speed
-    limits<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup> are among the street facts the raters weigh.</p>
+    limits <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span> are among the street facts the raters weigh.</p>
   </div></details>
 </section>
 
@@ -888,12 +891,12 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 <caption>What each place's data covers</caption>
 <thead><tr><th scope="col">Place</th><th scope="col">Stress rating</th><th scope="col">Street facts</th><th scope="col">Traffic counts</th><th scope="col">Closures</th><th scope="col">Also</th></tr></thead>
 <tbody>
-<tr><th scope="row">District of Columbia</th><td>DDOT's LTS<sup class="cite"><a href="#ref-3" aria-label="source 3">[3]</a></sup></td><td>DC's street records: speed, lanes, one-way, bike lanes, parking</td><td>DDOT<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup></td><td>DDOT permits and DDOT and DC Water planned work (Plan's Potential closures layer only), police and AlertDC closures, DDOT project advisories' closures, park notes<sup class="cite"><a href="#ref-8" aria-label="source 8">[8]</a><a href="#ref-9" aria-label="source 9">[9]</a><a href="#ref-10" aria-label="source 10">[10]</a></sup></td><td>Pavement condition<sup class="cite"><a href="#ref-11" aria-label="source 11">[11]</a></sup>; 20 mph [32 km/h] default<sup class="cite"><a href="#ref-12" aria-label="source 12">[12]</a></sup></td></tr>
-<tr><th scope="row">Montgomery County</th><td>The county's LTS<sup class="cite"><a href="#ref-2" aria-label="source 2">[2]</a></sup>; Maryland's on state roads, shown in the road panel</td><td>OpenStreetMap<sup class="cite"><a href="#ref-5" aria-label="source 5">[5]</a></sup></td><td>Maryland, state roads<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup></td><td>Maryland work zones<sup class="cite"><a href="#ref-13" aria-label="source 13">[13]</a></sup>; Purple Line construction closures; WSSC Water planned work (Plan's Potential closures layer only)</td><td>Rustic Roads on the Scenic layer</td></tr>
-<tr><th scope="row">Other Maryland counties, such as Prince George's, Howard and Anne Arundel</th><td>Maryland's LTS on state roads<sup class="cite"><a href="#ref-4" aria-label="source 4">[4]</a></sup>; none elsewhere</td><td>OpenStreetMap</td><td>Maryland, state roads</td><td>Maryland work zones; Purple Line construction closures (Prince George's); county and town closures where the county posts them (not Howard)<sup class="cite"><a href="#ref-14" aria-label="source 14">[14]</a></sup>; WSSC Water planned work in Prince George's (Plan's Potential closures layer only)</td><td>Scenic Byways on the Scenic layer</td></tr>
-<tr><th scope="row">Baltimore City</th><td>Maryland's LTS on state roads; none elsewhere</td><td>OpenStreetMap, with the city's speeds, one-way streets, bike lanes and trails<sup class="cite"><a href="#ref-15" aria-label="source 15">[15]</a></sup></td><td>Maryland, state roads</td><td>Maryland work zones</td><td></td></tr>
+<tr><th scope="row">District of Columbia</th><td>DDOT's LTS <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span></td><td>DC's street records: speed, lanes, one-way, bike lanes, parking</td><td>DDOT <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>DDOT permits and DDOT and DC Water planned work (Plan's Potential closures layer only), police and AlertDC closures, DDOT project advisories' closures, park notes <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>, <a href="#ref-9" aria-label="Source 9">9</a>, <a href="#ref-10" aria-label="Source 10">10</a>)</span></td><td>Pavement condition <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>; 20 mph [32 km/h] default <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span></td></tr>
+<tr><th scope="row">Montgomery County</th><td>The county's LTS <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>; Maryland's on state roads, shown in the road panel</td><td>OpenStreetMap <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span></td><td>Maryland, state roads <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>Maryland work zones <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span>; Purple Line construction closures; WSSC Water planned work (Plan's Potential closures layer only)</td><td>Rustic Roads on the Scenic layer</td></tr>
+<tr><th scope="row">Other Maryland counties, such as Prince George's, Howard and Anne Arundel</th><td>Maryland's LTS on state roads <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>; none elsewhere</td><td>OpenStreetMap</td><td>Maryland, state roads</td><td>Maryland work zones; Purple Line construction closures (Prince George's); county and town closures where the county posts them (not Howard) <span class="cite">(<a href="#ref-14" aria-label="Source 14">14</a>)</span>; WSSC Water planned work in Prince George's (Plan's Potential closures layer only)</td><td>Scenic Byways on the Scenic layer</td></tr>
+<tr><th scope="row">Baltimore City</th><td>Maryland's LTS on state roads; none elsewhere</td><td>OpenStreetMap, with the city's speeds, one-way streets, bike lanes and trails <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span></td><td>Maryland, state roads</td><td>Maryland work zones</td><td></td></tr>
 <tr><th scope="row">Virginia: Arlington, Fairfax and others</th><td>None</td><td>OpenStreetMap</td><td>VDOT</td><td>VDOT work zones</td><td>Arlington's Bike Comfort Index cited in the owner's review notes; Fairfax's map for comparison only</td></tr>
-<tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits<sup class="cite"><a href="#ref-6" aria-label="source 6">[6]</a></sup></td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
+<tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span></td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
 </tbody>
 </table>
 </div>
@@ -911,7 +914,7 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
   <section>
     <h2 id="formula">The starting tables in detail</h2>
 <p>The raters' guideline starts from the published LTS
-    tables<sup class="cite"><a href="#ref-16" aria-label="source 16">[16]</a></sup>. Roads not yet rated are estimated with these steps; a rater may depart from any, saying why:</p>
+    tables <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. Roads not yet rated are estimated with these steps; a rater may depart from any, saying why:</p>
 <figure id="fig-steps" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 440 412" role="img" aria-labelledby="fig-steps-t fig-steps-d" focusable="false" style="min-width:316px">
@@ -990,8 +993,8 @@ street, as set out under Table B.</figcaption>
 <div class="more-body">
     
     
-    <p>Where no speed limit is mapped, "town" means inside a 2020 Census urban area<sup class="cite"><a href="#ref-17" aria-label="source 17">[17]</a></sup>, and the
-    District's default is its legal 20 mph [32 km/h]<sup class="cite"><a href="#ref-12" aria-label="source 12">[12]</a></sup>. An unpaved rural road is read at no
+    <p>Where no speed limit is mapped, "town" means inside a 2020 Census urban area <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span>, and the
+    District's default is its legal 20 mph [32 km/h] <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>. An unpaved rural road is read at no
     more than 30 mph [48 km/h], and a narrow or winding rural road with no traffic count, or one of
     1,500 vehicles a day or fewer, at 25 mph [40 km/h]. Gravel counts as winding with at least two bends tighter than a 330 ft [100 m] radius, at least
     one every half mile [800 m], since bends, not the surface, slow drivers on gravel; one-lane gravel counts as
@@ -1043,7 +1046,7 @@ street, as set out under Table B.</figcaption>
 <rect x="165" y="356" width="145" height="40" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/><text class="tw" x="237.5" y="380.5" text-anchor="middle">LTS 4</text>
 </svg>
 </div>
-<figcaption>Table A is for a street where you share the lane with cars, from Furth's tables<sup class="cite"><a href="#ref-16" aria-label="source 16">[16]</a></sup>. Traffic volume then moves a two-lane road one level (below). Inside an urban area a multi-lane street is read on the one-lane row, but never below LTS 3.</figcaption>
+<figcaption>Table A is for a street where you share the lane with cars, from Furth's tables <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. Traffic volume then moves a two-lane road one level (below). Inside an urban area a multi-lane street is read on the one-lane row, but never below LTS 3.</figcaption>
 </figure>
     <figure id="fig-lane" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -1096,10 +1099,10 @@ street, as set out under Table B.</figcaption>
 <rect x="165" y="412" width="145" height="40" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/><text class="tw" x="237.5" y="436.5" text-anchor="middle">LTS 4</text>
 </svg>
 </div>
-<figcaption>Table B is for a street with a painted bike lane<sup class="cite"><a href="#ref-16" aria-label="source 16">[16]</a></sup>. The lane gives you your own space, so the same speed rates calmer than in Table A. Adequate means at least 15 ft [4.6 m] of lane and parking together beside parked cars, or at least 5.6 ft [1.7 m] with no parking. When the width or the parking is not mapped, RouteMaker assumes the worse case. A protected bike lane or a trail is LTS 1. At 40 mph [64 km/h] a lane earns LTS 3 only on a road with fewer than three through lanes each way, and only if it is buffered or not mapped narrower than 5 ft [1.5 m]; otherwise it is LTS 4. A paved shoulder at least 5 ft [1.5 m] wide earns the same LTS 3 at 40 mph [64 km/h] on a road with fewer than three through lanes each way. From 45 mph [72 km/h] a lane or shoulder earns nothing.</figcaption>
+<figcaption>Table B is for a street with a painted bike lane <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. The lane gives you your own space, so the same speed rates calmer than in Table A. Adequate means at least 15 ft [4.6 m] of lane and parking together beside parked cars, or at least 5.6 ft [1.7 m] with no parking. When the width or the parking is not mapped, RouteMaker assumes the worse case. A protected bike lane or a trail is LTS 1. At 40 mph [64 km/h] a lane earns LTS 3 only on a road with fewer than three through lanes each way, and only if it is buffered or not mapped narrower than 5 ft [1.5 m]; otherwise it is LTS 4. A paved shoulder at least 5 ft [1.5 m] wide earns the same LTS 3 at 40 mph [64 km/h] on a road with fewer than three through lanes each way. From 45 mph [72 km/h] a lane or shoulder earns nothing.</figcaption>
 </figure>
     <p>A paved shoulder at least 4 ft [1.2 m] wide is read like a bike lane, and never worse than having
-    none. On a road with one lane each way and no bike facility, traffic counts<sup class="cite"><a href="#ref-7" aria-label="source 7">[7]</a></sup> move the
+    none. On a road with one lane each way and no bike facility, traffic counts <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span> move the
     level: 1,500 vehicles a day or fewer lowers it one level, and 8,000 or more raises it one level.
     Such a street left at LTS 2 (including one the 8,000 rule raised from LTS 1) that carries 5,000 or more vehicles a day is LTS 2.5. A painted
     lane, or a shoulder read as one, on a street carrying 9,000 or more is never calmer than LTS 2.5.
@@ -1179,14 +1182,14 @@ street, as set out under Table B.</figcaption>
       Capitol grounds are exempt from the District's sidewalk ban. At memorials where you must walk, such
       as the Martin Luther King Jr. and Franklin Delano Roosevelt memorials, routes take you there and
       you walk the last bit. The walks, paths and plazas on the US Capitol grounds, in the Senate
-      Parks and round Union Square are open to bikes too, as the Capitol Police Board's rules allow<sup class="cite"><a href="#ref-18" aria-label="source 18">[18]</a></sup>.
+      Parks and round Union Square are open to bikes too, as the Capitol Police Board's rules allow <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span>.
       Steps, closed courtyards, dirt paths and the passages through and under the buildings stay
       closed. The walks on the Washington Monument grounds and in
       Constitution Gardens, including the Vietnam Veterans Memorial grounds, are open to bikes too. The
       Monument's plaza, the Vietnam Veterans Memorial wall, the Three Soldiers, the Vietnam Women's
       Memorial, the 56 Signers' island, the Tidal Basin's shore walks and any walk that runs into a memorial
       stay closed, because the National Mall's rules have you walk your bike through the memorials and
-      along the Tidal Basin<sup class="cite"><a href="#ref-19" aria-label="source 19">[19]</a></sup>. A path that only ends at a memorial is open. A sidewalk open to bikes beside a
+      along the Tidal Basin <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span>. A path that only ends at a memorial is open. A sidewalk open to bikes beside a
       street that only authorized vehicles drive, as on the Capitol grounds, counts as a path, and the webs of short
       walks on the Capitol and Washington Monument grounds are drawn on the map.</li>
     </ul>
@@ -1203,7 +1206,7 @@ street, as set out under Table B.</figcaption>
       <li><strong>Scenic roads.</strong> The Scenic layer (Montgomery County Rustic Roads, Maryland
       Scenic Byways, the East Coast Greenway, U.S. Bicycle Routes, covered bridges) is off by default
       and never changes a rating or a route.</li>
-      <li><strong>Pavement.</strong> DC's Pavement Condition Index<sup class="cite"><a href="#ref-11" aria-label="source 11">[11]</a></sup> makes a rough DC street cost
+      <li><strong>Pavement.</strong> DC's Pavement Condition Index <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span> makes a rough DC street cost
       a little more to ride; it never changes the street's stress level.</li>
       <li><strong>Hills.</strong> The Hills slider and the climb layer change effort, not stress.</li>
       <li><strong>Hazard reports</strong> on Mass Ride appear only on the Mass Ride map, after
@@ -1454,7 +1457,9 @@ once, for its hardest approach, so the same movement has the same color from eve
 rests on" lists what the raters were given: the signal or sign mapped there and each road's speed limit, traffic and lanes, as
 in a road's own panel. A value from a record shows its source; one inferred is marked "estimated". The card also says
 what no map holds (signal timing, which approaches stop, sight lines), which the raters took as the ordinary
-case.</p>
+case. From v0.43.0, raters also get a computed wait for a gap where the busiest road does
+not stop, after Furth et al. <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span>,
+as a starting point for its seconds.</p>
 <details class="more"><summary>More: Junction warnings</summary>
 <div class="more-body">
     
@@ -1619,79 +1624,48 @@ case.</p>
 
   <section>
     <h2 id="sources">Sources</h2>
-    <ul>
-      <li>Map data: © OpenStreetMap contributors (ODbL).</li>
-      <li>Traffic counts and street records: DC Open Data (DDOT Traffic Volume, DC
-      Roadway Block; CC BY 4.0, adapted); VDOT traffic volume (Virginia Roads).</li>
-      <li>Agency ratings: Bicycle Level of Traffic Stress, Montgomery County Planning
-      Department; Bicycle Level of Traffic Stress (2020), District Department of
-      Transportation (DC Open Data, CC BY 4.0); Maryland Bicycle Level of Traffic
-      Stress (2022), Maryland DOT State Highway Administration.</li>
-      <li>Bike facilities in Baltimore: City of Baltimore, Open Baltimore.</li>
-      <li>Speed limits in Alexandria: City of Alexandria,
-      Transport Streets (CC0).</li>
-      <li>Urban areas, for default speeds: U.S. Census Bureau, TIGER/Line Shapefiles
-      (2024), 2020 Urban Areas.</li>
-      <li>Speed limits where none is posted, used for the rating in the District and on Virginia's and West Virginia's minor through streets, and for junction costs: District
-      Department of Transportation (DDOT), frequently asked questions on the District's
-      20 mph [32 km/h] default speed limit; Maryland Transportation Article 21-801.1, from the Maryland State
-      Highway Administration (MDOT SHA); Code of Virginia 46.2-870 to 46.2-878 and
-      46.2-1300, from the Virginia Department of Transportation (VDOT); W. Va. Code 17C-6-1, from the
-      West Virginia Legislature. The web
-      addresses are in the full list of sources linked under "Why our ratings differ
-      from the studies".</li>
-      <li>The method: Mekuria, Furth and Nixon, "Low-Stress Bicycling and Network
-      Connectivity", Mineta Transportation Institute Report 11-19 (2012).</li>
-      <li>Later versions of the method: Peter Furth, Level of Traffic Stress criteria, version
-      2.0 (2017) and version 2.2 (2022).</li>
-      <li>Crossings and left turns: Oregon Department of Transportation, Analysis
-      Procedures Manual, version 2, chapter 14.</li>
-      <li>Montgomery County's ratings: Montgomery County Planning Department,
-      Bicycle Master Plan, Appendix D (Level of Traffic Stress).</li>
-      <li>Route choice in Portland: Broach, Dill and Gliebe, "Where do cyclists ride?
-      A route choice model developed with revealed preference GPS data",
-      Transportation Research Part A (2012).</li>
-      <li>Route choice in Eugene: Zimmermann, Mai and Frejinger, "Bike route choice
-      modeling using GPS data without choice sets of paths", Transportation Research
-      Part C (2017).</li>
-      <li>Turns in Copenhagen: Skov-Petersen, Barkow, Lundhede and Jacobsen, "How do
-      cyclists make their way? A GPS-based revealed preference study in Copenhagen",
-      International Journal of Geographical Information Science (2018).</li>
-      <li>Stress at rush hour: Caviedes and Figliozzi, "Modeling the impact of traffic
-      conditions and bicycle facilities on cyclists' on-road stress levels",
-      Transportation Research Part F (2018).</li>
-      <li>Junction costs: our own, derived from the Portland, Eugene and Copenhagen
-      studies and from the Oregon and Mineta crossing tables.</li>
-      <li>Riders a minute on the Mass Ride map: RouteMaker Mass Ride model, from
-      OpenStreetMap and DC Roadway Block (DC Open Data, CC BY 4.0, adapted), and DC
-      Bike Party counts.</li>
-      <li id="ref-1">Capital Bikeshare, system trip history, October 2025 to September 2026, under the Capital Bikeshare Data License Agreement; trips between each pair of docks are routed over RouteMaker's streets, and only each street's corridor class is kept. Capital Bikeshare is named as the source only: it has not endorsed RouteMaker. https://capitalbikeshare.com/system-data</li>
-      <li id="ref-2">Montgomery County Planning Department, Bicycle Level of Traffic Stress (dataset, ArcGIS item fb903d1ffbc84b219bdb47629bd02b82), and Bicycle Master Plan, Appendix D. https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82; Appendix D (PDF) (https://montgomeryplanning.org/wp-content/uploads/2017/11/Appendix-D.pdf)</li>
-      <li id="ref-3">District Department of Transportation, Bicycle Level of Traffic Stress (2020) and Roadway Block (item 6fcba8618ae744949630da3ea12d90eb), Open Data DC, CC BY 4.0. https://opendata.dc.gov/</li>
-      <li id="ref-4">Maryland Department of Transportation State Highway Administration, Maryland Bicycle Level of Traffic Stress (2022, ArcGIS item fc3c7b650076475ba9a4b0232f6d8655), and "Bicycle Level of Traffic Stress (LTS) Metadata and Methodology". https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655; methodology (PDF) (https://www.mdot.maryland.gov/OPCP/MDOT_LTS_Metadata_Methodology_Full.pdf)</li>
-      <li id="ref-5">OpenStreetMap contributors, map data under the Open Database License 1.0. https://www.openstreetmap.org/copyright</li>
-      <li id="ref-6">City of Alexandria GIS, Transport Streets (CC0). Alexandria OpenData (https://cityofalexandria-alexgis.opendata.arcgis.com/)</li>
-      <li id="ref-7">Traffic counts: DDOT Traffic Volume 2024 (Open Data DC, CC BY 4.0); VDOT traffic volume (https://www.virginiaroads.org/); MDOT SHA Annual Average Daily Traffic (Maryland iMAP (https://services.arcgis.com/njFNhDsUCentVYJW/arcgis/rest/services/MDOT_SHA_Annual_Average_Daily_Traffic/FeatureServer/1))</li>
-      <li id="ref-8">District Department of Transportation, TOPS occupancy permits (CC BY 4.0). DC GIS (https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/TOPS/MapServer/1); https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops</li>
-      <li id="ref-9">Planned work, read every 6 hours: District Department of Transportation, ProTrack+ capital projects (CC BY 4.0, DC GIS (https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1)); DC Water, active work zones (DC Water GIS (https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0)); WSSC Water, water main construction in Montgomery and Prince George's counties (WSSC Water GIS (https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0))</li>
-      <li id="ref-10">Metropolitan Police Department traffic advisories (https://mpdc.dc.gov/newsroom), AlertDC from DC HSEMA, and the National Park Service alerts API (nps.gov developer (https://www.nps.gov/subjects/developer/api-documentation.htm))</li>
-      <li id="ref-11">DDOT Pavement Condition Index, FY 2025. DC GIS (https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5)</li>
-      <li id="ref-12">District Department of Transportation, "20 MPH default speed limit: frequently asked questions". https://ddot.dc.gov/page/twenty-mph-20-mph-default-speed-limit-frequently-asked-questions</li>
-      <li id="ref-13">Work Zone Data Exchange feeds: Maryland DOT SHA (CC0, RITIS (https://filter.ritis.org/wzdx_v4.1/mdot.geojson)) and VDOT through SmarterRoads; specification at https://github.com/usdot-jpo-ode/wzdx</li>
-      <li id="ref-14">Maryland Department of Transportation State Highway Administration, Maryland Road Closure Reporter: closures posted by Maryland's counties and towns, read every 15 minutes (MD iMAP (https://data.imap.maryland.gov/datasets/maryland-road-closures))</li>
-      <li id="ref-15">City of Baltimore, Open Baltimore: Street Centerline, DOT BMC Bike Facilities and Multiuse Trails (open under Baltimore City Code Art. 1 §9-1(h)). https://data.baltimorecity.gov/</li>
-      <li id="ref-16">Peter G. Furth, Level of Traffic Stress criteria, version 2.0 (2017) and the tables of version 2.2 (2022). https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/; LTS tables v2.2 (PDF) (https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf)</li>
-      <li id="ref-17">U.S. Census Bureau, TIGER/Line Shapefiles, 2020 Urban Areas. https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html</li>
-      <li id="ref-18">Capitol Police Board, US Capitol Grounds Traffic Regulations: no prohibition on riding a bicycle on the grounds' walks so long as the rider creates no hazard. uscp.gov (PDF) (https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf)</li>
-      <li id="ref-19">National Park Service, National Mall and Memorial Parks Superintendent's Compendium (approved September 11, 2026), 36 CFR 4.30: bicyclists walk their bicycles through the memorials and along the Tidal Basin walks. https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm</li>
-    </ul>
+    <ol class="refs">
+  <li id="ref-1">Capital Bikeshare. <a href="https://capitalbikeshare.com/system-data">System trip history</a> (October 2025 to September 2026, 2026). Capital Bikeshare Data License Agreement; named as the source only, not an endorsement.</li>
+  <li id="ref-2">Montgomery County Planning Department. <a href="https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82">Bicycle Level of Traffic Stress</a> (item fb903d1ffbc84b219bdb47629bd02b82).</li>
+  <li id="ref-3">District Department of Transportation. <a href="https://www.arcgis.com/home/item.html?id=9c802555362e402c8cedfbcc26643824">Bicycle Level of Traffic Stress (LTS)</a> (item 9c802555362e402c8cedfbcc26643824, 2020). CC BY 4.0. <a href="https://opendata.dc.gov/datasets/6fcba8618ae744949630da3ea12d90eb">Roadway Block</a> (item 6fcba8618ae744949630da3ea12d90eb). DC Open Data. CC BY 4.0, adapted.</li>
+  <li id="ref-4">Maryland Department of Transportation State Highway Administration. <a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland Bicycle Level of Traffic Stress (LTS)</a> (item fc3c7b650076475ba9a4b0232f6d8655, 2022). Maryland iMAP terms. Maryland Department of Transportation. <a href="https://www.mdot.maryland.gov/OPCP/MDOT_LTS_Metadata_Methodology_Full.pdf">Bicycle Level of Traffic Stress (LTS) Metadata and Methodology</a>.</li>
+  <li id="ref-5">OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
+  <li id="ref-6">City of Alexandria GIS. <a href="https://www.arcgis.com/home/item.html?id=dccf9eda6b6c443b8133abf2542854b1">Transport Streets</a> (item dccf9eda6b6c443b8133abf2542854b1). CC0.</li>
+  <li id="ref-7">District Department of Transportation. <a href="https://opendata.dc.gov/datasets/948099175f3a44cca2d6a633cf3ec35a">2024 Traffic Volume</a> (item 948099175f3a44cca2d6a633cf3ec35a, 2024). DC Open Data. CC BY 4.0, adapted. Virginia Department of Transportation. <a href="https://www.virginiaroads.org/">Traffic volume</a>. Virginia Roads. Open, no restrictions. Maryland Department of Transportation State Highway Administration. <a href="https://www.arcgis.com/home/item.html?id=77010abe7558425997b4fcdab02e2b64">MDOT SHA Annual Average Daily Traffic (AADT)</a> (item 77010abe7558425997b4fcdab02e2b64). Maryland iMAP terms.</li>
+  <li id="ref-8">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
+  <li id="ref-9">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
+  <li id="ref-10">Metropolitan Police Department. <a href="https://mpdc.dc.gov/newsroom">Newsroom: traffic advisories</a>. DC Homeland Security and Emergency Management Agency. <a href="https://hsema.dc.gov/">AlertDC</a>. National Park Service. <a href="https://www.nps.gov/subjects/developer/api-documentation.htm">NPS API: alerts</a>. Public domain.</li>
+  <li id="ref-11">District Department of Transportation. <a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">Pavement Condition Index</a> (FY 2025, 2025). DC GIS map service.</li>
+  <li id="ref-12">District Department of Transportation. <a href="https://ddot.dc.gov/page/twenty-mph-20-mph-default-speed-limit-frequently-asked-questions">20 MPH default speed limit: frequently asked questions</a>.</li>
+  <li id="ref-13">Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement. U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>.</li>
+  <li id="ref-14">Maryland DOT State Highway Administration. <a href="https://data.imap.maryland.gov/datasets/maryland-road-closures">Maryland Road Closures</a>. MD iMAP.</li>
+  <li id="ref-15">City of Baltimore. <a href="https://data.baltimorecity.gov/">Open Baltimore: Street Centerline, DOT BMC Bike Facilities and Multiuse Trails</a>. Open under Baltimore City Code Art. 1 §9-1(h).</li>
+  <li id="ref-16">Peter G. Furth. <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">Level of Traffic Stress criteria</a> (version 2.0, 2017). Northeastern University. Also: <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables, version 2.2 (2022)</a>.</li>
+  <li id="ref-17">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
+  <li id="ref-18">Capitol Police Board. <a href="https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf">US Capitol Grounds Traffic Regulations</a>.</li>
+  <li id="ref-19">National Park Service. <a href="https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm">National Mall and Memorial Parks Superintendent's Compendium</a> (approved September 11, 2026).</li>
+  <li id="ref-20">Furth, Obeng-Amoako and others. <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2026/07/JTRG-D-26-01066.pdf">Intersections as Barriers to Low-Stress Cycling</a> (manuscript, 2026).</li>
+  <li id="ref-21">Maryland General Assembly. <a href="https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtr&section=21-801.1&enactments=false">Transportation Article § 21-801.1</a>.</li>
+  <li id="ref-22">Virginia General Assembly. <a href="https://law.lis.virginia.gov/vacode/title46.2/chapter8/section46.2-870/">Code of Virginia § 46.2-870</a>. Also: <a href="https://law.lis.virginia.gov/vacode/title46.2/chapter13/section46.2-1300/">§ 46.2-1300</a>.</li>
+  <li id="ref-23">West Virginia Legislature. <a href="https://code.wvlegislature.gov/17C-6-1/">W. Va. Code § 17C-6-1</a>.</li>
+  <li id="ref-24">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
+  <li id="ref-25">Oregon Department of Transportation. <a href="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf">Analysis Procedures Manual, chapter 14</a> (version 2).</li>
+  <li id="ref-26">Montgomery County Planning Department. <a href="https://montgomeryplanning.org/wp-content/uploads/2017/11/Appendix-D.pdf">Bicycle Master Plan, Appendix D</a>.</li>
+  <li id="ref-27">Broach, Dill and Gliebe. <a href="https://ppms.trec.pdx.edu/media/1307553839HIVYEAW.pdf">Where do cyclists ride? A route choice model developed with revealed preference GPS data</a> (Transportation Research Part A 46, 2012).</li>
+  <li id="ref-28">Zimmermann, Mai and Frejinger. <a href="https://doi.org/10.1016/j.trc.2016.12.009">Bike route choice modeling using GPS data without choice sets of paths</a> (Transportation Research Part C 75, 2017).</li>
+  <li id="ref-29">Skov-Petersen, Barkow, Lundhede and Jacobsen. <a href="https://repository.up.ac.za/bitstream/handle/2263/65159/SkovPetersen_How_2018.pdf?sequence=1">How do cyclists make their way? A GPS-based revealed preference study in Copenhagen</a> (International Journal of Geographical Information Science, 2018).</li>
+  <li id="ref-30">Caviedes and Figliozzi. <a href="https://doi.org/10.1016/j.trf.2018.06.032">Modeling the impact of traffic conditions and bicycle facilities on cyclists' on-road stress levels</a> (Transportation Research Part F 58, 2018).</li>
+  <li id="ref-31">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.43.0).</li>
+  <li id="ref-32">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/flow.py">Mass Ride model</a> (src/routemaker/flow.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/massflow.py">Mass Ride flow engine</a> (src/routemaker/massflow.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/SOURCES.md#the-mass-ride-flow-model-literature-checked-video-check-pending-followup-flow-calibration">DC Bike Party rider counts from video</a> (docs/SOURCES.md, the Mass Ride flow model) (v0.43.0).</li>
+  <li id="ref-33">Arlington County, BikeArlington. <a href="https://www.bikearlington.com/wp-content/uploads/2024/12/bikearlington-bicycle-comfort-level-map-methodolgy-2024.pdf">Bicycle Comfort Level Map methodology</a> (2024).</li>
+</ol>
     <p>Every source, with links and licenses, is on the
     <a href="/about/acknowledgements.html">Acknowledgements</a> page.</p>
   </section>
 <p class="next">Next: <a href="/about/routing.html">Routing</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.42.2.</p>
+  <p>Part of RouteMaker's documentation. It describes version 0.43.0.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
 </body>

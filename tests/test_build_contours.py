@@ -167,7 +167,12 @@ def test_each_box_is_traced_on_its_own_and_every_box_goes_in_each_layer(tmp_path
         str(tmp_path / "work" / f"contours-{i}.gpkg") for _ in mod.layers() for i in (0, 1)
     ]
     assert [c[c.index("-nln") + 1] for c in splits[::2]] == [
-        "c100", "c40", "c20", "c1000", "c500", "c200"
+        "c100",
+        "c40",
+        "c20",
+        "c1000",
+        "c500",
+        "c200",
     ]
 
 
