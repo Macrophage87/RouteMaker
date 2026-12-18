@@ -68,6 +68,9 @@ CHUNK = 50_000
 # a sliver of a state, and a real cut at the region's edge leaves tens of km, which stay
 # dropped.
 MAX_GAP_KM = 10.0
+# The most a ring's bridged gaps may be of its length: PA's 2.5 km of about 1,500 km is 0.2%.
+# A stray fragment that closes on itself, or a ring mostly made of bridges, is not a boundary.
+MAX_GAP_SHARE = 0.02
 
 
 # A state with at least this many placed ways and not one of them in the urban
@@ -321,20 +324,48 @@ def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 2 * 6371.0088 * math.asin(math.sqrt(h))
 
 
+def _ring_km(ring: list[int], at: dict[int, tuple[float, float]]) -> float:
+    """Length in km of a ring's segments between nodes that have a location."""
+    pts = [at[n] for n in ring if n in at]
+    return sum(_km(p, q) for p, q in zip(pts, pts[1:], strict=False))
+
+
+def _simple_ring(ring: list[int], at: dict[int, tuple[float, float]]) -> bool:
+    """Whether the ring is a valid, simple polygon (a bridge chord may cross its ring)."""
+    from django.contrib.gis.geos import LinearRing, Polygon
+
+    pts = [at[n] for n in ring if n in at]
+    if len(pts) < 4 or pts[0] != pts[-1]:
+        return False
+    return bool(LinearRing(pts).simple and Polygon(pts).valid)
+
+
 def rings_bridged(
     ways: Iterable[list[int]],
     at: dict[int, tuple[float, float]],
     max_gap_km: float = MAX_GAP_KM,
+    max_gap_share: float = MAX_GAP_SHARE,
+    state: str = "",
 ) -> tuple[list[list[int]], int, list[float]]:
     """`rings`, then the open chains' gaps closed with straight segments where short:
     (closed rings, open chains dropped, the bridged gaps in km). The shortest gap between
     two open ends (of one chain or two) goes first, so a chain is joined to its nearest
-    neighbour; an end with no location, or none within `max_gap_km`, is not bridged, and a
-    chain left over is dropped as in `rings`."""
+    neighbour; an end with no location is not bridged.
+
+    The bridged answer is taken only if every chain is used (none dropped), each bridged
+    ring's gaps are at most `max_gap_share` of its length, and each is a valid simple polygon.
+    Otherwise it is exactly `rings`' answer, with a warning: a cut extract must not turn a
+    stray fragment into a sliver of a state, which would stop the required-state refusal."""
     closed, chains = _chains(ways)
+    if not chains:
+        return closed, 0, []
+    plain = (closed, len(chains), [])
+    bridged = list(closed)
     gaps: list[float] = []
+    spent = [0.0] * len(chains)  # the gap km already in each chain
     while chains:
         best: tuple[float, int, int, bool, bool] | None = None
+        # O(n^3) in the open chains, which are a handful (PA has one).
         for i, a in enumerate(chains):
             for j in range(i if len(a) >= 3 else i + 1, len(chains)):
                 b = chains[j]
@@ -350,22 +381,41 @@ def rings_bridged(
         if best is None:
             break
         d, i, j, a_end, b_end = best
-        gaps.append(d)
+        km = spent[i] + d
         a = chains[i]
         if i == j:
             ring = a + [a[0]]
             chains.pop(i)
+            spent.pop(i)
         else:
             b = chains.pop(j)
+            km += spent.pop(j)
             chains.pop(i)
+            spent.pop(i)
             a = a if a_end else a[::-1]  # a now ends at the bridged end
             b = b[::-1] if b_end else b  # b now starts at the bridged end
             ring = a + b
-        if ring[0] == ring[-1]:
-            closed.append(ring)
-        else:
+        if d > 0:
+            gaps.append(d)
+        if ring[0] != ring[-1]:
             chains.append(ring)
-    return closed, len(chains), gaps
+            spent.append(km)
+        elif km <= max_gap_share * _ring_km(ring, at) and _simple_ring(ring, at):
+            bridged.append(ring)
+        else:
+            chains.append(ring)  # not a plausible ring: the whole bridge is refused
+            break
+    if chains:
+        if gaps:
+            logger.warning(
+                "state %s: bridging %d gap(s) in the outer boundary refused (%d chain(s) left "
+                "open, or a ring too gappy or not simple); dropping its open chains as usual",
+                state or "?",
+                len(gaps),
+                len(chains),
+            )
+        return plain
+    return bridged, 0, gaps
 
 
 @stage_timing.step
@@ -385,7 +435,7 @@ def state_polygons(pbf) -> dict[str, object]:
         for role in ("outer", "inner"):
             ids = [ids for r, ids in rows if (r == "inner") == (role == "inner")]
             if role == "outer":
-                closed, dropped, gaps = rings_bridged(ids, at)
+                closed, dropped, gaps = rings_bridged(ids, at, max_gap_km=MAX_GAP_KM, state=state)
                 if gaps:
                     logger.warning(
                         "state %s: %d gap(s) in the outer boundary bridged with straight "
