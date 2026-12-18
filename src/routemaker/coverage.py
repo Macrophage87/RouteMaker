@@ -18,8 +18,8 @@ any of them is in the home area and a route runs from DC into Virginia.
 
 from __future__ import annotations
 
-import functools
 import json
+import threading
 from collections.abc import Iterable, Sequence
 
 Box = tuple[float, float, float, float]
@@ -112,8 +112,9 @@ def joined_area_of(lon: float, lat: float) -> str | None:
     ]
     if len(found) > 1:
         # Joined areas' boxes overlap (Virginia's north box reaches western Maryland and
-        # West Virginia): the area whose outline holds the point wins.
-        from shapely.geometry import Point
+        # West Virginia): the area whose outline holds the point wins; in neither outline (the
+        # outlines fill the overlap, so only a made-up one), the first listed.
+        from django.contrib.gis.geos import Point
 
         config = getattr(_settings(), "COVERAGE_JOINED", None) or {}
         for name in found:
@@ -123,12 +124,21 @@ def joined_area_of(lon: float, lat: float) -> str | None:
     return found[0] if found else None
 
 
-@functools.lru_cache(maxsize=8)
-def _outline_shape(path: str):
-    from shapely.geometry import shape
-    from shapely.prepared import prep
+_outlines = threading.local()
 
-    return prep(shape(outline_geometry(path)))
+
+def _outline_shape(path: str):
+    """The outline, prepared for quick point tests, with GeoDjango's GEOS: the api image has
+    it, while shapely is only in the pipeline image. One per thread, since a prepared
+    geometry builds its index on first use and is not safe to share."""
+    from django.contrib.gis.geos import GEOSGeometry
+
+    kept = getattr(_outlines, "kept", None)
+    if kept is None:
+        kept = _outlines.kept = {}
+    if path not in kept:
+        kept[path] = GEOSGeometry(json.dumps(outline_geometry(path))).prepared
+    return kept[path]
 
 
 def box_of(lon: float, lat: float) -> Box | None:
