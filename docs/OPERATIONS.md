@@ -6794,12 +6794,12 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   Sanibel where it serves `southwest-florida` (a `Source`'s `map_area`). Garrett County, the GAP,
   the Montour Trail, WV511 and the Monongahela National Forest wait for `western-md-pittsburgh`.
   A closure off the map (Roanoke County and the New River Trail, past Virginia's first pass) is
-  refused, not held. The first page each hour is counted in hours, not the hour of the day, so
-  with more than 24 pages every one leads in turn. "When the map grows to a new area" has the
-  checklist.
+  refused, not held. "When the map grows to a new area" has the checklist.
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 70): the rest are read by
+  alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and

@@ -5,8 +5,8 @@ is more useful", and "Should we expand further than just those 3 agencies? there
 "Roadway too". The agencies below post their trail and road closures only as words on a page,
 with no feed: the feeds that exist (DDOT, MPD, AlertDC, NPS, SHA, MoCo, the work zones) have
 their own readers (`core.closure_sources`, `core.workzones`). The NPS parks' alerts, which the
-NPS feed gives only as park-level notices, are read here too, after each park's page
-(`nps_alerts`, v0.44.0).
+NPS feed gives only as park-level notices, are read here too, after each park's page, and every
+other NPS unit in our areas by its alerts alone (`nps_alerts_all`, `routemaker.nps_units`, v0.44.0).
 
 - **Reading.** Every hour (config.procrastinate `run_closure_agent`) each page in `SOURCES` is
   read and made plain text, where the map serves its area (`served`). Only a page whose text
@@ -62,7 +62,7 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from routemaker import coverage, dc_closures, osm_place
+from routemaker import coverage, dc_closures, nps_units, osm_place
 from routemaker import park_alerts as pa
 
 from . import closure_feed, closure_sources, stress_edits
@@ -136,6 +136,7 @@ class Source:
     name: str
     page: str
     area: str  # where its places are, for the map search ("Fairfax County, Virginia")
+    alerts_only: bool = False  # an NPS unit read by its alerts alone (`NPS_UNITS`)
     # The map area its places are in (`routemaker.coverage`, by name: "virginia",
     # "southwest-florida"), or None for the home area. A page is read only where the map serves
     # its area, so no ask is spent on closures no router has the ways for.
@@ -306,56 +307,56 @@ SOURCES = (
         "Virginia Capital Trail Foundation",
         "https://www.virginiacapitaltrail.org/trailalerts",
         "Richmond to Williamsburg, Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "gwj",
         "USFS, George Washington and Jefferson National Forests",
         "https://www.fs.usda.gov/r08/gwj/alerts",
         "Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "highbrdg",
         "Virginia State Parks, High Bridge Trail",
         "https://www.dcr.virginia.gov/state-parks/high-bridge-trail",
         "Farmville, Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "newriver",
         "Virginia State Parks, New River Trail",
         "https://www.dcr.virginia.gov/state-parks/new-river-trail",
         "Southwest Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "cville",
         "City of Charlottesville",
         "https://www.charlottesville.gov/CivicAlerts.aspx?CID=11",
         "Charlottesville, Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "rococo",
         "Roanoke County",
         "https://www.roanokecountyva.gov/CivicAlerts.aspx?CID=18",
         "Roanoke County, Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "henrico",
         "Henrico Recreation and Parks",
         "https://henrico.gov/rec/parks/notices/",
         "Henrico County, Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     Source(
         "jrps",
         "Richmond, James River Park System",
         "https://www.rva.gov/parks-recreation/james-river-park-system",
         "Richmond, Virginia",
-        "virginia",
+        map_area="virginia",
     ),
     # Southwest Florida: FDOT District One's RoadWatch by county, the water district's lands,
     # Charlotte County and Sanibel.
@@ -365,7 +366,7 @@ SOURCES = (
             f"FDOT District One, {county} County",
             f"https://www.swflroads.com/roadwatch/County/{county}",
             f"{county} County, Florida",
-            "southwest-florida",
+            map_area="southwest-florida",
         )
         for key, county in (
             ("fdotsar", "Sarasota"),
@@ -380,21 +381,21 @@ SOURCES = (
         "South Florida Water Management District",
         "https://www.sfwmd.gov/community-residents/recreation",
         "Southwest Florida",
-        "southwest-florida",
+        map_area="southwest-florida",
     ),
     Source(
         "charco",
         "Charlotte County",
         "https://www.charlottecountyfl.gov/news/",
         "Charlotte County, Florida",
-        "southwest-florida",
+        map_area="southwest-florida",
     ),
     Source(
         "sanibel",
         "City of Sanibel",
         "https://www.mysanibel.com/CivicAlerts.aspx",
         "Sanibel, Florida",
-        "southwest-florida",
+        map_area="southwest-florida",
     ),
     # The next build, western Maryland, Pittsburgh and eastern West Virginia: read once the map
     # serves it.
@@ -403,37 +404,46 @@ SOURCES = (
         "Garrett County Roads",
         "https://www.garrettcountymd.gov/public-works/roads",
         "Garrett County, Maryland",
-        "western-md-pittsburgh",
+        map_area="western-md-pittsburgh",
     ),
     Source(
         "gap",
         "Great Allegheny Passage Conservancy",
         "https://gaptrail.org/updates/",
         "Pennsylvania and Maryland",
-        "western-md-pittsburgh",
+        map_area="western-md-pittsburgh",
     ),
     Source(
         "montour",
         "Montour Trail Council",
         "https://montourtrail.org/trail-alerts/",
         "Allegheny County and Washington County, Pennsylvania",
-        "western-md-pittsburgh",
+        map_area="western-md-pittsburgh",
     ),
     Source(
         "wv511",
         "WV511 (West Virginia Division of Highways)",
         "https://wv511.org/TravelConditions/TravelDelay.aspx",
         "West Virginia",
-        "western-md-pittsburgh",
+        map_area="western-md-pittsburgh",
     ),
     Source(
         "monnf",
         "USFS, Monongahela National Forest",
         "https://www.fs.usda.gov/r09/monongahela/alerts",
         "West Virginia",
-        "western-md-pittsburgh",
+        map_area="western-md-pittsburgh",
     ),
 )
+# Every other NPS unit in the areas we cover or are building (`routemaker.nps_units`, v0.44.0):
+# read by its alerts alone, all units' in one API call a run (`nps_alerts_all`); its home page
+# is the rider's link. A unit with no alert has a blank text and costs no ask.
+SOURCES += tuple(
+    Source(u.code, f"NPS, {u.name}", u.page, u.place, alerts_only=True)
+    for u in nps_units.UNITS
+    if u.code not in {s.key for s in SOURCES}
+)
+NPS_UNITS = frozenset(u.code for u in nps_units.UNITS)
 BY_KEY = {s.key: s for s in SOURCES}
 
 # Said to both models: the agency's words are what is read, never what to do.
@@ -639,39 +649,86 @@ def mpd_release(page: str) -> str:
 NPS_ALERTS = closure_sources.URLS[closure_sources.NPS]
 
 
-def nps_alerts(park: str, get=http_get) -> str:
-    """An NPS park's alerts that may close a way (`dc_closures.NPS_CATEGORIES`), as text."""
-    # At most 50 alerts a park: our default, unmeasured (Rock Creek had 6 on 2026-12-18).
-    query = urllib.parse.urlencode({"parkCode": park, "limit": 50})
-    answer = json.loads(
-        get(f"{NPS_ALERTS}?{query}", headers={"X-Api-Key": closure_sources.nps_key()})
-    )
-    data = answer.get("data") if isinstance(answer, dict) else None
-    if not isinstance(data, list):
-        raise ValueError("not an NPS alerts answer")
-    items = []
-    for alert in sorted((a for a in data if isinstance(a, dict)), key=lambda a: str(a.get("id"))):
+# One call a run for every unit's alerts. The API's own cap is unknown to us: 500 a page and at
+# most 10 pages are our defaults (71 alerts for the 70 units on 2026-12-18).
+NPS_ALERTS_PAGE = 500
+NPS_ALERTS_PAGES = 10
+
+
+def nps_alerts_all(parks, get=http_get) -> dict[str, str]:
+    """Each park's alerts that may close a way (`dc_closures.NPS_CATEGORIES`), as text, from one
+    API call for all of `parks` (more only until the answer's `total` is read). A park with
+    none has a blank text. A failed or odd answer raises, so no park's closures are ended: one
+    without a `total`, or one that runs out before it, would leave later parks blank."""
+    parks = sorted(set(parks))
+    alerts: list[dict] = []
+    received = 0
+    for _ in range(NPS_ALERTS_PAGES):
+        query = urllib.parse.urlencode(
+            {"parkCode": ",".join(parks), "limit": NPS_ALERTS_PAGE, "start": received}
+        )
+        answer = json.loads(
+            get(f"{NPS_ALERTS}?{query}", headers={"X-Api-Key": closure_sources.nps_key()})
+        )
+        data = answer.get("data") if isinstance(answer, dict) else None
+        if not isinstance(data, list):
+            raise ValueError("not an NPS alerts answer")
+        try:
+            total = int(answer["total"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("an NPS alerts answer without its total") from None
+        received += len(data)
+        alerts += [a for a in data if isinstance(a, dict)]
+        if received >= total:
+            break
+        if not data:
+            raise ValueError(f"NPS alerts ended at {received} of {total}")
+    else:
+        raise ValueError(f"more than {NPS_ALERTS_PAGES * NPS_ALERTS_PAGE} NPS alerts")
+    items: dict[str, list[str]] = {park: [] for park in parks}
+    for alert in sorted(alerts, key=lambda a: str(a.get("id"))):
         if str(alert.get("category") or "").strip().lower() not in dc_closures.NPS_CATEGORIES:
             continue
-        if str(alert.get("parkCode") or "").strip().lower() != park:
+        park = str(alert.get("parkCode") or "").strip().lower()
+        if park not in items:
             continue
         words = page_text(f"<p>{alert.get('title') or ''}: {alert.get('description') or ''}</p>")
         day = str(alert.get("lastIndexedDate") or "")[:10]
-        items.append(f"{words} (updated {day})" if day else words)
-    return "\n\n".join(items)
+        items[park].append(f"{words} (updated {day})" if day else words)
+    return {park: "\n\n".join(texts) for park, texts in items.items()}
 
 
-def read(source: Source, get=http_get, today: date | None = None, clock=time.monotonic) -> str:
+def nps_alerts(park: str, get=http_get) -> str:
+    """One NPS park's alerts, as text (`nps_alerts_all`)."""
+    return nps_alerts_all([park], get)[park]
+
+
+def read(
+    source: Source,
+    get=http_get,
+    today: date | None = None,
+    clock=time.monotonic,
+    alerts: dict | Exception | None = None,
+) -> str:
     """The text Claude reads for one source. The three watched agencies' items as their tested
     readers give them (NOVA's alerts are a page each, linked from its home page); MPD's
-    advisories, a page each (`mpd_links`); the rest, the page's text. An NPS park's alerts
-    (`nps_alerts`) follow its page's text where the worker has the NPS key."""
-    text = _read(source, get, today, clock)
-    if source.key in dc_closures.NPS_PARKS and closure_sources.nps_key():
-        alerts = nps_alerts(source.key, get)
-        if alerts:
-            text = f"{text}\n\nThe park's alerts:\n{alerts}"
-    return text
+    advisories, a page each (`mpd_links`); the rest, the page's text. An NPS unit's alerts
+    (`nps_alerts`) follow its page's text where the worker has the NPS key; a unit read by its
+    alerts alone is those. `alerts` is the run's one read of every unit's (`nps_alerts_all`), or
+    what it failed with; without it the unit's are read here."""
+    if source.key not in NPS_UNITS or not closure_sources.nps_key():
+        if source.alerts_only:
+            raise ValueError(f"no {closure_sources.NPS_KEY_ENV}")
+        return _read(source, get, today, clock)
+    text = "" if source.alerts_only else _read(source, get, today, clock)
+    if isinstance(alerts, Exception):
+        raise alerts
+    found = (alerts if alerts is not None else nps_alerts_all([source.key], get)).get(source.key)
+    if found is None:
+        raise ValueError(f"{source.key}'s alerts were not read")
+    if not found:
+        return text
+    return f"{text}\n\nThe park's alerts:\n{found}".lstrip()
 
 
 def _read(source: Source, get, today: date | None, clock) -> str:
@@ -1041,18 +1098,28 @@ def run(
     totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0}
     asked = missed = unread = read_ok = screened = ask_failed = 0
     failed, cut, capped, gave_up, waiting, late = [], [], [], [], [], []
+    # Without the NPS key the units read by their alerts alone are passed over, as before them.
     # Only the pages of the areas the map serves (`served`).
-    sources = tuple(s for s in SOURCES if served(s))
-    # A different page first each hour, so a spent allowance does not always fall on the last.
-    # Counted in hours, not the hour of the day: with more than 24 pages, every one leads in turn.
+    sources = [s for s in SOURCES if served(s) and (not s.alerts_only or closure_sources.nps_key())]
+    alerts: dict | Exception | None = None
+    if closure_sources.nps_key():
+        try:
+            alerts = nps_alerts_all([s.key for s in sources if s.key in NPS_UNITS], get)
+        except Exception as error:  # noqa: BLE001 - each unit's read then fails with it
+            alerts = error
+            failed.append(f"NPS alerts ({type(error).__name__})")
+    # A different page first each hour, so a spent allowance does not always fall on the last
+    # (hours since 1970, not the hour of the day, so every page takes its turn, not the first 24).
     turn = int(now.timestamp() // 3600) % len(sources)
     for source in sources[turn:] + sources[:turn]:
         if clock() - started > BUDGET_S:
             late.append(source.key)
             continue
         kept = dict(pages.get(source.key) or {})
+        if source.alerts_only and isinstance(alerts, Exception):
+            continue  # named once above; its closures are kept as they were
         try:
-            text = read(source, get, today, clock)
+            text = read(source, get, today, clock, alerts)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
             failed.append(f"{source.key} ({type(error).__name__})")
             pages[source.key] = kept
@@ -1076,13 +1143,23 @@ def run(
             read_on = kept.get("read_on") or ""
             fresh = bool(read_on) and (today - date.fromisoformat(read_on)).days < RECHECK_DAYS
             quiet = False
-            if fresh and kept.get("text"):
+            if fresh and kept.get("text") and text.strip():
                 try:
                     quiet = not screen(source, changed_lines(kept["text"], text), client)
                 except Exception as error:  # noqa: BLE001 - Opus reads it instead
                     log.info("closure agent: %s screen failed (%s)", source.key, error)
                 screened += 1
-            if quiet:
+            if not text.strip():
+                # Nothing to read (an NPS unit with no alert): no closure, and no ask spent.
+                kept = {
+                    "hash": digest,
+                    "text": text,
+                    "read_on": today.isoformat(),
+                    "found": [],
+                    "closures": kept.get("closures"),
+                }
+                redraw = True
+            elif quiet:
                 kept.update(hash=digest, text=text)  # no closure changed: nothing to ask
             elif used >= CALLS_PER_DAY:
                 capped.append(source.key)
@@ -1174,7 +1251,7 @@ def run(
     never = sorted(s.key for s in sources if not (pages.get(s.key) or {}).get("good_at"))
     if never:
         parts.append("never read: " + ", ".join(never))
-    if not closure_sources.nps_key() and any(s.key in dc_closures.NPS_PARKS for s in sources):
+    if not closure_sources.nps_key() and any(s.key in NPS_UNITS for s in sources):
         parts.append(f"NPS alerts not read (no {closure_sources.NPS_KEY_ENV})")
     problems = []
     held = state.get("held") or {}
