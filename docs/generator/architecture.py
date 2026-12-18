@@ -210,8 +210,14 @@ fig_rebuild = figure(
 F = "time"
 tm = []
 parts = [("Preparing data and rating roads", 157), ("Building router tiles", 75), ("Checking", 27)]
+if common.V440 and common.WMD_OPEN:
+    # Build 20261218T135804Z stage-timings.json: fetch, volumes, stress and tags 113.6 min;
+    # write_segments 137.6; tiles, export, beta bundle and upload about 72 (5 h 23 min in all).
+    parts = [("Preparing data and rating roads", 114), ("Writing and checking road segments", 137),
+             ("Router tiles and upload", 72)]
+TOTAL = sum(m for _, m in parts)
 x = 20
-scale = 820 / 259
+scale = 820 / TOTAL
 for name, mins in parts:
     w = mins * scale
     tm.append(f'<rect class="bx" x="{x:.1f}" y="20" width="{w:.1f}" height="40"/>')
@@ -223,7 +229,7 @@ for name, mins in parts:
 def time_narrow():
     g = []
     x = 10
-    sc = 300 / 259
+    sc = 300 / TOTAL
     for i, (name, mins) in enumerate(parts):
         w = mins * sc
         g.append(f'<rect class="bx" x="{x:.1f}" y="8" width="{w:.1f}" height="40"/>')
@@ -241,7 +247,11 @@ def time_narrow():
 fig_time = figure(
     F, "How long a rebuild takes",
     "A stacked bar of about 4.3 hours with four threads: 2 hours 37 minutes preparing data and rating "
-    "roads, 1 hour 15 minutes building router tiles, 27 minutes checking.",
+    "roads, 1 hour 15 minutes building router tiles, 27 minutes checking."
+    if TOTAL == 259 else
+    "A stacked bar of about 5.4 hours: 1 hour 54 minutes preparing data and rating roads, 2 hours "
+    "17 minutes writing and checking road segments, 1 hour 12 minutes building router tiles and "
+    "uploading.",
     860, 95, "\n".join(tm),
     "About 1.36 million road segments on 1.34 million OpenStreetMap ways. Each router graph is about "
     "1.1 GB on disk.",
