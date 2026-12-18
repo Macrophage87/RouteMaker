@@ -3,9 +3,9 @@
 v0.44.0 (#1759): the map reaches west to Maryland's tip. Virginia's box goes on to -79.49 north of
 38.2 (Harrisonburg; src/config/areas/virginia.json), and the western Maryland area takes eastern
 West Virginia down to 38.2 (Berkeley Springs, Romney, Moorefield, Seneca Rocks) with Pittsburgh's
-counties (src/config/areas/western-md-pittsburgh.json). Map for no signal adds Western Maryland
-(with eastern West Virginia) and Greater Pittsburgh (core/offline_packs.py JOINED_REGIONS). Said
-only once the beta serves the area (common.WMD_OPEN).
+counties (src/config/areas/western-md-pittsburgh.json). Map for no signal adds Western MD and WV
+and Greater Pittsburgh (core/offline_packs.py JOINED_REGIONS). Said only once the beta serves the
+area (common.WMD_OPEN).
 
 v0.44.0 (#1760): PennDOT's road layers. Speed and lanes win over OpenStreetMap's on state roads;
 shoulders and surfaces fill what OpenStreetMap leaves unsaid; its counts are traffic counts
@@ -29,7 +29,7 @@ R_AREAS = {
 }
 R_AREAS["using"] = [
     ("""Maryland, Central Virginia, Shenandoah Valley and Southwest Florida)""",
-     """Maryland, Central Virginia, Shenandoah Valley, Western Maryland (with eastern West Virginia), Greater
+     """Maryland, Central Virginia, Shenandoah Valley, Western MD and WV, Greater
 Pittsburgh and Southwest Florida)""", 1),
 ]
 R_AREAS["architecture"] = [

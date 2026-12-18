@@ -2318,7 +2318,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "दक्षिणी मैरीलैंड",
   "Central Virginia": "मध्य वर्जीनिया",
   "Shenandoah Valley": "शेनान्डोआ घाटी",
-  "Western Maryland": "पश्चिमी मैरीलैंड",
+  "Western MD and WV": "पश्चिमी मैरीलैंड और वेस्ट वर्जीनिया",
   "Greater Pittsburgh": "ग्रेटर पिट्सबर्ग",
   "Go starts on {ride}.": "Go {ride} से शुरू होता है।",
   "My ride types": "मेरे सवारी प्रकार",
