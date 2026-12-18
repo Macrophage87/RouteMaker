@@ -451,6 +451,7 @@ NPS_ALERTS = closure_sources.URLS[closure_sources.NPS]
 
 def nps_alerts(park: str, get=http_get) -> str:
     """An NPS park's alerts that may close a way (`dc_closures.NPS_CATEGORIES`), as text."""
+    # At most 50 alerts a park: our default, unmeasured (Rock Creek had 6 on 2026-12-18).
     query = urllib.parse.urlencode({"parkCode": park, "limit": 50})
     answer = json.loads(
         get(f"{NPS_ALERTS}?{query}", headers={"X-Api-Key": closure_sources.nps_key()})
