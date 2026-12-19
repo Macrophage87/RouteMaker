@@ -2739,6 +2739,8 @@ def test_the_import_adds_new_elevation_tiles_and_never_overwrites_one(fake, resu
     assert mine.read_text() == "the tile here"
     assert (data / "elevation" / "N39" / "N39W077.hgt").read_text() == "new"
     assert "--skip-old-files" in fake.calls()
+    # A folder the tar adds takes elevation/'s owner (uid 10001 at home), never root's.
+    assert f"chown --reference={data}/elevation {data}/elevation/N39\n" in fake.calls()
 
     (fake.dir / "staging_absent").write_text("f\n")
     again = importing(fake, result)

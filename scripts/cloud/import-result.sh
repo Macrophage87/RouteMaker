@@ -528,11 +528,21 @@ if [ -f "$stage/elevation-new.tar" ]; then
 		note "WARNING: could not read elevation-new.tar; not unpacked"
 	elif grep -qv '^elevation/[A-Za-z0-9._/-]*$' <<<"$members" || grep -qF .. <<<"$members"; then
 		note "WARNING: elevation-new.tar holds a file outside elevation/; not unpacked"
-	elif $SUDO tar -C "$data_root" --numeric-owner --skip-old-files -xf "$stage/elevation-new.tar"; then
-		note "added the box's new elevation tiles to $data_root/elevation (tiles here are kept)"
-		if [ "$remove_tars" = 1 ]; then rm -f "$stage/elevation-new.tar"; fi
 	else
-		note "WARNING: could not unpack elevation-new.tar into $data_root/elevation"
+		# The tar holds files only: a folder it adds would be root's, and the rebuild (uid
+		# 10001) could not write the next tile there. Each new folder takes elevation/'s owner.
+		new_dirs=()
+		while IFS= read -r dir; do
+			$SUDO test -e "$data_root/$dir" || new_dirs+=("$data_root/$dir")
+		done < <(xargs -n1 dirname <<<"$members" | LC_ALL=C sort -u)
+		if $SUDO tar -C "$data_root" --numeric-owner --skip-old-files -xf "$stage/elevation-new.tar"; then
+			[ "${#new_dirs[@]}" = 0 ] || $SUDO chown --reference="$data_root/elevation" "${new_dirs[@]}" ||
+				note "WARNING: could not give the new elevation folders elevation/'s owner: ${new_dirs[*]}"
+			note "added the box's new elevation tiles to $data_root/elevation (tiles here are kept)"
+			if [ "$remove_tars" = 1 ]; then rm -f "$stage/elevation-new.tar"; fi
+		else
+			note "WARNING: could not unpack elevation-new.tar into $data_root/elevation"
+		fi
 	fi
 fi
 # Climbs, intervals and the places files, built on the box: unpacked (again on every run) for
