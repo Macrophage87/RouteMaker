@@ -25,6 +25,7 @@ import importlib.util
 import json
 import logging
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -2206,6 +2207,28 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     # Three weeks ahead the alert starts; before that, nothing.
     assert "20 day(s) left" in transit.schedule_alert(path, date(2026, 10, 1))
     assert transit.schedule_alert(path, date(2026, 9, 30)) is None
+
+
+def test_a_refreshed_schedule_lets_the_old_ones_copies_go(tmp_path) -> None:
+    # Each trimmed copy and map-stop list holds a schedule: a refresh must not keep the old one.
+    doc, _report = build.build(_feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28))
+    path = tmp_path / "transit-schedule.json"
+    path.write_text(json.dumps(doc))
+    old = transit.load(path, date(2026, 10, 21))
+    transit.map_stops(old, (-180, -90, 180, 90), 16)
+    assert any(v[1] is old for v in transit._trimmed.values())
+    assert id(old) in transit._map_stops
+
+    path.write_text(json.dumps(doc))
+    os.utime(path, (1_900_000_000, 1_900_000_000))
+    new = transit.load(path, date(2026, 10, 21))
+    assert new is not old
+    assert not any(v[1] is old for v in transit._trimmed.values())
+    assert id(old) not in transit._map_stops
+    for day in range(21, 31):
+        transit.map_stops(transit.load(path, date(2026, 10, day)), (-180, -90, 180, 90), 16)
+    assert len(transit._trimmed) <= transit.TRIMMED_KEPT
+    assert len(transit._map_stops) <= transit.MAP_STOPS_KEPT
 
 
 def test_a_metro_gtfs_that_ends_early_gives_way_to_the_typical_timetable(tmp_path) -> None:
