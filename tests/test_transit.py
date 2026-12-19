@@ -3059,6 +3059,8 @@ class TestApi:
         )
         assert penn["at"] == "2026-09-30T08:00:00-04:00" and penn["station"] == "Union Station MARC"
         assert camden["time"] == "4:30 pm"
+        # Each line carries its system's credit, as a plan does (some agencies' terms ask for it).
+        assert penn["credit"] == "MDOT MTA GTFS (scheduled times)", penn["credit"]
         # A point with no station near it: no lines; no point at all: refused.
         far = client.get("/api/transit/station-times", {"lon": -77.5, "lat": 38.5}).json()
         assert far["lines"] == []

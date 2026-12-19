@@ -11,7 +11,7 @@
  *
  * Loaded the first time either rail switch is on (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
  * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
- * on the dark one (the map's flavour when the layer is added).
+ * on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`).
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
@@ -161,6 +161,26 @@ export function stopLayers(dark = darkMapOn()) {
   ];
 }
 
+/** The parts of a MapLibre map the flavour change uses. */
+export interface FlavourMap {
+  hasImage(id: string): boolean;
+  getLayer(id: string): unknown;
+  updateImage(id: string, image: Omit<Raster, "pixelRatio">): void;
+  setPaintProperty(id: string, name: string, value: unknown): void;
+}
+
+/** Draw the stops' icon and paint again for the base map's flavour, as railLayer.ts setRailFlavour does the stations. */
+export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boolean): void {
+  if (map.hasImage(STOP_ICON)) {
+    const { width, height, data } = diamondIcon(pixelRatio, dark);
+    map.updateImage(STOP_ICON, { width, height, data });
+  }
+  for (const layer of stopLayers(dark)) {
+    if (!layer.paint || !map.getLayer(layer.id)) continue;
+    for (const [name, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, name, value);
+  }
+}
+
 /** The parts of a MapLibre map this uses. */
 export interface StopsMap {
   getSource(id: string): unknown;
@@ -235,5 +255,10 @@ export function attachTransitStops(
   }
   map.on("moveend", sync);
   sync();
-  return { station: (id: string) => stations.get(id), sync };
+  return {
+    station: (id: string) => stations.get(id),
+    /** The stops drawn now, as Stations: the road info panel's nearby station, for a rider without a pointer. */
+    stations: (): Station[] => [...stations.values()],
+    sync,
+  };
 }

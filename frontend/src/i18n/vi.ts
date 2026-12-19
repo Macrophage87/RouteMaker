@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "Trên bản đồ, đường gạch qua các điểm dừng có ghi hệ thống (Metro, MARC, Xe buýt) là chặng đi phương tiện công cộng.",
   "A dotted line is a walk.": "Đường chấm là đi bộ.",
   "Tap a station to start, end or pass through it.": "Chạm một nhà ga để bắt đầu, kết thúc hoặc đi qua đó.",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "Tuyến dùng thang máy của nhà ga, hoặc lối vào gần nhất nếu không có. Thẻ nhà ga cũng liên kết đến trang WMATA hoặc lịch MARC Penn Line, và bảng thông tin đường cũng có các liên kết đó cho nhà ga gần đó.",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "Tuyến dùng thang máy của nhà ga, hoặc lối vào gần nhất nếu không có. Thẻ nhà ga cũng liên kết đến trang WMATA hoặc lịch MARC Penn Line, và bảng thông tin đường cũng có các liên kết đó cho nhà ga gần đó. Bảng này cũng đưa ra trạm xe buýt gần đó, kèm giờ chạy.",
   "Rail stations": "Ga tàu",
   "{line}, Washington to Baltimore": "{line}, Washington đến Baltimore",
   "Rail stations legend": "Chú giải ga tàu",

@@ -14,3 +14,15 @@ test("the key names the other systems' stations and bus stops by their shapes", 
   // Metro's and the Penn Line's rows are still there.
   assert.ok(items.some((item) => item?.startsWith("MARC Penn Line")));
 });
+
+test("the diamond and the ring follow the theme, as the other swatches do", async () => {
+  const screen = await render(<RailStationsLegend />);
+  const rows = [...screen.get("list", "Rail stations legend").querySelectorAll("li")];
+  const swatch = (label: string) => rows.find((li) => li.textContent?.trim() === label)?.querySelector("path, circle");
+  for (const label of ["Other rail (diamond)", "Bus stop (ring)"]) {
+    const style = swatch(label)?.getAttribute("style") ?? "";
+    assert.match(style, /var\(--rail-ring\)/, label);
+    assert.match(style, /var\(--bg\)/, label);
+    assert.equal(swatch(label)?.getAttribute("fill"), null, label);
+  }
+});

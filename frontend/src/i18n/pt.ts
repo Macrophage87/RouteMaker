@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "No mapa, uma linha tracejada marcada com o sistema (Metro, MARC, ônibus) é o trecho de transporte, por suas paradas.",
   "A dotted line is a walk.": "Uma linha pontilhada é uma caminhada.",
   "Tap a station to start, end or pass through it.": "Toque em uma estação para começar, terminar ou passar por ela.",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "A rota usa o elevador da estação, ou a entrada mais próxima se não houver. O cartão da estação também leva à página da WMATA ou ao horário da MARC Penn Line, e o painel de informações da rua os oferece para uma estação próxima.",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "A rota usa o elevador da estação, ou a entrada mais próxima se não houver. O cartão da estação também leva à página da WMATA ou ao horário da MARC Penn Line, e o painel de informações da rua os oferece para uma estação próxima. Ele também oferece uma parada de ônibus próxima, com seus horários.",
   "Rail stations": "Estações de trem",
   "{line}, Washington to Baltimore": "{line}, de Washington a Baltimore",
   "Rail stations legend": "Legenda das estações de trem",

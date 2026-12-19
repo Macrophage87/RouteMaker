@@ -124,3 +124,45 @@ test("a stop where bikes may not board says No bikes; one whose agency states no
   assert.doesNotMatch(racked.screen.text(), /No bikes|Bike rule unclear/);
   assert.match(racked.screen.text(), /Public Square\s*Ride On/);
 });
+
+test("a stop's card says its agency's credit under the times, in small text; Metro's timetable adds none", async () => {
+  const credit = "Fairfax Connector GTFS (scheduled times). Visit fairfaxconnector.com for more information";
+  const times = TIMES("Fairfax Connector", "bus", "401", "Tysons");
+  const { screen } = await openCard(POLE, { ...times, lines: times.lines.map((l) => ({ ...l, credit })) });
+  const list = screen.get("list", "Buses");
+  // The last line of the times, in small text (the credit's class).
+  const said = [...list.querySelectorAll("li")].at(-1)!;
+  assert.equal(said.className, "station-credit");
+  assert.equal(spokenText(said), credit);
+  assert.match(spokenText(list), /^bus 401 to Tysons 5:42 pm, scheduled/);
+  const metro = await openCard(UNION, { service_day: "2026-12-18", source: "scheduled", lines: [{ system: "Metro", mode: "metro", line: "Red Line", station: "Union Station", kind: "every", every_min: 8, toward: null, time: null, at: null, today: true, credit: "WMATA GTFS (scheduled times)" }] });
+  assert.doesNotMatch(metro.screen.text(), /WMATA GTFS/);
+});
+
+function tapMap(container: HTMLElement, asked: string[][]) {
+  const map = standInMap(container) as unknown as Record<string, unknown>;
+  map.getLayer = () => ({});
+  map.queryRenderedFeatures = (_box: unknown, options: { layers: string[] }) => (asked.push(options.layers), []);
+  return map as unknown as maplibregl.Map;
+}
+
+test("a tap near a bus stop opens its card only with a transit ride type; other rail is always tappable", async () => {
+  const screen = await renderHtml("");
+  for (const transitRide of [false, true]) {
+    const asked: string[][] = [];
+    const rail = attachRailInteraction(tapMap(screen.container, asked), {
+      station: () => undefined,
+      stations: [],
+      pennColour: "#8a6500",
+      visibility: () => ({ metro: true, marc: true }),
+      pointCount: () => 1,
+      stopTaps: () => transitRide,
+      onStationPoint: () => {},
+    });
+    rail.stationAt({ x: 100, y: 100 });
+    const layers = asked[0];
+    assert.ok(layers.includes("transit-rail-stops"));
+    assert.equal(layers.includes("transit-bus-stops"), transitRide);
+    assert.equal(layers.includes("transit-stop-names"), transitRide);
+  }
+});

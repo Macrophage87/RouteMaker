@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "地图上，经过标有系统名（Metro、MARC、公交）的站点的虚线是公共交通路段。",
   "A dotted line is a walk.": "点线是步行。",
   "Tap a station to start, end or pass through it.": "点按车站可在那里出发、结束或经过。",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "路线使用车站电梯，没有则用最近的入口。车站卡片也链接到 WMATA 页面或 MARC Penn Line 时刻表，道路信息面板也会为附近车站提供这些链接。",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "路线使用车站电梯，没有则用最近的入口。车站卡片也链接到 WMATA 页面或 MARC Penn Line 时刻表，道路信息面板也会为附近车站提供这些链接。也会显示附近的公交车站及其时刻。",
   "Rail stations": "火车站",
   "{line}, Washington to Baltimore": "{line}，华盛顿到巴尔的摩",
   "Rail stations legend": "火车站图例",

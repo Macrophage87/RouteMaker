@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "บนแผนที่ เส้นประผ่านป้ายที่ระบุระบบ (Metro, MARC, รถเมล์) คือช่วงขนส่งสาธารณะ",
   "A dotted line is a walk.": "เส้นจุดคือการเดิน",
   "Tap a station to start, end or pass through it.": "แตะสถานีเพื่อเริ่ม จบ หรือผ่านที่นั่น",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "เส้นทางใช้ลิฟต์ของสถานี ถ้าไม่มีใช้ทางเข้าที่ใกล้ที่สุด การ์ดสถานียังลิงก์ไปหน้า WMATA หรือตารางเวลา MARC Penn Line และแผงข้อมูลถนนก็มีลิงก์เหล่านี้สำหรับสถานีใกล้ๆ",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "เส้นทางใช้ลิฟต์ของสถานี ถ้าไม่มีใช้ทางเข้าที่ใกล้ที่สุด การ์ดสถานียังลิงก์ไปหน้า WMATA หรือตารางเวลา MARC Penn Line และแผงข้อมูลถนนก็มีลิงก์เหล่านี้สำหรับสถานีใกล้ๆ และยังแสดงป้ายรถเมล์ใกล้เคียงพร้อมเวลาด้วย",
   "Rail stations": "สถานีรถไฟ",
   "{line}, Washington to Baltimore": "{line} วอชิงตันถึงบัลติมอร์",
   "Rail stations legend": "คำอธิบายสถานีรถไฟ",
