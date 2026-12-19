@@ -3499,8 +3499,10 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     hard_stop = ctx.deadline.at - REFINE_TRACE_RESERVE_S
     if ctx.stop_at is not None:
         hard_stop = min(hard_stop, ctx.stop_at)
-    # Longer in the later look (`core.calmer_later`), still within the plan's own deadline.
-    stop_at = min(routing.clock() + ctx.search_budget_s * routing.search_scale(), hard_stop)
+    # Longer in the later look (`core.calmer_later`), still within the plan's own deadline; a
+    # long plan's leg (`stop_at`) has its share of the look's longer budget already.
+    scale = routing.search_scale() if ctx.stop_at is None else 1.0
+    stop_at = min(routing.clock() + ctx.search_budget_s * scale, hard_stop)
     # The Traffic-wins guard's reference, in rated metres (61, 409: `rated_exposure_m`).
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m

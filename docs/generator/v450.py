@@ -60,8 +60,8 @@ R_CALMER = {
         (
             """long rides over 93 mi [150 km] included. A route can have""",
             """long rides over 93 mi [150 km] included. Where the calmer-route search
-runs out of time, the route shows at once and the search keeps going for up to 90 seconds when the planner is not
-busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
+runs out of time, or skips a long trip, the route shows at once and the search keeps going for up to 90 seconds when
+the planner is not busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
             1,
         ),
     ],
@@ -71,9 +71,7 @@ busy. A calmer route it finds is offered with one button. Nothing is kept past 2
         (
             """points exactly where they are, as Plan's Exact spot box does.</td></tr>""",
             """points exactly where they are, as Plan's Exact spot box does. For a trip that can wait, such as a
-multi-day ride, <code>think</code> lets the search keep looking for a calmer route for up to 90 seconds when the
-planner is not busy; the assistant asks again a little later and gets the calmer route if one was found, never a
-busier one. Nothing is kept past 2 minutes.</td></tr>""",
+multi-day ride, <code>think</code> looks longer for a calmer route; the assistant asks again a little later.</td></tr>""",
             1,
         ),
     ],

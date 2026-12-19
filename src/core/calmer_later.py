@@ -1,11 +1,14 @@
 """The calmer-route search's later look (the owner, 2026-12-19: "Keep looking after showing
 route").
 
-A plan whose calm search ran out of time (`calm_search.limited` "time") is answered at once, as
-before. Where Go asked for it (the `X-Calmer-Later: 1` header on its full plan), the same plan
-is then made again on a thread of the same worker, at the lowest priority and with a longer
-budget (`BUDGET_S`; the calm search's and the loop's own budgets grow with it,
-`routing.search_scale`). Its route is offered only where it is calmer than the one answered by
+A plan whose calm search ran out of time (`calm_search.limited` "time"), or did not run on a trip
+this long ("span", "long_ride"; the owner, 2026-12-19: "But longer rides are where people want a
+calmer search"), is answered at once, as before. Where Go asked for it (the `X-Calmer-Later: 1`
+header on its full plan), the same plan is then made again on a thread of the same worker, at
+the lowest priority and with a longer budget (`BUDGET_S`; the calm search's and the loop's own
+budgets grow with it, `routing.search_scale`). A trip this long is searched leg by leg in it, as
+a long calm plan is (`FollowUp.long`, `refine.refine_long`), on any ride type but a loop. Its
+route is offered only where it is calmer than the one answered by
 the search's own ranking (`refine.better`, in the later plan's context) and no busier (the
 Traffic-wins guard's exposure: rated busy metres, Avoid junctions and red junctions; and, of the
 two answers, the metres at stress 3, 4 and Avoid, the Avoid junctions and the red junctions
@@ -57,8 +60,12 @@ HEADER = "HTTP_X_CALMER_LATER"
 # The later plan's whole budget, at most (our default, unmeasured): a long calm ride's
 # (`routing.LONG_CALM_RIDE_BUDGET_S`), and never past what the two minutes leave.
 BUDGET_S = 90.0
-# Not started with less than this: more than the ordinary plan's own, or it is the same search.
-MIN_BUDGET_S = routing.PLAN_BUDGET_S + 10.0
+# Not started with less than this past the plan's own budget where its search ran out of time,
+# or it is the same search; where none ran (a trip this long), past an ordinary plan's.
+MORE_S = 10.0
+MIN_BUDGET_S = routing.PLAN_BUDGET_S + MORE_S
+# Why the search did not run on a trip this long (`routing._refine_limit`).
+LONG = ("span", "long_ride")
 # Everything of a look is gone this long after the plan's arrival (the owner's two minutes),
 # and the look stops this long before it.
 KEEP_S = 120.0
@@ -82,11 +89,14 @@ def asked(request) -> bool:
 class FollowUp:
     """A plan's final route on each graph (`routing._plan`). The plan followed up (`against`
     None) keeps its own in `trips`; the later look (its `budget_s`, and `against` those) keeps
-    in `calmer` whether its own is calmer."""
+    in `calmer` whether its own is calmer. `long`: the look searches leg by leg."""
 
-    def __init__(self, budget_s: float | None = None, against: dict | None = None) -> None:
+    def __init__(
+        self, budget_s: float | None = None, against: dict | None = None, long: bool = False
+    ) -> None:
         self.budget_s = budget_s
         self.against = against
+        self.long = long
         self.trips: dict = {}
         self.calmer: dict = {}
 
@@ -158,36 +168,36 @@ def _store():
     return route_cache._shared()
 
 
-def _name(token: str) -> str:
-    return f"calmer-later:{token}"
+def _name(token: str, space: str) -> str:
+    return f"{space}:{token}"
 
 
-def keep(token: str, said: dict, until: float) -> None:
-    """Keep `said` for `token` in the shared cache until `until` (the routing clock), never
-    past it: memcached's expiry drops it."""
+def keep(token: str, said: dict, until: float, space: str = "calmer-later") -> None:
+    """Keep `said` for `token` (in `space`) in the shared cache until `until` (the routing
+    clock), never past it: memcached's expiry drops it."""
     shared = _store()
     if shared is None:
         return
     ttl = int(until - routing.clock())
     try:
         if ttl < 1:
-            shared.delete(_name(token))
+            shared.delete(_name(token, space))
             return
         stored = zlib.compress(json.dumps(said, separators=(",", ":")).encode(), 1)
         if len(stored) > route_cache.MAX_SHARED_BYTES:
             stored = zlib.compress(b'{"state":"none"}')
-        shared.set(_name(token), stored, ttl)
+        shared.set(_name(token, space), stored, ttl)
     except Exception:  # noqa: BLE001 - a look not kept is a look that found nothing
         logger.info("the shared cache could not keep a later look", exc_info=True)
 
 
-def read(token: str) -> dict:
+def read(token: str, space: str = "calmer-later") -> dict:
     """What the look `token` has found: `state` looking, found (with `route`) or none."""
     shared = _store()
     if shared is None or not TOKEN.fullmatch(token):
         return {"state": NONE}
     try:
-        stored = shared.get(_name(token))
+        stored = shared.get(_name(token, space))
         if isinstance(stored, bytes):
             return json.loads(zlib.decompress(stored))
     except Exception:  # noqa: BLE001 - read as nothing found
@@ -209,12 +219,22 @@ def give_way() -> None:
 # --- The look ------------------------------------------------------------------------------
 
 
-def offer(answered: dict, original: FollowUp, plan, arrived: float | None) -> dict:
+def offer(
+    answered: dict,
+    original: FollowUp,
+    plan,
+    arrived: float | None,
+    own_s: float = routing.PLAN_BUDGET_S,
+    loop: bool = False,
+) -> dict:
     """`answered`, with `calm_search.later` naming a look started for it, where its calm search
-    ran out of time and there is time for one; else `answered` as it is. `plan(started=...)` makes
-    the plan again (`routing.plan_onward` with the request's points and dials)."""
+    ran out of time in the plan's budget (`own_s`) or did not run on a trip this long (not a
+    `loop`), and there is time for one; else `answered` as it is. `plan(started=...)` makes the
+    plan again (`routing.plan_onward` with the request's points and dials)."""
     search = answered.get("calm_search") or {}
-    if not ENABLED or search.get("limited") != "time" or routing.cancel_seen():
+    limited = search.get("limited")
+    long = limited in LONG and not loop
+    if not ENABLED or not (limited == "time" or long) or routing.cancel_seen():
         return answered
     if _store() is None:
         # Go's asks would reach other workers, which never see this one's memory.
@@ -223,7 +243,8 @@ def offer(answered: dict, original: FollowUp, plan, arrived: float | None) -> di
         return answered
     now = routing.clock()
     until = (arrived if arrived is not None else now) + KEEP_S
-    if until - FINISH_S - now - SLOT_WAIT_S < MIN_BUDGET_S:
+    min_s = (routing.PLAN_BUDGET_S if long else own_s) + MORE_S
+    if until - FINISH_S - now < min_s:
         return answered
     token = secrets.token_urlsafe(16)
     keep(token, {"state": LOOKING}, until)
@@ -231,11 +252,20 @@ def offer(answered: dict, original: FollowUp, plan, arrived: float | None) -> di
     # alone: its timing recorder and the pool calls it settles on a cancel.
     context = contextvars.copy_context()
     against = dict(original.trips)
-    _start("calmer-later", context.run, _run, token, against, exposure_of(answered), plan, until)
+    before = exposure_of(answered)
+    _start("calmer-later", context.run, _run, token, against, before, plan, until, min_s, long)
     return {**answered, "calm_search": {**search, "later": token}}
 
 
-def _run(token: str, against: dict, before: tuple[float, int, int], plan, until: float) -> None:
+def _run(
+    token: str,
+    against: dict,
+    before: tuple[float, int, int],
+    plan,
+    until: float,
+    min_s: float = MIN_BUDGET_S,
+    long: bool = False,
+) -> None:
     timing.start(timing.Timings())
     tracked = parallel.track()
     stop = routing._StopWatch(routing._cancel_watch.get())
@@ -245,14 +275,14 @@ def _run(token: str, against: dict, before: tuple[float, int, int], plan, until:
     done = threading.Event()
     said: dict = {"state": NONE}
     try:
-        held = _slot(until)
+        held = _slot(until, min_s)
         if held is None or stop.cancelled:
             return
         budget_s = min(BUDGET_S, until - FINISH_S - routing.clock())
-        if budget_s < MIN_BUDGET_S:
+        if budget_s < min_s:
             return
         _start("calmer-later-watch", _watch, stop, done, until)
-        look = FollowUp(budget_s, against)
+        look = FollowUp(budget_s, against, long)
         with routing.following_up(look):
             answered = plan(started=routing.clock())
         if (
@@ -285,9 +315,10 @@ def _start(name: str, target, *args) -> None:
     threading.Thread(target=target, args=args, name=name, daemon=True).start()
 
 
-def _slot(until: float):
-    """The look's slot, waited for up to SLOT_WAIT_S; None where none came."""
-    gives_up = min(routing.clock() + SLOT_WAIT_S, until - FINISH_S - MIN_BUDGET_S)
+def _slot(until: float, min_s: float):
+    """The look's slot, waited for up to SLOT_WAIT_S while `min_s` still fits; None where none
+    came."""
+    gives_up = min(routing.clock() + SLOT_WAIT_S, until - FINISH_S - min_s)
     while True:
         held = ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
         if held is not None and _others_routing():

@@ -283,9 +283,9 @@ def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
     """The whole request's budget: the long calm ride's for a long ride planned leg by leg
     (no more than `long_calm_capped` allows, never under the long ride's), the long ride's for
     any other long ride or long calm plan, else the ordinary one; the later look's own where
-    this plan is one (`core.calmer_later`, ordinary plans only)."""
+    this plan is one (`core.calmer_later`)."""
     budget_s = getattr(_follow_up.get(), "budget_s", None)
-    if budget_s and not (long_ride or long_calm):
+    if budget_s:
         return float(budget_s)
     if long_ride and long_calm:
         cap_s = _long_calm_cap_s.get()
@@ -10441,11 +10441,16 @@ def _plan(
     # a long ride makes (docs/OPERATIONS.md, "Long calm plans"). A long ride planned so has
     # `LONG_CALM_RIDE_BUDGET_S` (the owner, 2026-12-12: Trailmaxxing is what we use for long
     # rides).
+    # So is the later look at a trip whose calm search did not run for its length
+    # (`core.calmer_later`, `FollowUp.long`), whatever the ride type.
     long_calm = (
         not loop
         and not fixed
-        and long_calm_for(
-            preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
+        and (
+            long_calm_for(
+                preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
+            )
+            or getattr(_follow_up.get(), "long", False)
         )
     )
     budget_s = plan_budget_s(long_ride, long_calm)

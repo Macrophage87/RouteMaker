@@ -220,22 +220,23 @@ class InProcessApi:
         """The shared cache's name for a `think` plan of `body` by this rider: a keyed digest,
         so it says nothing of the ride."""
         digest = salted_hmac(THINK_SALT, f"{self.user.pk}:{self._module._body_key(body)}")
-        return "think-" + digest.hexdigest()[:40]
+        return digest.hexdigest()[:40]
 
     def thought(self, body: dict) -> str | None:
         """The later look's token for this rider's `think` plan of `body`, kept in the shared
         cache (any worker may take the call sent again) no longer than the look itself."""
         from . import calmer_later
 
-        token = calmer_later.read(self._thought_name(body)).get("token")
+        token = calmer_later.read(self._thought_name(body), "think").get("token")
         return token if isinstance(token, str) else None
 
-    def keep_thought(self, body: dict, token: str | None) -> None:
+    def keep_thought(self, body: dict, token: str | None, started: float = 0.0) -> None:
+        """`started` is the standalone server's; the plan's arrival here is the request's."""
         from . import calmer_later, routing
 
         arrived = self._started if self._started is not None else routing.clock()
         until = arrived + calmer_later.KEEP_S if token is not None else routing.clock()
-        calmer_later.keep(self._thought_name(body), {"token": token}, until)
+        calmer_later.keep(self._thought_name(body), {"token": token}, until, "think")
 
     def geocode(self, query, near=None):
         return self._module.Api.geocode(self, query, near)

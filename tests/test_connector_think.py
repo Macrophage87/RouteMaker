@@ -1,9 +1,11 @@
 """plan_route's `think` on the site's connector (the owner, 2026-12-19: "Especially on the MCP
 server, we should offer a 'time to think' option"; a multi-day trip can wait for a better route):
 where the calm search ran out of time, the site's later look (core.calmer_later) is started, and
-the same call sent again answers its calmer route, or the route first planned."""
+the same call sent again answers its calmer route, or that the first call's draft stands."""
 
 from __future__ import annotations
+
+import dataclasses
 
 import pytest
 from django.test import Client
@@ -80,14 +82,39 @@ class TestThink:
         plan(token, think=True)
         assert len(planner) == 2 and planner[-1][1] == {"X-Calmer-Later": "1"}
 
-    def test_a_look_that_found_none_answers_the_route_planned_again(self, planner) -> None:
+    def test_a_look_that_found_none_plans_nothing_again(self, planner) -> None:
+        # A plan again would not come from the answer cache (a time-limited plan is not kept)
+        # and could overrun the call's budget: the first call's draft stands.
         token = tokens_for()[1]["access_token"]
-        first = plan(token, think=True)
+        plan(token, think=True)
         calmer_later.keep(TOKEN, {"state": "none"}, routing.clock() + 120)
         again = plan(token, think=True)
-        assert [headers for _, headers in planner] == [{"X-Calmer-Later": "1"}, None]
-        assert "found no calmer route" in again["think"] and "retry_after_s" not in again
-        assert again["summary"]["distance_mi"] == first["summary"]["distance_mi"]
+        assert [headers for _, headers in planner] == [{"X-Calmer-Later": "1"}]
+        assert again == {
+            "think": "no calmer route found: the first call's draft stands; don't send again"
+        }
+
+    def test_a_calmer_route_planned_again_by_a_fix_says_so(self, planner, monkeypatch) -> None:
+        server = connector.mcp_module().Server
+        real = server._plan_and_fix
+
+        def fixed(self, *args, **kwargs):
+            # As a Metro fix or a spur trim does: a plan made again, with no look.
+            plan_, notes = real(self, *args, **kwargs)
+            return dataclasses.replace(plan_, answer=dict(plan_.answer)), notes
+
+        token = tokens_for()[1]["access_token"]
+        plan(token, think=True)
+        calmer_later.keep(TOKEN, {"state": "found", "route": calmer_route()}, routing.clock() + 120)
+        monkeypatch.setattr(server, "_plan_and_fix", fixed)
+        again = plan(token, think=True)
+        assert "planned again to add a station or remove an out-and-back" in again["think"]
+
+    def test_the_think_record_has_its_own_name(self, planner, shared) -> None:
+        plan(tokens_for()[1]["access_token"], think=True)
+        names = sorted(shared.kept)
+        assert names[0].startswith("calmer-later:") and names[1].startswith("think:")
+        assert len(names) == 2
 
     def test_a_look_still_running_asks_for_the_call_again(self, planner, monkeypatch) -> None:
         monkeypatch.setattr(connector.mcp_module(), "THINK_WAIT_S", 0.0)
@@ -189,7 +216,21 @@ def test_the_standalone_server_thinks_the_same_way(monkeypatch) -> None:
     first, think = plan_thinking()
     assert think == {"state": "looking"} and asked[-1][2] == {"X-Calmer-Later": "1"}
     again, think = plan_thinking()
-    assert think == {"state": "found"} and again["distance_m"] < first["distance_m"]
+    assert think["state"] == "found" and again["distance_m"] < first["distance_m"]
     assert [m for m, _, _ in asked] == ["POST", "GET", "GET"]
     assert asked[1][1] == f"/api/route/calmer/{TOKEN}"
+    assert api.thought(body) is None
+
+
+def test_the_standalone_server_keeps_a_token_two_minutes_from_the_plan_s_start(
+    monkeypatch,
+) -> None:
+    module = connector.mcp_module()
+    api = module.Api("http://localhost")
+    now = [100.0]
+    monkeypatch.setattr(module.time, "monotonic", lambda: now[0])
+    body = {"points": POINTS}
+    api.keep_thought(body, TOKEN, started=40.0)
+    assert api.thought(body) == TOKEN
+    now[0] = 40.0 + module.THINK_KEEP_S
     assert api.thought(body) is None
