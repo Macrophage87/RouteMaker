@@ -42,6 +42,13 @@ def test_the_build_config_retargets_every_tile_path_to_the_dated_directory(tmp_p
     assert config["mjolnir"]["graph_lua_name"] == serving["mjolnir"]["graph_lua_name"]
 
 
+def test_the_build_keeps_upstreams_tile_cache(tmp_path) -> None:
+    """The serving cache is sized for tiles read from tiles.tar (1 KB each). A build reads
+    loose tiles at full size, so a cache that small would only make it re-read them."""
+    _, config = tiles.build_config(REPO / "valhalla", tmp_path / "tiles", Variant.STANDARD, "b1")
+    assert config["mjolnir"]["max_cache_size"] == 1_000_000_000
+
+
 def test_a_config_whose_tile_paths_are_not_its_own_variants_is_refused(tmp_path) -> None:
     """Three configs naming one directory are three builds overwriting each
     other, and only the last variant's graph survives. The retarget refuses to
