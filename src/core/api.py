@@ -7230,7 +7230,8 @@ def _station_alerts(live, closed_names: set[str]) -> list[dict]:
 # GET /api/transit/station-times: the lines at a map station now (or `at`), from the installed
 # schedule (Metro on its typical timetable where no WMATA GTFS is): a frequent line's minutes
 # between trains, and a commuter line's next train each way (core.transit.station_times). Small,
-# and cached by the browser for a minute. 503 where no schedule can be read: the card just says
+# and cached by the browser for a minute. With `all=1`, a commuter line's rest of today's trains
+# each way too: the card's Timetable button. 503 where no schedule can be read: the card just says
 # no times.
 
 
@@ -7240,6 +7241,13 @@ class StationTimesIn(Schema):
     bus: bool = Field(
         default=False,
         description="A bus stop's card (GET /api/transit/stops): its buses, not trains.",
+    )
+    all: bool = Field(
+        default=False,
+        description=(
+            "The station's timetable: each commuter line's `next` way also lists `departures`,"
+            " the rest of that way's trains today. Ignored with `bus`."
+        ),
     )
     at: datetime | None = Field(
         default=None,
@@ -7253,6 +7261,12 @@ class StationTimesIn(Schema):
     @classmethod
     def _at_near_now(cls, value: datetime | None) -> datetime | None:
         return near_now(value)
+
+
+class DepartureOut(Schema):
+    time: str = Field(description='Local clock time: "5:42 pm".')
+    at: datetime = Field(description="The departure, with its offset.")
+    toward: str = Field(description="This train's last stop.")
 
 
 class LineTimeOut(Schema):
@@ -7272,6 +7286,13 @@ class LineTimeOut(Schema):
     time: str | None = Field(default=None, description='Local clock time: "5:42 pm".')
     at: datetime | None = Field(default=None, description="The departure, with its offset.")
     today: bool = True
+    departures: list[DepartureOut] | None = Field(
+        default=None,
+        description=(
+            "With `all`: a commuter line's trains left today that way, the next first; null"
+            " otherwise (a frequent line's, a bus's, or without `all`)."
+        ),
+    )
     credit: str = Field(
         default="",
         description=(
@@ -7340,7 +7361,10 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         # No lang is sent here (the map's station layers): English, the route's own sentence.
         return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
-    found = transit.station_times(schedule, (params.lon, params.lat), when, bus=params.bus)
+    timetable = params.all and not params.bus
+    found = transit.station_times(
+        schedule, (params.lon, params.lat), when, bus=params.bus, timetable=timetable
+    )
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
     live = (
         None
@@ -7351,7 +7375,7 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,
-        "lines": [_line_time(t, moment.service_day) for t in found],
+        "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
     }
 
@@ -7503,12 +7527,20 @@ def transit_next_vehicle(request, params: Query[NextVehicleIn], response: HttpRe
     return {"vehicle": transit_live.vehicle_out("bus", found)}
 
 
-def _line_time(t: transit.LineTime, service_day) -> dict:
+def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> dict:
     # After midnight, a way's next train may be the new day's first: its own service day.
     service_day = t.service_day or service_day
-    at = None
-    if t.depart is not None:
-        at = transit.day_zero(service_day) + timedelta(minutes=round(t.depart))
+
+    def instant(minute: float) -> str:
+        at = transit.day_zero(service_day) + timedelta(minutes=round(minute))
+        return at.astimezone(ridetime.ZONE).isoformat()
+
+    timetable = None
+    if departures and t.kind == transit.NEXT and t.departures:
+        timetable = [
+            {"time": transit.clock(minute, service_day), "at": instant(minute), "toward": toward}
+            for minute, toward in t.departures
+        ]
     return {
         "system": t.system.name,
         "mode": t.system.mode,
@@ -7518,8 +7550,9 @@ def _line_time(t: transit.LineTime, service_day) -> dict:
         "every_min": t.every_min,
         "toward": t.toward,
         "time": None if t.depart is None else transit.clock(t.depart, service_day),
-        "at": None if at is None else at.astimezone(ridetime.ZONE).isoformat(),
+        "at": None if t.depart is None else instant(t.depart),
         "today": t.today,
+        "departures": timetable,
         "credit": t.system.credit,
     }
 
