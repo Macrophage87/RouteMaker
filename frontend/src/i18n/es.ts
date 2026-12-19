@@ -3336,4 +3336,7 @@ export const ES: Readonly<Record<string, string>> = {
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "Bájese dentro de {time}",
   "Get off at next stop": "Bájese en la próxima parada",
+  // The server's later look found a calmer route (lib/calmerLater.ts; the owner, 2026-12-19).
+  "Calmer route found.": "Se encontró una ruta más tranquila.",
+  "Use it": "Usarla",
 };

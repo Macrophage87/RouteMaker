@@ -2663,4 +2663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Get off in {time}": "په {time} کې کوز شئ",
   "Get off at next stop": "په راتلونکي تمځای کې کوز شئ",
   "Via point {number}": "تېرېدو ټکی {number}",
+  // The server's later look found a calmer route (lib/calmerLater.ts; the owner, 2026-12-19).
+  "Calmer route found.": "ارامه لاره وموندل شوه.",
+  "Use it": "وې کاروه",
 };

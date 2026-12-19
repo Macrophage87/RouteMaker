@@ -558,3 +558,31 @@ test("the ride's quick asks give up at their time limit when no answer comes", a
   assert.equal(cut.length, 4);
   assert.ok(cut.every((signal) => signal.aborted), "each fetch is cut");
 });
+
+// The calmer-route search's later look (core/calmer_later.py; the owner, 2026-12-19): a full plan asks for it, a first
+// route or a ride's re-plan does not; what it found is asked for by its token, and any failure is "none".
+test("a full plan asks for a later look for a calmer route; a first route and a ride's re-plan do not", async () => {
+  const header = async (options: Parameters<typeof requestRoute>[2]) => {
+    const api = hangingApi();
+    await requestRoute(NEVER.points, "default", { ...options, fetchImpl: api.fetchImpl, timeLimitMs: 5 });
+    return (api.sent[0].init.headers as Record<string, string>)["X-Calmer-Later"];
+  };
+  assert.equal(await header({}), "1");
+  assert.equal(await header({ quick: true }), undefined);
+  assert.equal(await header({ rideReplan: true }), undefined);
+  assert.equal(await header({ routeOnly: true }), undefined);
+});
+
+test("what the later look found is asked for by its token, and a failure is none", async () => {
+  const { requestCalmerLater } = await import("./api.ts");
+  const urls: string[] = [];
+  const answering = (body: unknown, status = 200) => (url: string) => {
+    urls.push(url);
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  };
+  assert.deepEqual(await requestCalmerLater("a b", { fetchImpl: answering({ state: "looking", route: null }) }), { state: "looking" });
+  assert.equal(urls[0], "/api/route/calmer/a%20b");
+  assert.deepEqual(await requestCalmerLater("t", { fetchImpl: answering({ state: "found", route: { nope: 1 } }) }), { state: "none" });
+  assert.deepEqual(await requestCalmerLater("t", { fetchImpl: answering({ error: "busy" }, 429) }), { state: "none" });
+  assert.deepEqual(await requestCalmerLater("t", { fetchImpl: () => Promise.reject(new Error("offline")) }), { state: "none" });
+});

@@ -432,6 +432,8 @@ export interface CalmSearch {
    * may exist).
    */
   limited: string | null;
+  /** Where it ran out of time: the token of the server's later look for a calmer route (GET /api/route/calmer/{token}). */
+  later?: string | null;
   /**
    * True only when no route within the rider's target distance was found: the
    * answer is then the calmest route found (OWNER-DECISIONS 267, 298(2)), flagged
@@ -1901,6 +1903,8 @@ async function sendRoute(
         Accept: "application/json",
         ...(options.planId ? { "X-Plan-Id": options.planId } : {}),
         ...(options.replaces ? { "X-Plan-Replaces": options.replaces } : {}),
+        // A full plan whose calm search runs out of time goes on looking, at low priority (core/calmer_later.py).
+        ...(!options.quick && !options.routeOnly && !options.rideReplan ? { "X-Calmer-Later": "1" } : {}),
       },
       body: routeRequestBody(points, preset, options),
       signal,
@@ -1932,6 +1936,23 @@ async function sendRoute(
     return { ok: false, error: { ...error, title: t("Planner busy"), message: said } };
   }
   return { ok: false, error };
+}
+
+/** What the server's later look for a calmer route has found (GET /api/route/calmer/{token}). */
+export type CalmerLater = { state: "looking" | "none" } | { state: "found"; route: RouteResponse };
+
+/** Ask once what the later look `token` has found; "none" on any failure (the route shown stays). */
+export async function requestCalmerLater(token: string, options: { fetchImpl?: FetchLike } = {}): Promise<CalmerLater> {
+  const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  try {
+    const response = await fetchImpl(`/api/route/calmer/${encodeURIComponent(token)}`, { headers: { Accept: "application/json" } });
+    const body = (await response.json().catch(() => null)) as { state?: unknown; route?: unknown } | null;
+    if (!response.ok || !body) return { state: "none" };
+    if (body.state === "found" && looksLikeRoute(body.route)) return { state: "found", route: unitsFirstDeep(body.route) };
+    return { state: body.state === "looking" ? "looking" : "none" };
+  } catch {
+    return { state: "none" };
+  }
 }
 
 /**

@@ -94,6 +94,7 @@ from . import (
     audit,
     bike_loop,
     bikeshare,
+    calmer_later,
     climbprofile,
     climbs_near,
     corridor,
@@ -1864,6 +1865,15 @@ class CalmSearchOut(Schema):
             "The router's own alternatives ranked with the search's routes (OWNER-DECISIONS"
             " 435); null where none were asked for (no calm search, stops, a loop, a long"
             " calm plan, or no time)."
+        ),
+    )
+    later: str | None = Field(
+        default=None,
+        description=(
+            "Where the search ran out of time (`limited` `time`) and the plan asked for it"
+            " (header `X-Calmer-Later: 1`, Go's full plan): the token of a later look for a"
+            " calmer route, run at the lowest priority with a longer budget"
+            " (GET /api/route/calmer/{token}; core.calmer_later). Null otherwise."
         ),
     )
     ice_rounds_taken: list[dict] | None = Field(
@@ -5272,6 +5282,32 @@ def route_cancel(request, body: CancelIn):
     return Status(204, None)
 
 
+class CalmerLaterOut(Schema):
+    state: Literal["looking", "found", "none"] = Field(
+        description=(
+            "`looking` while the later look runs, `found` with `route` where it found a calmer"
+            " route, `none` where it found none, gave way to other plans, or has expired."
+        )
+    )
+    route: RouteOut | None = None
+
+
+@api.get(
+    "/route/calmer/{token}",
+    response={200: CalmerLaterOut, 429: ErrorOut, 500: ErrorOut},
+    summary="What the calmer-route search's later look found",
+    description=(
+        "For a plan answered with `calm_search.later`: whether the later look, run at the"
+        " lowest priority with a longer budget, found a calmer route than the one answered."
+        " Kept no longer than two minutes from the plan's arrival; `none` after that."
+    ),
+    by_alias=True,
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.CALMER_LATER), errors_as_json)
+def route_calmer(request, token: str):
+    return calmer_later.read(token[:64])
+
+
 # --- Off-grid riding: the road network around a route (the owner, 2026-11-12) ---------------
 
 
@@ -7563,7 +7599,10 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
         ) as error:
             return _router_refusal(error, body)
     try:
-        return Status(200, _planned(body, _bike_dials(body), started, long_ride, long_calm))
+        planned = _planned(
+            body, _bike_dials(body), started, long_ride, long_calm, _later_asked(request, body)
+        )
+        return Status(200, planned)
     except (
         routing.TooLong,
         routing.NoRoute,
@@ -7659,10 +7698,29 @@ def _follow_line(body: RouteIn) -> tuple[tuple[float, float], ...] | None:
 
 
 @route_cache.reads_approvals_once
-def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_calm: bool) -> dict:
+def _later_asked(request, body: RouteIn) -> bool:
+    """Whether a plan whose calm search runs out of time may be followed by a later look
+    (`core.calmer_later`): asked for (Go's full plan), and an ordinary plan, not a ride's."""
+    return (
+        calmer_later.asked(request)
+        and not body.quick
+        and not body.ride_replan
+        and _follow_line(body) is None
+    )
+
+
+def _planned(
+    body: RouteIn,
+    dials,
+    started: float | None,
+    long_ride: bool,
+    long_calm: bool,
+    later: bool = False,
+) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
-    planned and kept there where it may be."""
+    planned and kept there where it may be. `later`: an ordinary plan whose calm search runs
+    out of time is followed by a later look for a calmer route (`core.calmer_later`)."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7689,16 +7747,18 @@ def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_
     if timings is not None:
         timings.note("cache", "miss" if key is not None else "off")
     failures_before = timings.failures if timings is not None else 0
+    original = calmer_later.Original() if later and not (long_ride or long_calm) else None
     try:
-        answered = routing.plan_onward(
-            body.points,
-            body.preset,
-            long_ride=long_ride,
-            started=started,
-            dials=dials,
-            quick=body.quick,
-            candidates=body.candidates,
-        )
+        with routing.following_up(original):
+            answered = routing.plan_onward(
+                body.points,
+                body.preset,
+                long_ride=long_ride,
+                started=started,
+                dials=dials,
+                quick=body.quick,
+                candidates=body.candidates,
+            )
     except (routing.NoRoute, routing.TooLong):
         if dials.follow is None:
             raise
@@ -7761,6 +7821,19 @@ def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_
             and route_cache.keepable(answered, own_variant, failures)
         ):
             route_cache.put(key.key, answered, key.valid_s)
+    if original is not None and dials.follow is None:
+        answered = calmer_later.offer(
+            answered,
+            original,
+            partial(
+                routing.plan_onward,
+                body.points,
+                body.preset,
+                dials=dials,
+                candidates=body.candidates,
+            ),
+            started,
+        )
     return answered
 
 
