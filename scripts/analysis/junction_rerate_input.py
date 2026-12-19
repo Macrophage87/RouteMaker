@@ -44,7 +44,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+# turn_lanes: one reading of a way's turn lanes, shared with the live map's export.
 from routemaker.gap_wait import item_gap_wait_s  # noqa: E402
+from routemaker.junction_items import turn_lanes  # noqa: E402
 
 API = "https://api.openstreetmap.org/api/0.6"
 # Two junction nodes this far apart are two intersections, not the carriageways of one road:
@@ -141,28 +143,6 @@ def groups(core: dict[int, tuple[float, float]]) -> list[set[int]]:
             todo.extend(near)
         out.append(group)
     return out
-
-
-def turn_lanes(way: dict, here: set[int]) -> str | None:
-    """The lanes marked for turning on the way's approach to this junction, or None.
-
-    `turn:lanes` describes the lanes where a way ends, in its direction of travel: a one-way's
-    (or `:forward`) at its last node, `:backward` at its first. A way that runs on to another
-    intersection keeps the lanes of the end it reaches there, not of this one."""
-    tags, ends = way.get("tags", {}), way.get("nodes", [])
-    if not ends:
-        return None
-    # A one-way drawn against the traffic leaves at its last node: its lanes are the first node's.
-    if ends[-1] in here and tags.get("oneway") != "-1":
-        oneway = tags.get("oneway") in ("yes", "1", "true")
-        return tags.get("turn:lanes" if oneway else "turn:lanes:forward") or (
-            tags.get("turn:lanes") if not oneway and "lanes:forward" not in tags else None
-        )
-    if ends[0] in here:
-        return tags.get("turn:lanes:backward") or (
-            tags.get("turn:lanes") if tags.get("oneway") == "-1" else None
-        )
-    return None
 
 
 def _with_turn_lanes(item: dict, ways: dict) -> None:
