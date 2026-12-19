@@ -35,11 +35,8 @@ def _rated() -> tuple[dict[int, str], set[str]]:
 def _usd(model: str, inp: float, n: int) -> float:
     price_in, _, price_read, price_out = jb.PRICES[model]
     brief = len(jb.brief()) / jb.CHARS_PER_TOKEN / jb.PER_REQUEST
-    return (
-        (inp * price_in + brief * n * price_read + jb.OUT_TOKENS_GUESS * n * price_out)
-        / 1e6
-        * (jb.DISCOUNT)
-    )
+    out = jb.OUT_TOKENS[("first", model)]
+    return (inp * price_in + brief * n * price_read + out * n * price_out) / 1e6 * (jb.DISCOUNT)
 
 
 class Command(BaseCommand):
@@ -112,8 +109,10 @@ class Command(BaseCommand):
             self.stdout.write(f"  {place}: " + ", ".join(f"{n[t]:,}" for t in jp.TIERS))
         self.stdout.write(
             f"Estimated first pass through Message Batches (input from the records' size at "
-            f"{jb.CHARS_PER_TOKEN} characters a token; output {jb.OUT_TOKENS_GUESS} tokens a "
-            f"junction, a guess until the canary measures it; reviews not included):"
+            f"{jb.CHARS_PER_TOKEN} characters a token; output "
+            f"{jb.OUT_TOKENS[('first', jb.SONNET)]} tokens a junction on Sonnet, "
+            f"{jb.OUT_TOKENS[('first', jb.OPUS)]} on Opus: both "
+            "measured on the 2026-12-19 canary; reviews not included):"
         )
         for tier in ("1", "2", "3"):
             chosen = [r for r in rows if r["tier"] == tier and r["rate"]]
@@ -121,7 +120,7 @@ class Command(BaseCommand):
                 _usd(jb.OPUS if r["opus"] else jb.SONNET, r["input_tokens"], 1) for r in chosen
             )
             inp = sum(r["input_tokens"] for r in chosen)
-            out = jb.OUT_TOKENS_GUESS * len(chosen)
+            out = sum(jb.OUT_TOKENS[("first", jb.OPUS if r["opus"] else jb.SONNET)] for r in chosen)
             self.stdout.write(
                 f"  tier {tier}: {len(chosen):,} junctions, about {inp + out:,} tokens, ${usd:,.2f}"
             )

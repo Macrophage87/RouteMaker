@@ -362,3 +362,192 @@ def test_an_answer_is_priced_by_the_model_that_wrote_it():
     assert jb.answered_by(SimpleNamespace(model="claude-opus-5-5"), jb.SONNET) == jb.OPUS
     assert jb.answered_by(SimpleNamespace(model=None), jb.SONNET) == jb.SONNET
     assert jb.answered_by(SimpleNamespace(model="some-other-model"), jb.SONNET) == jb.SONNET
+
+
+# --- One client a run: `run`, the token file and the quiet windows (the canary, 2026-12-19) ------
+
+
+class Clock:
+    """A stand-in clock: `sleep` moves it on, so nothing really waits."""
+
+    def __init__(self, at="2026-12-20T10:00:00+00:00"):
+        from datetime import datetime
+
+        self.at = datetime.fromisoformat(at)
+        self.slept = []
+        self.on_sleep = None
+
+    def now(self):
+        return self.at
+
+    def sleep(self, seconds):
+        from datetime import timedelta
+
+        self.slept.append(seconds)
+        self.at += timedelta(seconds=seconds)
+        if self.on_sleep:
+            self.on_sleep()
+
+
+class RunClient:
+    """A stand-in that answers each request by its pass: j1 high at first (so reviewed), lower at
+    review (so tie-broken); j3 left out of its first answer (so asked again); the first batch
+    still running at its first look."""
+
+    def __init__(self):
+        self.messages = SimpleNamespace(batches=self)
+        self.batches_made = {}
+        self.looks = 0
+
+    def create(self, requests):
+        batch_id = f"msgbatch_{len(self.batches_made) + 1}"
+        self.batches_made[batch_id] = requests
+        return SimpleNamespace(id=batch_id)
+
+    def retrieve(self, batch_id):
+        self.looks += 1
+        return SimpleNamespace(processing_status="in_progress" if self.looks == 1 else "ended")
+
+    def results(self, batch_id):
+        first_round = batch_id == "msgbatch_1"
+        for request in self.batches_made[batch_id]:
+            params = request["params"]
+            task = params["system"][1]["text"]
+            ids = [json.loads(line)["id"] for line in params["messages"][0]["content"].split("\n")
+                   if line.startswith("{") and '"legs"' in line]  # fmt: skip
+            if jb.TASKS["tiebreak"] in task:
+                stress = {"j1": 3.5}
+            elif jb.TASKS["review"] in task:
+                stress = {"j1": 3.0}
+            else:
+                stress = {"j1": 4.5, "j2": 2.0, "j3": 2.5}
+            rows = [answer(j, stress[j]) for j in ids if not (first_round and j == "j3")]
+            result = SimpleNamespace(type="succeeded", message=message(rows))
+            yield SimpleNamespace(custom_id=request["custom_id"], result=result)
+
+
+@db
+def test_run_does_every_pass_with_one_client(tmp_path):
+    folder = _folder(tmp_path, [item("j1"), item("j2"), item("j3"), item("j4")])
+    clock, made = Clock(), []
+
+    def make():
+        made.append(RunClient())
+        return made[-1]
+
+    caller = jb.Caller(make, now=clock.now, sleep=clock.sleep, windows=[])
+    total = jb.run(caller, folder, limit=3, poll_s=300)
+    assert len(made) == 1 and caller.clients == 1
+    # First pass (j1-j3; j4 past the limit), j3 again, the review of j1, its tie-break.
+    passes = [
+        [r["params"]["system"][1]["text"] for r in reqs] for reqs in made[0].batches_made.values()
+    ]
+    assert len(passes) == 4
+    assert jb.TASKS["review"] in passes[2][0] and jb.TASKS["tiebreak"] in passes[3][0]
+    answers = jb.read_answers(folder)
+    assert sorted(answers) == ["j1", "j2", "j3"]
+    assert jb.final(answers["j1"])["pass"] == "tiebreak"
+    assert jb.final(answers["j1"])["answer"]["cross"]["stress"] == 3.5
+    assert total.accepted == 5 and total.failed == 1 and total.usd > 0
+    # The batch still running at the first look was waited on, a poll at a time (no real sleep).
+    assert clock.slept.count(300) == 5
+    assert all(b["collected"] for b in jb.state()["batches"].values())
+
+
+def _auth_error():
+    import anthropic
+    import httpx2
+
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages/batches")
+    return anthropic.AuthenticationError(
+        "Authentication failed", response=httpx2.Response(401, request=request), body=None
+    )
+
+
+def test_a_401_waits_for_the_token_file_to_change_then_asks_again_with_a_new_client(tmp_path):
+    import os
+
+    import anthropic
+
+    token = tmp_path / "token"
+    token.write_text("x")  # its content is never read
+    os.utime(token, ns=(1, 1))
+    clock = Clock()
+    clients = []
+
+    def make():
+        n = len(clients)
+
+        def create(requests):
+            if n == 0:
+                raise _auth_error()
+            return SimpleNamespace(id="msgbatch_ok")
+
+        clients.append(SimpleNamespace(messages=SimpleNamespace(
+            batches=SimpleNamespace(create=create))))  # fmt: skip
+        return clients[-1]
+
+    # The refresher rewrites the file on the fourth look.
+    clock.on_sleep = lambda: len(clock.slept) == 4 and os.utime(token, ns=(2, 2))
+    caller = jb.Caller(make, token_file=token, now=clock.now, sleep=clock.sleep, windows=[])
+    got = caller.call(lambda c: c.messages.batches.create(requests=[]))
+    assert got.id == "msgbatch_ok" and caller.clients == 2
+    assert clock.slept == [jb.TOKEN_LOOK_S] * 4
+    # The token exchange's own 401 counts too.
+    assert jb.auth_failed(anthropic.WorkloadIdentityError("no", status_code=401))
+    assert not jb.auth_failed(anthropic.WorkloadIdentityError("no", status_code=500))
+
+    # Bounded: a file never rewritten gives up after AUTH_TRIES new clients.
+    def failing():
+        def create(requests):
+            raise _auth_error()
+
+        return SimpleNamespace(messages=SimpleNamespace(batches=SimpleNamespace(create=create)))
+
+    clock.on_sleep = None
+    caller = jb.Caller(failing, token_file=token, now=clock.now, sleep=clock.sleep, windows=[])
+    with pytest.raises(anthropic.AuthenticationError):
+        caller.call(lambda c: c.messages.batches.create(requests=[]))
+    assert caller.clients == jb.AUTH_TRIES + 1
+    # With an API key (no token file) a 401 is raised at once.
+    caller = jb.Caller(failing, now=clock.now, sleep=clock.sleep, windows=[])
+    with pytest.raises(anthropic.AuthenticationError):
+        caller.call(lambda c: c.messages.batches.create(requests=[]))
+    assert caller.clients == 1
+
+
+def test_calls_wait_out_the_closure_and_rerate_agents_windows():
+    from datetime import datetime
+
+    # Derived from config.procrastinate: the closure agent at :23, the re-rate agent at 07:41.
+    assert sorted(jb.quiet_windows()) == [(23, None, 3), (41, 7, 14)]
+
+    def until(hhmm):
+        found = jb.quiet_until(datetime.fromisoformat(f"2026-12-20T{hhmm}:00+00:00"))
+        return found and f"{found:%H:%M}"
+
+    assert until("10:12") is None and until("10:26") is None
+    assert until("10:13") == "10:26" and until("10:25") == "10:26"
+    assert until("07:31") == "07:55" and until("07:54") == "07:55" and until("07:55") is None
+    assert until("07:30") is None
+    clock = Clock("2026-12-20T10:15:00+00:00")
+    seen = []
+    caller = jb.Caller(lambda: object(), now=clock.now, sleep=clock.sleep)
+    caller.call(lambda c: seen.append(clock.now()))
+    assert seen[0] == datetime.fromisoformat("2026-12-20T10:26:00+00:00")
+    assert clock.slept == [11 * 60]
+
+
+def test_the_estimate_uses_the_canarys_measured_tokens():
+    sonnet = jb.Ask(jb.SONNET, "first", [item("j1"), item("j2")])
+    opus = jb.Ask(jb.OPUS, "first", [item("j3")])
+    review = jb.Ask(jb.OPUS, "review", [item("j4")], {"j4": [answer("j4", 4.5)]})
+    tiebreak = jb.Ask(jb.OPUS, "tiebreak", [item("j5")], {"j5": [answer("j5"), answer("j5")]})
+    total, shares = jb.estimate([sonnet, opus, review, tiebreak])
+    assert total.output_tokens == 2 * 113 + 278 + 428 + 514
+    assert jb.CHARS_PER_TOKEN == 2.2
+    p = sonnet.params()
+    brief = len(p["system"][0]["text"])
+    rest = len(p["system"][1]["text"]) + len(p["messages"][0]["content"])
+    assert jb.estimate([sonnet])[0].input_tokens == int(brief / 2.2 + rest / 2.2)
+    assert len(shares) == 4 and all(s > 0 for s in shares)
