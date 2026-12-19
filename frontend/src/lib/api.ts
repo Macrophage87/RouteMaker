@@ -1953,8 +1953,17 @@ export function stopCalmerLater(token: string): void {
 /** What the server's later look for a calmer route has found (GET /api/route/calmer/{token}). */
 export type CalmerLater = { state: "looking" | "none" } | { state: "found"; route: RouteResponse };
 
-/** Ask once what the later look `token` has found; "none" on any failure (the route shown stays). */
+/**
+ * Ask once what the later look `token` has found; "none" on any failure (the route shown stays). A look that has
+ * ended (found, none) has nothing left to stop: its plan is forgotten.
+ */
 export async function requestCalmerLater(token: string, options: { fetchImpl?: FetchLike } = {}): Promise<CalmerLater> {
+  const said = await askCalmerLater(token, options);
+  if (said.state !== "looking") laterPlans.delete(token);
+  return said;
+}
+
+async function askCalmerLater(token: string, options: { fetchImpl?: FetchLike }): Promise<CalmerLater> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   try {
     const response = await fetchImpl(`/api/route/calmer/${encodeURIComponent(token)}`, { headers: { Accept: "application/json" } });

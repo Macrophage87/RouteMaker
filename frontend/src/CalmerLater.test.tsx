@@ -2,12 +2,12 @@
 // 2026-12-19: "Keep looking after showing route"): where it found a calmer route, Go's note says so in one short line
 // with one button that takes it; where it found none, the ran-out note stays.
 import { test } from "node:test";
-import { act } from "react";
+import { act, useCallback, useState } from "react";
 import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
 import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import type { CalmerLater, RouteResponse } from "./lib/api.ts";
-import { useCalmerLater } from "./lib/calmerLater.ts";
+import { routeRegionSaid, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const RAN_OUT = "The calmer-route search ran out of time, so there may be a calmer route than this one.";
@@ -28,7 +28,7 @@ function route(later: string | null = "tok"): RouteResponse {
   } as unknown as RouteResponse;
 }
 
-function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go" | "plan" = "go", calmerShown = false) {
+function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go" | "plan" = "go") {
   const noop = () => {};
   const actions: RouteActionsProps = {
     shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
@@ -40,7 +40,7 @@ function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go"
       route={shown} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.87], [-77.05, 38.72]]} federal={[]} narrow={false}
       ride={{ onStart: noop, startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
       onEnding={noop} water={null} climbs={null} actions={actions} mode={mode} preset="trailmaxxing"
-      go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null, onNoviceTransit: noop, noviceTrips: {}, onCalmer, calmerShown }}
+      go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null, onNoviceTransit: noop, noviceTrips: {}, onCalmer }}
       edited={null}
     />
   );
@@ -49,8 +49,6 @@ function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go"
 function card(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go" | "plan" = "go") {
   return render(summary(shown, onCalmer, mode));
 }
-
-const said = () => [...document.querySelectorAll('[role="status"]')].map((el) => el.textContent).join(" | ");
 
 test("go: until a calmer route is found, the ran-out note stays and there is no button", async () => {
   const screen = await card(route(), null);
@@ -81,16 +79,49 @@ test("plan: the same line and button", async () => {
   assert.ok(screen.button("Use it"));
 });
 
-test("go: a calmer route found is said, and Use it moves the focus to the route and says it is shown", async () => {
-  let taken = 0;
-  const screen = await card(route(), () => (taken += 1));
-  assert.ok(said().includes("Calmer route found."), said());
+// The app's wiring (App.tsx): the route region says the held line in place of the route's sentence, and the app's
+// own region says what announce says.
+function Wired({ answer, found, offered, settled }: { answer: RouteResponse; found: RouteResponse | null; offered: boolean; settled: string }) {
+  const [shown, setShown] = useState(answer);
+  const [held, setHeld] = useState<{ route: RouteResponse; said: string } | null>(null);
+  const [said, setSaid] = useState<string[]>([]);
+  const say = useCallback((text: string) => setSaid((all) => [...all, text]), []);
+  const onCalmer = useCalmerOffer(shown === answer ? found : null, offered, say, (next, line) => {
+    setHeld({ route: next, said: line });
+    setShown(next);
+  });
+  const routeSaid = routeRegionSaid(held, shown, shown === answer ? settled : `${settled} (new route)`);
+  return (
+    <>
+      <p role="log" aria-label="app said">{said.join(" | ")}</p>
+      <div role="status" aria-label="route region">{routeSaid}</div>
+      {summary(shown, onCalmer)}
+    </>
+  );
+}
+
+const region = (name: string) => document.querySelector(`[aria-label="${name}"]`)?.textContent ?? "";
+
+test("go: a calmer route found is said once; Use it says one line, not the new route, and Start takes the focus", async () => {
+  // Short enough to ride from the browser, so the sheet has its Start.
+  const answer = { ...route(), distance_m: 9200 };
+  const better = { ...route(null), distance_m: 9900 };
+  const screen = await render(<Wired answer={answer} found={better} offered settled="Route: 43 miles." />);
+  assert.equal(region("app said"), "Calmer route found.");
+  // Another option picked and the answer's own route back: not said again.
+  await screen.rerender(<Wired answer={answer} found={better} offered={false} settled="Route: 43 miles." />);
+  assert.equal(screen.all("button", "Use it").length, 0);
+  await screen.rerender(<Wired answer={answer} found={better} offered settled="Route: 43 miles." />);
+  assert.equal(region("app said"), "Calmer route found.");
+
   await click(screen.button("Use it"));
-  assert.equal(taken, 1);
-  assert.ok(document.activeElement?.classList.contains("summary"), String(document.activeElement?.className));
-  await screen.rerender(summary(route(null), null, "go", true));
-  assert.ok(said().includes("Calmer route shown."), said());
-  assert.ok(!said().includes("Calmer route found."));
+  assert.equal(region("route region"), "Calmer route shown.");
+  assert.equal(region("app said"), "Calmer route found.", "nothing more said by the app for the tap");
+  // The summary has no live region of its own: the route region's line is the only one for the tap.
+  const statuses = [...document.querySelectorAll('[role="status"]')].map((el) => el.textContent ?? "").filter((text) => text.trim());
+  assert.deepEqual(statuses, ["Calmer route shown."]);
+  assert.equal(screen.all("button", "Use it").length, 0);
+  assert.ok(document.activeElement?.classList.contains("start-button"), String(document.activeElement?.className));
 });
 
 type Ask = (token: string) => Promise<CalmerLater>;

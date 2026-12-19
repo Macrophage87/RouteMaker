@@ -7749,11 +7749,13 @@ def _planned(
     if timings is not None:
         timings.note("cache", "miss" if key is not None else "off")
     failures_before = timings.failures if timings is not None else 0
-    # Not for Fast, whose answer may be one of its more direct candidates on the same graph.
+    # Not for Fast, whose answer may be one of its more direct candidates on the same graph, nor
+    # round roads the rider marked closed, whose answer may be another plan's (`plan_onward`).
     original = (
         calmer_later.FollowUp()
         if later
         and not (long_ride or long_calm)
+        and not dials.blocked
         and not routing._fast_direct_asked(body.preset, dials)
         else None
     )

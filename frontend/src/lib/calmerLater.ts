@@ -3,7 +3,8 @@
  * route"): a plan whose calmer-route search ran out of time names the look in `calm_search.later`, and while its route
  * shows and no ride has started the page asks every CALMER_POLL_MS what it found, for as long as the server keeps it.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { t } from "./i18n.ts";
 import { requestCalmerLater, stopCalmerLater, type CalmerLater, type RouteResponse } from "./api.ts";
 
 /** How often the page asks (seconds apart, so inside the API's 60 a minute). */
@@ -44,4 +45,34 @@ export function useCalmerLater(
     };
   }, [token, active, ask, stop]);
   return found && found.token === token ? found.route : null;
+}
+
+/**
+ * The route region's sentence (App.tsx): while a route taken in place of the one said stands (the full plan's swap,
+ * the later look's Use it), the held line, so the new route is not read out again; otherwise the settled sentence.
+ */
+export function routeRegionSaid(held: { route: RouteResponse; said: string } | null, answer: RouteResponse | null, settled: string): string {
+  return held && answer === held.route ? held.said : settled;
+}
+
+/**
+ * The calmer route found, offered (`offered`: the answer's own route is the one shown): "Calmer route found." is said
+ * once for it through `say`, not again when the rider picks another option and comes back. Returns Use it's action,
+ * which hands the route to `take` with the line the route region says in its place ("Calmer route shown."), or null
+ * while there is nothing to offer.
+ */
+export function useCalmerOffer(
+  found: RouteResponse | null,
+  offered: boolean,
+  say: (text: string) => void,
+  take: (route: RouteResponse, said: string) => void,
+): (() => void) | null {
+  const saidFor = useRef<RouteResponse | null>(null);
+  const shown = found && offered ? found : null;
+  useEffect(() => {
+    if (!shown || saidFor.current === shown) return;
+    saidFor.current = shown;
+    say(t("Calmer route found."));
+  }, [shown, say]);
+  return shown ? () => take(shown, t("Calmer route shown.")) : null;
 }

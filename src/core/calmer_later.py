@@ -8,8 +8,10 @@ budget (`BUDGET_S`; the calm search's and the loop's own budgets grow with it,
 `routing.search_scale`). Its route is offered only where it is calmer than the one answered by
 the search's own ranking (`refine.better`, in the later plan's context) and no busier (the
 Traffic-wins guard's exposure: rated busy metres, Avoid junctions and red junctions; and, of the
-two answers, the metres at stress 3, 4 and Avoid). Not for Fast, whose answer may be one of
-its more direct candidates on the same graph rather than the route compared. Go asks
+two answers, the metres at stress 3, 4 and Avoid, the Avoid junctions and the red junctions
+they pass, `answered_busier`). Not for Fast, whose answer may be one of its more direct
+candidates on the same graph rather than the route compared, nor for a plan round roads the
+rider marked closed, whose answer may be another plan's (`routing.plan_onward`). Go asks
 for it (GET /api/route/calmer/<token>, the token in `calm_search.later`) while the route sheet
 shows and no ride has started, and offers it with one button.
 
@@ -128,6 +130,26 @@ def busy_m(answered: dict) -> float:
     return sum(float(stress.get(tier) or 0.0) for tier in ("3", "4", "5"))
 
 
+def reds(answered: dict) -> int:
+    """The red junctions an answer passes, as its red-crossing pass read them (`reds_after`
+    where the way round was taken); 0 where none was read."""
+    info = answered.get("red_crossings") or {}
+    count = info.get("reds_after") if info.get("decision") == "avoided" else info.get("reds")
+    return int(count or 0)
+
+
+def exposure_of(answered: dict) -> tuple[float, int, int]:
+    """What the final guard compares of an answer (`answered_busier`): its busy metres, its
+    Avoid junctions and its red junctions."""
+    return busy_m(answered), len(answered.get("avoid_junctions") or []), reds(answered)
+
+
+def answered_busier(new: dict, before: tuple[float, int, int]) -> bool:
+    """Whether the answer `new` is busier than the one answered (`before`, its `exposure_of`)
+    by any of the three: more busy metres, more Avoid junctions or more red junctions."""
+    return any(a > b for a, b in zip(exposure_of(new), before, strict=True))
+
+
 # --- What a look found, for two minutes at most --------------------------------------------
 
 
@@ -209,11 +231,11 @@ def offer(answered: dict, original: FollowUp, plan, arrived: float | None) -> di
     # alone: its timing recorder and the pool calls it settles on a cancel.
     context = contextvars.copy_context()
     against = dict(original.trips)
-    _start("calmer-later", context.run, _run, token, against, busy_m(answered), plan, until)
+    _start("calmer-later", context.run, _run, token, against, exposure_of(answered), plan, until)
     return {**answered, "calm_search": {**search, "later": token}}
 
 
-def _run(token: str, against: dict, busy_before: float, plan, until: float) -> None:
+def _run(token: str, against: dict, before: tuple[float, int, int], plan, until: float) -> None:
     timing.start(timing.Timings())
     tracked = parallel.track()
     stop = routing._StopWatch(routing._cancel_watch.get())
@@ -236,7 +258,7 @@ def _run(token: str, against: dict, busy_before: float, plan, until: float) -> N
         if (
             not stop.cancelled
             and look.calmer.get(answered.get("variant"))
-            and busy_m(answered) <= busy_before
+            and not answered_busier(answered, before)
         ):
             search = answered.get("calm_search") or {}
             route = {**answered, "calm_search": {**search, "limited": None, "later": None}}

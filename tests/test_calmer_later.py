@@ -203,6 +203,21 @@ class TestThePlan:
         assert answered["calm_search"]["later"] is None
         assert held_threads == []
 
+    def test_no_look_round_roads_the_rider_marked_closed(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        timed_out,
+        held_threads,
+    ) -> None:
+        # Its answer may be another plan's, set off the other way (`routing.plan_onward`).
+        router(standard_router())
+        body = {**good_body(), "blocked_lines": [[[-77.0, 38.9], [-77.001, 38.901]]]}
+        answered = plan_asking(client, body, HTTP_X_CALMER_LATER="1").json()
+        assert answered["calm_search"]["later"] is None
+        assert held_threads == []
+
     def test_an_ill_formed_token_is_answered_none(self, client) -> None:
         assert client.get("/api/route/calmer/short").json() == {"state": "none", "route": None}
 
@@ -242,11 +257,12 @@ def free_slot(monkeypatch, held_threads):
     return order
 
 
-def run(token, plan, busy_before=500.0, watch=None) -> dict:
+def run(token, plan, busy_before=500.0, watch=None, avoids=0, reds=0) -> dict:
     def go():
         if watch is not None:
             routing.watch_cancel(watch)
-        calmer_later._run(token, {"standard": {}}, busy_before, plan, routing.clock() + 110)
+        before = (busy_before, avoids, reds)
+        calmer_later._run(token, {"standard": {}}, before, plan, routing.clock() + 110)
 
     contextvars.copy_context().run(go)
     return calmer_later.read(token)
@@ -284,6 +300,39 @@ def test_an_answer_busier_than_the_one_shown_is_never_offered(free_slot) -> None
         return answered
 
     assert run("busier-token-0002", with_avoid)["state"] == "none"
+
+
+def test_an_answer_through_more_avoid_or_red_junctions_is_never_offered(free_slot) -> None:
+    # Ranked calmer on its graph and fewer busy metres, but one more Avoid junction, or one more
+    # red junction, than the answer shown.
+    calm = found_plan(0.0)
+
+    def through(**extra):
+        return lambda started: {**calm(started), **extra}
+
+    avoid = through(avoid_junctions=[{"id": 1}])
+    assert run("avoid-token-00001", avoid)["state"] == "none"
+    assert run("avoid-token-00002", avoid, avoids=1)["state"] == "found"
+    red = through(
+        red_crossings={"reds": 1, "decision": "kept", "limited": None, "reds_after": None}
+    )
+    assert run("red-token-0000001", red)["state"] == "none"
+    assert run("red-token-0000002", red, reds=1)["state"] == "found"
+    # Where the red-crossing pass took the way round, its count is the way round's.
+    round_ = through(
+        red_crossings={"reds": 2, "decision": "avoided", "limited": None, "reds_after": 0}
+    )
+    assert run("red-token-0000003", round_)["state"] == "found"
+
+
+def test_what_the_guard_compares_of_the_answer_shown() -> None:
+    answered = {
+        "stress_m": {"1": 900.0, "3": 100.0, "4": 20.0, "5": 5.0},
+        "avoid_junctions": [{"id": 1}, {"id": 2}],
+        "red_crossings": {"reds": 3, "decision": "kept"},
+    }
+    assert calmer_later.exposure_of(answered) == (125.0, 2, 3)
+    assert calmer_later.exposure_of({}) == (0.0, 0, 0)
 
 
 def test_a_rider_plan_on_the_worker_stops_a_look_at_once(free_slot) -> None:
