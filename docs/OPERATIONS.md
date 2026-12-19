@@ -10835,11 +10835,13 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
 - **Failures are warnings.** A failed job prints a WARNING and the end of its log; the map still
   comes home. A job that a reboot stopped, or that failed, starts again when the run carries on
   (three starts at most; to allow more, delete its `state/<job>.rc` and `state/<job>.tries`).
-- **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (guesses).
+- **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (our
+  default, unmeasured on the box).
   Without room, the extra is skipped with a numbered WARNING, and the run goes on without it.
 - **Memory:** PostGIS's cap drops by the jobs' caps (2 GB and 3 GB) while they are on.
 
-The export waits for the jobs for 3 hours at most, then goes on without a late one. Both files go
+The export waits for the jobs for 3 hours at most (our default, unmeasured), then goes on
+without a late one. Both files go
 in `out/`, named on
 `extras=` and listed in `SHA256SUMS`, which the import checks.
 
