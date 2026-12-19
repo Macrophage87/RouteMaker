@@ -1870,8 +1870,10 @@ class CalmSearchOut(Schema):
     later: str | None = Field(
         default=None,
         description=(
-            "Where the search ran out of time (`limited` `time`) and the plan asked for it"
-            " (header `X-Calmer-Later: 1`, Go's full plan): the token of a later look for a"
+            "Where the search ran out of time (`limited` `time`), or did not run on a trip this"
+            " long (`span`, `long_ride`; not a loop), and the plan asked for it"
+            " (header `X-Calmer-Later: 1`, Go's full plan, or `typed` where no point is the"
+            " rider's location): the token of a later look for a"
             " calmer route, run at the lowest priority with a longer budget"
             " (GET /api/route/calmer/{token}; core.calmer_later). Null otherwise."
         ),
@@ -5299,7 +5301,8 @@ class CalmerLaterOut(Schema):
     description=(
         "For a plan answered with `calm_search.later`: whether the later look, run at the"
         " lowest priority with a longer budget, found a calmer route than the one answered."
-        " Kept no longer than two minutes from the plan's arrival; `none` after that."
+        " Kept no longer than two minutes from the plan's arrival, or five where no point was the"
+        " rider's location (`X-Calmer-Later: typed`); `none` after that."
     ),
     by_alias=True,
 )
@@ -7635,7 +7638,14 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             return _router_refusal(error, body)
     try:
         planned = _planned(
-            body, _bike_dials(body), started, long_ride, long_calm, _later_asked(request, body)
+            body,
+            _bike_dials(body),
+            started,
+            long_ride,
+            long_calm,
+            _later_asked(request, body),
+            typed=calmer_later.typed(request),
+            think=calmer_later.think(request),
         )
         return Status(200, planned)
     except (
@@ -7751,11 +7761,15 @@ def _planned(
     long_ride: bool,
     long_calm: bool,
     later: bool = False,
+    typed: bool = False,
+    think: bool = False,
 ) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
-    planned and kept there where it may be. `later`: an ordinary plan whose calm search runs
-    out of time is followed by a later look for a calmer route (`core.calmer_later`)."""
+    planned and kept there where it may be. `later`: a plan whose calm search runs out of time,
+    or does not run on a trip this long, is followed by a later look for a calmer route
+    (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer;
+    `think`: the connector's `think` asked for it."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7786,10 +7800,7 @@ def _planned(
     # round roads the rider marked closed, whose answer may be another plan's (`plan_onward`).
     original = (
         calmer_later.FollowUp()
-        if later
-        and not (long_ride or long_calm)
-        and not dials.blocked
-        and not routing._fast_direct_asked(body.preset, dials)
+        if later and not dials.blocked and not routing._fast_direct_asked(body.preset, dials)
         else None
     )
     try:
@@ -7873,10 +7884,16 @@ def _planned(
                 routing.plan_onward,
                 body.points,
                 body.preset,
+                long_ride=long_ride,
                 dials=dials,
                 candidates=body.candidates,
             ),
             started,
+            routing.plan_budget_s(long_ride, long_calm),
+            routing.loop_wanted(body.points, body.loop, body.preset),
+            typed,
+            long_trip=long_ride or long_calm,
+            think=think,
         )
     return answered
 

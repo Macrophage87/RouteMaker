@@ -568,6 +568,9 @@ test("a full plan asks for a later look for a calmer route; a first route and a 
     return (api.sent[0].init.headers as Record<string, string>)["X-Calmer-Later"];
   };
   assert.equal(await header({}), "1");
+  // Every point a typed or map-picked place: the server may keep the look five minutes, not two.
+  assert.equal(await header({ typedPlaces: true }), "typed");
+  assert.equal(await header({ typedPlaces: false }), "1");
   assert.equal(await header({ quick: true }), undefined);
   assert.equal(await header({ rideReplan: true }), undefined);
   assert.equal(await header({ routeOnly: true }), undefined);

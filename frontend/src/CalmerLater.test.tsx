@@ -6,8 +6,14 @@ import { act, useCallback, useState } from "react";
 import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
 import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
-import type { CalmerLater, RouteResponse } from "./lib/api.ts";
-import { routeRegionSaid, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
+import { requestRoute, type CalmerLater, type RouteResponse } from "./lib/api.ts";
+import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer, type PlacesProof } from "./lib/calmerLater.ts";
+import type { LonLat } from "./lib/geo.ts";
+import { placeFromSearch, type Place } from "./lib/geocode.ts";
+import { locate } from "./lib/geolocation.ts";
+import { decodePlan, encodePlan } from "./lib/planHash.ts";
+import { ViaMarks } from "./lib/pointKinds.ts";
+import { forgetFixes } from "./lib/seenFixes.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const RAN_OUT = "The calmer-route search ran out of time, so there may be a calmer route than this one.";
@@ -182,4 +188,90 @@ test("a look still running when the answer changes is stopped; one that answered
   await act(async () => t.mock.timers.tick(5_000));
   await screen.rerender(<Asker answer={route(null)} active ask={none} stop={stop} />);
   assert.deepEqual(stopped, ["abc", "def"]);
+});
+
+test("a trip this long: while the server looks, the note no longer says the search does not run", async () => {
+  // The owner, 2026-12-19: "But longer rides are where people want a calmer search".
+  const long = (limited: string, later: string | null) => {
+    const shown = route(later);
+    return { ...shown, calm_search: { ...shown.calm_search!, limited, later } } as RouteResponse;
+  };
+  const looking = "On trips this long the calmer-route search runs after the route shows.";
+  for (const limited of ["span", "long_ride"]) {
+    const text = (await card(long(limited, "tok"), null, "plan")).text();
+    assert.ok(text.includes(looking), text);
+    assert.ok(!text.includes("does not run"), text);
+    assert.match((await card(long(limited, null), null, "plan")).text(), /does not run on/);
+    const found = (await card(long(limited, "tok"), () => {}, "plan")).text();
+    assert.ok(found.includes("Calmer route found.") && !found.includes("trips this long"), found);
+  }
+});
+
+// The owner, 2026-12-19, "Longer for typed places": the server may keep a look five minutes only where every point was
+// picked this visit from a search or the map and none is the rider's location. What the plan sends says which.
+const PICKED_A: Place = { name: "Union Market", label: "Union Market, Washington", lon: -77.0, lat: 38.908, kind: "place" };
+const PICKED_B: Place = { name: "Mount Vernon", label: "Mount Vernon, Virginia", lon: -77.086, lat: 38.708, kind: "place" };
+
+async function headerFor(points: LonLat[], marks: ViaMarks, extra: Partial<PlacesProof> = {}): Promise<string | undefined> {
+  const typed = typedPlaces(points, { isPicked: marks.isPicked, located: [], home: null, follows: false, ...extra });
+  let sent: Record<string, string> | undefined;
+  await requestRoute(points, "trailmaxxing", {
+    typedPlaces: typed,
+    fetchImpl: async (_url, init) => {
+      sent = init?.headers as Record<string, string>;
+      throw new TypeError("offline");
+    },
+  });
+  return sent?.["X-Calmer-Later"];
+}
+
+const pick = (marks: ViaMarks, found: Place) => placeFromSearch(found, (p) => void marks.picked(p))!;
+
+test("a plan opened from a link and planned again is the location's: the look keeps two minutes", async () => {
+  forgetFixes();
+  const marks = new ViaMarks();
+  const opened = decodePlan(encodePlan([[-77.0, 38.908], [-77.086, 38.708]], "trailmaxxing"));
+  assert.equal(await headerFor(opened.points, marks), "1");
+  // A stop picked from search on it: the link's points are still unproven.
+  const next = [opened.points[0], pick(marks, PICKED_B), opened.points[1]];
+  assert.equal(await headerFor(next, marks), "1");
+});
+
+test("a plan of places picked from search keeps five minutes, through a drag and a change of kind", async () => {
+  forgetFixes();
+  const marks = new ViaMarks();
+  const points = [pick(marks, PICKED_A), pick(marks, PICKED_B)];
+  assert.equal(await headerFor(points, marks), "typed");
+  const dragged = [marks.moved(points[0], [-77.001, 38.909]), marks.withKind(points[1], "via")];
+  assert.equal(await headerFor(dragged, marks), "typed");
+  // Near Home, a point from the location, or a file's line followed: two.
+  assert.equal(await headerFor(points, marks, { home: [-77.0005, 38.9085] }), "1");
+  assert.equal(await headerFor(points, marks, { located: [points[1]] }), "1");
+  assert.equal(await headerFor(points, marks, { follows: true }), "1");
+});
+
+test("a place picked within 150 m of a location fix seen this visit is the location's", async () => {
+  forgetFixes();
+  const marks = new ViaMarks();
+  const points = [pick(marks, PICKED_A), pick(marks, PICKED_B)];
+  const geolocation = {
+    getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number; accuracy: number }; timestamp: number }) => void) =>
+      ok({ coords: { latitude: 38.9088, longitude: -77.0008, accuracy: 10 }, timestamp: Date.now() }),
+  };
+  const found = await locate({ isSecureContext: true, geolocation });
+  assert.ok(found.ok);
+  assert.equal(await headerFor(points, marks), "1");
+  forgetFixes();
+  assert.equal(await headerFor(points, marks), "typed");
+});
+
+test("the page keeps asking while the server still looks, past two minutes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let asks = 0;
+  const better = { ...route(null), distance_m: 70100 };
+  const ask = async () => (++asks < 56 ? ({ state: "looking" } as CalmerLater) : ({ state: "found", route: better } as CalmerLater));
+  const screen = await render(<Asker answer={route("five")} active ask={ask} />);
+  for (let i = 0; i < 56; i++) await act(async () => t.mock.timers.tick(5_000));
+  assert.equal(asks, 56);
+  assert.ok(screen.text().includes("found 70100"), screen.text());
 });
