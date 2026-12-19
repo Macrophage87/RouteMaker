@@ -12,7 +12,9 @@
 # again (after a spot reclaim stopped the box, or after fixing a failure) carries on where
 # it stopped instead of starting over:
 #
-#   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL)
+#   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL);
+#             then, for each extra asked for (--contours, --photon), its scratch space more.
+#             An extra without room is skipped with a numbered WARNING; the run goes on
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
@@ -22,6 +24,10 @@
 #             settings sized from what the box has left beside it
 #   data      prepare_data_root.sh, then reference/, elevation/ and extracts/ unpacked
 #   images    docker compose build api rebuild
+#   extras    only with --contours or --photon: each starts as a background job
+#             (scripts/cloud/box-extra.sh) beside the rebuild, its output under
+#             ~/cloud-runs/<run>/extras/. A job a reboot stopped is started again on the next
+#             run of this command; one that fails is a warning
 #   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
@@ -43,12 +49,13 @@
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
-#   export    the new segment schema renamed to `staging` and dumped, each graph's build
+#   export    first waits for the extras' jobs (up to --deadline-hours); then
+#             the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred, the rebuild's reports tarred (reports.tar, kept for
 #             reading; the import does not use it), the clipped OSM extract the build read
 #             (extract.tar), the elevation tiles the rebuild fetched that in/elevation.tar
 #             lacks (elevation-new.tar), the after step's files (after-build.tar),
-#             MANIFEST.txt and SHA256SUMS
+#             the extras' contours.pmtiles and photon.tar, MANIFEST.txt and SHA256SUMS
 #   upload    to RUN_URL/out/, SHA256SUMS last; with --beta-bundle the beta's bundle to
 #             RUN_URL/beta/ too, SHA256SUMS and MANIFEST.txt last (import-result.sh --beta)
 #   prune     once this run has finished and uploaded, the database dumps of each OLDER run
@@ -109,6 +116,14 @@
 #   --fresh                with --refire: delete the checkpoints, so the new job starts over
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
+#   --contours             also build the topo lines (scripts/build_contours.py) beside the
+#                          rebuild, capped at 2 GB, about 16 GB of scratch
+#   --photon               also download GraphHopper's USA Photon dump and build the place
+#                          search index (scripts/import_photon.sh) beside the rebuild, capped
+#                          at 3 GB, about 25 GB of scratch. Passing it is the owner's yes to
+#                          that download (docs/DEPLOYMENT.md, "Photon")
+#                          Both are remembered for the run, like --beta-bundle; PostGIS's cap
+#                          drops by their caps while they are on
 #   --no-stop              leave the box running at the end
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
@@ -117,12 +132,14 @@
 # CLOUD_CRONTAB [crontab], CLOUD_BOOT_WAIT_S [600], CLOUD_BOOT_GRACE_S [300],
 # CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
 # CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
-# CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc].
+# CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc], CLOUD_BOX_EXTRA [box-extra.sh beside this],
+# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/script-format.sh"
 die() { sf_fail_open; echo "box-rebuild: $*" >&2; exit 2; }
+box_extra=${CLOUD_BOX_EXTRA:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-extra.sh}
 note() { echo "box-rebuild: $(date -u +%H:%M:%SZ) $*"; }
 
 orig_args=("$@")
@@ -134,7 +151,7 @@ data_root=/srv/routemaker/data
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0
-fresh=0
+fresh=0 contours=0 photon=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--build-dir) [ $# -ge 2 ] || die "$1 needs a value"; build_dir=$2; shift 2 ;;
@@ -149,6 +166,8 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
+		--contours) contours=1; shift ;;
+		--photon) photon=1; shift ;;
 		--no-stop) stop=0; shift ;;
 		--from-boot) from_boot=1; shift ;; # internal: the @reboot line's run
 		-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -281,6 +300,13 @@ if [ "$refire" = 1 ]; then
 	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/after.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
+# The extras asked for, remembered for the run like the beta bundle.
+wanted=()
+[ "$contours" = 0 ] || touch "$state/contours-wanted"
+[ "$photon" = 0 ] || touch "$state/photon-wanted"
+for x in contours photon; do
+	if [ -e "$state/$x-wanted" ]; then wanted+=("$x"); fi
+done
 # The AWS CLI wants a region; on the box it is the box's own, from the instance metadata.
 if [ -z "${AWS_DEFAULT_REGION:-}${AWS_REGION:-}" ]; then
 	token=$(curl -sf -m 5 -X PUT http://169.254.169.254/latest/api/token \
@@ -375,21 +401,47 @@ manifest() { sed -n "s/^$1=//p" "$work/in/MANIFEST.txt" | tail -n1; }
 
 # --- pre-flight --------------------------------------------------------------------------
 # The owner's format: the check numbered, and PASSED or FAILED with the log at the end.
-sf_begin box-rebuild 1
+sf_begin box-rebuild $((1 + ${#wanted[@]}))
 # shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
 sf_log="$HOME/cloud-rebuild.log"
 sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
+free=$(df -B1 --output=avail "$work" | tail -n1 | tr -d ' ')
+need=0
 if ! done_already fetch; then
 	listing=$("$AWS" s3 ls "$url/in/" 2>/dev/null) || die "cannot list $url/in/: were the inputs sent?"
 	inputs=$(awk 'NF >= 4 && $3 ~ /^[0-9]+$/ { s += $3 } END { print s + 0 }' <<<"$listing")
 	need=$((inputs * ${CLOUD_FREE_FACTOR:-4}))
-	free=$(df -B1 --output=avail "$work" | tail -n1 | tr -d ' ')
 	[ "$free" -ge "$need" ] ||
 		die "the box has $((free / 1073741824)) GB free under ${work%/*} and this run needs about $((need / 1073741824)) GB (${CLOUD_FREE_FACTOR:-4} times its $((inputs / 1073741824)) GB of inputs). Older runs' files: du -sh ${work%/*}/*; delete those of finished runs (their results are in S3)"
 	sf_pass
 else
 	sf_skip "its inputs were fetched before; carrying the run on"
 fi
+# Each extra's scratch on top (our guesses from the PC's runs: contours 16 GB for four areas;
+# Photon the 5.1 GB dump, the 5 GB trimmed file and the index). Decided once per run: `go` or
+# `skipped` in the state. A short disk skips the extra, never the run.
+extra_label() { case "$1" in contours) echo "the topo lines (--contours)" ;; photon) echo "the place search index (--photon)" ;; esac; }
+extra_gb() { case "$1" in contours) echo "${CLOUD_CONTOURS_GB:-16}" ;; photon) echo "${CLOUD_PHOTON_GB:-25}" ;; esac; }
+on=()
+for x in ${wanted[@]+"${wanted[@]}"}; do
+	sf_test "room for $(extra_label "$x"), about $(extra_gb "$x") GB more"
+	if [ -e "$state/$x.go" ]; then
+		sf_skip "started before; carrying it on"
+		on+=("$x")
+	elif [ -e "$state/$x.skipped" ]; then
+		sf_skip "WARNING: skipped earlier in this run for want of room"
+	elif done_already export; then
+		sf_skip "WARNING: the export is done already; this run goes without it"
+	elif [ "$free" -ge $((need + $(extra_gb "$x") * 1073741824)) ]; then
+		need=$((need + $(extra_gb "$x") * 1073741824))
+		touch "$state/$x.go"
+		on+=("$x")
+		sf_pass
+	else
+		touch "$state/$x.skipped"
+		sf_skip "WARNING: $((free / 1073741824)) GB free and the run needs about $((need / 1073741824)); skipped, the map is built without it"
+	fi
+done
 
 # --- fetch -------------------------------------------------------------------------------
 # A run carried on after send-inputs.sh sent other inputs to the same folder would build
@@ -487,7 +539,12 @@ box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/me
 [[ "$box_mib" =~ ^[1-9][0-9]*$ ]] || die "cannot read the box's memory from ${CLOUD_MEMINFO:-/proc/meminfo}"
 box_cpus=${CLOUD_NPROC:-$(nproc)}
 [[ "$box_cpus" =~ ^[1-9][0-9]*$ ]] || die "cannot count the box's vCPUs ($box_cpus)"
-pg_mib=$((box_mib - $(mib_of "$rebuild_memory") - 2048))
+# The extras' jobs run beside it with caps of their own (2 GB contours, 3 GB Photon).
+jobs_mib=0
+for x in ${on[@]+"${on[@]}"}; do
+	case "$x" in contours) jobs_mib=$((jobs_mib + 2048)) ;; photon) jobs_mib=$((jobs_mib + 3072)) ;; esac
+done
+pg_mib=$((box_mib - $(mib_of "$rebuild_memory") - 2048 - jobs_mib))
 [ "$pg_mib" -ge 4096 ] || pg_mib=4096
 pg_shared=$((pg_mib / 4))
 [ "$pg_shared" -le 8192 ] || pg_shared=8192
@@ -560,6 +617,38 @@ if ! done_already images; then
 	note "building the api and pipeline images (the first time takes a while)"
 	compose build api rebuild
 	mark images
+fi
+
+# --- extras ------------------------------------------------------------------------------
+# Each a background job: `setsid nohup`, so it outlives a closed Session Manager window, and it
+# holds state/<job>.lock while it runs (a lock goes with its process, so a reboot frees it) and
+# writes its exit code to state/<job>.rc at the end. No rc and a free lock is a job a reboot
+# stopped: it is started again. It never holds this script's lock (fd 9).
+extras_dir="$work/extras"
+job_state() {
+	if [ -e "$state/$1.rc" ]; then
+		if [ "$(cat "$state/$1.rc")" = 0 ]; then echo "done"; else echo failed; fi
+	elif flock -n "$state/$1.lock" true; then
+		echo gone
+	else
+		echo running
+	fi
+}
+job_start() {
+	[ "$(job_state "$1")" = gone ] || return 0
+	mkdir -p "$extras_dir"
+	note "starting $(extra_label "$1") in the background; its log is $extras_dir/$1.log"
+	(
+		exec 7>"$state/$1.lock" 8>&- 9>&-
+		flock -n 7 || exit 0
+		# shellcheck disable=SC2016 # the inner shell's
+		setsid nohup bash -c '"$@"; rc=$?; echo "$rc" >"$0.part" && mv "$0.part" "$0"' \
+			"$state/$1.rc" bash "$box_extra" "$1" "$build_dir" "$areas" "$extras_dir/$1" \
+			</dev/null >>"$extras_dir/$1.log" 2>&1 &
+	)
+}
+if ! done_already export; then
+	for x in ${on[@]+"${on[@]}"}; do job_start "$x"; done
 fi
 
 # --- restore -----------------------------------------------------------------------------
@@ -837,6 +926,27 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 fi
 
 # --- export ------------------------------------------------------------------------------
+# The extras' jobs first, up to --deadline-hours more: launch.sh stops the box once
+# out/SHA256SUMS is there, so everything goes into out/ before it. A failed one is a warning.
+if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
+	jobs_deadline=$(($(date +%s) + ${CLOUD_DEADLINE_S:-$((deadline_hours * 3600))}))
+	last_report=0
+	for x in "${on[@]}"; do
+		while [ "$(job_state "$x")" = running ] && [ "$(date +%s)" -lt "$jobs_deadline" ]; do
+			if [ $(($(date +%s) - last_report)) -ge 600 ]; then
+				note "waiting for $(extra_label "$x"): $(tail -n1 "$extras_dir/$x.log" 2>/dev/null)"
+				last_report=$(date +%s)
+			fi
+			sleep "$POLL_S"
+		done
+		case "$(job_state "$x")" in
+			done) note "$(extra_label "$x") is built" ;;
+			running) note "WARNING: $(extra_label "$x") is still running after $deadline_hours hours; this run goes without it" ;;
+			*) note "WARNING: no $(extra_label "$x") from this run; the end of its log, $extras_dir/$x.log:"
+				tail -n 20 "$extras_dir/$x.log" 2>/dev/null || true ;;
+		esac
+	done
+fi
 if ! done_already export; then
 	builds=$(psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream")
 	[ "${builds%% *}" = 1 ] || die "the settings rows name more than one build ($builds); the swap did not finish"
@@ -888,6 +998,26 @@ if ! done_already export; then
 	else
 		note "WARNING: could not list the new elevation tiles"
 	fi
+	# The extras' files, linked (not copied) into out/.
+	photon_lines=()
+	for x in ${on[@]+"${on[@]}"}; do
+		[ "$(job_state "$x")" = "done" ] || continue
+		case "$x" in
+			contours) file=contours.pmtiles ;;
+			photon) file=photon.tar ;;
+		esac
+		if ln -f "$extras_dir/$x/$file" "$work/out/$file"; then
+			extras+=("$file")
+		else
+			note "WARNING: $(extra_label "$x") finished but left no $extras_dir/$x/$file"
+			continue
+		fi
+		# What home checks before installing the index: the image and the boxes it was built with.
+		if [ "$x" = photon ]; then
+			photon_lines=("photon_image=$(sed -n 's/^image=//p' "$extras_dir/photon/photon.txt")"
+				"photon_boxes=$(sed -n 's/^box=//p' "$extras_dir/photon/photon.txt" | tr '\n' ' ' | sed 's/ $//')")
+		fi
+	done
 	if [ -n "$(ls -A "$after" 2>/dev/null)" ]; then
 		if tar -C "$after" -cf "$work/out/after-build.tar" .; then
 			extras+=(after-build.tar)
@@ -905,6 +1035,7 @@ if ! done_already export; then
 		echo "read_at=$read_at"
 		echo "finished=$(date -u +%Y%m%dT%H%M%SZ)"
 		echo "extras=${extras[*]}"
+		[ "${#photon_lines[@]}" = 0 ] || printf '%s\n' "${photon_lines[@]}"
 	} >"$work/out/MANIFEST.txt"
 	(cd "$work/out" && find . -maxdepth 1 -type f -printf '%P\n' | sort |
 		xargs sha256sum -- >"$work/SHA256SUMS.out" && mv "$work/SHA256SUMS.out" SHA256SUMS)
@@ -977,7 +1108,7 @@ if ! done_already prune; then
 		# On the box, the rest of a finished older run's bulk goes too (its inputs' tars, its
 		# result, beta bundle and after-build files: all are in S3), or the disk fills run by run. Its
 		# MANIFEST.txt, state and logs stay.
-		for f in "$other/in"/*.tar "$other/out" "$other/beta" "$other/after"; do
+		for f in "$other/in"/*.tar "$other/out" "$other/beta" "$other/after" "$other/extras"; do
 			[ -e "$f" ] || continue
 			note "deleting an older finished run's files on the box: $f"
 			rm -rf "$f" || prune_warn "could not delete $f"

@@ -32,20 +32,33 @@
 #      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps. New elevation
 #      tiles (elevation-new.tar) are added under DATA_ROOT/elevation, never over a tile here,
 #      and the files built on the box (after-build.tar: climbs, intervals, places) are unpacked
-#      to --stage/after-build, with the cp lines for the data PR
+#      to --stage/after-build, with the cp lines for the data PR. A place search index built
+#      on the box (photon.tar, --photon) is unpacked to DATA_ROOT/photon.next once its Photon
+#      image is the one compose.yaml serves and its boxes are this deployment's
+#      (RM_COVERAGE_AREAS, compared as numbers); the topo lines (contours.pmtiles, --contours)
+#      wait in --stage for the swap
 # The swap says how many changed roads have no ruling yet; it does not wait for them.
 # Run it again after a failure and it carries on: a build directory left by an unpack
 # that stopped is unpacked again, and once step 4 has finished it goes straight to step 5.
 #
 # The second stage, --swap: `import_cloud_build --confirm` (the rebuild's own swap;
 # `rollback_rebuild` undoes it), then restarts the routers and draws the stress tiles
-# again, as after any rebuild. Then run the post-swap closure probes (OPERATIONS.md,
+# again, as after any rebuild. It also installs the box's extras: the topo lines copied in
+# as basemap/.contours.pmtiles.part and renamed over contours.pmtiles (the old one kept as
+# DATA_ROOT/contours.pmtiles.previous, outside basemap/ so ship-data.sh never sends it), and
+# the place search index: photon stopped, photon -> photon.prev, photon.next -> photon, then
+# `up -d --force-recreate photon` (a plain `up -d` keeps serving the old folder) and test
+# searches, each place found checked to be inside the map's boxes. Each is a warning when it
+# fails. Then run the post-swap closure probes (OPERATIONS.md,
 # "Bicycle closures in the tiles", step 3). Options after `--` go to import_cloud_build,
 # e.g. `--swap RUN_URL -- --accept-later-overrides`.
 #
 # On the beta server (--beta), for a run the box made with --beta-bundle: the beta's own
 # "New data only" update (docs/BETA-RUNBOOK.md), with S3 in place of ship-data.sh's rsync.
 #   Without --swap: downloads RUN_URL/beta/ to --incoming and runs receive-data.sh verify.
+#   The box's topo lines and place search index, when it made them, are downloaded from
+#   RUN_URL/out/ to <incoming>.box-extras, checked against out/SHA256SUMS, and the index
+#   unpacked to DATA_ROOT/photon.next, as at home.
 #   With --swap: refuses unless what is in --incoming was downloaded from this run, and,
 #   where continuous deployment is installed, unless it is paused with no pass running and
 #   no deploy left half done. Then receive-data.sh verify, `db --update-data --stage-only`
@@ -56,7 +69,8 @@
 #   every data update does; the api and worker are never stopped), restarts the four routers
 #   one at a time (and starts the trail
 #   routers whose tiles are there, then writes the settings rows: sync_upstreams, then warms
-#   them: scripts/beta/warm-routers.sh), starts the
+#   them: scripts/beta/warm-routers.sh), installs the topo lines and the place search index
+#   as the swap at home does, starts the
 #   stress-tile pre-draw in the background, and runs the local smoke test, retried while the
 #   app and routers start. Then run smoke-test.sh --public yourself. Rollback is the
 #   runbook's (rollback A for the tiles, the pre-update dump for the database).
@@ -83,7 +97,8 @@
 # CLOUD_GIT [git], CLOUD_RECEIVE, CLOUD_BETA_COMPOSE, CLOUD_SMOKE [the scripts/beta/ ones],
 # CLOUD_WARM [scripts/beta/warm-routers.sh], CLOUD_MEMINFO [/proc/meminfo, the --beta router
 # gate's], RM_CD_PAVED_MIN_MIB [10748],
-# CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer].
+# CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer],
+# CLOUD_PHOTON_WAIT_S [300, the longest wait for a recreated photon to answer].
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -135,6 +150,145 @@ pgdb=$(env_value PGDATABASE); pgdb=${pgdb:-routemaker}
 compose() { (cd "$live_dir" && "$DOCKER" compose "$@"); }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
 
+# --- the box's extras (--contours, --photon) ----------------------------------------------
+# Shared by home and the beta. Every failure here is a WARNING: the map never waits on them.
+pcompose() { if [ "$beta" = 1 ]; then "$bcompose" "$@"; else compose "$@"; fi; }
+extra_warn() { note "WARNING: $*"; }
+photon_check() { python3 "$here/photon_check.py" "$@"; }
+# This deployment's own boxes, as import_photon.sh would trim to them.
+here_boxes() {
+	RM_COVERAGE_AREAS=$(env_value RM_COVERAGE_AREAS) bash "$live_dir/scripts/import_photon.sh" --print-boxes | tr '\n' ' '
+}
+# $1: a folder with the run's out/ MANIFEST.txt and photon.tar, both checked against
+# SHA256SUMS. Unpacks the index to DATA_ROOT/photon.next, marked with this run.
+photon_unpack() {
+	local from=$1 image want boxes mine members next="${data_root:?}/photon.next"
+	[ -f "$from/photon.tar" ] || return 0
+	image=$(sed -n 's/^photon_image=//p' "$from/MANIFEST.txt" | tail -n1)
+	boxes=$(sed -n 's/^photon_boxes=//p' "$from/MANIFEST.txt" | tail -n1)
+	want=$(sed -n 's/^ *image: *\(.*photon-docker.*\)$/\1/p' "$live_dir/compose.yaml" | head -n1)
+	if [ -z "$image" ] || [ "$image" != "$want" ]; then
+		extra_warn "the box's place search index was built with ${image:-no named image}, and compose.yaml serves ${want:-no photon image}; not unpacked"
+		return 0
+	fi
+	if ! mine=$(here_boxes) || ! photon_check same-boxes "$boxes" "$mine"; then
+		extra_warn "the box's place search index covers $boxes, and this deployment's areas ($(env_value RM_COVERAGE_AREAS)) are $mine; not unpacked"
+		return 0
+	fi
+	if [ "$($SUDO cat "$next/.cloud-run" 2>/dev/null)" = "$url" ]; then
+		note "the box's place search index is unpacked already: $next"
+		return 0
+	fi
+	if ! members=$(tar -tf "$from/photon.tar") || grep -qvE '^\./([A-Za-z0-9._-]+/?)*$' <<<"$members" ||
+		grep -qE '(^|/)\.\.(/|$)' <<<"$members"; then
+		extra_warn "photon.tar holds an odd path; not unpacked"
+		return 0
+	fi
+	# Twice the tar's size free under DATA_ROOT (the database's disk too), or it waits.
+	if [ "$(df -B1 --output=avail "$data_root" | tail -n1 | tr -d ' ')" -lt $(($(stat -c %s "$from/photon.tar") * 2)) ]; then
+		extra_warn "too little room under $data_root for the place search index ($(du -h "$from/photon.tar" | cut -f1)); not unpacked"
+		return 0
+	fi
+	$SUDO rm -rf "$next"
+	if $SUDO mkdir -p "$next" && $SUDO tar -C "$next" --numeric-owner -xf "$from/photon.tar" &&
+		$SUDO test -d "$next/photon_data/node_1" && echo "$url" | $SUDO tee "$next/.cloud-run" >/dev/null; then
+		note "the box's place search index is unpacked to $next; --swap serves it"
+		if [ "$remove_tars" = 1 ]; then rm -f "${from:?}/photon.tar"; fi
+	else
+		$SUDO rm -rf "$next"
+		extra_warn "could not unpack photon.tar into $next"
+	fi
+}
+# The topo lines: copied in under a .part name, then renamed over the served file in one step
+# (the edge never serves half a file); the old one kept as a hard link outside basemap/.
+contours_install() {
+	local new=$1 dir="${data_root:?}/basemap"
+	local part="$dir/.contours.pmtiles.part" old="$data_root/contours.pmtiles.previous"
+	[ -s "$new" ] || return 0
+	if ! $SUDO test -d "$dir"; then
+		extra_warn "no $dir; the topo lines are not installed (they are at $new)"
+		return 0
+	fi
+	if ! { $SUDO cp "$new" "$part" && $SUDO chown --reference="$dir" "$part" && $SUDO chmod 644 "$part"; }; then
+		$SUDO rm -f "$part"
+		extra_warn "could not copy $new into $dir; the topo lines are not installed"
+		return 0
+	fi
+	if $SUDO test -e "$dir/contours.pmtiles" && ! $SUDO ln -f "$dir/contours.pmtiles" "$old" &&
+		! $SUDO cp -p "$dir/contours.pmtiles" "$old"; then
+		$SUDO rm -f "$part"
+		extra_warn "could not keep the old topo lines as $old; the new ones are not installed"
+		return 0
+	fi
+	if $SUDO mv -f "$part" "$dir/contours.pmtiles"; then
+		note "the box's topo lines are served (the old file is $old)"
+	else
+		$SUDO rm -f "$part"
+		extra_warn "could not rename $part over $dir/contours.pmtiles; the old topo lines are still served"
+	fi
+}
+# The place search index: DEPLOYMENT.md's swap (stop, photon -> photon.prev, photon.next ->
+# photon), then a recreate, so the container mounts the new folder, and test searches.
+photon_swap() {
+	local live="${data_root:?}/photon" back
+	local next="$live.next" prev="$live.prev"
+	[ "$($SUDO cat "$next/.cloud-run" 2>/dev/null)" = "$url" ] || return 0
+	back="docker compose stop photon; sudo rm -rf $live; sudo mv $prev $live; docker compose up -d --force-recreate photon"
+	note "swapping in the box's place search index (search is down for about a minute)"
+	if ! pcompose stop photon </dev/null; then
+		extra_warn "could not stop photon; the old place search index is still served ($next waits)"
+		return 0
+	fi
+	if $SUDO test -e "$prev"; then
+		note "removing the earlier swap's $prev"
+		$SUDO rm -rf "$prev"
+	fi
+	# prepare_data_root.sh's empty folder goes (rmdir refuses anything else); a served one is kept.
+	if $SUDO test -d "$live" && ! $SUDO rmdir "$live" 2>/dev/null && ! $SUDO mv "$live" "$prev"; then
+		pcompose up -d --force-recreate photon </dev/null || true
+		extra_warn "could not move $live aside; the old place search index is still served"
+		return 0
+	fi
+	$SUDO rm -f "$next/.cloud-run"
+	if ! $SUDO mv "$next" "$live"; then
+		extra_warn "could not move $next into place; put the old one back: $back"
+		return 0
+	fi
+	if ! pcompose up -d --force-recreate photon </dev/null; then
+		extra_warn "photon did not start on the new index; to go back: $back"
+		return 0
+	fi
+	photon_searches || extra_warn "the new place search index failed its test searches (above); to go back: $back"
+}
+photon_get() { pcompose exec -T photon curl -sf "http://localhost:2322$1" </dev/null; }
+# For each of this deployment's boxes: the place nearest its middle, then a search for that
+# place's name; both must find a place inside the map's boxes.
+photon_searches() {
+	local boxes wait=${CLOUD_PHOTON_WAIT_S:-300} start=$SECONDS lon lat hit name q ok=0 all=0
+	boxes=$(here_boxes) || return 1
+	until photon_get /status >/dev/null 2>&1; do
+		[ $((SECONDS - start)) -lt "$wait" ] || { note "photon does not answer ${wait}s after its start"; return 1; }
+		sleep 3
+	done
+	while read -r lon lat; do
+		all=$((all + 1))
+		if ! hit=$(photon_get "/reverse?lon=$lon&lat=$lat&radius=25&limit=1" | photon_check hit "$boxes"); then
+			note "test search: no place in the map near $lon,$lat"
+			continue
+		fi
+		name=$(cut -d' ' -f3- <<<"$hit")
+		q=$(photon_check quote "$name")
+		if [ -n "$name" ] && hit=$(photon_get "/api?q=$q&limit=1" | photon_check hit "$boxes"); then
+			note "test search: \"$name\" found at $(cut -d' ' -f1-2 <<<"$hit")"
+			ok=$((ok + 1))
+		else
+			note "test search: \"$name\" (near $lon,$lat) is not found inside the map"
+		fi
+	done < <(photon_check centers "$boxes")
+	note "place search: $ok of $all test searches found a place inside the map"
+	[ "$all" -gt 0 ] && [ "$ok" = "$all" ]
+}
+
 if [ "$beta" = 1 ]; then
 	[ -n "$incoming" ] || die "--beta needs --incoming DIR (the runbook's \$RM_INCOMING)"
 	incoming=$(realpath -m "$incoming")
@@ -151,6 +305,36 @@ if [ "$beta" = 1 ]; then
 	# DATA_ROOT's directories belong to the containers' uid, so `files` and `db` run as root.
 	sudo_receive() { $SUDO "$receive" --bundle "$incoming" --env-file "$env_file" ${sha_opt[@]+"${sha_opt[@]}"} "$@"; }
 	routers=(valhalla-standard valhalla-no-trail valhalla-ebike valhalla-weekend)
+	bx="${incoming%/}.box-extras"
+	# The box's extras from RUN_URL/out/, each checked against out/SHA256SUMS.
+	beta_fetch_extras() {
+		local f wanted=()
+		rm -rf "${bx:?}"
+		mkdir -p "$bx"
+		if ! { aws_ s3 cp "$url/out/MANIFEST.txt" "$bx/MANIFEST.txt" --only-show-errors &&
+			aws_ s3 cp "$url/out/SHA256SUMS" "$bx/SHA256SUMS" --only-show-errors; } 2>/dev/null; then
+			rm -rf "${bx:?}"
+			return 0
+		fi
+		for f in $(sed -n 's/^extras=//p' "$bx/MANIFEST.txt" | tail -n1); do
+			case "$f" in contours.pmtiles | photon.tar) wanted+=("$f") ;; esac
+		done
+		for f in ${wanted[@]+"${wanted[@]}"}; do
+			note "downloading the box's $f from $url/out/"
+			if ! aws_ s3 cp "$url/out/$f" "$bx/$f" --only-show-errors ||
+				! awk -v f="$f" '$2 == f || $2 == "*" f { n++ } END { exit n != 1 }' "$bx/SHA256SUMS"; then
+				extra_warn "could not download $f, or out/SHA256SUMS does not list it; the beta goes without it"
+				rm -f "${bx:?}/${f:?}"
+			fi
+		done
+		if ! (cd "$bx" && sha256sum --quiet --ignore-missing -c SHA256SUMS); then
+			extra_warn "the box's extras do not match out/SHA256SUMS; the beta goes without them"
+			rm -rf "${bx:?}"
+			return 0
+		fi
+		photon_unpack "$bx"
+		echo "$url" >"$bx/.cloud-run"
+	}
 
 	if [ "$swap" = 0 ]; then
 		# Checked first, so a run with no beta bundle leaves whatever is in --incoming alone.
@@ -165,6 +349,7 @@ if [ "$beta" = 1 ]; then
 			die "$url/beta/ has no finished bundle: the box ran without --beta-bundle, or its upload did not finish"
 		receive_ verify
 		echo "$url" >"$incoming/.cloud-run"
+		beta_fetch_extras
 		note "downloaded and verified. To install it: scripts/cloud/import-result.sh --beta --swap $url"
 		exit 0
 	fi
@@ -279,6 +464,8 @@ if [ "$beta" = 1 ]; then
 	else
 		note "no $warm_sh here; the routers are not warmed"
 	fi
+	if [ "$(cat "$bx/.cloud-run" 2>/dev/null)" = "$url" ]; then contours_install "$bx/contours.pmtiles"; fi
+	photon_swap
 	note "drawing the stress tiles again, in the background: $beta_state/predraw.log"
 	mkdir -p "$beta_state"
 	# Not holding the deploy lock (fd 8) for the pre-draw's hour.
@@ -346,6 +533,8 @@ if [ "$swap" = 1 ]; then
 			note "$router is not running here, so its ride types plan on the standard graph; start it with \`docker compose --profile offroad up -d --no-deps --no-build $router\` if this host has the memory"
 		fi
 	done
+	contours_install "$stage/contours.pmtiles"
+	photon_swap
 	note "drawing the stress tiles again"
 	compose exec -T api python manage.py predraw_stress_tiles </dev/null
 	note "done. Now the post-swap closure probes (OPERATIONS.md, \"Bicycle closures in the tiles\", step 3)."
@@ -567,6 +756,8 @@ if [ -f "$stage/after-build.tar" ]; then
 		note "WARNING: could not unpack after-build.tar into $stage/after-build"
 	fi
 fi
+photon_unpack "$stage"
+[ ! -s "$stage/contours.pmtiles" ] || note "the box's topo lines wait in $stage/contours.pmtiles; --swap serves them"
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then
 	review=(--review-reports-dir "cloud-reports/$build/reports")

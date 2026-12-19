@@ -73,6 +73,11 @@
 #   --fresh              with --refire, passed to box-rebuild.sh: the new job starts over
 #   --beta               passed to box-rebuild.sh as --beta-bundle (the beta server's bundle;
 #                        install it there with import-result.sh --beta)
+#   --contours           passed to box-rebuild.sh: also build the topo lines on the box
+#   --photon             passed to box-rebuild.sh: also download GraphHopper's USA Photon dump
+#                        and build the place search index on the box. Give it only once the
+#                        owner has said yes to that download: the flag is that yes
+#                        (docs/DEPLOYMENT.md, "Photon")
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
 #   --use-running        use a box that is already running; the launcher does not stop
 #                        it, but box-rebuild.sh still powers it off at the end
@@ -109,7 +114,7 @@ profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
-fresh=0
+fresh=0 contours=0 photon=0
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -136,6 +141,8 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta) beta=1; shift ;;
+		--contours) contours=1; shift ;;
+		--photon) photon=1; shift ;;
 		--swap) swap=1; shift ;;
 		--use-running) use_running=1; shift ;;
 		--dry-run) dry_run=1; shift ;;
@@ -303,6 +310,8 @@ box_args=()
 [ "$refire" = 0 ] || box_args+=(--refire)
 [ "$fresh" = 0 ] || box_args+=(--fresh)
 [ "$beta" = 0 ] || box_args+=(--beta-bundle)
+[ "$contours" = 0 ] || box_args+=(--contours)
+[ "$photon" = 0 ] || box_args+=(--photon)
 ubuntu_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q\n' \
 		"$url" "$1" "$repo_url" "$bucket_region" "$2"
