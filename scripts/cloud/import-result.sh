@@ -29,7 +29,10 @@
 #      box's reports.tar, unpacked (again on every run) under
 #      DATA_ROOT/rebuild/cloud-reports/<build>; with none, those queues say the build had none.
 #      The build's clipped OSM extract (extract.tar, when the box sent one) is unpacked under
-#      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps
+#      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps. New elevation
+#      tiles (elevation-new.tar) are added under DATA_ROOT/elevation, never over a tile here,
+#      and the files built on the box (after-build.tar: climbs, intervals, places) are unpacked
+#      to --stage/after-build, with the cp lines for the data PR
 # The swap says how many changed roads have no ruling yet; it does not wait for them.
 # Run it again after a failure and it carries on: a build directory left by an unpack
 # that stopped is unpacked again, and once step 4 has finished it goes straight to step 5.
@@ -72,7 +75,7 @@
 #   --profile NAME          the AWS CLI profile (`aws login --remote --profile NAME` first)
 #   --swap                  the second stage above, after an install and its dry run
 #   --no-safety-dump        skip step 3 (rollback_rebuild still works without it)
-#   --remove-tars           delete the downloaded graph and extract tars once they are unpacked
+#   --remove-tars           delete the downloaded tars once they are unpacked
 #   --allow-sha-mismatch    install a build made from another commit than this checkout's
 #                           (with --beta, passed to receive-data.sh)
 #   -h, --help
@@ -511,6 +514,48 @@ if [ -f "$stage/extract.tar" ]; then
 	$SUDO tar -C "$data_root/rebuild/cloud-extracts/$build" --numeric-owner -xf "$stage/extract.tar"
 	note "the build's OSM extract: $data_root/rebuild/cloud-extracts/$build/source.osm.pbf"
 	if [ "$remove_tars" = 1 ]; then rm -f "$stage/extract.tar"; fi
+fi
+# The box's extras, each named on MANIFEST.txt's extras= line and checked against SHA256SUMS
+# above. A failure here is a warning: the graphs never wait on them.
+for extra_file in $(manifest extras); do
+	[[ "$extra_file" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "MANIFEST.txt names an odd extra: $extra_file"
+	[ -f "$stage/$extra_file" ] || die "the result names $extra_file, which is not in $stage; run this again"
+done
+# New elevation tiles (a new area's): only added, never over a tile here; routers read them
+# after the swap's restart.
+if [ -f "$stage/elevation-new.tar" ]; then
+	if ! members=$(tar -tf "$stage/elevation-new.tar"); then
+		note "WARNING: could not read elevation-new.tar; not unpacked"
+	elif grep -qv '^elevation/[A-Za-z0-9._/-]*$' <<<"$members" || grep -qF .. <<<"$members"; then
+		note "WARNING: elevation-new.tar holds a file outside elevation/; not unpacked"
+	elif $SUDO tar -C "$data_root" --numeric-owner --skip-old-files -xf "$stage/elevation-new.tar"; then
+		note "added the box's new elevation tiles to $data_root/elevation (tiles here are kept)"
+		if [ "$remove_tars" = 1 ]; then rm -f "$stage/elevation-new.tar"; fi
+	else
+		note "WARNING: could not unpack elevation-new.tar into $data_root/elevation"
+	fi
+fi
+# Climbs, intervals and the places files, built on the box: unpacked (again on every run) for
+# the data PR, which copies them into the checkout (OPERATIONS.md, "Rebuilding on the cloud box").
+rm -rf "$stage/after-build"
+if [ -f "$stage/after-build.tar" ]; then
+	if mkdir -p "$stage/after-build" && tar -C "$stage/after-build" -xf "$stage/after-build.tar"; then
+		note "built on the box, for the data PR (copy from the checkout):"
+		[ ! -f "$stage/after-build/climbs.json" ] ||
+			note "  cp $stage/after-build/climbs.json frontend/src/climb-data/climbs.json"
+		[ ! -f "$stage/after-build/intervals.json" ] ||
+			note "  cp $stage/after-build/intervals.json frontend/src/interval-data/intervals.json"
+		if [ -d "$stage/after-build/places" ]; then
+			while IFS= read -r rel; do
+				note "  cp $stage/after-build/places/$rel $rel"
+			done < <(cd "$stage/after-build/places" && find . -type f -printf '%P\n' | LC_ALL=C sort)
+		fi
+		[ ! -f "$stage/after-build/places-report.txt" ] ||
+			note "  the places report (read its CHECK lines first): $stage/after-build/places-report.txt"
+		if [ "$remove_tars" = 1 ]; then rm -f "$stage/after-build.tar"; fi
+	else
+		note "WARNING: could not unpack after-build.tar into $stage/after-build"
+	fi
 fi
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then

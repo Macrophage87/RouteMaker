@@ -7710,7 +7710,8 @@ home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
 `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
 that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
 from before 2026-12-01 sent none; download and clip a fresh extract instead. Each import keeps
-only its own build's extract there.
+only its own build's extract there. A cloud run now runs this refresh on the box: copy its
+files from `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. The extract's day is the file's modified day
@@ -10340,7 +10341,8 @@ the defaults, so build those here.
    and a `compose.override.yaml` giving `rebuild` 26 GiB, unpacks the inputs, builds the
    two images, restores `db.tar` into the database a fresh postgis volume starts with and
    loads the blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and `rebuild`, and
-   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job succeeds it renames the box's new
+   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job
+   succeeds it builds the after-build files (below), then renames the box's new
    `live` schema to `staging`, dumps it, tars each graph's build directory and the
    rebuild's reports (`reports.tar`, for reading; the import does not use it), uploads
    them with the checksums last, and powers the box off.
@@ -10475,7 +10477,26 @@ the defaults, so build those here.
    dump, which this build does not have. An override revoked or deleted after the
    dump is still in the build and is not listed: the freeze above is what covers it. Nothing served has changed. Run it again after
    a failure and it carries on; once the install has finished, a second run goes straight
-   to the dry run. `--remove-tars` deletes the downloaded graph tars once unpacked.
+   to the dry run. `--remove-tars` deletes the downloaded tars once unpacked.
+
+   **After-build files.** Once the job succeeds, the box builds what used to be built here
+   after the swap: `build_climbs` and `build_intervals` (`--schema live`, before the export
+   renames it) and `scripts/refresh_places.py` (in a throwaway worktree of the run's commit,
+   so `~/rm-build` stays clean). It also sends home the elevation tiles the rebuild fetched
+   that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a
+   failed run. They come home as `after-build.tar` and `elevation-new.tar`, named on
+   MANIFEST.txt's `extras=` line and checked against `SHA256SUMS`. The import adds the new
+   tiles under `<DATA_ROOT>/elevation` (`--skip-old-files`: a tile here is never
+   overwritten) and unpacks the rest to `<stage>/after-build/`:
+
+   - `climbs.json` and `intervals.json`;
+   - `places/`: only the files `refresh_places.py` changed, at their path in the repository;
+   - `places-report.txt` (its change report) and `barrier-census-<day>.md`.
+
+   It prints a `cp` line for each file. For the data PR, read the places report first
+   (any `CHECK` line, see "Refreshing the places after a map rebuild"), run the `cp`
+   lines from the checkout, and commit. A file missing from `after-build/` failed on the
+   box (its warning is in `~/cloud-rebuild.log`); build that one here as before.
 
    **The v0.7.0 build** was made at commit `4f34f76d`, and the release ships a later one, so
    its install and swap here both take `--allow-sha-mismatch`

@@ -107,8 +107,26 @@ printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
+root=$(sed -n 's/^DATA_ROOT=//p' .env 2>/dev/null | tail -n1)
 case "$1" in
   ps) cat "$FAKE_DIR/offroad_running" 2>/dev/null; exit 0 ;;
+  run)
+    # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
+    # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
+    while [ $# -gt 0 ]; do
+      [ "$1" = -v ] && case "$2" in
+        *:/work) tree=${2%:/work} ;;
+        *:/after) after=${2%:/after} ;;
+      esac
+      shift
+    done
+    echo "refresh: food"
+    [ -e "$FAKE_DIR/places_fails" ] && { echo "Traceback: no osmium" >&2; exit 1; }
+    echo new >"$tree/frontend/src/amenity-data/food.json"
+    echo new >"$tree/src/core/geodata/barriers.json"
+    echo census >"$after/barrier-census-2026-12-01.md"
+    echo "- food: 1 -> 2 (+1, -0)"
+    exit 0 ;;
   logs) echo "rebuild | stage tiles"; exit 0 ;;
   exec)
     # Under nohup there is no terminal, and docker refuses an exec without -T.
@@ -143,8 +161,15 @@ case "$1" in
         # FAKE_DIR/no_run_key: a build commit older than run keys
         [ -e "$FAKE_DIR/no_run_key" ] && { echo "usage: run_rebuild_now [--fresh]"; exit 0; }
         echo "usage: run_rebuild_now [--fresh] [--run-key KEY]" ;;
+      *"manage.py build_climbs"* | *"manage.py build_intervals"*)
+        # FAKE_DIR/<what>_fails: that builder fails.
+        what=${all#*manage.py build_}; what=${what%% *}
+        [ -e "$FAKE_DIR/${what}_fails" ] && { echo "build_$what: no rows" >&2; exit 1; }
+        echo "{\"$what\": []}" >"$root/rebuild/$what.json" ;;
       *run_rebuild_now*)
         printf '%s\n' "$all" >>"$FAKE_DIR/fired.log"
+        # FAKE_DIR/new_tiles: elevation tiles the rebuild fetches for a new area.
+        [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
       *unwedge_job*) echo "requeued" ;;
@@ -176,6 +201,19 @@ case "$*" in
   clone*) dir="${@: -1}"; mkdir -p "$dir/.git" "$dir/scripts"
           cp "$REPO/.env.example" "$dir/.env.example" ;;
   *rev-parse*) cat "$FAKE_DIR/head" 2>/dev/null || echo COMMIT ;;
+  # A worktree holds three tracked files; diff names the ones changed since.
+  *"worktree add"*)
+    tree="${@: -2:1}"
+    mkdir -p "$tree/frontend/src/amenity-data" "$tree/src/core/geodata"
+    for f in README.md frontend/src/amenity-data/food.json src/core/geodata/barriers.json; do
+      echo old >"$tree/$f"
+    done ;;
+  *"diff --name-only"*)
+    tree=$2
+    for f in README.md frontend/src/amenity-data/food.json src/core/geodata/barriers.json; do
+      [ "$(cat "$tree/$f")" = old ] || echo "$f"
+    done ;;
+  *"worktree remove"*) rm -rf "${@: -1}" ;;
   *status*) cat "$FAKE_DIR/dirty" 2>/dev/null ;;
   *"branch -r --contains"*) cat "$FAKE_DIR/remote" 2>/dev/null || echo "  origin/main" ;;
 esac
@@ -2545,3 +2583,215 @@ def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"
+
+
+# --- the after-build files and new elevation tiles ------------------------------------
+
+
+def tar_names(path: Path) -> list[str]:
+    listed = subprocess.run(["tar", "-tf", str(path)], capture_output=True, text=True, check=True)
+    return sorted(n.removeprefix("./") for n in listed.stdout.split() if not n.endswith("/"))
+
+
+def box_run_with_extract(fake, home, *extra: str):
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    return box(fake, *extra)
+
+
+def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_rename(
+    fake, home
+) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    order = [
+        "run_rebuild_now --fresh",
+        "SELECT status FROM procrastinate_jobs",
+        "./manage.py build_climbs --schema live",
+        "./manage.py build_intervals --schema live",
+        "scripts/refresh_places.py --pbf /data/extracts/source.osm.pbf",
+        "ALTER SCHEMA live RENAME TO staging",
+    ]
+    positions = [calls.index(step) for step in order]
+    assert positions == sorted(positions), f"steps out of order:\n{calls}"
+    work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
+    tree = work / "places-tree"
+    assert f"worktree add --quiet --detach {tree} {COMMIT}" in calls, "the manifest's commit"
+    assert f"-v {tree}:/work" in calls and "-e HOME=/after" in calls
+    assert not tree.exists(), "the worktree is removed"
+    assert not (fake.root / "box" / "build" / "frontend").exists(), "~/rm-build is untouched"
+
+    out = fake.in_bucket("out")
+    assert tar_names(out / "after-build.tar") == [
+        "barrier-census-2026-12-01.md",
+        "climbs.json",
+        "intervals.json",
+        "places-report.txt",
+        "places/frontend/src/amenity-data/food.json",
+        "places/src/core/geodata/barriers.json",
+    ], "only the changed files, with the report and the census"
+    assert "extras=after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
+    assert "after-build.tar" in (out / "SHA256SUMS").read_text()
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+
+
+def test_a_failing_after_step_is_a_warning_and_the_run_still_uploads(fake, home) -> None:
+    (fake.dir / "climbs_fails").touch()
+    (fake.dir / "places_fails").touch()
+
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no climbs.json from this run" in done.stdout
+    assert "WARNING: no places from this run" in done.stdout
+    out = fake.in_bucket("out")
+    assert tar_names(out / "after-build.tar") == ["intervals.json", "places-report.txt"]
+    assert (
+        "Traceback: no osmium"
+        in (
+            fake.root / "home" / "cloud-runs" / "cloud-20261011" / "after" / "places-report.txt"
+        ).read_text()
+    )
+    assert {f"tiles-{v}.tar" for v in VARIANTS} <= {p.name for p in out.iterdir()}
+    assert (out / "SHA256SUMS").is_file() and "sudo poweroff" in fake.calls()
+
+
+def test_a_resumed_run_skips_the_after_step_it_finished(fake, home) -> None:
+    assert box_run_with_extract(fake, home)[0].returncode == 0
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    (state / "export.done").unlink()
+    (state / "upload.done").unlink()
+    (fake.dir / "calls.log").unlink()
+    (fake.dir / "powered_off").unlink()
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "build_climbs" not in fake.calls() and "refresh_places" not in fake.calls()
+    assert "climbs.json" in tar_names(fake.in_bucket("out") / "after-build.tar")
+
+
+def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
+    new = fake.dir / "new_tiles" / "N38"
+    new.mkdir(parents=True)
+    (new / "N38W077.hgt").write_text("a new area's tile")
+
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
+    assert "extras=elevation-new.tar after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
+
+
+def with_extras(fake, *, tiles: dict[str, str] | None = None, after: bool = False) -> Path:
+    """Adds the box's extras to the result fixture's out/, as box-rebuild.sh leaves them."""
+    out = fake.in_bucket("out")
+    names = []
+    if tiles:
+        src = fake.root / "boxelev"
+        for rel, body in tiles.items():
+            (src / "elevation" / rel).parent.mkdir(parents=True, exist_ok=True)
+            (src / "elevation" / rel).write_text(body)
+        members = [f"elevation/{rel}" for rel in tiles]
+        subprocess.run(
+            ["tar", "-C", str(src), "-cf", str(out / "elevation-new.tar"), *members], check=True
+        )
+        names.append("elevation-new.tar")
+    if after:
+        src = fake.root / "boxafter"
+        (src / "places" / "src" / "core" / "geodata").mkdir(parents=True)
+        (src / "places" / "src" / "core" / "geodata" / "barriers.json").write_text("{}")
+        (src / "climbs.json").write_text("{}")
+        (src / "places-report.txt").write_text("- barriers: 1 -> 2\n")
+        subprocess.run(
+            ["tar", "-C", str(src), "-cf", str(out / "after-build.tar"), "."], check=True
+        )
+        names.append("after-build.tar")
+    with (out / "MANIFEST.txt").open("a") as manifest:
+        manifest.write(f"extras={' '.join(names)}\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar " + " ".join(names) + " > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+    return out
+
+
+def test_the_import_adds_new_elevation_tiles_and_never_overwrites_one(fake, result) -> None:
+    _, data = result
+    mine = data / "elevation" / "N38" / "N38W077.hgt"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("the tile here")
+    with_extras(fake, tiles={"N38/N38W077.hgt": "the box's", "N39/N39W077.hgt": "new"})
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert mine.read_text() == "the tile here"
+    assert (data / "elevation" / "N39" / "N39W077.hgt").read_text() == "new"
+    assert "--skip-old-files" in fake.calls()
+
+    (fake.dir / "staging_absent").write_text("f\n")
+    again = importing(fake, result)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert mine.read_text() == "the tile here"
+    assert sorted(p.name for p in (data / "elevation").rglob("*.hgt")) == [
+        "N38W077.hgt",
+        "N39W077.hgt",
+    ]
+
+
+def test_the_import_refuses_an_extra_that_does_not_match_its_checksum(fake, result) -> None:
+    out = with_extras(fake, tiles={"N39/N39W077.hgt": "new"})
+    with (out / "elevation-new.tar").open("ab") as tar:
+        tar.write(b"\0")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2 and "does not match SHA256SUMS" in done.stderr
+    assert not (result[1] / "elevation" / "N39").exists()
+    assert_nothing_installed(fake, result[1])
+
+
+def test_the_import_refuses_a_named_extra_that_did_not_arrive(fake, result) -> None:
+    out = fake.in_bucket("out")
+    with (out / "MANIFEST.txt").open("a") as manifest:
+        manifest.write("extras=after-build.tar\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2 and "names after-build.tar" in done.stderr
+    assert "import_cloud_build" not in fake.calls()
+
+
+def test_the_import_unpacks_the_after_build_files_and_lists_their_copies(fake, result) -> None:
+    with_extras(fake, after=True)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    stage = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "out"
+    unpacked = stage / "after-build"
+    assert (unpacked / "climbs.json").is_file()
+    assert f"cp {unpacked}/climbs.json frontend/src/climb-data/climbs.json" in done.stdout
+    assert "intervals.json" not in done.stdout, "only what the box sent"
+    assert (
+        f"cp {unpacked}/places/src/core/geodata/barriers.json src/core/geodata/barriers.json"
+        in done.stdout
+    )
+    assert f"{unpacked}/places-report.txt" in done.stdout
