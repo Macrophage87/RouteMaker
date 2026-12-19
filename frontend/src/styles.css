@@ -7718,6 +7718,12 @@ details.fold > summary .icon {
   overflow-wrap: anywhere;
 }
 
+/* A note's one button (the calmer route's Use it): a full touch target. */
+.note-action {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* Weather along the route (lib/weather.ts): the whole line wraps, so the NWS link is never cut off. */
 .weather-lines .note-line {
   align-items: flex-start;

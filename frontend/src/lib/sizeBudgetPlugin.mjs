@@ -36,8 +36,10 @@ export const BUDGET_KB = {
   // 959 since 2026-12-15: a key row turned off fades on the map instead of hiding (stressStyle.js FADED_OPACITY,
   // fadeOverlayLayer, lib/mapGlue.ts setStressFade) took it to 958.2 KB. 960 since 2026-12-16: the end and stop cards'
   // side with its arrow, never cut (lib/navigate.ts endCard, the .cue-side styles), took the release branch's 959.0 KB to 959.2 KB.
-  // The release branch builds at 959.5 KB (v0.43.0).
-  firstLoad: 960,
+  // The release branch builds at 959.5 KB (v0.43.0). 961 since 2026-12-19: the calmer-route search's later look
+  // (lib/calmerLater.ts, its note and Use it) took release/v0.45.0 from 960.3 KB (as built here) to 960.9 KB. 962 since
+  // its review: the look stopped on a re-plan, its status line and the focus after Use it took it to 961.05 KB.
+  firstLoad: 962,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
