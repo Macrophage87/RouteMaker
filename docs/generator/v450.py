@@ -53,6 +53,20 @@ at each, and POGOH's in Pittsburgh.</li>""",
     ],
 }
 
+# The calmer-route search's later look (core/calmer_later.py; the owner, 2026-12-19: "Keep looking after showing
+# route"): its budget (calmer_later.BUDGET_S, 90 s) and the two minutes nothing of it outlives (KEEP_S).
+R_CALMER = {
+    "architecture": [
+        (
+            """long rides over 93 mi [150 km] included. A route can have""",
+            """long rides over 93 mi [150 km] included. Where the calmer-route search
+runs out of time, the route shows at once and the search keeps going for up to 90 seconds when the planner is not
+busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
+            1,
+        ),
+    ],
+}
+
 
 _CARD = """(bus stops: with a transit ride type)."""
 R_TIMETABLE = {
@@ -79,4 +93,5 @@ def apply(name: str, html: str) -> str:
     if not common.V450:
         return html
     html = _replace(name, html, R_POGOH)
-    return _replace(name, html, R_TIMETABLE)
+    html = _replace(name, html, R_TIMETABLE)
+    return _replace(name, html, R_CALMER)

@@ -558,3 +558,62 @@ test("the ride's quick asks give up at their time limit when no answer comes", a
   assert.equal(cut.length, 4);
   assert.ok(cut.every((signal) => signal.aborted), "each fetch is cut");
 });
+
+// The calmer-route search's later look (core/calmer_later.py; the owner, 2026-12-19): a full plan asks for it, a first
+// route or a ride's re-plan does not; what it found is asked for by its token, and any failure is "none".
+test("a full plan asks for a later look for a calmer route; a first route and a ride's re-plan do not", async () => {
+  const header = async (options: Parameters<typeof requestRoute>[2]) => {
+    const api = hangingApi();
+    await requestRoute(NEVER.points, "default", { ...options, fetchImpl: api.fetchImpl, timeLimitMs: 5 });
+    return (api.sent[0].init.headers as Record<string, string>)["X-Calmer-Later"];
+  };
+  assert.equal(await header({}), "1");
+  assert.equal(await header({ quick: true }), undefined);
+  assert.equal(await header({ rideReplan: true }), undefined);
+  assert.equal(await header({ routeOnly: true }), undefined);
+});
+
+test("what the later look found is asked for by its token, and a failure is none", async () => {
+  const { requestCalmerLater } = await import("./api.ts");
+  const urls: string[] = [];
+  const answering = (body: unknown, status = 200) => (url: string) => {
+    urls.push(url);
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  };
+  assert.deepEqual(await requestCalmerLater("a b", { fetchImpl: answering({ state: "looking", route: null }) }), { state: "looking" });
+  assert.equal(urls[0], "/api/route/calmer/a%20b");
+  assert.deepEqual(await requestCalmerLater("t", { fetchImpl: answering({ state: "found", route: { nope: 1 } }) }), { state: "none" });
+  assert.deepEqual(await requestCalmerLater("t", { fetchImpl: answering({ error: "busy" }, 429) }), { state: "none" });
+  assert.deepEqual(await requestCalmerLater("t", { fetchImpl: () => Promise.reject(new Error("offline")) }), { state: "none" });
+});
+
+test("a later look that has ended is not stopped again; one still looking is", async (t) => {
+  const { requestCalmerLater, stopCalmerLater } = await import("./api.ts");
+  const planned = (later: string) => () =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] },
+          distance_m: 1000,
+          duration_s: 200,
+          stress_m: { "1": 1000 },
+          attribution: [],
+          calm_search: { rate: 0, rounds: 1, excluded: 0, limited: "time", later },
+        }),
+        { status: 200 },
+      ),
+    );
+  assert.ok((await requestRoute(NEVER.points, "default", { planId: "plan-ended", fetchImpl: planned("ended") })).ok);
+  assert.ok((await requestRoute(NEVER.points, "default", { planId: "plan-looking", fetchImpl: planned("looking") })).ok);
+  const answering = (state: string) => () => Promise.resolve(new Response(JSON.stringify({ state }), { status: 200 }));
+  await requestCalmerLater("ended", { fetchImpl: answering("none") });
+  await requestCalmerLater("looking", { fetchImpl: answering("looking") });
+  const cancelled: string[] = [];
+  t.mock.method(globalThis, "fetch", (_url: string, init: RequestInit) => {
+    cancelled.push(JSON.parse(String(init.body)).plan_id);
+    return Promise.resolve(new Response("{}"));
+  });
+  stopCalmerLater("ended");
+  stopCalmerLater("looking");
+  assert.deepEqual(cancelled, ["plan-looking"]);
+});

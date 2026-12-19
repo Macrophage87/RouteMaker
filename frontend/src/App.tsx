@@ -27,6 +27,7 @@ import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
+import { routeRegionSaid, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
 import {
@@ -1683,9 +1684,7 @@ export function App() {
         // After a change of settings, what the change did (P3), not what the full plan did to Go's first route.
         const line = replanned(plan, result.route) ? null : heard ? betterRouteSaid(now.answer, result.route) : null;
         if (heard) setRefinedHeld({ route: result.route, said: heard });
-        drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: result.route } : drawnRef.current;
-        if (drawnRef.current) setDrawn(drawnRef.current);
-        setRoute(result.route);
+        showInPlace(result.route);
         routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
         if (line) setNoticeSaying(line, line);
       },
@@ -1884,6 +1883,16 @@ export function App() {
   const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null; ice?: string } | null>(null);
   const drawnRef = useRef<Drawn | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
+  // The server's later look for a calmer route (lib/calmerLater.ts; the owner, 2026-12-19): asked while the route sheet
+  // shows a final route and no ride has started; Use it takes the route it found in place of the answer, as the full
+  // plan takes Go's first route's place (onRefined).
+  // A route shown in the place of the one drawn for the same plan (the full plan's, the later look's).
+  const showInPlace = (next: RouteResponse) => {
+    drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: next } : drawnRef.current;
+    if (drawnRef.current) setDrawn(drawnRef.current);
+    setRoute(next);
+  };
+  const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
   const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
@@ -2060,6 +2069,14 @@ export function App() {
     setSaid((s) => ({ text, count: s.count + 1 }));
     sayInPopup(text);
   }, []);
+  // Offered on the answer's own route, as planned only: not an option chosen, nor the way round an Avoid junction.
+  // "Calmer route found." is said once (useCalmerOffer); Use it shows the route in place and, as the full plan's swap
+  // does (refinedHeld), the route region says one line, "Calmer route shown.", not the whole new route.
+  const takeCalmer = useCalmerOffer(calmerFound, choice === 0 && !aroundAvoid, announce, (next, said) => {
+    if (shownNow.current.riding) return;
+    setRefinedHeld({ route: next, said });
+    showInPlace(next);
+  });
   // Extra narration (lib/announceLevel.ts): said only at Full; Brief, Go's default, keeps to the essentials.
   const announceLevelNow = useRef<AnnounceLevel>("full");
   const announceExtra = useCallback((text: string) => {
@@ -6987,7 +7004,7 @@ export function App() {
   const settledSaid = useSettled(status.kind === "ok" && !gpxFitting ? announcement : "", ANNOUNCE_SETTLE_MS);
   // While a full plan stands in for Go's first route, the region keeps the first route's sentence: the swap has its
   // own line (lib/progressive.ts betterRouteSaid), said once, and a better route is not read out twice.
-  const routeSaid = refinedHeld && answer === refinedHeld.route ? refinedHeld.said : settledSaid;
+  const routeSaid = routeRegionSaid(refinedHeld, answer, settledSaid);
   routeSaidNow.current = routeSaid;
   // A plan still going after a few seconds is said once, so a screen-reader rider
   // can tell a slow plan (a calm route at the top of the slider takes up to half a
@@ -7511,6 +7528,7 @@ export function App() {
     rideTypeChips
   );
   const go = {
+    onCalmer: takeCalmer,
     peek: goSheet === "peek",
     full: goSheet === "full" || (!narrow && goSheet !== "peek"),
     options: goOptions ? { list: goOptions, picked: pickedOption(goOptions, bikeshareOf(shown)), busy: stale, onPick: pickOption } : null,
