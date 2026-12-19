@@ -115,6 +115,9 @@ export interface Station {
   osmElevators: LonLat[];
   /** Other entrances: stairs and escalators. */
   entrances: LonLat[];
+  /** A stop of the transit layer's other systems (lib/transitStops.ts): its system's name (with "No bikes" or "Bike rule unclear" where so), and whether a bus stop. */
+  system?: string;
+  bus?: boolean;
 }
 
 /** A MARC station this close to a Metro station is the same place (Union Station, New Carrollton). */
@@ -413,13 +416,13 @@ export function entranceNote(kind: BikeEntrance["kind"]): string {
  * station "Odenton MARC station"; a station whose own name already ends in
  * "Station" just that ("Union Station", not "Union Station Metro station").
  */
-export function stationPlaceName(station: Pick<Station, "name" | "metro">): string {
-  if (/\bstation$/i.test(station.name)) return station.name;
+export function stationPlaceName(station: Pick<Station, "name" | "metro" | "system">): string {
+  if (station.system || /\bstation$/i.test(station.name)) return station.name;
   return station.metro.length > 0 ? `${station.name} Metro station` : `${station.name} MARC station`;
 }
 
 /** The point's longer label: which way in it is, in words, so it is not only shown on the map. */
-export function stationPlaceLabel(station: Pick<Station, "name" | "metro">, kind: BikeEntrance["kind"]): string {
+export function stationPlaceLabel(station: Pick<Station, "name" | "metro" | "system">, kind: BikeEntrance["kind"]): string {
   const name = stationPlaceName(station);
   switch (kind) {
     case "elevator":

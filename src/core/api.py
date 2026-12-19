@@ -7221,6 +7221,10 @@ def _station_alerts(live, closed_names: set[str]) -> list[dict]:
 class StationTimesIn(Schema):
     lon: float = Field(ge=-180, le=180, description="The map station's point.")
     lat: float = Field(ge=-90, le=90)
+    bus: bool = Field(
+        default=False,
+        description="A bus stop's card (GET /api/transit/stops): its buses, not trains.",
+    )
     at: datetime | None = Field(
         default=None,
         description=(
@@ -7237,6 +7241,7 @@ class StationTimesIn(Schema):
 
 class LineTimeOut(Schema):
     system: str = Field(description='The system, by name: "Metro", "MARC", "VRE".')
+    mode: str = Field(default="rail", description='The system\'s mode: "metro", "rail", "bus", ...')
     line: str = Field(description='"Red Line", "Penn Line".')
     station: str = Field(description="The stop's name in the timetable.")
     kind: Literal["every", "next", "none"] = Field(
@@ -7251,6 +7256,13 @@ class LineTimeOut(Schema):
     time: str | None = Field(default=None, description='Local clock time: "5:42 pm".')
     at: datetime | None = Field(default=None, description="The departure, with its offset.")
     today: bool = True
+    credit: str = Field(
+        default="",
+        description=(
+            "The system's timetable credit, as its plans carry it (systems.json `credit`): some"
+            " agencies' terms ask for words of their own (Fairfax Connector's)."
+        ),
+    )
 
 
 class LiveTrainOut(Schema):
@@ -7312,11 +7324,11 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         # No lang is sent here (the map's station layers): English, the route's own sentence.
         return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
-    found = transit.station_times(schedule, (params.lon, params.lat), when)
+    found = transit.station_times(schedule, (params.lon, params.lat), when, bus=params.bus)
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
     live = (
         None
-        if params.at
+        if params.at or params.bus
         else transit_live.station((params.lon, params.lat), wmata_live.client.snapshot())
     )
     response["Cache-Control"] = "public, max-age=30" if live else "public, max-age=60"
@@ -7325,6 +7337,88 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         "source": transit.SCHEDULED,
         "lines": [_line_time(t, moment.service_day) for t in found],
         "live": live,
+    }
+
+
+# --- The map's transit layer: stations and bus stops by box (the owner, 2026-12-18) ---------
+#
+# GET /api/transit/stops: the installed schedule's stops inside the map's view, each saying whether
+# a bike boards there (core.transit.map_stops): rail stations from zoom 10, bus stops too from zoom
+# 15, Metro left out (the map draws it from its own files). The page asks for a box snapped to a
+# grid, so a pan back is the browser's cache; cached an hour. A box too wide for its zoom is refused
+# (400); 503 where no schedule can be read, and the map then draws what it did before.
+
+
+class TransitStopsIn(Schema):
+    w: float = Field(ge=-180, le=180, description="The box's west edge.")
+    s: float = Field(ge=-90, le=90)
+    e: float = Field(ge=-180, le=180)
+    n: float = Field(ge=-90, le=90)
+    zoom: float = Field(ge=0, le=24, description="The map's zoom: rail from 10, bus from 15.")
+
+
+class MapStopOut(Schema):
+    system: str = Field(description='The system, by name: "PRT Light Rail", "Ride On".')
+    name: str
+    lon: float
+    lat: float
+    bus: bool = Field(description="A bus stop; else a rail station.")
+    bike: Literal["yes", "no", "unclear"] = Field(
+        default="yes",
+        description=(
+            "Whether a bike boards here by the agency's rule: `no` (walk, or park the bike and"
+            " ride), `unclear` (a bus agency that states no rule: taken as yes)."
+        ),
+    )
+
+
+class TransitStopsOut(Schema):
+    stops: list[MapStopOut]
+    truncated: bool = Field(description="More stops are in the box than one answer holds.")
+
+
+@api.get(
+    "/transit/stops",
+    response={200: TransitStopsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut, 503: BusyOut},
+    summary="The transit stations and bus stops inside a box, for the map's transit layer",
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.TRANSIT_STOPS), errors_as_json)
+def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse):
+    if params.e <= params.w or params.n <= params.s:
+        return Status(
+            400, {"error": "The box must be east of its west edge and north of its south."}
+        )
+    span = (
+        transit.MAP_BUS_SPAN_DEG
+        if params.zoom >= transit.MAP_BUS_MIN_ZOOM
+        else transit.MAP_RAIL_SPAN_DEG
+    )
+    # The page asks for at most the span, snapped to its grid: a float's last digit is not wider.
+    if max(params.e - params.w, params.n - params.s) > span + 1e-6:
+        return Status(400, {"error": f"The box is too wide for zoom {params.zoom:g}."})
+    try:
+        schedule = transit.load(
+            settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(timezone.now()).service_day
+        )
+    except transit.Unavailable:
+        return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
+    found, truncated = transit.map_stops(
+        schedule, (params.w, params.s, params.e, params.n), params.zoom
+    )
+    response["Cache-Control"] = "public, max-age=3600"
+    return {
+        "stops": [
+            {
+                "system": stop.system,
+                "name": stop.name,
+                "lon": round(stop.point[0], 5),
+                "lat": round(stop.point[1], 5),
+                "bus": stop.bus,
+                "bike": stop.bike,
+            }
+            for stop in found
+        ],
+        "truncated": truncated,
     }
 
 
@@ -7401,6 +7495,7 @@ def _line_time(t: transit.LineTime, service_day) -> dict:
         at = transit.day_zero(service_day) + timedelta(minutes=round(t.depart))
     return {
         "system": t.system.name,
+        "mode": t.system.mode,
         "line": t.route,
         "station": t.stop.name,
         "kind": t.kind,
@@ -7409,6 +7504,7 @@ def _line_time(t: transit.LineTime, service_day) -> dict:
         "time": None if t.depart is None else transit.clock(t.depart, service_day),
         "at": None if at is None else at.astimezone(ridetime.ZONE).isoformat(),
         "today": t.today,
+        "credit": t.system.credit,
     }
 
 

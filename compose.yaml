@@ -68,6 +68,17 @@ x-logging: &logging
       max-size: "10m"
       max-file: "5"
 
+# The routers' allocator (glibc: the Valhalla image is ubuntu:24.04). By default glibc gives a
+# many-threaded process up to eight malloc arenas per core, and each keeps the memory its
+# threads freed; two arenas keep less (router-memory-2026-12-17 in the project files). A fixed mmap
+# threshold (our default, measured on a synthetic bench: HILL-CLIMB.md there) stops glibc
+# raising it after each freed search, so label arrays over 4 MiB go back to the kernel after the
+# request instead of staying in the heap. Allocation only: routes do not change.
+x-router-env: &router-env
+  environment:
+    MALLOC_ARENA_MAX: "2"
+    MALLOC_MMAP_THRESHOLD_: "4194304"
+
 # The images built here (api, worker, migrate: docker/api.Dockerfile; rebuild:
 # docker/pipeline.Dockerfile) run as uid 10001 and need no Linux capability, so they get
 # none, and nothing in them may gain privileges by exec (a setuid binary, file
@@ -647,7 +658,7 @@ services:
   # candidate set is issued concurrently under a per-modality latency bound, and
   # a single thor worker would serialise it.
   valhalla-standard:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # The upstream image declares neither ENTRYPOINT nor CMD - it is a toolbox,
     # not a service image - so it inherits the base image's shell and exits
@@ -685,7 +696,7 @@ services:
         limits: { memory: 1856M, cpus: "2" }
 
   valhalla-no-trail:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # The upstream image declares neither ENTRYPOINT nor CMD - it is a toolbox,
     # not a service image - so it inherits the base image's shell and exits
@@ -721,7 +732,7 @@ services:
         limits: { memory: 1856M, cpus: "2" }
 
   valhalla-ebike:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # The upstream image declares neither ENTRYPOINT nor CMD - it is a toolbox,
     # not a service image - so it inherits the base image's shell and exits
@@ -778,7 +789,7 @@ services:
   # owner's "Build the weekend graph" of 2026-09-27. The same limits as its
   # siblings; measured resident on a DC box graph, see docs/OPERATIONS.md.
   valhalla-weekend:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # The upstream image declares neither ENTRYPOINT nor CMD - it is a toolbox,
     # not a service image - so it inherits the base image's shell and exits
@@ -833,7 +844,7 @@ services:
   # fallback). Start it where there is room:
   #   docker compose --profile offroad up -d valhalla-offroad
   valhalla-offroad:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     profiles: ["offroad"]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # The upstream image declares neither ENTRYPOINT nor CMD - it is a toolbox,
@@ -875,7 +886,7 @@ services:
   # Start both where there is room:
   #   docker compose --profile offroad up -d valhalla-offroad valhalla-mtb
   valhalla-mtb:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     profiles: ["offroad"]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # As valhalla-offroad: the config path and the worker count on argv.
@@ -899,7 +910,7 @@ services:
   #   docker compose --profile offroad up -d valhalla-offroad valhalla-mtb valhalla-paved
   # (and valhalla-paved-weekend, below, beside it).
   valhalla-paved:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     profiles: ["offroad"]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # As valhalla-offroad: the config path and the worker count on argv.
@@ -925,7 +936,7 @@ services:
   # at 32.0G with it (scripts/check_compose_limits.py). Start it with the other three:
   #   docker compose --profile offroad up -d valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend
   valhalla-paved-weekend:
-    <<: [*restart, *logging]
+    <<: [*restart, *logging, *router-env]
     profiles: ["offroad"]
     image: ghcr.io/valhalla/valhalla:3.9.1@sha256:4fd114eb1d26b8fc2f43bcb3df234c1b63a0bf13c277405e5943d5361dc575de
     # As valhalla-offroad: the config path and the worker count on argv.
