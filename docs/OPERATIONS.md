@@ -7840,6 +7840,12 @@ force-kill Docker Desktop and never use "Reset to factory defaults": the first
 leaves stale sockets that stop the next start, the second deletes the images
 and volumes.
 
+## postgis runs under an init
+
+postgis has `init: true` (compose.yaml, postgis), so an orphaned healthcheck probe is reaped by the
+init rather than read by PostgreSQL as a crashed backend. A change to it takes effect only once the
+container is recreated (`docker compose up -d --no-deps postgis`): a few seconds without the database.
+
 ## Wedged jobs
 
 A job stuck in `doing` with nothing running it. Procrastinate marks a job
