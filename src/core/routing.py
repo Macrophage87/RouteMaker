@@ -254,10 +254,39 @@ def long_calm_capped(cap_s: float) -> Iterator[None]:
         _long_calm_cap_s.reset(token)
 
 
+# The plan running here as the calmer-route search's later look (`core.calmer_later`), or the
+# plan it follows up, which keeps its final route for it; None on every other plan. Its
+# `budget_s` (None on the plan followed up) is the whole plan's budget, and the search's own
+# budgets grow with it (`search_scale`); `final` is told the plan's final route.
+_follow_up: contextvars.ContextVar = contextvars.ContextVar("follow_up", default=None)
+
+
+@contextmanager
+def following_up(follow_up) -> Iterator[None]:
+    """Plans made inside are `follow_up`'s (`core.calmer_later`)."""
+    token = _follow_up.set(follow_up)
+    try:
+        yield
+    finally:
+        _follow_up.reset(token)
+
+
+def search_scale() -> float:
+    """How many times its usual budget the calm search and the loop's ways back have: the later
+    look's budget over the ordinary plan's (`core.calmer_later`), else 1."""
+    follow_up = _follow_up.get()
+    budget_s = getattr(follow_up, "budget_s", None)
+    return max(1.0, budget_s / PLAN_BUDGET_S) if budget_s else 1.0
+
+
 def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
     """The whole request's budget: the long calm ride's for a long ride planned leg by leg
     (no more than `long_calm_capped` allows, never under the long ride's), the long ride's for
-    any other long ride or long calm plan, else the ordinary one."""
+    any other long ride or long calm plan, else the ordinary one; the later look's own where
+    this plan is one (`core.calmer_later`, ordinary plans only)."""
+    budget_s = getattr(_follow_up.get(), "budget_s", None)
+    if budget_s and not (long_ride or long_calm):
+        return float(budget_s)
     if long_ride and long_calm:
         cap_s = _long_calm_cap_s.get()
         if cap_s is None:
@@ -13289,6 +13318,10 @@ def _plan(
     body["candidates"] = candidates or None
     body["rank"] = 1 if candidates else None
     timing.mark("more")
+    follow_up = _follow_up.get()
+    if follow_up is not None:
+        # The final route, for the calmer-route search's later look (`core.calmer_later`).
+        follow_up.final(variant, trip, refine_context, deadline)
     slot = _ranking_slot.get()
     if slot is not None and slot.get("gate"):
         # `_plan_twice` with no weekend closure round the ride's points: the route's own box

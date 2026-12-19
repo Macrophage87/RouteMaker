@@ -156,6 +156,11 @@ export interface GoRouteControls {
    */
   routeCard?: ReactNode;
   rides?: ReactNode;
+  /**
+   * The server's later look found a calmer route than this one (lib/calmerLater.ts): its line, "Calmer route found",
+   * in the calmer-route search's note's place, and Use it, which takes it. Null or left out: none found.
+   */
+  onCalmer?: (() => void) | null;
   /** Go's climb figure is a button (P3): it opens Ride settings at the Hills slider. Left out, the figure is text. */
   onClimb?: (opener: HTMLElement) => void;
   /** The destination's name, for a route error's words ("No route to Safeway…"); null on a loop or with none. */
@@ -654,6 +659,8 @@ interface NoteLine {
    * rather than be cut: the text stays for screen readers, and in full in Info.
    */
   short?: string | null;
+  /** One button after the words (the later look's Use it). */
+  action?: { label: string; onPress: () => void };
 }
 
 function noteLines(
@@ -663,6 +670,7 @@ function noteLines(
   goMode = false,
   barrierAvoid: readonly [number, number][] = [],
   beachText: string | null = null,
+  onCalmer: (() => void) | null = null,
 ): NoteLine[] {
   const lines: NoteLine[] = [];
   // A point inside the National Zoo was moved to its bike racks (291(4)): shown here, and said with the route.
@@ -682,8 +690,11 @@ function noteLines(
   // Go has no Traffic slider to point to: its line is the short one ("2.3× as far, to skip 0.8 mi of busy roads.").
   const detour = goMode ? detourShort(route, points) : detourView(route, points);
   if (detour) lines.push({ key: "detour", className: `notice detour detour-${detour.level}`, icon: "warn", text: detour.text, short: detourLineShort(route, points, goMode) });
-  const calm = calmSearchNote(route, goMode);
+  // A calmer route found after the search ran out of time (lib/calmerLater.ts): said in place of "ran out of time".
+  const search = route.calm_search;
+  const calm = calmSearchNote(onCalmer && search ? { ...route, calm_search: { ...search, limited: null } } : route, goMode);
   if (calm) lines.push({ key: "calm", className: "hint calm-search", icon: "info", text: calm });
+  if (onCalmer) lines.push({ key: "calmer-found", className: "hint calmer-found", icon: "info", text: t("Calmer route found."), action: { label: t("Use it"), onPress: onCalmer } });
   const loop = loopNote(route);
   if (loop) lines.push({ key: "loop", className: "hint loop-note", icon: "loop", text: loop, short: loopNoteShort(route) });
   // Mountain Bike (slice 6): what the trail rules could not hold, said first, then how much is trail.
@@ -975,7 +986,16 @@ export const RouteSummary = planScoped(function RouteSummary({
   const segments = capacity || noBike ? [] : stressSegments(route.stress_m, route.stress_spans);
   // Group Ride: quiet roads and its turns, in place of the shares (the 2026-10-28 audit, P6).
   const groupLine = preset === "group-ride" ? groupRideLine(route) : null;
-  const notes = noteLines(route, points, light, mode === "go", barrierAvoid, beachText);
+  // Use it takes the calmer route (said once, by the app's route region: "Calmer route shown."). Its line and button
+  // go with the route they offered, so the focus goes on to Start, the next step, rather than to the page.
+  const onCalmer = go.onCalmer;
+  const takeCalmer = onCalmer
+    ? () => {
+        onCalmer();
+        ride.startRef.current?.focus();
+      }
+    : null;
+  const notes = noteLines(route, points, light, mode === "go", barrierAvoid, beachText, takeCalmer);
   const pace = paceText(route);
   // A transit trip's rides joined (lib/tripRides.ts): the distance ridden, the climb and the chart are every ride's.
   const trip = tripRoute(route);
@@ -1143,6 +1163,11 @@ export const RouteSummary = planScoped(function RouteSummary({
               </>
             ) : (
               <span className="note-text">{note.text}</span>
+            )}
+            {note.action && (
+              <button type="button" className="link note-action" onClick={note.action.onPress}>
+                {note.action.label}
+              </button>
             )}
           </li>
         ))}

@@ -2663,4 +2663,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Get off in {time}": "Desann nan {time}",
   "Get off at next stop": "Desann nan pwochen arè a",
   "Via point {number}": "Pwen pasaj {number}",
+  // The server's later look found a calmer route (lib/calmerLater.ts; the owner, 2026-12-19).
+  "Calmer route found.": "Nou jwenn yon wout ki pi kalm.",
+  "Use it": "Sèvi ak li",
+  "Calmer route shown.": "Wout ki pi kalm lan parèt.",
 };
