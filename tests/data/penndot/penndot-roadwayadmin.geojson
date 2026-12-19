@@ -1,0 +1,125 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.44
+     ],
+     [
+      -79.998,
+      40.44
+     ],
+     [
+      -79.996,
+      40.44
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 201,
+    "ST_RT_NO": "0079",
+    "SEG_BGN": "0010",
+    "SEG_END": "0010",
+    "SPEED_LIMIT": 55,
+    "FUNC_CLS": "11",
+    "FHWA_FUNC_CLS": "1",
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.443999999999996
+     ],
+     [
+      -79.998,
+      40.443999999999996
+     ],
+     [
+      -79.996,
+      40.443999999999996
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 202,
+    "ST_RT_NO": "H001",
+    "SEG_BGN": "0010",
+    "SEG_END": "0010",
+    "SPEED_LIMIT": 25,
+    "FUNC_CLS": "16",
+    "FHWA_FUNC_CLS": "5",
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.448
+     ],
+     [
+      -79.998,
+      40.448
+     ],
+     [
+      -79.996,
+      40.448
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 203,
+    "ST_RT_NO": "H002",
+    "SEG_BGN": "0010",
+    "SEG_END": "0010",
+    "SPEED_LIMIT": 35,
+    "FUNC_CLS": "16",
+    "FHWA_FUNC_CLS": "4",
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.452
+     ],
+     [
+      -79.998,
+      40.452
+     ],
+     [
+      -79.996,
+      40.452
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 204,
+    "ST_RT_NO": "H003",
+    "SEG_BGN": "0010",
+    "SEG_END": "0010",
+    "SPEED_LIMIT": 30,
+    "FUNC_CLS": "16",
+    "FHWA_FUNC_CLS": "5",
+    "SIDE_IND": "1"
+   }
+  }
+ ]
+}

@@ -1,0 +1,209 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.988,
+      40.44
+     ],
+     [
+      -79.988,
+      40.442
+     ],
+     [
+      -79.988,
+      40.444
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 401,
+    "LR_NAME": "ELM",
+    "LR_TYPE": "STREET",
+    "SEGMENT_LENGTH_MILES": 0.04,
+    "UNIMPROVED_MILES": 0,
+    "GRAVEL_MILES": 0,
+    "SEAL_COATED_MILES": 0,
+    "BITUMINOUS_MILES": 0.04,
+    "BRICK_MILES": 0,
+    "CONCRETE_MILES": 0,
+    "SPEED_LIMIT": null,
+    "NO_OF_LANES": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.984,
+      40.44
+     ],
+     [
+      -79.984,
+      40.442
+     ],
+     [
+      -79.984,
+      40.444
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 402,
+    "LR_NAME": "OAK",
+    "LR_TYPE": "STREET",
+    "SEGMENT_LENGTH_MILES": 0.06,
+    "UNIMPROVED_MILES": 0,
+    "GRAVEL_MILES": 0,
+    "SEAL_COATED_MILES": 0,
+    "BITUMINOUS_MILES": 0,
+    "BRICK_MILES": 0.06,
+    "CONCRETE_MILES": 0,
+    "SPEED_LIMIT": null,
+    "NO_OF_LANES": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.98,
+      40.44
+     ],
+     [
+      -79.98,
+      40.442
+     ],
+     [
+      -79.98,
+      40.444
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 403,
+    "LR_NAME": "PINE",
+    "LR_TYPE": "PLACE",
+    "SEGMENT_LENGTH_MILES": 0.13,
+    "UNIMPROVED_MILES": 0,
+    "GRAVEL_MILES": 0,
+    "SEAL_COATED_MILES": 0,
+    "BITUMINOUS_MILES": 0.11,
+    "BRICK_MILES": 0.02,
+    "CONCRETE_MILES": 0,
+    "SPEED_LIMIT": null,
+    "NO_OF_LANES": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.98,
+      40.444
+     ],
+     [
+      -79.98,
+      40.446
+     ],
+     [
+      -79.98,
+      40.448
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 404,
+    "LR_NAME": "PINE",
+    "LR_TYPE": "PLACE",
+    "SEGMENT_LENGTH_MILES": 0.05,
+    "UNIMPROVED_MILES": 0,
+    "GRAVEL_MILES": 0,
+    "SEAL_COATED_MILES": 0,
+    "BITUMINOUS_MILES": 0,
+    "BRICK_MILES": 0.05,
+    "CONCRETE_MILES": 0,
+    "SPEED_LIMIT": null,
+    "NO_OF_LANES": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.976,
+      40.44
+     ],
+     [
+      -79.976,
+      40.442
+     ],
+     [
+      -79.976,
+      40.444
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 405,
+    "LR_NAME": "MAPLE",
+    "LR_TYPE": "ALLEY",
+    "SEGMENT_LENGTH_MILES": 0.03,
+    "UNIMPROVED_MILES": 0,
+    "GRAVEL_MILES": 0,
+    "SEAL_COATED_MILES": 0,
+    "BITUMINOUS_MILES": 0,
+    "BRICK_MILES": 0,
+    "CONCRETE_MILES": 0.03,
+    "SPEED_LIMIT": null,
+    "NO_OF_LANES": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.972,
+      40.44
+     ],
+     [
+      -79.972,
+      40.442
+     ],
+     [
+      -79.972,
+      40.444
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 406,
+    "LR_NAME": "BIRCH",
+    "LR_TYPE": "ROAD",
+    "SEGMENT_LENGTH_MILES": 0.2,
+    "UNIMPROVED_MILES": 0,
+    "GRAVEL_MILES": 0.2,
+    "SEAL_COATED_MILES": 0,
+    "BITUMINOUS_MILES": 0,
+    "BRICK_MILES": 0,
+    "CONCRETE_MILES": 0,
+    "SPEED_LIMIT": null,
+    "NO_OF_LANES": null
+   }
+  }
+ ]
+}

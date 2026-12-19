@@ -250,3 +250,18 @@ def test_a_later_area_is_a_pack_of_its_own(settings) -> None:
     assert area["outline"][0] == area["outline"][-1]
     assert area["outside_beltway"] is False and area["whole"] is False
     assert area["separate"] is True and offline_packs.area_of("beltway")["separate"] is False
+
+
+def test_the_valley_and_western_maryland_packs_split_the_strip() -> None:
+    """The two packs over the 2026-12-17 strip meet at the West Virginia line, not repeat."""
+    from shapely.geometry import Polygon
+    from shapely.geometry import box as shape
+
+    from core.offline_packs import JOINED_REGIONS
+
+    valley = next(r for r in JOINED_REGIONS["virginia"] if r.id == "va-valley")
+    west = next(r for r in JOINED_REGIONS["western-md-pittsburgh"] if r.id == "md-west")
+    a, b = Polygon(valley.outline), Polygon(west.outline)
+    assert a.is_valid and b.is_valid
+    assert a.intersection(b).area < 1e-9
+    assert abs(a.union(b).area - shape(-79.49, 38.2, -78.05, 39.72).area) < 1e-9
