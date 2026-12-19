@@ -65,7 +65,7 @@ import type { PlaceChoice } from "./lib/geocode.ts";
 import { LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
-import { TIMES_LABEL, requestStationTimes, stationCardRows } from "./lib/stationTimes.ts";
+import { BUSES_LABEL, TIMES_LABEL, requestStationTimes, stationCardRows } from "./lib/stationTimes.ts";
 import type { StationTimes } from "./lib/api.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -208,19 +208,19 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
     let live = true;
     setTimes(null);
     if (closed) return;
-    void requestStationTimes([lon, lat]).then((answer) => {
+    void requestStationTimes([lon, lat], { bus: station.bus }).then((answer) => {
       if (live) setTimes(answer);
     });
     return () => {
       live = false;
     };
-  }, [lon, lat, closed]);
+  }, [lon, lat, closed, station.bus]);
   const rows = !closed ? stationCardRows(times, rail) : [];
   if (rows.length === 0) return null;
   return (
-    <ul className="station-times road-info-times" aria-label={TIMES_LABEL}>
+    <ul className="station-times road-info-times" aria-label={station.bus ? BUSES_LABEL : TIMES_LABEL}>
       {rows.map((row) => (
-        <li key={row.key}>
+        <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
           <span aria-hidden="true">{row.shown}</span>
           <span className="visually-hidden">{row.spoken}</span>
         </li>
@@ -814,13 +814,15 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
             </button>
           </div>
         )}
-        {station && links.length > 0 && (
+        {station && (links.length > 0 || station.system) && (
           <div className="road-info-stations">
             {/* The station's name in view, beside its short links (OWNER-DECISIONS 441q; the a11y review's N2). */}
             <p className="road-info-station-name" id={id("station")}>
               <span className="road-info-label">{t("Nearby station:")}</span> {station.name}
+              {/* Another system's stop says its system, and "No bikes" where so (lib/transitStops.ts systemLabel). */}
+              {station.system ? ` (${station.system})` : null}
             </p>
-            <ul className="road-info-links" aria-labelledby={id("station")}>
+            <ul className="road-info-links" aria-labelledby={id("station")} hidden={links.length === 0}>
               {links.map((link) => (
                 <li key={link.href}>
                   <a href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label}>

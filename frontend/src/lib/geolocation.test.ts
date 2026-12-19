@@ -41,6 +41,8 @@ import {
   locateSupport,
   locationMatches,
   locationSaid,
+  fixTooOld,
+  OLD_FIX_LEEWAY_MS,
   maxPointsNotice,
   movedFromHere,
   placeFix,
@@ -699,7 +701,7 @@ test("privacy: nothing in the feature's code stores, logs or sends the position"
   assert.match(fresh, /if \(!result\.ok \|\| !insideCoverage\(result\.fix\.point\)\) return null;/);
   assert.doesNotMatch(fresh, LEAKS);
   const go = body(app, "const locateForGo", "const goTo");
-  assert.match(go, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv\);\s*if \(!gate\.finish\(press\)\) return null;/);
+  assert.match(go, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv[^)]*\);\s*if \(!gate\.finish\(press\)\) return null;/);
   assert.doesNotMatch(body(app, "const locateForGo", "const goToPlace"), LEAKS);
   const nearest = body(app, "const findNearest", "const rideToNearest");
   assert.match(nearest, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv\);\s*gate\.finish\(press\);/);
@@ -891,4 +893,41 @@ test("the Home Screen app's denied notice gets the iPhone Settings steps; no oth
   for (const file of ["../app/Go.tsx", "../app/Planner.tsx", "../RoamMode.tsx", "../RideMode.tsx"]) {
     assert.match(readFileSync(new URL(file, import.meta.url), "utf8"), /<IosLocationHelp notice=/, file);
   }
+});
+
+test("an old fix (yesterday's, remembered by the phone) is set aside for a new one (the owner, 2026-12-18)", async () => {
+  const now = Date.now();
+  assert.equal(fixTooOld(undefined, 30_000, now), false, "no time given: taken as new");
+  assert.equal(fixTooOld(now - 30_000 - OLD_FIX_LEEWAY_MS, 30_000, now), false);
+  assert.equal(fixTooOld(now - 30_000 - OLD_FIX_LEEWAY_MS - 1, 30_000, now), true);
+  const yesterday = now - 24 * 60 * 60_000;
+  // The phone's first answer is the remembered fix; asked again with no cached fix, it gives a new one.
+  const asked: (number | undefined)[] = [];
+  const api: GeoApi = {
+    getCurrentPosition: (success, _fail, options) => {
+      asked.push(options?.maximumAge);
+      const old = asked.length === 1;
+      success({ coords: { latitude: old ? 38.0 : 38.9, longitude: old ? -77.0 : -77.03, accuracy: 8 }, timestamp: old ? yesterday : Date.now() });
+    },
+  };
+  assert.deepEqual(await locate(env(api)), { ok: true, fix: { point: [-77.03, 38.9], accuracyM: 8 } });
+  assert.deepEqual(asked, [30_000, 0]);
+  // Only ever the same old fix: never the answer; the look-up ends as a timeout at its watchdog, and asks no more.
+  let asks = 0;
+  const stuck: GeoApi = {
+    getCurrentPosition: (success) => {
+      asks += 1;
+      success({ coords: { latitude: 38.0, longitude: -77.0, accuracy: 10 }, timestamp: yesterday });
+    },
+  };
+  assert.deepEqual(await locate(env(stuck), { first: 2_500, retry: 2_500 }), { ok: false, reason: "timeout" });
+  const askedByWatchdog = asks;
+  await new Promise((done) => setTimeout(done, 1_500));
+  assert.equal(asks, askedByWatchdog, "no ask after the watchdog");
+  // A phone clock running ahead makes a new fix look old: asked again, a fix taken after the first is new.
+  const ahead = now - 5 * 60_000;
+  let n = 0;
+  const skewed: GeoApi = { getCurrentPosition: (success) => success({ coords: { latitude: 38.9, longitude: -77.03, accuracy: 8 }, timestamp: ahead + 1_000 * n++ }) };
+  assert.deepEqual(await locate(env(skewed)), { ok: true, fix: { point: [-77.03, 38.9], accuracyM: 8 } });
+  assert.equal(n, 2);
 });
