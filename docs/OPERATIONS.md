@@ -2503,6 +2503,22 @@ be read answers 503 `transit_unavailable` ("Transit times are not available on t
 now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer 503 too
 (the station cards then show no times). Every other ride type is unaffected.
 
+**The map's transit layer (v0.44.0).** The same file feeds `GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
+the stations and bus stops inside the map's view (`core.transit.map_stops`), each with `bike`
+`yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
+for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
+taken as yes, its card says "Bike rule unclear"),
+which the map draws with its Rail stations switch (no switch of their own;
+`frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
+6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
+left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
+250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
+rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
+limited to 120 a minute per address (`ratelimit.TRANSIT_STOPS`). Without the file the answer is no
+stops, and the map shows Metro and the Penn Line as before; a file that cannot be read is a 503 and
+draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
+(the buses within 30 m), and its trains otherwise.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
@@ -2510,7 +2526,7 @@ Once a build includes WMATA's rail GTFS, it replaces the typical timetable with 
 When WMATA changes its published hours or train frequency, edit `hours` and `lines` in
 metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line/<colour>/info`).
 
-**Build it on the home PC.** The agencies' servers cannot be reached from the cloud.
+**Build it on the home PC.** Some agencies' servers cannot be reached from the cloud.
 
     export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
@@ -2520,7 +2536,9 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
 - The fetch writes one zip per system in `src/core/transitdata/systems.json`, plus a README with
   each zip's URL, size, sha256 and time. The key is read from the environment variable only and is
   never printed. `--only marc` fetches one system. The systems: WMATA Metro and Metrobus (key),
-  MARC, Light RailLink, Metro SubwayLink and VRE (`--only vre`; no key). A failed download says its
+  MARC, Light RailLink, Metro SubwayLink, VRE and, since 2026-12-18, the bus agencies and
+  Pittsburgh's rail below (no key). A zip several systems share (`prt-gtfs.zip`: PRT's buses,
+  light rail and inclines; `hrt-gtfs.zip`) is fetched once. A failed download says its
   HTTP status: a 401 or 403 from WMATA means the key is wrong or expired, and is not retried; a
   5xx or a network error is retried 3 times.
 - The build prints a report: stops and patterns per system, any Metro platform it could not match
@@ -2533,6 +2551,53 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
   `shapes.txt`, a bus, or Metro on its typical timetable is drawn straight from stop to stop, as
   before. A schedule built before this keeps working, with straight lines, until the next refresh.
+
+**More systems (2026-12-18).** The owner: rail "if they allow bikes and have reasonable headways",
+and "Do all the busses too". systems.json now also lists LocalLink (MDOT MTA), Ride On, Fairfax
+Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_routes` takes the
+bike off its commuter routes, which need a permit), OmniRide (none on its commuter Express buses
+or route 60), Frederick TransIT, RTA, GRTC, Charlottesville CAT, WATA, HRT's buses, PRT's buses,
+light rail (bikes on and off only at the stations PRT's feed names "... STATION", our stand-in
+for its high platforms) and inclines, Mountain Line (Morgantown), MCAT, LeeTran and Collier CAT,
+each with its agency's bike rule and page. A system missing its zip is left out, as before, so
+the fetch and build need nothing new; just run them. Measured 2026-12-18 from the cloud with
+every new feed but Mountain Line, LeeTran and Collier CAT (their servers refused the cloud) and
+without WMATA's: the build took 21 s and 250 MB, the file grew from 0.36 MB to 7.0 MB (1.2 MB
+gzipped; 27,107 stops, 1,993 patterns), and a plan took 0.04 to 0.25 s. Ride On's, GRTC's and WATA's feeds then ended inside the 45 days:
+the build warns, and they drop out of plans on that day until fetched again.
+
+**Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
+require bikes, like walk plus transit", "It's very rare to have transit not include bikes", and
+Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `none`: Washington County
+Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
+(`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
+pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
+bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
+Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
+MDOT MTA Commuter Bus, Annapolis Transit, Anne Arundel County's buses, the Towson Loop, the Charm
+City Circulator, Harford Transit LINK, Carroll Transit, Charles County VanGO, Calvert, St. Mary's
+STS, Washington County Transit, Allegany County Transit, PanTran (Martinsburg), FXBGO, WinTran,
+Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, HRT's
+Tide (light rail; `route_types` 0 of `hrt-gtfs.zip`), Valley Metro (Roanoke), Blacksburg Transit,
+GLTC (Lynchburg), and Beaver County, Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
+Transit, FACT, IndiGO and CamTran in Pennsylvania, and Breeze (Sarasota); docs/SOURCES.md has each
+one's rule and page. Measured 2026-12-18 from the cloud with every feed but WMATA's, Mountain Line,
+LeeTran, Collier CAT and FXBGO (their servers refused the cloud; the host fetches them): the fetch
+took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipped; 36,466 stops,
+3,288 patterns). The api reads and parses that file in 0.6 s (`transit.load`, measured 2026-12-19,
+three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
+and Mid Mon Valley's 2027-01-17: the build warns, as above.
+
+**Feeds to check at each refresh.** These ran short of the 45 days when last fetched, or are
+fetched from an address with a date or version in it that the agency replaces with each new
+timetable; check each before building, and update systems.json's `feed.url` where it moved:
+
+- Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
+  Ride On, GRTC and WATA (each inside the 45 days).
+- A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
+
+A system whose timetable has run out drops from the map's transit layer and from plans on its last
+day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
 
 **Refresh at least every 45 days.** The file holds 45 days of service from the build date
 (`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on

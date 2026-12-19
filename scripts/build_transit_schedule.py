@@ -2,9 +2,10 @@
 """Compact the region's static GTFS feeds into the transit ride types' schedule (core.transit).
 
 TRANSIT-ASSIST. The API reads one JSON file, `<DATA_ROOT>/tiles/transit/transit-schedule.json`. This
-writes it from the GTFS zips `scripts/fetch_transit_gtfs.py` downloads on the host, one per system
-in src/core/transitdata/systems.json (WMATA Metro and Metrobus, MARC, Light RailLink, Metro
-SubwayLink, VRE), and from the Metro stations, entrances and elevators the repository already
+writes it from the GTFS zips `scripts/fetch_transit_gtfs.py` downloads on the host, one per feed
+in src/core/transitdata/systems.json (WMATA Metro and Metrobus, MDOT MTA, VRE, the bus agencies,
+Pittsburgh Regional Transit and the rest; a system keeps only its `route_types` from a shared
+feed), and from the Metro stations, entrances and elevators the repository already
 carries (frontend/src/rail-data/):
 
     python3 scripts/build_transit_schedule.py --feeds ~/rmdata/transit \\
@@ -30,12 +31,13 @@ What is kept, and nothing else (core.transit's docstring has the method):
   stations are their GTFS stations (a platform's parent; with no parent, the platforms of one
   name but for their way, "nb" and "sb", within `PLATFORM_M`: MARC's), `bike` true at every
   one (the owner, 2026-10-12: every station has a ramp or an elevator, and stairs will do in a
-  pinch; GTFS `wheelchair_boarding` is not read). Bus stops are kept as they are, `bike` true
-  (the rack is at the curb).
+  pinch; GTFS `wheelchair_boarding` is not read), but where the system's own rule names the
+  stations a bike may use (systems.json `bike.stations_named`), the others are `no_bike`. Bus
+  stops are kept as they are, `bike` true (the rack is at the curb).
 - **patterns:** per stop order of each route, the median run time from its first stop to each
   later one per band of the service day (core.transit.BANDS), and every trip's departure from the
   first stop by service id, with whether the trip takes a bike (systems.json `bike.vehicle`;
-  `trip` reads GTFS `bikes_allowed`).
+  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none).
 
 Times past 24:00 stay on their service day, as GTFS writes them. The file is the agencies' data,
 derived: it stays on the host and is never committed (docs/SOURCES.md).
@@ -52,6 +54,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import statistics
 import sys
 import zipfile
@@ -339,7 +342,9 @@ def route_names(feed, metro: bool, long_first: bool = False, line: bool = False)
         elif line and line_name(long):
             out[row["route_id"]] = line_name(long)
         elif long_first:
-            out[row["route_id"]] = long or short or row["route_id"]
+            # PRT writes its lines in capitals ("RED LINE"): said "Red Line".
+            spoken = long.title() if long and long == long.upper() else long
+            out[row["route_id"]] = spoken or short or row["route_id"]
         else:
             out[row["route_id"]] = short or long or row["route_id"]
     return out
@@ -350,6 +355,29 @@ def band_index(minute: float) -> int | None:
         if start <= minute < end:
             return index
     return None
+
+
+def kept_routes(feed, config: dict) -> tuple[set[str] | None, set[str]]:
+    """The route ids a system keeps from its feed, and those whose trips take no bike.
+
+    systems.json `route_types`: only routes of these GTFS route types (one agency's feed can hold
+    several systems: PRT's buses, its light rail and its inclines). None keeps every route.
+    `bike.no_routes`: a pattern matched in full against a route's short name (else its id), for
+    the routes whose buses carry no bike by the agency's own rule (OmniRide's commuter Express);
+    their trips are kept for the walking ride types, with no bike."""
+    types = {str(t) for t in config.get("route_types") or ()}
+    no_bike = config["bike"].get("no_routes")
+    pattern = re.compile(no_bike) if no_bike else None
+    kept: set[str] | None = set() if types else None
+    without: set[str] = set()
+    for row in _rows(feed, "routes.txt"):
+        route = row["route_id"]
+        if kept is not None and (row.get("route_type") or "").strip() in types:
+            kept.add(route)
+        short = (row.get("route_short_name") or "").strip() or route
+        if pattern is not None and pattern.fullmatch(short):
+            without.add(route)
+    return kept, without
 
 
 def _bike_of(rule: str, row: dict) -> int:
@@ -381,21 +409,39 @@ def interpolated(rows: list[tuple]) -> list[tuple[int, str, int]]:
     return out
 
 
-def patterns(feed, services: dict[str, str], names, stop_key, bike_rule: str) -> list[dict]:
+def patterns(
+    feed,
+    services: dict[str, str],
+    names,
+    stop_key,
+    bike_rule: str,
+    routes: set[str] | None = None,
+    no_bike: frozenset[str] | set[str] = frozenset(),
+) -> list[dict]:
     """Per (route, stop order): median runs per band, and each trip's first departure (minutes
     of the service day, times two, plus 1 where it takes a bike) by service id.
 
     `stop_key` maps a GTFS stop id to the output's stop index, or None to drop the stop.
+    `routes` (`kept_routes`): only these route ids' trips, None for all; `no_bike`: route ids
+    whose trips take no bike.
     """
+
+    def wanted(row) -> bool:
+        return row["service_id"] in services and (routes is None or row["route_id"] in routes)
+
     trips = {
-        row["trip_id"]: (row["route_id"], row["service_id"], _bike_of(bike_rule, row))
+        row["trip_id"]: (
+            row["route_id"],
+            row["service_id"],
+            0 if row["route_id"] in no_bike else _bike_of(bike_rule, row),
+        )
         for row in _rows(feed, "trips.txt")
-        if row["service_id"] in services
+        if wanted(row)
     }
     shape_of = {
         row["trip_id"]: (row.get("shape_id") or "").strip()
         for row in _rows(feed, "trips.txt")
-        if row["service_id"] in services
+        if wanted(row)
     }
     times: dict[str, list[tuple[int, str, int]]] = {}
     for row in _rows(feed, "stop_times.txt"):
@@ -635,9 +681,14 @@ def _platform_station(name: str) -> str:
     return " ".join(words[:-1]) if len(words) > 1 and words[-1] in PLATFORM_WAYS else name.strip()
 
 
-def station_stop_key(feed, stops: _Stops, system: int):
+def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = None):
     """A rail system's stations: each platform goes to its parent station, or with no parent, to
-    the station of its name without its way ("nb", "sb") within `PLATFORM_M`."""
+    the station of its name without its way ("nb", "sb") within `PLATFORM_M`.
+
+    `bike_named` (systems.json `bike.stations_named`): a bike boards and leaves only at the
+    stations whose GTFS name this pattern finds (PRT: bikes on and off the T only at its
+    high-platform stations); every other station is `no_bike`."""
+    named = re.compile(bike_named) if bike_named else None
     rows = _stops(feed)
     keys: dict[str, int] = {}
     entrances: dict[str, list] = {}
@@ -676,6 +727,11 @@ def station_stop_key(feed, stops: _Stops, system: int):
                     "bike": True,
                     "entrances": entrances.get(station_id) or [point],
                     "system": system,
+                    **(
+                        {"no_bike": True}
+                        if named is not None and not named.search(place.get("stop_name") or "")
+                        else {}
+                    ),
                 }
             )
         keys[stop_id] = keys[station_id]
@@ -762,7 +818,8 @@ def build(
             elif config["mode"] == "bus":
                 key = bus_stop_key(feed, stops, system)
             else:
-                key = station_stop_key(feed, stops, system)
+                key = station_stop_key(feed, stops, system, config["bike"].get("stations_named"))
+            routes, no_bike = kept_routes(feed, config)
             found = patterns(
                 feed,
                 calendar,
@@ -774,6 +831,8 @@ def build(
                 ),
                 key,
                 config["bike"]["vehicle"],
+                routes,
+                no_bike,
             )
             # Rail's tracks (a bus runs the streets the map shows already; its shapes would be
             # most of the file).
@@ -791,6 +850,17 @@ def build(
                 drawn += 1
         if tracks:
             report.append(f"{config['id']}: {drawn} of {len(found)} patterns follow their track")
+        # A `trip` rule reads the feed's `bikes_allowed`: a feed that stops saying it takes the
+        # bike off every trip, so say so (systems.json: use `all` where the agency's rule allows).
+        if (
+            config["bike"]["vehicle"] == "trip"
+            and found
+            and not any(d % 2 for p in found for deps in p["trips"].values() for d in deps)
+        ):
+            report.append(
+                f"{config['id']}: no trip says bikes_allowed 1, so a bike boards none of its"
+                " trips: check the feed or set bike.vehicle in systems.json"
+            )
         for pattern in found:
             pattern["system"] = system
             pattern["trips"] = {str(index[sid]): deps for sid, deps in pattern["trips"].items()}
