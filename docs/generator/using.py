@@ -195,7 +195,8 @@ F = "use-layers"
 g = []
 secs = [("Traffic stress", "the stress map, lanes on busy roads, junctions, hazards"),
         ("Water and restrooms", "fountains, restrooms, repair stands, racks" if common.V170 else "fountains, taps, restrooms, repair stands"),
-        ("Rail stations", "Metro and MARC; closures and elevator outages"),
+        ("Rail stations", "Rail and bus stops; closures and elevator outages" if common.V440
+         else "Metro and MARC; closures and elevator outages"),
         ("Bikeshare and e-bikes", "Capital Bikeshare docks, bikes and room"),
         ("Places to see", "museums, gardens, viewpoints"),
         ("Trails and terrain", "trail ratings, climbs, topo lines")]

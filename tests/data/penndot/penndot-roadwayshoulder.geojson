@@ -1,0 +1,125 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.46
+     ],
+     [
+      -79.998,
+      40.46
+     ],
+     [
+      -79.996,
+      40.46
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 301,
+    "ST_RT_NO": "0100",
+    "SEG_BGN": "0002",
+    "SEG_END": "0002",
+    "SHLD_SIDE_IND": "L",
+    "SHLD_TYPE": "01",
+    "SHLD_PAVE_WIDTH": 0,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.46
+     ],
+     [
+      -79.998,
+      40.46
+     ],
+     [
+      -79.996,
+      40.46
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 302,
+    "ST_RT_NO": "0100",
+    "SEG_BGN": "0002",
+    "SEG_END": "0002",
+    "SHLD_SIDE_IND": "R",
+    "SHLD_TYPE": "07",
+    "SHLD_PAVE_WIDTH": 10,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.996,
+      40.46
+     ],
+     [
+      -79.994,
+      40.46
+     ],
+     [
+      -79.992,
+      40.46
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 303,
+    "ST_RT_NO": "0100",
+    "SEG_BGN": "0004",
+    "SEG_END": "0004",
+    "SHLD_SIDE_IND": "L",
+    "SHLD_TYPE": "07",
+    "SHLD_PAVE_WIDTH": 4,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.996,
+      40.46
+     ],
+     [
+      -79.994,
+      40.46
+     ],
+     [
+      -79.992,
+      40.46
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 304,
+    "ST_RT_NO": "0100",
+    "SEG_BGN": "0004",
+    "SEG_END": "0004",
+    "SHLD_SIDE_IND": "R",
+    "SHLD_TYPE": "07",
+    "SHLD_PAVE_WIDTH": 4,
+    "SIDE_IND": "1"
+   }
+  }
+ ]
+}

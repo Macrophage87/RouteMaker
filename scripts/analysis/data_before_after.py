@@ -113,6 +113,7 @@ def main() -> int:
             feature_id=row["id"],
             coordinates=[tuple(c) for c in row["coordinates"]],
             facts=agency_roads.RoadFacts.from_json(row["facts"]),
+            layer=row.get("layer"),
         )
         for row in json.loads(args.roadway.read_text())
     )
@@ -203,12 +204,17 @@ def main() -> int:
 
         tags_of = {w.osm_id: w.tags for w in ways}
         # The rebuild's own overlay wiring (`pipeline.run`'s classification stage).
-        overlays = conflation.overlay_road_facts(ways, agg, div, separate_roads)
+        overlays = conflation.overlay_road_facts(ways, agg, div, separate_roads, urban_ways=urban)
         # The same with one OWNER-DECISIONS 190 row left out at a time, so the report can say
         # what each row does to the tiers on its own.
         without = {
             row: conflation.overlay_road_facts(
-                ways, agg, div, separate_roads, rows=agency_roads.ROWS_190 - {row}
+                ways,
+                agg,
+                div,
+                separate_roads,
+                rows=agency_roads.ROWS_190 - {row},
+                urban_ways=urban,
             )
             for row in sorted(agency_roads.ROWS_190)
         }

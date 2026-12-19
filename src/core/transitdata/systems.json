@@ -1,5 +1,5 @@
 {
-  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted on the host (scripts/fetch_transit_gtfs.py, scripts/build_transit_schedule.py; docs/OPERATIONS.md). The feeds and the file built from them are never committed (docs/SOURCES.md). `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike (unclear bike access is closed). `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time.",
+  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted on the host (scripts/fetch_transit_gtfs.py, scripts/build_transit_schedule.py; docs/OPERATIONS.md). The feeds and the file built from them are never committed (docs/SOURCES.md). `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds on either side's platform (the T: high platforms only). Rail is listed where the agency's own rule lets a bike on and service is reasonably frequent (our judgment, not measured; the owner, 2026-12-18: rail \"if they allow bikes and have reasonable headways\"); every fixed-route bus agency with a current feed and stops in the map's areas (the owner: \"Do all the busses too\"), with its bike rule, none, or unclear.",
   "systems": [
     {
       "id": "wmata-rail",
@@ -109,6 +109,928 @@
         "source": "https://www.vre.org/about/onboard-policies/"
       },
       "credit": "VRE GTFS (scheduled times)"
+    },
+    {
+      "id": "mta-local-bus",
+      "name": "LocalLink",
+      "operator": "MDOT MTA",
+      "mode": "bus",
+      "words": "LocalLink {route}",
+      "idle_notes": false,
+      "feed": {"file": "mta-local-bus-gtfs.zip", "url": "https://feeds.mta.maryland.gov/gtfs/local-bus"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.mta.maryland.gov/bike"
+      },
+      "credit": "MDOT MTA GTFS (scheduled times)"
+    },
+    {
+      "id": "ride-on",
+      "name": "Ride On",
+      "operator": "Montgomery County DOT",
+      "mode": "bus",
+      "words": "Ride On {route}",
+      "idle_notes": false,
+      "feed": {"file": "ride-on-gtfs.zip", "url": "https://www.montgomerycountymd.gov/DOT-Transit/Resources/Files/GTFS/RideOnGTFS.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://montgomerycountymd.gov/DOT-Transit/routesandschedules/brochures/bike_program.html"
+      },
+      "credit": "Montgomery County DOT GTFS (scheduled times)"
+    },
+    {
+      "id": "fairfax-connector",
+      "name": "Fairfax Connector",
+      "operator": "Fairfax County",
+      "mode": "bus",
+      "words": "Connector {route}",
+      "idle_notes": false,
+      "feed": {"file": "fairfax-connector-gtfs.zip", "url": "https://www.fairfaxcounty.gov/connector/sites/connector/files/Assets/connector_gtfs.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.fairfaxcounty.gov/connector/riders/bike"
+      },
+      "credit": "Fairfax Connector GTFS (scheduled times). Visit fairfaxconnector.com for more information"
+    },
+    {
+      "id": "dash",
+      "name": "DASH",
+      "operator": "Alexandria Transit Company",
+      "mode": "bus",
+      "words": "DASH {route}",
+      "idle_notes": false,
+      "feed": {"file": "dash-gtfs.zip", "url": "https://dashbus.com/google_transit.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.dashbus.com/bike/"
+      },
+      "credit": "Alexandria Transit Company GTFS (scheduled times)"
+    },
+    {
+      "id": "art",
+      "name": "ART",
+      "operator": "Arlington Transit",
+      "mode": "bus",
+      "words": "ART {route}",
+      "idle_notes": false,
+      "feed": {"file": "art-gtfs.zip", "url": "https://www.arlingtontransit.com/shared/content/gtfs/art/google_transit.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.arlingtontransit.com/rider-info-fares/how-to-ride/"
+      },
+      "credit": "Arlington Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "cue",
+      "name": "CUE",
+      "operator": "City of Fairfax",
+      "mode": "bus",
+      "words": "CUE {route}",
+      "idle_notes": false,
+      "feed": {"file": "cue-gtfs.zip", "url": "https://www.fairfaxva.gov/files/assets/city/v/2/public-works/documents/schedules-and-maps/cue-gtfs.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.fairfaxva.gov/cycling"
+      },
+      "credit": "City of Fairfax GTFS (scheduled times)"
+    },
+    {
+      "id": "loudoun",
+      "name": "Loudoun County Transit",
+      "operator": "Loudoun County",
+      "mode": "bus",
+      "words": "Loudoun {route}",
+      "idle_notes": false,
+      "feed": {"file": "loudoun-gtfs.zip", "url": "https://www.loudoun.gov/loudountransitgtfs"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Local buses: use the front bike rack.",
+        "source": "https://www.loudoun.gov/localbus",
+        "no_routes": "[124568][0-9][0-9]"
+      },
+      "credit": "Loudoun County GTFS (scheduled times)"
+    },
+    {
+      "id": "omniride",
+      "name": "OmniRide",
+      "operator": "PRTC",
+      "mode": "bus",
+      "words": "OmniRide {route}",
+      "idle_notes": false,
+      "feed": {"file": "omniride-gtfs.zip", "url": "https://omniride.com/omniride/assets/File/google_transit.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Front rack; none on Express buses.",
+        "source": "https://www.omniride.com/services/general-rider-information/policies/",
+        "no_routes": "60|[0-9]{3}([-A-Z].*)?|SLC"
+      },
+      "credit": "PRTC GTFS (scheduled times)"
+    },
+    {
+      "id": "frederick-transit",
+      "name": "TransIT",
+      "operator": "Frederick County",
+      "mode": "bus",
+      "words": "TransIT {route}",
+      "idle_notes": false,
+      "feed": {"file": "frederick-transit-gtfs.zip", "url": "https://passio3.com/frederick/passioTransit/gtfs/google_transit.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://frederickcountymd.gov/Faq.aspx?QID=616"
+      },
+      "credit": "Frederick County TransIT GTFS (scheduled times)"
+    },
+    {
+      "id": "rta",
+      "name": "RTA",
+      "operator": "RTA Central Maryland",
+      "mode": "bus",
+      "words": "RTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "rta-gtfs.zip", "url": "https://data.trilliumtransit.com/gtfs/centralmarylandrta-md-us/centralmarylandrta-md-us.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.transitrta.com/bike-to-work-week-2022/"
+      },
+      "credit": "RTA Central Maryland GTFS (scheduled times)"
+    },
+    {
+      "id": "grtc",
+      "name": "GRTC",
+      "operator": "GRTC",
+      "mode": "bus",
+      "words": "GRTC {route}",
+      "idle_notes": false,
+      "feed": {"file": "grtc-gtfs.zip", "url": "https://www.ridegrtc.com/wp-content/uploads/2025/02/gtfs.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.ridegrtc.com/rider-guide/how-to-ride/"
+      },
+      "credit": "GRTC GTFS (scheduled times)"
+    },
+    {
+      "id": "cat-charlottesville",
+      "name": "CAT",
+      "operator": "Charlottesville Area Transit",
+      "mode": "bus",
+      "words": "CAT {route}",
+      "idle_notes": false,
+      "feed": {"file": "cat-charlottesville-gtfs.zip", "url": "https://apps.charlottesville.gov/publicfiles/GTFS.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://catchacat.org/getting-around/bike-and-ride/"
+      },
+      "credit": "Charlottesville Area Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "wata",
+      "name": "WATA",
+      "operator": "Williamsburg Area Transit Authority",
+      "mode": "bus",
+      "words": "WATA {route}",
+      "idle_notes": false,
+      "feed": {"file": "wata-gtfs.zip", "url": "https://gtfs.wata.cadavl.com/WATA/GTFS/GTFS_WATA.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://gowata.org/162/Bike-Rack-Instructions"
+      },
+      "credit": "Williamsburg Area Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "hrt-bus",
+      "name": "HRT",
+      "operator": "Hampton Roads Transit",
+      "mode": "bus",
+      "words": "HRT {route}",
+      "idle_notes": false,
+      "feed": {"file": "hrt-gtfs.zip", "url": "https://gtfs.gohrt.com/gtfs/google_transit.zip"},
+      "route_types": [3],
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://gohrt.com/customer-service/faqs/"
+      },
+      "credit": "Hampton Roads Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "prt-bus",
+      "name": "PRT",
+      "operator": "Pittsburgh Regional Transit",
+      "mode": "bus",
+      "words": "PRT {route}",
+      "idle_notes": false,
+      "feed": {"file": "prt-gtfs.zip", "url": "https://www.portauthority.org/developerresources/GTFS.zip"},
+      "route_types": [3],
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.rideprt.org/Services/bikes/"
+      },
+      "credit": "Pittsburgh Regional Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "prt-light-rail",
+      "name": "PRT Light Rail",
+      "operator": "Pittsburgh Regional Transit",
+      "mode": "light-rail",
+      "words": "the {route}",
+      "route_name": "long",
+      "idle_notes": true,
+      "feed": {"file": "prt-gtfs.zip", "url": "https://www.portauthority.org/developerresources/GTFS.zip"},
+      "route_types": [1],
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "stations_named": "STATION$",
+        "rule": "High-platform stations only; use the wheelchair space.",
+        "source": "https://www.rideprt.org/Services/bikes/"
+      },
+      "credit": "Pittsburgh Regional Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "prt-inclines",
+      "name": "PRT Inclines",
+      "operator": "Pittsburgh Regional Transit",
+      "mode": "light-rail",
+      "words": "the {route}",
+      "route_name": "long",
+      "idle_notes": true,
+      "feed": {"file": "prt-gtfs.zip", "url": "https://www.portauthority.org/developerresources/GTFS.zip"},
+      "route_types": [7],
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "Mon Incline: 1 bike, upper level; Duquesne: 2.",
+        "source": "https://www.rideprt.org/Services/bikes/"
+      },
+      "credit": "Pittsburgh Regional Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "mountain-line",
+      "name": "Mountain Line",
+      "operator": "Mountain Line Transit Authority",
+      "mode": "bus",
+      "words": "Mountain Line {route}",
+      "idle_notes": false,
+      "feed": {"file": "mountain-line-gtfs.zip", "url": "http://site.busride.org/google/google_transit.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.busride.org/bicycles"
+      },
+      "credit": "Mountain Line Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "mta-commuter-bus",
+      "name": "Commuter Bus",
+      "operator": "MDOT MTA",
+      "mode": "bus",
+      "words": "Commuter Bus {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "mta-commuter-bus-gtfs.zip",
+        "url": "https://feeds.mta.maryland.gov/gtfs/commuter-bus"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.mta.maryland.gov/bike"
+      },
+      "credit": "MDOT MTA GTFS (scheduled times)"
+    },
+    {
+      "id": "annapolis-transit",
+      "name": "Annapolis Transit",
+      "operator": "City of Annapolis",
+      "mode": "bus",
+      "words": "Annapolis {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "annapolis-transit-gtfs.zip",
+        "url": "https://annapolis.maps.arcgis.com/sharing/rest/content/items/c307923d57ab4871aff79491b4a1bfd3/data"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "trip",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.annapolis.gov/2260/About-the-Bike-Annapolis-Initiative"
+      },
+      "credit": "Annapolis Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "anne-arundel-transit",
+      "name": "Anne Arundel Transit",
+      "operator": "Anne Arundel County",
+      "mode": "bus",
+      "words": "Anne Arundel bus {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "anne-arundel-transit-gtfs.zip",
+        "url": "https://passio3.com/AnneC/passioTransit/gtfs/google_transit.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.aacounty.org/node/13455"
+      },
+      "credit": "Anne Arundel County GTFS (scheduled times)"
+    },
+    {
+      "id": "towson-loop",
+      "name": "Towson Loop",
+      "operator": "Baltimore County",
+      "mode": "bus",
+      "words": "the Towson {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "towson-loop-gtfs.zip",
+        "url": "https://passio3.com/towson/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the bike rack.",
+        "source": "https://www.baltimorecountymd.gov/county-news/2021/06/23/olszewski-announces-major-updates-for-the-towson-loop-circulator-service"
+      },
+      "credit": "Baltimore County GTFS (scheduled times)"
+    },
+    {
+      "id": "charm-city-circulator",
+      "name": "Charm City Circulator",
+      "operator": "Baltimore City DOT",
+      "mode": "bus",
+      "words": "the Circulator {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "charm-city-circulator-gtfs.zip",
+        "url": "https://s3.amazonaws.com/baltimorecity.gov.if-us-east-1/s3fs-public/2026-07/gtfs%20(1).zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.baltimorecity.gov/transportation/charm-city-circulator"
+      },
+      "credit": "Baltimore City DOT GTFS (scheduled times)"
+    },
+    {
+      "id": "harford-link",
+      "name": "Harford Transit LINK",
+      "operator": "Harford County",
+      "mode": "bus",
+      "words": "LINK {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "harford-link-gtfs.zip",
+        "url": "https://passio3.com/harford/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; no e-bikes.",
+        "source": "https://www.harfordcountymd.gov/DocumentCenter/View/26384/Ride-Guide---July-2024"
+      },
+      "credit": "Harford County GTFS (scheduled times)"
+    },
+    {
+      "id": "carroll-transit",
+      "name": "Carroll Transit",
+      "operator": "Carroll County",
+      "mode": "bus",
+      "words": "Carroll {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "carroll-transit-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11384/GTFS.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://carrollcountymd.gov/government/directory/public-works/transit"
+      },
+      "credit": "Carroll County GTFS (scheduled times)"
+    },
+    {
+      "id": "vango",
+      "name": "VanGO",
+      "operator": "Charles County",
+      "mode": "bus",
+      "words": "VanGO {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "vango-gtfs.zip",
+        "url": "https://charlescounty.tripshot.com/v1/gtfs/feed/VanGO"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://charlescountymd.gov/services/transportation/vango-public-transportation"
+      },
+      "credit": "Charles County GTFS (scheduled times)"
+    },
+    {
+      "id": "calvert-transit",
+      "name": "Calvert Transit",
+      "operator": "Calvert County",
+      "mode": "bus",
+      "words": "Calvert {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "calvert-transit-gtfs.zip",
+        "url": "https://passio3.com/calvertmd/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://calvertcountymd.gov/1034/Public-Transportation"
+      },
+      "credit": "Calvert County GTFS (scheduled times)"
+    },
+    {
+      "id": "st-marys-sts",
+      "name": "STS",
+      "operator": "St. Mary's County",
+      "mode": "bus",
+      "words": "STS {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "st-marys-sts-gtfs.zip",
+        "url": "https://gis.stmaryscountymd.gov/Downloads/GTFS/STS_GTFS_Schedule_11_19_25.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Bikes ride in the rear space, after wheelchairs.",
+        "source": "https://www.stmaryscountymd.gov/DPW/OurRiders/"
+      },
+      "credit": "St. Mary's County GTFS (scheduled times)"
+    },
+    {
+      "id": "washington-county-transit",
+      "name": "Washington County Transit",
+      "operator": "Washington County, Maryland",
+      "mode": "bus",
+      "words": "the {route} bus",
+      "idle_notes": false,
+      "feed": {
+        "file": "washington-county-transit-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11756/WCT_MD_GTFS.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "none",
+        "rule": "No bikes.",
+        "source": "https://www.washco-md.net/wp-content/uploads/WCT-Schedule.pdf"
+      },
+      "credit": "Washington County Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "allegany-transit",
+      "name": "Allegany County Transit",
+      "operator": "Allegany County",
+      "mode": "bus",
+      "words": "the {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "allegany-transit-gtfs.zip",
+        "url": "https://atcgtfsdownload.itcurves.us/DownloadGtfs"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://alleganygov.org/315"
+      },
+      "credit": "Allegany County GTFS (scheduled times)"
+    },
+    {
+      "id": "pantran",
+      "name": "PanTran",
+      "operator": "Eastern Panhandle Transit Authority",
+      "mode": "bus",
+      "words": "PanTran {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "pantran-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11735/EPTA_WV_GTFS.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://eptawv.com/rider-policies"
+      },
+      "credit": "Eastern Panhandle Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "fxbgo",
+      "name": "FXBGO",
+      "operator": "City of Fredericksburg",
+      "mode": "bus",
+      "words": "FXBGO {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "fxbgo-gtfs.zip",
+        "url": "https://www.fredericksburgva.gov/DocumentCenter/View/31122/FXBGO-GTFS---CY2026"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://ridefxbgo.com/"
+      },
+      "credit": "City of Fredericksburg GTFS (scheduled times)"
+    },
+    {
+      "id": "wintran",
+      "name": "WinTran",
+      "operator": "City of Winchester",
+      "mode": "bus",
+      "words": "WinTran {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "wintran-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/wintran-va-us/wintran-va-us.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.winchesterva.gov/transit"
+      },
+      "credit": "WinTran GTFS (scheduled times)"
+    },
+    {
+      "id": "vrt",
+      "name": "VRT",
+      "operator": "Virginia Regional Transit",
+      "mode": "bus",
+      "words": "the VRT {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "vrt-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/vatransit-va-us/vatransit-va-us.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://vatransit.org/rider-rules/"
+      },
+      "credit": "Virginia Regional Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "hdpt",
+      "name": "HDPT",
+      "operator": "Harrisonburg Department of Public Transportation",
+      "mode": "bus",
+      "words": "HDPT {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "hdpt-gtfs.zip",
+        "url": "https://passio3.com/harrisonburg/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.jmu.edu/transportation/transit/index.shtml"
+      },
+      "credit": "Harrisonburg Department of Public Transportation GTFS (scheduled times)"
+    },
+    {
+      "id": "pat",
+      "name": "PAT",
+      "operator": "Petersburg Area Transit",
+      "mode": "bus",
+      "words": "PAT {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "pat-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/petersburg-va-us/petersburg-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://petersburgva.gov/Faq.aspx?QID=66"
+      },
+      "credit": "Petersburg Area Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "farmville",
+      "name": "FAB",
+      "operator": "Farmville Area Bus",
+      "mode": "bus",
+      "words": "FAB {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "farmville-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/farmville-va-us/farmville-va-us.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.farmvilleva.com/"
+      },
+      "credit": "Farmville Area Bus GTFS (scheduled times)"
+    },
+    {
+      "id": "beaver-county-transit",
+      "name": "BCTA",
+      "operator": "Beaver County Transit Authority",
+      "mode": "bus",
+      "words": "BCTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "beaver-county-transit-gtfs.zip",
+        "url": "https://bcta.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://bcta.com/"
+      },
+      "credit": "Beaver County Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "butler-transit",
+      "name": "BTA",
+      "operator": "Butler Transit Authority",
+      "mode": "bus",
+      "words": "BTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "butler-transit-gtfs.zip",
+        "url": "https://butlerivl.availtec.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Front rack; on commuter buses, the luggage bay.",
+        "source": "https://www.butlertransitauthority.com/Files/Admin/PDFs/Micromobility-Policy.pdf"
+      },
+      "credit": "Butler Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "ncata",
+      "name": "NCATA",
+      "operator": "New Castle Area Transit Authority",
+      "mode": "bus",
+      "words": "NCATA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "ncata-gtfs.zip",
+        "url": "https://ncata.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://newcastletransit.org/bike-n-bus/"
+      },
+      "credit": "New Castle Area Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "westmoreland-transit",
+      "name": "Westmoreland Transit",
+      "operator": "Westmoreland County Transit Authority",
+      "mode": "bus",
+      "words": "Westmoreland {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "westmoreland-transit-gtfs.zip",
+        "url": "https://wcta.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.westmorelandtransit.com/"
+      },
+      "credit": "Westmoreland County Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "mmvta",
+      "name": "MMVTA",
+      "operator": "Mid Mon Valley Transit Authority",
+      "mode": "bus",
+      "words": "MMVTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "mmvta-gtfs.zip",
+        "url": "https://mmvta.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.mmvta.com/"
+      },
+      "credit": "Mid Mon Valley Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "freedom-transit",
+      "name": "Freedom Transit",
+      "operator": "Washington County Transportation Authority",
+      "mode": "bus",
+      "words": "Freedom {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "freedom-transit-gtfs.zip",
+        "url": "https://freedom.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://freedom-transit.org/freedom-transit-fixed-bus-routes/freedom-transit-bus-riders-guide-fixed-routes/"
+      },
+      "credit": "Freedom Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "fact",
+      "name": "FACT",
+      "operator": "Fayette Area Coordinated Transportation",
+      "mode": "bus",
+      "words": "FACT {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "fact-gtfs.zip",
+        "url": "https://fact.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://factbus.com/"
+      },
+      "credit": "Fayette Area Coordinated Transportation GTFS (scheduled times)"
+    },
+    {
+      "id": "indigo",
+      "name": "IndiGO",
+      "operator": "Indiana County Transit Authority",
+      "mode": "bus",
+      "words": "IndiGO {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "indigo-gtfs.zip",
+        "url": "https://indigobus.availtec.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; none inside.",
+        "source": "https://www.indigobus.com/bike-n-ride"
+      },
+      "credit": "Indiana County Transit Authority GTFS (scheduled times)"
+    },
+    {
+      "id": "camtran",
+      "name": "CamTran",
+      "operator": "Cambria County Transit Authority",
+      "mode": "bus",
+      "words": "CamTran {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "camtran-gtfs.zip",
+        "url": "https://live.camtranbus.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; no e-bikes.",
+        "source": "https://www.camtranbus.com/services/rider-services/"
+      },
+      "credit": "CamTran GTFS (scheduled times)"
+    },
+    {
+      "id": "breeze",
+      "name": "Breeze",
+      "operator": "Sarasota County",
+      "mode": "bus",
+      "words": "Breeze {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "breeze-gtfs.zip",
+        "url": "https://breezerider.tripsparkhost.com/gtfs/Static/google_transit.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://sarasotacountyfl.qscend.com/311/knowledgebase/article/47934"
+      },
+      "credit": "Sarasota County Breeze Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "mcat",
+      "name": "MCAT",
+      "operator": "Manatee County Area Transit",
+      "mode": "bus",
+      "words": "MCAT {route}",
+      "idle_notes": false,
+      "feed": {"file": "mcat-gtfs.zip", "url": "https://realtimemcat.availtec.com/InfoPoint/GTFS-Zip.ashx"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.mymanatee.org/departments/mcat"
+      },
+      "credit": "Manatee County Area Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "leetran",
+      "name": "LeeTran",
+      "operator": "Lee County",
+      "mode": "bus",
+      "words": "LeeTran {route}",
+      "idle_notes": false,
+      "feed": {"file": "leetran-gtfs.zip", "url": "https://www.leegov.com/leetran/Documents/GTFS.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.leegov.com/leetran/Pages/Bicycles.aspx"
+      },
+      "credit": "LeeTran GTFS (scheduled times)"
+    },
+    {
+      "id": "collier-cat",
+      "name": "CAT (Collier)",
+      "operator": "Collier Area Transit",
+      "mode": "bus",
+      "words": "CAT {route}",
+      "idle_notes": false,
+      "feed": {"file": "collier-cat-gtfs.zip", "url": "https://cat.cadavl.com:4431/CAT/GTFS/GTFS_CAT.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.ridecat.com/rider-info/bike-n-ride/"
+      },
+      "credit": "Collier Area Transit GTFS (scheduled times)"
     }
   ]
 }

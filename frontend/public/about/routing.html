@@ -1190,7 +1190,8 @@ National Park Service alerts for the parks. So a closure in the District is usua
 advisory or a reviewer, not from an official work-zone record, and planned roadwork in the District
 can be missing until someone reports it. Virginia's feed also needs an access key, so it is read only
 where one is set up.</p>
-<p>These sources cover DC to Baltimore and Virginia. Southwest Florida has none yet, so a route there says "Road closures are not
+<p>These sources cover DC to Baltimore, Virginia and western Maryland. In Pennsylvania and West Virginia
+only the closure agent's pages (below) are read: no state work-zone feed yet. Southwest Florida has none of these, so a route there says "Road closures are not
 checked in this area: RouteMaker has no closure source here."</p>
 <figure id="fig-closures" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -1334,9 +1335,12 @@ there. A closure with no last day lasts the day, is extended each day while the 
 through" that day) and ends once it is
 gone. It is routed around, naming its agency and linking its alert. What the agent cannot place, such as a whole park
 or work that may leave the trail open, goes to the owner as before. A page with a closure the agent could not place is read again each hour, so a
-fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. Arlington
-and Prince George's have no page the agent reads yet. It also reads MPD's traffic advisories hourly; a street open to local
-traffic, or only posted no parking, is not closed.</li>
+fix to the map shows within the hour, and a closure already drawn stays while the map is unclear. The agent also reads Prince George's
+parks, more county road closures, park and trail pages in Virginia and Southwest Florida (and in western Maryland,
+Pittsburgh and West Virginia), and every National Park Service unit's alerts. Arlington has no page the
+agent reads yet. It also reads MPD's traffic advisories hourly; a street open to local
+traffic, or only posted no parking, is not closed; a road closed to motor vehicles is, unless the page lets
+bikes through.</li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
 <li><strong>Go round</strong> in a ride marks the road ahead closed for that ride only. Where a
@@ -1768,7 +1772,7 @@ climbing.</li>
 <ol class="refs">
   <li id="ref-1">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a>. MIT.</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla/blob/3.9.1/src/sif/bicyclecost.cc">src/sif/bicyclecost.cc</a> (3.9.1). MIT.</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.43.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.44.0).</li>
   <li id="ref-4">District Department of Transportation. <a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">Pavement Condition Index</a> (FY 2025, 2025). DC GIS map service.</li>
   <li id="ref-5">Oregon Department of Transportation. <a href="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf">Analysis Procedures Manual, chapter 14</a> (version 2).</li>
   <li id="ref-6">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
@@ -1782,7 +1786,7 @@ climbing.</li>
   <li id="ref-14">Council of the District of Columbia. <a href="https://code.dccouncil.gov/us/dc/council/laws/24-214">D.C. Law 24-214, Safer Streets Amendment Act of 2022</a> (2022). D.C. Law Library.</li>
   <li id="ref-15">Transportation Research Board. <a href="https://www.trb.org/Main/Blurbs/175169.aspx">Highway Capacity Manual, Exhibit 20-2</a> (6th edition, 2016).</li>
   <li id="ref-16">Martin, Milliken, Cobb, McCole and Coggan. <a href="https://doi.org/10.1123/jab.14.3.276">Validation of a mathematical model for road cycling power</a> (Journal of Applied Biomechanics 14, 1998).</li>
-  <li id="ref-17">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.43.0).</li>
+  <li id="ref-17">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.44.0).</li>
   <li id="ref-18">U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
   <li id="ref-19">Allen, Coggan and McGregor. <a href="https://books.google.com/books?vid=ISBN9781948006101">Training and Racing with a Power Meter</a> (3rd edition, ISBN 978-1-948006-10-1, 2019). VeloPress.</li>
   <li id="ref-20">American Council on Exercise. <a href="https://acefitness.org/certifiednewsarticle/888/ace-sponsored-research-validating-the-talk-test-as-a-measure-of-exercise-intensity">Validating the talk test as a measure of exercise intensity</a>.</li>
@@ -1807,7 +1811,7 @@ climbing.</li>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.44.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
