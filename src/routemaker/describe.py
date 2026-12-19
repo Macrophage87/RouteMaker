@@ -2553,10 +2553,32 @@ def _sections(
                     replace(a, bearing=a.bearing + shift) if a.bearing is not None else a
                     for a in content
                 ]
+                content = _turnaround_at_via(atoms, content, _turn_deg(last, start))
             out[-1] = (first_leg, atoms + content, [*inner, (leg, at)])
         else:
             out.append((leg, content, []))
     return out
+
+
+def _turnaround_at_via(before: list[Atom], content: list[Atom], turn: float) -> list[Atom]:
+    """`content`, the leg after a via point, with its first piece a U-turn (`Atom.retrace`)
+    where the route turns straight back there on the same way: an out-and-back with its
+    via point at the turnaround (Stephen, 2026-12-19, Mount Vernon Trail at the estate: no
+    U-turn cue). Each leg is traced on its own, so the router reads no turn where one
+    begins (`core.routing.pieces_of_trace`); the two legs meet on the via point's own
+    spot, so a line straight back from it goes back over the points it came in on."""
+    first = next((a for a in content if a.metres > 0), None)
+    last = next((a for a in reversed(before) if a.metres > 0), None)
+    if first is None or last is None or first.turn is not None or abs(turn) < UTURN_DEG:
+        return content
+    if not _same_way(last, first):
+        return content
+    i = content.index(first)
+    return [
+        *content[:i],
+        replace(first, turn=turn, retrace=True, choice=False),
+        *content[i + 1 :],
+    ]
 
 
 def walk_sentence(start_m: float, end_m: float) -> str:

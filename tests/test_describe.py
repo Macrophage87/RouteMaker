@@ -3437,6 +3437,30 @@ class TestUTurns:
         vias = [e["text"] for e in entries if e["kind"] == "via"]
         assert vias == ["Via point at 0.3 mi (0.6 km)."]
 
+    def test_a_u_turn_on_the_via_point_itself_is_said(self):
+        # Stephen, 2026-12-19: a via point at the turnaround of an out-and-back on the Mount
+        # Vernon Trail gave no U-turn cue. Each leg is traced on its own, so the second
+        # leg's first piece has no turn read; its line runs straight back.
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        back = [replace(a, bearing=190.0) for a in sligo(600, 190)]
+        for entries in d.describe_both([out, back], through={1}):
+            assert [e["turn"]["movement"] for e in entries if e["turn"]] == ["uturn"]
+            assert [e["kind"] for e in entries] == ["stretch", "via", "stretch"]
+
+    def test_a_sharp_turn_at_a_via_point_onto_another_way_is_no_u_turn(self):
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        back = road("B Trail", 1, 600, 190, 190, "path", "cycleway")
+        back = [replace(a, bearing=190.0) for a in back]
+        entries = d.describe([out, back], through={1})
+        assert "uturn" not in [e["turn"]["movement"] for e in entries if e["turn"]]
+
+    def test_a_via_point_ridden_straight_through_adds_no_turn(self):
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        on = [replace(a, bearing=12.0) for a in sligo(600, 12)]
+        entries = d.describe([out, on], through={1})
+        assert [e["kind"] for e in entries] == ["stretch", "via"]
+        assert not any(e["turn"] for e in entries)
+
     def test_a_u_turn_40_m_past_a_stop_is_said(self):
         legs = [sligo(560), flat(sligo(40), retraced(sligo(600, 180)))]
         for entries in d.describe_both(legs):
