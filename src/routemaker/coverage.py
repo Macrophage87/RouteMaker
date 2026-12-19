@@ -19,6 +19,7 @@ any of them is in the home area and a route runs from DC into Virginia.
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Iterable, Sequence
 
 Box = tuple[float, float, float, float]
@@ -104,10 +105,40 @@ def joined_area_of(lon: float, lat: float) -> str | None:
     joined area as the home area, for what needs to know which part it is (trail links)."""
     if in_box(_settings().COVERAGE_BBOX, lon, lat):
         return None
-    for name, boxes_of in joined().items():
-        if any(in_box(box, lon, lat) for box in boxes_of):
-            return name
-    return None
+    found = [
+        name
+        for name, boxes_of in joined().items()
+        if any(in_box(box, lon, lat) for box in boxes_of)
+    ]
+    if len(found) > 1:
+        # Joined areas' boxes overlap (Virginia's north box reaches western Maryland and
+        # West Virginia): the area whose outline holds the point wins; in neither outline (the
+        # outlines fill the overlap, so only a made-up one), the first listed.
+        from django.contrib.gis.geos import Point
+
+        config = getattr(_settings(), "COVERAGE_JOINED", None) or {}
+        for name in found:
+            outline = config[name].get("outline")
+            if outline and _outline_shape(str(outline)).covers(Point(lon, lat)):
+                return name
+    return found[0] if found else None
+
+
+_outlines = threading.local()
+
+
+def _outline_shape(path: str):
+    """The outline, prepared for quick point tests, with GeoDjango's GEOS: the api image has
+    it, while shapely is only in the pipeline image. One per thread, since a prepared
+    geometry builds its index on first use and is not safe to share."""
+    from django.contrib.gis.geos import GEOSGeometry
+
+    kept = getattr(_outlines, "kept", None)
+    if kept is None:
+        kept = _outlines.kept = {}
+    if path not in kept:
+        kept[path] = GEOSGeometry(json.dumps(outline_geometry(path))).prepared
+    return kept[path]
 
 
 def box_of(lon: float, lat: float) -> Box | None:

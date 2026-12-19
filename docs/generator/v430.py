@@ -266,7 +266,7 @@ PAGE_SOURCES = {
 STRESS_CITED = [
     ("cabi_trips", "trip history"), ("moco_lts", "fb903d1f"), (("ddot_lts", "ddot_roadway_block"), "Roadway Block"),
     (("mdot_lts", "mdot_lts_method"), "Maryland Bicycle"), ("osm", "OpenStreetMap"), ("alexandria", "Alexandria"),
-    (("ddot_volume", "vdot_volume", "mdot_aadt"), "Traffic counts"), ("tops", "TOPS"),
+    (("ddot_volume", "vdot_volume", "mdot_aadt", *(("penndot_rms",) if common.V440 else ())), "Traffic counts"), ("tops", "TOPS"),
     (("protrack", "dcwater", "wssc"), "Planned work"), (("mpd", "alertdc", "nps_alerts"), "Metropolitan Police"),
     ("ddot_pci", "Pavement Condition"), ("ddot20", "20 MPH"), (("md_wzdx", "vdot_wzdx", "wzdx_spec"), "Work Zone"),
     ("mdclosures", "Road Closure"), ("baltimore", "Baltimore"), ("furth", "Furth"), ("census", "TIGER"),

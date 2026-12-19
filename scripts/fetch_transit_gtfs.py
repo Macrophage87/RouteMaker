@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Download the region's static GTFS feeds on the host, once per data refresh.
 
-TRANSIT-ASSIST. One zip per system in src/core/transitdata/systems.json: WMATA Metro and
-Metrobus, MARC, Light RailLink, Metro SubwayLink and VRE (docs/SOURCES.md has each one's terms).
-WMATA's feeds need a developer key (WMATA Transit Data Terms of Use,
+TRANSIT-ASSIST. One zip per feed in src/core/transitdata/systems.json (WMATA Metro and Metrobus,
+MDOT MTA, VRE, the region's bus agencies, Pittsburgh Regional Transit and the rest; a zip several
+systems share is fetched once; docs/SOURCES.md has each one's bike rule and page). WMATA's feeds
+need a developer key (WMATA Transit Data Terms of Use,
 <https://developer.wmata.com/license>; register at <https://developer.wmata.com/signup/>): it is
 read from the environment variable the system names (`WMATA_API_KEY`) and sent only as WMATA's
-`api_key` request header; it is never printed, logged or written. MDOT MTA's and VRE's feeds need
-none.
+`api_key` request header; it is never printed, logged or written. The other feeds need none.
 
     export WMATA_API_KEY=...   # in the shell, from the operator's own records
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
@@ -85,10 +85,16 @@ def main(argv: list[str] | None = None) -> int:
     # failure) keeps the row that describes the zip still on disk.
     rows = readme_rows(args.out_dir / "README.md")
     failed = 0
+    # One agency's zip can hold several systems (PRT's buses, light rail and inclines): it is
+    # fetched once.
+    asked: set[str] = set()
     for system in systems:
         if args.only and system["id"] not in args.only:
             continue
         feed = system["feed"]
+        if feed["file"] in asked:
+            continue
+        asked.add(feed["file"])
         headers = {}
         if feed.get("key_env"):
             key = os.environ.get(feed["key_env"], "").strip()
@@ -131,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
             f" | `{digest}` | {when} |"
         )
         print(f"{feed['file']}: {len(body):,} bytes, sha256 {digest}")
-    order = [s["feed"]["file"] for s in systems]
+    order = list(dict.fromkeys(s["feed"]["file"] for s in systems))
     for file in sorted(rows, key=lambda f: (order.index(f) if f in order else len(order), f)):
         if (args.out_dir / file).exists():
             lines.append(rows[file])
