@@ -5,6 +5,9 @@ the map with Capital Bikeshare's, under the Layers sheet's one Bikeshare and e-b
 its defaults. Map display only: the Bikeshare ride types still plan with Capital Bikeshare alone
 (core.micromobility; docs/SOURCES.md, "POGOH").
 
+v0.45.0 (the owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops"): a
+commuter rail station's card (MARC, VRE) has a Timetable button listing the rest of today's trains.
+
 The acknowledgements row (R_CREDIT) is not gated on the release: it ships with the map's
 "POGOH (CC BY 4.0)" credit (frontend/src/lib/credits.json), which the map shows at once.
 """
@@ -65,6 +68,19 @@ busy. A calmer route it finds is offered with one button. Nothing is kept past 2
 }
 
 
+_CARD = """(bus stops: with a transit ride type)."""
+R_TIMETABLE = {
+    "using": [
+        (
+            _CARD,
+            _CARD + """ Commuter rail cards (MARC, VRE) have a <strong>Timetable</strong>
+button for the rest of today's trains.""",
+            1,
+        )
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -76,4 +92,6 @@ def apply(name: str, html: str) -> str:
     html = _replace(name, html, R_CREDIT)
     if not common.V450:
         return html
-    return _replace(name, _replace(name, html, R_POGOH), R_CALMER)
+    html = _replace(name, html, R_POGOH)
+    html = _replace(name, html, R_TIMETABLE)
+    return _replace(name, html, R_CALMER)

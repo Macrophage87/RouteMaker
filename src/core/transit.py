@@ -2651,7 +2651,8 @@ class LineTime:
     """One line's times at a station: `EVERY` (minutes between trains), `NEXT` (the next train
     one way: its destination and minute of `service_day`, the moment's own when None), or
     `NONE` (none more today that way; `today` False when none ran at all, and `toward` None for
-    both ways)."""
+    both ways). A commuter line's `NEXT` also carries `departures`: that way's trains left on
+    the same service day, the next first, each its minute and last stop (its timetable)."""
 
     stop: Stop
     system: System
@@ -2662,6 +2663,7 @@ class LineTime:
     depart: float | None = None
     today: bool = True
     service_day: date | None = None
+    departures: tuple[tuple[float, str], ...] = ()
 
 
 def _departures_at(active, pattern: Pattern, pos: int) -> list[float]:
@@ -2707,13 +2709,16 @@ def _every_min(times: list[float]) -> int | None:
     return max(1, round((seen[-1] - seen[0]) / (len(seen) - 1)))
 
 
-def station_times(schedule: Schedule, point, when: datetime, bus: bool = False) -> list[LineTime]:
+def station_times(
+    schedule: Schedule, point, when: datetime, bus: bool = False, timetable: bool = False
+) -> list[LineTime]:
     """The lines at the rail stops within `STATION_NEAR_M` of `point` (the nearest of each
     system), at `when`: in the schedule's system order, then its route order. Bus stops are left
     out, and beyond the installed window nothing is said. Between midnight and 3 am (the day
     before's service day), a way with no more trains that night gives the first one of the new
     day instead of "no more trains today". `bus`: the bus stops within `BUS_STOP_NEAR_M` instead,
-    a bus stop's card on the map's transit layer (`map_stops`)."""
+    a bus stop's card on the map's transit layer (`map_stops`). `timetable`: a commuter line's
+    `NEXT` carries its `departures` too (the card's Timetable)."""
     moment = moment_of(when)
     if not schedule.covers(moment.service_day):
         return []
@@ -2759,11 +2764,15 @@ def station_times(schedule: Schedule, point, when: datetime, bus: bool = False) 
             direction = _direction(schedule, pattern, references[pattern.route])
             routes.setdefault(pattern.route, {}).setdefault(direction, []).append((pattern, pos))
         for route, ways in routes.items():
-            out.extend(_line_times(schedule, active, moment, morning, stop, system, route, ways))
+            out.extend(
+                _line_times(schedule, active, moment, morning, stop, system, route, ways, timetable)
+            )
     return out
 
 
-def _line_times(schedule, active, moment, morning, stop, system, route, ways) -> list[LineTime]:
+def _line_times(
+    schedule, active, moment, morning, stop, system, route, ways, timetable=False
+) -> list[LineTime]:
     """One route's `LineTime`s at a stop, from its patterns there by direction; `morning` (the
     services and date of the new day, after midnight) gives a finished way its first train."""
     # direction -> (every departure today, the next ones: minute, pattern, service day or None)
@@ -2801,8 +2810,24 @@ def _line_times(schedule, active, moment, morning, stop, system, route, ways) ->
         if upcoming:
             at, pattern, day = upcoming[0]
             toward = schedule.stops[pattern.stops[-1]].name
+            departures: list[tuple[float, str]] = []
+            if timetable and system.mode not in FREQUENT_MODES:
+                # The way's timetable: one train per minute (two patterns' trips at once are one).
+                for minute, p, _day in upcoming:
+                    last = schedule.stops[p.stops[-1]].name
+                    if not departures or minute - departures[-1][0] >= 0.5:
+                        departures.append((minute, last))
             out.append(
-                LineTime(stop, system, route, NEXT, toward=toward, depart=at, service_day=day)
+                LineTime(
+                    stop,
+                    system,
+                    route,
+                    NEXT,
+                    toward=toward,
+                    depart=at,
+                    service_day=day,
+                    departures=tuple(departures),
+                )
             )
         else:
             # The destination of the way's longest pattern: where its trains went today.

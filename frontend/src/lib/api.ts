@@ -746,6 +746,8 @@ export interface StationLineTime {
   at: string | null;
   /** Whether the line runs at all today (that way). */
   today: boolean;
+  /** Asked with `all=1`: a commuter line's trains left today that way, the next first; null otherwise. */
+  departures?: { time: string; at: string; toward: string }[] | null;
   /** The system's timetable credit, as its plans carry it; absent from an older server. */
   credit?: string;
 }
