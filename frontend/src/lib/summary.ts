@@ -2,7 +2,7 @@
 import { bikeshareSaid } from "./bikeshare.ts";
 import { t } from "./i18n.ts";
 import { transitSaid } from "./transit.ts";
-import type { HillClimb, RouteResponse } from "./api.ts";
+import type { CalmSearch, HillClimb, RouteResponse } from "./api.ts";
 import { STRESS_TODAYS_TOP, TARGET_CEILING_RATIO } from "./dials.ts";
 
 /**
@@ -161,7 +161,8 @@ export function calmSearchNote(
     // Go, which keeps its sheet short (no walls of text).
     if (go) return null;
     const limited = route.calm_search?.limited;
-    const notes = [guardRunNote(route.calm_search), limited ? CROSSING_SEARCH_LIMITS[limited] : null].filter(Boolean);
+    const why = lookingLater(route.calm_search) ? CROSSING_LATER : limited ? CROSSING_SEARCH_LIMITS[limited] : null;
+    const notes = [guardRunNote(route.calm_search), why].filter(Boolean);
     return notes.length ? notes.join(" ") : null;
   }
   const search = route.calm_search;
@@ -191,7 +192,7 @@ export function calmSearchNote(
     );
     if (over !== null) notes.push(`It is ${formatDistance(over)} over your target, to avoid busier roads.`);
   } else {
-    const why = search?.limited ? CALM_SEARCH_LIMITS[search.limited] : undefined;
+    const why = lookingLater(search) ? CALM_LATER : search?.limited ? CALM_SEARCH_LIMITS[search.limited] : undefined;
     if (why) notes.push(why);
     // Past the target where the extra miles avoid enough busy road (OWNER-DECISIONS 271);
     // an older API's "target_distance" without `no_fit` says only how far.
@@ -254,6 +255,15 @@ const CALM_SEARCH_LIMITS: Record<string, string> = {
   long_ride: "The calmer-route search does not run on long rides, so this is the usual route for this ride type.",
   split: "The calmer-route search could not cut this long trip into legs, so this is the usual route for this ride type.",
 };
+
+// Where the server goes on looking on a trip this long (`calm_search.later`, core/calmer_later.py), the search does run:
+// after the route shows. A calmer route found takes the line's place ("Calmer route found.").
+const CALM_LATER = "On trips this long the calmer-route search runs after the route shows.";
+const CROSSING_LATER = "On trips this long the search for a way round busy crossings runs after the route shows.";
+
+function lookingLater(search: CalmSearch | null | undefined): boolean {
+  return !!search?.later && (search.limited === "span" || search.limited === "long_ride");
+}
 
 /**
  * Below the top of the slider (`calmSearchNote`): the crossing search's stops in one short line each (the owner hates

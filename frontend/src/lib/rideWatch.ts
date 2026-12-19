@@ -10,6 +10,7 @@
 import { LOCATE_MESSAGES, cleanAccuracy, failureFor, type LocateFailure } from "./geolocation.ts";
 import type { RideFix } from "./navigate.ts";
 import { t } from "./i18n.ts";
+import { noteFix } from "./seenFixes.ts";
 
 /** High accuracy, a fix at most 2 s old, and 15 s before the browser reports a timeout (plan section 2). */
 export const WATCH_OPTIONS = { enableHighAccuracy: true, maximumAge: 2_000, timeout: 15_000 } as const;
@@ -133,6 +134,7 @@ export function watchRide(
       if (!live) return;
       const { latitude, longitude } = position.coords;
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+      noteFix([longitude, latitude]);
       const speed = finite(position.coords.speed);
       const heading = finite(position.coords.heading);
       onFix({
