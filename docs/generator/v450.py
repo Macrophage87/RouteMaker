@@ -54,14 +54,16 @@ at each, and POGOH's in Pittsburgh.</li>""",
 }
 
 # The calmer-route search's later look (core/calmer_later.py; the owner, 2026-12-19: "Keep looking after showing
-# route"): its budget (calmer_later.BUDGET_S, 90 s) and the two minutes nothing of it outlives (KEEP_S).
+# route"): its budget (calmer_later.BUDGET_S, 90 s) and the two minutes nothing of it outlives (KEEP_S), or
+# five where every point is a typed place (KEEP_TYPED_S; the owner, 2026-12-19: "Longer for typed places").
 R_CALMER = {
     "architecture": [
         (
             """long rides over 93 mi [150 km] included. A route can have""",
             """long rides over 93 mi [150 km] included. Where the calmer-route search
-runs out of time, or does not run on a long trip, the route shows at once and the search keeps going for up to 90 seconds when
-the planner is not busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
+runs out of time, or does not run on a long trip, the route shows at once and the search keeps going when the planner is not
+busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes from your location, or 5 from typed
+places. A route can have""",
             1,
         ),
     ],
@@ -83,7 +85,8 @@ R_TIMETABLE = {
     "using": [
         (
             _CARD,
-            _CARD + """ Commuter rail cards (MARC, VRE) have a <strong>Timetable</strong>
+            _CARD
+            + """ Commuter rail cards (MARC, VRE) have a <strong>Timetable</strong>
 button for the rest of today's trains.""",
             1,
         )

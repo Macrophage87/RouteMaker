@@ -27,7 +27,7 @@ import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
-import { routeRegionSaid, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
+import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
 import {
@@ -1207,6 +1207,9 @@ export function App() {
   // Every point that came from a look-up, or a drag of one, for the link note (the start may be an earlier
   // one than `here`). Not capped: a few points of memory, and a cap could drop a start still in the plan.
   const [fromHere, setFromHere] = useState<LonLat[]>([]);
+  // For the route scheduler, made once: whether a plan's points are all typed places (lib/calmerLater.ts typedPlaces).
+  const fromHereRef = useRef(fromHere);
+  fromHereRef.current = fromHere;
   // Announcements, Brief or Full (Settings > Display): the rider's choice, kept on this device.
   const [announceChoice, setAnnounceChoice] = useState<AnnounceChoice>(() => readAnnounceChoice());
   // Go's start (the owner, 2026-10-11): the rider's location, asked for once when Go opens, never in Plan.
@@ -1574,6 +1577,7 @@ export function App() {
           quick: plan.quick,
           follow,
           followExact,
+          typedPlaces: typedPlaces(plan.points, fromHereRef.current),
         };
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
@@ -1671,6 +1675,7 @@ export function App() {
                 vias: viaIndices(plan.points, VIA_MARKS.isVia),
                 straight: drawnLegs(plan.points),
                 planId,
+                typedPlaces: typedPlaces(plan.points, fromHereRef.current),
               })
           : null,
       cancel: (planId: string) => cancelRoute(planId),

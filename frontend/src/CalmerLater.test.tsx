@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
 import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import type { CalmerLater, RouteResponse } from "./lib/api.ts";
-import { routeRegionSaid, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
+import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const RAN_OUT = "The calmer-route search ran out of time, so there may be a calmer route than this one.";
@@ -199,4 +199,26 @@ test("a trip this long: while the server looks, the note no longer says the sear
     const found = (await card(long(limited, "tok"), () => {}, "plan")).text();
     assert.ok(found.includes("Calmer route found.") && !found.includes("trips this long"), found);
   }
+});
+
+// The owner, 2026-12-19, "Longer for typed places": the server may keep a look five minutes only where no point is the
+// rider's location; a point from it (or a copy of its coordinates) keeps it to two.
+test("a plan is of typed places only where no point came from the rider's location", () => {
+  const here: [number, number] = [-77.03, 38.9];
+  const typed: [number, number] = [-77.05, 38.72];
+  assert.equal(typedPlaces([[-77.01, 38.91], typed], [here]), true);
+  assert.equal(typedPlaces([here, typed], [here]), false);
+  assert.equal(typedPlaces([typed, [-77.03, 38.9]], [here]), false, "the same coordinates, another array");
+  assert.equal(typedPlaces([typed], []), true);
+});
+
+test("the page keeps asking while the server still looks, past two minutes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let asks = 0;
+  const better = { ...route(null), distance_m: 70100 };
+  const ask = async () => (++asks < 56 ? ({ state: "looking" } as CalmerLater) : ({ state: "found", route: better } as CalmerLater));
+  const screen = await render(<Asker answer={route("five")} active ask={ask} />);
+  for (let i = 0; i < 56; i++) await act(async () => t.mock.timers.tick(5_000));
+  assert.equal(asks, 56);
+  assert.ok(screen.text().includes("found 70100"), screen.text());
 });

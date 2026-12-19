@@ -91,8 +91,9 @@ TEST_TOOLS = ("plan_route", "plan_metro_loop", "open_link")
 # `think` (the owner, 2026-12-19: "Especially on the MCP server, we should offer a 'time to
 # think' option"; a multi-day trip can wait for a better route, a commute cannot). Where the
 # plan's calm search ran out of time or did not run on a trip this long, the site's later look
-# (core/calmer_later.py: up to 90 s at the lowest priority, giving way to riders' plans, nothing
-# kept past two minutes) is started for it, and the same call sent again answers its calmer
+# (core/calmer_later.py: at the lowest priority, giving way to riders' plans; a connector's points
+# are places, never the rider's location, so up to 240 s, nothing kept past five minutes) is
+# started for it, and the same call sent again answers its calmer
 # route, or that the first call's draft stands.
 THINK_SCHEMA = {
     "type": "boolean",
@@ -114,17 +115,19 @@ THOUGHT = {
     "none": "no calmer route: the first call's draft stands; don't send again",
     "done": "no further look: the calm search finished or the planner was busy",
 }
-# The header that asks the site for the later look (core.calmer_later.HEADER).
-THINK_HEADER = {"X-Calmer-Later": "1"}
+# The header that asks the site for the later look (core.calmer_later.HEADER): `typed`, as the
+# points sent are place names or coordinates the assistant gives, with no "my location"
+# (the owner, 2026-12-19: "Longer for typed places").
+THINK_HEADER = {"X-Calmer-Later": "typed"}
 # When the first answer asks for the call again, how long the call sent again waits for the look
-# to end, and how often it asks: the look ends within two minutes of the first call's arrival,
-# so a call sent again at once waits most of it out. Our defaults, unmeasured.
+# to end, and how often it asks: the look ends within five minutes of the first call's arrival,
+# so a call sent again waits a good part of it out. Our defaults, unmeasured.
 THINK_RETRY_S = 10
 THINK_WAIT_S = 35.0
 THINK_POLL_S = 2.0
-# How long a look's token is kept from the first plan's start: the look's own two minutes
-# (core.calmer_later.KEEP_S).
-THINK_KEEP_S = 120.0
+# How long a look's token is kept from the first plan's start: the look's own five minutes for
+# typed places (core.calmer_later.KEEP_TYPED_S).
+THINK_KEEP_S = 300.0
 PLAN_BUDGET_S = 48  # the longest one plan can take: the site's long-plan budget, and a little
 # Another plan starts while one more as long as the longest timed so far, by this factor and
 # these seconds over, still fits before the call's deadline (as _best_order always has; the
@@ -681,14 +684,14 @@ class Api:
 
     def thought(self, body: dict) -> str | None:
         """The later look's token for a plan of `body` this rider asked to think about, while
-        its two minutes last."""
+        its five minutes last."""
         now = time.monotonic()
         self._thoughts = {k: v for k, v in getattr(self, "_thoughts", {}).items() if v[0] > now}
         kept = self._thoughts.get(_body_key(body))
         return kept[1] if kept else None
 
     def keep_thought(self, body: dict, token: str | None, started: float = 0.0) -> None:
-        """Keep the look's token for `body` until its two minutes from `started` (the plan's
+        """Keep the look's token for `body` until its five minutes from `started` (the plan's
         time.monotonic(); THINK_KEEP_S) are up, or forget it."""
         thoughts = getattr(self, "_thoughts", {})
         if token is None:

@@ -40,7 +40,7 @@ def planner(monkeypatch):
         sent.append((body, headers))
         answer = straight_answer(body)
         answer["calm_search"] = {"limited": "time"}
-        if headers == {"X-Calmer-Later": "1"}:
+        if headers == {"X-Calmer-Later": "typed"}:
             answer["calm_search"]["later"] = TOKEN
             calmer_later.keep(TOKEN, {"state": "looking"}, routing.clock() + 120)
         return answer
@@ -70,7 +70,7 @@ class TestThink:
     ) -> None:
         token = tokens_for()[1]["access_token"]
         first = plan(token, think=True)
-        assert planner[-1][1] == {"X-Calmer-Later": "1"}
+        assert planner[-1][1] == {"X-Calmer-Later": "typed"}
         assert first["retry_after_s"] == 10 and "has started" in first["think"]
         calmer_later.keep(TOKEN, {"state": "found", "route": calmer_route()}, routing.clock() + 120)
         again = plan(token, think=True)
@@ -80,7 +80,7 @@ class TestThink:
         assert again["summary"]["distance_mi"] < first["summary"]["distance_mi"]
         # Its token is forgotten: a third call thinks afresh.
         plan(token, think=True)
-        assert len(planner) == 2 and planner[-1][1] == {"X-Calmer-Later": "1"}
+        assert len(planner) == 2 and planner[-1][1] == {"X-Calmer-Later": "typed"}
 
     def test_a_look_that_found_none_plans_nothing_again(self, planner) -> None:
         # A plan again would not come from the answer cache (a time-limited plan is not kept)
@@ -89,7 +89,7 @@ class TestThink:
         plan(token, think=True)
         calmer_later.keep(TOKEN, {"state": "none"}, routing.clock() + 120)
         again = plan(token, think=True)
-        assert [headers for _, headers in planner] == [{"X-Calmer-Later": "1"}]
+        assert [headers for _, headers in planner] == [{"X-Calmer-Later": "typed"}]
         assert again == {
             "think": "no calmer route: the first call's draft stands; don't send again"
         }
@@ -127,7 +127,7 @@ class TestThink:
     def test_another_rider_s_same_call_starts_its_own_look(self, planner) -> None:
         plan(tokens_for()[1]["access_token"], think=True)
         plan(tokens_for()[1]["access_token"], think=True)
-        assert [headers for _, headers in planner] == [{"X-Calmer-Later": "1"}] * 2
+        assert [headers for _, headers in planner] == [{"X-Calmer-Later": "typed"}] * 2
 
     def test_without_think_nothing_changes(self, planner) -> None:
         token = tokens_for()[1]["access_token"]
@@ -182,12 +182,13 @@ def test_the_in_process_plan_carries_the_look_s_header(monkeypatch) -> None:
     api = connector.InProcessApi(Client().get("/healthz").wsgi_request, make_user())
     api._request("POST", "/api/route", {}, headers={"X-Calmer-Later": "1"})
     api._request("POST", "/api/route", {})
-    assert seen == [True, False]
+    api._request("POST", "/api/route", {}, headers=connector.mcp_module().THINK_HEADER)
+    assert seen == [True, False, True]
 
 
 def test_the_standalone_server_thinks_the_same_way(monkeypatch) -> None:
     """mcp/routemaker_mcp.py run on its own (its `Api` over HTTP) keeps the look's token in its
-    own memory, for the look's two minutes, and reads the look over GET."""
+    own memory, for the look's five minutes, and reads the look over GET."""
     module = connector.mcp_module()
     api = module.Api("http://localhost")
     asked: list = []
@@ -214,7 +215,7 @@ def test_the_standalone_server_thinks_the_same_way(monkeypatch) -> None:
             module.THINK.reset(token)
 
     first, think = plan_thinking()
-    assert think == {"state": "looking"} and asked[-1][2] == {"X-Calmer-Later": "1"}
+    assert think == {"state": "looking"} and asked[-1][2] == {"X-Calmer-Later": "typed"}
     again, think = plan_thinking()
     assert think["state"] == "found" and again["distance_m"] < first["distance_m"]
     assert [m for m, _, _ in asked] == ["POST", "GET", "GET"]
@@ -222,10 +223,13 @@ def test_the_standalone_server_thinks_the_same_way(monkeypatch) -> None:
     assert api.thought(body) is None
 
 
-def test_the_standalone_server_keeps_a_token_two_minutes_from_the_plan_s_start(
+def test_the_standalone_server_keeps_a_token_five_minutes_from_the_plan_s_start(
     monkeypatch,
 ) -> None:
+    # The connector's points are places it is given, never the rider's location (the owner,
+    # 2026-12-19: "Longer for typed places"): the look's own five minutes.
     module = connector.mcp_module()
+    assert module.THINK_KEEP_S == calmer_later.KEEP_TYPED_S
     api = module.Api("http://localhost")
     now = [100.0]
     monkeypatch.setattr(module.time, "monotonic", lambda: now[0])
@@ -233,4 +237,18 @@ def test_the_standalone_server_keeps_a_token_two_minutes_from_the_plan_s_start(
     api.keep_thought(body, TOKEN, started=40.0)
     assert api.thought(body) == TOKEN
     now[0] = 40.0 + module.THINK_KEEP_S
+    assert api.thought(body) is None
+
+
+@db
+def test_the_think_record_lasts_the_typed_look_s_five_minutes(monkeypatch, shared) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(routing, "clock", lambda: clock[0])
+    api = connector.InProcessApi(Client().get("/healthz").wsgi_request, make_user())
+    api._started = clock[0]
+    body = {"points": POINTS}
+    api.keep_thought(body, TOKEN)
+    clock[0] += calmer_later.KEEP_TYPED_S - 1
+    assert api.thought(body) == TOKEN
+    clock[0] += 1
     assert api.thought(body) is None
