@@ -27,11 +27,14 @@ It gives way at its next router call as soon as a rider's plan starts on its wor
 is taken; its calls on the router pool are settled before its slot is given back.
 
 **Privacy.** Nothing of it outlives two minutes from the plan's arrival (`KEEP_S`; the owner's
-rule for a "from my location" start): the look is stopped `FINISH_S` before then whatever it
-has made, its points and routes live only in its thread, and what it found is kept in the shared
-route cache's memcached only until then (memcached's own expiry). With no shared cache no look
-is started: Go's asks would reach other workers. The token is random and says nothing about the
-ride.
+rule for a "from my location" start), or about five where every point is a typed or map-picked
+place, none the rider's location (`KEEP_TYPED_S`, `TYPED_BUDGET_S`; the owner, 2026-12-19:
+"Longer for typed places"). Go says so with `X-Calmer-Later: typed`, as the connector does (it
+has no "my location"); any other ask is kept to two minutes. The look is stopped `FINISH_S`
+before then whatever it has made, its points and routes live only in its thread, and what it
+found is kept in the shared route cache's memcached only until then (memcached's own expiry).
+With no shared cache no look is started: Go's asks would reach other workers. The token is
+random and says nothing about the ride.
 
 `ENABLED` (env `CALMER_LATER=0` turns it off) is the one switch.
 """
@@ -55,8 +58,13 @@ from . import parallel, ratelimit, refine, route_cache, routing, timing
 logger = logging.getLogger(__name__)
 
 ENABLED = os.environ.get("CALMER_LATER", "1") != "0"
-# The header Go's full plan sends to ask for a later look.
+# The header Go's full plan sends to ask for a later look: "1", or TYPED where no point is the
+# rider's location (Go's own say; the connector's plans are typed). Unsaid is the location's.
 HEADER = "HTTP_X_CALMER_LATER"
+TYPED = "typed"
+# Sent with it by the connector's `think` (mcp/routemaker_mcp.py think_header): a trip that can
+# wait, so a typed look may take TYPED_BUDGET_S however long the trip.
+THINK_HEADER = "HTTP_X_CALMER_THINK"
 # The later plan's whole budget, at most (our default, unmeasured): a long calm ride's
 # (`routing.LONG_CALM_RIDE_BUDGET_S`), and never past what the two minutes leave.
 BUDGET_S = 90.0
@@ -70,6 +78,12 @@ LONG = ("span", "long_ride")
 # and the look stops this long before it.
 KEEP_S = 120.0
 FINISH_S = 10.0
+# The same for a plan of typed places alone (the owner, 2026-12-19: "about 5 minutes"; our
+# default), and its look's budget at most (our default, unmeasured) on a long trip or the
+# connector's `think`: a 150 km+ calm ride that used its own 90 s still has time for one. Any
+# other typed look keeps BUDGET_S, so an ordinary plan does not hold the one look for 240 s.
+KEEP_TYPED_S = 300.0
+TYPED_BUDGET_S = 240.0
 # How long a look waits for a slot, and how often it looks whether the pool has filled.
 SLOT_WAIT_S = 10.0
 WATCH_STEP_S = 1.0
@@ -83,7 +97,23 @@ NONE = "none"
 
 
 def asked(request) -> bool:
-    return ENABLED and request.META.get(HEADER) == "1"
+    return ENABLED and request.META.get(HEADER) in ("1", TYPED)
+
+
+def typed(request) -> bool:
+    """Whether the plan's points are all typed or map-picked places, none the rider's location,
+    as its ask says; where it does not say, they are taken as the location."""
+    return request.META.get(HEADER) == TYPED
+
+
+def think(request) -> bool:
+    """Whether the connector's `think` asked for the look."""
+    return request.META.get(THINK_HEADER) == "1"
+
+
+def keep_s(typed: bool) -> float:
+    """How long from a plan's arrival anything of its look is kept."""
+    return KEEP_TYPED_S if typed else KEEP_S
 
 
 class FollowUp:
@@ -169,7 +199,7 @@ def answered_busier(new: dict, before: tuple[float, int, int]) -> bool:
     return any(a > b for a, b in zip(exposure_of(new), before, strict=True))
 
 
-# --- What a look found, for two minutes at most --------------------------------------------
+# --- What a look found, for two minutes at most (five for typed places) -------------------
 
 
 def _store():
@@ -235,11 +265,17 @@ def offer(
     arrived: float | None,
     own_s: float = routing.PLAN_BUDGET_S,
     loop: bool = False,
+    typed: bool = False,
+    long_trip: bool = False,
+    think: bool = False,
 ) -> dict:
     """`answered`, with `calm_search.later` naming a look started for it, where its calm search
     ran out of time in the plan's budget (`own_s`) or did not run on a trip this long (not a
     `loop`), and there is time for one; else `answered` as it is. `plan(started=...)` makes the
-    plan again (`routing.plan_onward` with the request's points and dials)."""
+    plan again (`routing.plan_onward` with the request's points and dials). `typed`: no point is
+    the rider's location, so the look may keep KEEP_TYPED_S (`keep_s`), and search up to
+    TYPED_BUDGET_S on a `long_trip` (a long ride or long calm plan) or for the connector's
+    `think`."""
     search = answered.get("calm_search") or {}
     limited = search.get("limited")
     long = limited in LONG and not loop
@@ -254,7 +290,7 @@ def offer(
         # Seeking climbs or dirt: the look's search would not run ("seeking").
         return answered
     now = routing.clock()
-    until = (arrived if arrived is not None else now) + KEEP_S
+    until = (arrived if arrived is not None else now) + keep_s(typed)
     min_s = (routing.PLAN_BUDGET_S if long else own_s) + MORE_S
     if until - FINISH_S - now < min_s:
         return answered
@@ -265,7 +301,10 @@ def offer(
     context = contextvars.copy_context()
     against = dict(original.trips)
     before = exposure_of(answered)
-    _start("calmer-later", context.run, _run, token, against, before, plan, until, min_s, long)
+    most_s = TYPED_BUDGET_S if typed and (long or long_trip or think) else BUDGET_S
+    _start(
+        "calmer-later", context.run, _run, token, against, before, plan, until, min_s, long, most_s
+    )
     return {**answered, "calm_search": {**search, "later": token}}
 
 
@@ -277,6 +316,7 @@ def _run(
     until: float,
     min_s: float = MIN_BUDGET_S,
     long: bool = False,
+    most_s: float = BUDGET_S,
 ) -> None:
     timing.start(timing.Timings())
     tracked = parallel.track()
@@ -290,7 +330,7 @@ def _run(
         held = _slot(until, min_s)
         if held is None or stop.cancelled:
             return
-        budget_s = min(BUDGET_S, until - FINISH_S - routing.clock())
+        budget_s = min(most_s, until - FINISH_S - routing.clock())
         if budget_s < min_s:
             return
         _start("calmer-later-watch", _watch, stop, done, until)

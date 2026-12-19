@@ -1799,6 +1799,8 @@ export interface RouteRequestOptions {
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
   runPaceMph?: number;
+  /** Every point picked this visit, none the rider's location (lib/calmerLater.ts typedPlaces): the later look may keep five minutes. */
+  typedPlaces?: boolean;
 }
 
 /** Most points of a line to follow (core/follow.py MAX_POINTS). */
@@ -1905,8 +1907,9 @@ async function sendRoute(
         Accept: "application/json",
         ...(options.planId ? { "X-Plan-Id": options.planId } : {}),
         ...(options.replaces ? { "X-Plan-Replaces": options.replaces } : {}),
-        // A full plan whose calm search runs out of time goes on looking, at low priority (core/calmer_later.py).
-        ...(!options.quick && !options.routeOnly && !options.rideReplan ? { "X-Calmer-Later": "1" } : {}),
+        // A full plan whose calm search runs out of time goes on looking, at low priority (core/calmer_later.py): kept up
+        // to five minutes where no point is the rider's location ("typed"), else two.
+        ...(!options.quick && !options.routeOnly && !options.rideReplan ? { "X-Calmer-Later": options.typedPlaces ? "typed" : "1" } : {}),
       },
       body: routeRequestBody(points, preset, options),
       signal,

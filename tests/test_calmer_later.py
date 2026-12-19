@@ -547,7 +547,7 @@ def test_a_look_where_the_search_did_not_run_on_a_trip_this_long(limited, held_t
     answered, original = answered_as(limited)
     assert calmer_later.offer(answered, original, None, routing.clock())["calm_search"]["later"]
     look = held_threads[0].args
-    assert look[-1] is True, "searched leg by leg"
+    assert look[-2] is True, "searched leg by leg"
     # Not a loop, whose search runs in one piece or not at all.
     assert calmer_later.offer(answered, original, None, routing.clock(), loop=True) is answered
     assert len(held_threads) == 1
@@ -575,7 +575,7 @@ def test_a_long_look_starts_only_with_time_for_it_inside_the_two_minutes(
     offered = calmer_later.offer(answered, original, None, clock.now - ago, own_s)
     assert (offered is not answered) == looks
     if looks:
-        until, min_s = held_threads[0].args[-3:-1]
+        until, min_s = held_threads[0].args[-4:-2]
         assert until == clock.now - ago + calmer_later.KEEP_S
         assert until - calmer_later.FINISH_S - clock.now >= min_s
 
@@ -735,3 +735,157 @@ def test_no_look_for_a_plan_seeking_climbs_or_dirt(held_threads) -> None:
     original.seeking.add("standard")
     assert calmer_later.offer(answered, original, None, routing.clock()) is answered
     assert held_threads == []
+
+
+# --- Typed places (the owner, 2026-12-19: "Longer for typed places") -----------------------
+
+
+@db
+class TestTypedOrLocation:
+    @pytest.mark.parametrize(
+        ("headers", "keep_s", "most_s"),
+        [
+            # Go's full plan from picked places only: kept five minutes, but an ordinary trip's
+            # look searches no longer than a location's, so it does not hold the one look.
+            ({"HTTP_X_CALMER_LATER": "typed"}, 300.0, 90.0),
+            # The connector's `think` from place names: a trip that can wait, 240 s.
+            ({"HTTP_X_CALMER_LATER": "typed", "HTTP_X_CALMER_THINK": "1"}, 300.0, 240.0),
+            # `think` from coordinates: the location's two minutes.
+            ({"HTTP_X_CALMER_LATER": "1", "HTTP_X_CALMER_THINK": "1"}, 120.0, 90.0),
+            # Any point from the rider's location, or an ask that does not say: two minutes.
+            ({"HTTP_X_CALMER_LATER": "1"}, 120.0, 90.0),
+        ],
+    )
+    def test_the_look_keeps_five_minutes_for_typed_places_and_two_otherwise(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        timed_out,
+        held_threads,
+        monkeypatch,
+        headers,
+        keep_s,
+        most_s,
+    ) -> None:
+        clock = Clock()
+        monkeypatch.setattr(routing, "clock", clock)
+        router(standard_router())
+        assert plan_asking(client, **headers).json()["calm_search"]["later"]
+        until, _min_s, _long, most = held_threads[0].args[-4:]
+        assert until == pytest.approx(clock.now + keep_s)
+        assert most == most_s
+
+    def test_an_ask_it_does_not_know_starts_no_look(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        timed_out,
+        held_threads,
+    ) -> None:
+        router(standard_router())
+        answered = plan_asking(client, HTTP_X_CALMER_LATER="yes").json()
+        assert answered["calm_search"]["later"] is None
+        assert held_threads == []
+
+
+def test_an_ask_that_does_not_say_typed_is_the_rider_s_location() -> None:
+    def ask(**meta):
+        return SimpleNamespace(META=meta)
+
+    assert calmer_later.typed(ask(HTTP_X_CALMER_LATER="typed"))
+    for meta in ({}, {"HTTP_X_CALMER_LATER": "1"}, {"HTTP_X_CALMER_LATER": "Typed"}):
+        assert not calmer_later.typed(ask(**meta))
+    assert calmer_later.keep_s(False) == calmer_later.KEEP_S == 120.0
+    assert calmer_later.keep_s(True) == calmer_later.KEEP_TYPED_S == 300.0
+    assert calmer_later.think(ask(HTTP_X_CALMER_THINK="1"))
+    assert not calmer_later.think(ask())
+
+
+@pytest.mark.parametrize(
+    ("limited", "typed", "looks"),
+    [
+        # A 150 km+ Trailmaxxing plan that used its whole 90 s: a look from typed places only.
+        ("time", True, True),
+        ("time", False, False),
+        ("span", True, True),
+        ("long_ride", True, True),
+    ],
+)
+def test_a_long_calm_ride_that_used_its_90_s_gets_a_look_from_typed_places(
+    monkeypatch, held_threads, limited, typed, looks
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    answered, original = answered_as(limited)
+    own_s = routing.LONG_CALM_RIDE_BUDGET_S
+    arrived = clock.now - own_s - 2
+    offered = calmer_later.offer(
+        answered, original, None, arrived, own_s, typed=typed, long_trip=True
+    )
+    assert (offered is not answered) == looks
+    if looks:
+        until, min_s, _long, most_s = held_threads[0].args[-4:]
+        assert until == arrived + calmer_later.KEEP_TYPED_S
+        assert most_s == calmer_later.TYPED_BUDGET_S
+        assert until - calmer_later.FINISH_S - clock.now >= min_s
+
+
+@pytest.mark.parametrize(
+    ("limited", "long_trip", "think", "most_s"),
+    [
+        ("time", False, False, calmer_later.BUDGET_S),
+        ("time", True, False, calmer_later.TYPED_BUDGET_S),
+        ("time", False, True, calmer_later.TYPED_BUDGET_S),
+        ("span", False, False, calmer_later.TYPED_BUDGET_S),
+    ],
+)
+def test_a_typed_look_searches_240_s_only_on_a_long_trip_or_for_think(
+    held_threads, limited, long_trip, think, most_s
+) -> None:
+    answered, original = answered_as(limited)
+    calmer_later.offer(
+        answered, original, None, routing.clock(), typed=True, long_trip=long_trip, think=think
+    )
+    assert held_threads[0].args[-1] == most_s
+
+
+def test_a_typed_look_has_up_to_240_s_and_stops_before_the_five_minutes(
+    monkeypatch, held_threads
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    monkeypatch.setattr(calmer_later, "_slot", lambda until, min_s: [])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    budgets: list = []
+
+    def plan(started):
+        budgets.append(routing._follow_up.get().budget_s)
+        return {"variant": "standard"}
+
+    def look(token, ago):
+        until = clock.now - ago + calmer_later.KEEP_TYPED_S
+        contextvars.copy_context().run(
+            calmer_later._run, token, {"standard": {}}, (0.0, 0, 0), plan, until,
+            calmer_later.MIN_BUDGET_S, False, calmer_later.TYPED_BUDGET_S,
+        )  # fmt: skip
+
+    # Soon after the plan: its whole 240 s. A 150 km+ ride's 92 s plan: 300 - 10 - 92 = 198 s.
+    look("typed-token-00001", 5.0)
+    look("typed-token-00002", 92.0)
+    assert budgets == [240.0, 198.0]
+
+
+def test_what_a_typed_look_found_is_gone_five_minutes_after_the_plan_arrived(
+    monkeypatch,
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    arrived = clock.now
+    until = arrived + calmer_later.keep_s(True)
+    calmer_later.keep("token-for-test-03", {"state": "found", "route": {"points": "x"}}, until)
+    clock.now = arrived + 299
+    assert calmer_later.read("token-for-test-03")["state"] == "found"
+    clock.now = arrived + 300
+    assert calmer_later.read("token-for-test-03") == {"state": "none"}

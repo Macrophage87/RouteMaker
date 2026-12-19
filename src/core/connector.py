@@ -230,12 +230,15 @@ class InProcessApi:
         token = calmer_later.read(self._thought_name(body), "think").get("token")
         return token if isinstance(token, str) else None
 
-    def keep_thought(self, body: dict, token: str | None, started: float = 0.0) -> None:
-        """`started` is the standalone server's; the plan's arrival here is the request's."""
+    def keep_thought(
+        self, body: dict, token: str | None, started: float = 0.0, typed: bool = False
+    ) -> None:
+        """`started` is the standalone server's; the plan's arrival here is the request's. Kept
+        as long as the look: five minutes for names alone (`typed`), else two."""
         from . import calmer_later, routing
 
         arrived = self._started if self._started is not None else routing.clock()
-        until = arrived + calmer_later.KEEP_S if token is not None else routing.clock()
+        until = arrived + calmer_later.keep_s(typed) if token is not None else routing.clock()
         calmer_later.keep(self._thought_name(body), {"token": token}, until, "think")
 
     def geocode(self, query, near=None):

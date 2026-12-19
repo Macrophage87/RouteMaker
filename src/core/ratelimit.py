@@ -131,7 +131,8 @@ PLAN_CANCEL = Limit(scope="plan-cancel-req", requests=60, window_s=60)
 
 # Go asking whether the calmer-route search's later look found a calmer route (GET
 # /api/route/calmer/<token>, core.calmer_later): one every few seconds for at most two minutes
-# a plan, counted apart from routing; a read of the shared cache, no router call.
+# a plan (five for typed places), counted apart from routing; a read of the shared cache, no
+# router call.
 CALMER_LATER = Limit(scope="calmer-later", requests=60, window_s=60)
 
 # The nearest bikeshare stations (POST /api/bikeshare/stations, OWNER-DECISIONS 466a): the list is
