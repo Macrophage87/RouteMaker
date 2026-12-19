@@ -1466,18 +1466,11 @@ end
 -- cycleway are open by class in both, and footway and track have no US row.
 M.COUNTRY_OPENED_HIGHWAY = { pedestrian = true, bridleway = true }
 
--- A boat with no bicycle rule in OSM carries no bicycle (ferry review, 2026-12-19).
---
--- Upstream's ferry branch (graph_upstream.lua, `elseif ferry or rail`) opens every mode,
--- bicycles included, wherever the way names none: `default_val = "true"`, and `access=private`
--- only marks it destination-only. So every `route=ferry` way in the map with no bicycle key was
--- open to a bike: VDOT's Merry Point and Sunnybank ferries, which publish no bike rule, but also
--- Busch Gardens' Rhine River Cruise, a Naples zoo's Primate Expedition Cruise, an Everglades
--- airboat route and private landings. A ferry the operator says carries bikes is tagged so in
--- OSM (`bicycle=yes`: Jamestown-Scotland, Oxford-Bellevue, the Potomac Water Taxi's lines), and
--- that tag, or any key `M.speaks_of_bicycle` reads, keeps upstream's reading. The same rule as
--- the rest of the map: where bike access is unclear, the way is closed. Only narrows. A way
--- that is also a `highway` is left to that class's rules.
+-- A ferry with no bicycle rule in OSM carries no bicycle (ferry review, 2026-12-19). Upstream's
+-- ferry branch (`elseif ferry or rail`) opens every mode the way does not name, even on
+-- `access=private`, so park tour boats and private landings routed bikes. Any key
+-- `M.speaks_of_bicycle` reads (`bicycle=yes` on Jamestown-Scotland) keeps upstream's reading;
+-- a way that is also a `highway` keeps its class's rules. Only narrows.
 function M.closes_unclear_ferry(tags)
   return tags.route == "ferry" and tags.highway == nil and not M.speaks_of_bicycle(tags)
 end
