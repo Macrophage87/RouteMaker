@@ -74,10 +74,9 @@
 #   --beta               passed to box-rebuild.sh as --beta-bundle (the beta server's bundle;
 #                        install it there with import-result.sh --beta)
 #   --contours           passed to box-rebuild.sh: also build the topo lines on the box
-#   --photon             passed to box-rebuild.sh: also download GraphHopper's USA Photon dump
-#                        and build the place search index on the box. Give it only once the
-#                        owner has said yes to that download: the flag is that yes
-#                        (docs/DEPLOYMENT.md, "Photon")
+#   --photon             passed to box-rebuild.sh: also build the place search index on the
+#                        box (downloads GraphHopper's dump; only after the owner's yes,
+#                        docs/DEPLOYMENT.md "Photon")
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
 #   --use-running        use a box that is already running; the launcher does not stop
 #                        it, but box-rebuild.sh still powers it off at the end

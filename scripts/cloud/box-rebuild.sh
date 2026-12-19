@@ -12,9 +12,8 @@
 # again (after a spot reclaim stopped the box, or after fixing a failure) carries on where
 # it stopped instead of starting over:
 #
-#   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL);
-#             then, for each extra asked for (--contours, --photon), its scratch space more.
-#             An extra without room is skipped with a numbered WARNING; the run goes on
+#   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL),
+#             plus each extra's scratch (--contours, --photon); one without room is skipped
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
@@ -119,12 +118,10 @@
 #                          the run, so a resume makes it without being told again
 #   --contours             also build the topo lines (scripts/build_contours.py) beside the
 #                          rebuild, capped at 2 GB, about 16 GB of scratch
-#   --photon               also download GraphHopper's USA Photon dump and build the place
-#                          search index (scripts/import_photon.sh) beside the rebuild, capped
-#                          at 3 GB, about 25 GB of scratch. Passing it is the owner's yes to
-#                          that download (docs/DEPLOYMENT.md, "Photon")
-#                          Both are remembered for the run, like --beta-bundle; PostGIS's cap
-#                          drops by their caps while they are on
+#   --photon               also download GraphHopper's dump and build the place search index
+#                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
+#                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
+#                          Both are remembered for the run; PostGIS's cap drops by theirs
 #   --no-stop              leave the box running at the end
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],

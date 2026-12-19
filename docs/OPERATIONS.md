@@ -4760,9 +4760,8 @@ network.
 
 When: once, as part of the release's last step before the beta, with the rebuild (the owner: "Rebuild
 should be the last step before it's on the beta"), and again only if USGS republishes the cells. A
-cloud run can build it on the box instead (`launch.sh --contours`, "Topo lines and place search on
-the box"). It
-needs no database and no router, and it does not touch the running stack: the edge reads the file per
+cloud run can build it on the box (`launch.sh --contours`, "Topo lines and place search on the
+box"). It needs no database and no router, and it does not touch the running stack: the edge reads the file per
 request, so the next request gets the new archive.
 
 It needs GDAL 3.8 or later with the PMTiles driver, and must write as the basemap directory's owner
@@ -7712,8 +7711,8 @@ home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
 `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
 that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
 from before 2026-12-01 sent none; download and clip a fresh extract instead. Each import keeps
-only its own build's extract there. A cloud run now runs this refresh on the box: copy its
-files from `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
+only its own build's extract there. A cloud run does this on the box: copy from
+`<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. The extract's day is the file's modified day
@@ -10504,7 +10503,7 @@ the defaults, so build those here.
    It prints a `cp` line for each file. For the data PR, read the places report first
    (any `CHECK` line, see "Refreshing the places after a map rebuild"), run the `cp`
    lines from the checkout, and commit. A file missing from `after-build/` failed on the
-   box (its warning is in `~/cloud-rebuild.log`); build that one here as before.
+   box (see `~/cloud-rebuild.log`); build it here as before.
 
    **The v0.7.0 build** was made at commit `4f34f76d`, and the release ships a later one, so
    its install and swap here both take `--allow-sha-mismatch`
@@ -10819,9 +10818,8 @@ search index (Photon), on the box, beside the rebuild. Pass them to `launch.sh` 
 `box-rebuild.sh`) when the run starts; one added to a run already under way is skipped. A
 resumed run remembers them.
 
-**`--photon` is the owner's yes to the download.** docs/DEPLOYMENT.md ("Photon", step 1) asks the
-owner before every download of GraphHopper's dump. Passing `--photon` on a launch is that yes,
-for that run's one download. Pass it only after the owner says yes.
+**`--photon` is the owner's yes to one download** of GraphHopper's dump (DEPLOYMENT.md,
+"Photon", step 1): pass it only after the owner says yes.
 
 On the box, each extra is a background job (`scripts/cloud/box-extra.sh`) that starts after the
 images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
@@ -10836,14 +10834,11 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
   comes home. A job that a reboot stopped, or that failed, starts again when the run carries on
   (three starts at most; to allow more, delete its `state/<job>.rc` and `state/<job>.tries`).
 - **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (our
-  default, unmeasured on the box).
-  Without room, the extra is skipped with a numbered WARNING, and the run goes on without it.
+  default, unmeasured). Without room, the extra is skipped with a WARNING; the run goes on.
 - **Memory:** PostGIS's cap drops by the jobs' caps (2 GB and 3 GB) while they are on.
 
-The export waits for the jobs for 3 hours at most (our default, unmeasured), then goes on
-without a late one. Both files go
-in `out/`, named on
-`extras=` and listed in `SHA256SUMS`, which the import checks.
+The export waits for the jobs 3 hours at most (our default, unmeasured), then goes on without a
+late one. Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
 
 At home, `import-result.sh` without `--swap` checks the index first: its Photon image must be the
 one `compose.yaml` serves, and its boxes this host's `RM_COVERAGE_AREAS`, compared as numbers

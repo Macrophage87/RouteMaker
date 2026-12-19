@@ -960,9 +960,9 @@ download without the owner's say-so:
    URL included. The owner approved one file on 2026-09-27 ("Only this file is
    approved"), not a monthly fetch of it; a newer copy at the same URL is a new
    download. Once approved, download it as above; its `Last-Modified` says
-   whether there is a newer one worth asking about. A cloud run launched with
-   `--photon` downloads it on the box: that flag is the owner's yes, so pass it only
-   after the owner says yes (OPERATIONS.md, "Topo lines and place search on the box").
+   whether there is a newer one worth asking about. `launch.sh --photon` downloads it on
+   the box; pass it only after the owner's yes (OPERATIONS.md, "Topo lines and place search
+   on the box").
 2. Build into a new directory: `scripts/import_photon.sh ... "$DATA_ROOT/photon.next"`.
    The serving index is untouched while this runs.
 3. Swap and restart only the geocoder; search is unavailable for the restart
