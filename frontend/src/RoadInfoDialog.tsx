@@ -65,7 +65,7 @@ import type { PlaceChoice } from "./lib/geocode.ts";
 import { LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
-import { BUSES_LABEL, TIMES_LABEL, requestStationTimes, stationCardRows } from "./lib/stationTimes.ts";
+import { BUSES_LABEL, TIMES_LABEL, TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, type TimesRow } from "./lib/stationTimes.ts";
 import type { StationTimes } from "./lib/api.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -218,14 +218,56 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
   const rows = !closed ? stationCardRows(times, rail) : [];
   if (rows.length === 0) return null;
   return (
-    <ul className="station-times road-info-times" aria-label={station.bus ? BUSES_LABEL : TIMES_LABEL}>
-      {rows.map((row) => (
-        <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
-          <span aria-hidden="true">{row.shown}</span>
-          <span className="visually-hidden">{row.spoken}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="station-times road-info-times" aria-label={station.bus ? BUSES_LABEL : TIMES_LABEL}>
+        {rows.map((row) => (
+          <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
+            <span aria-hidden="true">{row.shown}</span>
+            <span className="visually-hidden">{row.spoken}</span>
+          </li>
+        ))}
+      </ul>
+      {!station.bus && hasTimetable(times, rail) && <Timetable key={`${lon},${lat}`} point={[lon, lat]} rail={rail} />}
+    </>
+  );
+}
+
+/** The nearby station's Timetable, as its card on the map has it: today's trains, loaded and asked on press (lib/stationTimetable.ts). */
+function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibility }) {
+  const [open, setOpen] = useState(false);
+  // undefined: not asked yet (or on its way); null: none to hand.
+  const [found, setFound] = useState<{ rows: TimesRow[] | null; module: typeof import("./lib/stationTimetable.ts") } | undefined>(undefined);
+  const listId = useId();
+  const asked = useRef(false);
+  const press = () => {
+    setOpen((was) => !was);
+    if (asked.current) return;
+    asked.current = true;
+    void import("./lib/stationTimetable.ts").then(async (module) => {
+      const times = await module.requestTimetable(point);
+      setFound({ rows: times ? module.timetableRows(times, rail) : null, module });
+    });
+  };
+  return (
+    <div className="road-info-times">
+      <button type="button" className="secondary station-timetable-button" aria-expanded={open} aria-controls={found ? listId : undefined} aria-busy={open && !found ? true : undefined} onClick={press}>
+        {TIMETABLE_WORD}
+      </button>
+      {found && (
+        <ul id={listId} className="station-timetable" aria-label={found.module.TIMETABLE_LABEL} hidden={!open}>
+          {found.rows && found.rows.length > 0 ? (
+            found.rows.map((row) => (
+              <li key={row.key}>
+                <span aria-hidden="true">{row.shown}</span>
+                <span className="visually-hidden">{row.spoken}</span>
+              </li>
+            ))
+          ) : (
+            <li>{found.rows ? found.module.NO_TRAINS : found.module.NO_TIMETABLE}</li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
 

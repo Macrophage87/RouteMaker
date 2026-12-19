@@ -3,7 +3,7 @@
 // times for a station closed all day. Replaces the panel's source-text checks in lib/stationTimes.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { render, spokenText } from "./testSupport/render.ts";
+import { click, render, spokenText } from "./testSupport/render.ts";
 import { RoadInfoDialog } from "./RoadInfoDialog.tsx";
 import { clearStationTimes } from "./lib/stationTimes.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -74,4 +74,39 @@ test("a bus stop nearby: the panel names it with its system, says its buses and 
   assert.ok(asked.some((url) => url.includes("/station-times") && url.endsWith("&bus=1")));
   assert.match(spokenText(screen.get("list", "Buses")), /401 to Tysons/);
   assert.match(screen.text(), /Visit fairfaxconnector\.com for more information/);
+});
+
+// The owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops". The panel's station, as its card.
+test("the panel's commuter station offers its Timetable: today's trains, asked for on press", async () => {
+  const { screen, asked } = await panel({ metro: true, marc: true });
+  assert.ok(!asked.some((url) => url.includes("all=1")));
+  const button = screen.button("Timetable");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  const day = {
+    ...TIMES,
+    lines: [
+      line("Metro", "metro", "Red Line", "Glenmont"),
+      { ...line("MARC", "rail", "Penn Line", "Perryville"), departures: ["5:42 pm", "6:30 pm", "7:15 am"].map((time) => ({ time, at: "2026-12-18T00:00:00-05:00", toward: "Perryville" })) },
+    ],
+  };
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    return new Response(JSON.stringify(day), { status: 200 });
+  }) as typeof fetch;
+  await click(button);
+  const { act } = await import("react");
+  for (let i = 0; i < 100 && screen.all("list", "Today's trains").length === 0; i++) await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.ok(asked.some((url) => url.endsWith("&all=1")));
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(spokenText(screen.get("list", "Today's trains")), "MARC Penn Line to Perryville: 5:42, 6:30 pm, 7:15 am");
+  // The next trains are said as before.
+  assert.match(spokenText(screen.get("list", "Trains")), /Penn Line to Perryville 5:42 pm/);
+  await click(button);
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  assert.equal(screen.all("list", "Today's trains").length, 0);
+});
+
+test("no Timetable in the panel for a station with only Metro shown", async () => {
+  const { screen } = await panel({ metro: true, marc: false });
+  assert.equal(screen.all("button", "Timetable").length, 0);
 });

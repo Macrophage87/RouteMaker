@@ -2651,7 +2651,8 @@ class LineTime:
     """One line's times at a station: `EVERY` (minutes between trains), `NEXT` (the next train
     one way: its destination and minute of `service_day`, the moment's own when None), or
     `NONE` (none more today that way; `today` False when none ran at all, and `toward` None for
-    both ways)."""
+    both ways). A commuter line's `NEXT` also carries `departures`: that way's trains left on
+    the same service day, the next first, each its minute and last stop (its timetable)."""
 
     stop: Stop
     system: System
@@ -2662,6 +2663,7 @@ class LineTime:
     depart: float | None = None
     today: bool = True
     service_day: date | None = None
+    departures: tuple[tuple[float, str], ...] = ()
 
 
 def _departures_at(active, pattern: Pattern, pos: int) -> list[float]:
@@ -2801,8 +2803,24 @@ def _line_times(schedule, active, moment, morning, stop, system, route, ways) ->
         if upcoming:
             at, pattern, day = upcoming[0]
             toward = schedule.stops[pattern.stops[-1]].name
+            departures: list[tuple[float, str]] = []
+            if system.mode not in FREQUENT_MODES:
+                # The way's timetable: one train per minute (two patterns' trips at once are one).
+                for minute, p, _day in upcoming:
+                    last = schedule.stops[p.stops[-1]].name
+                    if not departures or minute - departures[-1][0] >= 0.5:
+                        departures.append((minute, last))
             out.append(
-                LineTime(stop, system, route, NEXT, toward=toward, depart=at, service_day=day)
+                LineTime(
+                    stop,
+                    system,
+                    route,
+                    NEXT,
+                    toward=toward,
+                    depart=at,
+                    service_day=day,
+                    departures=tuple(departures),
+                )
             )
         else:
             # The destination of the way's longest pattern: where its trains went today.

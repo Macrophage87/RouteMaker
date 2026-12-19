@@ -34,7 +34,13 @@ function standInMap(container: HTMLElement) {
   return map as unknown as maplibregl.Map;
 }
 
-async function openCard(station: Station, answer: unknown, status = 200, closedReason: (station: Station) => string | null = () => null) {
+async function openCard(
+  station: Station,
+  answer: unknown,
+  status = 200,
+  closedReason: (station: Station) => string | null = () => null,
+  more: Partial<Parameters<typeof attachRailInteraction>[1]> & { pans?: unknown[] } = {},
+) {
   clearStationTimes();
   const asked: string[] = [];
   globalThis.fetch = (async (url: string) => {
@@ -43,7 +49,10 @@ async function openCard(station: Station, answer: unknown, status = 200, closedR
   }) as typeof fetch;
   const screen = await renderHtml("");
   const placed: Array<{ role: StationRole; point: LonLat; name: string }> = [];
-  const rail = attachRailInteraction(standInMap(screen.container), {
+  const map = standInMap(screen.container) as unknown as Record<string, unknown>;
+  // The card's pans into the room the panel leaves (lib/popupFit.ts), recorded.
+  map.panBy = (by: unknown) => (more.pans?.push(by), map);
+  const rail = attachRailInteraction(map as unknown as maplibregl.Map, {
     station: () => station,
     stations: [],
     pennColour: "#8a6500",
@@ -51,8 +60,11 @@ async function openCard(station: Station, answer: unknown, status = 200, closedR
     pointCount: () => 1,
     closedReason,
     onStationPoint: (role, point, place) => placed.push({ role, point, name: place.name }),
+    ...more,
   });
   rail.openCard({ hit: { id: station.id }, station });
+  // The times' code loads with the first card (railInteraction.ts loadTimes), then they are asked for.
+  for (let i = 0; i < 100 && asked.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
   await new Promise((resolve) => setTimeout(resolve, 0));
   return { screen, asked, placed };
 }
@@ -165,4 +177,106 @@ test("a tap near a bus stop opens its card only with a transit ride type; other 
     assert.equal(layers.includes("transit-bus-stops"), transitRide);
     assert.equal(layers.includes("transit-stop-names"), transitRide);
   }
+});
+
+// The owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops".
+const PENN: Station = { id: "marc-penn", name: "Union Station", point: [-77.0063, 38.8973], metro: [], penn: true, elevators: [], osmElevators: [], entrances: [] };
+const marcLine = (line: string, toward: string, time: string, departures?: { time: string; toward: string }[]) => ({
+  system: "MARC",
+  mode: "rail",
+  line,
+  station: "Union Station MARC",
+  kind: "next",
+  every_min: null,
+  toward,
+  time,
+  at: null,
+  today: true,
+  ...(departures ? { departures: departures.map((d) => ({ ...d, at: "2026-12-18T00:00:00-05:00" })) } : {}),
+});
+const MARC_NOW = { service_day: "2026-12-18", source: "scheduled", lines: [marcLine("Penn Line", "Baltimore Penn Station MARC", "5:42 pm"), marcLine("Camden Line", "Camden Station MARC", "6:10 pm")] };
+const MARC_DAY = {
+  ...MARC_NOW,
+  lines: [
+    marcLine("Penn Line", "Baltimore Penn Station MARC", "5:42 pm", [
+      { time: "5:42 pm", toward: "Baltimore Penn Station MARC" },
+      { time: "6:05 pm", toward: "Perryville MARC" },
+      { time: "6:30 pm", toward: "Baltimore Penn Station MARC" },
+      { time: "11:40 pm", toward: "Baltimore Penn Station MARC" },
+      { time: "12:20 am", toward: "Baltimore Penn Station MARC" },
+    ]),
+    marcLine("Camden Line", "Camden Station MARC", "6:10 pm", [{ time: "6:10 pm", toward: "Camden Station MARC" }]),
+  ],
+};
+
+async function until(found: () => boolean) {
+  for (let i = 0; i < 100 && !found(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+test("a commuter station's card offers its Timetable, asks for today's trains only on press, and lists them by line and last stop", async () => {
+  const { screen, asked } = await openCard(PENN, MARC_NOW);
+  // The next trains as before, and nothing more asked for on opening.
+  assert.equal(spokenText(screen.get("list", "Trains")), "MARC Penn Line to Baltimore Penn Station 5:42 pm, scheduledMARC Camden Line to Camden Station 6:10 pm, scheduled");
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.00630&lat=38.89730"]);
+  const button = screen.button("Timetable");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify(MARC_DAY), { status: 200 });
+  }) as typeof fetch;
+  await click(button);
+  await until(() => screen.all("list", "Today's trains").length === 1);
+  assert.equal(asked.at(-1), "/api/transit/station-times?lon=-77.00630&lat=38.89730&all=1");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  const list = screen.get("list", "Today's trains");
+  assert.equal(button.getAttribute("aria-controls"), list.id);
+  assert.deepEqual(
+    [...list.querySelectorAll("li")].map((li) => spokenText(li)),
+    [
+      "MARC Penn Line to Baltimore Penn Station: 5:42, 6:30, 11:40 pm, 12:20 am",
+      "MARC Penn Line to Perryville: 6:05 pm",
+      "MARC Camden Line to Camden Station: 6:10 pm",
+    ],
+  );
+  // Shown short, the line in its mark.
+  assert.match(list.textContent ?? "", /🚆Penn to Baltimore Penn Station: 5:42, 6:30, 11:40 pm, 12:20 am/);
+  // Closed again, and opened without asking twice.
+  await click(button);
+  await until(() => button.getAttribute("aria-expanded") === "false");
+  assert.equal(screen.all("list", "Today's trains").length, 0);
+  const count = asked.length;
+  await click(button);
+  await until(() => screen.all("list", "Today's trains").length === 1);
+  assert.equal(asked.length, count);
+});
+
+test("no Timetable on a Metro station's or a bus stop's card; a timetable that cannot be read says so", async () => {
+  const metro = await openCard(UNION, { service_day: "2026-12-18", source: "scheduled", lines: [{ system: "Metro", mode: "metro", line: "Red Line", station: "Union Station", kind: "next", every_min: null, toward: "Glenmont", time: "5:10 am", at: null, today: true }] });
+  assert.equal(metro.screen.all("button", "Timetable").length, 0);
+  const bus = await openCard(POLE, TIMES("Ride On", "bus", "46", "Medical Center"));
+  assert.equal(bus.screen.all("button", "Timetable").length, 0);
+  const { screen } = await openCard(PENN, MARC_NOW);
+  globalThis.fetch = (async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;
+  await click(screen.button("Timetable"));
+  await until(() => screen.all("list", "Today's trains").length === 1);
+  assert.equal(spokenText(screen.get("list", "Today's trains")), "No timetable to hand.");
+});
+
+// Were source-text checks in lib/popupFit.test.ts.
+test("the station card is fitted into the map's room when it opens, when its times come and when its timetable opens", async () => {
+  const pans: unknown[] = [];
+  // A panel over the whole map's top: every card is panned down into the room below it.
+  const { screen } = await openCard(PENN, MARC_NOW, 200, () => null, { pans, framePadding: () => ({ top: 400, left: 0, bottom: 0, right: 0 }) });
+  // Once as it opens, once more as its times come.
+  assert.equal(pans.length, 2);
+  globalThis.fetch = (async () => new Response(JSON.stringify(MARC_DAY), { status: 200 })) as unknown as typeof fetch;
+  await click(screen.button("Timetable"));
+  await until(() => screen.all("list", "Today's trains").length === 1);
+  assert.equal(pans.length, 3);
+});
+
+test("Go with no route: a station card offers End here and puts the end on the station", async () => {
+  const { screen, placed } = await openCard(UNION, {}, 503, () => null, { pointCount: () => 0, endFromHere: () => true });
+  await click(screen.button("End here"));
+  assert.deepEqual(placed.map((p) => p.role), ["end"]);
 });

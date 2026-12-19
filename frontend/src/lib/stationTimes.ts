@@ -22,6 +22,14 @@ import type { LonLat } from "./geo.ts";
 import type { RailVisibility } from "./railStations.ts";
 import { lineMark } from "./transitMarks.ts";
 
+/** The station card's button that opens today's trains (lib/stationTimetable.ts, loaded on its first press). */
+export const TIMETABLE_WORD = "Timetable";
+
+/** Whether a card offers its Timetable: a commuter line shown (MARC, VRE: mode "rail") with a next train. */
+export function hasTimetable(times: StationTimes | null | undefined, visibility: RailVisibility): boolean {
+  return Boolean(times && shownLines(times.lines, visibility).some((line) => line.kind === "next" && line.mode === "rail"));
+}
+
 /** The word every timetable time carries. */
 export const SCHEDULED_WORD = "scheduled";
 /** The word every live time carries (WMATA's next trains, v0.7.0). */
@@ -46,7 +54,7 @@ export function shownLines(lines: readonly StationLineTime[], visibility: RailVi
 }
 
 /** "Union Station MARC" is "Union Station" in a MARC line's card. */
-function place(toward: string, system: string): string {
+export function place(toward: string, system: string): string {
   const suffix = ` ${system}`;
   return toward.endsWith(suffix) ? toward.slice(0, -suffix.length) : toward;
 }
