@@ -349,6 +349,9 @@ command), the api (the entrypoint), the beta's nginx (re-rendered with
 scripts/beta/render-nginx.sh, `nginx -t`, reload) and home's caddy ("Applying a Caddyfile
 change", below). Lines written before that stay until the log rotates out.
 
+The same goes for postgis's `init: true` (compose.yaml, postgis): it takes effect only once the
+container is recreated (`docker compose up -d --no-deps postgis`), about a minute without the database.
+
 ## The public routing API: its limits, and clearing a client
 
 `POST /api/route` plans a route for anyone, signed in or not (the owner's
