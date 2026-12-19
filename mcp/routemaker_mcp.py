@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.43.0"
+SERVER_VERSION = "0.44.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -103,9 +103,9 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 # a point in an area it does not serve yet, so the connector only keeps out points in none.
 # Virginia (config.settings.KNOWN_JOINED_AREAS) by the rectangle around its boxes
 # (src/config/areas/virginia.json; a test holds the two equal).
-VIRGINIA_ENVELOPE = (-78.76, 37.1, -76.02, 39.72)
+VIRGINIA_ENVELOPE = (-79.49, 37.1, -76.02, 39.72)
 # Western Maryland and Pittsburgh's, the same way (src/config/areas/western-md-pittsburgh.json).
-WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 39.19, -78.05, 41.18)
+WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 38.2, -78.05, 41.18)
 COVERAGE_AREAS = (
     COVERAGE_BBOX,
     (-82.75, 25.65, -80.70, 27.45),
@@ -6502,7 +6502,7 @@ TOOLS = [
         "name": "find_place",
         "title": "Find a place",
         "description": (
-            "Search RouteMaker's place search (from Baltimore to Richmond and the northern"
+            "Search RouteMaker's place search (from Pittsburgh and Baltimore to Richmond and the"
             " Shenandoah Valley, and in Southwest Florida where the site serves it) for a place,"
             " address or street;"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
@@ -11235,7 +11235,7 @@ def prompt_text(name: str, arguments: dict) -> dict:
 # The playbook in the server's instructions: which ride type for which ask, and the order of
 # calls, kept short (the tool descriptions hold the detail).
 PLAYBOOK = (
-    "RouteMaker plans bike routes from Baltimore to Richmond and the northern Shenandoah"
+    "RouteMaker plans bike routes from Pittsburgh and Baltimore to Richmond and the Shenandoah"
     " Valley, and in Southwest Florida (Sarasota to Naples and Shark Valley) where the site"
     " serves it. The two areas are not joined: one route stays in one. Routes are rated by"
     " traffic stress (LTS 1 calmest to 4, plus Avoid)."

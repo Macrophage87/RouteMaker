@@ -795,6 +795,12 @@ progress.planning {
   margin-top: 2px;
 }
 
+/* A credit under the times (WMATA's; an agency's timetable credit, which its terms can ask for). */
+.station-times .station-credit {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
 .station-entrance {
   color: var(--text-muted);
   margin: 4px 0 0;
