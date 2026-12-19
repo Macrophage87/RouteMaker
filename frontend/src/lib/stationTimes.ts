@@ -28,6 +28,8 @@ export const SCHEDULED_WORD = "scheduled";
 export const LIVE_WORD = "live";
 /** The list's name for a screen reader. */
 export const TIMES_LABEL = "Trains";
+/** A bus stop's list's name. */
+export const BUSES_LABEL = "Buses";
 /** How long an answer is kept: the server's own Cache-Control for live values (30 s). */
 export const TIMES_TTL_MS = 30_000;
 
@@ -50,7 +52,8 @@ function place(toward: string, system: string): string {
 }
 
 function noneWords(line: StationLineTime): string {
-  return line.today ? "no more trains today" : "no trains today";
+  const vehicles = line.mode === "bus" ? "buses" : "trains";
+  return line.today ? `no more ${vehicles} today` : `no ${vehicles} today`;
 }
 
 /** The card's lines, one per transit line, in the API's order (its systems, then its routes). */
@@ -62,8 +65,8 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
   }
   const rows: TimesRow[] = [];
   for (const [key, group] of groups) {
-    const { system, line } = group[0];
-    const mark = lineMark(system, line);
+    const { system, line, mode } = group[0];
+    const mark = lineMark(system, line, mode);
     const every = group.find((item) => item.kind === "every" && item.every_min !== null);
     let shownParts: string[];
     let spokenParts: string[];
@@ -82,8 +85,8 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
     const tail = timed ? `, ${SCHEDULED_WORD}` : "";
     const body = shownParts.join(", ") + tail;
     const said = spokenParts.join(", ") + tail;
-    // "🚆Penn" names its line in the mark; "🔴" does not, so the line's name follows it.
-    const namedInMark = /[A-Za-z]/.test(mark.mark);
+    // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
+    const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
     const startsWithTo = body.startsWith("to ");
     const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`;
     const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
@@ -131,7 +134,7 @@ export function liveRows(live: StationLive | null | undefined): TimesRow[] {
 function rowOrder(row: TimesRow): number {
   if (row.key.startsWith("live|")) return 0;
   if (row.key.startsWith("elevator|") || row.key.startsWith("alert|")) return 2;
-  if (row.key === "credit") return 3;
+  if (row.key.startsWith("credit")) return 3;
   return 1;
 }
 
@@ -143,8 +146,13 @@ export function stationCardRows(times: StationTimes | null | undefined, visibili
   if (!times) return [];
   const live = visibility.metro ? times.live : null;
   const liveLines = new Set((live?.trains ?? []).map((t) => t.line));
-  const scheduled = shownLines(times.lines, visibility).filter((l) => !(l.system === "Metro" && liveLines.has(l.line)));
-  return [...liveRows(live), ...stationTimeRows(scheduled)].sort((a, b) => rowOrder(a) - rowOrder(b));
+  const shown = shownLines(times.lines, visibility);
+  const scheduled = shown.filter((l) => !(l.system === "Metro" && liveLines.has(l.line)));
+  // Each timetable's credit once, as a plan says it (an agency's terms can ask for its words: Fairfax Connector's
+  // "Visit fairfaxconnector.com for more information"); Metro's card credits WMATA with its live values instead.
+  const credits = new Set(shown.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string));
+  const creditRows = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
+  return [...liveRows(live), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -169,19 +177,15 @@ function looksLikeTimes(body: unknown): body is StationTimes {
 
 const cache = new Map<string, { atMs: number; value: StationTimes | null }>();
 
-function keyOf(point: LonLat): string {
-  return `${point[0].toFixed(5)},${point[1].toFixed(5)}`;
-}
-
-/** The URL for a station's times now: the station's own point, so the browser's cache serves a second look. */
-export function stationTimesUrl(point: LonLat): string {
+/** The URL for a station's times now: the station's own point, so the browser's cache serves a second look; a bus stop's buses with `bus`. */
+export function stationTimesUrl(point: LonLat, bus = false): string {
   const [lon, lat] = point.map((v) => v.toFixed(5));
-  return `/api/transit/station-times?lon=${lon}&lat=${lat}`;
+  return `/api/transit/station-times?lon=${lon}&lat=${lat}${bus ? "&bus=1" : ""}`;
 }
 
 /** The times last fetched for a station within the minute, null for a fetch that failed, else undefined. */
-export function cachedStationTimes(point: LonLat, nowMs = Date.now()): StationTimes | null | undefined {
-  const hit = cache.get(keyOf(point));
+export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = false): StationTimes | null | undefined {
+  const hit = cache.get(stationTimesUrl(point, bus));
   return hit && nowMs - hit.atMs < TIMES_TTL_MS ? hit.value : undefined;
 }
 
@@ -191,15 +195,16 @@ export function cachedStationTimes(point: LonLat, nowMs = Date.now()): StationTi
  */
 export async function requestStationTimes(
   point: LonLat,
-  options: { fetchImpl?: FetchLike; signal?: AbortSignal; nowMs?: number } = {},
+  options: { fetchImpl?: FetchLike; signal?: AbortSignal; nowMs?: number; bus?: boolean } = {},
 ): Promise<StationTimes | null> {
   const nowMs = options.nowMs ?? Date.now();
-  const cached = cachedStationTimes(point, nowMs);
+  const url = stationTimesUrl(point, options.bus);
+  const cached = cachedStationTimes(point, nowMs, options.bus);
   if (cached !== undefined) return cached;
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   let value: StationTimes | null = null;
   try {
-    const response = await fetchImpl(stationTimesUrl(point), { headers: { Accept: "application/json" }, signal: options.signal });
+    const response = await fetchImpl(url, { headers: { Accept: "application/json" }, signal: options.signal });
     if (response.ok) {
       const body: unknown = await response.json();
       value = looksLikeTimes(body) ? body : null;
@@ -208,7 +213,7 @@ export async function requestStationTimes(
     // An aborted request is not remembered: the next card asks again.
     if (options.signal?.aborted) return null;
   }
-  cache.set(keyOf(point), { atMs: nowMs, value });
+  cache.set(url, { atMs: nowMs, value });
   return value;
 }
 

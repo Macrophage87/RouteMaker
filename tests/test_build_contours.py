@@ -267,3 +267,24 @@ def test_only_an_open_water_area_may_lack_a_cell(
     # Every Florida cell missing: skipped one by one, then nothing is left to draw.
     with pytest.raises(SystemExit, match="no 3DEP cells"):
         mod.main(["--out", str(out), "--work", str(tmp_path / "w"), "--areas", "southwest-florida"])
+
+
+def test_no_ground_is_traced_twice() -> None:
+    """Virginia's west strip and Western Maryland's boxes share ground: each piece is traced once,
+    and together the pieces still cover every box."""
+    from shapely.geometry import box as shape
+
+    names = ["dc-baltimore", "virginia", "western-md-pittsburgh"]
+    named = [(n, b) for n in names for b in mod.boxes([n])]
+    pieces = mod.without_overlaps(named)
+    for i, (_, a) in enumerate(pieces):
+        for _, b in pieces[i + 1 :]:
+            assert shape(*a).intersection(shape(*b)).area < 1e-9
+    whole = shape(*named[0][1]).union(shape(*named[1][1]))
+    for _, b in named[2:]:
+        whole = whole.union(shape(*b))
+    total = sum(shape(*p).area for _, p in pieces)
+    assert abs(total - whole.area) < 1e-9
+    assert mod.without_overlaps([("a", (0.0, 0.0, 1.0, 1.0)), ("b", (0.2, 0.2, 0.8, 0.8))]) == [
+        ("a", (0.0, 0.0, 1.0, 1.0))
+    ]

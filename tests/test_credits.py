@@ -22,7 +22,9 @@ from core import geocode, routing
 REPO = Path(__file__).resolve().parents[1]
 SOURCES = REPO / "docs" / "SOURCES.md"
 FRONTEND_CREDITS = REPO / "frontend" / "src" / "lib" / "credits.json"
-NEVER = ("arlington", "bike comfort index")
+# Arlington's Bike Comfort Index is compared inside the project, never cited (its license).
+# Arlington Transit's bus feed is another source, credited like any other transit system.
+NEVER = (re.compile(r"arlington(?! ?transit)"), re.compile(r"bike comfort index"))
 # A brief credit is a short name: no description of what it is used for (306).
 LONGEST_M = 60
 
@@ -99,9 +101,9 @@ def test_what_each_answer_is_made_from_is_cited() -> None:
 
 def test_the_internal_comparison_layers_are_cited_nowhere() -> None:
     for _where, credit in displayed():
-        assert not any(word in credit.lower() for word in NEVER), credit
+        assert not any(word.search(credit.lower()) for word in NEVER), credit
     shown = SOURCES.read_text().split("## Used inside the project only")[0].lower()
-    assert not any(word in shown for word in NEVER)
+    assert not any(word.search(shown) for word in NEVER)
 
 
 def test_every_city_layer_the_baltimore_review_cites_has_a_source_record() -> None:
