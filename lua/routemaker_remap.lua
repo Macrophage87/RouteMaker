@@ -1210,7 +1210,8 @@ function M.remap_way(tags, derived)
     out.bicycle = "no"
   end
 
-  -- A ferry that no bicycle key speaks for is closed to bicycles (`M.closes_unclear_ferry`).
+  -- A ferry that no bicycle key speaks for is closed to bicycles, unless it carries cars
+  -- (`M.closes_unclear_ferry`, `M.ferry_bike_unclear`).
   if M.closes_unclear_ferry(tags) and out.bicycle == nil then
     out.bicycle = "no"
   end
@@ -1466,13 +1467,42 @@ end
 -- cycleway are open by class in both, and footway and track have no US row.
 M.COUNTRY_OPENED_HIGHWAY = { pedestrian = true, bridleway = true }
 
--- A ferry with no bicycle rule in OSM carries no bicycle (ferry review, 2026-12-19). Upstream's
--- ferry branch (`elseif ferry or rail`) opens every mode the way does not name, even on
--- `access=private`, so park tour boats and private landings routed bikes. Any key
+-- A passenger ferry with no bicycle rule in OSM carries no bicycle (ferry review, 2026-12-19).
+-- Upstream's ferry branch (`elseif ferry or rail`) opens every mode the way does not name, even
+-- on `access=private`, so park tour boats and private landings routed bikes. Any key
 -- `M.speaks_of_bicycle` reads (`bicycle=yes` on Jamestown-Scotland) keeps upstream's reading;
--- a way that is also a `highway` keeps its class's rules. Only narrows.
+-- a way that is also a `highway` keeps its class's rules. A public car ferry stays open
+-- (`M.ferry_bike_unclear`). Only narrows.
 function M.closes_unclear_ferry(tags)
   return tags.route == "ferry" and tags.highway == nil and not M.speaks_of_bicycle(tags)
+    and not M.ferry_bike_unclear(tags)
+end
+
+-- A public car ferry with no bicycle rule stays open to bicycles, its rule unclear. The owner,
+-- 2026-12-19: "Make a note that there's unclear bicycle rules. However, It's not common for
+-- ferries open to vehicles to not be open to bikes." Whether it carries cars is read from its
+-- own tags as the OSM wiki (Tag:route=ferry) documents them: `motor_vehicle`, `motorcar`, `hgv`
+-- or `motorcycle` granted, or `ferry=<road class>`, the road a car ferry carries.
+M.FERRY_MOTOR_KEYS = { "motor_vehicle", "motorcar", "hgv", "motorcycle" }
+M.FERRY_MOTOR_GRANTS = { yes = true, designated = true, permissive = true }
+M.FERRY_ROAD_CLASSES = {
+  motorway = true, trunk = true, primary = true, secondary = true, tertiary = true,
+  unclassified = true, residential = true, service = true, living_street = true,
+}
+
+function M.ferry_carries_motor_vehicles(tags)
+  if M.FERRY_ROAD_CLASSES[tags.ferry] then return true end
+  for _, key in ipairs(M.FERRY_MOTOR_KEYS) do
+    if M.FERRY_MOTOR_GRANTS[tags[key]] then return true end
+  end
+  return false
+end
+
+--- Whether the way is a public car ferry no bicycle key speaks for: open, its bike rule unclear.
+function M.ferry_bike_unclear(tags)
+  return tags.route == "ferry" and tags.highway == nil and not M.speaks_of_bicycle(tags)
+    and (tags.access == nil or M.PERMISSIVE_ACCESS[tags.access] == true)
+    and M.ferry_carries_motor_vehicles(tags)
 end
 
 M.BICYCLE_SPEAKING_KEYS = { bicycle_road = true, cyclestreet = true, vehicle = true, sac_scale = true }

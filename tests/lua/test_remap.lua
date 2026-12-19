@@ -1744,10 +1744,26 @@ check("an untagged ferry is closed to bicycles",
   M.remap_way({ route = "ferry", name = "Rhine River Cruise" }).bicycle == "no")
 check("and a private one",
   M.remap_way({ route = "ferry", access = "private" }).bicycle == "no")
-check("and a car ferry that names no bicycle",
-  M.remap_way({ route = "ferry", motor_vehicle = "yes" }).bicycle == "no")
-check("a ferry tagged bicycle=yes keeps it",
-  M.remap_way({ route = "ferry", bicycle = "yes", motor_vehicle = "yes" }).bicycle == nil)
+check("and a passenger ferry that names no bicycle",
+  M.remap_way({ route = "ferry", foot = "yes", motor_vehicle = "no" }).bicycle == "no"
+    and not M.ferry_bike_unclear({ route = "ferry", foot = "yes", motor_vehicle = "no" }))
+-- A car ferry that names no bicycle stays open, its bike rule unclear (the owner, 2026-12-19).
+for _, kv in ipairs({ { "motor_vehicle", "yes" }, { "motorcar", "designated" },
+    { "hgv", "yes" }, { "ferry", "secondary" } }) do
+  local tags = { route = "ferry", [kv[1]] = kv[2] }
+  check("a car ferry (" .. kv[1] .. "=" .. kv[2] .. ") that names no bicycle stays open, flagged",
+    M.remap_way(tags).bicycle == nil and M.ferry_bike_unclear(tags))
+end
+check("but not a private car ferry",
+  M.remap_way({ route = "ferry", motor_vehicle = "yes", access = "private" }).bicycle == "no"
+    and not M.ferry_bike_unclear({ route = "ferry", motor_vehicle = "yes", access = "private" }))
+check("nor a ferry that carries a footway",
+  M.remap_way({ route = "ferry", ferry = "footway" }).bicycle == "no")
+check("a car ferry tagged bicycle=no is not flagged",
+  not M.ferry_bike_unclear({ route = "ferry", motor_vehicle = "yes", bicycle = "no" }))
+check("a ferry tagged bicycle=yes keeps it, not flagged",
+  M.remap_way({ route = "ferry", bicycle = "yes", motor_vehicle = "yes" }).bicycle == nil
+    and not M.ferry_bike_unclear({ route = "ferry", bicycle = "yes", motor_vehicle = "yes" }))
 check("a ferry tagged bicycle=no is left as tagged",
   M.remap_way({ route = "ferry", bicycle = "no" }).bicycle == nil)
 check("a ferry open to every vehicle keeps upstream's reading",
