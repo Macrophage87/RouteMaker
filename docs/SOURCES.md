@@ -1449,8 +1449,9 @@ per-foot conversions are on FLOW-CALIBRATION.md.
 The two transit ride types, Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌, plan from each system's
 published static GTFS timetable. The times are scheduled, and every plan says "about" and
 "scheduled", except a Metro or Metrobus departure WMATA predicts on a plan for now, which says
-"live" (WMATA's live data, below). Each plan names its sources under its steps, so these are plan credits and not
-map credits:
+"live" (WMATA's live data, below). Each plan names its sources under its steps; a station's or stop's card on the
+map, and the road info panel's nearby station, name the timetables' credits under their times too (a Metro station's card says "Data: WMATA" with
+its live values instead):
 
 - Credit: WMATA GTFS (scheduled times). Shown with a plan that uses Metro or Metrobus.
 - Credit: WMATA, wmata.com (typical service). Shown with a plan that uses Metro on its typical
@@ -1663,7 +1664,7 @@ plan names its source. No key is needed for any of them.
 | --- | --- | --- |
 | LocalLink (MDOT MTA buses) | `https://feeds.mta.maryland.gov/gtfs/local-bus` | <https://www.mta.maryland.gov/bike>: front rack, two bikes |
 | Ride On | montgomerycountymd.gov `RideOnGTFS.zip` | <https://montgomerycountymd.gov/DOT-Transit/routesandschedules/brochures/bike_program.html>: a rack on every bus |
-| Fairfax Connector | fairfaxcounty.gov `connector_gtfs.zip` | <https://www.fairfaxcounty.gov/connector/riders/bike>: racks on all buses. Its terms ask for "Visit fairfaxconnector.com for more information": in its credit |
+| Fairfax Connector | fairfaxcounty.gov `connector_gtfs.zip` | <https://www.fairfaxcounty.gov/connector/riders/bike>: racks on all buses. Its terms ask for "Visit fairfaxconnector.com for more information": in its credit, with its plans and its stops' cards |
 | DASH | `https://dashbus.com/google_transit.zip` | <https://www.dashbus.com/bike/>: all buses and King Street Trolleys |
 | ART | arlingtontransit.com `google_transit.zip` | <https://www.arlingtontransit.com/rider-info-fares/how-to-ride/>: the bike rack |
 | CUE | fairfaxva.gov `cue-gtfs.zip` | <https://www.fairfaxva.gov/cycling>: "allowed on all City CUE Buses" |

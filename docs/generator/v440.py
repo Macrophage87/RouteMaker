@@ -30,6 +30,7 @@ close in, each with the station's card (GET /api/transit/stops; frontend/src/lib
 """
 
 import common
+import sources
 import v430
 
 OLD_AREAS = "from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest Florida"
@@ -158,33 +159,62 @@ Ridge. In and around DC""", 1),
 }
 
 
-SOURCES_MD = "https://github.com/Macrophage87/RouteMaker/blob/main/docs/SOURCES.md"
+# Pinned to the release's tag and its section, as every other RouteMaker link on the pages is.
+SOURCES_MD = sources.repo("docs/SOURCES.md") + "#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail"
 _VRE = '<span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>'
+# Name an area only once the pages say it is served (common.WMD_OPEN, common.SWFL_OPEN).
+_PGH = common.WMD_OPEN
+_PLACES = ["Baltimore to Richmond"] + (["Pittsburgh"] if _PGH else []) + (["Southwest Florida"] if common.SWFL_OPEN else [])
+_WHERE = " and ".join([", ".join(_PLACES[:-1]), _PLACES[-1]]) if len(_PLACES) > 1 else _PLACES[0]
 
 R_TRANSIT = {
     "ride-types": [
         (
             f"""and VRE {_VRE}.</li>""",
-            f"""VRE {_VRE}, Pittsburgh's light rail and inclines, and the buses of about 50 more agencies, Baltimore
-to Richmond, Pittsburgh and Southwest Florida (<a href="{SOURCES_MD}">the list</a>). Own Bike + transit uses
-only those that take bikes.</li>""",
+            f"""VRE {_VRE}, {"Pittsburgh's light rail and inclines, " if _PGH else ""}and the buses of about 50 more agencies,
+{_WHERE} (<a href="{SOURCES_MD}">the list</a>). Own Bike + transit skips a system that bars bikes; one whose
+agency states no rule is taken, and the plan says "Ask the driver about bikes."</li>""",
+            1,
+        ),
+        (
+            """says "scheduled". MARC, Light RailLink and
+VRE are always scheduled.""",
+            """says "scheduled". Every other system is
+always scheduled.""",
+            1,
+        ),
+        (
+            """with Metro, MARC, VRE, Light RailLink, Metro SubwayLink or a bus
+""",
+            f"""with Metro, MARC, VRE, Light RailLink, Metro SubwayLink{", Pittsburgh's light rail, its inclines" if _PGH else ""} or a bus
+""",
             1,
         ),
     ],
     "using": [
         (
+            """<li><strong>Rail stations</strong>: Metro and MARC, with closed""",
+            """<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed""",
+            1,
+        ),
+        (
             """names its line, such as Penn Line.</li>""",
-            """names its line, such as Penn Line. Other rail stations are diamonds; bus stops are rings, close in. Tap one
-for its times; its card says "No bikes" or "Bike rule unclear" where so.</li>""",
+            """names its line, such as Penn Line. Other rail stations are diamonds; close in, bus stops are rings.
+Tap one for its times and whether bikes may board.</li>""",
             1,
         ),
     ],
     "acknowledgements": [
         (
+            """<td>MARC, Light RailLink and Metro SubwayLink timetables</td>""",
+            """<td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables</td>""",
+            1,
+        ),
+        (
             """<td>VRE timetables</td><td>VRE developer terms</td></tr>""",
             f"""<td>VRE timetables</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="{SOURCES_MD}">Bus agencies and Pittsburgh Regional Transit</a></th><td>Bus, light rail
-and incline timetables and bike rules</td><td>Each agency's terms</td></tr>""",
+and incline timetables and bike rules; each plan names its agency</td><td>Each agency's own; not yet read one by one</td></tr>""",
             1,
         ),
     ],
