@@ -172,8 +172,8 @@ R_TRANSIT = {
         (
             f"""and VRE {_VRE}.</li>""",
             f"""VRE {_VRE}, {"Pittsburgh's light rail and inclines, " if _PGH else ""}and the buses of about 50 more agencies,
-{_WHERE} (<a href="{SOURCES_MD}">the list</a>). Own Bike + transit skips a system that bars bikes; one whose
-agency states no rule is taken, and the plan says "Ask the driver about bikes."</li>""",
+{_WHERE} (<a href="{SOURCES_MD}">the list</a>). Own Bike + transit skips systems that bar bikes; where an agency
+states no rule, the plan says "Ask the driver about bikes."</li>""",
             1,
         ),
         (
@@ -200,7 +200,7 @@ always scheduled.""",
         (
             """names its line, such as Penn Line.</li>""",
             """names its line, such as Penn Line. Other rail stations are diamonds; close in, bus stops are rings.
-Tap one for its times and whether bikes may board.</li>""",
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type).</li>""",
             1,
         ),
     ],
