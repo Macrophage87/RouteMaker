@@ -4759,8 +4759,9 @@ edge never serves half a file. `--print-plan` lists the cells, URLs and levels w
 network.
 
 When: once, as part of the release's last step before the beta, with the rebuild (the owner: "Rebuild
-should be the last step before it's on the beta"), and again only if USGS republishes the cells. It
-needs no database and no router, and it does not touch the running stack: the edge reads the file per
+should be the last step before it's on the beta"), and again only if USGS republishes the cells. A
+cloud run can build it on the box (`launch.sh --contours`, "Topo lines and place search on the
+box"). It needs no database and no router, and it does not touch the running stack: the edge reads the file per
 request, so the next request gets the new archive.
 
 It needs GDAL 3.8 or later with the PMTiles driver, and must write as the basemap directory's owner
@@ -7710,7 +7711,8 @@ home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
 `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
 that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
 from before 2026-12-01 sent none; download and clip a fresh extract instead. Each import keeps
-only its own build's extract there.
+only its own build's extract there. A cloud run does this on the box: copy from
+`<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. The extract's day is the file's modified day
@@ -10346,7 +10348,8 @@ the defaults, so build those here.
    and a `compose.override.yaml` giving `rebuild` 26 GiB, unpacks the inputs, builds the
    two images, restores `db.tar` into the database a fresh postgis volume starts with and
    loads the blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and `rebuild`, and
-   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job succeeds it renames the box's new
+   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job
+   succeeds it builds the after-build files (below), then renames the box's new
    `live` schema to `staging`, dumps it, tars each graph's build directory and the
    rebuild's reports (`reports.tar`, for reading; the import does not use it), uploads
    them with the checksums last, and powers the box off.
@@ -10481,7 +10484,26 @@ the defaults, so build those here.
    dump, which this build does not have. An override revoked or deleted after the
    dump is still in the build and is not listed: the freeze above is what covers it. Nothing served has changed. Run it again after
    a failure and it carries on; once the install has finished, a second run goes straight
-   to the dry run. `--remove-tars` deletes the downloaded graph tars once unpacked.
+   to the dry run. `--remove-tars` deletes the downloaded tars once unpacked.
+
+   **After-build files.** Once the job succeeds, the box builds what used to be built here
+   after the swap: `build_climbs` and `build_intervals` (`--schema live`, before the export
+   renames it) and `scripts/refresh_places.py` (in a throwaway worktree of the run's commit,
+   so `~/rm-build` stays clean). It also sends home the elevation tiles the rebuild fetched
+   that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a
+   failed run. They come home as `after-build.tar` and `elevation-new.tar`, named on
+   MANIFEST.txt's `extras=` line and checked against `SHA256SUMS`. The import adds the new
+   tiles under `<DATA_ROOT>/elevation` (`--skip-old-files`: a tile here is never
+   overwritten) and unpacks the rest to `<stage>/after-build/`:
+
+   - `climbs.json` and `intervals.json`;
+   - `places/`: only the files `refresh_places.py` changed, at their path in the repository;
+   - `places-report.txt` (its change report) and `barrier-census-<day>.md`.
+
+   It prints a `cp` line for each file. For the data PR, read the places report first
+   (any `CHECK` line, see "Refreshing the places after a map rebuild"), run the `cp`
+   lines from the checkout, and commit. A file missing from `after-build/` failed on the
+   box (see `~/cloud-rebuild.log`); build it here as before.
 
    **The v0.7.0 build** was made at commit `4f34f76d`, and the release ships a later one, so
    its install and swap here both take `--allow-sha-mismatch`
@@ -10650,7 +10672,8 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. The box runs the run's
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours` and
+   `--photon` pass as they are ("Topo lines and place search on the box", below). The box runs the run's
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
@@ -10787,6 +10810,60 @@ else: the box holds nothing of this deployment's but the inputs it was sent.
 **A hands-off run.** With the `routemaker-launcher` key (the setup, above) the launcher
 needs no sign-in, so it can run unattended. It is still started by hand: a weekly cron
 run is not set up, and the weekly rebuild here goes on as before.
+
+### Topo lines and place search on the box
+
+Two extras, off unless asked for: `--contours` builds the topo lines and `--photon` the place
+search index (Photon), on the box, beside the rebuild. Pass them to `launch.sh` (or to
+`box-rebuild.sh`) when the run starts; one added to a run already under way is skipped. A
+resumed run remembers them.
+
+**`--photon` is the owner's yes to one download** of GraphHopper's dump (DEPLOYMENT.md,
+"Photon", step 1): pass it only after the owner says yes.
+
+On the box, each extra is a background job (`scripts/cloud/box-extra.sh`) that starts after the
+images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
+
+- **Topo lines:** `build_contours.py` for the run's areas, in GDAL's image, capped at 2 GB. Its
+  work folder is under `extras/`, never the basemap. Output: `contours.pmtiles`.
+- **Place search:** downloads the dump and its `.md5`, then `import_photon.sh` for the run's
+  areas: the md5 check, the trim and Photon's import, in the same pinned image `compose.yaml`
+  serves Photon from, capped at 3 GB. Output: `photon.tar` (the index). MANIFEST.txt gets
+  `photon_image=` and `photon_boxes=`.
+- **Failures are warnings.** A failed job prints a WARNING and the end of its log; the map still
+  comes home. A job that a reboot stopped, or that failed, starts again when the run carries on
+  (three starts at most; to allow more, delete its `state/<job>.rc` and `state/<job>.tries`).
+- **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (our
+  default, unmeasured). Without room, the extra is skipped with a WARNING; the run goes on.
+- **Memory:** PostGIS's cap drops by the jobs' caps (2 GB and 3 GB) while they are on.
+
+The export waits for the jobs 3 hours at most (our default, unmeasured), then goes on without a
+late one. Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
+
+At home, `import-result.sh` without `--swap` checks the index first: its Photon image must be the
+one `compose.yaml` serves, and its boxes this host's `RM_COVERAGE_AREAS`, compared as numbers
+(`-78.60` is `-78.6`). Then it unpacks it to `<DATA_ROOT>/photon.next`. A mismatch is a WARNING,
+and nothing is unpacked. So is a `photon.next` already there that is not from this run (one
+built by hand is never replaced). The topo lines wait in the stage. `--swap`, after the routers:
+
+1. Topo lines: copied to `basemap/.contours.pmtiles.part`, then renamed over `contours.pmtiles`.
+   The old file is kept as `<DATA_ROOT>/contours.pmtiles.previous` (outside `basemap/`, so
+   `ship-data.sh` never sends it to the beta).
+2. Place search: `docker compose stop photon`, `photon` to `photon.prev` (an older `photon.prev`
+   is deleted first), `photon.next` to `photon`, then `docker compose up -d --force-recreate
+   photon`. A plain `up -d` keeps serving the old folder.
+3. Test searches: for each of the map's boxes, the place nearest its middle, then a search for
+   that place's name. Each must land inside the map. A failure prints the commands to go back.
+
+On the beta, `import-result.sh --beta` does the same from the run's `out/`: it downloads the two
+files to `<RM_INCOMING>.box-extras`, checks them against `out/SHA256SUMS`, and `--swap` installs
+them before the smoke test, then deletes that folder. A second `--swap` keeps the first one's
+old files.
+
+Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 min, trim 4,
+import 4, upload 18 s, about 15 min in all; 3.79 million places, a 1.2 GB index; the install on
+this host took 2 min. Not measured yet: the topo lines on the box, and either job beside a
+rebuild.
 
 ### The beta server from the same run
 

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# One of box-rebuild.sh's background jobs, started by it beside the rebuild when the run was
+# launched with --contours or --photon. Run ON THE BOX, by box-rebuild.sh; docs/OPERATIONS.md,
+# "Rebuilding on the cloud box", "Topo lines and place search on the box".
+#
+#   box-extra.sh contours|photon BUILD_DIR AREAS DIR
+#
+#   contours  scripts/build_contours.py for AREAS in GDAL's pinned image, capped at 2 GB, its
+#             downloads kept in DIR/work until it succeeds (a restart fetches nothing again).
+#             Writes DIR/contours.pmtiles
+#   photon    downloads GraphHopper's USA Photon dump and its .md5 into DIR (a stopped download
+#             is resumed), then scripts/import_photon.sh with AREAS: the md5 check, the trim to
+#             AREAS's boxes and Photon's import, in the image compose.yaml serves Photon from,
+#             capped at 3 GB (it picks up again after a finished trim). Writes DIR/photon.tar
+#             (the index) and DIR/photon.txt (the image and the boxes, which home checks).
+#             The download is made only because the launch named --photon: that flag is the
+#             owner's yes to this one download (docs/DEPLOYMENT.md, "Photon", step 1)
+#
+# Exits 0 once the file is written. Environment (for tests): CLOUD_DOCKER [docker],
+# CLOUD_CURL [curl], CLOUD_IMPORT_PHOTON [BUILD_DIR/scripts/import_photon.sh].
+set -Eeuo pipefail
+
+[ $# = 4 ] || { echo "usage: box-extra.sh contours|photon BUILD_DIR AREAS DIR" >&2; exit 2; }
+job=$1 build=$2 areas=$3 dir=$4
+DOCKER=${CLOUD_DOCKER:-docker}
+CURL=${CLOUD_CURL:-curl}
+note() { echo "box-extra $job: $(date -u +%H:%M:%SZ) $*"; }
+mkdir -p "$dir"
+
+case "$job" in
+	contours)
+		# The image docs/OPERATIONS.md ("Topo lines") runs it in.
+		image=ghcr.io/osgeo/gdal:ubuntu-small-3.9.3
+		[ ! -s "$dir/contours.pmtiles" ] || { note "built before"; exit 0; }
+		mkdir -p "$dir/out" "$dir/work"
+		"$DOCKER" rm -f rm-box-contours >/dev/null 2>&1 || true
+		note "building the topo lines for $areas"
+		"$DOCKER" run --rm --name rm-box-contours -u "$(id -u):$(id -g)" \
+			--memory 2g --memory-swap 2g -e RM_COVERAGE_AREAS="$areas" \
+			-v "$dir/out:/out" -v "$dir/work:/work" \
+			-v "$build/scripts/build_contours.py:/build_contours.py:ro" \
+			-v "$build/src/config/areas:/areas:ro" \
+			"$image" python3 /build_contours.py --out /out --work /work --keep-work --areas-dir /areas \
+			</dev/null
+		[ -s "$dir/out/contours.pmtiles" ] || { note "build_contours.py wrote no contours.pmtiles"; exit 1; }
+		mv "$dir/out/contours.pmtiles" "$dir/contours.pmtiles"
+		rm -rf "${dir:?}/work" "${dir:?}/out"
+		note "done: $(du -h "$dir/contours.pmtiles" | cut -f1)"
+		;;
+	photon)
+		# The one file the owner approved (docs/DEPLOYMENT.md, "Photon").
+		url=https://download1.graphhopper.com/public/north-america/usa/photon-dump-usa-1.0-latest.jsonl.zst
+		dump="$dir/${url##*/}"
+		import=${CLOUD_IMPORT_PHOTON:-$build/scripts/import_photon.sh}
+		[ ! -s "$dir/photon.tar" ] || { note "built before"; exit 0; }
+		if [ ! -e "$dir/download.done" ]; then
+			note "downloading ${url##*/} and its .md5 (about 5.1 GB)"
+			"$CURL" -fsSL --retry 5 -o "$dump.md5" "$url.md5"
+			"$CURL" -fsSL -C - --retry 20 -o "$dump" "$url"
+			touch "$dir/download.done"
+		fi
+		if [ ! -e "$dir/imported.done" ]; then
+			# import_photon.sh refuses a folder that exists unless its trim finished.
+			[ -f "$dir/index/trimmed.done" ] || rm -rf "${dir:?}/index"
+			note "trimming to $areas and importing (import_photon.sh checks the .md5 first)"
+			RM_COVERAGE_AREAS=$areas bash "$import" "$dump" "$dir/index"
+			[ -d "$dir/index/photon_data/node_1" ] || { note "import_photon.sh left no index"; exit 1; }
+			touch "$dir/imported.done"
+		fi
+		{
+			echo "image=$(RM_COVERAGE_AREAS=$areas bash "$import" --print-image)"
+			RM_COVERAGE_AREAS=$areas bash "$import" --print-boxes | sed 's/^/box=/'
+		} >"$dir/photon.txt"
+		# photon.tar last: once it is there, the job is done.
+		tar -C "$dir/index" -cf "$dir/photon.tar.part" .
+		mv "$dir/photon.tar.part" "$dir/photon.tar"
+		rm -rf "${dir:?}/index" "$dump" "$dump.md5"
+		note "done: index $(du -h "$dir/photon.tar" | cut -f1)"
+		;;
+	*) echo "box-extra.sh: no job $job" >&2; exit 2 ;;
+esac
