@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "সাইকেল স্টেশন এখন পাওয়া যাচ্ছে না; মানচিত্র এক মিনিটে আবার চেষ্টা করবে।",
   "Zoom in to see bikeshare docks.": "সাইকেল স্টেশন দেখতে জুম করুন।",
   "Bikeshare docks are off: switch them on to see the bikes.": "সাইকেল স্টেশন বন্ধ: সাইকেল দেখতে চালু করুন।",
-  "Capital Bikeshare's docks and e-bikes. On by default in the Bikeshare, Bikeshare + Transit and Rebalance ride types.": "Capital Bikeshare স্টেশন ও ই-বাইক। বাইকশেয়ার, বাইকশেয়ার + গণপরিবহন আর ভারসাম্য সফরে নিজে থেকেই চালু।",
+  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Capital Bikeshare ও POGOH স্টেশন ও ই-বাইক। বাইকশেয়ার সফরে নিজে থেকেই চালু।",
   "Bikeshare and e-bikes": "বাইকশেয়ার ও ই-বাইক",
   "Route through this trail": "এই পথ দিয়ে সফর",
   "Looking up the road here": "এখানে রাস্তা খোঁজা হচ্ছে",

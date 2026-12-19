@@ -1,0 +1,69 @@
+{
+ "last_updated": 1797672590,
+ "ttl": 30,
+ "version": "2.3",
+ "data": {
+  "vehicle_types": [
+   {
+    "vehicle_type_id": "ICONIC",
+    "form_factor": "bicycle",
+    "propulsion_type": "human",
+    "name": "ICONIC"
+   },
+   {
+    "vehicle_type_id": "FIT",
+    "form_factor": "bicycle",
+    "propulsion_type": "human",
+    "name": "FIT"
+   },
+   {
+    "vehicle_type_id": "BOOST",
+    "form_factor": "bicycle",
+    "propulsion_type": "electric_assist",
+    "name": "BOOST"
+   },
+   {
+    "vehicle_type_id": "EFIT",
+    "form_factor": "bicycle",
+    "propulsion_type": "electric_assist",
+    "name": "EFIT"
+   },
+   {
+    "vehicle_type_id": "CHLOE",
+    "form_factor": "scooter_standing",
+    "propulsion_type": "electric",
+    "name": "CHLOE"
+   },
+   {
+    "vehicle_type_id": "COSMO",
+    "form_factor": "bicycle",
+    "propulsion_type": "electric_assist",
+    "name": "COSMO"
+   },
+   {
+    "vehicle_type_id": "ASTRO",
+    "form_factor": "bicycle",
+    "propulsion_type": "electric_assist",
+    "name": "ASTRO"
+   },
+   {
+    "vehicle_type_id": "METRO_BASE",
+    "form_factor": "bicycle",
+    "propulsion_type": "human",
+    "name": "METRO_BASE"
+   },
+   {
+    "vehicle_type_id": "METRO_CONNECTED",
+    "form_factor": "bicycle",
+    "propulsion_type": "human",
+    "name": "METRO_CONNECTED"
+   },
+   {
+    "vehicle_type_id": "TRAILER",
+    "form_factor": "other",
+    "propulsion_type": "human",
+    "name": "TRAILER"
+   }
+  ]
+ }
+}

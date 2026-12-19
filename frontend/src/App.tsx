@@ -955,8 +955,8 @@ export function App() {
     if (waterOn) void ensureRacks();
   }, [waterOn, ensureRacks]);
   const racks = Array.isArray(racksData) ? racksData : null;
-  // Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): shown while Capital Bikeshare's switch in
-  // Layers is on. It is on by default in the bikeshare ride types and off in the others (the owner, 2026-10-17),
+  // Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): shown while the bikeshare section's switch
+  // in Layers is on. It is on by default in the bikeshare ride types and off in the others (the owner, 2026-10-17),
   // each choice kept on this device apart.
   const bikeshareRide = usesBikeshare(preset) || preset === "bikeshare-transit";
   const [docksOperators, setDocksOperators] = useState<OperatorInfo[]>(() => [...KNOWN_OPERATORS]);

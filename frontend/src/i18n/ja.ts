@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "自転車ステーションは現在利用できません。1 分後に再試行します。",
   "Zoom in to see bikeshare docks.": "拡大すると自転車ステーションが表示されます。",
   "Bikeshare docks are off: switch them on to see the bikes.": "自転車ステーションはオフです：オンにすると自転車が見えます。",
-  "Capital Bikeshare's docks and e-bikes. On by default in the Bikeshare, Bikeshare + Transit and Rebalance ride types.": "Capital Bikeshare のステーションと電動自転車。シェアサイクル、シェアサイクル＋公共交通、再配置のライドでは最初からオン。",
+  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Capital Bikeshare と POGOH のステーションと電動自転車。シェアサイクルのライドでは最初からオン。",
   "Bikeshare and e-bikes": "シェアサイクルと電動自転車",
   "Route through this trail": "この道を通るルート",
   "Looking up the road here": "ここの道を探しています",

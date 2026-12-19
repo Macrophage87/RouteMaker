@@ -10094,6 +10094,13 @@ for 30 minutes counts as unavailable. The operator may end the data licence at w
 then be dropped. The full source reference (data, operator, licence, retrieval) is in
 docs/SOURCES.md, "Capital Bikeshare".
 
+From v0.45.0 the map also shows Pittsburgh's POGOH docks (`core.micromobility`, with Capital
+Bikeshare's defaults under the same Layers switch; docs/SOURCES.md, "POGOH"): the api reads
+`pittsburgh.publicbikesystem.net` only while a rider with bikeshare docks on looks at a map view
+near Pittsburgh (and never reads Capital Bikeshare's feed for one), at most once a minute a
+process, kept in memory only (no shared row). That host is on the egress list (deploy/beta/env.beta.template). If
+it does not answer, the Layers sheet says the docks are unavailable; nothing else depends on it.
+
 `POST /api/bikeshare/stations` (the nearest stations to pick up from or return to,
 OWNER-DECISIONS 466a) has its own limit, `ratelimit.BIKESHARE_STATIONS`, 60 a minute per client
 address, and reads the shared copy, never the feeds directly.

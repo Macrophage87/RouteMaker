@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "Bisiklet istasyonları şu an kullanılamıyor; harita bir dakika içinde tekrar dener.",
   "Zoom in to see bikeshare docks.": "Bisiklet istasyonlarını görmek için yakınlaştırın.",
   "Bikeshare docks are off: switch them on to see the bikes.": "Bisiklet istasyonları kapalı: bisikletleri görmek için açın.",
-  "Capital Bikeshare's docks and e-bikes. On by default in the Bikeshare, Bikeshare + Transit and Rebalance ride types.": "Capital Bikeshare istasyonları ve elektrikli bisikletleri. Paylaşımlı bisiklet, Paylaşımlı bisiklet + Toplu taşıma ve Dengeleme sürüş türlerinde varsayılan olarak açık.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Capital Bikeshare ve POGOH istasyonları ve elektrikli bisikletleri. Paylaşımlı bisiklet sürüş türlerinde varsayılan olarak açık.",
   "Bikeshare and e-bikes": "Paylaşımlı ve elektrikli bisikletler",
   "Route through this trail": "Bu patikadan rota",
   "Looking up the road here": "Buradaki yol aranıyor",

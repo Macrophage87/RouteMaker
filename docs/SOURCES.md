@@ -827,10 +827,33 @@ No credit: nothing from these is used.
   its undocumented map endpoints and its points values (OWNER-DECISIONS 451).
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; docs/DEVELOPMENT.md, "Bikeshare".
 
+## POGOH
+
+- Credit: `POGOH`
+- Dataset: station information, station status and vehicle types from POGOH's official GBFS 2.3
+  feed (discovery feed <https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json>, all
+  its feeds on the same host; about 60 docks with classic bikes and e-bikes, 2026-12-19). From
+  v0.45.0 its docks are drawn on the map with Capital Bikeshare's, under the same Layers switch and
+  with the same defaults (on in the bikeshare ride types), for the rider's map view only,
+  as Capital Bikeshare's are (`core.micromobility`, GET /api/bikeshare/docks: a bounded view, capped
+  counts, nothing kept), and it is asked only for a view near Pittsburgh. A dock's e-bikes are its
+  electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
+  (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
+  not 0. Not used for routing: the Bikeshare ride types plan with Capital
+  Bikeshare only. The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
+- Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
+  no logo, no wording of affiliation or endorsement.
+- Licence: CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). That is the label on the
+  Mobility Database's listing of the feed (<https://mobilitydatabase.org/feeds/gbfs/gbfs-pittsburgh>);
+  the feed itself carries no `license_url`. The owner confirmed the licence on 2026-12-19 ("It's
+  CC-BY 4.0"). Attribution required: the map's credits name "POGOH (CC BY 4.0)", linked to the
+  licence, and a dock's card says "Source: POGOH open data." Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
 ## Other bikeshare and e-bike operators (left out)
 
-Capital Bikeshare is the only service on the map and the only one routing uses
-(`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
+Capital Bikeshare is the only service routing uses; it and Pittsburgh's POGOH are the services on
+the map (`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
 programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 - Lime: its feed is internal-only; there is no public feed with terms to use.
@@ -838,7 +861,7 @@ programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 Neither is listed, fetched or shown, and the Layers sheet has no switch for either. Another
 operator is added only once its public GBFS feed and its licence or terms have been read, the owner
-has confirmed them (as for Capital Bikeshare), and a section for it is added here with its Credit,
+has confirmed them (as for Capital Bikeshare and POGOH), and a section for it is added here with its Credit,
 Dataset and Licence lines; then it is listed with `licensed` set in `core.micromobility`
 (tests/test_micromobility.py holds every licensed operator to its section here). A feed whose terms
 do not allow display stays out.

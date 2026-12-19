@@ -13,10 +13,13 @@
  * images (a map label cannot draw colour emoji), so they look the same on every phone. A closed dock is grey,
  * labelled "Closed". Labels that would collide are left out by the map, not crowded.
  *
- * Free e-bikes: a ⚡ in the operator's colour with its initial beside it, so colour is never the only cue. Capital
- * Bikeshare is the only service (Lime and Veo were left out, the owner 2026-10-15: neither has usable terms;
- * docs/SOURCES.md), so the Layers sheet's bikeshare section is its one switch. A service the server says is
- * licensed later gets a switch of its own there.
+ * Free e-bikes: a ⚡ in the operator's colour with its initial beside it, so colour is never the only cue. The
+ * services are Capital Bikeshare and, from v0.45.0, Pittsburgh's POGOH (CC BY 4.0, the owner 2026-12-19), with
+ * Capital Bikeshare's defaults, so the Layers sheet's bikeshare section keeps its one switch for both
+ * (lib/bikeshareSection.ts; a service with other defaults would get a switch of its own there). Lime and Veo were
+ * left out (the owner 2026-10-15: neither has usable terms; docs/SOURCES.md). Each dock's dot and count bubble is
+ * in its operator's colour, and its card names the operator in words ("Source: POGOH open data."; a view meets
+ * one operator's area, core.micromobility), so colour is never the only cue there either.
  *
  * The owner, 2026-10-19: "Put a white bubble around the bikeshare docks so they pop out." From zoom 14 each dock
  * and its counts sit on one white, grey-edged bubble (a stretched image behind the label, wide enough on the left
@@ -35,6 +38,8 @@ import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 
 export interface DockInfo {
+  /** The operator's id (core.api.DockOut); "cabi" where an older server gave none. */
+  operator?: string;
   id: string;
   name: string;
   lon: number;
@@ -74,12 +79,14 @@ export interface DocksAnswer {
 }
 
 /**
- * The operators as core.micromobility.OPERATORS lists them (tests/test_micromobility.py holds the two to the same
- * ids, names, initials and colours), for the Layers section before the server has answered. The server's
- * `licensed` wins.
+ * The operators as core.micromobility.OPERATORS lists them, for the Layers section before the server has
+ * answered; the server's word wins (mergeOperators). Their names, initials and colours are held to the same
+ * values on both sides: tests/test_micromobility.py's test_the_endpoint_answers_the_view and this file's test.
  */
 export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "cabi", name: "Capital Bikeshare", initial: "C", colour: "#c8102e", licensed: true, on_by_default: true, docked: true },
+  // On by default as Capital Bikeshare is (one switch for both); false gives it a switch of its own, off.
+  { id: "pogoh", name: "POGOH", initial: "P", colour: "#00416b", licensed: true, on_by_default: true, docked: true },
 ];
 
 export const DOCKS_MIN_ZOOM = 11;
@@ -127,6 +134,7 @@ export function parseDocks(value: unknown): DocksAnswer | null {
   for (const d of body.docks as unknown as Array<Record<string, unknown>>) {
     if (!d || typeof d.id !== "string" || typeof d.lon !== "number" || typeof d.lat !== "number") continue;
     docks.push({
+      operator: typeof d.operator === "string" ? d.operator : "cabi",
       id: d.id,
       name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : "Bikeshare dock",
       lon: d.lon,
@@ -201,7 +209,9 @@ function defaultStore(): Store | null {
 
 /**
  * Each operator on or off: what was kept, else its default. In a bikeshare ride type that is the operator's own
- * (Capital Bikeshare on); in any other ride type every operator is off.
+ * (Capital Bikeshare and POGOH on); in any other ride type every operator is off. A service added since the choice
+ * was kept (POGOH, v0.45.0) follows the kept choice of a service with its defaults, since one switch shows them
+ * both (lib/bikeshareSection.ts): a rider who switched bikeshare off does not find it on again.
  */
 export function readOperatorChoices(
   operators: readonly OperatorInfo[] = KNOWN_OPERATORS,
@@ -216,7 +226,13 @@ export function readOperatorChoices(
   } catch {
     kept = {};
   }
-  return Object.fromEntries(operators.map((o) => [o.id, typeof kept[o.id] === "boolean" ? (kept[o.id] as boolean) : bikeshareRide && o.on_by_default]));
+  const keptOf = (o: OperatorInfo) => (typeof kept[o.id] === "boolean" ? (kept[o.id] as boolean) : undefined);
+  return Object.fromEntries(
+    operators.map((o) => {
+      const like = operators.find((other) => other.on_by_default === o.on_by_default && keptOf(other) !== undefined);
+      return [o.id, keptOf(o) ?? (like ? keptOf(like)! : bikeshareRide && o.on_by_default)];
+    }),
+  );
 }
 
 export function saveOperatorChoices(choices: Record<string, boolean>, store: Store | null = defaultStore(), bikeshareRide = true): void {
@@ -280,7 +296,7 @@ export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[],
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");
 export const DOCKS_ZOOM_IN = t("Zoom in to see bikeshare docks.");
 export const DOCKS_ALL_OFF = t("Bikeshare docks are off: switch them on to see the bikes.");
-export const DOCKS_HINT = t("Capital Bikeshare's docks and e-bikes. On by default in the Bikeshare, Bikeshare + Transit and Rebalance ride types.");
+export const DOCKS_HINT = t("Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.");
 export const DOCKS_SECTION_TITLE = t("Bikeshare and e-bikes");
 
 /** The section's status line. */
@@ -320,12 +336,18 @@ export const SIGN_COLOURS = { bike: DOCK_COLOUR, bolt: "#a14a00", space: "#1d4ed
 
 const shown = (n: number | null) => (n === null ? "?" : String(n));
 
-export function docksGeoJson(docks: readonly DockInfo[]): object {
+/** A dock's map feature id: its operator's and its own, since two operators' station ids can be the same. */
+export const dockKey = (dock: Pick<DockInfo, "operator" | "id">): string => `${dock.operator ?? "cabi"}:${dock.id}`;
+
+/** Each dock's operator as a number (its place in `operators`), so a count bubble keeps its docks' colour. */
+const operatorIndex = (operators: readonly OperatorInfo[], id: string | undefined) => Math.max(0, operators.findIndex((o) => o.id === (id ?? "cabi")));
+
+export function docksGeoJson(docks: readonly DockInfo[], operators: readonly OperatorInfo[] = KNOWN_OPERATORS): object {
   return {
     type: "FeatureCollection",
     features: docks.map((d) => ({
       type: "Feature",
-      properties: { id: d.id, c: shown(d.classic), e: shown(d.ebikes), d: shown(d.docks), closed: d.closed },
+      properties: { id: dockKey(d), o: operatorIndex(operators, d.operator), c: shown(d.classic), e: shown(d.ebikes), d: shown(d.docks), closed: d.closed },
       geometry: { type: "Point", coordinates: [d.lon, d.lat] },
     })),
   };
@@ -344,9 +366,15 @@ export function freeGeoJson(bikes: readonly FreeBike[], operators: readonly Oper
   };
 }
 
-/** The docks' source: grouped into count bubbles below zoom 14. */
+/** The docks' source: grouped into count bubbles below zoom 14, each bubble keeping its operator's number. */
 export function docksSource(data: object): Record<string, unknown> {
-  return { type: "geojson", data, cluster: true, clusterMaxZoom: DOCK_LABELS_ZOOM - 1, clusterRadius: 44 };
+  return { type: "geojson", data, cluster: true, clusterMaxZoom: DOCK_LABELS_ZOOM - 1, clusterRadius: 44, clusterProperties: { o: ["max", ["get", "o"]] } };
+}
+
+/** A dot's or count bubble's colour: its operator's, by its number (Capital Bikeshare's red for any other). */
+export function dockColour(operators: readonly OperatorInfo[] = KNOWN_OPERATORS): unknown {
+  const pairs = operators.flatMap((o, i) => (i === 0 ? [] : [i, o.colour]));
+  return pairs.length ? ["match", ["get", "o"], ...pairs, operators[0]?.colour ?? DOCK_COLOUR] : (operators[0]?.colour ?? DOCK_COLOUR);
 }
 
 const isCluster = ["has", "point_count"];
@@ -369,7 +397,8 @@ export function closedLabel(): string {
 }
 
 /** The layers, bottom to top. */
-export function docksLayers(): Array<Record<string, unknown>> {
+export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS): Array<Record<string, unknown>> {
+  const colour = dockColour(operators);
   const sign = (icon: string, field: string) => [["image", icon], {}, ["concat", " ", ["get", field], "  "], {}];
   return [
     {
@@ -378,7 +407,7 @@ export function docksLayers(): Array<Record<string, unknown>> {
       source: DOCKS_SOURCE,
       filter: isCluster,
       paint: {
-        "circle-color": DOCK_COLOUR,
+        "circle-color": colour,
         "circle-radius": ["step", ["get", "point_count"], 12, 10, 15, 50, 19],
         "circle-stroke-color": "#ffffff",
         "circle-stroke-width": 3,
@@ -421,7 +450,7 @@ export function docksLayers(): Array<Record<string, unknown>> {
       source: DOCKS_SOURCE,
       filter: notCluster,
       paint: {
-        "circle-color": ["case", ["get", "closed"], CLOSED_COLOUR, DOCK_COLOUR],
+        "circle-color": ["case", ["get", "closed"], CLOSED_COLOUR, colour],
         "circle-radius": ["interpolate", ["linear"], ["zoom"], DOCKS_MIN_ZOOM, 4, 16, 7],
         "circle-stroke-color": "#ffffff",
         "circle-stroke-width": 3,
