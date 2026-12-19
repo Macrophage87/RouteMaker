@@ -728,6 +728,8 @@ export interface StationAlert {
 export interface StationLineTime {
   /** "Metro", "MARC", "VRE", "Light RailLink". */
   system: string;
+  /** The system's mode: "metro", "rail", "bus", ... (absent from an older server). */
+  mode?: string;
   /** "Red Line", "Penn Line". */
   line: string;
   /** The stop's name in the timetable. */
@@ -742,6 +744,8 @@ export interface StationLineTime {
   at: string | null;
   /** Whether the line runs at all today (that way). */
   today: boolean;
+  /** The system's timetable credit, as its plans carry it; absent from an older server. */
+  credit?: string;
 }
 
 /** A Metro station's live values (core.transit_live.station; v0.7.0), credited "Data: WMATA". */

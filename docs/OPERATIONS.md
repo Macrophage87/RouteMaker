@@ -37,6 +37,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
 - [The source extract](#the-source-extract)
@@ -58,6 +59,7 @@ Contents:
 - [Contraflow on the no-trail graph: what to check after a rebuild](#contraflow-on-the-no-trail-graph-what-to-check-after-a-rebuild)
 - [Bicycle closures in the tiles: before, during and after a rebuild](#bicycle-closures-in-the-tiles-before-during-and-after-a-rebuild)
 - [Best order and nearest places: the routers' riding-time matrix (OWNER-DECISIONS 449)](#best-order-and-nearest-places-the-routers-riding-time-matrix-owner-decisions-449)
+- [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
 - [Maryland traffic counts (MDOT SHA)](#maryland-traffic-counts-mdot-sha)
@@ -2501,6 +2503,22 @@ be read answers 503 `transit_unavailable` ("Transit times are not available on t
 now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer 503 too
 (the station cards then show no times). Every other ride type is unaffected.
 
+**The map's transit layer (v0.44.0).** The same file feeds `GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
+the stations and bus stops inside the map's view (`core.transit.map_stops`), each with `bike`
+`yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
+for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
+taken as yes, its card says "Bike rule unclear"),
+which the map draws with its Rail stations switch (no switch of their own;
+`frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
+6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
+left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
+250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
+rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
+limited to 120 a minute per address (`ratelimit.TRANSIT_STOPS`). Without the file the answer is no
+stops, and the map shows Metro and the Penn Line as before; a file that cannot be read is a 503 and
+draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
+(the buses within 30 m), and its trains otherwise.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
@@ -2508,7 +2526,7 @@ Once a build includes WMATA's rail GTFS, it replaces the typical timetable with 
 When WMATA changes its published hours or train frequency, edit `hours` and `lines` in
 metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line/<colour>/info`).
 
-**Build it on the home PC.** The agencies' servers cannot be reached from the cloud.
+**Build it on the home PC.** Some agencies' servers cannot be reached from the cloud.
 
     export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
@@ -2518,7 +2536,9 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
 - The fetch writes one zip per system in `src/core/transitdata/systems.json`, plus a README with
   each zip's URL, size, sha256 and time. The key is read from the environment variable only and is
   never printed. `--only marc` fetches one system. The systems: WMATA Metro and Metrobus (key),
-  MARC, Light RailLink, Metro SubwayLink and VRE (`--only vre`; no key). A failed download says its
+  MARC, Light RailLink, Metro SubwayLink, VRE and, since 2026-12-18, the bus agencies and
+  Pittsburgh's rail below (no key). A zip several systems share (`prt-gtfs.zip`: PRT's buses,
+  light rail and inclines; `hrt-gtfs.zip`) is fetched once. A failed download says its
   HTTP status: a 401 or 403 from WMATA means the key is wrong or expired, and is not retried; a
   5xx or a network error is retried 3 times.
 - The build prints a report: stops and patterns per system, any Metro platform it could not match
@@ -2531,6 +2551,53 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
   `shapes.txt`, a bus, or Metro on its typical timetable is drawn straight from stop to stop, as
   before. A schedule built before this keeps working, with straight lines, until the next refresh.
+
+**More systems (2026-12-18).** The owner: rail "if they allow bikes and have reasonable headways",
+and "Do all the busses too". systems.json now also lists LocalLink (MDOT MTA), Ride On, Fairfax
+Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_routes` takes the
+bike off its commuter routes, which need a permit), OmniRide (none on its commuter Express buses
+or route 60), Frederick TransIT, RTA, GRTC, Charlottesville CAT, WATA, HRT's buses, PRT's buses,
+light rail (bikes on and off only at the stations PRT's feed names "... STATION", our stand-in
+for its high platforms) and inclines, Mountain Line (Morgantown), MCAT, LeeTran and Collier CAT,
+each with its agency's bike rule and page. A system missing its zip is left out, as before, so
+the fetch and build need nothing new; just run them. Measured 2026-12-18 from the cloud with
+every new feed but Mountain Line, LeeTran and Collier CAT (their servers refused the cloud) and
+without WMATA's: the build took 21 s and 250 MB, the file grew from 0.36 MB to 7.0 MB (1.2 MB
+gzipped; 27,107 stops, 1,993 patterns), and a plan took 0.04 to 0.25 s. Ride On's, GRTC's and WATA's feeds then ended inside the 45 days:
+the build warns, and they drop out of plans on that day until fetched again.
+
+**Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
+require bikes, like walk plus transit", "It's very rare to have transit not include bikes", and
+Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `none`: Washington County
+Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
+(`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
+pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
+bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
+Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
+MDOT MTA Commuter Bus, Annapolis Transit, Anne Arundel County's buses, the Towson Loop, the Charm
+City Circulator, Harford Transit LINK, Carroll Transit, Charles County VanGO, Calvert, St. Mary's
+STS, Washington County Transit, Allegany County Transit, PanTran (Martinsburg), FXBGO, WinTran,
+Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, HRT's
+Tide (light rail; `route_types` 0 of `hrt-gtfs.zip`), Valley Metro (Roanoke), Blacksburg Transit,
+GLTC (Lynchburg), and Beaver County, Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
+Transit, FACT, IndiGO and CamTran in Pennsylvania, and Breeze (Sarasota); docs/SOURCES.md has each
+one's rule and page. Measured 2026-12-18 from the cloud with every feed but WMATA's, Mountain Line,
+LeeTran, Collier CAT and FXBGO (their servers refused the cloud; the host fetches them): the fetch
+took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipped; 36,466 stops,
+3,288 patterns). The api reads and parses that file in 0.6 s (`transit.load`, measured 2026-12-19,
+three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
+and Mid Mon Valley's 2027-01-17: the build warns, as above.
+
+**Feeds to check at each refresh.** These ran short of the 45 days when last fetched, or are
+fetched from an address with a date or version in it that the agency replaces with each new
+timetable; check each before building, and update systems.json's `feed.url` where it moved:
+
+- Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
+  Ride On, GRTC and WATA (each inside the 45 days).
+- A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
+
+A system whose timetable has run out drops from the map's transit layer and from plans on its last
+day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
 
 **Refresh at least every 45 days.** The file holds 45 days of service from the build date
 (`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on
@@ -4111,7 +4178,8 @@ With Southwest Florida on:
 A joined area is more of the home map beyond the home box (`config.settings.COVERAGE_JOINED`,
 `routemaker.coverage.joined`): Virginia, pass 1 (the owner, 2026-11-14 and 2026-12-08: with the
 home box, west to -78.76 and south to 37.1: Richmond, Williamsburg, Charlottesville, Winchester,
-Luray; the rest of the state later). It is turned
+Luray; north of 38.2 west to -79.49, Maryland's western tip, since 2026-12-17: Harrisonburg; the
+rest of the state later). It is turned
 on like any area, `RM_COVERAGE_AREAS=dc-baltimore,virginia` (with `southwest-florida` too where
 served), the same on the rebuild box, the PC and beta, and only once its first map is built.
 Unlike Southwest Florida its roads join the home area's: its boxes count as the home area, so a
@@ -4149,7 +4217,10 @@ owner's go per download):
         --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/NUMOFLANES/FeatureServer/0 \
         --bbox=-78.76,37.1,-76.02,38.2 --out-dir ~/rmdata/datasets/vdot-YYYYMMDD --credit VDOT
 
-and `vdot-speed-2`, `vdot-lanes-2` with the second box's `--bbox`. They install with the other
+and `vdot-speed-2`, `vdot-lanes-2` with the second box's `--bbox` (`-79.49,38.2,-78.05,39.72`
+since 2026-12-17: a fetch made over the old `-78.76` box misses Harrisonburg's roads; rerun
+`install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
+contours with the same `RM_COVERAGE_AREAS` too, or the strip's towns read as rural). They install with the other
 street layers (`install_reference_data.py ... --vdot-speed .../vdot-speed-1.geojson --vdot-speed
 .../vdot-speed-2.geojson --vdot-lanes .../vdot-lanes-1.geojson --vdot-lanes .../vdot-lanes-2.geojson`),
 which rewrites `roadway.json`, so the DC, Baltimore, Alexandria and FDOT layers in use are
@@ -4162,32 +4233,79 @@ The second joined area (the owner, 2026-12-10: "After Virginia, I'd like to do a
 for Western Maryland and up to the greater Pittsburgh area"; his pick "Metro plus GAP corridor"):
 Garrett, Allegany and the rest of Washington County MD; Allegheny, Armstrong, Beaver, Butler,
 Fayette, Washington and Westmoreland PA (Pittsburgh's metro) with Somerset and Greene, so the
-Great Allegheny Passage is in from Cumberland to Pittsburgh; and Monongalia WV (Morgantown). It
-meets the home box along the Mason-Dixon line west of Hancock. It is turned on as Virginia is,
+Great Allegheny Passage is in from Cumberland to Pittsburgh; and Monongalia WV (Morgantown). Since
+2026-12-17 (the owner: "go to the western tip of Maryland and all the way down to the current
+box") it also takes all of West Virginia between Maryland's western tip (-79.49) and the home box,
+south to 38.2: Morgan, Hampshire, Mineral, Hardy, Grant and Pendleton (Virginia's part of that
+rectangle is Virginia's). It meets the home box along the Mason-Dixon line west of Hancock. It is turned on as Virginia is,
 by name, `RM_COVERAGE_AREAS=dc-baltimore,western-md-pittsburgh` (with `virginia` and
 `southwest-florida` too where served), and only once its first map is built.
 
 Its file, `src/config/areas/western-md-pittsburgh.json`, holds three boxes (the strip below the
-Mason-Dixon line, Garrett's southern tip, the Pennsylvania counties above it) and names the
-outline, `western-md-pittsburgh-outline.geojson`: the thirteen counties from the Census Bureau's
-2023 county boundaries (public domain), joined, 2 km buffer, cut to the boxes less the home box.
-So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston and Morgan WV and Ohio bring
-no roads in. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
+Mason-Dixon line, the rectangle south of it to 38.2, the Pennsylvania counties above it) and names
+the outline, `western-md-pittsburgh-outline.geojson`: the thirteen counties from the Census
+Bureau's 2023 county boundaries and West Virginia and Maryland inside the rectangle from its
+state boundaries (public domain), joined, 2 km buffer, cut to the boxes less the home box and
+less Virginia's outline (the rectangle's box overlaps Virginia's; the clip's polygons must not).
+So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston WV and Ohio bring no roads
+in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on together: with
+this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
-(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh.
+(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh;
+Western Maryland and Virginia's Shenandoah Valley pack meet at the West Virginia line.
 The plan, data sources and order of work are in the project's own files, outside this repository.
 
 As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
 with the area starts fresh; `install_reference_data.py` (urban areas, Census blocks and LODES for
 Pennsylvania and West Virginia), `fetch_basemap.sh`, `import_photon.sh` and `refresh_places.py`
 are run with the same `RM_COVERAGE_AREAS` (without Pennsylvania's urban areas installed the build
-refuses: no Pennsylvania way would be in a town); contour lines stay over the home box. Maryland's
+refuses: no Pennsylvania way would be in a town), as are the contours (`build_contours.py`, each
+shared box traced once). Maryland's
 agency layers (MDOT SHA counts, Bicycle LTS, signals) were downloaded clipped to the home box and
 are fetched again over this area's boxes.
 
 A route here stays within the 200 km straight-line guard per request: DC to Cumberland, then
 Cumberland to Pittsburgh.
+
+PennDOT's road layers (docs/SOURCES.md, "PennDOT road layers") are fetched once over the
+Pennsylvania box, with a new `--out-dir` (the owner's go per download):
+
+    for layer in roadwaysegments roadwayadmin roadwayshoulder roadwaytraffic pennsylvanialocalroads; do
+        python3 scripts/fetch_agency_layer.py --slug penndot-$layer \
+            --layer https://gis.penndot.gov/arcgis/rest/services/opendata/$layer/MapServer/0 \
+            --bbox=-80.53,39.72,-78.60,41.18 --out-dir ~/rmdata/datasets/penndot-YYYYMMDD --credit PennDOT
+    done
+
+and installed, copied to `/data/reference/inputs/`, in the same run as the other street layers
+and counts:
+
+    install_reference_data.py ... --penndot /data/reference/inputs/penndot-roadwaysegments.geojson \
+        --penndot /data/reference/inputs/penndot-roadwayadmin.geojson \
+        --penndot /data/reference/inputs/penndot-roadwayshoulder.geojson \
+        --penndot /data/reference/inputs/penndot-pennsylvanialocalroads.geojson \
+        --volume /data/reference/inputs/penndot-roadwaytraffic.geojson \
+            --volume-source penndot --aadt-property CUR_AADT
+
+Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-year` says.
+
+## When the map grows to a new area
+
+The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
+area goes on, add its closure sources:
+
+- **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
+  county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
+  The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
+  out, with why.
+- **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
+  (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
+  owner (docs/SOURCES.md, "Work zones").
+- **Closure feeds** (`core.closure_sources`) and the NPS units in the area
+  (`routemaker.nps_units.UNITS`).
+- **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
+  "Outbound hosts" and deploy/beta/env.beta.template.
+- **docs/SOURCES.md**: each new page or feed.
 
 ## Map chunks (groundwork)
 
@@ -6035,6 +6153,23 @@ time limits and per-client 60 requests a minute as Best order and `/route` (one 
 the route a Ride here then plans count twice), and a place over 93 mi (150 km) away is measured in a
 straight line without asking the router.
 
+## Router memory settings (v0.44.0)
+
+Four settings cut the routers' memory without changing a route (the owner's pick from
+`router-memory-2026-12-17` in the project files). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
+frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
+100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
+index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
+tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
+router runs with `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=4194304` (our default, measured
+on a synthetic bench: a search's arrays over 4 MiB go back to the kernel after the request). Checked
+on a synthetic test graph at three workers against the old settings: every answer byte-identical
+(route with alternates, trace, isochrone, matrix, height; one client and four at once). Peak memory
+545 MB to 296 MB with one client, 686 MB to about 500 MB with four; memory held after the load 557 MB
+to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
+their arrays back in). Beta's figures will differ (its `HILL-CLIMB.md` in the project files).
+Worker counts and memory caps are unchanged until measured on the beta.
+
 ## After a rebuild: restart the routers
 
 **`valhalla_service` does not reload tiles.** It opens `mjolnir.tile_extract`
@@ -6747,7 +6882,16 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   its site refuses the beta's address. A page is a `Source` (key, name, page, area): adding an agency is one line.
   The roads the feed readers already cover (DDOT, MPD, AlertDC, NPS, SHA, MoCo, the work zones)
   are not read here, except MPD's traffic advisories (v0.43.0, `mpd`): those listed by the
-  newsroom search in the last 120 days. "Local traffic only" is not a closure.
+  newsroom search in the last 120 days. "Local traffic only" is not a closure; a road "closed to
+  motor vehicles" is, unless the page lets bicycles through (v0.44.0).
+- **More areas** (the owner, 2026-12-18: "update closure lists as we expand"): 27 pages, listed
+  in docs/SOURCES.md. Each is read only where the map serves its `map_area`; a closure off the map
+  is refused. Checklist: "When the map grows to a new area".
+- **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
+  Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
+  the key: page only, and the run line says so.
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 70): the rest are read by
+  alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and
@@ -6846,10 +6990,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   at boot before Docker starts: `/etc/tmpfiles.d/anthropic-wif.conf` holds
   `d /run/anthropic-wif 0750 root anthropic-wif -`. The worker does not ask the instance's
   metadata service for the role's own credentials.
-- **Outbound hosts for the worker:** api.anthropic.com, nominatim.openstreetmap.org,
-  api.openstreetmap.org, www.novaparks.com, www.nps.gov, www.aacounty.org,
-  www.fairfaxcounty.gov, www.montgomeryparks.org, www.baltimorecountymd.gov, laurelmd.gov,
-  mpdc.dc.gov (v0.43.0), and discord.com for the #closure-feed posts (v0.34.0).
+- Outbound hosts: docs/BETA-RUNBOOK.md, "Outbound hosts".
 - **When it runs on the beta,** retire the session agent's hourly task, so the two do not enter
   the same closure twice under their two keys.
 
