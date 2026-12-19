@@ -108,12 +108,11 @@ THINK: contextvars.ContextVar[dict | None] = contextvars.ContextVar("THINK", def
 THOUGHT = {
     "looking": "a longer look for a calmer route has started: send the same call again after"
     " retry_after_s",
-    "found": "a longer look found this calmer route: use this draft, not the first; don't send"
-    " again",
-    "replanned": "the calmer route was planned again to add a station or remove an out-and-back:"
-    " use this draft, not the first; don't send again",
-    "none": "no calmer route found: the first call's draft stands; don't send again",
-    "done": "no longer look: the calm search finished, or the planner is busy",
+    "found": "found a calmer route: use this draft, not the first; don't send again",
+    "replanned": "the calmer route was re-planned to add a station or drop an out-and-back;"
+    " use this draft",
+    "none": "no calmer route: the first call's draft stands; don't send again",
+    "done": "no further look: the calm search finished or the planner was busy",
 }
 # The header that asks the site for the later look (core.calmer_later.HEADER).
 THINK_HEADER = {"X-Calmer-Later": "1"}
@@ -244,9 +243,8 @@ class Thinking(ToolError):
     def __init__(self, retry_after_s: int):
         self.retry_after_s = max(1, int(retry_after_s))
         super().__init__(
-            f"Still looking for a calmer route (retry_after_s: {self.retry_after_s}); send the"
-            f" same call again in {self.retry_after_s} s. The draft from the first call stands"
-            " meanwhile."
+            f"Still looking for a calmer route; send the same call again in"
+            f" {self.retry_after_s} s. The first call's draft stands meanwhile."
         )
 
 

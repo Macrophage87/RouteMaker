@@ -10442,17 +10442,16 @@ def _plan(
     # `LONG_CALM_RIDE_BUDGET_S` (the owner, 2026-12-12: Trailmaxxing is what we use for long
     # rides).
     # So is the later look at a trip whose calm search did not run for its length
-    # (`core.calmer_later`, `FollowUp.long`), whatever the ride type.
-    long_calm = (
-        not loop
-        and not fixed
-        and (
-            long_calm_for(
-                preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
-            )
-            or getattr(_follow_up.get(), "long", False)
-        )
+    # (`core.calmer_later`, `FollowUp.long`), whatever the ride type, but not with trails off
+    # (the trails-off correctness review, 7, as `long_calm_for`). Such a look (`look_long`)
+    # keeps the direct guard its ride type has below the top of the slider.
+    own_long_calm = long_calm_for(
+        preset_name, points, stress_dial, long_ride, trails_off=bool(dials.trails_off)
     )
+    look_long = (
+        getattr(_follow_up.get(), "long", False) and not dials.trails_off and not own_long_calm
+    )
+    long_calm = not loop and not fixed and (own_long_calm or look_long)
     budget_s = plan_budget_s(long_ride, long_calm)
     per_call_s = LONG_ROUTER_TIMEOUT_S if long_ride or long_calm else ROUTER_TIMEOUT_S
     deadline = Deadline(started + budget_s - ANSWER_RESERVE_S - _deadline_held_s.get(), per_call_s)
@@ -11437,6 +11436,11 @@ def _plan(
     # search over the router's routes would weigh it by stress and length alone and put the
     # router's own back.
     dirt_kept = bool(dirt_info and dirt_info.get("chosen"))
+    if climb_seek or dirt_kept:
+        # No later look for it: inside one the search would not run either ("seeking").
+        follow_up = _follow_up.get()
+        if follow_up is not None and getattr(follow_up, "seeking", None) is not None:
+            follow_up.seeking.add(variant)
     refine_limited = _refine_limit(
         preset_name, points, long_ride, climb_seek or dirt_kept, deadline, long_calm
     )
@@ -11466,8 +11470,14 @@ def _plan(
     direct_cap = None
     # What the guard weighed, for the answer (`calm_search.direct_guard`).
     guard_said: dict = {}
+    # A later look searched leg by leg only for the look (`look_long`) keeps it: below the top
+    # of the slider it has no ceiling otherwise (the calmer-later re-review, blocking).
     guarded = (
-        refine_limited is None and not loop and not long_calm and target_m is None and not maxcalm
+        refine_limited is None
+        and not loop
+        and (not long_calm or look_long)
+        and target_m is None
+        and not maxcalm
     )
     dirt_allowed_m: float | None = 0.0
     # An off-road ride's extra dirt is credited where the guard weighs two routes too

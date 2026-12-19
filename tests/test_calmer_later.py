@@ -674,3 +674,64 @@ def test_a_span_looks_plan_searches_leg_by_leg(
     monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
     look.target(*look.args)
     assert searched, "the look searched the trip leg by leg"
+
+
+def test_a_look_never_offers_a_route_too_long_for_its_guard(monkeypatch) -> None:
+    # The look's route is weighed against the plan's ceiling and direct guard
+    # (`refine.too_long`): one past them is never calmer, whatever its stress.
+    look = calmer_later.FollowUp(60.0, {"standard": {"legs": []}}, long=True)
+    ctx = SimpleNamespace(over_direct=lambda length_m, read=None: length_m > 20_000, ceiling_m=None)
+    monkeypatch.setattr(refine, "analyse", lambda trip, ctx, deadline: SimpleNamespace())
+    monkeypatch.setattr(calmer_later, "calmer", lambda new, old, ctx: True)
+    look.final("standard", {"summary": {"length": 30.0}}, ctx, None)
+    assert look.calmer["standard"] is False
+    look.final("standard", {"summary": {"length": 15.0}}, ctx, None)
+    assert look.calmer["standard"] is True
+
+
+@db
+def test_a_default_span_look_keeps_the_direct_guard_and_offers_no_over_long_route(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    held_threads,
+    monkeypatch,
+) -> None:
+    # The re-review of 2026-12-19 (blocking): a look long only because the first plan's search
+    # did not run on a trip this long still has the direct guard below the top of the slider.
+    router(standard_router())
+    real = routing.plan_onward
+    guards: list = []
+
+    def plan(*args, **kwargs):
+        answered = real(*args, **kwargs)
+        if routing._follow_up.get().budget_s is None:
+            answered["calm_search"] = {**TIMED_OUT, "limited": "span"}
+        return answered
+
+    def over_long(trip, ctx):
+        # The leg-by-leg search answers a route ten times the router's own.
+        guards.append(ctx.over_direct)
+        summary = {**trip["summary"], "length": trip["summary"]["length"] * 10}
+        return {**trip, "summary": summary}, {"rate": ctx.rate, "rounds": 1, "limited": None}
+
+    monkeypatch.setattr(routing, "plan_onward", plan)
+    monkeypatch.setattr(refine, "refine_long", over_long)
+    # Ranked calmer on its graph, whatever its length.
+    monkeypatch.setattr(calmer_later, "calmer", lambda new, old, ctx: True)
+    monkeypatch.setattr(calmer_later, "answered_busier", lambda new, before: False)
+    answered = plan_asking(client, good_body("default"), HTTP_X_CALMER_LATER="1").json()
+    token = answered["calm_search"]["later"]
+    assert token
+    monkeypatch.setattr(calmer_later, "_slot", lambda until, min_s: [])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    run_look(held_threads)
+    assert guards and guards[0] is not None, "the look's leg-by-leg search has the guard"
+    assert calmer_later.read(token)["state"] == "none"
+
+
+def test_no_look_for_a_plan_seeking_climbs_or_dirt(held_threads) -> None:
+    answered, original = answered_as("long_ride")
+    original.seeking.add("standard")
+    assert calmer_later.offer(answered, original, None, routing.clock()) is answered
+    assert held_threads == []

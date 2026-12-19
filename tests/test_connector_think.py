@@ -75,7 +75,7 @@ class TestThink:
         calmer_later.keep(TOKEN, {"state": "found", "route": calmer_route()}, routing.clock() + 120)
         again = plan(token, think=True)
         assert len(planner) == 1  # the look's route, not a plan made again
-        assert "retry_after_s" not in again and "found this calmer route" in again["think"]
+        assert "retry_after_s" not in again and "found a calmer route" in again["think"]
         assert again["draft_id"] != first["draft_id"]
         assert again["summary"]["distance_mi"] < first["summary"]["distance_mi"]
         # Its token is forgotten: a third call thinks afresh.
@@ -91,7 +91,7 @@ class TestThink:
         again = plan(token, think=True)
         assert [headers for _, headers in planner] == [{"X-Calmer-Later": "1"}]
         assert again == {
-            "think": "no calmer route found: the first call's draft stands; don't send again"
+            "think": "no calmer route: the first call's draft stands; don't send again"
         }
 
     def test_a_calmer_route_planned_again_by_a_fix_says_so(self, planner, monkeypatch) -> None:
@@ -108,7 +108,7 @@ class TestThink:
         calmer_later.keep(TOKEN, {"state": "found", "route": calmer_route()}, routing.clock() + 120)
         monkeypatch.setattr(server, "_plan_and_fix", fixed)
         again = plan(token, think=True)
-        assert "planned again to add a station or remove an out-and-back" in again["think"]
+        assert "re-planned to add a station or drop an out-and-back" in again["think"]
 
     def test_the_think_record_has_its_own_name(self, planner, shared) -> None:
         plan(tokens_for()[1]["access_token"], think=True)
@@ -121,7 +121,7 @@ class TestThink:
         token = tokens_for()[1]["access_token"]
         plan(token, think=True)
         out = call(token, "plan_route", {"points": POINTS, "think": True})
-        assert out["isError"] and "retry_after_s: 10" in out["content"][0]["text"]
+        assert out["isError"] and "send the same call again in 10 s" in out["content"][0]["text"]
         assert len(planner) == 1
 
     def test_another_rider_s_same_call_starts_its_own_look(self, planner) -> None:
@@ -145,7 +145,7 @@ class TestThink:
 
         monkeypatch.setattr(connector.InProcessApi, "route", route)
         out = plan(token, think=True)
-        assert "no longer look" in out["think"] and "retry_after_s" not in out
+        assert "no further look" in out["think"] and "retry_after_s" not in out
 
     def test_a_test_plan_thinks_and_its_drafts_stay_archived(self, planner) -> None:
         user, tokens, _ = tokens_for()
@@ -153,7 +153,7 @@ class TestThink:
         plan(token, think=True, test=True)
         calmer_later.keep(TOKEN, {"state": "found", "route": calmer_route()}, routing.clock() + 120)
         again = plan(token, think=True, test=True)
-        assert "found this calmer route" in again["think"]
+        assert "found a calmer route" in again["think"]
         browser, _user, _csrf = signed_in(user)
         assert browser.get("/api/me/drafts", **addr()).json()["drafts"] == []
 

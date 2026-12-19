@@ -89,7 +89,10 @@ def asked(request) -> bool:
 class FollowUp:
     """A plan's final route on each graph (`routing._plan`). The plan followed up (`against`
     None) keeps its own in `trips`; the later look (its `budget_s`, and `against` those) keeps
-    in `calmer` whether its own is calmer. `long`: the look searches leg by leg."""
+    in `calmer` whether its own is calmer, never where it is too long for the plan's ceiling or
+    direct guard (`refine.too_long`). `long`: the look searches leg by leg. `seeking`: the
+    graphs whose plan followed up kept a climb or dirt seek's route, which a look never
+    searches."""
 
     def __init__(
         self, budget_s: float | None = None, against: dict | None = None, long: bool = False
@@ -99,6 +102,7 @@ class FollowUp:
         self.long = long
         self.trips: dict = {}
         self.calmer: dict = {}
+        self.seeking: set = set()
 
     def final(self, variant, trip, ctx, deadline) -> None:
         if self.against is None:
@@ -116,6 +120,11 @@ class FollowUp:
             routing.RouterRefused,
             routing.NoRoute,
         ):
+            return
+        if refine.too_long(routing._trip_length_m(trip), ctx, new_read):
+            # Past the guard's distance and not worth it, or past the ceiling: never offered
+            # (the calmer-later re-review, blocking: a long look on a road ride had no wall).
+            self.calmer[variant] = False
             return
         self.calmer[variant] = calmer(new_read, old_read, ctx)
 
@@ -240,6 +249,9 @@ def offer(
         # Go's asks would reach other workers, which never see this one's memory.
         return answered
     if answered.get("variant") not in original.trips:
+        return answered
+    if answered.get("variant") in original.seeking:
+        # Seeking climbs or dirt: the look's search would not run ("seeking").
         return answered
     now = routing.clock()
     until = (arrived if arrived is not None else now) + KEEP_S
