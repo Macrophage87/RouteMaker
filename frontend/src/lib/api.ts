@@ -1799,7 +1799,7 @@ export interface RouteRequestOptions {
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
   runPaceMph?: number;
-  /** No point is the rider's location (lib/calmerLater.ts typedPlaces): the later look may keep five minutes, not two. */
+  /** Every point picked this visit, none the rider's location (lib/calmerLater.ts typedPlaces): the later look may keep five minutes. */
   typedPlaces?: boolean;
 }
 

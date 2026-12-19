@@ -6,15 +6,36 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "./i18n.ts";
 import { requestCalmerLater, stopCalmerLater, type CalmerLater, type RouteResponse } from "./api.ts";
-import type { LonLat } from "./geo.ts";
+import { haversineM, type LonLat } from "./geo.ts";
+import { LINK_HOME_NEAR_M } from "./geolocation.ts";
+import { nearSeenFix } from "./seenFixes.ts";
+
+/** What says a plan's points are not the rider's location (App.tsx): each must be shown to be a picked place. */
+export interface PlacesProof {
+  /** Picked this visit from a search result or on the map (pointKinds VIA_MARKS.isPicked). */
+  isPicked: (point: LonLat) => boolean;
+  /** The points that came from the location (App's `fromHere`). */
+  located: readonly LonLat[];
+  home: LonLat | null;
+  /** The plan follows an opened file's line. */
+  follows: boolean;
+  /** Near a location fix seen this visit (lib/seenFixes.ts). */
+  nearFix?: (point: LonLat) => boolean;
+}
 
 /**
- * Whether every point of a plan is a typed or map-picked place, none the rider's location (`located`: the points that
- * came from it, App's `fromHere`), matched by the point or its coordinates. Only then may the server's look keep its
- * result up to five minutes (the owner, 2026-12-19: "Longer for typed places"); otherwise two.
+ * Whether the server's later look may keep five minutes, not two (the owner, 2026-12-19: "Longer for typed places"):
+ * only where every point was picked this visit from a search or the map and none is, or is near, the rider's
+ * location or Home, and no file's line is followed. Anything unproven is the location's.
  */
-export function typedPlaces(points: readonly LonLat[], located: readonly LonLat[]): boolean {
-  return points.every((point) => !located.some((at) => at === point || (at[0] === point[0] && at[1] === point[1])));
+export function typedPlaces(points: readonly LonLat[], proof: PlacesProof): boolean {
+  const nearFix = proof.nearFix ?? nearSeenFix;
+  const nearHome = (point: LonLat) => proof.home !== null && haversineM(point, proof.home) <= LINK_HOME_NEAR_M;
+  return (
+    points.length > 0 &&
+    !proof.follows &&
+    points.every((point) => proof.isPicked(point) && !proof.located.includes(point) && !nearFix(point) && !nearHome(point))
+  );
 }
 
 /** How often the page asks (seconds apart, so inside the API's 60 a minute). */
@@ -22,7 +43,7 @@ export const CALMER_POLL_MS = 5_000;
 
 /**
  * The calmer route the later look found for `answer`, or null: asked while `active` (the route sheet shows, no ride),
- * until it is found or the server answers none (as it does once its two minutes, or five for typed places, are up): no time cap of its own. A look still running when
+ * until it is found or the server answers none (once its two or five minutes are up). A look still running when
  * the answer changes or a ride starts is stopped (`stop`: the cancel of the plan it follows up).
  */
 export function useCalmerLater(

@@ -745,8 +745,13 @@ class TestTypedOrLocation:
     @pytest.mark.parametrize(
         ("headers", "keep_s", "most_s"),
         [
-            # Go's full plan from typed or map-picked places only.
-            ({"HTTP_X_CALMER_LATER": "typed"}, 300.0, 240.0),
+            # Go's full plan from picked places only: kept five minutes, but an ordinary trip's
+            # look searches no longer than a location's, so it does not hold the one look.
+            ({"HTTP_X_CALMER_LATER": "typed"}, 300.0, 90.0),
+            # The connector's `think` from place names: a trip that can wait, 240 s.
+            ({"HTTP_X_CALMER_LATER": "typed", "HTTP_X_CALMER_THINK": "1"}, 300.0, 240.0),
+            # `think` from coordinates: the location's two minutes.
+            ({"HTTP_X_CALMER_LATER": "1", "HTTP_X_CALMER_THINK": "1"}, 120.0, 90.0),
             # Any point from the rider's location, or an ask that does not say: two minutes.
             ({"HTTP_X_CALMER_LATER": "1"}, 120.0, 90.0),
         ],
@@ -794,6 +799,8 @@ def test_an_ask_that_does_not_say_typed_is_the_rider_s_location() -> None:
         assert not calmer_later.typed(ask(**meta))
     assert calmer_later.keep_s(False) == calmer_later.KEEP_S == 120.0
     assert calmer_later.keep_s(True) == calmer_later.KEEP_TYPED_S == 300.0
+    assert calmer_later.think(ask(HTTP_X_CALMER_THINK="1"))
+    assert not calmer_later.think(ask())
 
 
 @pytest.mark.parametrize(
@@ -814,13 +821,34 @@ def test_a_long_calm_ride_that_used_its_90_s_gets_a_look_from_typed_places(
     answered, original = answered_as(limited)
     own_s = routing.LONG_CALM_RIDE_BUDGET_S
     arrived = clock.now - own_s - 2
-    offered = calmer_later.offer(answered, original, None, arrived, own_s, typed=typed)
+    offered = calmer_later.offer(
+        answered, original, None, arrived, own_s, typed=typed, long_trip=True
+    )
     assert (offered is not answered) == looks
     if looks:
         until, min_s, _long, most_s = held_threads[0].args[-4:]
         assert until == arrived + calmer_later.KEEP_TYPED_S
         assert most_s == calmer_later.TYPED_BUDGET_S
         assert until - calmer_later.FINISH_S - clock.now >= min_s
+
+
+@pytest.mark.parametrize(
+    ("limited", "long_trip", "think", "most_s"),
+    [
+        ("time", False, False, calmer_later.BUDGET_S),
+        ("time", True, False, calmer_later.TYPED_BUDGET_S),
+        ("time", False, True, calmer_later.TYPED_BUDGET_S),
+        ("span", False, False, calmer_later.TYPED_BUDGET_S),
+    ],
+)
+def test_a_typed_look_searches_240_s_only_on_a_long_trip_or_for_think(
+    held_threads, limited, long_trip, think, most_s
+) -> None:
+    answered, original = answered_as(limited)
+    calmer_later.offer(
+        answered, original, None, routing.clock(), typed=True, long_trip=long_trip, think=think
+    )
+    assert held_threads[0].args[-1] == most_s
 
 
 def test_a_typed_look_has_up_to_240_s_and_stops_before_the_five_minutes(

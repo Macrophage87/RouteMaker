@@ -62,6 +62,9 @@ ENABLED = os.environ.get("CALMER_LATER", "1") != "0"
 # rider's location (Go's own say; the connector's plans are typed). Unsaid is the location's.
 HEADER = "HTTP_X_CALMER_LATER"
 TYPED = "typed"
+# Sent with it by the connector's `think` (mcp/routemaker_mcp.py think_header): a trip that can
+# wait, so a typed look may take TYPED_BUDGET_S however long the trip.
+THINK_HEADER = "HTTP_X_CALMER_THINK"
 # The later plan's whole budget, at most (our default, unmeasured): a long calm ride's
 # (`routing.LONG_CALM_RIDE_BUDGET_S`), and never past what the two minutes leave.
 BUDGET_S = 90.0
@@ -76,8 +79,9 @@ LONG = ("span", "long_ride")
 KEEP_S = 120.0
 FINISH_S = 10.0
 # The same for a plan of typed places alone (the owner, 2026-12-19: "about 5 minutes"; our
-# default), and its look's budget at most (our default, unmeasured): a 150 km+ calm ride that
-# used its own 90 s still has time for one.
+# default), and its look's budget at most (our default, unmeasured) on a long trip or the
+# connector's `think`: a 150 km+ calm ride that used its own 90 s still has time for one. Any
+# other typed look keeps BUDGET_S, so an ordinary plan does not hold the one look for 240 s.
 KEEP_TYPED_S = 300.0
 TYPED_BUDGET_S = 240.0
 # How long a look waits for a slot, and how often it looks whether the pool has filled.
@@ -100,6 +104,11 @@ def typed(request) -> bool:
     """Whether the plan's points are all typed or map-picked places, none the rider's location,
     as its ask says; where it does not say, they are taken as the location."""
     return request.META.get(HEADER) == TYPED
+
+
+def think(request) -> bool:
+    """Whether the connector's `think` asked for the look."""
+    return request.META.get(THINK_HEADER) == "1"
 
 
 def keep_s(typed: bool) -> float:
@@ -257,12 +266,16 @@ def offer(
     own_s: float = routing.PLAN_BUDGET_S,
     loop: bool = False,
     typed: bool = False,
+    long_trip: bool = False,
+    think: bool = False,
 ) -> dict:
     """`answered`, with `calm_search.later` naming a look started for it, where its calm search
     ran out of time in the plan's budget (`own_s`) or did not run on a trip this long (not a
     `loop`), and there is time for one; else `answered` as it is. `plan(started=...)` makes the
     plan again (`routing.plan_onward` with the request's points and dials). `typed`: no point is
-    the rider's location, so the look may keep KEEP_TYPED_S (`keep_s`)."""
+    the rider's location, so the look may keep KEEP_TYPED_S (`keep_s`), and search up to
+    TYPED_BUDGET_S on a `long_trip` (a long ride or long calm plan) or for the connector's
+    `think`."""
     search = answered.get("calm_search") or {}
     limited = search.get("limited")
     long = limited in LONG and not loop
@@ -288,7 +301,7 @@ def offer(
     context = contextvars.copy_context()
     against = dict(original.trips)
     before = exposure_of(answered)
-    most_s = TYPED_BUDGET_S if typed else BUDGET_S
+    most_s = TYPED_BUDGET_S if typed and (long or long_trip or think) else BUDGET_S
     _start(
         "calmer-later", context.run, _run, token, against, before, plan, until, min_s, long, most_s
     )

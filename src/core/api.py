@@ -7645,6 +7645,7 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             long_calm,
             _later_asked(request, body),
             typed=calmer_later.typed(request),
+            think=calmer_later.think(request),
         )
         return Status(200, planned)
     except (
@@ -7761,12 +7762,14 @@ def _planned(
     long_calm: bool,
     later: bool = False,
     typed: bool = False,
+    think: bool = False,
 ) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
     planned and kept there where it may be. `later`: a plan whose calm search runs out of time,
     or does not run on a trip this long, is followed by a later look for a calmer route
-    (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer."""
+    (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer;
+    `think`: the connector's `think` asked for it."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7889,6 +7892,8 @@ def _planned(
             routing.plan_budget_s(long_ride, long_calm),
             routing.loop_wanted(body.points, body.loop, body.preset),
             typed,
+            long_trip=long_ride or long_calm,
+            think=think,
         )
     return answered
 
