@@ -154,6 +154,7 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Census",
         "FDOT",
         "Florida DEP",
+        "PennDOT",
         # The NCR road centerlines (v0.40.0, `pipeline.nps_roads`): its own row comes with the
         # 0.40.0 pages (docs/generator/v400.py); until then the Service's name is on the page.
         "National Park Service",

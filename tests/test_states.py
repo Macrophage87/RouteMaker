@@ -52,6 +52,109 @@ class TestRings:
         assert (len(closed), dropped) == (2, 0)
 
 
+class TestBridgedRings:
+    # A ring of about 390 km (1 degree of latitude by 1 of longitude near 39.5 N): corners 1 to 4,
+    # node 6 is 2.2 km short of corner 3's side, node 5 is 2.6 km short of corner 1.
+    AT = {
+        1: (-76.0, 39.0),
+        2: (-76.0, 40.0),
+        3: (-75.0, 40.0),
+        4: (-75.0, 39.0),
+        5: (-75.97, 39.0),
+        6: (-75.0, 39.98),
+        7: (-75.5, 39.0),  # 43 km from node 1
+        # a stray fragment about 2 km across, far from the ring
+        8: (-70.0, 35.0),
+        9: (-70.0, 35.01),
+        10: (-70.02, 35.0),
+        # a fragment lying in the 2.6 km gap between nodes 5 and 1
+        11: (-75.979, 39.0),
+        12: (-75.985, 39.003),
+        13: (-75.991, 39.0),
+    }
+    SHORT = [[1, 2, 3, 6, 4, 5]]  # closes on itself with one 2.6 km bridge
+
+    def test_a_short_gap_between_two_chains_is_closed(self) -> None:
+        closed, dropped, gaps = states.rings_bridged([[1, 2, 3], [6, 4, 5]], self.AT)
+        assert dropped == 0 and len(closed) == 1
+        assert closed[0][0] == closed[0][-1] and set(closed[0]) == {1, 2, 3, 4, 5, 6}
+        assert gaps == pytest.approx([2.2, 2.6], abs=0.1)
+
+    def test_a_chain_that_nearly_closes_on_itself_is_closed(self) -> None:
+        closed, dropped, gaps = states.rings_bridged(self.SHORT, self.AT)
+        assert (len(closed), dropped, len(gaps)) == (1, 0, 1)
+        assert closed[0] == [1, 2, 3, 6, 4, 5, 1]
+        assert gaps[0] == pytest.approx(2.6, abs=0.1)
+
+    def test_a_gap_over_the_limit_is_still_dropped(self) -> None:
+        assert states.rings_bridged([[1, 2, 3, 4, 7]], self.AT) == ([], 1, [])
+        assert states.rings_bridged(self.SHORT, self.AT, max_gap_km=1.0) == ([], 1, [])
+
+    def test_an_end_without_a_location_is_not_bridged(self) -> None:
+        at = {k: v for k, v in self.AT.items() if k != 5}
+        assert states.rings_bridged(self.SHORT, at) == ([], 1, [])
+
+    def test_a_lone_short_fragment_stays_dropped(self) -> None:
+        # Its ends are 2 km apart, but the "ring" it would make is all bridge.
+        assert states.rings_bridged([[8, 9, 10]], self.AT) == ([], 1, [])
+
+    def test_a_closed_ring_and_a_stray_fragment_give_what_rings_gives(self) -> None:
+        ways = [[1, 2, 3], [4, 3], [4, 1], [8, 9, 10]]
+        assert states.rings_bridged(ways, self.AT) == (*states.rings(ways), [])
+        assert states.rings(ways)[1] == 1
+
+    def test_closed_rings_are_unchanged(self) -> None:
+        for ways in ([[1, 2, 3], [4, 3], [4, 1]], [[1, 2, 3, 1], [8, 9, 10, 8]]):
+            assert states.rings_bridged(ways, self.AT) == (*states.rings(ways), [])
+
+    def test_one_failed_bridge_refuses_them_all(self) -> None:
+        # A bridgeable chain beside one that cannot be (43 km): both are dropped as before.
+        ways = [*self.SHORT, [1, 2, 3, 4, 7]]
+        assert states.rings_bridged(ways, self.AT) == (*states.rings(ways), [])
+
+    def test_a_bridge_that_crosses_its_ring_is_refused(self) -> None:
+        at = {20: (0.0, 0.0), 21: (0.0, 0.05), 22: (0.05, 0.05), 23: (0.05, 0.0), 24: (0.03, 0.06)}
+        chain = [[20, 21, 22, 23, 24]]
+        # The closing chord 24 -> 20 crosses the edge 21 -> 22 (7 km, within the limit).
+        assert states.rings_bridged(chain, at, max_gap_share=1.0) == ([], 1, [])
+        assert states.rings_bridged(chain, {**at, 24: (0.02, -0.01)}, max_gap_share=1.0)[1] == 0
+
+    def test_the_nearest_ends_join_before_a_chain_closes_on_itself(self) -> None:
+        # Chain 1..5 would close on itself with a 2.6 km bridge, but a fragment lies in that
+        # gap, 0.77 km from each end: the two short bridges win and the fragment is in the ring.
+        closed, dropped, gaps = states.rings_bridged([*self.SHORT, [11, 12, 13]], self.AT)
+        assert dropped == 0 and len(closed) == 1
+        assert {11, 12, 13} <= set(closed[0])
+        assert gaps == pytest.approx([0.77, 0.77], abs=0.1)
+
+    def test_the_state_polygon_closes_a_short_gap(self, tmp_path, caplog) -> None:
+        source = tmp_path / "gap.osm.pbf"
+        writer = osmium.SimpleWriter(str(source))
+        try:
+            for nid in sorted(self.AT):
+                lon, lat = self.AT[nid]
+                writer.add_node(
+                    osmium.osm.mutable.Node(id=nid, location=(lon, lat), tags={}, version=1)
+                )
+            writer.add_way(osmium.osm.mutable.Way(id=10, nodes=[1, 2, 3], tags={}, version=1))
+            writer.add_way(osmium.osm.mutable.Way(id=11, nodes=[6, 4, 5], tags={}, version=1))
+            writer.add_relation(
+                osmium.osm.mutable.Relation(
+                    id=20,
+                    members=[("w", 10, "outer"), ("w", 11, "outer")],
+                    tags={"boundary": "administrative", "admin_level": "4", "ISO3166-2": "US-PA"},
+                    version=1,
+                )
+            )
+        finally:
+            close_writer(writer)
+        with caplog.at_level("WARNING", logger="pipeline.states"):
+            polygons = states.state_polygons(source)
+        assert "PA" in polygons
+        assert polygons["PA"].area > 0
+        assert any("PA" in r.message and "bridged" in r.message for r in caplog.records)
+
+
 def test_the_extracts_boundaries_become_one_polygon_a_state(boundaries) -> None:
     polygons = states.state_polygons(boundaries)
     assert set(polygons) == set(STATE_BOXES)
