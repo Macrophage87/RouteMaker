@@ -722,6 +722,8 @@ def load(path: Path, day: date | None = None) -> Schedule:
 
 
 _trimmed: dict[tuple[int, frozenset[str]], tuple[Schedule, Schedule]] = {}
+# Each trimmed copy holds a whole schedule: keep a few, and none of a file read before (`_read`).
+TRIMMED_KEPT = 4
 
 
 def _without(schedule: Schedule, ended: frozenset[str]) -> Schedule:
@@ -758,8 +760,10 @@ def _without(schedule: Schedule, ended: frozenset[str]) -> Schedule:
     if METRO_SYSTEM in ended:
         trimmed = with_typical_metro(trimmed)
     trimmed.said = tuple(partial(ended_words, s.name, s.last_day) for s in gone)
-    if len(_trimmed) > 16:
-        _trimmed.clear()
+    for old in [k for k, v in _trimmed.items() if v[0] is not schedule]:
+        del _trimmed[old]
+    while len(_trimmed) >= TRIMMED_KEPT:
+        del _trimmed[next(iter(_trimmed))]
     _trimmed[key] = (schedule, trimmed)
     return trimmed
 
@@ -790,6 +794,9 @@ def _read(path: Path) -> Schedule:
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         raise Unavailable(f"the transit schedule could not be read: {error}") from error
     _loaded = (path, mtime, schedule)
+    # The file changed: what was kept for the schedule read before goes with it.
+    _trimmed.clear()
+    _map_stops.clear()
     _warn_if_stale(schedule)
     return schedule
 
@@ -3771,6 +3778,8 @@ def map_bike(system: System, stop: Stop) -> str:
 
 
 _map_stops: dict[int, tuple[Schedule, tuple[MapStop, ...]]] = {}
+# The installed schedule and a trimmed one, say; emptied when the file is read again (`_read`).
+MAP_STOPS_KEPT = 2
 
 
 def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
@@ -3794,8 +3803,8 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
             MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
         )
     out = tuple(rail + buses)
-    if len(_map_stops) > 8:
-        _map_stops.clear()
+    while len(_map_stops) >= MAP_STOPS_KEPT:
+        del _map_stops[next(iter(_map_stops))]
     _map_stops[id(schedule)] = (schedule, out)
     return out
 

@@ -1449,8 +1449,9 @@ per-foot conversions are on FLOW-CALIBRATION.md.
 The two transit ride types, Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌, plan from each system's
 published static GTFS timetable. The times are scheduled, and every plan says "about" and
 "scheduled", except a Metro or Metrobus departure WMATA predicts on a plan for now, which says
-"live" (WMATA's live data, below). Each plan names its sources under its steps, so these are plan credits and not
-map credits:
+"live" (WMATA's live data, below). Each plan names its sources under its steps; a station's or stop's card on the
+map, and the road info panel's nearby station, name the timetables' credits under their times too (a Metro station's card says "Data: WMATA" with
+its live values instead):
 
 - Credit: WMATA GTFS (scheduled times). Shown with a plan that uses Metro or Metrobus.
 - Credit: WMATA, wmata.com (typical service). Shown with a plan that uses Metro on its typical
@@ -1663,18 +1664,18 @@ plan names its source. No key is needed for any of them.
 | --- | --- | --- |
 | LocalLink (MDOT MTA buses) | `https://feeds.mta.maryland.gov/gtfs/local-bus` | <https://www.mta.maryland.gov/bike>: front rack, two bikes |
 | Ride On | montgomerycountymd.gov `RideOnGTFS.zip` | <https://montgomerycountymd.gov/DOT-Transit/routesandschedules/brochures/bike_program.html>: a rack on every bus |
-| Fairfax Connector | fairfaxcounty.gov `connector_gtfs.zip` | <https://www.fairfaxcounty.gov/connector/riders/bike>: racks on all buses. Its terms ask for "Visit fairfaxconnector.com for more information": in its credit |
+| Fairfax Connector | fairfaxcounty.gov `connector_gtfs.zip` | <https://www.fairfaxcounty.gov/connector/riders/bike>: racks on all buses. Its terms ask for "Visit fairfaxconnector.com for more information": in its credit, with its plans and its stops' cards |
 | DASH | `https://dashbus.com/google_transit.zip` | <https://www.dashbus.com/bike/>: all buses and King Street Trolleys |
 | ART | arlingtontransit.com `google_transit.zip` | <https://www.arlingtontransit.com/rider-info-fares/how-to-ride/>: the bike rack |
 | CUE | fairfaxva.gov `cue-gtfs.zip` | <https://www.fairfaxva.gov/cycling>: "allowed on all City CUE Buses" |
-| Loudoun County Transit | `https://www.loudoun.gov/loudountransitgtfs` | <https://www.loudoun.gov/localbus>: all local buses. Commuter buses need a bike-on-bus permit, so routes 2xx, 4xx, 6xx and 8xx take no bike (`no_routes`) |
-| OmniRide | omniride.com `google_transit.zip` | <https://www.omniride.com/services/general-rider-information/policies/>: Local, East-West and Metro Express buses; none on Express (three-digit routes and the lot connectors), and route 60 (Manassas Metro Express) sometimes runs without racks, so none there |
+| Loudoun County Transit | `https://www.loudoun.gov/loudountransitgtfs` | <https://www.loudoun.gov/localbus>: all local buses. Commuter buses need a bike-on-bus permit (<https://www.loudoun.gov/commuterbus>), so the commuter routes (1xx, 2xx, 4xx, 5xx, 6xx and 8xx, the Frederick and Dale City pilots among them) take no bike (`no_routes`); the local 3xx and two-digit routes keep the rack |
+| OmniRide | omniride.com `google_transit.zip` | <https://www.omniride.com/services/general-rider-information/policies/>: Local, East-West and Metro Express buses; none on Express (three-digit routes, with or without letters, and the lot connectors), and route 60 (Manassas Metro Express) sometimes runs without racks, so none there |
 | Frederick TransIT | passio3.com `frederick/.../google_transit.zip` (the county's feed host) | <https://frederickcountymd.gov/Faq.aspx?QID=616>: "Yes." |
 | RTA Central Maryland | data.trilliumtransit.com `centralmarylandrta-md-us.zip` | <https://www.transitrta.com/bike-to-work-week-2022/>: a rack on all RTA buses |
 | GRTC | ridegrtc.com `gtfs.zip` (linked from its home page) | <https://www.ridegrtc.com/rider-guide/how-to-ride/>: the bike rack |
 | Charlottesville Area Transit | `https://apps.charlottesville.gov/publicfiles/GTFS.zip` | <https://catchacat.org/getting-around/bike-and-ride/>: all fixed-route buses |
 | WATA (Williamsburg) | gtfs.wata.cadavl.com `GTFS_WATA.zip` | <https://gowata.org/162/Bike-Rack-Instructions>: all buses and trolleys |
-| HRT buses | `https://gtfs.gohrt.com/gtfs/google_transit.zip`, route type 3 | <https://gohrt.com/customer-service/faqs/>: the front rack. The Tide, in the same feed: next section |
+| HRT buses | `https://gtfs.gohrt.com/gtfs/google_transit.zip`, route type 3 | <https://gohrt.com/customer-service/faqs/>: the front rack. Its stops in the map are in northern Newport News and Williamsburg |
 | PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
@@ -1682,9 +1683,10 @@ plan names its source. No key is needed for any of them.
 | Collier Area Transit | cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
-  and leaves only at the stations it names "... STATION" (23 of 54: downtown, the Overbrook and
+  and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and
   South Hills stations), our stand-in, not PRT's list; the street stops are left out
-  (`bike.stations_named`). Midday the Red and Silver Lines run about every 20 minutes, the inclines
+  (`bike.stations_named`). Where one side of a stop is named "KILLARNEY" and the other "KILLARNEY
+  STATION", the two are one station, taking a bike. Midday the Red and Silver Lines run about every 20 minutes, the inclines
   every 15.
 - **Not added, rail.** Amtrak (<https://www.amtrak.com/bikes>): a bike needs a reservation and a
   fee on each train, and Amtrak's own feed (`https://content.amtrak.com/content/gtfs/GTFS.zip`,
@@ -1727,10 +1729,6 @@ vendor's) address; every rule and page below was read 2026-12-18.
 | HDPT (Harrisonburg) | passio3.com `harrisonburg` (HDPT's real-time vendor) | Yes: JMU's transit page (HDPT runs JMU's buses), <https://www.jmu.edu/transportation/transit/index.shtml>: racks for two bikes |
 | Petersburg Area Transit | data.trilliumtransit.com `petersburg-va-us` | Unclear: <https://petersburgva.gov/Faq.aspx?QID=66> |
 | Farmville Area Bus | data.trilliumtransit.com `farmville-va-us` | Unclear: <https://www.farmvilleva.com/> |
-| HRT's Tide (light rail, every 15 minutes midday) | `hrt-gtfs.zip`, route type 0 | Yes: <https://gohrt.com/2026/04/pedal-to-a-healthier-you-during-hampton-roads-bike-month-in-may/>: walk the bike on, use the racks inside |
-| Valley Metro (Roanoke) | `https://vmgoapp.com/gtfs` | Yes: <https://www.valleymetro.com/resources/faq>: racks on all buses |
-| Blacksburg Transit | bt4uclassic.org `google_transit.zip` | Yes: <https://ridebt.org/bikes-scooters-buses>: racks on all buses, none inside |
-| GLTC (Lynchburg) | data.trilliumtransit.com `gltc-lynchburg-va-us` | Yes: <https://gltconline.com/bikes-on-buses/> |
 | Beaver County (BCTA) | bcta.rideralerts.com `gtfs-zip.ashx` | Unclear: <https://bcta.com/> |
 | Butler Transit Authority | butlerivl.availtec.com `gtfs-zip.ashx` | Yes: <https://www.butlertransitauthority.com/Files/Admin/PDFs/Micromobility-Policy.pdf>: a rack on each bus; on commuter buses, the luggage bay |
 | New Castle (NCATA) | ncata.rideralerts.com `gtfs-zip.ashx` | Yes: <https://newcastletransit.org/bike-n-bus/>: "All NCATA buses are equipped with bike racks" |
@@ -1753,10 +1751,9 @@ information"; it is not read (only `trip` systems read it).
   (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: not a mode the
   planner has. Cecil, Shore and Ocean City are east of the map, and Miami-Dade's buses do not
   reach it.
-- **Outside the map, in planned chunks.** Norfolk (the Tide), Roanoke, Blacksburg and Lynchburg
-  are outside the built Virginia boxes (west to -78.76, south to 37.1) but in the chunks planned
-  next (Hampton Roads; Roanoke and Lynchburg), so their systems are in the file, ready for when
-  their chunk is built. Harrisonburg is inside today.
+- **Outside the map.** Norfolk's Tide, Roanoke's Valley Metro, Blacksburg Transit and Lynchburg's
+  GLTC have no stop in the map's areas, so they are left out until their area is built.
+  IndiGO and CamTran stay: each has stops inside (Blairsville, Windber).
 
 ### Limits
 

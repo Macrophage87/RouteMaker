@@ -7256,6 +7256,13 @@ class LineTimeOut(Schema):
     time: str | None = Field(default=None, description='Local clock time: "5:42 pm".')
     at: datetime | None = Field(default=None, description="The departure, with its offset.")
     today: bool = True
+    credit: str = Field(
+        default="",
+        description=(
+            "The system's timetable credit, as its plans carry it (systems.json `credit`): some"
+            " agencies' terms ask for words of their own (Fairfax Connector's)."
+        ),
+    )
 
 
 class LiveTrainOut(Schema):
@@ -7497,6 +7504,7 @@ def _line_time(t: transit.LineTime, service_day) -> dict:
         "time": None if t.depart is None else transit.clock(t.depart, service_day),
         "at": None if at is None else at.astimezone(ridetime.ZONE).isoformat(),
         "today": t.today,
+        "credit": t.system.credit,
     }
 
 

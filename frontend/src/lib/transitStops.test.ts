@@ -10,6 +10,8 @@ import {
   STOP_NAMES,
   attachTransitStops,
   diamondIcon,
+  setStopsFlavour,
+  stopLayers,
   stopFeatures,
   stopsBox,
   type MapStop,
@@ -186,4 +188,29 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   const [none] = stationTimeRows([busLine({ kind: "none", time: null })]);
   assert.match(none.spoken, /no more buses today/);
   clearStationTimes();
+});
+
+test("the map flipped dark: the stops' icon and paint follow it", () => {
+  const { map, images } = standIn(15, [-80.01, 40.43, -80.0, 40.44]);
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
+  assert.ok(images.has(STOP_ICON));
+  const updated: Array<{ id: string; data: Uint8ClampedArray | Uint8Array; width: number }> = [];
+  const paint = new Map<string, unknown>();
+  const flavourMap = {
+    ...map,
+    updateImage: (id: string, image: { data: Uint8ClampedArray | Uint8Array; width: number }) => void updated.push({ id, ...image }),
+    setPaintProperty: (id: string, name: string, value: unknown) => void paint.set(`${id}.${name}`, value),
+  };
+  setStopsFlavour(flavourMap, 1, true);
+  assert.deepEqual(updated.map((u) => u.id), [STOP_ICON]);
+  const middle = (u: (typeof updated)[number]) => u.data[((u.width / 2) * u.width + u.width / 2) * 4];
+  assert.ok(middle(updated[0]) > 200, "light on the dark map");
+  const dark = stopLayers(true);
+  const bus = dark.find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>;
+  assert.equal(paint.get(`${BUS_STOPS}.circle-color`), bus["circle-color"]);
+  assert.notEqual(paint.get(`${BUS_STOPS}.circle-color`), (stopLayers(false).find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>)["circle-color"]);
+  assert.ok(paint.has(`${STOP_NAMES}.text-color`));
+  // And back to light.
+  setStopsFlavour(flavourMap, 1, false);
+  assert.ok(middle(updated[1]) < 60);
 });

@@ -3,8 +3,8 @@
 
 TRANSIT-ASSIST. One zip per feed in src/core/transitdata/systems.json (WMATA Metro and Metrobus,
 MDOT MTA, VRE, the region's bus agencies, Pittsburgh Regional Transit and the rest; a zip several
-systems share is fetched once; docs/SOURCES.md has each one's terms). WMATA's feeds need a
-developer key (WMATA Transit Data Terms of Use,
+systems share is fetched once; docs/SOURCES.md has each one's bike rule and page). WMATA's feeds
+need a developer key (WMATA Transit Data Terms of Use,
 <https://developer.wmata.com/license>; register at <https://developer.wmata.com/signup/>): it is
 read from the environment variable the system names (`WMATA_API_KEY`) and sent only as WMATA's
 `api_key` request header; it is never printed, logged or written. The other feeds need none.

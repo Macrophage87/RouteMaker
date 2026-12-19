@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "地図上で、路線名（Metro、MARC、バス）の付いた停留所を通る破線は公共交通の区間です。",
   "A dotted line is a walk.": "点線は徒歩です。",
   "Tap a station to start, end or pass through it.": "駅をタップすると、そこを出発・到着・経由にできます。",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "ルートは駅のエレベーターを、なければ一番近い入口を使います。駅カードから WMATA のページや MARC Penn Line の時刻表へも行けます。道の情報パネルでも近くの駅について表示します。",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "ルートは駅のエレベーターを、なければ一番近い入口を使います。駅カードから WMATA のページや MARC Penn Line の時刻表へも行けます。道の情報パネルでも近くの駅について表示します。近くのバス停も時刻とともに表示します。",
   "Rail stations": "鉄道駅",
   "{line}, Washington to Baltimore": "{line}（ワシントン〜ボルチモア）",
   "Rail stations legend": "鉄道駅の凡例",

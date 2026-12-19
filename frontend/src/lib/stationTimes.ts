@@ -28,6 +28,8 @@ export const SCHEDULED_WORD = "scheduled";
 export const LIVE_WORD = "live";
 /** The list's name for a screen reader. */
 export const TIMES_LABEL = "Trains";
+/** A bus stop's list's name. */
+export const BUSES_LABEL = "Buses";
 /** How long an answer is kept: the server's own Cache-Control for live values (30 s). */
 export const TIMES_TTL_MS = 30_000;
 
@@ -132,7 +134,7 @@ export function liveRows(live: StationLive | null | undefined): TimesRow[] {
 function rowOrder(row: TimesRow): number {
   if (row.key.startsWith("live|")) return 0;
   if (row.key.startsWith("elevator|") || row.key.startsWith("alert|")) return 2;
-  if (row.key === "credit") return 3;
+  if (row.key.startsWith("credit")) return 3;
   return 1;
 }
 
@@ -144,8 +146,13 @@ export function stationCardRows(times: StationTimes | null | undefined, visibili
   if (!times) return [];
   const live = visibility.metro ? times.live : null;
   const liveLines = new Set((live?.trains ?? []).map((t) => t.line));
-  const scheduled = shownLines(times.lines, visibility).filter((l) => !(l.system === "Metro" && liveLines.has(l.line)));
-  return [...liveRows(live), ...stationTimeRows(scheduled)].sort((a, b) => rowOrder(a) - rowOrder(b));
+  const shown = shownLines(times.lines, visibility);
+  const scheduled = shown.filter((l) => !(l.system === "Metro" && liveLines.has(l.line)));
+  // Each timetable's credit once, as a plan says it (an agency's terms can ask for its words: Fairfax Connector's
+  // "Visit fairfaxconnector.com for more information"); Metro's card credits WMATA with its live values instead.
+  const credits = new Set(shown.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string));
+  const creditRows = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
+  return [...liveRows(live), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;

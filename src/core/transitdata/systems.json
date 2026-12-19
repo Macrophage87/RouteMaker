@@ -1,5 +1,5 @@
 {
-  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted on the host (scripts/fetch_transit_gtfs.py, scripts/build_transit_schedule.py; docs/OPERATIONS.md). The feeds and the file built from them are never committed (docs/SOURCES.md). `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds (the T: high platforms only). Rail is listed only where the agency's own rule lets a bike on and it runs at least hourly through a weekday midday (our default, not measured; the owner, 2026-12-18: rail \"if they allow bikes and have reasonable headways\"); every fixed-route bus agency with a current feed (the owner: \"Do all the busses too\"), with its bike rule, none, or unclear.",
+  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted on the host (scripts/fetch_transit_gtfs.py, scripts/build_transit_schedule.py; docs/OPERATIONS.md). The feeds and the file built from them are never committed (docs/SOURCES.md). `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds on either side's platform (the T: high platforms only). Rail is listed where the agency's own rule lets a bike on and service is reasonably frequent (our judgment, not measured; the owner, 2026-12-18: rail \"if they allow bikes and have reasonable headways\"); every fixed-route bus agency with a current feed and stops in the map's areas (the owner: \"Do all the busses too\"), with its bike rule, none, or unclear.",
   "systems": [
     {
       "id": "wmata-rail",
@@ -219,7 +219,7 @@
         "station": "any",
         "rule": "Local buses: use the front bike rack.",
         "source": "https://www.loudoun.gov/localbus",
-        "no_routes": "[2468][0-9][0-9]"
+        "no_routes": "[124568][0-9][0-9]"
       },
       "credit": "Loudoun County GTFS (scheduled times)"
     },
@@ -236,7 +236,7 @@
         "station": "any",
         "rule": "Front rack; none on Express buses.",
         "source": "https://www.omniride.com/services/general-rider-information/policies/",
-        "no_routes": "60|[0-9]{3}(-.*)?|SLC"
+        "no_routes": "60|[0-9]{3}([-A-Z].*)?|SLC"
       },
       "credit": "PRTC GTFS (scheduled times)"
     },
@@ -788,85 +788,6 @@
         "source": "https://www.farmvilleva.com/"
       },
       "credit": "Farmville Area Bus GTFS (scheduled times)"
-    },
-    {
-      "id": "hrt-tide",
-      "name": "The Tide",
-      "operator": "Hampton Roads Transit",
-      "mode": "light-rail",
-      "words": "the Tide",
-      "idle_notes": true,
-      "feed": {
-        "file": "hrt-gtfs.zip",
-        "url": "https://gtfs.gohrt.com/gtfs/google_transit.zip"
-      },
-      "route_types": [
-        0
-      ],
-      "bike": {
-        "vehicle": "all",
-        "station": "station",
-        "rule": "Walk the bike on; use the bike racks inside.",
-        "source": "https://gohrt.com/2026/04/pedal-to-a-healthier-you-during-hampton-roads-bike-month-in-may/"
-      },
-      "credit": "Hampton Roads Transit GTFS (scheduled times)"
-    },
-    {
-      "id": "valley-metro",
-      "name": "Valley Metro",
-      "operator": "Greater Roanoke Transit Company",
-      "mode": "bus",
-      "words": "Valley Metro {route}",
-      "idle_notes": false,
-      "feed": {
-        "file": "valley-metro-gtfs.zip",
-        "url": "https://vmgoapp.com/gtfs"
-      },
-      "bike": {
-        "station": "any",
-        "vehicle": "all",
-        "rule": "Use the front bike rack.",
-        "source": "https://www.valleymetro.com/resources/faq"
-      },
-      "credit": "Valley Metro GTFS (scheduled times)"
-    },
-    {
-      "id": "blacksburg-transit",
-      "name": "BT",
-      "operator": "Blacksburg Transit",
-      "mode": "bus",
-      "words": "BT {route}",
-      "idle_notes": false,
-      "feed": {
-        "file": "blacksburg-transit-gtfs.zip",
-        "url": "https://www.bt4uclassic.org/gtfs/google_transit.zip"
-      },
-      "bike": {
-        "station": "any",
-        "vehicle": "all",
-        "rule": "Use the front bike rack; none inside.",
-        "source": "https://ridebt.org/bikes-scooters-buses"
-      },
-      "credit": "Blacksburg Transit GTFS (scheduled times)"
-    },
-    {
-      "id": "gltc",
-      "name": "GLTC",
-      "operator": "Greater Lynchburg Transit Company",
-      "mode": "bus",
-      "words": "GLTC {route}",
-      "idle_notes": false,
-      "feed": {
-        "file": "gltc-gtfs.zip",
-        "url": "https://data.trilliumtransit.com/gtfs/gltc-lynchburg-va-us/gltc-lynchburg-va-us.zip"
-      },
-      "bike": {
-        "station": "any",
-        "vehicle": "all",
-        "rule": "Use the front bike rack.",
-        "source": "https://gltconline.com/bikes-on-buses/"
-      },
-      "credit": "Greater Lynchburg Transit Company GTFS (scheduled times)"
     },
     {
       "id": "beaver-county-transit",

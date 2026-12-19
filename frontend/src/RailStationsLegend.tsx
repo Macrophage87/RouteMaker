@@ -52,7 +52,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export const RAIL_HELP =
-  t("The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.");
+  t("The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.");
 
 /** The rail stations section's key and help (moved from Layers, the owner's "less wordy", 2026-10-12). */
 export function RailStationsLegend() {
@@ -72,10 +72,10 @@ export function RailStationsLegend() {
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
         </Row>
         <Row label={t("Other rail (diamond)")}>
-          <path d="M8 1 15 8 8 15 1 8Z" fill={OUTLINE} stroke="#fff" />
+          <path d="M8 1 15 8 8 15 1 8Z" style={{ fill: "var(--rail-ring)", stroke: "var(--bg)" }} />
         </Row>
         <Row label={t("Bus stop (ring)")}>
-          <circle cx="8" cy="8" r="4" fill="#fff" stroke={OUTLINE} strokeWidth="2" />
+          <circle cx="8" cy="8" r="4" style={{ ...RING, fill: "var(--bg)" }} strokeWidth="2" />
         </Row>
         <Row label={t("Elevator, the way in with a bike (street zoom)")}>
           <rect x="0.5" y="0.5" width="15" height="15" fill={OUTLINE} stroke="#fff" />

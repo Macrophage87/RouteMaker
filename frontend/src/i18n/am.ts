@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "በካርታው ላይ፣ በስርዓታቸው (Metro፣ MARC፣ አውቶቡስ) በተመዘገቡ ማቆሚያዎች በኩል ያለው የተሰበረ መስመር የሕዝብ ትራንስፖርት ጉዞ ነው።",
   "A dotted line is a walk.": "ነጠብጣብ መስመሩ የእግር ጉዞ ነው።",
   "Tap a station to start, end or pass through it.": "እዚያ ለመጀመር፣ ለመጨረስ ወይም ለማለፍ ጣቢያ ይንኩ።",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "መንገዱ የጣቢያውን ሊፍት ይጠቀማል፣ ከሌለ የቅርብ መግቢያውን። የጣቢያው ካርድ ወደ WMATA ገጽ ወይም የMARC Penn Line የጊዜ ሰሌዳም ያገናኛል፣ የመንገድ መረጃ ፓነሉም ለቅርብ ጣቢያ ያቀርባቸዋል።",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "መንገዱ የጣቢያውን ሊፍት ይጠቀማል፣ ከሌለ የቅርብ መግቢያውን። የጣቢያው ካርድ ወደ WMATA ገጽ ወይም የMARC Penn Line የጊዜ ሰሌዳም ያገናኛል፣ የመንገድ መረጃ ፓነሉም ለቅርብ ጣቢያ ያቀርባቸዋል። በአቅራቢያ ያለ የአውቶቡስ ማቆሚያንም ከሰዓቶቹ ጋር ያቀርባል።",
   "Rail stations": "የባቡር ጣቢያዎች",
   "{line}, Washington to Baltimore": "{line}፣ ከዋሽንግተን እስከ ባልቲሞር",
   "Rail stations legend": "የባቡር ጣቢያዎች መፍቻ",

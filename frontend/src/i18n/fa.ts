@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "روی نقشه، خط‌چین از میان ایستگاه‌هایی که با سامانه‌شان (Metro، MARC، اتوبوس) علامت خورده‌اند سفر با حمل‌ونقل عمومی است.",
   "A dotted line is a walk.": "خط نقطه‌چین پیاده‌روی است.",
   "Tap a station to start, end or pass through it.": "روی یک ایستگاه بزنید تا آنجا شروع کنید، تمام کنید یا از آن بگذرید.",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "مسیر از آسانسور ایستگاه استفاده می‌کند، یا اگر نباشد از نزدیک‌ترین ورودی. کارت ایستگاه به صفحه WMATA یا جدول MARC Penn Line هم پیوند دارد، و پنل اطلاعات جاده هم آن‌ها را برای ایستگاه نزدیک پیشنهاد می‌کند.",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "مسیر از آسانسور ایستگاه استفاده می‌کند، یا اگر نباشد از نزدیک‌ترین ورودی. کارت ایستگاه به صفحه WMATA یا جدول MARC Penn Line هم پیوند دارد، و پنل اطلاعات جاده هم آن‌ها را برای ایستگاه نزدیک پیشنهاد می‌کند. ایستگاه اتوبوس نزدیک را هم با زمان‌هایش نشان می‌دهد.",
   "Rail stations": "ایستگاه‌های قطار",
   "{line}, Washington to Baltimore": "{line}، واشنگتن تا بالتیمور",
   "Rail stations legend": "راهنمای ایستگاه‌های قطار",

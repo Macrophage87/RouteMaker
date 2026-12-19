@@ -48,7 +48,7 @@ import { formatDistance, formatSeconds, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
-import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
+import { endsOnFoot, isTransit, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
@@ -817,6 +817,8 @@ export function App() {
     void topoAvailable().then(setTopoReady);
   }, [showTopoLines]);
   const [rail, setRail] = useState<RailVisibility>({ metro: true, marc: true });
+  // The transit layer's stops drawn now (lib/transitStops.ts, once MapView loads it): the road panel's nearby station.
+  const transitStops = useRef<() => readonly Station[]>(() => []);
   // The rail stations with no service all day (railClosures.ts): struck through and greyed on the
   // map, and "closed" in their cards and lists; with WMATA's live closures and its badges (a station an
   // alert names, an elevator out). Asked every few minutes while the page is in view, since WMATA's
@@ -7891,6 +7893,8 @@ export function App() {
         onStationPoint={onBike ? ignore : placeStation}
         stationEndFromHere={mode === "go" && !onBike}
         stationOnFoot={endsOnFoot(preset)}
+        transitStopTaps={isTransit(preset)}
+        onTransitStops={(stations) => (transitStops.current = stations)}
         stationFrom={walkFrom}
         onRoadInfo={onBike ? ignore : setRoadInfo /* no road panel (and its Add a stop) during a ride or Roam */}
         tools={
@@ -8130,7 +8134,7 @@ export function App() {
         request={roadInfo}
         massRide={massMap}
         hazards={massHazards}
-        station={roadInfo ? stationNearSpot(RAIL_STATIONS, rail, roadInfo.point, WMATA_SLUGS)?.station ?? null : null}
+        station={roadInfo ? stationNearSpot([...RAIL_STATIONS, ...transitStops.current()], rail, roadInfo.point, WMATA_SLUGS)?.station ?? null : null}
         rail={rail}
         stationClosed={railClosedReason}
         avoid={roadInfo ? avoidNearSpot(route, roadInfo.point) : null}

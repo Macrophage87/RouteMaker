@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "지도에서 노선(Metro, MARC, 버스)이 표시된 정류장을 지나는 파선은 대중교통 구간입니다.",
   "A dotted line is a walk.": "점선은 도보입니다.",
   "Tap a station to start, end or pass through it.": "역을 누르면 그곳에서 출발·도착하거나 지나갑니다.",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "경로는 역 엘리베이터를, 없으면 가장 가까운 출입구를 씁니다. 역 카드에서 WMATA 페이지나 MARC Penn Line 시간표로도 가고, 도로 정보 패널도 가까운 역에 대해 보여 줍니다.",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "경로는 역 엘리베이터를, 없으면 가장 가까운 출입구를 씁니다. 역 카드에서 WMATA 페이지나 MARC Penn Line 시간표로도 가고, 도로 정보 패널도 가까운 역에 대해 보여 줍니다. 가까운 버스 정류장도 시간과 함께 보여 줍니다.",
   "Rail stations": "기차역",
   "{line}, Washington to Baltimore": "{line}, 워싱턴~볼티모어",
   "Rail stations legend": "기차역 범례",

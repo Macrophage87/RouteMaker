@@ -1335,7 +1335,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On the map, a dashed line marked with its system (Metro, MARC, Bus) is the ride on transit, through its stops.": "ኣብ ካርታ፣ ብስርዓቶም (Metro፣ MARC፣ ኣውቶቡስ) ብዝተመልከቱ መዕረፍታት ዝሓልፍ ዝተሰብረ መስመር ጉዕዞ ህዝባዊ መጓዓዝያ እዩ።",
   "A dotted line is a walk.": "ነጠብጣብ መስመር ናይ እግሪ ጉዕዞ እዩ።",
   "Tap a station to start, end or pass through it.": "ኣብኡ ንምጅማር፣ ንምውዳእ ወይ ንምሕላፍ መደበር ጠውቕ።",
-  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby.": "መንገዲ ሊፍት መደበር ይጥቀም፣ እንተዘየልቦ ድማ እቲ ዝቐረበ መእተዊ። ካርድ መደበር ናብ ገጽ WMATA ወይ ናብ ሰሌዳ ግዜ MARC Penn Line እውን የራኽብ፣ ሰሌዳ ሓበሬታ መንገዲ እውን ንዝቐረበ መደበር የቕርቦም።",
+  "The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.": "መንገዲ ሊፍት መደበር ይጥቀም፣ እንተዘየልቦ ድማ እቲ ዝቐረበ መእተዊ። ካርድ መደበር ናብ ገጽ WMATA ወይ ናብ ሰሌዳ ግዜ MARC Penn Line እውን የራኽብ፣ ሰሌዳ ሓበሬታ መንገዲ እውን ንዝቐረበ መደበር የቕርቦም። ኣብ ቀረባ ዘሎ መዕረፊ ኣውቶቡስ እውን ምስ ሰዓታቱ የቕርብ።",
   "Rail stations": "መደበራት ባቡር",
   "{line}, Washington to Baltimore": "{line}፣ ካብ ዋሽንግተን ክሳብ ባልቲሞር",
   "Rail stations legend": "መፍትሒ መደበራት ባቡር",

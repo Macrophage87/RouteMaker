@@ -49,3 +49,29 @@ test("a station closed all day shows no times in the panel, and asks for none", 
   assert.equal(screen.all("list", "Trains").length, 0);
   assert.ok(!asked.some((url) => url.includes("/station-times")));
 });
+
+// The review of #1777: a rider without a pointer reaches a bus stop's card through the road panel too.
+test("a bus stop nearby: the panel names it with its system, says its buses and the agency's credit", async () => {
+  const { stationNearSpot } = await import("./lib/stationLinks.ts");
+  const pole: Station = { id: "stop:b:-77.3,38.85", name: "Main St & 1st St", point: [-77.3, 38.85], metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: "Fairfax Connector", bus: true };
+  // Found near the spot while a rail switch is on; with both off it is not shown, so not offered.
+  assert.equal(stationNearSpot([UNION, pole], { metro: true, marc: false }, [-77.3005, 38.8502], {})?.station, pole);
+  assert.equal(stationNearSpot([UNION, pole], { metro: false, marc: false }, [-77.3005, 38.8502], {}), null);
+  clearStationTimes();
+  const asked: string[] = [];
+  const credit = "Fairfax Connector GTFS (scheduled times). Visit fairfaxconnector.com for more information";
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    const times = { service_day: "2026-12-18", source: "scheduled", lines: [{ ...line("Fairfax Connector", "bus", "401", "Tysons"), credit }] };
+    return String(url).includes("/station-times") ? new Response(JSON.stringify(times), { status: 200 }) : new Response("{}", { status: 503 });
+  }) as typeof fetch;
+  const screen = await render(
+    <RoadInfoDialog request={{ point: pole.point, origin: "centre" }} massRide={false} station={pole} rail={{ metro: true, marc: true }} plan={{ count: 0, loop: false }} onClose={() => {}} onPlace={() => {}} />,
+  );
+  const { act } = await import("react");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.match(screen.text(), /Nearby station:\s*Main St & 1st St \(Fairfax Connector\)/);
+  assert.ok(asked.some((url) => url.includes("/station-times") && url.endsWith("&bus=1")));
+  assert.match(spokenText(screen.get("list", "Buses")), /401 to Tysons/);
+  assert.match(screen.text(), /Visit fairfaxconnector\.com for more information/);
+});
