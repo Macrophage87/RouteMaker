@@ -96,6 +96,10 @@ OPTIONAL_FEEDS = (
     "geofencing_zones",
     "system_alerts",
 )
+# GBFS 2.x's vehicle types, read when the discovery feed lists it (POGOH's does; Capital
+# Bikeshare's 1.1 does not): a dock's e-bikes are then its electric bicycles in
+# `vehicle_types_available`, for a feed with no `num_ebikes_available`. Not counted as unlisted.
+TYPES_FEED = "vehicle_types"
 
 # The plain source citation (OWNER-DECISIONS 301: "Even if the license doesn't
 # require crediting them, sources need citing."), worded by OWNER-DECISIONS 304 as
@@ -348,15 +352,59 @@ def parse_stations(doc) -> list[Station]:
     return stations
 
 
-def parse_status(doc) -> dict[str, StationStatus]:
+def parse_vehicle_types(doc) -> dict[str, tuple[str, str]] | None:
+    """GBFS 2.x vehicle types: id to (form factor, propulsion), as published; None where the
+    feed is not that."""
+    data = doc.get("data") if isinstance(doc, dict) else None
+    items = data.get("vehicle_types") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return None
+    return {
+        item["vehicle_type_id"]: (
+            str(item.get("form_factor", "")),
+            str(item.get("propulsion_type", "")),
+        )
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("vehicle_type_id"), str)
+    }
+
+
+ELECTRIC_PROPULSION = frozenset({"electric_assist", "electric"})
+
+
+def _typed_counts(item: dict, types: dict[str, tuple[str, str]]) -> tuple[int, int] | None:
+    """(bicycles, electric bicycles) at a GBFS 2.x dock from `vehicle_types_available`, where
+    the feed gives no `num_ebikes_available` and its vehicle types are known. A vehicle of
+    another form factor (a docked scooter) is neither. None: not countable this way."""
+    if "num_ebikes_available" in item or not types:
+        return None
+    listed = item.get("vehicle_types_available")
+    if not isinstance(listed, list):
+        return None
+    bikes = ebikes = 0
+    for entry in listed:
+        if not isinstance(entry, dict):
+            continue
+        form, propulsion = types.get(str(entry.get("vehicle_type_id")), ("bicycle", "human"))
+        if form != "bicycle":
+            continue
+        n = _count(entry.get("count"))
+        bikes += n
+        if propulsion in ELECTRIC_PROPULSION:
+            ebikes += n
+    return bikes, ebikes
+
+
+def parse_status(doc, types: dict[str, tuple[str, str]] | None = None) -> dict[str, StationStatus]:
     status = {}
     for item in _doc_list(doc, "stations"):
         if not isinstance(item, dict) or not isinstance(item.get("station_id"), str):
             continue
+        typed = _typed_counts(item, types or {})
         status[item["station_id"]] = StationStatus(
             station_id=item["station_id"],
-            bikes=_count(item.get("num_bikes_available")),
-            ebikes=_count(item.get("num_ebikes_available")),
+            bikes=typed[0] if typed else _count(item.get("num_bikes_available")),
+            ebikes=typed[1] if typed else _count(item.get("num_ebikes_available")),
             docks=_count(item.get("num_docks_available")),
             renting=_flag(item.get("is_renting", 1)),
             returning=_flag(item.get("is_returning", 1)),
@@ -782,7 +830,7 @@ class Gbfs:
         )
         if REQUIRED_FEED not in discovery:
             raise Unavailable("the discovery feed does not list station_information")
-        wanted = [REQUIRED_FEED, *(n for n in OPTIONAL_FEEDS if n in discovery)]
+        wanted = [REQUIRED_FEED, *(n for n in (*OPTIONAL_FEEDS, TYPES_FEED) if n in discovery)]
         docs: dict[str, Any] = {}
         failed: set[str] = set()
         pool = ThreadPoolExecutor(max_workers=len(wanted))
@@ -815,12 +863,20 @@ class Gbfs:
     ) -> Snapshot:
         results: dict[str, object] = {}
         failed = set(failed)
+        types = None
+        if TYPES_FEED in docs:
+            try:
+                types = parse_vehicle_types(docs[TYPES_FEED])
+            except (TypeError, AttributeError, ValueError, KeyError):
+                types = None
+            if types is None:
+                failed.add(TYPES_FEED)
         for name, doc in docs.items():
             parser = _PARSERS.get(name)
             if parser is None:
                 continue
             try:
-                parsed = parser(doc)
+                parsed = parser(doc, types) if parser is parse_status else parser(doc)
             except (TypeError, AttributeError, ValueError, KeyError) as error:
                 # A feed in a shape no parser expects is one that failed, as a fetch that fails
                 # is: the others are still read, and the failure is kept (api-2).

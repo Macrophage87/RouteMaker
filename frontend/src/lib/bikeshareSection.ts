@@ -1,8 +1,8 @@
 /**
  * The Layers sheet's bikeshare section (v0.7.0; lib/bikeshareDocks.ts), a LayerSection (lib/layerSection.ts).
- * Capital Bikeshare is the only service (Lime and Veo were left out, the owner 2026-10-15), so the section's
- * switch is its switch, and inside is only the hint. Should the server name a second licensed service, each
- * gets a switch of its own inside. Plain createElement, so node --test renders it.
+ * Two services, Capital Bikeshare and (v0.45.0) Pittsburgh's POGOH, so each has a switch of its own inside, with
+ * its colour and initial; with one service the section's switch would be its switch. Lime and Veo were left out
+ * (the owner 2026-10-15). Plain createElement, so node --test renders it.
  */
 import { createElement as h, type ReactElement } from "react";
 import { DOCKS_HINT, DOCKS_SECTION_TITLE, type OperatorInfo } from "./bikeshareDocks.ts";

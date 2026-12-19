@@ -5,6 +5,7 @@ GET /api/bikeshare/docks reads the sampled GBFS fixtures through a fake network.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -29,11 +30,16 @@ def feeds(monkeypatch, db):
 # --- The operators ------------------------------------------------------------------------
 
 
-def test_capital_bikeshare_is_the_only_service():
-    # Lime (internal-only) and Veo (no published data terms) were left out (the owner, 2026-10-15).
-    assert [o.id for o in micromobility.OPERATORS] == ["cabi"]
-    assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ["cabi"]
+def test_capital_bikeshare_and_pogoh_only_capital_bikeshare_by_default():
+    # Lime (internal-only) and Veo (no published data terms) were left out (the owner, 2026-10-15);
+    # POGOH is CC BY 4.0 (the owner, 2026-12-19), off by default ("only show cabi by default").
+    assert [o.id for o in micromobility.OPERATORS] == ["cabi", "pogoh"]
+    assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ["cabi", "pogoh"]
     assert [o.id for o in micromobility.OPERATORS if o.on_by_default] == ["cabi"]
+    pogoh = micromobility.BY_ID["pogoh"]
+    assert pogoh.credit == "POGOH" and pogoh.docked
+    assert pogoh.hosts == frozenset({"pittsburgh.publicbikesystem.net"})
+    assert gbfs.allowed_url(pogoh.discovery_url or "", pogoh.hosts)
 
 
 def test_an_operator_without_a_licence_is_never_fetched():
@@ -151,11 +157,23 @@ def test_the_endpoint_answers_the_view(client, feeds):
     assert data["availability"] in ("live", "stale") and data["as_of"]
     assert data["docks"] and data["credit"] == ["Capital Bikeshare"]
     one = data["docks"][0]
-    assert set(one) == {"id", "name", "lon", "lat", "classic", "ebikes", "docks", "closed"}
+    assert set(one) == {
+        "operator",
+        "id",
+        "name",
+        "lon",
+        "lat",
+        "classic",
+        "ebikes",
+        "docks",
+        "closed",
+    }
+    assert {d["operator"] for d in data["docks"]} == {"cabi"}
     assert all("bike_id" not in b and b["operator"] == "cabi" for b in data["free_bikes"])
     ops = {o["id"]: o for o in data["operators"]}
     assert ops["cabi"]["licensed"] and ops["cabi"]["on_by_default"]
-    assert list(ops) == ["cabi"]
+    assert ops["pogoh"]["licensed"] and not ops["pogoh"]["on_by_default"]
+    assert list(ops) == ["cabi", "pogoh"]
 
 
 @pytest.mark.parametrize(
@@ -178,3 +196,113 @@ def test_a_feed_that_is_down_is_unavailable_not_an_error(client, feeds):
     feeds.down = True
     data = client.get(DOCKS, {"bbox": VIEW}).json()
     assert data["availability"] == "unavailable" and data["docks"] == []
+
+
+# --- POGOH (Pittsburgh; GBFS 2.3, CC BY 4.0) ----------------------------------------------------
+
+POGOH_DATA = REPO / "tests" / "data" / "gbfs_pogoh"
+# A few seconds after the sample's newest report.
+POGOH_NOW = 1797672600
+PITTSBURGH = "-80.05,40.40,-79.90,40.48"
+
+
+class PogohNetwork:
+    """A fetch that serves the POGOH sample by URL, and counts what was asked."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        discovery = json.loads((POGOH_DATA / "gbfs.json").read_text())
+        self.by_url = {f["url"]: f["name"] for f in discovery["data"]["en"]["feeds"]}
+
+    def __call__(self, url: str, timeout: float) -> bytes:
+        self.calls.append(url)
+        if url == micromobility.BY_ID["pogoh"].discovery_url:
+            return (POGOH_DATA / "gbfs.json").read_bytes()
+        return (POGOH_DATA / f"{self.by_url[url]}.json").read_bytes()
+
+
+@pytest.fixture
+def pogoh(monkeypatch):
+    net = PogohNetwork()
+    operator = micromobility.BY_ID["pogoh"]
+    client = gbfs.Gbfs(
+        net,
+        Clock(),
+        discovery_url=operator.discovery_url or "",
+        wall=lambda: float(POGOH_NOW),
+        allowed=gbfs.hosts_only(operator.hosts),
+    )
+    monkeypatch.setitem(micromobility._clients, "pogoh", client)
+    return net
+
+
+def test_pogoh_e_bikes_are_its_electric_vehicle_types(pogoh):
+    """GBFS 2.3 with no num_ebikes_available: the e-bikes are the electric bicycles in
+    vehicle_types_available (EFIT), read from its vehicle_types feed."""
+    snapshot = micromobility.client_for(micromobility.BY_ID["pogoh"]).snapshot()
+    docks = {d.name: d for d in micromobility.docks_in(snapshot, (-80.1, 40.4, -79.9, 40.5))}
+    assert set(docks) == {
+        "Eliza Furnace Trail & Swineburne St",
+        "Centre Ave & Addison St",
+        "Liberty Ave & Gross St",
+        "South Side Trail & S 4th St",
+    }
+    eliza = docks["Eliza Furnace Trail & Swineburne St"]
+    assert (eliza.classic, eliza.ebikes, eliza.docks, eliza.closed) == (7, 3, 4, False)
+    south = docks["South Side Trail & S 4th St"]
+    assert (south.classic, south.ebikes) == (3, 4)
+    # Not renting, and silent for days: closed.
+    assert docks["Centre Ave & Addison St"].closed
+    assert any(url.endswith("/vehicle_types") for url in pogoh.calls)
+    assert all(url.startswith("https://pittsburgh.publicbikesystem.net/") for url in pogoh.calls)
+
+
+def test_a_docked_scooter_is_not_a_bike_and_a_published_e_bike_count_wins():
+    types = {
+        "FIT": ("bicycle", "human"),
+        "EFIT": ("bicycle", "electric_assist"),
+        "CHLOE": ("scooter_standing", "electric"),
+    }
+    listed = [
+        {"vehicle_type_id": "FIT", "count": 2},
+        {"vehicle_type_id": "EFIT", "count": 3},
+        {"vehicle_type_id": "CHLOE", "count": 4},
+    ]
+    doc = {
+        "data": {
+            "stations": [
+                {"station_id": "a", "num_bikes_available": 9, "vehicle_types_available": listed}
+            ]
+        }
+    }
+    status = gbfs.parse_status(doc, types)["a"]
+    assert (status.bikes, status.ebikes, status.classic) == (5, 3, 2)
+    # Without the types (the feed failed), the published total stands.
+    assert gbfs.parse_status(doc)["a"].bikes == 9
+    doc["data"]["stations"][0]["num_ebikes_available"] = 1
+    assert gbfs.parse_status(doc, types)["a"].ebikes == 1
+
+
+def test_capital_bikeshare_reads_no_vehicle_types(feeds):
+    gbfs.client.snapshot()
+    assert not any("vehicle_types" in url for url in feeds.calls)
+
+
+def test_a_view_outside_pittsburgh_never_asks_pogoh(client, feeds, pogoh):
+    data = client.get(DOCKS, {"bbox": VIEW, "operators": "cabi,pogoh"}).json()
+    assert pogoh.calls == []
+    assert data["credit"] == ["Capital Bikeshare"]
+    assert {d["operator"] for d in data["docks"]} == {"cabi"}
+    assert not micromobility.serves(micromobility.BY_ID["pogoh"], micromobility.parse_bbox(VIEW))
+
+
+def test_a_pittsburgh_view_shows_pogoh_docks_credited_to_pogoh(client, feeds, pogoh):
+    data = client.get(DOCKS, {"bbox": PITTSBURGH, "operators": "cabi,pogoh"}).json()
+    assert data["availability"] == "live" and data["as_of"] == POGOH_NOW
+    assert data["credit"] == ["POGOH"]
+    assert {d["operator"] for d in data["docks"]} == {"pogoh"} and len(data["docks"]) == 4
+    eliza = next(d for d in data["docks"] if d["id"] == "2")
+    assert (eliza["classic"], eliza["ebikes"], eliza["docks"]) == (7, 3, 4)
+    # Off by default: asked for Capital Bikeshare alone, Pittsburgh shows nothing.
+    alone = client.get(DOCKS, {"bbox": PITTSBURGH}).json()
+    assert alone["docks"] == [] and alone["credit"] == []

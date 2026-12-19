@@ -5937,11 +5937,12 @@ class DocksIn(Schema):
     operators: str = Field(
         default="cabi",
         max_length=120,
-        description="Comma-separated operator ids to show (cabi, the only one). Default cabi.",
+        description="Comma-separated operator ids to show (cabi, pogoh). Default cabi.",
     )
 
 
 class DockOut(Schema):
+    operator: str
     id: str
     name: str
     lon: float
@@ -5979,7 +5980,7 @@ class DocksOut(Schema):
     docks: list[DockOut]
     free_bikes: list[FreeBikeOut]
     operators: list[OperatorOut]
-    credit: list[str] = Field(description="The plain source citations of what is shown.")
+    credit: list[str] = Field(description="The plain source citations of what is in the view.")
 
 
 @api.get(
@@ -6003,7 +6004,12 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
     credit: list[str] = []
     availability = "unavailable"
     as_of: float | None = None
+    # The availability and time said are those of the first operator with docks in the view,
+    # else of the first that answered (one away from the view is not "unavailable" here).
+    said = False
     for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
+        if not micromobility.serves(operator, box):
+            continue
         client = micromobility.client_for(operator)
         if client is None:
             continue
@@ -6011,17 +6017,28 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             snapshot = client.snapshot()
         except gbfs.Unavailable:
             continue
-        credit.append(operator.credit)
-        if operator.docked:
-            docks = [dataclasses.asdict(d) for d in micromobility.docks_in(snapshot, box)]
+        mine = (
+            [
+                {"operator": operator.id, **dataclasses.asdict(d)}
+                for d in micromobility.docks_in(snapshot, box)
+            ]
+            if operator.docked
+            else []
+        )
+        bikes = [
+            {"operator": operator.id, "lon": lon, "lat": lat}
+            for lon, lat in micromobility.free_bikes_in(snapshot, box)
+        ]
+        if operator.docked and (availability == "unavailable" or (mine and not said)):
             availability = (
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        free += [
-            {"operator": operator.id, "lon": lon, "lat": lat}
-            for lon, lat in micromobility.free_bikes_in(snapshot, box)
-        ]
+            said = bool(mine)
+        if mine or bikes:
+            credit.append(operator.credit)
+        docks += mine[: micromobility.MAX_DOCKS - len(docks)]
+        free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
     return Status(
         200,
         {

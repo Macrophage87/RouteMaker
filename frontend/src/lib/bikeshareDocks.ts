@@ -13,10 +13,11 @@
  * images (a map label cannot draw colour emoji), so they look the same on every phone. A closed dock is grey,
  * labelled "Closed". Labels that would collide are left out by the map, not crowded.
  *
- * Free e-bikes: a ⚡ in the operator's colour with its initial beside it, so colour is never the only cue. Capital
- * Bikeshare is the only service (Lime and Veo were left out, the owner 2026-10-15: neither has usable terms;
- * docs/SOURCES.md), so the Layers sheet's bikeshare section is its one switch. A service the server says is
- * licensed later gets a switch of its own there.
+ * Free e-bikes: a ⚡ in the operator's colour with its initial beside it, so colour is never the only cue. The
+ * services are Capital Bikeshare and, from v0.45.0, Pittsburgh's POGOH (CC BY 4.0, the owner 2026-12-19; off by
+ * default, as the owner's 2026-10-13 rule keeps every service but Capital Bikeshare); Lime and Veo were left out
+ * (the owner 2026-10-15: neither has usable terms; docs/SOURCES.md). Each has a switch of its own in the Layers
+ * sheet's bikeshare section, and each dock's dot and count bubble is in its operator's colour.
  *
  * The owner, 2026-10-19: "Put a white bubble around the bikeshare docks so they pop out." From zoom 14 each dock
  * and its counts sit on one white, grey-edged bubble (a stretched image behind the label, wide enough on the left
@@ -35,6 +36,8 @@ import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 
 export interface DockInfo {
+  /** The operator's id (core.api.DockOut); "cabi" where an older server gave none. */
+  operator?: string;
   id: string;
   name: string;
   lon: number;
@@ -80,6 +83,7 @@ export interface DocksAnswer {
  */
 export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "cabi", name: "Capital Bikeshare", initial: "C", colour: "#c8102e", licensed: true, on_by_default: true, docked: true },
+  { id: "pogoh", name: "POGOH", initial: "P", colour: "#00416b", licensed: true, on_by_default: false, docked: true },
 ];
 
 export const DOCKS_MIN_ZOOM = 11;
@@ -127,6 +131,7 @@ export function parseDocks(value: unknown): DocksAnswer | null {
   for (const d of body.docks as unknown as Array<Record<string, unknown>>) {
     if (!d || typeof d.id !== "string" || typeof d.lon !== "number" || typeof d.lat !== "number") continue;
     docks.push({
+      operator: typeof d.operator === "string" ? d.operator : "cabi",
       id: d.id,
       name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : "Bikeshare dock",
       lon: d.lon,
@@ -320,12 +325,15 @@ export const SIGN_COLOURS = { bike: DOCK_COLOUR, bolt: "#a14a00", space: "#1d4ed
 
 const shown = (n: number | null) => (n === null ? "?" : String(n));
 
-export function docksGeoJson(docks: readonly DockInfo[]): object {
+/** Each dock's operator as a number (its place in `operators`), so a count bubble keeps its docks' colour. */
+const operatorIndex = (operators: readonly OperatorInfo[], id: string | undefined) => Math.max(0, operators.findIndex((o) => o.id === (id ?? "cabi")));
+
+export function docksGeoJson(docks: readonly DockInfo[], operators: readonly OperatorInfo[] = KNOWN_OPERATORS): object {
   return {
     type: "FeatureCollection",
     features: docks.map((d) => ({
       type: "Feature",
-      properties: { id: d.id, c: shown(d.classic), e: shown(d.ebikes), d: shown(d.docks), closed: d.closed },
+      properties: { id: d.id, o: operatorIndex(operators, d.operator), c: shown(d.classic), e: shown(d.ebikes), d: shown(d.docks), closed: d.closed },
       geometry: { type: "Point", coordinates: [d.lon, d.lat] },
     })),
   };
@@ -344,9 +352,15 @@ export function freeGeoJson(bikes: readonly FreeBike[], operators: readonly Oper
   };
 }
 
-/** The docks' source: grouped into count bubbles below zoom 14. */
+/** The docks' source: grouped into count bubbles below zoom 14, each bubble keeping its operator's number. */
 export function docksSource(data: object): Record<string, unknown> {
-  return { type: "geojson", data, cluster: true, clusterMaxZoom: DOCK_LABELS_ZOOM - 1, clusterRadius: 44 };
+  return { type: "geojson", data, cluster: true, clusterMaxZoom: DOCK_LABELS_ZOOM - 1, clusterRadius: 44, clusterProperties: { o: ["max", ["get", "o"]] } };
+}
+
+/** A dot's or count bubble's colour: its operator's, by its number (Capital Bikeshare's red for any other). */
+export function dockColour(operators: readonly OperatorInfo[] = KNOWN_OPERATORS): unknown {
+  const pairs = operators.flatMap((o, i) => (i === 0 ? [] : [i, o.colour]));
+  return pairs.length ? ["match", ["get", "o"], ...pairs, operators[0]?.colour ?? DOCK_COLOUR] : (operators[0]?.colour ?? DOCK_COLOUR);
 }
 
 const isCluster = ["has", "point_count"];
@@ -369,7 +383,8 @@ export function closedLabel(): string {
 }
 
 /** The layers, bottom to top. */
-export function docksLayers(): Array<Record<string, unknown>> {
+export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS): Array<Record<string, unknown>> {
+  const colour = dockColour(operators);
   const sign = (icon: string, field: string) => [["image", icon], {}, ["concat", " ", ["get", field], "  "], {}];
   return [
     {
@@ -378,7 +393,7 @@ export function docksLayers(): Array<Record<string, unknown>> {
       source: DOCKS_SOURCE,
       filter: isCluster,
       paint: {
-        "circle-color": DOCK_COLOUR,
+        "circle-color": colour,
         "circle-radius": ["step", ["get", "point_count"], 12, 10, 15, 50, 19],
         "circle-stroke-color": "#ffffff",
         "circle-stroke-width": 3,
@@ -421,7 +436,7 @@ export function docksLayers(): Array<Record<string, unknown>> {
       source: DOCKS_SOURCE,
       filter: notCluster,
       paint: {
-        "circle-color": ["case", ["get", "closed"], CLOSED_COLOUR, DOCK_COLOUR],
+        "circle-color": ["case", ["get", "closed"], CLOSED_COLOUR, colour],
         "circle-radius": ["interpolate", ["linear"], ["zoom"], DOCKS_MIN_ZOOM, 4, 16, 7],
         "circle-stroke-color": "#ffffff",
         "circle-stroke-width": 3,

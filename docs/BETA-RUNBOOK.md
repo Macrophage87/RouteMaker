@@ -285,7 +285,8 @@ Never `source .env`; compose reads it. Never print it. Do not add `$` to a value
 Outbound hosts the app reaches at runtime (v0.7.0; all TCP 443; the full server list, with the
 CD agent's and the host's own, is kept outside this repository, with the owner):
 
-- **api:** `gbfs.capitalbikeshare.com`, `gbfs.lyft.com` (bikeshare); `api.wmata.com` (with
+- **api:** `gbfs.capitalbikeshare.com`, `gbfs.lyft.com` (bikeshare); `pittsburgh.publicbikesystem.net`
+  (POGOH docks on the map, v0.45.0); `api.wmata.com` (with
   `WMATA_API_KEY`); `graph.mapillary.com` and `*.fbcdn.net` (with `MAPILLARY_ACCESS_TOKEN`: the
   server fetches the street photo's file and serves the browser its own copy); `app.311.dc.gov`
   (with `DC311_API_KEY`); the short map links a shared place is followed through
