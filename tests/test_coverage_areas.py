@@ -272,10 +272,12 @@ WILLIAMSBURG = (-76.7075, 37.2707)
 CHARLOTTESVILLE = (-78.4767, 38.0293)
 WINCHESTER = (-78.1633, 39.1857)
 LURAY = (-78.4597, 38.6654)
-PASS_1 = (RICHMOND, PETERSBURG, WILLIAMSBURG, CHARLOTTESVILLE, WINCHESTER, LURAY)
+# West to Maryland's western tip north of 38.2 (the owner, 2026-12-17).
+HARRISONBURG = (-78.8689, 38.4496)
+PASS_1 = (RICHMOND, PETERSBURG, WILLIAMSBURG, CHARLOTTESVILLE, WINCHESTER, LURAY, HARRISONBURG)
 # Pass 2, not yet (the owner, 2026-12-08: "not the whole state just yet").
 NORFOLK = (-76.2859, 36.8508)
-HARRISONBURG = (-78.8689, 38.4496)
+STAUNTON = (-79.0717, 38.1496)  # south of 38.2 and west of -78.76
 
 
 @pytest.fixture
@@ -300,7 +302,7 @@ def test_virginia_is_off_until_named() -> None:
 def test_virginia_pass_1_reaches_richmond_williamsburg_and_charlottesville(with_virginia) -> None:
     for place in PASS_1:
         assert coverage.area_of(*place) == coverage.HOME, place
-    for place in (NORFOLK, HARRISONBURG):
+    for place in (NORFOLK, STAUNTON):
         assert coverage.area_of(*place) is None, place
 
 
@@ -314,7 +316,7 @@ def test_virginia_is_named_after_the_home_area(with_virginia) -> None:
 
 
 def test_the_home_area_is_one_rectangle_with_virginia_pass_1(with_virginia) -> None:
-    assert coverage.areas()[coverage.HOME] == (-78.76, 37.1, -76.02, 39.72)
+    assert coverage.areas()[coverage.HOME] == (-79.49, 37.1, -76.02, 39.72)
 
 
 def test_the_home_area_is_one_ring_with_virginia(with_virginia) -> None:
