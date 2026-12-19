@@ -75,6 +75,7 @@ ACCESS_LIFETIME = timedelta(hours=1)
 # ends the grant. A minute is our default, unmeasured.
 REFRESH_REUSE_GRACE = timedelta(seconds=60)
 TOKEN_SALT = "connector.rotated-token"
+THINK_SALT = "connector.think"
 REFRESH_LIFETIME = timedelta(days=30)
 # What one tools/call may spend: gunicorn ends a request at 100 s (docker/api-entrypoint.sh); 55 s
 # was sized under its old 60 s and is kept, so a call plans again no later than it did.
@@ -163,6 +164,8 @@ class InProcessApi:
             request = factory.post(
                 path, data=json.dumps(body or {}), content_type="application/json", **meta
             )
+        for name, value in (headers or {}).items():
+            request.META["HTTP_" + name.upper().replace("-", "_")] = value
         request.user = self.user
         request.session = SessionBase()
         request._dont_enforce_csrf_checks = True
@@ -176,17 +179,17 @@ class InProcessApi:
             payload = None
         return response.status_code, payload, response
 
-    def route(self, body: dict) -> dict:
+    def route(self, body: dict, headers: dict | None = None) -> dict:
         from . import routing
 
         # A long calm ride's plan counts from the /mcp request's start, and ends with
         # AFTER_PLAN_S of the call's budget left, but no shorter than any long ride's (#1693).
         with routing.long_calm_capped(CALL_BUDGET_S - AFTER_PLAN_S):
-            return self._route(body)
+            return self._route(body, headers)
 
-    def _route(self, body: dict) -> dict:
+    def _route(self, body: dict, headers: dict | None = None) -> dict:
         for attempt in range(2):
-            status, payload, response = self._request("POST", "/api/route", body)
+            status, payload, response = self._request("POST", "/api/route", body, headers=headers)
             if status == 200 and isinstance(payload, dict):
                 return payload
             code = payload.get("code") if isinstance(payload, dict) else None
@@ -209,6 +212,30 @@ class InProcessApi:
             retry = self._module.retry_after(response, 5.0)
             raise self._module.Busy("The route planner", math.ceil(retry))
         raise self._module.ToolError(self._module.refusal(status, message))
+
+    def calmer(self, token):
+        return self._module.Api.calmer(self, token)
+
+    def _thought_name(self, body: dict) -> str:
+        """The shared cache's name for a `think` plan of `body` by this rider: a keyed digest,
+        so it says nothing of the ride."""
+        digest = salted_hmac(THINK_SALT, f"{self.user.pk}:{self._module._body_key(body)}")
+        return "think-" + digest.hexdigest()[:40]
+
+    def thought(self, body: dict) -> str | None:
+        """The later look's token for this rider's `think` plan of `body`, kept in the shared
+        cache (any worker may take the call sent again) no longer than the look itself."""
+        from . import calmer_later
+
+        token = calmer_later.read(self._thought_name(body)).get("token")
+        return token if isinstance(token, str) else None
+
+    def keep_thought(self, body: dict, token: str | None) -> None:
+        from . import calmer_later, routing
+
+        arrived = self._started if self._started is not None else routing.clock()
+        until = arrived + calmer_later.KEEP_S if token is not None else routing.clock()
+        calmer_later.keep(self._thought_name(body), {"token": token}, until)
 
     def geocode(self, query, near=None):
         return self._module.Api.geocode(self, query, near)
