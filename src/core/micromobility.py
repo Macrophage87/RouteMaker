@@ -15,8 +15,9 @@ A free bike's id is never passed on, and its position is rounded to about 36 ft 
 
 The operators (`OPERATORS`): Capital Bikeshare, shown by default and the only one routing uses,
 and, from v0.45.0, Pittsburgh's POGOH (CC BY 4.0, confirmed by the owner 2026-12-19), on the map
-only and off by default (the 2026-10-13 rule: only Capital Bikeshare by default). An operator
-with an `area` is asked only for a view that meets it, so a view of DC never contacts POGOH.
+only, with Capital Bikeshare's defaults (one Layers switch shows both). Each operator has an
+`area` and is asked only for a view that meets it, so a view of DC never contacts POGOH and one
+of Pittsburgh never contacts Capital Bikeshare.
 Lime and Veo were left out (the owner, 2026-10-15): Lime's feed is internal-only and Veo
 publishes no data terms, so neither has terms that allow display (docs/SOURCES.md). Another
 operator is added only once its licence has been read, confirmed by the owner and recorded in
@@ -76,6 +77,9 @@ OPERATORS: tuple[Operator, ...] = (
         on_by_default=True,
         docked=True,
         credit=gbfs.CREDIT,
+        # Its docks run from Reston and Tysons to Bowie, Gaithersburg to National Harbor and
+        # Mount Vernon (about -77.40 to -76.84, 38.70 to 39.15); the box gives room for more.
+        area=(-77.6, 38.6, -76.6, 39.3),
     ),
     Operator(
         id="pogoh",
@@ -85,11 +89,13 @@ OPERATORS: tuple[Operator, ...] = (
         discovery_url="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json",
         hosts=frozenset({"pittsburgh.publicbikesystem.net"}),
         licensed=True,  # docs/SOURCES.md, "POGOH" (CC BY 4.0; the owner, 2026-12-19)
-        on_by_default=False,
+        # As Capital Bikeshare's: one Layers switch shows both. False gives POGOH a switch of its
+        # own, off by default (lib/bikeshareSection.ts).
+        on_by_default=True,
         docked=True,
         credit="POGOH",
-        # Its 59 docks lie within -80.02 to -79.89, 40.41 to 40.48 (2026-12-19); the box gives 11 to 13
-        # mi (18 to 21 km) of room each way for new docks (our default, unmeasured).
+        # Its 59 docks lie within -80.02 to -79.89, 40.41 to 40.48 (2026-12-19); the box gives
+        # 11 to 13 mi (18 to 21 km) of room each way for new docks (our default, unmeasured).
         area=(-80.25, 40.25, -79.65, 40.65),
     ),
 )
@@ -198,8 +204,8 @@ def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
                 station.name,
                 station.lon,
                 station.lat,
-                status.classic,
-                min(status.ebikes, status.bikes),
+                status.classic if status.ebikes_known else None,
+                min(status.ebikes, status.bikes) if status.ebikes_known else None,
                 status.docks,
                 False,
             )

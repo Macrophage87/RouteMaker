@@ -17,6 +17,7 @@ import {
   FREE_POINTS,
   FREE_SOURCE,
   dockCard,
+  dockKey,
   docksGeoJson,
   docksImages,
   docksLayers,
@@ -136,7 +137,7 @@ export function BikeshareDocksOverlay({
       document.addEventListener("visibilitychange", onVisible);
       startPoll();
       const offDock = tapCard(map, [DOCK_POINTS, DOCK_LABELS], (id) => {
-        const dock = latest?.docks.find((d) => d.id === id);
+        const dock = latest?.docks.find((d) => dockKey(d) === id);
         return dock && latest ? dockCard(dock, latest) : null;
       });
       const offFree = tapCard(map, FREE_POINTS, (id) => {

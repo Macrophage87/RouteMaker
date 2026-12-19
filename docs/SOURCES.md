@@ -833,12 +833,13 @@ No credit: nothing from these is used.
 - Dataset: station information, station status and vehicle types from POGOH's official GBFS 2.3
   feed (discovery feed <https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json>, all
   its feeds on the same host; about 60 docks with classic bikes and e-bikes, 2026-12-19). From
-  v0.45.0 its docks are drawn on the map while its own Layers switch is on (off by default: the
-  owner's 2026-10-13 rule shows only Capital Bikeshare by default), for the rider's map view only,
+  v0.45.0 its docks are drawn on the map with Capital Bikeshare's, under the same Layers switch and
+  with the same defaults (on in the bikeshare ride types), for the rider's map view only,
   as Capital Bikeshare's are (`core.micromobility`, GET /api/bikeshare/docks: a bounded view, capped
   counts, nothing kept), and it is asked only for a view near Pittsburgh. A dock's e-bikes are its
   electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
-  (`core.gbfs.parse_status`). Not used for routing: the Bikeshare ride types plan with Capital
+  (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
+  not 0. Not used for routing: the Bikeshare ride types plan with Capital
   Bikeshare only. The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
 - Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
   no logo, no wording of affiliation or endorsement.

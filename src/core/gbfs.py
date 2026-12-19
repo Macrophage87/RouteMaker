@@ -40,6 +40,7 @@ handled as absent, never guessed (`core.bikeshare`).
 
 from __future__ import annotations
 
+import functools
 import http.client
 import json
 import logging
@@ -200,6 +201,10 @@ class StationStatus:
     bikes_disabled: int = 0
     docks_disabled: int = 0
     last_reported: int | None = None
+    # False where the feed gives no `num_ebikes_available` and its vehicle types could not be
+    # read either: `ebikes` (0) is then not a count, and the map says the e-bikes are unknown
+    # (core.micromobility.docks_in). Routing reads Capital Bikeshare, which publishes the count.
+    ebikes_known: bool = True
 
     @property
     def classic(self) -> int:
@@ -401,6 +406,7 @@ def parse_status(doc, types: dict[str, tuple[str, str]] | None = None) -> dict[s
         if not isinstance(item, dict) or not isinstance(item.get("station_id"), str):
             continue
         typed = _typed_counts(item, types or {})
+        published = "num_ebikes_available" in item
         status[item["station_id"]] = StationStatus(
             station_id=item["station_id"],
             bikes=typed[0] if typed else _count(item.get("num_bikes_available")),
@@ -412,6 +418,7 @@ def parse_status(doc, types: dict[str, tuple[str, str]] | None = None) -> dict[s
             bikes_disabled=_count(item.get("num_bikes_disabled")),
             docks_disabled=_count(item.get("num_docks_disabled")),
             last_reported=_reported(item.get("last_reported")),
+            ebikes_known=published or typed is not None,
         )
     return status
 
@@ -863,20 +870,22 @@ class Gbfs:
     ) -> Snapshot:
         results: dict[str, object] = {}
         failed = set(failed)
-        types = None
-        if TYPES_FEED in docs:
-            try:
-                types = parse_vehicle_types(docs[TYPES_FEED])
-            except (TypeError, AttributeError, ValueError, KeyError):
-                types = None
-            if types is None:
-                failed.add(TYPES_FEED)
+        # The vehicle types first: station_status is read with them (parse_vehicle_types never
+        # raises; None is a feed in another shape, kept as failed).
+        types = parse_vehicle_types(docs[TYPES_FEED]) if TYPES_FEED in docs else None
+        if TYPES_FEED in docs and types is None:
+            failed.add(TYPES_FEED)
+        parsers = (
+            _PARSERS
+            if types is None
+            else {**_PARSERS, "station_status": functools.partial(parse_status, types=types)}
+        )
         for name, doc in docs.items():
-            parser = _PARSERS.get(name)
+            parser = parsers.get(name)
             if parser is None:
                 continue
             try:
-                parsed = parser(doc, types) if parser is parse_status else parser(doc)
+                parsed = parser(doc)
             except (TypeError, AttributeError, ValueError, KeyError) as error:
                 # A feed in a shape no parser expects is one that failed, as a fetch that fails
                 # is: the others are still read, and the failure is kept (api-2).

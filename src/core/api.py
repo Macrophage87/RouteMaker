@@ -5935,9 +5935,11 @@ class DocksIn(Schema):
         description="The map's view: west,south,east,north in degrees, at most 0.25 by 0.2.",
     )
     operators: str = Field(
-        default="cabi",
+        default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
         max_length=120,
-        description="Comma-separated operator ids to show (cabi, pogoh). Default cabi.",
+        description=(
+            "Comma-separated operator ids to show (cabi, pogoh). Default: those on by default."
+        ),
     )
 
 
@@ -6004,9 +6006,6 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
     credit: list[str] = []
     availability = "unavailable"
     as_of: float | None = None
-    # The availability and time said are those of the first operator with docks in the view,
-    # else of the first that answered (one away from the view is not "unavailable" here).
-    said = False
     for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
         if not micromobility.serves(operator, box):
             continue
@@ -6029,12 +6028,12 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             {"operator": operator.id, "lon": lon, "lat": lat}
             for lon, lat in micromobility.free_bikes_in(snapshot, box)
         ]
-        if operator.docked and (availability == "unavailable" or (mine and not said)):
+        # Each operator serves its own area, so a view meets one: its availability is said.
+        if operator.docked and availability == "unavailable":
             availability = (
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-            said = bool(mine)
         if mine or bikes:
             credit.append(operator.credit)
         docks += mine[: micromobility.MAX_DOCKS - len(docks)]
