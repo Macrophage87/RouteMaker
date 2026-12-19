@@ -95,8 +95,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Publisher: Protomaps (<https://protomaps.com/>); the data in the archive is
   OpenStreetMap's (above), with Natural Earth (<https://www.naturalearthdata.com/>, public
   domain) for the low-zoom land, water and boundaries. Acknowledgements credits both.
-- Version: the daily build `20260926` (`PROTOMAPS_BUILD` in `scripts/fetch_basemap.sh`,
-  <https://build.protomaps.com/20260926.pmtiles>), cut to the region; retrieved 2026-09-26.
+- Version: the daily build `20261218` (`PROTOMAPS_BUILD` in `scripts/fetch_basemap.sh`,
+  <https://build.protomaps.com/20261218.pmtiles>), cut to the region; retrieved 2026-12-19.
   The style package is `@protomaps/basemaps` 5.7.2 (`frontend/package.json`).
 - Licence: `@protomaps/basemaps` is BSD-3-Clause (in the shipped `licenses.txt`).
 - Records: docs/DEPLOYMENT.md (`scripts/fetch_basemap.sh`); docs/OPERATIONS.md, "The
