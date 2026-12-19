@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "Antre eskalye oswa eskalatè (pi pre)",
   "Other rail (diamond)": "Lòt tren (dyaman)",
   "Bus stop (ring, closer in)": "Arè bis (bag, pi pre)",
+  "No bikes": "Pa gen bisiklèt",
+  "Bike rule unclear": "Règ bisiklèt la pa klè",
   "Chosen": "Chwazi",
   "Press the chosen station again to let the plan choose.": "Peze estasyon ou chwazi a ankò pou kite plan an chwazi.",
   "Your 311 checklist": "Lis 311 ou",

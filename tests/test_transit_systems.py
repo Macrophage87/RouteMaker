@@ -255,3 +255,38 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
         # Systems sharing a zip share its address.
         assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
         assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
+
+
+def test_a_bus_agency_with_no_stated_rule_is_unclear_and_one_that_bars_bikes_is_none() -> None:
+    # The owner, 2026-12-18: "It's very rare to have transit not include bikes" (no stated rule:
+    # a bike on the rack, flagged), and Hagerstown "prohibits it" (in, for walk + transit).
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+    for s in systems.values():
+        if s["bike"].get("unclear"):
+            assert s["mode"] == "bus" and s["bike"]["vehicle"] == "all", s["id"]
+    assert systems["washington-county-transit"]["bike"]["vehicle"] == "none"
+    assert systems["washington-county-transit"]["bike"]["source"].endswith("WCT-Schedule.pdf")
+    assert systems["wintran"]["bike"].get("unclear") is True
+    assert not systems["breeze"]["bike"].get("unclear")
+
+
+def test_the_unclear_flag_reaches_the_schedule(tmp_path) -> None:
+    feed = _feed(tmp_path / "feed")
+    path = _systems(tmp_path / "systems.json")
+    doc = json.loads(path.read_text())
+    doc["systems"][0]["bike"]["unclear"] = True
+    doc["systems"][2]["bike"]["vehicle"] = "none"
+    path.write_text(json.dumps(doc))
+    built, _report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+    schedule = transit.parse(built)
+
+    assert [(s.id, s.unclear, s.vehicle) for s in schedule.systems] == [
+        ("ag-bus", True, "all"),
+        ("ag-rail", False, "all"),
+        ("ag-incline", False, "none"),
+    ]
+    # A bike boards none of the inclines' trips; on foot they all stay.
+    incline = next(p for p in built["patterns"] if p["route"] == "Monongahela Incline")
+    assert {d % 2 for deps in incline["trips"].values() for d in deps} == {0}

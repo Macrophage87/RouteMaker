@@ -1651,8 +1651,9 @@ docs/OPERATIONS.md, "Transit schedule". Systems, rules and sources are listed in
 ### Added 2026-12-18: the bus agencies and Pittsburgh's rail
 
 The owner, 2026-12-18: rail stations go in "if they allow bikes and have reasonable headways",
-and "Do all the busses too for the transit layer". Unclear bike access counts as closed for a
-rider with their own bike. "Reasonable" is our default, not measured: at least hourly through a
+and "Do all the busses too for the transit layer". (Later that day unclear bike access on a bus
+became open, flagged, and a system barring bikes went in for walking: next section.) "Reasonable"
+is our default, not measured: at least hourly through a
 weekday midday (10 am to 3 pm), read from each feed. Each system is in systems.json with its feed,
 its rule (one short line) and the agency's own page, read 2026-12-18. The feeds' terms were not
 read one by one: like the feeds above, they stay on the host and are never committed, and each
@@ -1673,7 +1674,7 @@ plan names its source. No key is needed for any of them.
 | GRTC | ridegrtc.com `gtfs.zip` (linked from its home page) | <https://www.ridegrtc.com/rider-guide/how-to-ride/>: the bike rack |
 | Charlottesville Area Transit | `https://apps.charlottesville.gov/publicfiles/GTFS.zip` | <https://catchacat.org/getting-around/bike-and-ride/>: all fixed-route buses |
 | WATA (Williamsburg) | gtfs.wata.cadavl.com `GTFS_WATA.zip` | <https://gowata.org/162/Bike-Rack-Instructions>: all buses and trolleys |
-| HRT buses | `https://gtfs.gohrt.com/gtfs/google_transit.zip`, route type 3 | <https://gohrt.com/customer-service/faqs/>: the front rack. The Tide is in the same feed but Norfolk is outside the map |
+| HRT buses | `https://gtfs.gohrt.com/gtfs/google_transit.zip`, route type 3 | <https://gohrt.com/customer-service/faqs/>: the front rack. The Tide, in the same feed: next section |
 | PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip` | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
@@ -1689,21 +1690,73 @@ plan names its source. No key is needed for any of them.
   fee on each train, and Amtrak's own feed (`https://content.amtrak.com/content/gtfs/GTFS.zip`,
   a January 2027 weekday) has the Floridian (the old Capitol Limited's route) twice a day at
   Cumberland and Harpers Ferry, the Pennsylvanian and Floridian six times a day at Pittsburgh,
-  and Charlottesville, Manassas and Fredericksburg below hourly at midday. The Tide and HRT's ferry: outside the map. DC Streetcar:
-  service ended March 31, 2026 (DDOT).
-- **Not added, buses (bike access unclear, or no current feed found).** MTA Commuter Bus (its bike
-  page does not cover it); Prince George's TheBus, now GoPGC (no rack rule found; its feed link
-  was not reachable); Annapolis Transit, Washington County Transit, Allegany County Transit,
-  Charles County VanGO, St. Mary's (racks on "some" buses), Calvert, Queen Anne's, Harford,
-  Carroll, the Charm City Circulator; Fredericksburg FXBGO and WinTran (racks named only by
-  third parties; their sites refused the cloud), Virginia Regional Transit (racks named only on
-  the Culpeper trolley), Petersburg, Farmville; Harrisonburg HDPT (racks, but its only feed ended
-  in 2021); Breeze Transit, Sarasota (current feed at
-  `https://breezerider.tripsparkhost.com/gtfs/Static/google_transit.zip`, but no bike rule found
-  from the county); Beaver County, Westmoreland, Mid Mon Valley, Freedom Transit, FACT, IndiGO,
-  CamTran, New Castle, Butler, Fairmont and PanTran (no rule or feed found). Demand-response
-  services (Charlotte County, Garrett, Jaunt's) are not timetabled. Roanoke, Blacksburg and
-  Lynchburg are outside the map; Miami-Dade's buses do not reach it.
+  and Charlottesville, Manassas and Fredericksburg below hourly at midday. HRT's ferry: not a mode
+  the planner has. DC Streetcar: service ended March 31, 2026 (DDOT).
+### Added 2026-12-18, later: every bus agency, bikes or not
+
+The owner, 2026-12-18: "there's options that don't require bikes, like walk plus transit" (and
+parking the bike and riding), "It's very rare to have transit not include bikes", "Try searching
+harder", and Hagerstown "prohibits it". So a system that bars bikes is in, for walk + transit and
+Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 never boards it; its stop cards say "No
+bikes"), and a bus agency whose own pages state no bike rule counts as a rack on every bus,
+flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "No bike
+rule found; ask the driver."). Rail still needs at least hourly midday service. Feeds were found
+through each agency's site, MDOT MTA's list of Maryland's local systems
+(<https://www.mta.maryland.gov/lots>) and the Mobility Database catalog
+(`https://files.mobilitydatabase.org/feeds_v2.csv`), which led to the agency's own (or its
+vendor's) address; every rule and page below was read 2026-12-18.
+
+| System | Feed | Bike rule, from |
+| --- | --- | --- |
+| MDOT MTA Commuter Bus | `https://feeds.mta.maryland.gov/gtfs/commuter-bus` | Unclear: <https://www.mta.maryland.gov/bike> names racks on local buses only and no bikes inside |
+| Annapolis Transit | the city's ArcGIS item (MDOT MTA's list) | Yes: <https://www.annapolis.gov/2260/About-the-Bike-Annapolis-Initiative> ("select" buses have racks); the feed marks every trip `bikes_allowed` 1, which `trip` reads |
+| Anne Arundel County buses | `https://passio3.com/AnneC/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.aacounty.org/node/13455> (May 2025): "All county-owned ... buses have bike racks" |
+| Towson Loop (Baltimore County) | passio3.com `towson` | Yes: <https://www.baltimorecountymd.gov/county-news/2021/06/23/olszewski-announces-major-updates-for-the-towson-loop-circulator-service>: each bus has a bike rack |
+| Charm City Circulator | the city's feed on s3.amazonaws.com (MDOT MTA's list) | Unclear: <https://www.baltimorecity.gov/transportation/charm-city-circulator> says nothing of bikes |
+| Harford Transit LINK | passio3.com `harford` | Yes: the county's Ride Guide, <https://www.harfordcountymd.gov/DocumentCenter/View/26384/Ride-Guide---July-2024>: racks on all buses, no e-bikes |
+| Carroll Transit | rapid.nationalrtap.org upload 11384 (MDOT MTA's list) | Unclear: <https://carrollcountymd.gov/government/directory/public-works/transit> |
+| Charles County VanGO | `https://charlescounty.tripshot.com/v1/gtfs/feed/VanGO` | Unclear: the county's page (refused the cloud) shows only a photo captioned "VanGO Bike Rack" |
+| Calvert County | passio3.com `calvertmd` | Unclear: <https://calvertcountymd.gov/1034/Public-Transportation> |
+| St. Mary's STS | gis.stmaryscountymd.gov `STS_GTFS_Schedule_11_19_25.zip` | Yes: <https://www.stmaryscountymd.gov/DPW/OurRiders/>: bikes ride in the rear space kept for wheelchairs |
+| Washington County Transit (Hagerstown) | rapid.nationalrtap.org upload 11756 | **No**: <https://www.washco-md.net/wp-content/uploads/WCT-Schedule.pdf>: "Bicycles" are "NOT ALLOWED on any WCT vehicle" |
+| Allegany County Transit | `https://atcgtfsdownload.itcurves.us/DownloadGtfs` | Unclear: <https://alleganygov.org/315> |
+| PanTran (Martinsburg) | rapid.nationalrtap.org upload 11735 | Unclear: <https://eptawv.com/rider-policies> |
+| FXBGO (Fredericksburg) | fredericksburgva.gov `FXBGO-GTFS---CY2026` (refused the cloud; from the Mobility Database) | Unclear: racks named only by directories; the city's pages refused the cloud |
+| WinTran (Winchester) | data.trilliumtransit.com `wintran-va-us` | Unclear: <https://www.winchesterva.gov/transit> refused the cloud |
+| Virginia Regional Transit | data.trilliumtransit.com `vatransit-va-us` | Unclear: <https://vatransit.org/rider-rules/> says nothing of bikes |
+| HDPT (Harrisonburg) | passio3.com `harrisonburg` (HDPT's real-time vendor) | Yes: JMU's transit page (HDPT runs JMU's buses), <https://www.jmu.edu/transportation/transit/index.shtml>: racks for two bikes |
+| Petersburg Area Transit | data.trilliumtransit.com `petersburg-va-us` | Unclear: <https://petersburgva.gov/Faq.aspx?QID=66> |
+| Farmville Area Bus | data.trilliumtransit.com `farmville-va-us` | Unclear: <https://www.farmvilleva.com/> |
+| HRT's Tide (light rail, every 15 minutes midday) | `hrt-gtfs.zip`, route type 0 | Yes: <https://gohrt.com/2026/04/pedal-to-a-healthier-you-during-hampton-roads-bike-month-in-may/>: walk the bike on, use the racks inside |
+| Valley Metro (Roanoke) | `https://vmgoapp.com/gtfs` | Yes: <https://www.valleymetro.com/resources/faq>: racks on all buses |
+| Blacksburg Transit | bt4uclassic.org `google_transit.zip` | Yes: <https://ridebt.org/bikes-scooters-buses>: racks on all buses, none inside |
+| GLTC (Lynchburg) | data.trilliumtransit.com `gltc-lynchburg-va-us` | Yes: <https://gltconline.com/bikes-on-buses/> |
+| Beaver County (BCTA) | bcta.rideralerts.com `gtfs-zip.ashx` | Unclear: <https://bcta.com/> |
+| Butler Transit Authority | butlerivl.availtec.com `gtfs-zip.ashx` | Yes: <https://www.butlertransitauthority.com/Files/Admin/PDFs/Micromobility-Policy.pdf>: a rack on each bus; on commuter buses, the luggage bay |
+| New Castle (NCATA) | ncata.rideralerts.com `gtfs-zip.ashx` | Yes: <https://newcastletransit.org/bike-n-bus/>: "All NCATA buses are equipped with bike racks" |
+| Westmoreland County Transit | wcta.rideralerts.com `gtfs-zip.ashx` | Unclear: only its 2018 newsletter names racks, on the new buses |
+| Mid Mon Valley Transit | mmvta.rideralerts.com `gtfs-zip.ashx` | Unclear: <https://www.mmvta.com/> refused the cloud |
+| Freedom Transit (Washington County, PA) | freedom.rideralerts.com `gtfs-zip.ashx` (linked from its site) | Unclear: its riders' guide says nothing of bikes |
+| FACT (Fayette County) | fact.rideralerts.com `gtfs-zip.ashx` | Unclear: <https://factbus.com/> |
+| IndiGO (Indiana County) | indigobus.availtec.com `gtfs-zip.ashx` | Yes: <https://www.indigobus.com/bike-n-ride>: racks, no bikes inside |
+| CamTran (Johnstown) | live.camtranbus.com `gtfs-zip.ashx` | Yes: <https://www.camtranbus.com/services/rider-services/>: racks on all fixed-route buses, no e-bikes |
+| Breeze (Sarasota) | `https://breezerider.tripsparkhost.com/gtfs/Static/google_transit.zip` | Yes: Sarasota County's 311 answer, <https://sarasotacountyfl.qscend.com/311/knowledgebase/article/47934>: a rack for two bikes on every bus (the owner's <https://www.scgov.net/government/breeze-transit> refused the cloud) |
+
+The avail/rideralerts feeds mark every trip `bikes_allowed` 0, which GTFS defines as "no
+information"; it is not read (only `trip` systems read it).
+
+- **Not added.** Prince George's GoPGC (formerly TheBus): MDOT MTA's list still points at a
+  Trillium address that is now empty, and no other feed was found (the county's pages refused the
+  cloud); racks were going on in 2015 (the owner's Washington Post link), no county rule was
+  found: unclear, so it goes in once a feed turns up. Queen Anne's County Ride: its feed holds 10
+  trips and ends 2026-12-31. Fairmont (FMCTA): no feed and no rule found. Demand-response services
+  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: not a mode the
+  planner has. Cecil, Shore and Ocean City are east of the map, and Miami-Dade's buses do not
+  reach it.
+- **Outside the map, in planned chunks.** Norfolk (the Tide), Roanoke, Blacksburg and Lynchburg
+  are outside the built Virginia boxes (west to -78.76, south to 37.1) but in the chunks planned
+  next (Hampton Roads; Roanoke and Lynchburg), so their systems are in the file, ready for when
+  their chunk is built. Harrisonburg is inside today.
 
 ### Limits
 

@@ -2504,7 +2504,10 @@ now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` ans
 (the station cards then show no times). Every other ride type is unaffected.
 
 **The map's transit layer (v0.44.0).** The same file feeds `GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
-the stations and bus stops a bike may board at inside the map's view (`core.transit.map_stops`),
+the stations and bus stops inside the map's view (`core.transit.map_stops`), each with `bike`
+`yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
+for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
+taken as yes, its card says "Bike rule unclear"),
 which the map draws with its Rail stations switch (no switch of their own;
 `frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
 6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
@@ -2563,6 +2566,27 @@ without WMATA's: the build took 21 s and 250 MB, the file grew from 0.36 MB to 7
 gzipped; 27,107 stops, 1,993 patterns), the api parses it in about 2 s once per change, and a
 plan took 0.04 to 0.25 s. Ride On's, GRTC's and WATA's feeds then ended inside the 45 days:
 the build warns, and they drop out of plans on that day until fetched again.
+
+**Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
+require bikes, like walk plus transit", "It's very rare to have transit not include bikes", and
+Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `none`: Washington County
+Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
+(`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
+pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
+bike says its rule ("No bike rule found; ask the driver."), and its cards say "Bike rule unclear".
+Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
+MDOT MTA Commuter Bus, Annapolis Transit, Anne Arundel County's buses, the Towson Loop, the Charm
+City Circulator, Harford Transit LINK, Carroll Transit, Charles County VanGO, Calvert, St. Mary's
+STS, Washington County Transit, Allegany County Transit, PanTran (Martinsburg), FXBGO, WinTran,
+Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, HRT's
+Tide (light rail; `route_types` 0 of `hrt-gtfs.zip`), Valley Metro (Roanoke), Blacksburg Transit,
+GLTC (Lynchburg), and Beaver County, Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
+Transit, FACT, IndiGO and CamTran in Pennsylvania, and Breeze (Sarasota); docs/SOURCES.md has each
+one's rule and page. Measured 2026-12-18 from the cloud with every feed but WMATA's, Mountain Line,
+LeeTran, Collier CAT and FXBGO (their servers refused the cloud; the host fetches them): the fetch
+took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipped; 36,466 stops,
+3,288 patterns), parsed in 0.4 s. Freedom Transit's feed then ended 2026-12-31 and Mid Mon Valley's
+2027-01-17: the build warns, as above.
 
 **Refresh at least every 45 days.** The file holds 45 days of service from the build date
 (`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on

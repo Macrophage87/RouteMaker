@@ -7335,11 +7335,11 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
 
 # --- The map's transit layer: stations and bus stops by box (the owner, 2026-12-18) ---------
 #
-# GET /api/transit/stops: the installed schedule's stops a bike may board at inside the map's
-# view (core.transit.map_stops): rail stations from zoom 10, bus stops too from zoom 15, Metro
-# left out (the map draws it from its own files). The page asks for a box snapped to a grid, so a
-# pan back is the browser's cache; cached an hour. A box too wide for its zoom is refused (400);
-# 503 where no schedule can be read, and the map then draws what it did before.
+# GET /api/transit/stops: the installed schedule's stops inside the map's view, each saying whether
+# a bike boards there (core.transit.map_stops): rail stations from zoom 10, bus stops too from zoom
+# 15, Metro left out (the map draws it from its own files). The page asks for a box snapped to a
+# grid, so a pan back is the browser's cache; cached an hour. A box too wide for its zoom is refused
+# (400); 503 where no schedule can be read, and the map then draws what it did before.
 
 
 class TransitStopsIn(Schema):
@@ -7356,6 +7356,13 @@ class MapStopOut(Schema):
     lon: float
     lat: float
     bus: bool = Field(description="A bus stop; else a rail station.")
+    bike: Literal["yes", "no", "unclear"] = Field(
+        default="yes",
+        description=(
+            "Whether a bike boards here by the agency's rule: `no` (walk, or park the bike and"
+            " ride), `unclear` (a bus agency that states no rule: taken as yes)."
+        ),
+    )
 
 
 class TransitStopsOut(Schema):
@@ -7399,6 +7406,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "lon": round(stop.point[0], 5),
                 "lat": round(stop.point[1], 5),
                 "bus": stop.bus,
+                "bike": stop.bike,
             }
             for stop in found
         ],

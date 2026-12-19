@@ -2,6 +2,7 @@ import { METRO_LINES, PENN_LABEL, type RailVisibility } from "./lib/railStations
 import { PENN_COLOUR } from "./lib/railData.ts";
 import { OUTLINE } from "./lib/stationIcons.ts";
 import { LayerSection } from "./lib/layerSection.ts";
+import type { ReactNode } from "react";
 import { t } from "./lib/i18n.ts";
 
 // The map's icons are ringed in OUTLINE, for the light base map; the legend
@@ -22,30 +23,30 @@ function Swatch({ colours, square = false }: { colours: readonly string[]; squar
   const size = 16;
   const c = size / 2;
   const r = c - 1;
-  return (
-    <svg width={size} height={size} aria-hidden="true" className="rail-swatch">
-      {square ? (
-        <rect x="1.5" y="1.5" width={size - 3} height={size - 3} fill={colours[0]} style={RING} strokeWidth="1.5" />
-      ) : colours.length === 1 ? (
-        <circle cx={c} cy={c} r={r - 0.5} fill={colours[0]} style={RING} strokeWidth="1.5" />
-      ) : (
-        <>
-          {colours.map((colour, k) => (
-            <path key={k} d={wedge(k, colours.length, c, r)} fill={colour} stroke="#ffffff" strokeWidth="1" />
-          ))}
-          <circle cx={c} cy={c} r={r - 0.5} fill="none" style={RING} strokeWidth="1.5" />
-        </>
-      )}
-    </svg>
+  // Drawn inside a Row's 16 px icon.
+  return square ? (
+    <rect x="1.5" y="1.5" width={size - 3} height={size - 3} fill={colours[0]} style={RING} strokeWidth="1.5" />
+  ) : colours.length === 1 ? (
+    <circle cx={c} cy={c} r={r - 0.5} fill={colours[0]} style={RING} strokeWidth="1.5" />
+  ) : (
+    <>
+      {colours.map((colour, k) => (
+        <path key={k} d={wedge(k, colours.length, c, r)} fill={colour} stroke="#ffffff" strokeWidth="1" />
+      ))}
+      <circle cx={c} cy={c} r={r - 0.5} fill="none" style={RING} strokeWidth="1.5" />
+    </>
   );
 }
 
-function ElevatorSwatch() {
+/** A key row whose swatch is drawn here: `children` inside a 16 px icon, then its words. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
-      <rect x="0.5" y="0.5" width="15" height="15" fill={OUTLINE} stroke="#ffffff" strokeWidth="1" />
-      <path d="M 8 2.6 L 4.8 7 L 11.2 7 Z M 8 13.4 L 4.8 9 L 11.2 9 Z" fill="#ffffff" />
-    </svg>
+    <li>
+      <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
+        {children}
+      </svg>
+      <span className="stress-label">{label}</span>
+    </li>
   );
 }
 
@@ -105,41 +106,29 @@ export function RailStationsLegend() {
     <>
       <ul className="legend rail-legend" aria-label={t("Rail stations legend")}>
         {metro.map((line) => (
-          <li key={line.key}>
+          <Row key={line.key} label={t("{line} line", { line: t(line.label) })}>
             <Swatch colours={[line.color]} />
-            <span className="stress-label">{t("{line} line", { line: t(line.label) })}</span>
-          </li>
+          </Row>
         ))}
-        <li>
+        <Row label={t("{line} (square)", { line: PENN_LABEL })}>
           <Swatch colours={[PENN_COLOUR]} square />
-          <span className="stress-label">{t("{line} (square)", { line: PENN_LABEL })}</span>
-        </li>
-        <li>
+        </Row>
+        <Row label={t("Several lines: one slice each")}>
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
-          <span className="stress-label">{t("Several lines: one slice each")}</span>
-        </li>
-        <li>
-          <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
-            <path d="M8 1 15 8 8 15 1 8Z" fill={OUTLINE} stroke="#fff" />
-          </svg>
-          <span className="stress-label">{t("Other rail (diamond)")}</span>
-        </li>
-        <li>
-          <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
-            <circle cx="8" cy="8" r="4" fill="#fff" stroke={OUTLINE} strokeWidth="2" />
-          </svg>
-          <span className="stress-label">{t("Bus stop (ring, closer in)")}</span>
-        </li>
-        <li>
-          <ElevatorSwatch />
-          <span className="stress-label">{t("Elevator, the way in with a bike (street zoom)")}</span>
-        </li>
-        <li>
-          <svg width="16" height="16" aria-hidden="true" className="rail-swatch">
-            <circle cx="8" cy="8" r="4" fill="#6b7280" fillOpacity="0.7" stroke="#ffffff" strokeWidth="1" />
-          </svg>
-          <span className="stress-label">{t("Stairs or escalator entrance (closer in)")}</span>
-        </li>
+        </Row>
+        <Row label={t("Other rail (diamond)")}>
+          <path d="M8 1 15 8 8 15 1 8Z" fill={OUTLINE} stroke="#fff" />
+        </Row>
+        <Row label={t("Bus stop (ring, closer in)")}>
+          <circle cx="8" cy="8" r="4" fill="#fff" stroke={OUTLINE} strokeWidth="2" />
+        </Row>
+        <Row label={t("Elevator, the way in with a bike (street zoom)")}>
+          <rect x="0.5" y="0.5" width="15" height="15" fill={OUTLINE} stroke="#fff" />
+          <path d="M8 2.6 4.8 7h6.4ZM8 13.4 4.8 9h6.4Z" fill="#fff" />
+        </Row>
+        <Row label={t("Stairs or escalator entrance (closer in)")}>
+          <circle cx="8" cy="8" r="4" fill="#6b7280" fillOpacity="0.7" stroke="#fff" />
+        </Row>
       </ul>
       <p className="hint">{RAIL_HELP}</p>
     </>

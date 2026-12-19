@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "ورودی پله یا پله‌برقی (نزدیک‌تر)",
   "Other rail (diamond)": "قطار دیگر (لوزی)",
   "Bus stop (ring, closer in)": "ایستگاه اتوبوس (حلقه، از نزدیک‌تر)",
+  "No bikes": "بدون دوچرخه",
+  "Bike rule unclear": "قانون دوچرخه نامشخص است",
   "Chosen": "انتخاب‌شده",
   "Press the chosen station again to let the plan choose.": "ایستگاه انتخاب‌شده را دوباره بزنید تا برنامه آن را انتخاب کند.",
   "Your 311 checklist": "فهرست ۳۱۱ شما",

@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "सीढ़ी या एस्केलेटर प्रवेश (और पास)",
   "Other rail (diamond)": "अन्य रेल (हीरा)",
   "Bus stop (ring, closer in)": "बस स्टॉप (छल्ला, और पास)",
+  "No bikes": "साइकिल नहीं",
+  "Bike rule unclear": "साइकिल नियम अस्पष्ट",
   "Chosen": "चुना गया",
   "Press the chosen station again to let the plan choose.": "योजना इसे चुने, इसके लिए चुने स्टेशन को फिर दबाएँ।",
   "Your 311 checklist": "आपकी 311 सूची",

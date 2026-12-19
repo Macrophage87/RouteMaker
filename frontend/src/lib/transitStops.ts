@@ -5,6 +5,10 @@
  * from its own files. Shown with the Rail stations switch (either system on), no switch of their own; rail from mid
  * zoom, bus stops only close in. A tap opens the station's card (railInteraction.ts), its times the system's.
  *
+ * A stop a bike may not board at is drawn too, for walk + transit or a parked bike (the owner, 2026-12-18: "there's
+ * options that don't require bikes, like walk plus transit"); its card says "No bikes", and a bus agency that states no
+ * rule, taken as a bike on the rack, "Bike rule unclear".
+ *
  * Loaded on first use (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
  * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
  * on the dark one (the map's flavour when the layer is added).
@@ -15,6 +19,7 @@ import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, station
 import { SHARED_STATION_M, type Station } from "./railStations.ts";
 import { OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
+import { t } from "./i18n.ts";
 
 export const STOPS_SOURCE = "transit-stops";
 export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES] = STOP_LAYERS;
@@ -37,6 +42,15 @@ export interface MapStop {
   lon: number;
   lat: number;
   bus: boolean;
+  /** Whether a bike boards here by the agency's rule (core.transit map_bike); absent from an older server: yes. */
+  bike?: "yes" | "no" | "unclear";
+}
+
+/** The card's system line: the system's name, then its bike word where a bike may not board or the rule is unclear. */
+export function systemLabel(stop: Pick<MapStop, "system" | "bike">): string {
+  if (stop.bike === "no") return `${stop.system} · ${t("No bikes")}`;
+  if (stop.bike === "unclear") return `${stop.system} · ${t("Bike rule unclear")}`;
+  return stop.system;
 }
 
 /** A station: a diamond, dark ringed in white on the light map, light ringed in dark on the dark map. */
@@ -73,7 +87,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     const point: LonLat = [stop.lon, stop.lat];
     if (!stop.bus && drawn.some((s) => haversineM(s.point, point) <= SHARED_STATION_M)) continue;
     const id = idOf(stop);
-    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: stop.system, bus: stop.bus });
+    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus });
     features.push({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: point }, properties: { kind: "station", id, name: stop.name, bus: stop.bus } });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
@@ -151,14 +165,16 @@ type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
  */
 export function attachTransitStops(
   map: StopsMap,
-  options: { visible(): boolean; drawn: readonly Station[]; pixelRatio: number; fetchImpl?: FetchLike },
+  options: { visible(): boolean; drawn: readonly Station[]; pixelRatio?: number; fetchImpl?: FetchLike },
 ) {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  // Icons for the screen's pixel density, whole numbers only (as MapView's iconPixelRatio), unless a test says.
+  const ratio = options.pixelRatio ?? Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
   let stations = new Map<string, Station>();
   let asked = "";
   let ask: AbortController | null = null;
   if (!map.hasImage(STOP_ICON)) {
-    const { width, height, data, pixelRatio } = diamondIcon(options.pixelRatio, darkMapOn());
+    const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn());
     map.addImage(STOP_ICON, { width, height, data }, { pixelRatio });
   }
   if (!map.getSource(STOPS_SOURCE)) map.addSource(STOPS_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });

@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "Lối vào bằng cầu thang hoặc thang cuốn (gần hơn)",
   "Other rail (diamond)": "Đường sắt khác (hình thoi)",
   "Bus stop (ring, closer in)": "Trạm xe buýt (vòng tròn, gần hơn)",
+  "No bikes": "Không chở xe đạp",
+  "Bike rule unclear": "Quy định xe đạp chưa rõ",
   "Chosen": "Đã chọn",
   "Press the chosen station again to let the plan choose.": "Nhấn lại nhà ga đã chọn để kế hoạch chọn nó.",
   "Your 311 checklist": "Danh sách 311 của bạn",

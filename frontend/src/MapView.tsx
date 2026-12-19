@@ -1911,10 +1911,7 @@ export function MapView(props: Props) {
         );
       }
       void import("./lib/transitStops.ts").then((m) => {
-        const on = () => callbacks.current.rail.metro || callbacks.current.rail.marc;
-        const attached = m.attachTransitStops(map, { visible: on, drawn: RAIL_STATIONS, pixelRatio: iconPixelRatio() });
-        stops = attached;
-        stopsSync.current = attached.sync;
+        stopsSync.current = (stops = m.attachTransitStops(map, { visible: () => callbacks.current.rail.metro || callbacks.current.rail.marc, drawn: RAIL_STATIONS })).sync;
       });
       rail = attachRailInteraction(map, {
         station: (id) => stationById(id) ?? stops?.station(id),

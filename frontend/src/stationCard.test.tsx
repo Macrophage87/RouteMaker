@@ -7,6 +7,7 @@ import * as maplibregl from "maplibre-gl";
 import { click, renderHtml, spokenText } from "./testSupport/render.ts";
 import { attachRailInteraction } from "./railInteraction.ts";
 import { clearStationTimes } from "./lib/stationTimes.ts";
+import { stopFeatures, type MapStop } from "./lib/transitStops.ts";
 import type { LonLat } from "./lib/geo.ts";
 import type { Station, StationRole } from "./lib/railStations.ts";
 
@@ -101,4 +102,23 @@ test("a closed station keeps its closed words and says no times", async () => {
   const { screen } = await openCard(UNION, TIMES("Metro", "metro", "Red Line", "Glenmont"), 200, () => "no Metro service today");
   assert.match(screen.text(), /Union Station, closed: no Metro service today/);
   assert.equal(screen.all("list", "Trains").length, 0);
+});
+
+// The owner, 2026-12-18: stops where a bike may not board are shown too ("there's options that don't require bikes, like
+// walk plus transit"), and a bus agency with no stated rule is "Bike rule unclear".
+function stopCard(stop: MapStop): Station {
+  const { stations } = stopFeatures([stop], []);
+  return [...stations.values()][0];
+}
+
+test("a stop where bikes may not board says No bikes; one whose agency states no rule says so; one that takes bikes says neither", async () => {
+  const at = { name: "Public Square", lon: -77.72, lat: 39.64, bus: true };
+  const barred = await openCard(stopCard({ ...at, system: "Washington County Transit", bike: "no" }), TIMES("Washington County Transit", "bus", "West End", "Public Square"));
+  assert.match(barred.screen.text(), /Public Square\s*Washington County Transit · No bikes/);
+  assert.equal(spokenText(barred.screen.get("list", "Trains")), "bus West End to Public Square 5:42 pm, scheduled");
+  const unclear = await openCard(stopCard({ ...at, system: "WinTran", bike: "unclear" }), TIMES("WinTran", "bus", "Trolley", "Old Town"));
+  assert.match(unclear.screen.text(), /WinTran · Bike rule unclear/);
+  const racked = await openCard(stopCard({ ...at, system: "Ride On", bike: "yes" }), TIMES("Ride On", "bus", "46", "Medical Center"));
+  assert.doesNotMatch(racked.screen.text(), /No bikes|Bike rule unclear/);
+  assert.match(racked.screen.text(), /Public Square\s*Ride On/);
 });

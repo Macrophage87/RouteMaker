@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "楼梯或扶梯入口（更近缩放）",
   "Other rail (diamond)": "其他铁路（菱形）",
   "Bus stop (ring, closer in)": "公交站（圆环，更近缩放）",
+  "No bikes": "不可带自行车",
+  "Bike rule unclear": "自行车规定不明",
   "Chosen": "已选",
   "Press the chosen station again to let the plan choose.": "再按一次已选车站，让计划使用它。",
   "Your 311 checklist": "你的 311 列表",

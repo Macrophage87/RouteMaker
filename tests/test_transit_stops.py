@@ -65,7 +65,9 @@ def test_only_the_stops_inside_the_box(schedule) -> None:
     assert "Far Away Loop" in [s.name for s in wide]
 
 
-def test_a_stations_platforms_are_one_point_and_a_stop_with_no_bike_is_left_out(schedule) -> None:
+def test_a_stations_platforms_are_one_point_and_a_stop_with_no_bike_says_so(schedule) -> None:
+    # The owner, 2026-12-18: "there's options that don't require bikes, like walk plus transit":
+    # a station a bike may not use (the T's low platforms) is shown, said so.
     penn = next(s for s in schedule.stops if s.name == "Baltimore Penn Station")
     other_platform = replace(penn, index=len(schedule.stops), point=(-76.6158, 39.3076))
     no_bike = replace(
@@ -79,9 +81,39 @@ def test_a_stations_platforms_are_one_point_and_a_stop_with_no_bike_is_left_out(
         schedule.start,
         schedule.days,
     )
-    found = [s.name for s in transit.map_stops(grown, BALTIMORE, 12)[0]]
-    assert found.count("Baltimore Penn Station") == 1
-    assert "Low Platform" not in found
+    found = {s.name: s.bike for s in transit.map_stops(grown, BALTIMORE, 12)[0]}
+    assert [s.name for s in transit.map_stops(grown, BALTIMORE, 12)[0]].count(
+        "Baltimore Penn Station"
+    ) == 1
+    assert found["Low Platform"] == transit.BIKE_NO
+    assert found["Baltimore Penn Station"] == transit.BIKE_YES
+
+
+def _with_bus_rule(schedule, **rule) -> transit.Schedule:
+    systems = [replace(s, **rule) if s.id == "wmata-bus" else s for s in schedule.systems]
+    return transit.Schedule(
+        systems,
+        schedule.stops,
+        schedule.patterns,
+        schedule.services,
+        schedule.start,
+        schedule.days,
+    )
+
+
+def test_a_bus_agency_that_bars_bikes_or_states_no_rule_is_shown_and_said_so(schedule) -> None:
+    # The owner, 2026-12-18: Hagerstown "prohibits it", shown "still"; and "It's very rare to
+    # have transit not include bikes": no stated rule is unclear, taken as yes.
+    barred = _with_bus_rule(schedule, vehicle="none")
+    unclear = _with_bus_rule(schedule, unclear=True)
+    for grown, word in ((barred, transit.BIKE_NO), (unclear, transit.BIKE_UNCLEAR)):
+        found = transit.map_stops(grown, DC, 15)[0]
+        assert {s.name: s.bike for s in found if s.bus} == {
+            "Lincoln Park": word,
+            "Stanton Park": word,
+            "Union Station Bus Bay": word,
+        }
+        assert [s.bike for s in found if not s.bus] == [transit.BIKE_YES]
 
 
 def test_never_more_than_the_most_in_one_answer_rail_kept_first(schedule, monkeypatch) -> None:
@@ -124,6 +156,7 @@ class TestTheEndpoint:
             "lon": -77.0063,
             "lat": 38.8971,
             "bus": False,
+            "bike": "yes",
         }
         assert [stop["name"] for stop in body["stops"] if stop["bus"]] == [
             "Lincoln Park",

@@ -115,7 +115,7 @@ export interface Station {
   osmElevators: LonLat[];
   /** Other entrances: stairs and escalators. */
   entrances: LonLat[];
-  /** A stop of the transit layer's other systems (lib/transitStops.ts): its system's name, and whether a bus stop. */
+  /** A stop of the transit layer's other systems (lib/transitStops.ts): its system's name (with "No bikes" or "Bike rule unclear" where so), and whether a bus stop. */
   system?: string;
   bus?: boolean;
 }

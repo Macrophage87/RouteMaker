@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "የደረጃ ወይም የሚንቀሳቀስ ደረጃ መግቢያ (የቀረበ)",
   "Other rail (diamond)": "ሌላ ባቡር (አልማዝ)",
   "Bus stop (ring, closer in)": "የአውቶቡስ ማቆሚያ (ቀለበት፣ ቀረብ ብሎ)",
+  "No bikes": "ብስክሌት አይፈቀድም",
+  "Bike rule unclear": "የብስክሌት ደንብ ግልጽ አይደለም",
   "Chosen": "ተመርጧል",
   "Press the chosen station again to let the plan choose.": "ዕቅዱ እንዲመርጠው የተመረጠውን ጣቢያ እንደገና ይጫኑ።",
   "Your 311 checklist": "የእርስዎ 311 ዝርዝር",

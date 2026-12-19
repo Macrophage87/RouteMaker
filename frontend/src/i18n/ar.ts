@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "مدخل بدرج أو سلم متحرك (تقريب أقرب)",
   "Other rail (diamond)": "قطار آخر (معيّن)",
   "Bus stop (ring, closer in)": "موقف حافلات (حلقة، عن قرب)",
+  "No bikes": "ممنوع الدراجات",
+  "Bike rule unclear": "قاعدة الدراجات غير واضحة",
   "Chosen": "محدد",
   "Press the chosen station again to let the plan choose.": "اضغط المحطة المحددة مرة أخرى لتختارها الخطة.",
   "Your 311 checklist": "قائمة 311 الخاصة بك",

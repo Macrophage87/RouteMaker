@@ -365,6 +365,9 @@ class System:
     rule: str  # the bike rule in words
     source: str
     typical: bool = False  # Metro's typical timetable (`with_typical_metro`), not a GTFS
+    # A bus agency that states no bike rule: taken as a bike on the rack (the owner,
+    # 2026-12-18: "It's very rare to have transit not include bikes"), its card says so.
+    unclear: bool = False
     # The feed's own last day of service, when the file says it (scripts/build_transit_schedule):
     # a later day is not covered for this system (`load` leaves it out), never "no service".
     last_day: date | None = None
@@ -638,6 +641,7 @@ def parse(doc: dict) -> Schedule:
             s["bike"]["vehicle"],
             s["bike"].get("rule", ""),
             s["bike"].get("source", ""),
+            unclear=bool(s["bike"].get("unclear")),
             last_day=date.fromisoformat(s["last_day"]) if s.get("last_day") else None,
         )
         for i, s in enumerate(doc["systems"])
@@ -3724,13 +3728,14 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
 
 # --- The map's transit layer (the owner, 2026-12-18) ---------------------------------------
 #
-# "Do all the busses too for the transit layer", and rail "if they allow bikes and have
-# reasonable headways": every stop of the installed schedule a bike may board at, for the map's
-# station layer (GET /api/transit/stops). Metro is left out: the map draws its stations from the
-# committed files (frontend/src/rail-data), as it does MARC's Penn Line, whose stations the map
-# leaves out of these itself. A rail station's platforms are one point; a bus stop's poles of one
-# name at one curb are one too. Rail from mid zoom, bus stops only close in, and never more than
-# `MAP_STOPS_MAX` in one answer.
+# "Do all the busses too for the transit layer", and rail "if they allow bikes and have reasonable
+# headways": every stop of the installed schedule, for the map's station layer (GET
+# /api/transit/stops). One a bike may not board at is shown too, said so (the owner, 2026-12-18:
+# "there's options that don't require bikes, like walk plus transit"; park the bike and ride). Metro
+# is left out: the map draws its stations from the committed files (frontend/src/rail-data), as it
+# does MARC's Penn Line, whose stations the map leaves out of these itself. A rail station's
+# platforms are one point; a bus stop's poles of one name at one curb are one too. Rail from mid
+# zoom, bus stops only close in, and never more than `MAP_STOPS_MAX` in one answer.
 
 MAP_LEFT_OUT = frozenset({METRO_SYSTEM})
 MAP_RAIL_MIN_ZOOM = 10
@@ -3741,12 +3746,28 @@ MAP_STOPS_MAX = 2000
 MAP_BUS_SAME_M = 20.0
 
 
+# A stop's bike word on the map: a bike boards; none does (the agency's rule, or a station its
+# rule leaves out); or its bus agency states no rule (`System.unclear`).
+BIKE_YES = "yes"
+BIKE_NO = "no"
+BIKE_UNCLEAR = "unclear"
+
+
 @dataclass(frozen=True)
 class MapStop:
     system: str  # the system's name: "PRT Light Rail", "Ride On"
     name: str
     point: tuple[float, float]
     bus: bool
+    bike: str = BIKE_YES
+
+
+def map_bike(system: System, stop: Stop) -> str:
+    """Whether a bike boards at `stop` by its system's rule (`MapStop.bike`). `trip` and
+    `offpeak` take one on some trips, so yes; the card's times are the stop's own."""
+    if system.vehicle == "none" or not stop.bike:
+        return BIKE_NO
+    return BIKE_UNCLEAR if system.unclear else BIKE_YES
 
 
 _map_stops: dict[int, tuple[Schedule, tuple[MapStop, ...]]] = {}
@@ -3762,7 +3783,7 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
     seen: dict[tuple[int, str], list[tuple[float, float]]] = {}
     for stop in schedule.stops:
         system = schedule.systems[stop.system]
-        if system.id in MAP_LEFT_OUT or not stop.bike:
+        if system.id in MAP_LEFT_OUT:
             continue
         same = seen.setdefault((stop.system, stop.name), [])
         reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
@@ -3770,7 +3791,7 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
             continue
         same.append(stop.point)
         (rail if stop.rail else buses).append(
-            MapStop(system.name, stop.name, stop.point, not stop.rail)
+            MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
         )
     out = tuple(rail + buses)
     if len(_map_stops) > 8:

@@ -1346,6 +1346,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stairs or escalator entrance (closer in)": "계단·에스컬레이터 출입구(더 확대)",
   "Other rail (diamond)": "기타 철도 (마름모)",
   "Bus stop (ring, closer in)": "버스 정류장 (고리, 더 가까이)",
+  "No bikes": "자전거 불가",
+  "Bike rule unclear": "자전거 규정 불명확",
   "Chosen": "선택됨",
   "Press the chosen station again to let the plan choose.": "선택한 역을 다시 누르면 계획에 씁니다.",
   "Your 311 checklist": "내 311 목록",

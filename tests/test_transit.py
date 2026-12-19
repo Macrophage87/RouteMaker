@@ -648,6 +648,44 @@ def test_own_bike_never_walks(schedule) -> None:
                 assert len(transit_legs(option)) <= transit.MAX_LEGS
 
 
+def _bus_rule(schedule, **rule) -> transit.Schedule:
+    """The fixture's schedule with Metrobus under another bike rule."""
+    systems = [replace(s, **rule) if s.id == "wmata-bus" else s for s in schedule.systems]
+    return transit.Schedule(
+        systems, schedule.stops, schedule.patterns, schedule.services, schedule.start, schedule.days
+    )
+
+
+def _systems_used(plan) -> list[list[str]]:
+    return [[leg.system for leg in transit_legs(o)] for o in plan.options]
+
+
+def test_a_bus_that_bars_bikes_is_walk_and_transits_and_never_a_bike_plans(schedule) -> None:
+    # The owner, 2026-12-18: "there's options that don't require bikes, like walk plus transit";
+    # Hagerstown's buses take no bike. Only a plan carrying a bike keeps to the bike rule.
+    barred = _bus_rule(schedule, vehicle="none")
+    when = at(2026, 9, 30, 8, 0)
+    walked = transit.plan_walk_transit(barred, LINCOLN_PARK, DOWNTOWN, when, Straight())
+    assert any("Metrobus" in used for used in _systems_used(walked))
+    ridden = plan_bike(barred, LINCOLN_PARK, DOWNTOWN, when)
+    assert ridden.options and not any("Metrobus" in used for used in _systems_used(ridden))
+    # The same trip with the bus taking bikes rides it.
+    assert any(
+        "Metrobus" in used
+        for used in _systems_used(plan_bike(schedule, LINCOLN_PARK, DOWNTOWN, when))
+    )
+
+
+def test_a_bus_with_no_stated_rule_takes_a_bike_and_says_its_rule(schedule) -> None:
+    # The owner, 2026-12-18: "It's very rare to have transit not include bikes".
+    unclear = _bus_rule(schedule, unclear=True, rule="No bike rule found; ask the driver.")
+    plan = plan_bike(unclear, LINCOLN_PARK, DOWNTOWN, at(2026, 9, 30, 8, 0))
+    bused = next(o for o in plan.options if "Metrobus" in [leg.system for leg in transit_legs(o)])
+    assert all(leg.bike for leg in transit_legs(bused))
+    plan.chosen = plan.options.index(bused)
+    assert "Metrobus: no bike rule found; ask the driver." in transit.block(plan, unclear)["notes"]
+
+
 def test_a_change_at_the_same_station(schedule) -> None:
     plan = plan_bike(schedule, NOMA, MALL, at(2026, 9, 30, 8, 0))
     changed = next(o for o in plan.options if len(transit_legs(o)) == 2)
