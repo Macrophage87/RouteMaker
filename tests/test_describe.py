@@ -3438,7 +3438,7 @@ class TestUTurns:
         assert vias == ["Via point at 0.3 mi (0.6 km)."]
 
     def test_a_u_turn_on_the_via_point_itself_is_said(self):
-        # Stephen, 2026-12-19: a via point at the turnaround of an out-and-back on the Mount
+        # The owner, 2026-12-19: a via point at the turnaround of an out-and-back on the Mount
         # Vernon Trail gave no U-turn cue. Each leg is traced on its own, so the second
         # leg's first piece has no turn read; its line runs straight back.
         out = [replace(a, bearing=10.0) for a in sligo(600, 10)]

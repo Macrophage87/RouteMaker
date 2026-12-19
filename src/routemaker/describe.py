@@ -2563,7 +2563,7 @@ def _sections(
 def _turnaround_at_via(before: list[Atom], content: list[Atom], turn: float) -> list[Atom]:
     """`content`, the leg after a via point, with its first piece a U-turn (`Atom.retrace`)
     where the route turns straight back there on the same way: an out-and-back with its
-    via point at the turnaround (Stephen, 2026-12-19, Mount Vernon Trail at the estate: no
+    via point at the turnaround (the owner, 2026-12-19, on the Mount Vernon Trail: no
     U-turn cue). Each leg is traced on its own, so the router reads no turn where one
     begins (`core.routing.pieces_of_trace`); the two legs meet on the via point's own
     spot, so a line straight back from it goes back over the points it came in on."""
