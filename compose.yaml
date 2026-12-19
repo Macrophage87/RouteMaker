@@ -533,7 +533,7 @@ services:
     # Docker kills the shell and the orphaned pg_isready is re-parented to PID 1. With the
     # postmaster as PID 1, its exit code 2 read as a crashed backend, and PostgreSQL reset
     # every connection and ran crash recovery: that killed a map swap twice. The init reaps
-    # it instead. Turning this on recreates the container (about a minute of downtime).
+    # it instead. Turning this on recreates the container (a few seconds of downtime).
     # compose.beta.yaml inherits it; tests/test_compose.py checks both.
     init: true
     # The same two names Django connects with, from the same variables and the
