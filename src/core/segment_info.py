@@ -166,6 +166,7 @@ VOLUME_SOURCES = {
     "dc-roadway-block": "DC Roadway Block (DDOT / DC GIS), DC Open Data (CC BY 4.0, adapted)",
     "vdot": "VDOT",
     "mdot-sha": "State of Maryland (MDOT SHA)",
+    "penndot": "PennDOT Roadway Management System traffic",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -176,6 +177,8 @@ ATTR_SOURCES = {
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
     "vdot": "VDOT posted speed limits and lane inventory",
+    "penndot": "PennDOT Roadway Management System",
+    "penndot-local": "PennDOT local roads",
     # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
@@ -1391,6 +1394,7 @@ VOLUME_SHORT = {
     "dc-roadway-block": "DDOT",
     "vdot": "VDOT",
     "mdot-sha": "MDOT SHA",
+    "penndot": "PennDOT",
 }
 
 # Why a way is closed to bicycles, in a few words: "Not allowed - military area".
@@ -1700,6 +1704,8 @@ ATTR_SHORT = {
     "alexandria-transport-streets": "City of Alexandria street record",
     "fdot-rci": "FDOT road record",
     "vdot": "VDOT road record",
+    "penndot": "PennDOT road record",
+    "penndot-local": "PennDOT road record",
     "nps-ncr-roads": "National Park Service road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"

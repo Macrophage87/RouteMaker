@@ -365,6 +365,9 @@ class System:
     rule: str  # the bike rule in words
     source: str
     typical: bool = False  # Metro's typical timetable (`with_typical_metro`), not a GTFS
+    # A bus agency that states no bike rule: taken as a bike on the rack (the owner,
+    # 2026-12-18: "It's very rare to have transit not include bikes"), its card says so.
+    unclear: bool = False
     # The feed's own last day of service, when the file says it (scripts/build_transit_schedule):
     # a later day is not covered for this system (`load` leaves it out), never "no service".
     last_day: date | None = None
@@ -638,6 +641,7 @@ def parse(doc: dict) -> Schedule:
             s["bike"]["vehicle"],
             s["bike"].get("rule", ""),
             s["bike"].get("source", ""),
+            unclear=bool(s["bike"].get("unclear")),
             last_day=date.fromisoformat(s["last_day"]) if s.get("last_day") else None,
         )
         for i, s in enumerate(doc["systems"])
@@ -652,8 +656,9 @@ def parse(doc: dict) -> Schedule:
             ),
             tuple(s["point"]),
             tuple(s.get("bike_entrance") or s["point"]),
-            # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb.
-            bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE,
+            # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
+            # never a station its system's own rule leaves out (`no_bike`: the T's low platforms).
+            not s.get("no_bike") and (bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE),
             tuple(tuple(e) for e in s.get("entrances") or [s["point"]]),
             int(s["system"]),
             systems[int(s["system"])].mode != BUS,
@@ -717,6 +722,8 @@ def load(path: Path, day: date | None = None) -> Schedule:
 
 
 _trimmed: dict[tuple[int, frozenset[str]], tuple[Schedule, Schedule]] = {}
+# Each trimmed copy holds a whole schedule: keep a few, and none of a file read before (`_read`).
+TRIMMED_KEPT = 4
 
 
 def _without(schedule: Schedule, ended: frozenset[str]) -> Schedule:
@@ -753,8 +760,10 @@ def _without(schedule: Schedule, ended: frozenset[str]) -> Schedule:
     if METRO_SYSTEM in ended:
         trimmed = with_typical_metro(trimmed)
     trimmed.said = tuple(partial(ended_words, s.name, s.last_day) for s in gone)
-    if len(_trimmed) > 16:
-        _trimmed.clear()
+    for old in [k for k, v in _trimmed.items() if v[0] is not schedule]:
+        del _trimmed[old]
+    while len(_trimmed) >= TRIMMED_KEPT:
+        del _trimmed[next(iter(_trimmed))]
     _trimmed[key] = (schedule, trimmed)
     return trimmed
 
@@ -785,6 +794,9 @@ def _read(path: Path) -> Schedule:
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         raise Unavailable(f"the transit schedule could not be read: {error}") from error
     _loaded = (path, mtime, schedule)
+    # The file changed: what was kept for the schedule read before goes with it.
+    _trimmed.clear()
+    _map_stops.clear()
     _warn_if_stale(schedule)
     return schedule
 
@@ -2624,6 +2636,8 @@ STATION_NEAR_M = 400.0  # a stop this close to the map's station is at it (railC
 # 6 m apart, both "Penn Station MARC" by `station_name`) with no parent station, and the card
 # needs both to say each way's next train.
 PLATFORM_M = 200.0
+# A bus stop's card: the stops this close to the one tapped (the same curb, another agency's pole).
+BUS_STOP_NEAR_M = 30.0
 FREQUENT_MODES = (METRO, LIGHT_RAIL, SUBWAY)
 EVERY_SEEN_MIN = 60  # a frequent line's interval is read from its trains within this
 EVERY_SEEN = 3  # and only from at least this many of them: fewer are said one by one
@@ -2693,12 +2707,13 @@ def _every_min(times: list[float]) -> int | None:
     return max(1, round((seen[-1] - seen[0]) / (len(seen) - 1)))
 
 
-def station_times(schedule: Schedule, point, when: datetime) -> list[LineTime]:
+def station_times(schedule: Schedule, point, when: datetime, bus: bool = False) -> list[LineTime]:
     """The lines at the rail stops within `STATION_NEAR_M` of `point` (the nearest of each
     system), at `when`: in the schedule's system order, then its route order. Bus stops are left
     out, and beyond the installed window nothing is said. Between midnight and 3 am (the day
     before's service day), a way with no more trains that night gives the first one of the new
-    day instead of "no more trains today"."""
+    day instead of "no more trains today". `bus`: the bus stops within `BUS_STOP_NEAR_M` instead,
+    a bus stop's card on the map's transit layer (`map_stops`)."""
     moment = moment_of(when)
     if not schedule.covers(moment.service_day):
         return []
@@ -2706,7 +2721,8 @@ def station_times(schedule: Schedule, point, when: datetime) -> list[LineTime]:
     morning = None
     if moment.service_day != moment.date and schedule.covers(moment.date):
         morning = (schedule.active(moment.date), moment.date)
-    nearby = [stop for _distance_m, stop in schedule.near(point, STATION_NEAR_M) if stop.rail]
+    reach = BUS_STOP_NEAR_M if bus else STATION_NEAR_M
+    nearby = [stop for _distance_m, stop in schedule.near(point, reach) if stop.rail != bus]
     nearest: dict[int, Stop] = {}
     for stop in nearby:
         nearest.setdefault(stop.system, stop)
@@ -3715,3 +3731,95 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
                 saved=max(1, bike_min - total_min),
             )
     return out
+
+
+# --- The map's transit layer (the owner, 2026-12-18) ---------------------------------------
+#
+# "Do all the busses too for the transit layer", and rail "if they allow bikes and have reasonable
+# headways": every stop of the installed schedule, for the map's station layer (GET
+# /api/transit/stops). One a bike may not board at is shown too, said so (the owner, 2026-12-18:
+# "there's options that don't require bikes, like walk plus transit"; park the bike and ride). Metro
+# is left out: the map draws its stations from the committed files (frontend/src/rail-data), as it
+# does MARC's Penn Line, whose stations the map leaves out of these itself. A rail station's
+# platforms are one point; a bus stop's poles of one name at one curb are one too. Rail from mid
+# zoom, bus stops only close in, and never more than `MAP_STOPS_MAX` in one answer.
+
+MAP_LEFT_OUT = frozenset({METRO_SYSTEM})
+MAP_RAIL_MIN_ZOOM = 10
+MAP_BUS_MIN_ZOOM = 15
+MAP_RAIL_SPAN_DEG = 6.0  # the widest box asked for at rail zooms, each way
+MAP_BUS_SPAN_DEG = 0.3  # and at bus zooms
+MAP_STOPS_MAX = 2000
+MAP_BUS_SAME_M = 20.0
+
+
+# A stop's bike word on the map: a bike boards; none does (the agency's rule, or a station its
+# rule leaves out); or its bus agency states no rule (`System.unclear`).
+BIKE_YES = "yes"
+BIKE_NO = "no"
+BIKE_UNCLEAR = "unclear"
+
+
+@dataclass(frozen=True)
+class MapStop:
+    system: str  # the system's name: "PRT Light Rail", "Ride On"
+    name: str
+    point: tuple[float, float]
+    bus: bool
+    bike: str = BIKE_YES
+
+
+def map_bike(system: System, stop: Stop) -> str:
+    """Whether a bike boards at `stop` by its system's rule (`MapStop.bike`). `trip` and
+    `offpeak` take one on some trips, so yes; the card's times are the stop's own."""
+    if system.vehicle == "none" or not stop.bike:
+        return BIKE_NO
+    return BIKE_UNCLEAR if system.unclear else BIKE_YES
+
+
+_map_stops: dict[int, tuple[Schedule, tuple[MapStop, ...]]] = {}
+# The installed schedule and a trimmed one, say; emptied when the file is read again (`_read`).
+MAP_STOPS_KEPT = 2
+
+
+def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
+    """Every stop the layer can show, rail first; kept for the schedule (it is cached too)."""
+    cached = _map_stops.get(id(schedule))
+    if cached is not None and cached[0] is schedule:
+        return cached[1]
+    rail: list[MapStop] = []
+    buses: list[MapStop] = []
+    seen: dict[tuple[int, str], list[tuple[float, float]]] = {}
+    for stop in schedule.stops:
+        system = schedule.systems[stop.system]
+        if system.id in MAP_LEFT_OUT:
+            continue
+        same = seen.setdefault((stop.system, stop.name), [])
+        reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
+        if any(_distance(p, stop.point) <= reach for p in same):
+            continue
+        same.append(stop.point)
+        (rail if stop.rail else buses).append(
+            MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
+        )
+    out = tuple(rail + buses)
+    while len(_map_stops) >= MAP_STOPS_KEPT:
+        del _map_stops[next(iter(_map_stops))]
+    _map_stops[id(schedule)] = (schedule, out)
+    return out
+
+
+def map_stops(schedule: Schedule, box, zoom: float) -> tuple[list[MapStop], bool]:
+    """The stops inside `box` (west, south, east, north) at `zoom`: rail stations from
+    `MAP_RAIL_MIN_ZOOM`, bus stops too from `MAP_BUS_MIN_ZOOM`; and whether `MAP_STOPS_MAX` cut
+    the list (rail kept first)."""
+    if zoom < MAP_RAIL_MIN_ZOOM:
+        return [], False
+    west, south, east, north = box
+    bus = zoom >= MAP_BUS_MIN_ZOOM
+    found = [
+        s
+        for s in _all_map_stops(schedule)
+        if (bus or not s.bus) and west <= s.point[0] <= east and south <= s.point[1] <= north
+    ]
+    return found[:MAP_STOPS_MAX], len(found) > MAP_STOPS_MAX

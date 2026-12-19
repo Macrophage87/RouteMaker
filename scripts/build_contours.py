@@ -202,6 +202,40 @@ def boxes(
     return out
 
 
+Box = tuple[float, float, float, float]
+
+
+def _minus(box: Box, cut: Box) -> list[Box]:
+    """`box` less `cut`, as up to four boxes (none when `cut` covers it)."""
+    w, s, e, n = box
+    cw, cs, ce, cn = cut
+    if cw >= e or ce <= w or cs >= n or cn <= s:
+        return [box]
+    out: list[Box] = []
+    if cs > s:
+        out.append((w, s, e, cs))
+    if cn < n:
+        out.append((w, cn, e, n))
+    mid_s, mid_n = max(s, cs), min(n, cn)
+    if cw > w:
+        out.append((w, mid_s, cw, mid_n))
+    if ce < e:
+        out.append((ce, mid_s, e, mid_n))
+    return out
+
+
+def without_overlaps(named: Sequence[tuple[str, Box]]) -> list[tuple[str, Box]]:
+    """Each box less the boxes before it, so two areas that share ground (Virginia's west strip
+    and Western Maryland's) trace its contours once, not twice."""
+    out: list[tuple[str, Box]] = []
+    for name, box in named:
+        pieces = [box]
+        for _, earlier in out:
+            pieces = [p for piece in pieces for p in _minus(piece, earlier)]
+        out += [(name, p) for p in pieces]
+    return out
+
+
 def cell_url(cell: str) -> str:
     return THREEDEP_13_URL.format(cell=cell)
 
@@ -446,7 +480,7 @@ def check_gdal() -> None:
 def print_plan(names: Sequence[str] | None = None, areas_dir: Path | None = None) -> None:
     names = list(names) if names is not None else area_names()
     print(f"areas {','.join(names)}")
-    for box in boxes(names, areas_dir):
+    for _, box in without_overlaps([(n, b) for n in names for b in boxes([n], areas_dir)]):
         print(f"box {box}")
         for cell in cells(box):
             print(f"  {cell}  {cell_url(cell)}")
@@ -502,7 +536,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             "--work must be its own directory, not --out or above it: it is deleted at the end"
         )
     # Before anything is made: an unknown area stops here.
-    area_boxes = [(name, box) for name in names for box in boxes([name], args.areas_dir)]
+    area_boxes = without_overlaps(
+        [(name, box) for name in names for box in boxes([name], args.areas_dir)]
+    )
     check_gdal()
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)

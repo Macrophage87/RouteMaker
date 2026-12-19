@@ -1394,8 +1394,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "r3 first pass reads the approaches",
         J,
-        "        node = node_from_locate(answer, raws[position], approaches=False)",
-        "        node = node_from_locate(answer, raws[position])",
+        "    approaches = around is not None",
+        "    approaches = True",
         JUNCTIONS,
     ),
     (

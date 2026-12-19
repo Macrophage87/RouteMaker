@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import type { StationLineTime, StationLive, StationTimes } from "./api.ts";
 import {
   SCHEDULED_WORD,
@@ -14,9 +13,6 @@ import {
   stationTimeRows,
   stationTimesUrl,
 } from "./stationTimes.ts";
-
-const SRC = new URL("../", import.meta.url);
-const src = (path: string) => readFileSync(new URL(path, SRC), "utf8");
 
 const line = (over: Partial<StationLineTime>): StationLineTime => ({
   system: "Metro",
@@ -113,24 +109,7 @@ test("a station's times are asked for once a minute, and none where the server h
   clearStationTimes();
 });
 
-test("the station's card and the road panel's nearby station say the times, emoji hidden, words said", () => {
-  const card = src("railInteraction.ts");
-  assert.match(card, /shown\.setAttribute\("aria-hidden", "true"\)/);
-  assert.match(card, /spoken\.className = "visually-hidden"/);
-  // A closed station keeps its "closed" words and says no times.
-  assert.match(card, /if \(!closed\) \{\s+const times = document\.createElement\("ul"\)/);
-  assert.match(card, /requestStationTimes\(station\.point\)/);
-  const panel = src("RoadInfoDialog.tsx");
-  // The panel shows what the card shows: the toggles' systems, and no times for a closed station.
-  assert.match(panel, /<StationTimesList station=\{station\} rail=\{rail\} closed=\{Boolean\(stationClosed\?\.\(station\)\)\} \/>/);
-  assert.match(panel, /stationCardRows\(times, rail\)/);
-  assert.match(card, /stationCardRows\(times, options\.visibility\(\)\)/);
-  assert.match(panel, /if \(closed\) return;/);
-  assert.match(src("App.tsx"), /rail=\{rail\}\s+stationClosed=\{railClosedReason\}/);
-  assert.match(panel, /<span aria-hidden="true">\{row\.shown\}<\/span>/);
-  // Nothing new to press: no button or toggle comes with the times.
-  assert.doesNotMatch(src("lib/stationTimes.ts"), /button|checkbox/);
-});
+// The station's card is rendered in stationCard.test.tsx, the road panel's nearby station in roadInfoStation.test.tsx.
 
 const LIVE: StationLive = {
   station: "Union Station",

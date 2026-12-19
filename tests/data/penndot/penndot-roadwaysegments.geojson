@@ -1,0 +1,227 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.44
+     ],
+     [
+      -79.998,
+      40.44
+     ],
+     [
+      -79.996,
+      40.44
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 101,
+    "ST_RT_NO": "0079",
+    "SEG_NO": "0007",
+    "STREET_NAME": "EXAMPLE PY",
+    "DIR_IND": "S",
+    "FAC_TYPE": "1",
+    "LANE_CNT": 2,
+    "TOTAL_WIDTH": 24,
+    "SURF_TYPE": "98",
+    "PARK_LANE": null,
+    "DIVSR_TYPE": "0",
+    "BIKE_LANE": "N",
+    "URBAN_RURAL": "4",
+    "CUR_AADT": 2000,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.443999999999996
+     ],
+     [
+      -79.998,
+      40.443999999999996
+     ],
+     [
+      -79.996,
+      40.443999999999996
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 102,
+    "ST_RT_NO": "H001",
+    "SEG_NO": "0010",
+    "STREET_NAME": "FIRST ST",
+    "DIR_IND": "B",
+    "FAC_TYPE": "2",
+    "LANE_CNT": 2,
+    "TOTAL_WIDTH": 24,
+    "SURF_TYPE": "61",
+    "PARK_LANE": null,
+    "DIVSR_TYPE": "0",
+    "BIKE_LANE": "N",
+    "URBAN_RURAL": "4",
+    "CUR_AADT": 2000,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.448
+     ],
+     [
+      -79.998,
+      40.448
+     ],
+     [
+      -79.996,
+      40.448
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 103,
+    "ST_RT_NO": "H002",
+    "SEG_NO": "0030",
+    "STREET_NAME": "SECOND AV",
+    "DIR_IND": "B",
+    "FAC_TYPE": "2",
+    "LANE_CNT": 4,
+    "TOTAL_WIDTH": 48,
+    "SURF_TYPE": "61",
+    "PARK_LANE": null,
+    "DIVSR_TYPE": "0",
+    "BIKE_LANE": "N",
+    "URBAN_RURAL": "4",
+    "CUR_AADT": 4000,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -79.996,
+      40.448
+     ],
+     [
+      -79.994,
+      40.448
+     ],
+     [
+      -79.992,
+      40.448
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 104,
+    "ST_RT_NO": "H002",
+    "SEG_NO": "0040",
+    "STREET_NAME": "SECOND AV",
+    "DIR_IND": "B",
+    "FAC_TYPE": "2",
+    "LANE_CNT": 4,
+    "TOTAL_WIDTH": 48,
+    "SURF_TYPE": "61",
+    "PARK_LANE": null,
+    "DIVSR_TYPE": "0",
+    "BIKE_LANE": "N",
+    "URBAN_RURAL": "4",
+    "CUR_AADT": 4000,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.452
+     ],
+     [
+      -79.998,
+      40.452
+     ],
+     [
+      -79.996,
+      40.452
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 105,
+    "ST_RT_NO": "H003",
+    "SEG_NO": "0010",
+    "STREET_NAME": "THIRD ST",
+    "DIR_IND": "B",
+    "FAC_TYPE": "2",
+    "LANE_CNT": 2,
+    "TOTAL_WIDTH": 24,
+    "SURF_TYPE": "71",
+    "PARK_LANE": null,
+    "DIVSR_TYPE": "0",
+    "BIKE_LANE": "N",
+    "URBAN_RURAL": "4",
+    "CUR_AADT": 2000,
+    "SIDE_IND": "1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -80.0,
+      40.455999999999996
+     ],
+     [
+      -79.998,
+      40.455999999999996
+     ],
+     [
+      -79.996,
+      40.455999999999996
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 106,
+    "ST_RT_NO": "H004",
+    "SEG_NO": "0010",
+    "STREET_NAME": "FOURTH ST",
+    "DIR_IND": "B",
+    "FAC_TYPE": "2",
+    "LANE_CNT": 2,
+    "TOTAL_WIDTH": 24,
+    "SURF_TYPE": "80",
+    "PARK_LANE": null,
+    "DIVSR_TYPE": "0",
+    "BIKE_LANE": "N",
+    "URBAN_RURAL": "4",
+    "CUR_AADT": 2000,
+    "SIDE_IND": "1"
+   }
+  }
+ ]
+}

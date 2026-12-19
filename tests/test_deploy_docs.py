@@ -1943,7 +1943,7 @@ def test_bump_version_sets_every_copy(tmp_path: Path, monkeypatch: pytest.Monkey
     import shutil
 
     root = Path(__file__).resolve().parents[1]
-    for name in ("DOCS_RELEASE", "DOCS_MAP_RELEASE", "DOCS_SWFL_OPEN"):
+    for name in ("DOCS_RELEASE", "DOCS_MAP_RELEASE", "DOCS_SWFL_OPEN", "DOCS_WMD_OPEN"):
         monkeypatch.delenv(name, raising=False)
     shutil.copytree(root / "docs/generator", tmp_path / "docs/generator")
     (tmp_path / "frontend/public/about").mkdir(parents=True)

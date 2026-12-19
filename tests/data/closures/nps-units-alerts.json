@@ -1,0 +1,127 @@
+{
+  "total": "12",
+  "limit": "500",
+  "start": "0",
+  "data": [
+    {
+      "id": "711623A8-6346-49B7-91CD-30E139DDD159",
+      "url": "",
+      "title": "Temporary Closure on Rock Creek & Potomac Parkway",
+      "parkCode": "rocr",
+      "description": "On Dec. 20, from 6 am to 4 pm, the northbound lanes of Rock Creek and Potomac Parkway will be closed from K Street NW to Beach Drive. This closure allows for emergency hazard tree removal and road work.",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-12-17 00:00:00.0"
+    },
+    {
+      "id": "D328252E-296A-4663-850A-BAAFCD986EAD",
+      "url": "",
+      "title": "Beach Drive Closure for Edgewater Stables Bridge Replacement",
+      "parkCode": "rocr",
+      "description": "Beginning 12:00 p.m. Friday, Dec. 18, through 7:00 a.m. Monday, Dec. 21, Beach Drive will be closed to motor vehicles from Rock Creek Parkway to Porter Street for delivery of large beams and components for the Edgewater Stables bridge replacement. Traffic will be detoured onto Connecticut Ave via Cathedral and Porter. Flaggers may briefly stop traffic on Shoreham Drive NW to allow truck access through the area. A similar closure is planned Jan. 15-18, 2027.",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-12-09 00:00:00.0"
+    },
+    {
+      "id": "C602DEE7-EF45-44DD-A6DD-203F464A18B7",
+      "url": "https://go.nps.gov/ROCRalerts",
+      "title": "Waterside Drive NW Road Closure Temporarily Delayed",
+      "parkCode": "rocr",
+      "description": "The planned construction and temporary closure of Waterside Drive NW have been postponed. There is no construction detour currently in place. Construction is now expected to begin in Spring 2027.",
+      "category": "Information",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-11-06 00:00:00.0"
+    },
+    {
+      "id": "7CE8D339-65DA-4A0F-97F5-1A459166CE5F",
+      "url": "",
+      "title": "Nighttime Road and Trail Closures Begin Nov. 2",
+      "parkCode": "rocr",
+      "description": "Beginning Nov. 2, Rock Creek Park will temporarily close some roads and trails at night for deer management. Closed areas will be identified by NPS staffed closures along with signage and/or temporary barricades. Please follow posted detours and never enter closed areas. This work helps protect the forest and wildlife. For closures, safety precautions, and answers, read our Deer Management FAQ (https://www.nps.gov/rocr/learn/management/white-tailed-deer-management.htm).",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-10-30 00:00:00.0"
+    },
+    {
+      "id": "59E4059D-2C2D-434C-86FB-B2E0D041A173",
+      "url": "https://www.recreation.gov/vehiclepermits/3332404",
+      "title": "ORV Permits Sold Online",
+      "parkCode": "bicy",
+      "description": "Starting May 1st, 2026 ORV permits will only be able to be purchased online. Please visit the link to learn more.",
+      "category": "Information",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-09-30 00:00:00.0"
+    },
+    {
+      "id": "28229465-A067-4CFD-B1E0-52201752A5D4",
+      "url": "",
+      "title": "Current Alerts and Conditions",
+      "parkCode": "ever",
+      "description": "Be sure to review the Alerts and Conditions below before and during your visit for additional, up-to-date information on closures, cautions, and other current park conditions.",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-06-27 00:00:00.0"
+    },
+    {
+      "id": "7BFF9E67-1275-4440-8396-6ED36C900F7A",
+      "url": "",
+      "title": "Roadwork may cause delays on US 41/Tamiami Trail",
+      "parkCode": "ever",
+      "description": "Current roadwork is ongoing along the park's northern boundary on US Highway 41/Tamiami Trail to raise the road for Everglades Restoration benefits. Drivers may experience up to 15-minute delays and should watch for personnel, equipment and slow downs.",
+      "category": "Caution",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-05-28 00:00:00.0"
+    },
+    {
+      "id": "8BE3C0D2-D6A9-49E8-8FD6-737E15D8DDEA",
+      "url": "https://www.nps.gov/ever/planyourvisit/fees.htm",
+      "title": "For entrance fees, we accept digital passes and credit/debit cards",
+      "parkCode": "ever",
+      "description": "Digital passes or credit/debit cards are the ONLY method of payment at all fee collection areas. Pre-paid digital passes are available online and may be purchased in advance.",
+      "category": "Information",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-05-28 00:00:00.0"
+    },
+    {
+      "id": "AB8214A2-E008-4E1F-9727-6BE717D8F39A",
+      "url": "",
+      "title": "Nature Center and Planetarium Closure",
+      "parkCode": "rocr",
+      "description": "The Nature Center and Planetarium building is closed until further notice due to continued remediation. Check the park's calendar for changes to ranger programs and locations.",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-04-08 00:00:00.0"
+    },
+    {
+      "id": "9FD779B4-D9BE-49BC-88CF-5D6CE8802AE1",
+      "url": "https://www.nps.gov/colo/planyourvisit/colo-parkway-rehab.htm",
+      "title": "Rehabilitation of Colonial Parkway Continues",
+      "parkCode": "colo",
+      "description": "Construction on the Colonial Parkway is affecting travel in many sections. Please follow all detour and caution signs. Additional information can be found at the link below.",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2026-03-06 00:00:00.0"
+    },
+    {
+      "id": "0D7F13F4-BCB8-4392-A926-FC3DB4486473",
+      "url": "https://www.nps.gov/rocr/learn/news/2023-11-09-fort-totten-park-update.htm",
+      "title": "Part of Fort Totten Park remains closed for public safety",
+      "parkCode": "rocr",
+      "description": "Out of an abundance of caution, Fort Totten Park will remain closed east of Fort Totten Drive, south of Gallatin Street/Metropolitan Branch Trail and north of Brookland Ave NE/Farragut St. due to the investigation involving two WWI-era munitions found.",
+      "category": "Park Closure",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2024-11-08 15:48:29.0"
+    },
+    {
+      "id": "8C346C62-D1E1-43CA-84B9-8673850043B8",
+      "url": "",
+      "title": "Park Passes",
+      "parkCode": "bicy",
+      "description": "Park passes, including: America the Beautiful, Veteran, Lifetime, etc., are UNAVAILABLE for purchase/pickup within Big Cypress. Shark Valley Visitor Center (Everglades) is the closest location to Big Cypress for purchase.",
+      "category": "Information",
+      "relatedRoadEvents": [],
+      "lastIndexedDate": "2024-07-08 11:15:58.0"
+    }
+  ]
+}

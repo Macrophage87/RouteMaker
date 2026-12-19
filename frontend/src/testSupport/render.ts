@@ -76,6 +76,7 @@ const ROLES: Record<string, string> = {
   dialog: 'dialog, [role="dialog"], [role="alertdialog"]',
   heading: "h1, h2, h3, h4, h5, h6, [role=heading]",
   link: "a[href], [role=link]",
+  list: 'ul, ol, [role="list"]',
   radio: 'input[type="radio"], [role="radio"]',
   searchbox: 'input[type="search"], [role="searchbox"]',
   textbox: 'input:not([type]), input[type="text"], textarea, [role="textbox"]',
