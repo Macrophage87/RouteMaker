@@ -129,6 +129,11 @@ REACH_ISOCHRONES = Limit(scope="reach-isochrone", requests=60, window_s=60)
 # plans sent, so ROUTING's figure, counted apart so an edit does not spend it twice.
 PLAN_CANCEL = Limit(scope="plan-cancel-req", requests=60, window_s=60)
 
+# Go asking whether the calmer-route search's later look found a calmer route (GET
+# /api/route/calmer/<token>, core.calmer_later): one every few seconds for at most two minutes
+# a plan, counted apart from routing; a read of the shared cache, no router call.
+CALMER_LATER = Limit(scope="calmer-later", requests=60, window_s=60)
+
 # The nearest bikeshare stations (POST /api/bikeshare/stations, OWNER-DECISIONS 466a): the list is
 # asked for when a start or an end is placed or moved, so a minute of dragging a point can ask
 # for several; it reads the shared one-minute copy of the operator's feed, never the feed itself.
@@ -643,6 +648,40 @@ NEIGHBOURS_IN_FLIGHT = InFlight(
 def neighbour_slots() -> tuple[int, ...]:
     """Routing's deployment slots, the last first, for the route options."""
     return tuple(reversed(range(NEIGHBOURS_IN_FLIGHT.total)))
+
+
+# The calmer-route search's later look (core.calmer_later; the owner, 2026-12-19): routing's
+# own deployment slots at the lowest priority, as the route options take them, and one look
+# at a time in the whole deployment (every look takes the one client lock, `SITE_WIDE`). Taken
+# from a thread of the plan's worker, after the plan's own slot is given back.
+CALMER_LATER_IN_FLIGHT = InFlight(
+    scope_id=7,
+    per_client=1,
+    total_setting="ROUTING_CONCURRENCY",
+    total_scope_id=ROUTING_IN_FLIGHT.scope_id,
+    leave_free=ROOM_FOR_OTHERS,
+)
+SITE_WIDE = 0
+
+
+def take_background(limit: InFlight, client: int) -> list | None:
+    """`limit`'s slots for work no request waits on, on this thread's connection: the pairs
+    held, to hand to `release`, or None (nothing held) where they cannot be had now."""
+    held: list = []
+    try:
+        if _take(limit, client, held):
+            return held
+    except BaseException:
+        release(held)
+        raise
+    release(held)
+    return None
+
+
+def deployment_free(limit: InFlight) -> int:
+    """How many of the deployment slots `limit` takes are free now."""
+    with connection.cursor() as cursor:
+        return limit.total - _held_in_class(cursor, limit.total_class)
 
 
 # Long rides (owner decision of 2026-09-26: planned, with a signed-out visitor

@@ -27,6 +27,7 @@ import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
+import { useCalmerLater } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
 import {
@@ -1884,6 +1885,16 @@ export function App() {
   const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null; ice?: string } | null>(null);
   const drawnRef = useRef<Drawn | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
+  // The server's later look for a calmer route (lib/calmerLater.ts; the owner, 2026-12-19): asked while the route sheet
+  // shows a final route and no ride has started; Use it takes the route it found in place of the answer, as the full
+  // plan takes Go's first route's place (onRefined).
+  const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
+  const takeCalmer = useCallback(() => {
+    if (!calmerFound || shownNow.current.riding) return;
+    drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: calmerFound } : drawnRef.current;
+    if (drawnRef.current) setDrawn(drawnRef.current);
+    setRoute(calmerFound);
+  }, [calmerFound, setRoute]);
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
   const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
@@ -7511,6 +7522,8 @@ export function App() {
     rideTypeChips
   );
   const go = {
+    // Only on the answer's own route, as planned: not an option chosen, nor the way round an Avoid junction.
+    onCalmer: calmerFound && choice === 0 && !aroundAvoid ? takeCalmer : null,
     peek: goSheet === "peek",
     full: goSheet === "full" || (!narrow && goSheet !== "peek"),
     options: goOptions ? { list: goOptions, picked: pickedOption(goOptions, bikeshareOf(shown)), busy: stale, onPick: pickOption } : null,
