@@ -6,7 +6,7 @@ its defaults. Map display only: the Bikeshare ride types still plan with Capital
 (core.micromobility; docs/SOURCES.md, "POGOH").
 
 v0.45.0 (the owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops"): a
-MARC or VRE station's card has a Timetable button listing the rest of today's trains.
+commuter rail station's card (MARC, VRE) has a Timetable button listing the rest of today's trains.
 
 The acknowledgements row (R_CREDIT) is not gated on the release: it ships with the map's
 "POGOH (CC BY 4.0)" credit (frontend/src/lib/credits.json), which the map shows at once.
@@ -54,10 +54,15 @@ at each, and POGOH's in Pittsburgh.</li>""",
 }
 
 
-_CARD = """names its line, such as Penn Line."""
+_CARD = """(bus stops: with a transit ride type)."""
 R_TIMETABLE = {
     "using": [
-        (_CARD, _CARD + " Its <strong>Timetable</strong> lists the rest of today's trains.", 1)
+        (
+            _CARD,
+            _CARD + """ Commuter rail cards (MARC, VRE) have a <strong>Timetable</strong>
+button for the rest of today's trains.""",
+            1,
+        )
     ],
 }
 

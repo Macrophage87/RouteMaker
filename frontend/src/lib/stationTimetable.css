@@ -1,4 +1,4 @@
-/* A station card's timetable (lib/stationTimetable.ts): the rest of today's trains, one line and last stop a row;
+/* A station card's timetable (lib/stationTimetable.ts): the rest of today's trains, one line and way a row;
    a long day scrolls inside the card. Loaded with the timetable, on the Timetable button's first press. */
 .station-timetable {
   list-style: none;

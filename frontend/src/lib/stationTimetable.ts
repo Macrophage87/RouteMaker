@@ -1,8 +1,8 @@
 /**
  * A station card's timetable (the owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops"):
  * the Timetable button under a commuter line's next trains (MARC, VRE: mode "rail") opens the rest of today's trains,
- * one row per line and last stop, in the API's order (each way, the next first): "🚆Penn to Union Station: 6:10, 6:45,
- * 7:20 am, 12:05 pm". Said once per run, am or pm; the mark aria-hidden, its words said instead.
+ * one row per line and way, in order, named by the way's usual last stop: "🚆Penn to Union Station: 6:10, 6:45, 7:20 am
+ * (Martin Airport), 12:05 pm". Said once per run, am or pm; the mark aria-hidden, its words said instead.
  *
  * Loaded on the button's first press (railInteraction.ts, RoadInfoDialog.tsx), so the first load does not grow; asked
  * then too (GET /api/transit/station-times?all=1, core.transit.station_times' `departures`), never on the card's open.
@@ -18,7 +18,7 @@ import "./stationTimetable.css";
 export const TIMETABLE_LABEL = "Today's trains";
 /** Said when no train is left today, or none could be read. */
 export const NO_TRAINS = "No more trains today.";
-export const NO_TIMETABLE = "No timetable to hand.";
+export const NO_TIMETABLE = "No timetable.";
 
 /** "6:10 am", "6:45 am", "1:30 pm" as "6:10, 6:45 am, 1:30 pm": am or pm once, at each run's end. */
 export function compactTimes(times: readonly string[]): string {
@@ -29,27 +29,35 @@ export function compactTimes(times: readonly string[]): string {
   return parts.map((part, i) => (part.half && parts[i + 1]?.half === part.half ? part.clock : `${part.clock}${part.half ? ` ${part.half}` : ""}`)).join(", ");
 }
 
-/** The timetable's rows: each commuter line shown, by way and then by last stop, its trains left today. */
+/**
+ * The timetable's rows: one per commuter line shown and way, its trains left today in order, named by the way's usual
+ * last stop; a train that ends elsewhere says where: "6:05 pm (Perryville)".
+ */
 export function timetableRows(times: StationTimes | null, visibility: RailVisibility): TimesRow[] {
   if (!times) return [];
-  const groups = new Map<string, { system: string; line: string; mode?: string; toward: string; times: string[] }>();
-  for (const line of shownLines(times.lines, visibility)) {
-    if (line.kind !== "next" || !Array.isArray(line.departures)) continue;
+  const rows: TimesRow[] = [];
+  for (const [index, line] of shownLines(times.lines, visibility).entries()) {
+    if (line.kind !== "next" || !Array.isArray(line.departures) || line.departures.length === 0) continue;
+    const counts = new Map<string, number>();
+    for (const { toward } of line.departures) counts.set(toward, (counts.get(toward) ?? 0) + 1);
+    const usual = [...counts].reduce((best, next) => (next[1] > best[1] ? next : best))[0];
+    // am or pm once a run; a train to elsewhere ends its run, its stop said after it.
+    const parts: string[] = [];
+    let run: string[] = [];
     for (const departure of line.departures) {
-      const key = `${line.system}|${line.line}|${departure.toward}`;
-      const group = groups.get(key) ?? { system: line.system, line: line.line, mode: line.mode, toward: departure.toward, times: [] };
-      group.times.push(departure.time);
-      groups.set(key, group);
+      run.push(departure.time);
+      if (departure.toward === usual) continue;
+      parts.push(`${compactTimes(run)} (${place(departure.toward, line.system)})`);
+      run = [];
     }
-  }
-  return [...groups].map(([key, group]) => {
-    const mark = lineMark(group.system, group.line, group.mode);
-    const toward = place(group.toward, group.system);
-    const body = `to ${toward}: ${compactTimes(group.times)}`;
+    if (run.length) parts.push(compactTimes(run));
+    const mark = lineMark(line.system, line.line, line.mode);
+    const body = `to ${place(usual, line.system)}: ${parts.join(", ")}`;
     // "🚆Penn" names its line in the mark; a mark that does not is followed by the line's name.
     const shown = /[A-Za-z0-9]/.test(mark.mark) ? `${mark.mark} ${body}` : `${mark.mark} ${mark.spoken} ${body}`;
-    return { key, shown, spoken: `${mark.spoken} ${body}` };
-  });
+    rows.push({ key: `${line.system}|${line.line}|${index}`, shown, spoken: `${mark.spoken} ${body}` });
+  }
+  return rows;
 }
 
 function looksLikeTimetable(body: unknown): body is StationTimes {
@@ -107,14 +115,16 @@ export async function toggleTimetable(button: HTMLButtonElement, point: LonLat, 
   list = document.createElement("ul");
   list.className = "station-timetable";
   list.setAttribute("aria-label", TIMETABLE_LABEL);
+  // It scrolls: a keyboard reaches it.
+  list.tabIndex = 0;
   list.id = `station-timetable-${Math.random().toString(36).slice(2)}`;
   button.setAttribute("aria-controls", list.id);
   list.hidden = !open;
   opened.set(button, list);
   button.after(list);
-  button.setAttribute("aria-busy", "true");
+  list.setAttribute("aria-busy", "true");
   const times = await requestTimetable(point);
-  button.removeAttribute("aria-busy");
+  list.removeAttribute("aria-busy");
   fillTimetable(list, times ? timetableRows(times, visibility) : null);
   refit();
 }

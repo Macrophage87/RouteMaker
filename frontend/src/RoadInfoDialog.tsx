@@ -243,10 +243,17 @@ function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibil
     setOpen((was) => !was);
     if (asked.current) return;
     asked.current = true;
-    void import("./lib/stationTimetable.ts").then(async (module) => {
-      const times = await module.requestTimetable(point);
-      setFound({ rows: times ? module.timetableRows(times, rail) : null, module });
-    });
+    void import("./lib/stationTimetable.ts").then(
+      async (module) => {
+        const times = await module.requestTimetable(point);
+        setFound({ rows: times ? module.timetableRows(times, rail) : null, module });
+      },
+      // Its code could not be loaded (offline): not busy, and the next press asks again.
+      () => {
+        asked.current = false;
+        setOpen(false);
+      },
+    );
   };
   return (
     <div className="road-info-times">
@@ -254,7 +261,7 @@ function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibil
         {TIMETABLE_WORD}
       </button>
       {found && (
-        <ul id={listId} className="station-timetable" aria-label={found.module.TIMETABLE_LABEL} hidden={!open}>
+        <ul id={listId} className="station-timetable" aria-label={found.module.TIMETABLE_LABEL} tabIndex={0} hidden={!open}>
           {found.rows && found.rows.length > 0 ? (
             found.rows.map((row) => (
               <li key={row.key}>

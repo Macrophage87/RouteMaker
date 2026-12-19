@@ -213,7 +213,7 @@ async function until(found: () => boolean) {
   for (let i = 0; i < 100 && !found(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
-test("a commuter station's card offers its Timetable, asks for today's trains only on press, and lists them by line and last stop", async () => {
+test("a commuter station's card offers its Timetable, asks for today's trains only on press, and lists them by line and way", async () => {
   const { screen, asked } = await openCard(PENN, MARC_NOW);
   // The next trains as before, and nothing more asked for on opening.
   assert.equal(spokenText(screen.get("list", "Trains")), "MARC Penn Line to Baltimore Penn Station 5:42 pm, scheduledMARC Camden Line to Camden Station 6:10 pm, scheduled");
@@ -233,13 +233,14 @@ test("a commuter station's card offers its Timetable, asks for today's trains on
   assert.deepEqual(
     [...list.querySelectorAll("li")].map((li) => spokenText(li)),
     [
-      "MARC Penn Line to Baltimore Penn Station: 5:42, 6:30, 11:40 pm, 12:20 am",
-      "MARC Penn Line to Perryville: 6:05 pm",
+      "MARC Penn Line to Baltimore Penn Station: 5:42, 6:05 pm (Perryville), 6:30, 11:40 pm, 12:20 am",
       "MARC Camden Line to Camden Station: 6:10 pm",
     ],
   );
-  // Shown short, the line in its mark.
-  assert.match(list.textContent ?? "", /🚆Penn to Baltimore Penn Station: 5:42, 6:30, 11:40 pm, 12:20 am/);
+  // Shown short, the line in its mark; the list scrolls, so a keyboard reaches it.
+  assert.match(list.textContent ?? "", /🚆Penn to Baltimore Penn Station: 5:42, 6:05 pm \(Perryville\), 6:30, 11:40 pm, 12:20 am/);
+  assert.equal(list.getAttribute("tabindex"), "0");
+  assert.equal(list.getAttribute("aria-busy"), null);
   // Closed again, and opened without asking twice.
   await click(button);
   await until(() => button.getAttribute("aria-expanded") === "false");
@@ -259,7 +260,16 @@ test("no Timetable on a Metro station's or a bus stop's card; a timetable that c
   globalThis.fetch = (async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;
   await click(screen.button("Timetable"));
   await until(() => screen.all("list", "Today's trains").length === 1);
-  assert.equal(spokenText(screen.get("list", "Today's trains")), "No timetable to hand.");
+  assert.equal(spokenText(screen.get("list", "Today's trains")), "No timetable.");
+});
+
+test("a station the status check finds closed before its times come shows no times and no Timetable", async () => {
+  const { screen, asked } = await openCard(PENN, MARC_NOW, 200, () => null, { statusNow: async () => () => "no MARC service today" });
+  await until(() => asked.length === 1);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.match(screen.text(), /Union Station, closed: no MARC service today/);
+  assert.equal(screen.all("list", "Trains").length, 0);
+  assert.equal(screen.all("button", "Timetable").length, 0);
 });
 
 // Were source-text checks in lib/popupFit.test.ts.

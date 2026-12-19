@@ -1275,7 +1275,7 @@ def test_a_commuter_lines_timetable_is_the_rest_of_its_trains_today_each_way_by_
     """The owner, 2026-12-19: "Add the timetables ... for the commuter rail stops"."""
     branch = _branch_schedule()
     bravo = list(branch.stops[1].point)
-    found = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 0))
+    found = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 0), timetable=True)
     # Toward Delta: the short turn to Charlie, then the 16:00 (at Bravo 16:20 by the evening's
     # run times); toward Alpha: Charlie's short turn, then Delta's train. Each its own last stop.
     assert [t.departures for t in found] == [
@@ -1283,7 +1283,7 @@ def test_a_commuter_lines_timetable_is_the_rest_of_its_trains_today_each_way_by_
         ((14 * 60 + 30, "Alpha"), (14 * 60 + 50, "Alpha")),
     ]
     # Later, only what is left.
-    later = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 40))
+    later = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 40), timetable=True)
     assert [t.departures for t in later] == [
         ((16 * 60 + 20, "Delta"),),
         ((14 * 60 + 50, "Alpha"),),
@@ -1291,14 +1291,17 @@ def test_a_commuter_lines_timetable_is_the_rest_of_its_trains_today_each_way_by_
 
 
 def test_a_frequent_line_has_no_timetable_and_after_midnight_it_is_the_new_days(schedule):
-    morning = transit.station_times(schedule, UNION_STATION, at(2026, 9, 30, 8, 0))
+    asked = at(2026, 9, 30, 8, 0)
+    # Built only when asked for.
+    assert all(t.departures == () for t in transit.station_times(schedule, UNION_STATION, asked))
+    morning = transit.station_times(schedule, UNION_STATION, asked, timetable=True)
     red, camden, penn = morning
     assert red.kind == "every" and red.departures == ()
     assert [m for m, _t in camden.departures] == [16 * 60 + 30, 17 * 60 + 10, 17 * 60 + 50]
     assert penn.departures[0] == (8 * 60, "Baltimore Penn Station")
     assert [m for m, _t in penn.departures] == sorted({m for m, _t in penn.departures})
     # Before Metro opens its next trains are said, but its timetable is not a commuter line's.
-    night = transit.station_times(schedule, UNION_STATION, at(2026, 10, 1, 1, 30))
+    night = transit.station_times(schedule, UNION_STATION, at(2026, 10, 1, 1, 30), timetable=True)
     assert [(t.route, t.kind, bool(t.departures)) for t in night] == [
         ("Red Line", "next", False),
         ("Camden Line", "next", True),

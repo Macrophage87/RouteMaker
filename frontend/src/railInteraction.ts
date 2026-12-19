@@ -226,6 +226,8 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
   const cards = new RailCards<StationFound>({
     key: ({ hit }) => `${hit.id}|${hit.elevator?.join(",") ?? ""}`,
     showHover({ hit, station }, lineHint) {
+      // The times' code, so a later hover can show the times a card has fetched.
+      if (!timesModule) void loadTimes();
       const content = summary(station, options, hit.elevator !== undefined);
       if (lineHint) {
         // The route runs over this station: a press that drags takes the line.
@@ -300,16 +302,19 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       // The times now (scheduled), filled in when they come; none where the server has no timetable.
       const times = content.querySelector<HTMLElement>(".station-times");
       let timetable: HTMLElement | null = null;
+      // Set when the status check finds the station closed: times that come later stay hidden, with no Timetable.
+      let isClosed = false;
       if (times) {
         void loadTimes().then(async (m) => {
           const answer = await m.requestStationTimes(station.point, { bus: station.bus });
           if (!(popup.isOpen() && times.isConnected)) return;
           // A commuter line's: the rest of today's trains, on press.
-          if (!station.bus && !timetable && m.hasTimetable(answer, options.visibility())) {
+          if (!isClosed && !station.bus && !timetable && m.hasTimetable(answer, options.visibility())) {
             timetable = timetableButton(m, station, options, () => fitCard(popup));
             times.after(timetable);
           }
           showTimes(m, times, station, options, answer);
+          if (isClosed) times.hidden = true;
           fitCard(popup);
         });
       }
@@ -317,6 +322,7 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       void options.statusNow?.().then((closedNow) => {
         if (!closedNow || !popup.isOpen()) return;
         const closed = closedNow(station);
+        isClosed = closed !== null;
         const name = content.querySelector<HTMLElement>(".station-name");
         if (name) name.textContent = closed ? `${station.name}, closed: ${closed}` : station.name;
         content.classList.toggle("station-closed", closed !== null);

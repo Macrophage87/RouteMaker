@@ -98,7 +98,9 @@ test("the panel's commuter station offers its Timetable: today's trains, asked f
   for (let i = 0; i < 100 && screen.all("list", "Today's trains").length === 0; i++) await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
   assert.ok(asked.some((url) => url.endsWith("&all=1")));
   assert.equal(button.getAttribute("aria-expanded"), "true");
-  assert.equal(spokenText(screen.get("list", "Today's trains")), "MARC Penn Line to Perryville: 5:42, 6:30 pm, 7:15 am");
+  const list = screen.get("list", "Today's trains");
+  assert.equal(spokenText(list), "MARC Penn Line to Perryville: 5:42, 6:30 pm, 7:15 am");
+  assert.equal(list.getAttribute("tabindex"), "0");
   // The next trains are said as before.
   assert.match(spokenText(screen.get("list", "Trains")), /Penn Line to Perryville 5:42 pm/);
   await click(button);

@@ -7361,7 +7361,10 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         # No lang is sent here (the map's station layers): English, the route's own sentence.
         return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
-    found = transit.station_times(schedule, (params.lon, params.lat), when, bus=params.bus)
+    timetable = params.all and not params.bus
+    found = transit.station_times(
+        schedule, (params.lon, params.lat), when, bus=params.bus, timetable=timetable
+    )
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
     live = (
         None
@@ -7372,10 +7375,7 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,
-        "lines": [
-            _line_time(t, moment.service_day, departures=params.all and not params.bus)
-            for t in found
-        ],
+        "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
     }
 
