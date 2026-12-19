@@ -432,7 +432,7 @@ export interface CalmSearch {
    * may exist).
    */
   limited: string | null;
-  /** Where it ran out of time: the token of the server's later look for a calmer route (GET /api/route/calmer/{token}). */
+  /** Where it ran out of time or did not run on a trip this long: the token of the server's later look for a calmer route (GET /api/route/calmer/{token}). */
   later?: string | null;
   /**
    * True only when no route within the rider's target distance was found: the

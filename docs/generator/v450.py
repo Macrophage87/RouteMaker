@@ -60,8 +60,18 @@ R_CALMER = {
         (
             """long rides over 93 mi [150 km] included. A route can have""",
             """long rides over 93 mi [150 km] included. Where the calmer-route search
-runs out of time, the route shows at once and the search keeps going for up to 90 seconds when the planner is not
-busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
+runs out of time, or does not run on a long trip, the route shows at once and the search keeps going for up to 90 seconds when
+the planner is not busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
+            1,
+        ),
+    ],
+    # plan_route's `think` (the owner, 2026-12-19: "Especially on the MCP server, we should offer a
+    # 'time to think' option"): the same later look, for a trip that can wait.
+    "assistants": [
+        (
+            """points exactly where they are, as Plan's Exact spot box does.</td></tr>""",
+            """points exactly where they are, as Plan's Exact spot box does. For a trip that can wait, such as a
+multi-day ride, <code>think</code> looks longer for a calmer route; the assistant asks again a little later.</td></tr>""",
             1,
         ),
     ],

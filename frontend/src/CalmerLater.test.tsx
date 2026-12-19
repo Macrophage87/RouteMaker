@@ -183,3 +183,20 @@ test("a look still running when the answer changes is stopped; one that answered
   await screen.rerender(<Asker answer={route(null)} active ask={none} stop={stop} />);
   assert.deepEqual(stopped, ["abc", "def"]);
 });
+
+test("a trip this long: while the server looks, the note no longer says the search does not run", async () => {
+  // The owner, 2026-12-19: "But longer rides are where people want a calmer search".
+  const long = (limited: string, later: string | null) => {
+    const shown = route(later);
+    return { ...shown, calm_search: { ...shown.calm_search!, limited, later } } as RouteResponse;
+  };
+  const looking = "On trips this long the calmer-route search runs after the route shows.";
+  for (const limited of ["span", "long_ride"]) {
+    const text = (await card(long(limited, "tok"), null, "plan")).text();
+    assert.ok(text.includes(looking), text);
+    assert.ok(!text.includes("does not run"), text);
+    assert.match((await card(long(limited, null), null, "plan")).text(), /does not run on/);
+    const found = (await card(long(limited, "tok"), () => {}, "plan")).text();
+    assert.ok(found.includes("Calmer route found.") && !found.includes("trips this long"), found);
+  }
+});
