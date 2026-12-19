@@ -1099,6 +1099,8 @@ anything can run `migrate` (rollback C restores that snapshot), and the app star
    first, `scripts/beta/beta-compose.sh up -d postgis memcached`, wait until `beta-compose.sh ps` shows postgis
    healthy and memcached up (the Postgres restart takes the api's database away for a few seconds), and only then
    run this step's `up -d api worker`.
+   **v0.45.0 only:** postgis gains `init: true`, so recreate it the same way first (`up -d postgis`, wait for
+   healthy): a few seconds without the database.
 9. **Only if `git diff --stat <old sha>..<new sha> -- deploy/beta` lists the nginx template** (owner steps, because
    they use sudo): re-render it into `$RM_STATE`, see the change against the installed file, install it over the site
    file, then `sudo nginx -t && sudo nginx -s reload`, and run the `curl` check from step 9c:

@@ -4207,3 +4207,9 @@ def test_an_idle_database_connection_is_kept_five_minutes() -> None:
     postgis's max_connections (docs/OPERATIONS.md, "Database connections")."""
     assert BASE["x-django-env"]["DJANGO_CONN_MAX_AGE"] == "${DJANGO_CONN_MAX_AGE:-300}"
     assert "- max_connections=40" in (REPO / "compose.beta.yaml").read_text()
+
+
+@needs_docker
+def test_the_rendered_postgis_runs_under_an_init(rendered: dict) -> None:
+    # The overlay inherits compose.yaml's init: true; see tests/test_compose.py for why it matters.
+    assert rendered["services"]["postgis"].get("init") is True
