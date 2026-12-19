@@ -302,6 +302,9 @@ services:
       # here: this stack runs none (its limits already reach the 32 GB host's at the swap
       # peak), so each worker keeps its own. compose.beta.yaml sets it to its own memcached.
       ROUTE_CACHE_LOCATION: ${ROUTE_CACHE_LOCATION:-}
+      # The calmer-route search's later look (core.calmer_later; 0: off). It runs only where
+      # ROUTE_CACHE_LOCATION names a memcached, which every worker reads.
+      CALMER_LATER: ${CALMER_LATER:-1}
       # Live data keys (v0.7.0), read by this service alone and never sent to a browser:
       # WMATA's developer key (live Metro trains, incidents, elevator outages) and
       # Mapillary's client token (the road panel's street photo). Empty: off.

@@ -57,9 +57,8 @@ R_CALMER = {
         (
             """long rides over 93 mi [150 km] included. A route can have""",
             """long rides over 93 mi [150 km] included. Where the calmer-route search
-runs out of time, the route is shown at once and the search goes on for up to 90 seconds at the lowest priority,
-giving way to any other plan; a calmer route it finds is offered with one button, and nothing of it is kept past
-2 minutes. A route can have""",
+runs out of time, the route shows at once and the search keeps going for up to 90 seconds when the planner is not
+busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes. A route can have""",
             1,
         ),
     ],

@@ -5,7 +5,7 @@
 // route in a few lines: the time, the distance, the stress bar, the warning line and Start. App.tsx keeps
 // the state and the effects; the questions, the errors and Start ride are as they were.
 import { choiceColours } from "../lib/routeChoice.ts";
-import { useId, useMemo, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { GROUP_RIDE_NO_TRAILS, routeErrorShown, type BikeshareOption, type RouteError, type RouteResponse } from "../lib/api.ts";
 import { placeLetter } from "../lib/letteredPlaces.ts";
 import type { LonLat } from "../lib/geo.ts";
@@ -161,6 +161,8 @@ export interface GoRouteControls {
    * in the calmer-route search's note's place, and Use it, which takes it. Null or left out: none found.
    */
   onCalmer?: (() => void) | null;
+  /** The calmer route Use it took is the one shown: "Calmer route shown." is said. */
+  calmerShown?: boolean;
   /** Go's climb figure is a button (P3): it opens Ride settings at the Hills slider. Left out, the figure is text. */
   onClimb?: (opener: HTMLElement) => void;
   /** The destination's name, for a route error's words ("No route to Safeway…"); null on a loop or with none. */
@@ -986,7 +988,22 @@ export const RouteSummary = planScoped(function RouteSummary({
   const segments = capacity || noBike ? [] : stressSegments(route.stress_m, route.stress_spans);
   // Group Ride: quiet roads and its turns, in place of the shares (the 2026-10-28 audit, P6).
   const groupLine = preset === "group-ride" ? groupRideLine(route) : null;
-  const notes = noteLines(route, points, light, mode === "go", barrierAvoid, beachText, go.onCalmer ?? null);
+  // Use it takes the calmer route and moves the focus to the summary, which then says "Calmer route shown.".
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const onCalmer = go.onCalmer;
+  const takeCalmer = onCalmer
+    ? () => {
+        onCalmer();
+        summaryRef.current?.focus();
+      }
+    : null;
+  const calmerSaid = onCalmer ? t("Calmer route found.") : go.calmerShown ? t("Calmer route shown.") : "";
+  const calmerStatus = (
+    <p role="status" className="visually-hidden">
+      {calmerSaid}
+    </p>
+  );
+  const notes = noteLines(route, points, light, mode === "go", barrierAvoid, beachText, takeCalmer);
   const pace = paceText(route);
   // A transit trip's rides joined (lib/tripRides.ts): the distance ridden, the climb and the chart are every ride's.
   const trip = tripRoute(route);
@@ -1204,7 +1221,8 @@ export const RouteSummary = planScoped(function RouteSummary({
     // stress bar, the warning line, Start, then the ride, the routes and Plan in detail. At its smallest
     // (peek) the sheet keeps the time, Start and the stress bar, and counts the warnings.
     return (
-      <div className={`summary go-summary${go.peek ? " peek" : ""}`}>
+      <div ref={summaryRef} tabIndex={-1} className={`summary go-summary${go.peek ? " peek" : ""}`}>
+        {calmerStatus}
         <div className="go-head">
           <h3 className="visually-hidden">{t("Totals")}</h3>
           <dl className="stats totals go-totals">
@@ -1354,7 +1372,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   }
 
   return (
-    <div className="summary">
+    <div ref={summaryRef} tabIndex={-1} className="summary">
+      {calmerStatus}
       {bikeshareFold}
       {/* Headings for a screen reader's list, out of sight: the route's figures, then each fold (the a11y review's S5). */}
       <div className={edited ? "totals-row totals-edited" : "totals-row"}>

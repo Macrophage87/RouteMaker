@@ -1923,6 +1923,8 @@ async function sendRoute(
     const route = unitsFirstDeep(body);
     // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6).
     if (route.transit?.departure) noteArrived(route.transit.departure, Date.now());
+    const later = route.calm_search?.later;
+    if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };
   }
   const status = response.ok ? 500 : response.status;
@@ -1936,6 +1938,16 @@ async function sendRoute(
     return { ok: false, error: { ...error, title: t("Planner busy"), message: said } };
   }
   return { ok: false, error };
+}
+
+/** The plan each later look follows up, by its token: its cancel (`cancelRoute`) stops the look too. */
+const laterPlans = new Map<string, string>();
+
+/** Stop the later look `token`, through the cancel of the plan it follows up (core/calmer_later.py). */
+export function stopCalmerLater(token: string): void {
+  const plan = laterPlans.get(token);
+  laterPlans.delete(token);
+  if (plan) cancelRoute(plan);
 }
 
 /** What the server's later look for a calmer route has found (GET /api/route/calmer/{token}). */

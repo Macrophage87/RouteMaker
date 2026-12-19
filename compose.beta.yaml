@@ -180,6 +180,8 @@ services:
       # The answer cache the six workers share (`memcached` below; core.route_cache). Written
       # here, not read from `.env`: the service is this file's own.
       ROUTE_CACHE_LOCATION: memcached:11211
+      # The calmer-route search's later look (core.calmer_later; 0: off).
+      CALMER_LATER: ${CALMER_LATER:-1}
     # Started with the api, but never a reason the api does not start: a memcached that is
     # missing or down is passed over, and each plan is made as if nothing were kept.
     depends_on:

@@ -1684,9 +1684,7 @@ export function App() {
         // After a change of settings, what the change did (P3), not what the full plan did to Go's first route.
         const line = replanned(plan, result.route) ? null : heard ? betterRouteSaid(now.answer, result.route) : null;
         if (heard) setRefinedHeld({ route: result.route, said: heard });
-        drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: result.route } : drawnRef.current;
-        if (drawnRef.current) setDrawn(drawnRef.current);
-        setRoute(result.route);
+        showInPlace(result.route);
         routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
         if (line) setNoticeSaying(line, line);
       },
@@ -1888,13 +1886,20 @@ export function App() {
   // The server's later look for a calmer route (lib/calmerLater.ts; the owner, 2026-12-19): asked while the route sheet
   // shows a final route and no ride has started; Use it takes the route it found in place of the answer, as the full
   // plan takes Go's first route's place (onRefined).
-  const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
-  const takeCalmer = useCallback(() => {
-    if (!calmerFound || shownNow.current.riding) return;
-    drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: calmerFound } : drawnRef.current;
+  // A route shown in the place of the one drawn for the same plan (the full plan's, the later look's).
+  const showInPlace = (next: RouteResponse) => {
+    drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: next } : drawnRef.current;
     if (drawnRef.current) setDrawn(drawnRef.current);
-    setRoute(calmerFound);
-  }, [calmerFound, setRoute]);
+    setRoute(next);
+  };
+  const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
+  // The calmer route taken, while it is the one shown ("Calmer route shown.", RouteSummary).
+  const [calmerTaken, setCalmerTaken] = useState<RouteResponse | null>(null);
+  const takeCalmer = () => {
+    if (!calmerFound || shownNow.current.riding) return;
+    setCalmerTaken(calmerFound);
+    showInPlace(calmerFound);
+  };
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
   const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
@@ -7524,6 +7529,7 @@ export function App() {
   const go = {
     // Only on the answer's own route, as planned: not an option chosen, nor the way round an Avoid junction.
     onCalmer: calmerFound && choice === 0 && !aroundAvoid ? takeCalmer : null,
+    calmerShown: calmerTaken !== null && answer === calmerTaken,
     peek: goSheet === "peek",
     full: goSheet === "full" || (!narrow && goSheet !== "peek"),
     options: goOptions ? { list: goOptions, picked: pickedOption(goOptions, bikeshareOf(shown)), busy: stale, onPick: pickOption } : null,

@@ -4,43 +4,44 @@
  * shows and no ride has started the page asks every CALMER_POLL_MS what it found, for as long as the server keeps it.
  */
 import { useEffect, useState } from "react";
-import { requestCalmerLater, type CalmerLater, type RouteResponse } from "./api.ts";
+import { requestCalmerLater, stopCalmerLater, type CalmerLater, type RouteResponse } from "./api.ts";
 
 /** How often the page asks (seconds apart, so inside the API's 60 a minute). */
 export const CALMER_POLL_MS = 5_000;
-/** The server keeps a look two minutes from the plan's arrival; asking stops after that. */
-export const CALMER_LIFE_MS = 120_000;
 
 /**
  * The calmer route the later look found for `answer`, or null: asked while `active` (the route sheet shows, no ride),
- * until it is found, found to be none, or the two minutes are up.
+ * until it is found or the server answers none (as it does once its two minutes are up). A look still running when
+ * the answer changes or a ride starts is stopped (`stop`: the cancel of the plan it follows up).
  */
 export function useCalmerLater(
   answer: RouteResponse | null,
   active: boolean,
   ask: (token: string) => Promise<CalmerLater> = requestCalmerLater,
+  stop: (token: string) => void = stopCalmerLater,
 ): RouteResponse | null {
-  const [found, setFound] = useState<{ answer: RouteResponse; route: RouteResponse } | null>(null);
+  const [found, setFound] = useState<{ token: string; route: RouteResponse } | null>(null);
   const token = answer?.calm_search?.later ?? null;
   useEffect(() => {
-    if (!answer || !token || !active) return;
-    let stopped = false;
+    if (!token || !active) return;
+    let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const ends = Date.now() + CALMER_LIFE_MS;
     const next = () => {
-      if (Date.now() + CALMER_POLL_MS < ends) timer = setTimeout(check, CALMER_POLL_MS);
+      timer = setTimeout(check, CALMER_POLL_MS);
     };
     const check = async () => {
       const said = await ask(token);
-      if (stopped) return;
-      if (said.state === "found") setFound({ answer, route: said.route });
-      else if (said.state === "looking") next();
+      if (!live) return;
+      if (said.state === "looking") return next();
+      live = false;
+      if (said.state === "found") setFound({ token, route: said.route });
     };
     next();
     return () => {
-      stopped = true;
       clearTimeout(timer);
+      if (live) stop(token);
+      live = false;
     };
-  }, [answer, token, active, ask]);
-  return found && found.answer === answer ? found.route : null;
+  }, [token, active, ask, stop]);
+  return found && found.token === token ? found.route : null;
 }

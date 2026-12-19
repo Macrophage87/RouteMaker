@@ -17,7 +17,7 @@ from test_route_api import (  # noqa: F401 - fixtures
     standard_router,
 )
 
-from core import calmer_later, ratelimit, refine, routing
+from core import api, calmer_later, parallel, ratelimit, refine, routing
 
 db = pytest.mark.django_db
 TIMED_OUT = {"rate": 1.0, "rounds": 1, "excluded": 0, "limited": "time"}
@@ -29,6 +29,31 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+class Shared:
+    """A memcached of the test's own: what it keeps expires by the routing clock."""
+
+    def __init__(self) -> None:
+        self.kept: dict = {}
+
+    def set(self, name, value, ttl) -> None:
+        self.kept[name] = (value, routing.clock() + ttl)
+
+    def get(self, name):
+        value, until = self.kept.get(name, (None, 0.0))
+        return value if until > routing.clock() else None
+
+    def delete(self, name) -> None:
+        self.kept.pop(name, None)
+
+
+@pytest.fixture(autouse=True)
+def shared(monkeypatch):
+    """The deployment's shared route cache, as compose's memcached gives it."""
+    store = Shared()
+    monkeypatch.setattr(calmer_later, "_store", lambda: store)
+    return store
 
 
 @pytest.fixture
@@ -77,7 +102,7 @@ def run_look(threads) -> None:
 
 @pytest.mark.parametrize("limited", [None, "ceiling", "untraceable", "span"])
 def test_no_look_where_the_search_did_not_run_out_of_time(limited, held_threads) -> None:
-    original = calmer_later.Original()
+    original = calmer_later.FollowUp()
     original.final("standard", {"legs": []}, None, None)
     answered = {"variant": "standard", "calm_search": {**TIMED_OUT, "limited": limited}}
     assert calmer_later.offer(answered, original, None, routing.clock()) is answered
@@ -85,7 +110,7 @@ def test_no_look_where_the_search_did_not_run_out_of_time(limited, held_threads)
 
 
 def test_a_look_where_the_search_ran_out_of_time(held_threads) -> None:
-    original = calmer_later.Original()
+    original = calmer_later.FollowUp()
     original.final("standard", {"legs": []}, None, None)
     answered = {"variant": "standard", "calm_search": dict(TIMED_OUT)}
     offered = calmer_later.offer(answered, original, None, routing.clock())
@@ -97,7 +122,7 @@ def test_a_look_where_the_search_ran_out_of_time(held_threads) -> None:
 
 def test_the_switch_turns_it_off(monkeypatch, held_threads) -> None:
     monkeypatch.setattr(calmer_later, "ENABLED", False)
-    original = calmer_later.Original()
+    original = calmer_later.FollowUp()
     original.final("standard", {"legs": []}, None, None)
     answered = {"variant": "standard", "calm_search": dict(TIMED_OUT)}
     assert calmer_later.offer(answered, original, None, routing.clock()) is answered
@@ -150,6 +175,138 @@ class TestThePlan:
         assert found["state"] == "found"
         assert found["route"]["geometry"]["type"] == "LineString"
 
+    def test_no_look_for_fast_whose_answer_may_be_another_candidate(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        timed_out,
+        held_threads,
+    ) -> None:
+        router(standard_router())
+        answered = plan_asking(client, good_body("fast"), HTTP_X_CALMER_LATER="1").json()
+        assert answered["calm_search"]["later"] is None
+        assert held_threads == []
+
+    def test_no_look_without_the_shared_cache_the_workers_all_read(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        timed_out,
+        held_threads,
+        monkeypatch,
+    ) -> None:
+        router(standard_router())
+        monkeypatch.setattr(calmer_later, "_store", lambda: None)
+        answered = plan_asking(client, HTTP_X_CALMER_LATER="1").json()
+        assert answered["calm_search"]["later"] is None
+        assert held_threads == []
+
+    def test_an_ill_formed_token_is_answered_none(self, client) -> None:
+        assert client.get("/api/route/calmer/short").json() == {"state": "none", "route": None}
+
+
+def test_the_plan_reads_each_approval_once() -> None:
+    assert api._planned.__wrapped__.__name__ == "_planned"
+    assert not hasattr(api._later_asked, "__wrapped__")
+
+
+def test_no_look_for_a_cancelled_plan(held_threads) -> None:
+    original = calmer_later.FollowUp()
+    original.final("standard", {"legs": []}, None, None)
+    answered = {"variant": "standard", "calm_search": dict(TIMED_OUT)}
+
+    def offered():
+        routing.watch_cancel(SimpleNamespace(cancelled=True))
+        return calmer_later.offer(answered, original, None, routing.clock())
+
+    assert contextvars.copy_context().run(offered) is answered
+    assert held_threads == []
+
+
+# --- Running a look ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def free_slot(monkeypatch, held_threads):
+    """A look that gets its slot at once, with no other plan running."""
+    order: list = []
+    monkeypatch.setattr(calmer_later, "_slot", lambda until: ["slot"])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    monkeypatch.setattr(ratelimit, "release", lambda held: order.append(("release", held)))
+    real_settle = parallel.settle
+    monkeypatch.setattr(
+        parallel, "settle", lambda timeout: order.append(("settle", timeout)) or real_settle(0)
+    )
+    return order
+
+
+def run(token, plan, busy_before=500.0, watch=None) -> dict:
+    def go():
+        if watch is not None:
+            routing.watch_cancel(watch)
+        calmer_later._run(token, {"standard": {}}, busy_before, plan, routing.clock() + 110)
+
+    contextvars.copy_context().run(go)
+    return calmer_later.read(token)
+
+
+def found_plan(busy_m: float):
+    def plan(started):
+        routing._follow_up.get().calmer["standard"] = True
+        return {
+            "variant": "standard",
+            "stress_m": {"1": 1000.0, "3": busy_m},
+            "calm_search": dict(TIMED_OUT),
+        }
+
+    return plan
+
+
+def test_a_calmer_route_found_no_longer_says_the_search_ran_out(free_slot) -> None:
+    found = run("found-token-0001", found_plan(400.0))
+    assert found["state"] == "found"
+    assert found["route"]["calm_search"]["limited"] is None
+    # Its calls on the router pool end before its slot is given back.
+    assert free_slot == [("settle", routing.LONG_ROUTER_TIMEOUT_S), ("release", ["slot"])]
+    assert calmer_later._running == set()
+
+
+def test_an_answer_busier_than_the_one_shown_is_never_offered(free_slot) -> None:
+    # Ranked calmer on its graph, but more metres at stress 3, 4 or Avoid than the answer shown.
+    assert run("busier-token-0001", found_plan(501.0))["state"] == "none"
+    avoid = found_plan(0.0)
+
+    def with_avoid(started):
+        answered = avoid(started)
+        answered["stress_m"]["5"] = 501.0
+        return answered
+
+    assert run("busier-token-0002", with_avoid)["state"] == "none"
+
+
+def test_a_rider_plan_on_the_worker_stops_a_look_at_once(free_slot) -> None:
+    def plan(started):
+        calmer_later.give_way()
+        routing.check_cancel()
+        return found_plan(0.0)(started)
+
+    assert run("give-way-token-01", plan)["state"] == "none"
+
+
+def test_a_replanned_route_stops_the_look_through_its_plans_cancel(free_slot) -> None:
+    from core import plan_cancel
+
+    watch = plan_cancel.Watch("k")
+    watch.cancelled = True  # Go's cancelRoute of the answered plan's id, as the look sees it.
+
+    def plan(started):
+        routing.check_cancel()
+        return found_plan(0.0)(started)
+
+    assert run("cancelled-token-01", plan, watch=watch)["state"] == "none"
+
 
 # --- Never a busier route ----------------------------------------------------------------
 
@@ -179,12 +336,13 @@ def test_what_a_look_found_is_gone_two_minutes_after_the_plan_arrived(monkeypatc
     clock = Clock()
     monkeypatch.setattr(routing, "clock", clock)
     arrived = clock.now
-    calmer_later.keep("t1", {"state": "found", "route": {"points": "x"}}, arrived + 120)
+    calmer_later.keep(
+        "token-for-test-01", {"state": "found", "route": {"points": "x"}}, arrived + 120
+    )
     clock.now = arrived + 119
-    assert calmer_later.read("t1")["state"] == "found"
+    assert calmer_later.read("token-for-test-01")["state"] == "found"
     clock.now = arrived + 120
-    assert calmer_later.read("t1") == {"state": "none"}
-    assert "t1" not in calmer_later._kept
+    assert calmer_later.read("token-for-test-01") == {"state": "none"}
 
 
 def test_no_look_starts_without_time_for_it_inside_the_two_minutes(
@@ -192,7 +350,7 @@ def test_no_look_starts_without_time_for_it_inside_the_two_minutes(
 ) -> None:
     clock = Clock()
     monkeypatch.setattr(routing, "clock", clock)
-    original = calmer_later.Original()
+    original = calmer_later.FollowUp()
     original.final("standard", {"legs": []}, None, None)
     answered = {"variant": "standard", "calm_search": dict(TIMED_OUT)}
     # The plan arrived 70 s ago: 120 - 10 - 70 - 10 leaves 30 s, less than the ordinary plan's.
@@ -206,7 +364,7 @@ def test_a_look_stops_before_the_two_minutes_and_keeps_nothing_past_them(
     clock = Clock()
     monkeypatch.setattr(routing, "clock", clock)
     monkeypatch.setattr(calmer_later, "_slot", lambda until: [])
-    monkeypatch.setattr(calmer_later, "_pool_full", lambda: False)
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
     budgets: list = []
     against = {"standard": {"legs": []}}
 
@@ -215,13 +373,15 @@ def test_a_look_stops_before_the_two_minutes_and_keeps_nothing_past_them(
         budgets.append((look.budget_s, routing.plan_budget_s(False, False), routing.search_scale()))
         return {"variant": "standard"}
 
-    contextvars.copy_context().run(calmer_later._run, "t2", against, plan, clock.now + 100)
+    contextvars.copy_context().run(
+        calmer_later._run, "token-for-test-02", against, 0.0, plan, clock.now + 100
+    )
     # The look's whole budget ends FINISH_S before the two minutes are up.
     assert budgets == [(90.0, 90.0, 90.0 / routing.PLAN_BUDGET_S)]
     assert against == {}, "the original route is dropped"
-    assert calmer_later.read("t2") == {"state": "none"}
+    assert calmer_later.read("token-for-test-02") == {"state": "none"}
     clock.now += 100
-    assert calmer_later.read("t2") == {"state": "none"}
+    assert calmer_later.read("token-for-test-02") == {"state": "none"}
 
     # The watcher stops a look at FINISH_S before the end, whatever it is doing.
     stop = routing._StopWatch(None)
@@ -234,10 +394,10 @@ def test_a_look_stops_before_the_two_minutes_and_keeps_nothing_past_them(
 def test_the_budget_is_the_ordinary_one_outside_a_look() -> None:
     assert routing.plan_budget_s(False, False) == routing.PLAN_BUDGET_S
     assert routing.search_scale() == 1.0
-    with routing.following_up(calmer_later.Original()):
+    with routing.following_up(calmer_later.FollowUp()):
         assert routing.plan_budget_s(False, False) == routing.PLAN_BUDGET_S
         assert routing.search_scale() == 1.0
-    with routing.following_up(calmer_later.Look(80.0, {})):
+    with routing.following_up(calmer_later.FollowUp(80.0, {})):
         # Never a long ride's: a look follows ordinary plans only.
         assert routing.plan_budget_s(True, False) == routing.LONG_PLAN_BUDGET_S
 
@@ -250,13 +410,18 @@ def test_a_look_that_gets_no_slot_plans_nothing(monkeypatch) -> None:
     monkeypatch.setattr(calmer_later.connections, "close_all", lambda: None)
     planned: list = []
     contextvars.copy_context().run(
-        calmer_later._run, "t3", {}, lambda started: planned.append(1), routing.clock() + 110
+        calmer_later._run,
+        "token-for-test-03",
+        {},
+        0.0,
+        lambda started: planned.append(1),
+        routing.clock() + 110,
     )
-    assert planned == [] and calmer_later.read("t3") == {"state": "none"}
+    assert planned == [] and calmer_later.read("token-for-test-03") == {"state": "none"}
 
 
-def test_a_look_gives_way_once_the_pool_is_full(monkeypatch) -> None:
-    monkeypatch.setattr(calmer_later, "_pool_full", lambda: True)
+def test_a_look_gives_way_once_another_plan_takes_a_slot(monkeypatch) -> None:
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: True)
     monkeypatch.setattr(calmer_later.connections, "close_all", lambda: None)
     stop = routing._StopWatch(None)
     done = SimpleNamespace(wait=lambda s: False)
@@ -268,6 +433,21 @@ def test_a_look_gives_way_once_the_pool_is_full(monkeypatch) -> None:
 
 @db
 class TestSlots:
+    @override_settings(ROUTING_CONCURRENCY=6)
+    def test_a_look_gives_way_to_any_one_plan_on_a_pool_of_six(self) -> None:
+        limit = ratelimit.CALMER_LATER_IN_FLIGHT
+        held = ratelimit.take_background(limit, ratelimit.SITE_WIDE)
+        assert held
+        try:
+            assert not calmer_later._others_routing()
+            other = hold_slots([(ratelimit.ROUTING_IN_FLIGHT.total_class, 5)])
+            try:
+                assert calmer_later._others_routing()
+            finally:
+                other.close()
+        finally:
+            ratelimit.release(held)
+
     @override_settings(ROUTING_CONCURRENCY=2)
     def test_no_slot_while_a_plan_runs_on_betas_pool_of_two(self) -> None:
         other = hold_slots([(ratelimit.ROUTING_IN_FLIGHT.total_class, 0)])
@@ -278,15 +458,16 @@ class TestSlots:
             other.close()
 
     @override_settings(ROUTING_CONCURRENCY=2)
-    def test_a_slot_while_idle_and_the_pool_full_beside_it(self) -> None:
+    def test_a_slot_while_idle_and_any_other_plan_beside_it_is_seen(self) -> None:
         limit = ratelimit.CALMER_LATER_IN_FLIGHT
         held = ratelimit.take_background(limit, ratelimit.SITE_WIDE)
         assert held
         try:
             assert ratelimit.deployment_free(limit) == 1
+            assert not calmer_later._others_routing()
             other = hold_slots([(ratelimit.ROUTING_IN_FLIGHT.total_class, 1)])
             try:
-                assert calmer_later._pool_full()
+                assert calmer_later._others_routing()
             finally:
                 other.close()
         finally:

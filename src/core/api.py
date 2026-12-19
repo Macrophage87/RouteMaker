@@ -5305,7 +5305,7 @@ class CalmerLaterOut(Schema):
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.CALMER_LATER), errors_as_json)
 def route_calmer(request, token: str):
-    return calmer_later.read(token[:64])
+    return calmer_later.read(token)
 
 
 # --- Off-grid riding: the road network around a route (the owner, 2026-11-12) ---------------
@@ -7562,6 +7562,8 @@ def _line_time(t: transit.LineTime, service_day) -> dict:
 
 def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_calm: bool = False):
     started = getattr(request, "routing_started", None)
+    # A rider's plan on this worker: a later look running here gives way at once.
+    calmer_later.give_way()
     if body.preset in presets.TRANSIT_PRESETS:
         try:
             return Status(200, _transit_body(body, started))
@@ -7697,7 +7699,6 @@ def _follow_line(body: RouteIn) -> tuple[tuple[float, float], ...] | None:
         return None
 
 
-@route_cache.reads_approvals_once
 def _later_asked(request, body: RouteIn) -> bool:
     """Whether a plan whose calm search runs out of time may be followed by a later look
     (`core.calmer_later`): asked for (Go's full plan), and an ordinary plan, not a ride's."""
@@ -7709,6 +7710,7 @@ def _later_asked(request, body: RouteIn) -> bool:
     )
 
 
+@route_cache.reads_approvals_once
 def _planned(
     body: RouteIn,
     dials,
@@ -7747,7 +7749,14 @@ def _planned(
     if timings is not None:
         timings.note("cache", "miss" if key is not None else "off")
     failures_before = timings.failures if timings is not None else 0
-    original = calmer_later.Original() if later and not (long_ride or long_calm) else None
+    # Not for Fast, whose answer may be one of its more direct candidates on the same graph.
+    original = (
+        calmer_later.FollowUp()
+        if later
+        and not (long_ride or long_calm)
+        and not routing._fast_direct_asked(body.preset, dials)
+        else None
+    )
     try:
         with routing.following_up(original):
             answered = routing.plan_onward(

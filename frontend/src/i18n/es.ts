@@ -3339,4 +3339,5 @@ export const ES: Readonly<Record<string, string>> = {
   // The server's later look found a calmer route (lib/calmerLater.ts; the owner, 2026-12-19).
   "Calmer route found.": "Se encontró una ruta más tranquila.",
   "Use it": "Usarla",
+  "Calmer route shown.": "Se muestra la ruta más tranquila.",
 };
