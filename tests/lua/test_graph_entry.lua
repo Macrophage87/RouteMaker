@@ -1551,6 +1551,14 @@ end)()
   check("a ferry tagged bicycle=yes stays open both ways",
     jamestown.bike_forward == "true" and jamestown.bike_backward == "true", jamestown.bike_forward)
   check("and is still a ferry", jamestown.ferry == "true", jamestown.ferry)
+  -- A car ferry that names no bicycle stays open (the owner, 2026-12-19): Merry Point's tags
+  -- once motor_vehicle=yes is mapped.
+  local _, car = transform_way({ route = "ferry", motor_vehicle = "yes", name = "Merry Point Ferry" })
+  check("a car ferry that names no bicycle is open both ways",
+    car.bike_forward == "true" and car.bike_backward == "true", car.bike_forward)
+  local _, closed = transform_way({ route = "ferry", motor_vehicle = "yes", bicycle = "no" })
+  check("a car ferry tagged bicycle=no is closed",
+    closed.bike_forward == "false" and closed.bike_backward == "false", closed.bike_forward)
 end)()
 
 io.write(string.format("%d checks, %d failures\n", checks, failures))
