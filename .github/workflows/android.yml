@@ -134,7 +134,7 @@ jobs:
           code=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]}))
           echo "ROUTEMAKER_VERSION_CODE=$code" >> "$GITHUB_ENV"
           echo "Version code $code for $TAG"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       # Capacitor 8's Android build needs JDK 21. The runner image carries the Android SDK (ANDROID_HOME).
