@@ -22,7 +22,7 @@ counts (R_BUILD, with R_AREAS once common.WMD_OPEN).
 v0.44.0 (the owner, 2026-12-18: rail "if they allow bikes and have reasonable headways", and "Do all
 the busses too for the transit layer"; later, "there's options that don't require bikes, like walk
 plus transit" and "It's very rare to have transit not include bikes"): the transit ride types use
-about 50 more bus agencies, Pittsburgh Regional Transit's light rail and inclines and HRT's Tide;
+about 50 more bus agencies and Pittsburgh Regional Transit's light rail and inclines;
 Own Bike + transit only where the agency's rule lets a bike on, or states no rule (flagged), walk
 + transit everywhere (src/core/transitdata/systems.json; docs/SOURCES.md, "Added 2026-12-18"). The map's Rail stations
 show them too, with no switch of their own: other rail stations as diamonds from mid zoom, bus stops as rings

@@ -218,6 +218,33 @@ def test_a_bike_boards_only_at_the_stations_the_rule_names(tmp_path) -> None:
     assert incline == [True, True]
 
 
+def test_a_station_whose_sides_differ_by_station_is_one_with_the_high_platform_rule(
+    tmp_path,
+) -> None:
+    # PRT names one side of a T stop "KILLARNEY", the other "KILLARNEY STATION" (made-up stops).
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    _write(
+        folder,
+        "stops.txt",
+        ["stop_id", "stop_name", "stop_lat", "stop_lon"],
+        [
+            ["96", "KILLARNEY", 40.3739, -80.0078],
+            ["97", "KILLARNEY STATION", 40.3736, -80.0082],
+            ["98", "MEADOW", 40.3666, -80.0162],
+            ["99", "MEADOW", 40.3665, -80.0167],
+        ],
+    )
+    stops = build._Stops()
+    key = build.station_stop_key(build.open_feed(folder), stops, 0, "STATION$")
+
+    assert key("96") == key("97") and key("98") == key("99") and key("96") != key("98")
+    assert [(r["name"], r.get("no_bike", False)) for r in stops.rows] == [
+        ("KILLARNEY", False),
+        ("MEADOW", True),
+    ]
+
+
 def test_a_feed_several_systems_share_is_fetched_once(tmp_path, monkeypatch) -> None:
     import io
     import zipfile
@@ -308,3 +335,29 @@ def test_a_trip_rule_whose_feed_marks_no_trip_for_bikes_is_warned_of(tmp_path) -
         "ag-incline: no trip says bikes_allowed 1, so a bike boards none of its trips: check the"
         " feed or set bike.vehicle in systems.json"
     ]
+
+
+def test_commuter_coaches_take_no_bike_and_local_buses_keep_their_racks() -> None:
+    # Route numbers from the Loudoun and OmniRide feeds (routes.txt, 2026-12).
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+
+    def coach(system: str, route: str) -> bool:
+        return re.fullmatch(systems[system]["bike"]["no_routes"], route) is not None
+
+    # Loudoun: commuter (loudoun.gov/commuterbus, and the Frederick and Dale City pilots) and local.
+    for route in ("181", "182", "281", "284", "488", "581", "582", "681", "886"):
+        assert coach("loudoun", route), route
+    for route in ("54", "57", "62", "82", "312", "321", "391", "STLCH"):
+        assert not coach("loudoun", route), route
+    # OmniRide: Express, the lot connectors and route 60; Local and East-West keep racks.
+    for route in ("541", "611", "611-FR", "611FSTR", "612-WAR", "972-C", "60", "SLC"):
+        assert coach("omniride", route), route
+    for route in ("51", "65", "91", "95", "95-SS", "96"):
+        assert not coach("omniride", route), route
+
+
+def test_no_system_lies_wholly_outside_the_map() -> None:
+    ids = {s["id"] for s in json.loads(SYSTEMS.read_text())["systems"]}
+
+    # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg have no stop in any area.
+    assert not ids & {"hrt-tide", "valley-metro", "blacksburg-transit", "gltc"}

@@ -681,13 +681,21 @@ def _platform_station(name: str) -> str:
     return " ".join(words[:-1]) if len(words) > 1 and words[-1] in PLATFORM_WAYS else name.strip()
 
 
+def _side_key(name: str) -> str:
+    """The name a parentless platform shares with its station's other side: its station's name
+    without a closing "STATION" (PRT names one side "KILLARNEY", the other "KILLARNEY STATION")."""
+    base = _platform_station(name)
+    return base[: -len(" STATION")] if base.upper().endswith(" STATION") else base
+
+
 def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = None):
     """A rail system's stations: each platform goes to its parent station, or with no parent, to
-    the station of its name without its way ("nb", "sb") within `PLATFORM_M`.
+    the station of its name without its way ("nb", "sb") or a closing "STATION" within
+    `PLATFORM_M`.
 
     `bike_named` (systems.json `bike.stations_named`): a bike boards and leaves only at the
-    stations whose GTFS name this pattern finds (PRT: bikes on and off the T only at its
-    high-platform stations); every other station is `no_bike`."""
+    stations whose GTFS name this pattern finds on any of its platforms (PRT: bikes on and off
+    the T only at its high-platform stations); every other station is `no_bike`."""
     named = re.compile(bike_named) if bike_named else None
     rows = _stops(feed)
     keys: dict[str, int] = {}
@@ -704,7 +712,7 @@ def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = 
         parent = rows.get(parent_id)
         station_id = parent_id if parent else stop_id
         if not parent:
-            base = _platform_station(row.get("stop_name") or "")
+            base = _side_key(row.get("stop_name") or "")
             first = sides.setdefault(base, stop_id)
             if distance_m(_point(rows[first]), _point(row)) <= PLATFORM_M:
                 station_id = first
@@ -734,6 +742,9 @@ def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = 
                     ),
                 }
             )
+        elif not parent and named is not None and named.search(row.get("stop_name") or ""):
+            # Another platform of the station is named as one a bike may use: so is the station.
+            stops.rows[keys[station_id]].pop("no_bike", None)
         keys[stop_id] = keys[station_id]
     return keys.get
 
