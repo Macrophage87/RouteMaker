@@ -2322,7 +2322,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "سویلي مېریلنډ",
   "Central Virginia": "منځنۍ ویرجینیا",
   "Shenandoah Valley": "د شېناندوا دره",
-  "Western Maryland": "لویدیځ مېریلېنډ",
+  "Western Maryland and West Virginia": "لویدیځ مېریلېنډ او لویدیځه ویرجینیا",
   "Greater Pittsburgh": "لوی پیټسبرګ",
   "Go starts on {ride}.": "Go په {ride} پیلیږي.",
   "My ride types": "زما د سفر ډولونه",

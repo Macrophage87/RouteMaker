@@ -602,9 +602,10 @@ def test_the_routers_trace_every_leg_the_route_api_answers(config: dict) -> None
 
 
 def test_the_routers_give_back_search_memory_between_requests(config: dict) -> None:
-    """Router memory cut (reports/router-memory-2026-12-17, the owner's A, B and E). Each is
-    capacity, not a search limit, in Valhalla 3.9.1: label arrays grow on demand past their
-    reserve, and both tile caches hand back the same mmapped tiles. So routes do not change."""
+    """Router memory cut (router-memory-2026-12-17 in the project files, the owner's A, B and
+    E). Each is capacity, not a search limit, in Valhalla 3.9.1: label arrays grow on demand
+    past their reserve, and both tile caches hand back the same mmapped tiles. So routes do not
+    change."""
     thor = config["thor"]
     assert thor["clear_reserved_memory"] is True
     for kind in ("astar", "bidir_astar", "dijkstras", "bidir_dijkstras"):
@@ -617,7 +618,8 @@ def test_the_routers_give_back_search_memory_between_requests(config: dict) -> N
 def test_every_router_runs_with_the_memory_allocator_settings() -> None:
     """glibc's default is up to eight arenas per core, each keeping what its threads freed, and a
     threshold that rises after each freed large block, so search arrays stay in the heap. A fixed
-    4 MiB threshold hands them back (reports/router-memory-2026-12-17/HILL-CLIMB.md)."""
+    4 MiB threshold hands them back (router-memory-2026-12-17's HILL-CLIMB.md, in the project
+    files)."""
     compose = yaml.safe_load((Path(__file__).resolve().parents[1] / "compose.yaml").read_text())
     routers = {name: s for name, s in compose["services"].items() if name.startswith("valhalla-")}
     assert len(routers) == 8

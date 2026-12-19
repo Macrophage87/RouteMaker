@@ -86,7 +86,7 @@ V410 = RELEASE >= (0, 41, 0)
 V420 = RELEASE >= (0, 42, 0)
 # v0.43.0 (v430.py): Virginia named as a map area, the stale-docs audit of 2026-12-16, one citation registry.
 V430 = RELEASE >= (0, 43, 0)
-# v0.44.0 (v440.py): the bus agencies and Pittsburgh's light rail and inclines join the transit ride types.
+# v0.44.0 (v440.py): western Maryland, eastern West Virginia and Pittsburgh, PennDOT, the closure agent's 27 pages and NPS units; the bus agencies and Pittsburgh's light rail and inclines join the transit ride types.
 V440 = RELEASE >= (0, 44, 0)
 # #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
 RESUME_JOIN = V152
@@ -108,6 +108,10 @@ MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.40.0")
 # Whether the beta serves Southwest Florida (on since 2026-12-08, the owner: "Yes"; before that the
 # pages said "once it opens"). DOCS_SWFL_OPEN=0 builds the pages as they were before.
 SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "1") == "1"
+# Whether the beta serves western Maryland, eastern West Virginia and Pittsburgh's area
+# (RM_COVERAGE_AREAS with western-md-pittsburgh). On from the map's data PR (build 20261218T135804Z);
+# DOCS_WMD_OPEN=0 builds the pages as they were before.
+WMD_OPEN = os.environ.get("DOCS_WMD_OPEN", "1") == "1"
 
 
 def map_live(release: str) -> bool:

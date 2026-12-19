@@ -2322,7 +2322,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "メリーランド南部",
   "Central Virginia": "バージニア中部",
   "Shenandoah Valley": "シェナンドー渓谷",
-  "Western Maryland": "メリーランド州西部",
+  "Western Maryland and West Virginia": "メリーランド州西部とウェストバージニア州",
   "Greater Pittsburgh": "ピッツバーグ都市圏",
   "Go starts on {ride}.": "Goは{ride}で始まります。",
   "My ride types": "マイ走行タイプ",

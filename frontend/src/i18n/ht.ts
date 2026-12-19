@@ -2322,7 +2322,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Southern Maryland": "Sid Maryland",
   "Central Virginia": "Sant Vijini",
   "Shenandoah Valley": "Vale Shenandoah",
-  "Western Maryland": "Lwès Maryland",
+  "Western Maryland and West Virginia": "Lwès Maryland ak Vijini Oksidantal",
   "Greater Pittsburgh": "Gran Pittsburgh",
   "Go starts on {ride}.": "Go kòmanse ak {ride}.",
   "My ride types": "Kalite woulib pa m",
