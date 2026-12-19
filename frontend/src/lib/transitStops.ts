@@ -9,14 +9,14 @@
  * options that don't require bikes, like walk plus transit"); its card says "No bikes", and a bus agency that states no
  * rule, taken as a bike on the rack, "Bike rule unclear".
  *
- * Loaded on first use (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
+ * Loaded the first time either rail switch is on (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
  * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
  * on the dark one (the map's flavour when the layer is added).
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
-import { SHARED_STATION_M, type Station } from "./railStations.ts";
+import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
 import { OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
@@ -33,6 +33,9 @@ export const STOP_NAME_MIN_ZOOM = 12;
 /** The box asked for is snapped to this grid, in degrees, so a pan back is the browser's cache. */
 export const RAIL_GRID = 1;
 export const BUS_GRID = 0.05;
+/** The widest box the server answers, each way (core.transit MAP_RAIL_SPAN_DEG, MAP_BUS_SPAN_DEG): grids' multiples. */
+export const RAIL_SPAN = 6;
+export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
 
 /** One stop as the API gives it. */
@@ -65,13 +68,28 @@ export function diamondIcon(pixelRatio = 2, dark = false): Raster {
   });
 }
 
-/** The box to ask for at `zoom`, snapped to its grid; null below the rail zoom. */
+/**
+ * The box to ask for at `zoom`, snapped out to its grid; null below the rail zoom. A view wider than the server
+ * answers (a wide screen, a pitched map) asks for the widest box, centred on the view.
+ */
 export function stopsBox(west: number, south: number, east: number, north: number, zoom: number): string | null {
   if (zoom < RAIL_MIN_ZOOM) return null;
   const bus = zoom >= BUS_MIN_ZOOM;
   const g = bus ? BUS_GRID : RAIL_GRID;
-  const snap = (v: number, up: boolean) => +((up ? Math.ceil(v / g) : Math.floor(v / g)) * g).toFixed(2);
-  return `w=${snap(west, false)}&s=${snap(south, false)}&e=${snap(east, true)}&n=${snap(north, true)}&zoom=${bus ? BUS_MIN_ZOOM : RAIL_MIN_ZOOM}`;
+  const span = bus ? BUS_SPAN : RAIL_SPAN;
+  const edges = (lo: number, hi: number, limit: number) => {
+    let a = Math.floor(lo / g) * g;
+    let b = Math.ceil(hi / g) * g;
+    if (b - a > span + 1e-9) {
+      a = Math.round(((lo + hi) / 2 - span / 2) / g) * g;
+      b = a + span;
+    }
+    const fix = (v: number) => +Math.min(limit, Math.max(-limit, v)).toFixed(2);
+    return [fix(a), fix(b)];
+  };
+  const [w, e] = edges(west, east, 180);
+  const [s, n] = edges(south, north, 90);
+  return `w=${w}&s=${s}&e=${e}&n=${n}&zoom=${bus ? BUS_MIN_ZOOM : RAIL_MIN_ZOOM}`;
 }
 
 const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : "r"}:${stop.lon},${stop.lat}`;
@@ -161,17 +179,20 @@ type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
  * Add the layer and keep it to the view: asked again when a move leaves the snapped box, nothing below the rail
- * zoom, and hidden while `visible()` is false. A failed answer (no schedule: 503) leaves the map as it was.
+ * zoom, and hidden while both rail switches are off. A failed answer (no schedule: 503) leaves the map as it was.
  */
 export function attachTransitStops(
   map: StopsMap,
-  options: { visible(): boolean; drawn: readonly Station[]; pixelRatio?: number; fetchImpl?: FetchLike },
+  options: { rail(): RailVisibility; stations: readonly Station[]; pixelRatio?: number; fetchImpl?: FetchLike },
 ) {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   // Icons for the screen's pixel density, whole numbers only (as MapView's iconPixelRatio), unless a test says.
   const ratio = options.pixelRatio ?? Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
   let stations = new Map<string, Station>();
+  /** The box last answered, its stops, and the drawn stations they were thinned by (their ids). */
   let asked = "";
+  let stops: readonly MapStop[] = [];
+  let thinnedBy = "";
   let ask: AbortController | null = null;
   if (!map.hasImage(STOP_ICON)) {
     const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn());
@@ -181,22 +202,34 @@ export function attachTransitStops(
   const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;
   for (const layer of stopLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, before);
 
+  /** The stations the map draws from its own files with the switches as they are. */
+  const drawnNow = () => options.stations.filter((s) => visibleLines(s, options.rail()).length > 0);
+  /** Draw the stops, less those within reach of a station the map now shows (Metro off: VRE by a hidden Metro shows). */
+  function draw() {
+    const drawn = drawnNow();
+    thinnedBy = drawn.map((s) => s.id).join();
+    const next = stopFeatures(stops, drawn);
+    stations = next.stations;
+    (map.getSource(STOPS_SOURCE) as { setData?(data: unknown): void } | undefined)?.setData?.(next.data);
+  }
+
   function sync() {
-    const on = options.visible();
+    const on = options.rail().metro || options.rail().marc;
     for (const id of STOP_LAYERS) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    if (on && stops.length > 0 && drawnNow().map((s) => s.id).join() !== thinnedBy) draw();
     const b = map.getBounds();
     const box = on ? stopsBox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), map.getZoom()) : null;
     if (!box || box === asked) return;
-    asked = box;
     ask?.abort();
     const mine = (ask = new AbortController());
     fetchImpl(`/api/transit/stops?${box}`, { headers: { Accept: "application/json" }, signal: mine.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((body: { stops?: MapStop[] } | null) => {
         if (mine.signal.aborted || !Array.isArray(body?.stops)) return;
-        const next = stopFeatures(body.stops, options.drawn);
-        stations = next.stations;
-        (map.getSource(STOPS_SOURCE) as { setData?(data: unknown): void } | undefined)?.setData?.(next.data);
+        // Remembered only when answered, so a refusal (429, 503) is asked again at the next move.
+        asked = box;
+        stops = body.stops;
+        draw();
       })
       .catch(() => {});
   }

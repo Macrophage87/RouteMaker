@@ -676,14 +676,43 @@ def test_a_bus_that_bars_bikes_is_walk_and_transits_and_never_a_bike_plans(sched
     )
 
 
+def _ends(plan) -> set[str]:
+    """Where a plan's transit legs board and alight, by stop name."""
+    return {name for o in plan.options for leg in transit_legs(o) for name in _leg_ends(leg)}
+
+
+def _leg_ends(leg) -> tuple[str, ...]:
+    return (leg.stops[0][0], leg.stops[-1][0]) if leg.stops else ()
+
+
+def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> None:
+    # A stop a bike may not use (a low platform, a barred bus) is for walk + transit only: a plan
+    # carrying the bike neither gets on nor off there, though its train may pass through.
+    when = at(2026, 9, 30, 8, 0)
+    tried = 0
+    for start, end in ((LINCOLN_PARK, DOWNTOWN), (NOMA, MALL), (NOMA, BALTIMORE)):
+        for name in sorted(_ends(plan_bike(schedule, start, end, when))):
+            barred = transit.Schedule(
+                schedule.systems,
+                [replace(s, bike=False) if s.name == name else s for s in schedule.stops],
+                schedule.patterns,
+                schedule.services,
+                schedule.start,
+                schedule.days,
+            )
+            assert name not in _ends(plan_bike(barred, start, end, when)), name
+            tried += 1
+    assert tried >= 4
+
+
 def test_a_bus_with_no_stated_rule_takes_a_bike_and_says_its_rule(schedule) -> None:
     # The owner, 2026-12-18: "It's very rare to have transit not include bikes".
-    unclear = _bus_rule(schedule, unclear=True, rule="No bike rule found; ask the driver.")
+    unclear = _bus_rule(schedule, unclear=True, rule="Ask the driver about bikes.")
     plan = plan_bike(unclear, LINCOLN_PARK, DOWNTOWN, at(2026, 9, 30, 8, 0))
     bused = next(o for o in plan.options if "Metrobus" in [leg.system for leg in transit_legs(o)])
     assert all(leg.bike for leg in transit_legs(bused))
     plan.chosen = plan.options.index(bused)
-    assert "Metrobus: no bike rule found; ask the driver." in transit.block(plan, unclear)["notes"]
+    assert "Metrobus: ask the driver about bikes." in transit.block(plan, unclear)["notes"]
 
 
 def test_a_change_at_the_same_station(schedule) -> None:

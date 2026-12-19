@@ -290,3 +290,21 @@ def test_the_unclear_flag_reaches_the_schedule(tmp_path) -> None:
     # A bike boards none of the inclines' trips; on foot they all stay.
     incline = next(p for p in built["patterns"] if p["route"] == "Monongahela Incline")
     assert {d % 2 for deps in incline["trips"].values() for d in deps} == {0}
+
+
+def test_a_trip_rule_whose_feed_marks_no_trip_for_bikes_is_warned_of(tmp_path) -> None:
+    feed = _feed(tmp_path / "feed")
+    path = _systems(tmp_path / "systems.json")
+    doc = json.loads(path.read_text())
+    doc["systems"][2]["bike"]["vehicle"] = "trip"
+    path.write_text(json.dumps(doc))
+    built, report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+
+    # The test feed has no bikes_allowed column: the inclines' trips take no bike, and the build
+    # says so.
+    assert [line for line in report if "bikes_allowed" in line] == [
+        "ag-incline: no trip says bikes_allowed 1, so a bike boards none of its trips: check the"
+        " feed or set bike.vehicle in systems.json"
+    ]

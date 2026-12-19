@@ -31,6 +31,19 @@ test("rail stations from mid zoom and bus stops close in, the box snapped so a p
   assert.equal(stopsBox(-80.011, 40.432, -79.999, 40.44, 16), stopsBox(-80.012, 40.431, -79.998, 40.441, 15.5));
 });
 
+test("a view wider than the server answers (a wide screen, a pitched map) asks for the widest box, centred on it", () => {
+  const spans = (box: string) => {
+    const v = Object.fromEntries(new URLSearchParams(box)) as Record<string, string>;
+    return [+v.e - +v.w, +v.n - +v.s].map((d) => +d.toFixed(6));
+  };
+  // Rail: 9 degrees wide at zoom 10 is capped at 6, round the view's middle.
+  assert.equal(stopsBox(-84.5, 38.2, -75.5, 39.8, 10), "w=-83&s=38&e=-77&n=40&zoom=10");
+  // Bus: a pitched view reaching far off, capped at 0.3 each way.
+  const bus = stopsBox(-77.4, 38.7, -76.6, 39.1, 15)!;
+  assert.deepEqual(spans(bus), [0.3, 0.3]);
+  assert.equal(bus, "w=-77.15&s=38.75&e=-76.85&n=39.05&zoom=15");
+});
+
 test("a station the map already draws keeps its own card; a bus stop beside it is still drawn", () => {
   const { stations, data } = stopFeatures([STATION_SQUARE, VRE_AT_UNION, BUS_AT_UNION], [UNION]);
   assert.deepEqual(data.features.map((f) => [f.properties.name, f.properties.bus]), [["Station Square", false], ["Union Station", true]]);
@@ -92,7 +105,7 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   };
   let on = true;
   const { map, layers, layout, sources, images } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
-  const stops = attachTransitStops(map, { visible: () => on, drawn: [UNION], pixelRatio: 2, fetchImpl });
+  const stops = attachTransitStops(map, { rail: () => ({ metro: on, marc: on }), stations: [UNION], pixelRatio: 2, fetchImpl });
   assert.deepEqual([...layers.keys()], [BUS_STOPS, RAIL_STOPS, STOP_NAMES]);
   assert.ok(images.has(STOP_ICON));
   await settle();
@@ -121,9 +134,37 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   assert.equal(asked[1], "/api/transit/stops?w=-80.05&s=40.4&e=-80&n=40.45&zoom=15");
 });
 
+test("a refused answer (429) is asked again at the next move; a station turned off lets its stop show", async () => {
+  const asked: string[] = [];
+  let status = 429;
+  const fetchImpl = async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify({ stops: [VRE_AT_UNION, STATION_SQUARE] }), { status });
+  };
+  // Metro's Union Station alone (no MARC), so the Metro switch is what draws it.
+  const metroOnly: Station = { ...UNION, penn: false };
+  const rail = { metro: true, marc: true };
+  const { map, sources } = standIn(12, [-77.1, 38.8, -76.9, 39.0]);
+  const stops = attachTransitStops(map, { rail: () => rail, stations: [metroOnly], pixelRatio: 1, fetchImpl });
+  await settle();
+  status = 200;
+  map.move();
+  await settle();
+  assert.equal(asked.length, 2);
+  assert.equal(asked[0], asked[1]);
+  const names = () => (sources.get(STOPS_SOURCE)?.data as { features: Array<{ properties: { name: string } }> }).features.map((f) => f.properties.name);
+  // VRE's Union Station is Metro's, drawn by the map: left out.
+  assert.deepEqual(names(), ["Station Square"]);
+  // Metro off: VRE's own diamond shows, with nothing asked again.
+  rail.metro = false;
+  stops.sync();
+  assert.deepEqual(names(), ["Union Station", "Station Square"]);
+  assert.equal(asked.length, 2);
+});
+
 test("with no schedule (503) the layer draws nothing and the map stays as it was", async () => {
   const { map, sources } = standIn(12, [-77.1, 38.8, -76.9, 39.0]);
-  attachTransitStops(map, { visible: () => true, drawn: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
   await settle();
   assert.deepEqual((sources.get(STOPS_SOURCE)?.data as { features: unknown[] }).features, []);
 });

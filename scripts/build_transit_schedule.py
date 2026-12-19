@@ -850,6 +850,17 @@ def build(
                 drawn += 1
         if tracks:
             report.append(f"{config['id']}: {drawn} of {len(found)} patterns follow their track")
+        # A `trip` rule reads the feed's `bikes_allowed`: a feed that stops saying it takes the
+        # bike off every trip, so say so (systems.json: use `all` where the agency's rule allows).
+        if (
+            config["bike"]["vehicle"] == "trip"
+            and found
+            and not any(d % 2 for p in found for deps in p["trips"].values() for d in deps)
+        ):
+            report.append(
+                f"{config['id']}: no trip says bikes_allowed 1, so a bike boards none of its"
+                " trips: check the feed or set bike.vehicle in systems.json"
+            )
         for pattern in found:
             pattern["system"] = system
             pattern["trips"] = {str(index[sid]): deps for sid, deps in pattern["trips"].items()}

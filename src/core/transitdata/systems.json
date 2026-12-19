@@ -234,7 +234,7 @@
       "bike": {
         "vehicle": "all",
         "station": "any",
-        "rule": "Use the front rack; none on commuter Express buses.",
+        "rule": "Front rack; none on Express buses.",
         "source": "https://www.omniride.com/services/general-rider-information/policies/",
         "no_routes": "60|[0-9]{3}(-.*)?|SLC"
       },
@@ -368,7 +368,7 @@
         "vehicle": "all",
         "station": "station",
         "stations_named": "STATION$",
-        "rule": "On and off at high-platform stations only; use the wheelchair space.",
+        "rule": "High-platform stations only; use the wheelchair space.",
         "source": "https://www.rideprt.org/Services/bikes/"
       },
       "credit": "Pittsburgh Regional Transit GTFS (scheduled times)"
@@ -386,7 +386,7 @@
       "bike": {
         "vehicle": "all",
         "station": "station",
-        "rule": "Mon Incline: one bike a car, on the upper level.",
+        "rule": "Mon Incline: 1 bike, upper level; Duquesne: 2.",
         "source": "https://www.rideprt.org/Services/bikes/"
       },
       "credit": "Pittsburgh Regional Transit GTFS (scheduled times)"
@@ -422,7 +422,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found for commuter buses; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://www.mta.maryland.gov/bike"
       },
       "credit": "MDOT MTA GTFS (scheduled times)"
@@ -501,7 +501,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://www.baltimorecity.gov/transportation/charm-city-circulator"
       },
       "credit": "Baltimore City DOT GTFS (scheduled times)"
@@ -541,7 +541,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://carrollcountymd.gov/government/directory/public-works/transit"
       },
       "credit": "Carroll County GTFS (scheduled times)"
@@ -562,7 +562,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://charlescountymd.gov/services/transportation/vango-public-transportation"
       },
       "credit": "Charles County GTFS (scheduled times)"
@@ -583,7 +583,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://calvertcountymd.gov/1034/Public-Transportation"
       },
       "credit": "Calvert County GTFS (scheduled times)"
@@ -622,7 +622,7 @@
       "bike": {
         "station": "any",
         "vehicle": "none",
-        "rule": "No bicycles on any bus.",
+        "rule": "No bikes.",
         "source": "https://www.washco-md.net/wp-content/uploads/WCT-Schedule.pdf"
       },
       "credit": "Washington County Transit GTFS (scheduled times)"
@@ -642,7 +642,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://alleganygov.org/315"
       },
       "credit": "Allegany County GTFS (scheduled times)"
@@ -663,7 +663,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://eptawv.com/rider-policies"
       },
       "credit": "Eastern Panhandle Transit Authority GTFS (scheduled times)"
@@ -683,7 +683,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://ridefxbgo.com/"
       },
       "credit": "City of Fredericksburg GTFS (scheduled times)"
@@ -703,7 +703,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://www.winchesterva.gov/transit"
       },
       "credit": "WinTran GTFS (scheduled times)"
@@ -723,7 +723,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://vatransit.org/rider-rules/"
       },
       "credit": "Virginia Regional Transit GTFS (scheduled times)"
@@ -764,7 +764,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://petersburgva.gov/Faq.aspx?QID=66"
       },
       "credit": "Petersburg Area Transit GTFS (scheduled times)"
@@ -784,7 +784,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://www.farmvilleva.com/"
       },
       "credit": "Farmville Area Bus GTFS (scheduled times)"
@@ -883,7 +883,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://bcta.com/"
       },
       "credit": "Beaver County Transit Authority GTFS (scheduled times)"
@@ -941,7 +941,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://www.westmorelandtransit.com/"
       },
       "credit": "Westmoreland County Transit Authority GTFS (scheduled times)"
@@ -961,7 +961,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://www.mmvta.com/"
       },
       "credit": "Mid Mon Valley Transit Authority GTFS (scheduled times)"
@@ -981,7 +981,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://freedom-transit.org/freedom-transit-fixed-bus-routes/freedom-transit-bus-riders-guide-fixed-routes/"
       },
       "credit": "Freedom Transit GTFS (scheduled times)"
@@ -1001,7 +1001,7 @@
         "station": "any",
         "vehicle": "all",
         "unclear": true,
-        "rule": "No bike rule found; ask the driver.",
+        "rule": "Ask the driver about bikes.",
         "source": "https://factbus.com/"
       },
       "credit": "Fayette Area Coordinated Transportation GTFS (scheduled times)"

@@ -1345,7 +1345,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Elevator, the way in with a bike (street zoom)": "ลิฟต์ ทางเข้าพร้อมจักรยาน (ซูมถนน)",
   "Stairs or escalator entrance (closer in)": "ทางเข้าบันไดหรือบันไดเลื่อน (ซูมใกล้กว่า)",
   "Other rail (diamond)": "รถไฟอื่น (รูปเพชร)",
-  "Bus stop (ring, closer in)": "ป้ายรถเมล์ (วงแหวน, ซูมใกล้ขึ้น)",
+  "Bus stop (ring)": "ป้ายรถเมล์ (วงแหวน)",
   "No bikes": "ห้ามจักรยาน",
   "Bike rule unclear": "กฎจักรยานไม่ชัดเจน",
   "Chosen": "เลือกแล้ว",

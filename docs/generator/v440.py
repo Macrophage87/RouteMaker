@@ -20,17 +20,16 @@ R_TRANSIT = {
         (
             f"""and VRE {_VRE}.</li>""",
             f"""VRE {_VRE}, Pittsburgh's light rail and inclines, and the buses of about 50 more agencies, Baltimore
-to Richmond, Pittsburgh and Southwest Florida (<a href="{SOURCES_MD}">the list</a>). Own Bike + transit takes only
-those that carry bikes; the others are for walking.</li>""",
+to Richmond, Pittsburgh and Southwest Florida (<a href="{SOURCES_MD}">the list</a>). Own Bike + transit uses
+only those that take bikes.</li>""",
             1,
         ),
     ],
     "using": [
         (
             """names its line, such as Penn Line.</li>""",
-            """names its line, such as Penn Line. Other rail stations show as diamonds, and bus stops as rings when zoomed
-in close; tap one for its card and next times. A card says "No bikes" where a bike may not board, and "Bike rule
-unclear" where the agency states none.</li>""",
+            """names its line, such as Penn Line. Other rail stations are diamonds; bus stops are rings, close in. Tap one
+for its times; its card says "No bikes" or "Bike rule unclear" where so.</li>""",
             1,
         ),
     ],

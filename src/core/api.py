@@ -7386,7 +7386,8 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
         if params.zoom >= transit.MAP_BUS_MIN_ZOOM
         else transit.MAP_RAIL_SPAN_DEG
     )
-    if max(params.e - params.w, params.n - params.s) > span:
+    # The page asks for at most the span, snapped to its grid: a float's last digit is not wider.
+    if max(params.e - params.w, params.n - params.s) > span + 1e-6:
         return Status(400, {"error": f"The box is too wide for zoom {params.zoom:g}."})
     try:
         schedule = transit.load(

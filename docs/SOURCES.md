@@ -1676,7 +1676,7 @@ plan names its source. No key is needed for any of them.
 | WATA (Williamsburg) | gtfs.wata.cadavl.com `GTFS_WATA.zip` | <https://gowata.org/162/Bike-Rack-Instructions>: all buses and trolleys |
 | HRT buses | `https://gtfs.gohrt.com/gtfs/google_transit.zip`, route type 3 | <https://gohrt.com/customer-service/faqs/>: the front rack. The Tide, in the same feed: next section |
 | PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
-| Mountain Line (Morgantown) | site.busride.org `google_transit.zip` | <https://www.busride.org/bicycles>: all buses on regular routes |
+| Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
 | LeeTran | leegov.com `leetran/Documents/GTFS.zip` | <https://www.leegov.com/leetran/Pages/Bicycles.aspx>: all buses |
 | Collier Area Transit | cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
@@ -1699,8 +1699,8 @@ parking the bike and riding), "It's very rare to have transit not include bikes"
 harder", and Hagerstown "prohibits it". So a system that bars bikes is in, for walk + transit and
 Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 never boards it; its stop cards say "No
 bikes"), and a bus agency whose own pages state no bike rule counts as a rack on every bus,
-flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "No bike
-rule found; ask the driver."). Rail still needs at least hourly midday service. Feeds were found
+flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "Ask the
+driver about bikes."). Rail still needs at least hourly midday service. Feeds were found
 through each agency's site, MDOT MTA's list of Maryland's local systems
 (<https://www.mta.maryland.gov/lots>) and the Mobility Database catalog
 (`https://files.mobilitydatabase.org/feeds_v2.csv`), which led to the agency's own (or its
@@ -1709,7 +1709,7 @@ vendor's) address; every rule and page below was read 2026-12-18.
 | System | Feed | Bike rule, from |
 | --- | --- | --- |
 | MDOT MTA Commuter Bus | `https://feeds.mta.maryland.gov/gtfs/commuter-bus` | Unclear: <https://www.mta.maryland.gov/bike> names racks on local buses only and no bikes inside |
-| Annapolis Transit | the city's ArcGIS item (MDOT MTA's list) | Yes: <https://www.annapolis.gov/2260/About-the-Bike-Annapolis-Initiative> ("select" buses have racks); the feed marks every trip `bikes_allowed` 1, which `trip` reads |
+| Annapolis Transit | the city's ArcGIS item (MDOT MTA's list) | Yes: <https://www.annapolis.gov/2260/About-the-Bike-Annapolis-Initiative> ("Select Annapolis Transit vehicles are equipped with a bike rack"): the feed marks every trip `bikes_allowed` 1, which `trip` reads (the build warns if a `trip` system's feed stops saying) |
 | Anne Arundel County buses | `https://passio3.com/AnneC/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.aacounty.org/node/13455> (May 2025): "All county-owned ... buses have bike racks" |
 | Towson Loop (Baltimore County) | passio3.com `towson` | Yes: <https://www.baltimorecountymd.gov/county-news/2021/06/23/olszewski-announces-major-updates-for-the-towson-loop-circulator-service>: each bus has a bike rack |
 | Charm City Circulator | the city's feed on s3.amazonaws.com (MDOT MTA's list) | Unclear: <https://www.baltimorecity.gov/transportation/charm-city-circulator> says nothing of bikes |

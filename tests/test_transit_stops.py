@@ -10,6 +10,7 @@ from dataclasses import replace
 from datetime import date
 
 import pytest
+from test_ratelimit import in_one_window
 from test_transit import FIXTURES, at, installed, schedule_from  # noqa: F401
 
 from core import ratelimit, transit
@@ -171,6 +172,9 @@ class TestTheEndpoint:
     def test_a_box_too_wide_for_its_zoom_or_inside_out_is_refused(self, client, installed) -> None:  # noqa: F811
         wide_bus = {"w": -77.2, "s": 38.8, "e": -76.8, "n": 39.0, "zoom": 15}
         assert client.get("/api/transit/stops", wide_bus).status_code == 400
+        # The widest the page asks for is fine, whatever its floats' last digits.
+        widest = {"w": -77.35, "s": 38.7, "e": -77.05, "n": 39.0, "zoom": 15}
+        assert client.get("/api/transit/stops", widest).status_code == 200
         # The same box at a rail zoom is fine.
         assert client.get("/api/transit/stops", {**wide_bus, "zoom": 12}).status_code == 200
         huge = {"w": -84.0, "s": 36.0, "e": -75.0, "n": 40.0, "zoom": 10}
@@ -203,6 +207,21 @@ class TestTheEndpoint:
         assert body["live"] is None
         # Without `bus`, the same point is no station.
         assert client.get("/api/transit/station-times", asked).json()["lines"] == []
+
+    def test_a_spent_minute_is_429_and_the_page_asks_again_later(self, client, installed) -> None:  # noqa: F811
+        w, s, e, n = DC
+        box = {"w": w, "s": s, "e": e, "n": n, "zoom": 15}
+
+        def attempt(k):
+            address = f"203.0.113.{70 + k}"
+            key = ratelimit.client_key(address)
+            for _ in range(ratelimit.TRANSIT_STOPS.requests):
+                ratelimit.hit(ratelimit.TRANSIT_STOPS, key)
+            return client.get("/api/transit/stops", box, HTTP_X_FORWARDED_FOR=address)
+
+        refused = in_one_window(ratelimit.TRANSIT_STOPS.window_s, attempt)
+        assert refused.status_code == 429
+        assert refused.has_header("Retry-After")
 
     def test_the_layer_has_its_own_limit(self) -> None:
         limit = ratelimit.TRANSIT_STOPS

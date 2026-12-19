@@ -128,7 +128,7 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   if (!closed) {
     const times = document.createElement("ul");
     times.className = "station-times";
-    times.setAttribute("aria-label", TIMES_LABEL);
+    times.setAttribute("aria-label", station.bus ? "Buses" : TIMES_LABEL);
     fillTimes(times, timesRows(options, cachedStationTimes(station.point, undefined, station.bus)));
     root.append(times);
   }

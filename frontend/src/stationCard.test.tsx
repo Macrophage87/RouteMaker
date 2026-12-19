@@ -89,7 +89,9 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   const { screen, asked } = await openCard(POLE, TIMES("Ride On", "bus", "46", "Medical Center"));
   assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.12000&lat=39.05000&bus=1"]);
   assert.match(screen.text(), /Rockville Pike & Edson Ln\s*Ride On/);
-  assert.equal(spokenText(screen.get("list", "Trains")), "bus 46 to Medical Center 5:42 pm, scheduled");
+  // A bus stop's times are its buses, not "Trains".
+  assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
+  assert.equal(screen.all("list", "Trains").length, 0);
 });
 
 test("with no timetable (503) the card shows no times and still offers its actions", async () => {
@@ -115,7 +117,7 @@ test("a stop where bikes may not board says No bikes; one whose agency states no
   const at = { name: "Public Square", lon: -77.72, lat: 39.64, bus: true };
   const barred = await openCard(stopCard({ ...at, system: "Washington County Transit", bike: "no" }), TIMES("Washington County Transit", "bus", "West End", "Public Square"));
   assert.match(barred.screen.text(), /Public Square\s*Washington County Transit · No bikes/);
-  assert.equal(spokenText(barred.screen.get("list", "Trains")), "bus West End to Public Square 5:42 pm, scheduled");
+  assert.equal(spokenText(barred.screen.get("list", "Buses")), "bus West End to Public Square 5:42 pm, scheduled");
   const unclear = await openCard(stopCard({ ...at, system: "WinTran", bike: "unclear" }), TIMES("WinTran", "bus", "Trolley", "Old Town"));
   assert.match(unclear.screen.text(), /WinTran · Bike rule unclear/);
   const racked = await openCard(stopCard({ ...at, system: "Ride On", bike: "yes" }), TIMES("Ride On", "bus", "46", "Medical Center"));

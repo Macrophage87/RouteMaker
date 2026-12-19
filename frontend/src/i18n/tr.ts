@@ -1345,7 +1345,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Elevator, the way in with a bike (street zoom)": "Asansör, bisikletle giriş (sokak yakınlığı)",
   "Stairs or escalator entrance (closer in)": "Merdiven veya yürüyen merdiven girişi (daha yakında)",
   "Other rail (diamond)": "Diğer raylı sistem (eşkenar dörtgen)",
-  "Bus stop (ring, closer in)": "Otobüs durağı (halka, daha yakında)",
+  "Bus stop (ring)": "Otobüs durağı (halka)",
   "No bikes": "Bisiklet yok",
   "Bike rule unclear": "Bisiklet kuralı belirsiz",
   "Chosen": "Seçildi",

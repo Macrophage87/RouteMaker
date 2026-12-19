@@ -2563,8 +2563,7 @@ each with its agency's bike rule and page. A system missing its zip is left out,
 the fetch and build need nothing new; just run them. Measured 2026-12-18 from the cloud with
 every new feed but Mountain Line, LeeTran and Collier CAT (their servers refused the cloud) and
 without WMATA's: the build took 21 s and 250 MB, the file grew from 0.36 MB to 7.0 MB (1.2 MB
-gzipped; 27,107 stops, 1,993 patterns), the api parses it in about 2 s once per change, and a
-plan took 0.04 to 0.25 s. Ride On's, GRTC's and WATA's feeds then ended inside the 45 days:
+gzipped; 27,107 stops, 1,993 patterns), and a plan took 0.04 to 0.25 s. Ride On's, GRTC's and WATA's feeds then ended inside the 45 days:
 the build warns, and they drop out of plans on that day until fetched again.
 
 **Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
@@ -2573,7 +2572,7 @@ Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `non
 Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
 (`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
 pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
-bike says its rule ("No bike rule found; ask the driver."), and its cards say "Bike rule unclear".
+bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
 Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
 MDOT MTA Commuter Bus, Annapolis Transit, Anne Arundel County's buses, the Towson Loop, the Charm
 City Circulator, Harford Transit LINK, Carroll Transit, Charles County VanGO, Calvert, St. Mary's
@@ -2585,8 +2584,20 @@ Transit, FACT, IndiGO and CamTran in Pennsylvania, and Breeze (Sarasota); docs/S
 one's rule and page. Measured 2026-12-18 from the cloud with every feed but WMATA's, Mountain Line,
 LeeTran, Collier CAT and FXBGO (their servers refused the cloud; the host fetches them): the fetch
 took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipped; 36,466 stops,
-3,288 patterns), parsed in 0.4 s. Freedom Transit's feed then ended 2026-12-31 and Mid Mon Valley's
-2027-01-17: the build warns, as above.
+3,288 patterns). The api reads and parses that file in 0.6 s (`transit.load`, measured 2026-12-19,
+three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
+and Mid Mon Valley's 2027-01-17: the build warns, as above.
+
+**Feeds to check at each refresh.** These ran short of the 45 days when last fetched, or are
+fetched from an address with a date or version in it that the agency replaces with each new
+timetable; check each before building, and update systems.json's `feed.url` where it moved:
+
+- Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
+  Ride On, GRTC and WATA (each inside the 45 days).
+- A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
+
+A system whose timetable has run out drops from the map's transit layer and from plans on its last
+day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
 
 **Refresh at least every 45 days.** The file holds 45 days of service from the build date
 (`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on

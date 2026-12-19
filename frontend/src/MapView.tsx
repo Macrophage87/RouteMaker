@@ -940,7 +940,7 @@ export function MapView(props: Props) {
     // The rail stations' hover card and tap card (railInteraction.ts), once
     // their layers are on the map.
     let rail: ReturnType<typeof attachRailInteraction> | null = null;
-    // The transit layer's other systems (lib/transitStops.ts, loaded on first use).
+    // The transit layer's other systems (lib/transitStops.ts, loaded when a rail switch is first on).
     let stops: { station(id: string): Station | undefined } | null = null;
     let federal: ReturnType<typeof attachFederalInteraction> | null = null;
     let federalLoading = false;
@@ -1910,9 +1910,16 @@ export function MapView(props: Props) {
           (station) => callbacks.current.railBadges?.(station) ?? null,
         );
       }
-      void import("./lib/transitStops.ts").then((m) => {
-        stopsSync.current = (stops = m.attachTransitStops(map, { visible: () => callbacks.current.rail.metro || callbacks.current.rail.marc, drawn: RAIL_STATIONS })).sync;
-      });
+      // Fetched the first time either rail switch is on (the toggles' effect calls this), and not added to a map since removed.
+      stopsSync.current = () => {
+        const { metro, marc } = callbacks.current.rail;
+        if (!(metro || marc)) return;
+        stopsSync.current = null;
+        void import("./lib/transitStops.ts").then((m) => {
+          if (mapRef.current === map) stopsSync.current = (stops = m.attachTransitStops(map, { rail: () => callbacks.current.rail, stations: RAIL_STATIONS })).sync;
+        });
+      };
+      stopsSync.current();
       rail = attachRailInteraction(map, {
         station: (id) => stationById(id) ?? stops?.station(id),
         stations: RAIL_STATIONS,
