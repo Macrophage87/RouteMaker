@@ -1164,6 +1164,10 @@ class RoadFeature:
     feature_id: str
     coordinates: Sequence[tuple[float, float]]
     facts: RoadFacts
+    # The layer it was installed from (`scripts/install_reference_data.py`): a way's
+    # probes are contested within a layer, so one layer's record never hides another's
+    # drawn on the same line (`road_facts_by_way`). None for a block installed without one.
+    layer: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1215,7 +1219,8 @@ def conflate_blocks(
     agrees with the way's: a service road or a farm track, which runs beside a
     street all the time (a parking aisle, a driveway, an alley behind the
     houses) and is not that street. Measured on Baltimore, where the unnamed
-    service ways beside streets took 118 miles of the street's 25 mph.
+    service ways beside streets took 118 miles of the street's 25 mph. A block of a
+    name-required layer (`agency_roads.NAME_REQUIRED_AGENCIES`) holds every way to that.
 
     `name_free` is the ways a block naming a different street does *not* veto;
     every other way may not take such a block. A frontage road lies beside a
@@ -1295,7 +1300,9 @@ def conflate_blocks(
             if measured is None:
                 continue
             agrees = names_agree(way_name, feature.facts.name)
-            if way_id in required and agrees is not True:
+            if agrees is not True and (
+                way_id in required or feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+            ):
                 continue
             if veto and agrees is False and (vetoed or not _freeway_block(feature)):
                 continue
@@ -1401,6 +1408,24 @@ def _held_to_the_city(
     return BlockConflation(matched, coverage, result.unmatched_features)
 
 
+def _joined(results: Sequence[BlockConflation]) -> BlockConflation:
+    """The layers' matches as one: a way's shares from every layer, its coverage the
+    best any one layer gives."""
+    if len(results) == 1:
+        return results[0]
+    matched: dict[int, tuple[BlockShare, ...]] = {}
+    coverage: dict[int, float] = {}
+    unmatched: list[str] = []
+    for result in results:
+        for way_id, shares in result.matched.items():
+            matched[way_id] = matched.get(way_id, ()) + shares
+            coverage[way_id] = max(coverage.get(way_id, 0.0), result.coverage[way_id])
+        unmatched.extend(result.unmatched_features)
+    for way_id, shares in matched.items():
+        matched[way_id] = tuple(sorted(shares, key=lambda share: (-share.share, share.feature_id)))
+    return BlockConflation(matched, coverage, unmatched)
+
+
 def _held_to_state_roads(
     result: BlockConflation,
     tags_of: Mapping[int, Mapping[str, str]],
@@ -1503,18 +1528,24 @@ def road_facts_by_way(
     }
     if unbuilt:
         entries = [entry for entry in entries if entry[0] not in unbuilt]
-    result = conflate_blocks(
-        entries,
-        blocks,
-        {way.osm_id: way.name for way in ways},
-        name_required={
-            way.osm_id
-            for way in ways
-            if way.tags.get("highway") in agency_roads.NAME_REQUIRED_HIGHWAYS
-        },
-        name_free={
-            way.osm_id for way in ways if way.tags.get("highway") in agency_roads.NAME_FREE_HIGHWAYS
-        },
+    names = {way.osm_id: way.name for way in ways}
+    required = {
+        way.osm_id for way in ways if way.tags.get("highway") in agency_roads.NAME_REQUIRED_HIGHWAYS
+    }
+    free = {
+        way.osm_id for way in ways if way.tags.get("highway") in agency_roads.NAME_FREE_HIGHWAYS
+    }
+    # One contest per layer: a state DOT publishes its speeds, lanes and shoulders as
+    # separate layers on one centerline, and in a single contest the record nearest each
+    # probe takes it, so on a shared line one layer took every probe and the others none.
+    layers: dict[str | None, list[RoadFeature]] = defaultdict(list)
+    for block in blocks:
+        layers[block.layer].append(block)
+    result = _joined(
+        [
+            conflate_blocks(entries, group, names, name_required=required, name_free=free)
+            for group in layers.values()
+        ]
     )
     by_id = {block.feature_id: block for block in blocks}
     tags_of = {way.osm_id: way.tags for way in ways}
@@ -1546,6 +1577,7 @@ def overlay_road_facts(
     divided_ways: Collection[int] = (),
     separate_roads: Collection[int] = (),
     rows: Collection[str] = agency_roads.ROWS_190,
+    urban_ways: Collection[int] = (),
 ) -> dict[int, agency_roads.Overlay]:
     """The overlay (`agency_roads.overlay`) for each way a block reached, with
     what the ways sharing a block say about each other (`agency_roads.
@@ -1555,7 +1587,8 @@ def overlay_road_facts(
     `ways` are the extract's ways (`osm_id`, `tags`, `coordinates`);
     `divided_ways` is `routemaker.divided.carriageways`' result and
     `separate_roads` `routemaker.facility.separate_pairs`' second. `rows` is
-    the OWNER-DECISIONS 190 rows applied (`agency_roads.overlay`).
+    the OWNER-DECISIONS 190 rows applied (`agency_roads.overlay`); `urban_ways` the ways in
+    town.
 
     Row C4 is guarded with a wider carriageway pairing as well
     (`routemaker.divided.carriageway_pairs`): with the District's direction now
@@ -1589,6 +1622,7 @@ def overlay_road_facts(
             length_m=_length_m(way.coordinates),
             rows=rows,
             project_lane=way.osm_id in project_lanes,
+            urban=way.osm_id in urban_ways,
         )
     return overlays
 

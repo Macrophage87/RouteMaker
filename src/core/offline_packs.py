@@ -223,6 +223,31 @@ def _box_outline(box) -> tuple[tuple[float, float], ...]:
     return ((west, south), (east, south), (east, north), (west, north), (west, south))
 
 
+# The Virginia / West Virginia line across the 2026-12-17 strip (-79.49 to -78.05), coarse
+# (about 2 km, from the Census state lines): the Shenandoah Valley pack takes the ground south
+# and east of it, the Western Maryland pack the ground north and west, so neither repeats the
+# other. Our default, as the packs' other edges.
+_VA_WV_LINE = (
+    (-79.49, 38.52),
+    (-79.46, 38.47),
+    (-79.31, 38.43),
+    (-79.23, 38.5),
+    (-79.14, 38.67),
+    (-79.11, 38.68),
+    (-79.07, 38.79),
+    (-79.01, 38.86),
+    (-78.87, 38.79),
+    (-78.75, 38.94),
+    (-78.6, 38.99),
+    (-78.59, 39.05),
+    (-78.44, 39.17),
+    (-78.46, 39.2),
+    (-78.37, 39.34),
+    (-78.36, 39.48),
+    (-78.05, 39.3),
+)
+
+
 # A joined area's riding areas (`routemaker.coverage.joined`): more of the home map beyond the
 # home box, so not in "Everything" (the home box) and each a pack of its own. Virginia, pass 1
 # (Stephen, 2026-11-14; 2026-12-08: "not the whole state just yet"): the Fall Line and Tidewater
@@ -243,8 +268,10 @@ JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
             id="va-valley",
             name="Shenandoah Valley",
             # West of the home box's -78.05: Winchester, Front Royal, Luray and the US 29 side
-            # through Madison and Culpeper.
-            outline=_box_outline((-78.76, 38.2, -78.05, 39.72)),
+            # through Madison and Culpeper, and from 2026-12-17 on to Maryland's western tip
+            # (-79.49): Harrisonburg and the George Washington National Forest's north end, up to
+            # the West Virginia line.
+            outline=((-78.05, 38.2), (-79.49, 38.2), *_VA_WV_LINE, (-78.05, 38.2)),
             outside_beltway=False,
             separate=True,
         ),
@@ -254,18 +281,12 @@ JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
     "western-md-pittsburgh": (
         Region(
             id="md-west",
-            name="Western Maryland",
+            name="Western Maryland and West Virginia",
             # Hancock to Cumberland, Frostburg and Garrett County: the C&O Canal's upper end,
-            # the Western Maryland Rail Trail and the GAP's first miles.
-            outline=(
-                (-79.49, 39.19),
-                (-78.93, 39.19),
-                (-78.93, 39.43),
-                (-78.05, 39.43),
-                (-78.05, 39.72),
-                (-79.49, 39.72),
-                (-79.49, 39.19),
-            ),
+            # the Western Maryland Rail Trail and the GAP's first miles; and from 2026-12-17 West
+            # Virginia down to the Virginia line (Berkeley Springs, Romney, Moorefield, Seneca
+            # Rocks).
+            outline=(*_VA_WV_LINE, (-78.05, 39.72), (-79.49, 39.72), _VA_WV_LINE[0]),
             outside_beltway=False,
             separate=True,
         ),

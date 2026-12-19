@@ -1,8 +1,8 @@
 # RouteMaker
 
 A free, open-source route planning and navigation tool for a wide variety of cycling
-applications, from Baltimore to Richmond and the northern Shenandoah Valley, and in
-Southwest Florida.
+applications, from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and
+in Southwest Florida.
 
 Every road is rated by how stressful it is to ride (levels 1 to 4.5 in half steps, plus
 Avoid), and each
@@ -17,11 +17,11 @@ reconsidered and why.
 
 ## Status
 
-Release 0.43.0. The planner (the map, the ride types, transit and bikeshare
+Release 0.44.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
 open beta: anyone can sign up from the app, and no account is needed to plan or ride.
-It works from Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest
-Florida. The help
+It works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in
+Southwest Florida. The help
 pages in the app (`frontend/public/about/`, built by `docs/generator/`) say what
 it does today. [docs/BETA-RUNBOOK.md](docs/BETA-RUNBOOK.md) is how that server is
 set up and updated. Decisions live in [PLAN.md](PLAN.md): its "Implemented

@@ -706,7 +706,8 @@ and its GPX file.</li>
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
 opens a map of the areas (Inside the Beltway, Northern Virginia, Northwest exurbs, Baltimore and suburbs, Southern
-Maryland, Central Virginia, Shenandoah Valley and Southwest Florida), where you download or delete one area or all of them. With no signal, a ride finds its way back to the route
+Maryland, Central Virginia, Shenandoah Valley, Western Maryland and West
+Virginia, Greater Pittsburgh and Southwest Florida), where you download or delete one area or all of them. With no signal, a ride finds its way back to the route
 anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
 on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
@@ -1231,7 +1232,7 @@ also has Scenic and Potential closures, and Mass Ride has federal land.</desc>
 <rect class="bx" x="10" y="92" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="112.5" text-anchor="middle">Rail stations</text>
 <rect x="252" y="100" width="30" height="16" rx="8" class="fillacc"/>
-<text class="ts" x="296" y="113" text-anchor="start">Metro and MARC; closures and elevator outages</text>
+<text class="ts" x="296" y="113" text-anchor="start">Rail and bus stops; closures and elevator outages</text>
 <rect class="bx" x="10" y="132" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="152.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="252" y="140" width="30" height="16" rx="8" class="fillacc"/>
@@ -1265,7 +1266,7 @@ also has Scenic and Potential closures, and Mass Ride has federal land.</desc>
 <rect class="bx" x="10" y="208" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="231.5" text-anchor="middle">Rail stations</text>
 <rect x="266" y="217" width="36" height="18" rx="9" class="fillacc"/>
-<text class="ts" x="14" y="266" text-anchor="start">Metro and MARC;</text>
+<text class="ts" x="14" y="266" text-anchor="start">Rail and bus stops;</text>
 <text class="ts" x="14" y="286" text-anchor="start">closures and elevator outages</text>
 <rect class="bx" x="10" y="308" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="331.5" text-anchor="middle">Bikeshare and e-bikes</text>
@@ -1330,9 +1331,10 @@ within 50 ft [15 m] of a restroom shows as part of that restroom, unless it has 
 and restroom icons draw just over the route's line. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
-<li><strong>Rail stations</strong>: Metro and MARC, with closed stations struck through and elevator
+<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and from the next timetable update
-names its line, such as Penn Line.</li>
+names its line, such as Penn Line. Other rail stations are diamonds; close in, bus stops are rings.
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type).</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
 at each.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
@@ -1350,7 +1352,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only.
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 28,232 stretches in all (December 18, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes,
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
@@ -1843,17 +1845,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.43.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.44.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.43.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.43.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.44.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.43.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.44.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

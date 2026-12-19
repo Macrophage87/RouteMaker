@@ -47,6 +47,11 @@ TILE_PATH_KEYS = (
     ("mjolnir", "timezone"),
 )
 
+# The serving configs' tile cache is small because the routers read tiles.tar through an mmap,
+# where a tile counts as 1 KB. A build reads loose tiles at their full size, so it keeps
+# upstream's default: a smaller cache only re-reads tiles, and builds are not to change.
+BUILD_MAX_CACHE_SIZE = 1_000_000_000
+
 # The table `valhalla_build_timezones` fills, which the build validation also
 # counts (`pipeline.run.ADMIN_AND_TIMEZONE_TABLES` reads it from here).
 TIMEZONE_TABLE = "tz_world"
@@ -135,6 +140,7 @@ def build_config(
                 "a build writing there would overwrite another variant's graph"
             )
         config[section][key] = str(destination / value[len(container_current) + 1 :])
+    config["mjolnir"]["max_cache_size"] = BUILD_MAX_CACHE_SIZE
     if concurrency is not None:
         config["mjolnir"]["concurrency"] = concurrency
 

@@ -1,0 +1,363 @@
+"""The transit systems list (src/core/transitdata/systems.json) and the rules that let one
+agency's feed hold several systems: `route_types`, `bike.no_routes` and `bike.stations_named`
+(scripts/build_transit_schedule.py, core.transit.parse). The feed here is a tiny invented one,
+written by the test: a bus route, a commuter route with no bike, a light-rail line with one
+high-platform station, and an incline."""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+from core import transit
+
+REPO = Path(__file__).resolve().parents[1]
+SYSTEMS = REPO / "src" / "core" / "transitdata" / "systems.json"
+
+
+def _module(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+build = _module("build_transit_schedule")
+fetch_gtfs = _module("fetch_transit_gtfs")
+
+
+def _write(folder: Path, name: str, header: list[str], rows: list[list]) -> None:
+    with open(folder / name, "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(header)
+        out.writerows(rows)
+
+
+def _feed(folder: Path) -> Path:
+    folder.mkdir()
+    _write(
+        folder,
+        "agency.txt",
+        ["agency_id", "agency_name", "agency_url", "agency_timezone"],
+        [["A", "Agency", "https://example.test", "America/New_York"]],
+    )
+    _write(
+        folder,
+        "calendar.txt",
+        [
+            "service_id",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            "start_date",
+            "end_date",
+        ],
+        [["WK", 1, 1, 1, 1, 1, 0, 0, "20260101", "20271231"]],
+    )
+    _write(
+        folder,
+        "routes.txt",
+        ["route_id", "route_short_name", "route_long_name", "route_type"],
+        [
+            ["b1", "54", "Local", 3],
+            ["b2", "612", "Commuter Express", 3],
+            ["t1", "RED", "RED LINE", 1],
+            ["i1", "MI", "MONONGAHELA INCLINE", 7],
+        ],
+    )
+    stops = [
+        ["s1", "MAIN ST AT 1ST", 40.440, -80.000],
+        ["s2", "MAIN ST AT 9TH", 40.450, -80.000],
+        ["r1", "STEEL PLAZA STATION", 40.440, -79.995],
+        ["r2", "PALM GARDEN", 40.400, -80.030],
+        ["i_low", "LOWER STATION", 40.431, -80.006],
+        ["i_up", "UPPER STATION", 40.427, -80.008],
+    ]
+    _write(folder, "stops.txt", ["stop_id", "stop_name", "stop_lat", "stop_lon"], stops)
+    trips, times = [], []
+    for route, a, b in (
+        ("b1", "s1", "s2"),
+        ("b2", "s1", "s2"),
+        ("t1", "r1", "r2"),
+        ("i1", "i_low", "i_up"),
+    ):
+        for n in range(4):
+            trip = f"{route}-{n}"
+            trips.append([route, "WK", trip])
+            start = 10 * 60 + 15 * n
+            times.append(
+                [
+                    trip,
+                    f"{start // 60:02d}:{start % 60:02d}:00",
+                    f"{start // 60:02d}:{start % 60:02d}:00",
+                    a,
+                    1,
+                ]
+            )
+            end = start + 10
+            times.append(
+                [
+                    trip,
+                    f"{end // 60:02d}:{end % 60:02d}:00",
+                    f"{end // 60:02d}:{end % 60:02d}:00",
+                    b,
+                    2,
+                ]
+            )
+    _write(folder, "trips.txt", ["route_id", "service_id", "trip_id"], trips)
+    _write(
+        folder,
+        "stop_times.txt",
+        ["trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence"],
+        times,
+    )
+    return folder
+
+
+def _systems(path: Path) -> Path:
+    shared = {"file": "agency-gtfs.zip", "url": "https://example.test/gtfs.zip"}
+    bike = {"vehicle": "all", "rule": "Use the rack.", "source": "https://example.test/bikes"}
+    path.write_text(
+        json.dumps(
+            {
+                "systems": [
+                    {
+                        "id": "ag-bus",
+                        "name": "AG",
+                        "operator": "Agency",
+                        "mode": "bus",
+                        "words": "AG {route}",
+                        "credit": "c",
+                        "feed": shared,
+                        "route_types": [3],
+                        "bike": {**bike, "station": "any", "no_routes": "[0-9]{3}"},
+                    },
+                    {
+                        "id": "ag-rail",
+                        "name": "the T",
+                        "operator": "Agency",
+                        "mode": "light-rail",
+                        "words": "the T {route}",
+                        "route_name": "long",
+                        "credit": "c",
+                        "feed": shared,
+                        "route_types": [1],
+                        "bike": {**bike, "station": "station", "stations_named": "STATION$"},
+                    },
+                    {
+                        "id": "ag-incline",
+                        "name": "Inclines",
+                        "operator": "Agency",
+                        "mode": "light-rail",
+                        "words": "the {route}",
+                        "route_name": "long",
+                        "credit": "c",
+                        "feed": shared,
+                        "route_types": [7],
+                        "bike": {**bike, "station": "station"},
+                    },
+                ]
+            }
+        )
+    )
+    return path
+
+
+def _built(tmp_path: Path) -> dict:
+    feed = _feed(tmp_path / "feed")
+    systems = _systems(tmp_path / "systems.json")
+    doc, _report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed},
+        date(2026, 12, 14),
+        systems_path=systems,
+    )
+    return doc
+
+
+def test_one_feed_splits_into_its_systems_by_route_type(tmp_path) -> None:
+    doc = _built(tmp_path)
+
+    routes = {doc["systems"][p["system"]]["id"]: set() for p in doc["patterns"]}
+    for p in doc["patterns"]:
+        routes[doc["systems"][p["system"]]["id"]].add(p["route"])
+    assert routes == {
+        "ag-bus": {"54", "612"},
+        # Capitals said as a name has them.
+        "ag-rail": {"Red Line"},
+        "ag-incline": {"Monongahela Incline"},
+    }
+
+
+def test_a_route_the_agency_carries_no_bike_on_keeps_its_trips_without_one(tmp_path) -> None:
+    doc = _built(tmp_path)
+
+    bikes = {
+        p["route"]: {d % 2 for deps in p["trips"].values() for d in deps} for p in doc["patterns"]
+    }
+    assert bikes["54"] == {1}
+    assert bikes["612"] == {0}, "kept for walking, with no bike"
+
+
+def test_a_bike_boards_only_at_the_stations_the_rule_names(tmp_path) -> None:
+    doc = _built(tmp_path)
+    schedule = transit.parse(doc)
+
+    rail = {s.name: s.bike for s in schedule.stops if schedule.systems[s.system].id == "ag-rail"}
+    assert rail == {"STEEL PLAZA STATION": True, "PALM GARDEN": False}
+    incline = [s.bike for s in schedule.stops if schedule.systems[s.system].id == "ag-incline"]
+    assert incline == [True, True]
+
+
+def test_a_station_whose_sides_differ_by_station_is_one_with_the_high_platform_rule(
+    tmp_path,
+) -> None:
+    # PRT names one side of a T stop "KILLARNEY", the other "KILLARNEY STATION" (made-up stops).
+    folder = tmp_path / "feed"
+    folder.mkdir()
+    _write(
+        folder,
+        "stops.txt",
+        ["stop_id", "stop_name", "stop_lat", "stop_lon"],
+        [
+            ["96", "KILLARNEY", 40.3739, -80.0078],
+            ["97", "KILLARNEY STATION", 40.3736, -80.0082],
+            ["98", "MEADOW", 40.3666, -80.0162],
+            ["99", "MEADOW", 40.3665, -80.0167],
+        ],
+    )
+    stops = build._Stops()
+    key = build.station_stop_key(build.open_feed(folder), stops, 0, "STATION$")
+
+    assert key("96") == key("97") and key("98") == key("99") and key("96") != key("98")
+    assert [(r["name"], r.get("no_bike", False)) for r in stops.rows] == [
+        ("KILLARNEY", False),
+        ("MEADOW", True),
+    ]
+
+
+def test_a_feed_several_systems_share_is_fetched_once(tmp_path, monkeypatch) -> None:
+    import io
+    import zipfile
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for name in sorted(fetch_gtfs.REQUIRED):
+            archive.writestr(name, "x\n")
+    asked = []
+    monkeypatch.setattr(
+        fetch_gtfs, "fetch", lambda url, headers: asked.append(url) or out.getvalue()
+    )
+
+    only = ["--only", "prt-bus", "--only", "prt-light-rail", "--only", "prt-inclines"]
+    assert fetch_gtfs.main(["--out-dir", str(tmp_path), *only]) == 0
+
+    assert len(asked) == 1
+    assert (tmp_path / "README.md").read_text().count("`prt-gtfs.zip`") == 1
+
+
+def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
+    systems = json.loads(SYSTEMS.read_text())["systems"]
+
+    assert len({s["id"] for s in systems}) == len(systems)
+    urls: dict[str, str] = {}
+    for s in systems:
+        assert s["mode"] in transit.TRANSIT_MODES, s["id"]
+        assert s["bike"]["source"].startswith("https://"), s["id"]
+        # A short rule: the owner hates wordy text.
+        assert 0 < len(s["bike"]["rule"].split()) <= 12, s["id"]
+        assert s["bike"]["vehicle"] in ("all", "trip", "offpeak", "none"), s["id"]
+        for key in ("no_routes", "stations_named"):
+            if key in s["bike"]:
+                re.compile(s["bike"][key])
+        # Systems sharing a zip share its address.
+        assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
+        assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
+
+
+def test_a_bus_agency_with_no_stated_rule_is_unclear_and_one_that_bars_bikes_is_none() -> None:
+    # The owner, 2026-12-18: "It's very rare to have transit not include bikes" (no stated rule:
+    # a bike on the rack, flagged), and Hagerstown "prohibits it" (in, for walk + transit).
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+    for s in systems.values():
+        if s["bike"].get("unclear"):
+            assert s["mode"] == "bus" and s["bike"]["vehicle"] == "all", s["id"]
+    assert systems["washington-county-transit"]["bike"]["vehicle"] == "none"
+    assert systems["washington-county-transit"]["bike"]["source"].endswith("WCT-Schedule.pdf")
+    assert systems["wintran"]["bike"].get("unclear") is True
+    assert not systems["breeze"]["bike"].get("unclear")
+
+
+def test_the_unclear_flag_reaches_the_schedule(tmp_path) -> None:
+    feed = _feed(tmp_path / "feed")
+    path = _systems(tmp_path / "systems.json")
+    doc = json.loads(path.read_text())
+    doc["systems"][0]["bike"]["unclear"] = True
+    doc["systems"][2]["bike"]["vehicle"] = "none"
+    path.write_text(json.dumps(doc))
+    built, _report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+    schedule = transit.parse(built)
+
+    assert [(s.id, s.unclear, s.vehicle) for s in schedule.systems] == [
+        ("ag-bus", True, "all"),
+        ("ag-rail", False, "all"),
+        ("ag-incline", False, "none"),
+    ]
+    # A bike boards none of the inclines' trips; on foot they all stay.
+    incline = next(p for p in built["patterns"] if p["route"] == "Monongahela Incline")
+    assert {d % 2 for deps in incline["trips"].values() for d in deps} == {0}
+
+
+def test_a_trip_rule_whose_feed_marks_no_trip_for_bikes_is_warned_of(tmp_path) -> None:
+    feed = _feed(tmp_path / "feed")
+    path = _systems(tmp_path / "systems.json")
+    doc = json.loads(path.read_text())
+    doc["systems"][2]["bike"]["vehicle"] = "trip"
+    path.write_text(json.dumps(doc))
+    built, report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+
+    # The test feed has no bikes_allowed column: the inclines' trips take no bike, and the build
+    # says so.
+    assert [line for line in report if "bikes_allowed" in line] == [
+        "ag-incline: no trip says bikes_allowed 1, so a bike boards none of its trips: check the"
+        " feed or set bike.vehicle in systems.json"
+    ]
+
+
+def test_commuter_coaches_take_no_bike_and_local_buses_keep_their_racks() -> None:
+    # Route numbers from the Loudoun and OmniRide feeds (routes.txt, 2026-12).
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+
+    def coach(system: str, route: str) -> bool:
+        return re.fullmatch(systems[system]["bike"]["no_routes"], route) is not None
+
+    # Loudoun: commuter (loudoun.gov/commuterbus, and the Frederick and Dale City pilots) and local.
+    for route in ("181", "182", "281", "284", "488", "581", "582", "681", "886"):
+        assert coach("loudoun", route), route
+    for route in ("54", "57", "62", "82", "312", "321", "391", "STLCH"):
+        assert not coach("loudoun", route), route
+    # OmniRide: Express, the lot connectors and route 60; Local and East-West keep racks.
+    for route in ("541", "611", "611-FR", "611FSTR", "612-WAR", "972-C", "60", "SLC"):
+        assert coach("omniride", route), route
+    for route in ("51", "65", "91", "95", "95-SS", "96"):
+        assert not coach("omniride", route), route
+
+
+def test_no_system_lies_wholly_outside_the_map() -> None:
+    ids = {s["id"] for s in json.loads(SYSTEMS.read_text())["systems"]}
+
+    # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg have no stop in any area.
+    assert not ids & {"hrt-tide", "valley-metro", "blacksburg-transit", "gltc"}
