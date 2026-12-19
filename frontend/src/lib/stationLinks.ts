@@ -110,9 +110,9 @@ export function stationLinksElement(station: Pick<Station, "name" | "metro" | "p
 export const STATION_NEAR_M = 400;
 
 /**
- * The station shown on the map nearest a spot, within STATION_NEAR_M, if it offers a page:
- * the road panel's way to a station's links for a rider who does not use a pointer (441b,
- * keyboard reachable).
+ * The station shown on the map nearest a spot, within STATION_NEAR_M, if it offers a page, or a stop of the transit
+ * layer's other systems (lib/transitStops.ts, `system` set) while a rail switch is on: the road panel's way to a
+ * station's links and times for a rider who does not use a pointer (441b, keyboard reachable).
  */
 export function stationNearSpot(
   stations: readonly Station[],
@@ -123,7 +123,10 @@ export function stationNearSpot(
 ): { station: Station; distanceM: number } | null {
   let best: { station: Station; distanceM: number } | null = null;
   for (const station of stations) {
-    if (visibleLines(station, visibility).length === 0 || stationLinks(station, slugs).length === 0) continue;
+    const shown = station.system
+      ? visibility.metro || visibility.marc
+      : visibleLines(station, visibility).length > 0 && stationLinks(station, slugs).length > 0;
+    if (!shown) continue;
     const distanceM = haversineM(station.point, point);
     if (distanceM <= maxM && (!best || distanceM < best.distanceM)) best = { station, distanceM };
   }

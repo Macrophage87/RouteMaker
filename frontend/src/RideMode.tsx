@@ -96,7 +96,7 @@ import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
 import { checkClosures } from "./lib/closureCheck.ts";
-import { STILL_MS, stillAtLight } from "./lib/gpsStill.ts";
+import { STILL_MS, stillAnchor, stillAtLight, type StillAnchor } from "./lib/gpsStill.ts";
 import { keepLeftRide, keepLeftRideDocked, keepLeftRidePast, keepLeftRideReplans, rideReplans, seeLeftRide, unseeLeftRide, type RideReplans } from "./lib/rideResume.ts";
 import { partyOf, type Bike, type Dials } from "./lib/dials.ts";
 import { haversineM, type LonLat } from "./lib/geo.ts";
@@ -2238,9 +2238,8 @@ export function RideMode({
   const lastRealFix = useRef<RideFix | null>(null);
   // When the last real fix came (Date.now()), never moved by the heartbeat: a watch failure shows by it (failureShown).
   const realFixAt = useRef(0);
-  // The last good fix and when it came (Date.now clock): what a rough fix at a light is weighed against (lib/gpsStill.ts).
-  const lastGoodFix = useRef<RideFix | null>(null);
-  const lastGoodAt = useRef(0);
+  // What a rough fix at a light is weighed against (Date.now clock; lib/gpsStill.ts).
+  const stillAt = useRef<StillAnchor | null>(null);
   // The latest fix was a rough one at a light: until another comes, the clock keeps time as the beats do (STILL_MS).
   const stillRef = useRef(false);
   const failureLater = useRef(0);
@@ -2347,12 +2346,9 @@ export function RideMode({
       // Poor fixes since the last good one: the GPS is weak, not just quiet (estimateStep reckons only then).
       // A rough fix at a light, where the last good one was (lib/gpsStill.ts): standing still, not weak GPS.
       // Not once the note is up: only a good fix takes it down, so it is never said twice over one weak spell.
-      const still = !gpsWeak.current.weak && stillAtLight(lastGoodFix.current, lastGoodAt.current, fix, lastFixAt.current);
+      const still = !gpsWeak.current.weak && stillAtLight(stillAt.current, fix, lastFixAt.current);
       stillRef.current = still;
-      if (fix.accuracyM <= POOR_FIX_M) {
-        lastGoodFix.current = fix;
-        lastGoodAt.current = lastFixAt.current;
-      }
+      stillAt.current = stillAnchor(stillAt.current, fix, lastFixAt.current);
       if (still) gpsWeak.current = { goodAt: lastFixAt.current, weak: false };
       poorSeen.current = fix.accuracyM > POOR_FIX_M && !still;
       const weighed = weighFix(gpsWeak.current, fix.accuracyM, lastFixAt.current, weakNoteAfterMs(modelRef.current, rideRef.current, estimateGround(), prefsRef.current.verbosity));
@@ -2684,7 +2680,7 @@ export function RideMode({
     }
     // Still at the light after a rough fix, and no fix since: no beat comes (the last fix was rough), so the weak-GPS
     // clock and the turn list's are kept here, up to STILL_MS after the last good fix (lib/gpsStill.ts).
-    if (stillRef.current && now - lastGoodAt.current <= STILL_MS) gpsWeak.current = { goodAt: now, weak: false };
+    if (stillRef.current && stillAt.current && now - stillAt.current.at <= STILL_MS) gpsWeak.current = { goodAt: now, weak: false };
     // After the line, the clock moves things on when no fix comes: the train's stops by the timetable, a walk not
     // seen to end by its planned time (lib/onward.ts).
     if (rideRef.current.arrived && onwardRef.current !== null && onwardActive(onwardParts, onwardRef.current)) followOnward(null);

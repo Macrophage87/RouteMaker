@@ -758,7 +758,7 @@ def test_the_ddot_set_aside_reads_the_tags_the_formula_read(tmp_path, monkeypatc
     monkeypatch.setattr(
         run_module.conflation,
         "overlay_road_facts",
-        lambda ways, facts, divided, separate: {PLAIN: overlaid},
+        lambda ways, facts, divided, separate, **_: {PLAIN: overlaid},
     )
     build_handlers(context, load_overrides=lambda: [])[Stage.CLASSIFY_STRESS]()
     result = context.stress_by_way[PLAIN]

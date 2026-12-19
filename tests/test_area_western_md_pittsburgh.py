@@ -31,14 +31,24 @@ OHIOPYLE = (-79.4948, 39.8687)
 MEYERSDALE = (-79.0247, 39.8137)
 MORGANTOWN = (-79.9559, 39.6295)
 BUTLER = (-79.8953, 40.8612)
+# West Virginia between Maryland's western tip and the home box, south to 38.2 (the owner,
+# 2026-12-17: "go to the western tip of Maryland and all the way down to the current box").
+BERKELEY_SPRINGS = (-78.2275, 39.6265)
+ROMNEY = (-78.7564, 39.3418)
+KEYSER = (-78.9761, 39.4407)
+MOOREFIELD = (-78.9692, 39.0626)
+SENECA_ROCKS = (-79.3700, 38.8346)
 INSIDE = (PITTSBURGH, CUMBERLAND, FROSTBURG, OAKLAND_MD, HANCOCK_MD, OHIOPYLE, MEYERSDALE,
-          MORGANTOWN, BUTLER)  # fmt: skip
-# Left out by the pick: Johnstown and Bedford PA. In a box but outside the outline: Berkeley
-# Springs WV (the strip's corner) and Kingwood WV (Preston County, beside Garrett's tip).
+          MORGANTOWN, BUTLER, BERKELEY_SPRINGS, ROMNEY, KEYSER, MOOREFIELD,
+          SENECA_ROCKS)  # fmt: skip
+# Left out by the pick: Johnstown and Bedford PA. In a box but outside the outline: Kingwood WV
+# (Preston County, beside Garrett's tip), and Harrisonburg VA, which is Virginia's.
 JOHNSTOWN = (-78.9220, 40.3267)
 BEDFORD = (-78.5039, 40.0187)
-BERKELEY_SPRINGS = (-78.2275, 39.6265)
 KINGWOOD = (-79.6834, 39.4718)
+HARRISONBURG = (-78.8689, 38.4496)
+# West of Maryland's tip: Parsons WV (Tucker County) stays out.
+PARSONS = (-79.6812, 39.0965)
 
 
 def joined(*names: str) -> dict:
@@ -87,6 +97,44 @@ def test_it_is_named_after_the_home_area(with_area) -> None:
     ]
 
 
+def test_a_point_in_both_areas_boxes_goes_by_the_outline(settings) -> None:
+    # Virginia is listed first and its north box reaches western Maryland and West Virginia.
+    settings.COVERAGE_JOINED = joined("virginia", NAME)
+    for place in (FROSTBURG, OAKLAND_MD, BERKELEY_SPRINGS, ROMNEY):
+        assert coverage.joined_area_of(*place) == NAME, place
+    assert coverage.joined_area_of(-78.46, 38.66) == "virginia"  # Luray, in the Shenandoah
+    assert coverage.joined_area_of(*HARRISONBURG) == "virginia"
+
+
+def test_the_outline_test_needs_no_shapely(settings, monkeypatch) -> None:
+    # The api image has GeoDjango's GEOS but not shapely (docker/requirements-api.txt).
+    import sys
+
+    for module in [m for m in sys.modules if m == "shapely" or m.startswith("shapely.")]:
+        monkeypatch.delitem(sys.modules, module)
+    monkeypatch.setitem(sys.modules, "shapely", None)
+    settings.COVERAGE_JOINED = joined("virginia", NAME)
+    assert coverage.joined_area_of(*ROMNEY) == NAME
+    assert coverage.joined_area_of(*HARRISONBURG) == "virginia"
+
+
+def test_in_both_boxes_and_neither_outline_the_first_listed_wins(settings, tmp_path) -> None:
+    def square(name: str, west: float, east: float) -> str:
+        ring = [[west, 39.0], [east, 39.0], [east, 39.2], [west, 39.2], [west, 39.0]]
+        path = tmp_path / f"{name}.geojson"
+        path.write_text(json.dumps({"type": "Polygon", "coordinates": [ring]}))
+        return str(path)
+
+    box = (-79.0, 39.0, -78.6, 39.2)  # beyond the home box, in both areas' boxes
+    settings.COVERAGE_JOINED = {
+        "first": {"boxes": [box], "outline": square("first", -79.0, -78.9)},
+        "second": {"boxes": [box], "outline": square("second", -78.7, -78.6)},
+    }
+    assert coverage.joined_area_of(-78.95, 39.1) == "first"
+    assert coverage.joined_area_of(-78.65, 39.1) == "second"
+    assert coverage.joined_area_of(-78.8, 39.1) == "first"  # in neither outline
+
+
 @pytest.mark.parametrize("names", [(NAME,), ("virginia", NAME)])
 def test_the_home_area_is_one_ring(settings, names) -> None:
     from shapely.geometry import Polygon, box
@@ -111,9 +159,10 @@ def test_the_clip_takes_the_outline_not_the_boxes(tmp_path, settings) -> None:
     context.joined_areas = tuple(b for boxes in coverage.joined().values() for b in boxes)
     context.joined_outlines = tuple(a["outline"] for a in settings.COVERAGE_JOINED.values())
     clip = shape(json.loads(run.clip_region(context, tmp_path).read_text())["geometry"])
-    for place in (*INSIDE, WHITE_HOUSE, (-77.4360, 37.5407)):  # and Richmond, Virginia's
+    # and Richmond and Harrisonburg, Virginia's
+    for place in (*INSIDE, WHITE_HOUSE, (-77.4360, 37.5407), HARRISONBURG):
         assert clip.contains(Point(*place)), place
-    for place in (JOHNSTOWN, BEDFORD, BERKELEY_SPRINGS, KINGWOOD):
+    for place in (JOHNSTOWN, BEDFORD, KINGWOOD, PARSONS):
         assert not clip.contains(Point(*place)), place
 
 
@@ -134,7 +183,7 @@ def test_every_box_is_needed_and_no_outline_overlaps_another() -> None:
     assert all(not box(*HOME).contains(b) for b in boxes)
     for place in INSIDE:
         assert outline.contains(Point(*place)), place
-    for place in (JOHNSTOWN, BEDFORD, BERKELEY_SPRINGS, KINGWOOD):
+    for place in (JOHNSTOWN, BEDFORD, KINGWOOD, HARRISONBURG, PARSONS):
         assert not outline.contains(Point(*place)), place
     # The clip is even-odd: no outline may overlap the home box or another joined area's.
     assert not outline.intersects(box(*HOME).buffer(-1e-9))

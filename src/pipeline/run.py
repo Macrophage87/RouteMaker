@@ -856,6 +856,7 @@ class ReferenceData:
                 facts=lane_overrides.apply(
                     agency_roads.RoadFacts.from_json(row["facts"]), row["coordinates"], overrides
                 ),
+                layer=row.get("layer"),
             )
             for row in json.loads(path.read_text())
         )
@@ -3776,7 +3777,11 @@ def build_handlers(
         # OSM maps as its own way - this way's, or another way's on one of its
         # blocks - stays there, never written onto the road (reviews r1, r2).
         overlays = conflation.overlay_road_facts(
-            context.ways, context.road_facts_by_way, divided_ways, separate_roads
+            context.ways,
+            context.road_facts_by_way,
+            divided_ways,
+            separate_roads,
+            urban_ways=reference.urban_way_ids,
         )
         precedence: Counter = Counter()
         # The District's matched ways, for the discrepancy report: (way, the
