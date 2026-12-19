@@ -1210,6 +1210,11 @@ function M.remap_way(tags, derived)
     out.bicycle = "no"
   end
 
+  -- A ferry that no bicycle key speaks for is closed to bicycles (`M.closes_unclear_ferry`).
+  if M.closes_unclear_ferry(tags) and out.bicycle == nil then
+    out.bicycle = "no"
+  end
+
   -- A one-way's direction against the traffic, as its cycle lanes say (`M.contraflow_reverse`).
   if not derived.no_bicycle then
     local reverse = M.contraflow_reverse(tags, out)
@@ -1460,6 +1465,23 @@ end
 -- upstream's transform reads already, now a tag the country table does not override. Path and
 -- cycleway are open by class in both, and footway and track have no US row.
 M.COUNTRY_OPENED_HIGHWAY = { pedestrian = true, bridleway = true }
+
+-- A boat with no bicycle rule in OSM carries no bicycle (ferry review, 2026-12-19).
+--
+-- Upstream's ferry branch (graph_upstream.lua, `elseif ferry or rail`) opens every mode,
+-- bicycles included, wherever the way names none: `default_val = "true"`, and `access=private`
+-- only marks it destination-only. So every `route=ferry` way in the map with no bicycle key was
+-- open to a bike: VDOT's Merry Point and Sunnybank ferries, which publish no bike rule, but also
+-- Busch Gardens' Rhine River Cruise, a Naples zoo's Primate Expedition Cruise, an Everglades
+-- airboat route and private landings. A ferry the operator says carries bikes is tagged so in
+-- OSM (`bicycle=yes`: Jamestown-Scotland, Oxford-Bellevue, the Potomac Water Taxi's lines), and
+-- that tag, or any key `M.speaks_of_bicycle` reads, keeps upstream's reading. The same rule as
+-- the rest of the map: where bike access is unclear, the way is closed. Only narrows. A way
+-- that is also a `highway` is left to that class's rules.
+function M.closes_unclear_ferry(tags)
+  return tags.route == "ferry" and tags.highway == nil and not M.speaks_of_bicycle(tags)
+end
+
 M.BICYCLE_SPEAKING_KEYS = { bicycle_road = true, cyclestreet = true, vehicle = true, sac_scale = true }
 
 --- Whether any key on the way speaks of a bicycle as upstream reads it: a `bicycle*` or
