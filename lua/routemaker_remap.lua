@@ -1471,18 +1471,17 @@ M.COUNTRY_OPENED_HIGHWAY = { pedestrian = true, bridleway = true }
 -- Upstream's ferry branch (`elseif ferry or rail`) opens every mode the way does not name, even
 -- on `access=private`, so park tour boats and private landings routed bikes. Any key
 -- `M.speaks_of_bicycle` reads (`bicycle=yes` on Jamestown-Scotland) keeps upstream's reading;
--- a way that is also a `highway` keeps its class's rules. A public car ferry stays open
+-- a way that is also a `highway` keeps its class's rules, and a public car ferry stays open
 -- (`M.ferry_bike_unclear`). Only narrows.
 function M.closes_unclear_ferry(tags)
   return tags.route == "ferry" and tags.highway == nil and not M.speaks_of_bicycle(tags)
     and not M.ferry_bike_unclear(tags)
 end
 
--- A public car ferry with no bicycle rule stays open to bicycles, its rule unclear. The owner,
--- 2026-12-19: "Make a note that there's unclear bicycle rules. However, It's not common for
--- ferries open to vehicles to not be open to bikes." Whether it carries cars is read from its
--- own tags as the OSM wiki (Tag:route=ferry) documents them: `motor_vehicle`, `motorcar`, `hgv`
--- or `motorcycle` granted, or `ferry=<road class>`, the road a car ferry carries.
+-- A public car ferry with no bicycle rule stays open to bicycles, its rule unclear: ferries
+-- open to vehicles are seldom closed to bikes (the owner, 2026-12-19). It carries cars when
+-- `motor_vehicle`, `motorcar`, `hgv` or `motorcycle` is granted, or `ferry=<road class>`
+-- (OSM wiki, Tag:route=ferry).
 M.FERRY_MOTOR_KEYS = { "motor_vehicle", "motorcar", "hgv", "motorcycle" }
 M.FERRY_MOTOR_GRANTS = { yes = true, designated = true, permissive = true }
 M.FERRY_ROAD_CLASSES = {
