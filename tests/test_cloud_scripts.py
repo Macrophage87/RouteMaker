@@ -3200,7 +3200,8 @@ def test_the_swap_installs_the_topo_lines_and_the_index_and_searches_it(fake, re
     assert not (data / "basemap" / ".contours.pmtiles.part").exists()
     assert (data / "photon" / "photon_data" / "node_1" / "segments").read_text() == "new index"
     assert (data / "photon.prev" / "photon_data" / "node_1" / "segments").read_text() == "old index"
-    assert not (data / "photon.next").exists() and not (data / "photon" / ".cloud-run").exists()
+    assert not (data / "photon.next").exists()
+    assert (data / "photon" / ".cloud-run").read_text().strip() == fake.url
     calls = fake.calls()
     # Stop, the two renames, then a recreate: a plain `up -d` keeps the old folder mounted.
     stop = calls.index("compose stop photon")
@@ -3284,3 +3285,88 @@ def test_on_the_beta_a_tampered_extra_is_not_installed(fake, beta, result) -> No
     assert done.returncode == 0, done.stdout + done.stderr
     assert "do not match out/SHA256SUMS" in done.stdout
     assert not (beta.data / "photon.next").exists()
+
+
+def test_a_slow_extra_never_holds_the_map_back(fake, home, extras_env) -> None:
+    extra = fake.root / "bin" / "slow-extra"
+    extra.write_text("#!/usr/bin/env bash\nsleep 30\n")
+    extra.chmod(0o755)
+
+    done, _ = box_run(
+        fake, home, "--contours", CLOUD_BOX_EXTRA=str(extra), CLOUD_EXTRAS_WAIT_S="1", **extras_env
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "is still running after the export's wait; this run goes without it" in done.stdout
+    assert (fake.in_bucket("out") / "SHA256SUMS").exists()
+    assert not (fake.in_bucket("out") / "contours.pmtiles").exists()
+
+
+def test_an_extra_asked_for_after_the_run_started_is_skipped(fake, home, extras_env) -> None:
+    (fake.dir / "rebuild_now_fails").touch()
+    first, _ = box_run(fake, home, **extras_env)
+    assert first.returncode != 0
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    again, _ = box(fake, "--photon", **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "SKIPPED (WARNING: asked for after this run started" in again.stdout
+    assert "curl" not in fake.calls()
+
+
+def test_a_failed_extra_is_tried_again_when_the_run_carries_on(fake, home, extras_env) -> None:
+    """A shutdown can stop Docker under a job, which then ends `failed`, not gone."""
+    (fake.dir / "contours_fails").touch()
+    (fake.dir / "rebuild_now_fails").touch()
+    first, _ = box_run(fake, home, "--contours", **extras_env)
+    assert first.returncode != 0
+    rc = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state" / "contours.rc"
+    for _ in range(50):
+        if rc.exists():
+            break
+        time.sleep(0.1)
+    assert rc.read_text().strip() != "0"
+    for name in ("contours_fails", "rebuild_now_fails"):
+        (fake.dir / name).unlink()
+
+    again, _ = box(fake, **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert (fake.in_bucket("out") / "contours.pmtiles").read_text() == "topo\n"
+
+
+def test_a_photon_next_built_here_by_hand_is_never_replaced(fake, result) -> None:
+    _, data = result
+    (data / "photon.next" / "photon_data").mkdir(parents=True)
+    (data / "photon.next" / "photon_data" / "mine").write_text("built by hand")
+    with_box_extras(fake, result)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "is not from this run (built by hand?)" in done.stdout
+    assert (data / "photon.next" / "photon_data" / "mine").read_text() == "built by hand"
+
+
+def test_a_second_swap_keeps_the_first_swaps_old_files(fake, beta, result) -> None:
+    (beta.data / "basemap").mkdir()
+    (beta.data / "basemap" / "contours.pmtiles").write_text("old topo")
+    (beta.data / "photon" / "photon_data" / "node_1").mkdir(parents=True)
+    (beta.data / "photon" / "photon_data" / "node_1" / "segments").write_text("old index")
+    shutil.copy(REPO / "scripts" / "import_photon.sh", beta.live / "scripts" / "import_photon.sh")
+    shutil.copy(REPO / "compose.yaml", beta.live / "compose.yaml")
+    with_box_extras(fake, result)
+    assert beta.run().returncode == 0
+    assert beta.run("--swap").returncode == 0
+
+    # Both steps again, as after a smoke test that failed.
+    assert beta.run().returncode == 0
+    done = beta.run("--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.data / "contours.pmtiles.previous").read_text() == "old topo"
+    old = beta.data / "photon.prev" / "photon_data" / "node_1" / "segments"
+    assert old.read_text() == "old index"
+    assert "the box's topo lines are served already" in done.stdout
+    assert not (fake.root / "incoming.box-extras").exists(), "the beta's copy goes after the swap"

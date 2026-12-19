@@ -10816,7 +10816,8 @@ run is not set up, and the weekly rebuild here goes on as before.
 
 Two extras, off unless asked for: `--contours` builds the topo lines and `--photon` the place
 search index (Photon), on the box, beside the rebuild. Pass them to `launch.sh` (or to
-`box-rebuild.sh`). A resumed run remembers them.
+`box-rebuild.sh`) when the run starts; one added to a run already under way is skipped. A
+resumed run remembers them.
 
 **`--photon` is the owner's yes to the download.** docs/DEPLOYMENT.md ("Photon", step 1) asks the
 owner before every download of GraphHopper's dump. Passing `--photon` on a launch is that yes,
@@ -10832,18 +10833,21 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
   serves Photon from, capped at 3 GB. Output: `photon.tar` (the index). MANIFEST.txt gets
   `photon_image=` and `photon_boxes=`.
 - **Failures are warnings.** A failed job prints a WARNING and the end of its log; the map still
-  comes home. A job a reboot stopped starts again when the run carries on.
+  comes home. A job that a reboot stopped, or that failed, starts again when the run carries on
+  (three starts at most; to allow more, delete its `state/<job>.rc` and `state/<job>.tries`).
 - **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (guesses).
   Without room, the extra is skipped with a numbered WARNING, and the run goes on without it.
 - **Memory:** PostGIS's cap drops by the jobs' caps (2 GB and 3 GB) while they are on.
 
-The export waits for the jobs (up to `--deadline-hours`). Both files go in `out/`, named on
+The export waits for the jobs for 3 hours at most, then goes on without a late one. Both files go
+in `out/`, named on
 `extras=` and listed in `SHA256SUMS`, which the import checks.
 
 At home, `import-result.sh` without `--swap` checks the index first: its Photon image must be the
 one `compose.yaml` serves, and its boxes this host's `RM_COVERAGE_AREAS`, compared as numbers
 (`-78.60` is `-78.6`). Then it unpacks it to `<DATA_ROOT>/photon.next`. A mismatch is a WARNING,
-and nothing is unpacked. The topo lines wait in the stage. `--swap`, after the routers:
+and nothing is unpacked. So is a `photon.next` already there that is not from this run (one
+built by hand is never replaced). The topo lines wait in the stage. `--swap`, after the routers:
 
 1. Topo lines: copied to `basemap/.contours.pmtiles.part`, then renamed over `contours.pmtiles`.
    The old file is kept as `<DATA_ROOT>/contours.pmtiles.previous` (outside `basemap/`, so
@@ -10856,7 +10860,8 @@ and nothing is unpacked. The topo lines wait in the stage. `--swap`, after the r
 
 On the beta, `import-result.sh --beta` does the same from the run's `out/`: it downloads the two
 files to `<RM_INCOMING>.box-extras`, checks them against `out/SHA256SUMS`, and `--swap` installs
-them before the smoke test.
+them before the smoke test, then deletes that folder. A second `--swap` keeps the first one's
+old files.
 
 Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 min, trim 4,
 import 4, upload 18 s, about 15 min in all; 3.79 million places, a 1.2 GB index; the install on

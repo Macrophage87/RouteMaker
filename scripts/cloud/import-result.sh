@@ -175,8 +175,14 @@ photon_unpack() {
 		extra_warn "the box's place search index covers $boxes, and this deployment's areas ($(env_value RM_COVERAGE_AREAS)) are $mine; not unpacked"
 		return 0
 	fi
-	if [ "$($SUDO cat "$next/.cloud-run" 2>/dev/null)" = "$url" ]; then
-		note "the box's place search index is unpacked already: $next"
+	if [ "$($SUDO cat "$next/.cloud-run" 2>/dev/null)" = "$url" ] ||
+		[ "$($SUDO cat "$data_root/photon/.cloud-run" 2>/dev/null)" = "$url" ]; then
+		note "the box's place search index is unpacked or served already"
+		return 0
+	fi
+	# One built here by hand (DEPLOYMENT.md, "Photon", step 2) is never replaced.
+	if $SUDO test -e "$next"; then
+		extra_warn "$next is there and is not from this run (built by hand?); the box's index is not unpacked"
 		return 0
 	fi
 	if ! members=$(tar -tf "$from/photon.tar") || grep -qvE '^\./([A-Za-z0-9._-]+/?)*$' <<<"$members" ||
@@ -205,6 +211,11 @@ contours_install() {
 	local new=$1 dir="${data_root:?}/basemap"
 	local part="$dir/.contours.pmtiles.part" old="$data_root/contours.pmtiles.previous"
 	[ -s "$new" ] || return 0
+	# Served already (a second --swap): the old file kept from the first stays as it is.
+	if $SUDO cmp -s "$new" "$dir/contours.pmtiles"; then
+		note "the box's topo lines are served already"
+		return 0
+	fi
 	if ! $SUDO test -d "$dir"; then
 		extra_warn "no $dir; the topo lines are not installed (they are at $new)"
 		return 0
@@ -230,10 +241,11 @@ contours_install() {
 # The place search index: DEPLOYMENT.md's swap (stop, photon -> photon.prev, photon.next ->
 # photon), then a recreate, so the container mounts the new folder, and test searches.
 photon_swap() {
-	local live="${data_root:?}/photon" back
+	local live="${data_root:?}/photon" back dc
 	local next="$live.next" prev="$live.prev"
 	[ "$($SUDO cat "$next/.cloud-run" 2>/dev/null)" = "$url" ] || return 0
-	back="docker compose stop photon; sudo rm -rf $live; sudo mv $prev $live; docker compose up -d --force-recreate photon"
+	if [ "$beta" = 1 ]; then dc=$bcompose; else dc="cd $live_dir && docker compose"; fi
+	back="$dc stop photon; sudo rm -rf $live; sudo mv $prev $live; $dc up -d --force-recreate photon"
 	note "swapping in the box's place search index (search is down for about a minute)"
 	if ! pcompose stop photon </dev/null; then
 		extra_warn "could not stop photon; the old place search index is still served ($next waits)"
@@ -241,7 +253,11 @@ photon_swap() {
 	fi
 	if $SUDO test -e "$prev"; then
 		note "removing the earlier swap's $prev"
-		$SUDO rm -rf "$prev"
+		if ! $SUDO rm -rf "$prev"; then
+			pcompose up -d --force-recreate photon </dev/null || true
+			extra_warn "could not remove $prev; the old place search index is still served"
+			return 0
+		fi
 	fi
 	# prepare_data_root.sh's empty folder goes (rmdir refuses anything else); a served one is kept.
 	if $SUDO test -d "$live" && ! $SUDO rmdir "$live" 2>/dev/null && ! $SUDO mv "$live" "$prev"; then
@@ -249,7 +265,7 @@ photon_swap() {
 		extra_warn "could not move $live aside; the old place search index is still served"
 		return 0
 	fi
-	$SUDO rm -f "$next/.cloud-run"
+	# The marker stays in the served folder: a second run of the import knows it is served.
 	if ! $SUDO mv "$next" "$live"; then
 		extra_warn "could not move $next into place; put the old one back: $back"
 		return 0
@@ -319,6 +335,17 @@ if [ "$beta" = 1 ]; then
 		for f in $(sed -n 's/^extras=//p' "$bx/MANIFEST.txt" | tail -n1); do
 			case "$f" in contours.pmtiles | photon.tar) wanted+=("$f") ;; esac
 		done
+		# Room for the files and the index unpacked beside them, with a margin of 1 GB.
+		local size need=1073741824
+		for f in ${wanted[@]+"${wanted[@]}"}; do
+			size=$(aws_ s3 ls "$url/out/$f" | awk 'NR == 1 { print $3 }')
+			need=$((need + ${size:-0} * 2))
+		done
+		if [ "$(df -B1 --output=avail "$bx" | tail -n1 | tr -d ' ')" -lt "$need" ]; then
+			extra_warn "too little room for the box's extras ($((need / 1073741824)) GB); the beta goes without them"
+			rm -rf "${bx:?}"
+			return 0
+		fi
 		for f in ${wanted[@]+"${wanted[@]}"}; do
 			note "downloading the box's $f from $url/out/"
 			if ! aws_ s3 cp "$url/out/$f" "$bx/$f" --only-show-errors ||
@@ -333,6 +360,7 @@ if [ "$beta" = 1 ]; then
 			return 0
 		fi
 		photon_unpack "$bx"
+		rm -f "${bx:?}/photon.tar"
 		echo "$url" >"$bx/.cloud-run"
 	}
 
@@ -466,6 +494,7 @@ if [ "$beta" = 1 ]; then
 	fi
 	if [ "$(cat "$bx/.cloud-run" 2>/dev/null)" = "$url" ]; then contours_install "$bx/contours.pmtiles"; fi
 	photon_swap
+	rm -rf "${bx:?}"
 	note "drawing the stress tiles again, in the background: $beta_state/predraw.log"
 	mkdir -p "$beta_state"
 	# Not holding the deploy lock (fd 8) for the pre-draw's hour.

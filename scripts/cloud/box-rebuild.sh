@@ -26,8 +26,9 @@
 #   images    docker compose build api rebuild
 #   extras    only with --contours or --photon: each starts as a background job
 #             (scripts/cloud/box-extra.sh) beside the rebuild, its output under
-#             ~/cloud-runs/<run>/extras/. A job a reboot stopped is started again on the next
-#             run of this command; one that fails is a warning
+#             ~/cloud-runs/<run>/extras/. A job a reboot stopped, or one that failed, is
+#             started again when the run carries on (three starts at most); a failure is a
+#             warning. To try one again by hand: delete state/<job>.rc and state/<job>.tries
 #   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
@@ -49,7 +50,7 @@
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
-#   export    first waits for the extras' jobs (up to --deadline-hours); then
+#   export    first waits for the extras' jobs (3 hours at most); then
 #             the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred, the rebuild's reports tarred (reports.tar, kept for
 #             reading; the import does not use it), the clipped OSM extract the build read
@@ -133,7 +134,7 @@
 # CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
 # CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
 # CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc], CLOUD_BOX_EXTRA [box-extra.sh beside this],
-# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25].
+# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_EXTRAS_WAIT_S [10800].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
@@ -430,8 +431,9 @@ for x in ${wanted[@]+"${wanted[@]}"}; do
 		on+=("$x")
 	elif [ -e "$state/$x.skipped" ]; then
 		sf_skip "WARNING: skipped earlier in this run for want of room"
-	elif done_already export; then
-		sf_skip "WARNING: the export is done already; this run goes without it"
+	elif [ -e "$state/fetch.done" ]; then
+		# Its room is only known before the run's own files are on the disk.
+		sf_skip "WARNING: asked for after this run started; this run goes without it"
 	elif [ "$free" -ge $((need + $(extra_gb "$x") * 1073741824)) ]; then
 		need=$((need + $(extra_gb "$x") * 1073741824))
 		touch "$state/$x.go"
@@ -634,8 +636,18 @@ job_state() {
 		echo running
 	fi
 }
+# Started at most three times in a run: a job a shutdown stopped may have ended `failed` (Docker
+# stopped under it) rather than gone, so a failed one is tried again when the run carries on.
 job_start() {
-	[ "$(job_state "$1")" = gone ] || return 0
+	local tries
+	tries=$(cat "$state/$1.tries" 2>/dev/null || echo 0)
+	case "$(job_state "$1")" in
+		gone) ;;
+		failed) [ "$tries" -lt 3 ] || return 0; rm -f "$state/$1.rc" ;;
+		*) return 0 ;;
+	esac
+	[ "$tries" -lt 3 ] || { note "WARNING: $(extra_label "$1") was started 3 times; not again"; return 0; }
+	echo $((tries + 1)) >"$state/$1.tries"
 	mkdir -p "$extras_dir"
 	note "starting $(extra_label "$1") in the background; its log is $extras_dir/$1.log"
 	(
@@ -926,10 +938,11 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 fi
 
 # --- export ------------------------------------------------------------------------------
-# The extras' jobs first, up to --deadline-hours more: launch.sh stops the box once
-# out/SHA256SUMS is there, so everything goes into out/ before it. A failed one is a warning.
+# The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
+# before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there, so
+# everything goes into out/ before it. A failed or late one is a warning.
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
-	jobs_deadline=$(($(date +%s) + ${CLOUD_DEADLINE_S:-$((deadline_hours * 3600))}))
+	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-10800}))
 	last_report=0
 	for x in "${on[@]}"; do
 		while [ "$(job_state "$x")" = running ] && [ "$(date +%s)" -lt "$jobs_deadline" ]; do
@@ -941,7 +954,7 @@ if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 		done
 		case "$(job_state "$x")" in
 			done) note "$(extra_label "$x") is built" ;;
-			running) note "WARNING: $(extra_label "$x") is still running after $deadline_hours hours; this run goes without it" ;;
+			running) note "WARNING: $(extra_label "$x") is still running after the export's wait; this run goes without it" ;;
 			*) note "WARNING: no $(extra_label "$x") from this run; the end of its log, $extras_dir/$x.log:"
 				tail -n 20 "$extras_dir/$x.log" 2>/dev/null || true ;;
 		esac
