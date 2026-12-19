@@ -1537,5 +1537,21 @@ end)()
   check("a rating on dirt stays", dirt["mtb:scale"] == "1", dirt["mtb:scale"])
 end)()
 
+-- Ferry review, 2026-12-19: upstream's ferry branch opened a boat that names no bicycle to
+-- bicycles (`default_val = "true"`), a park's tour boat as much as a road ferry.
+;(function()
+  for _, tags in ipairs({ { route = "ferry" }, { route = "ferry", access = "private" },
+      { route = "ferry", foot = "yes", motor_vehicle = "no" } }) do
+    local _, out = transform_way(tags)
+    check("a ferry that names no bicycle is closed to one",
+      out.bike_forward == "false" and out.bike_backward == "false", out.bike_forward)
+  end
+  local _, jamestown = transform_way({ route = "ferry", bicycle = "yes", motor_vehicle = "yes",
+    foot = "yes", duration = "00:20" })
+  check("a ferry tagged bicycle=yes stays open both ways",
+    jamestown.bike_forward == "true" and jamestown.bike_backward == "true", jamestown.bike_forward)
+  check("and is still a ferry", jamestown.ferry == "true", jamestown.ferry)
+end)()
+
 io.write(string.format("%d checks, %d failures\n", checks, failures))
 os.exit(failures == 0 and 0 or 1)

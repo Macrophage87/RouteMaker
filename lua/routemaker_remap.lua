@@ -1210,6 +1210,11 @@ function M.remap_way(tags, derived)
     out.bicycle = "no"
   end
 
+  -- A ferry that no bicycle key speaks for is closed to bicycles (`M.closes_unclear_ferry`).
+  if M.closes_unclear_ferry(tags) and out.bicycle == nil then
+    out.bicycle = "no"
+  end
+
   -- A one-way's direction against the traffic, as its cycle lanes say (`M.contraflow_reverse`).
   if not derived.no_bicycle then
     local reverse = M.contraflow_reverse(tags, out)
@@ -1460,6 +1465,16 @@ end
 -- upstream's transform reads already, now a tag the country table does not override. Path and
 -- cycleway are open by class in both, and footway and track have no US row.
 M.COUNTRY_OPENED_HIGHWAY = { pedestrian = true, bridleway = true }
+
+-- A ferry with no bicycle rule in OSM carries no bicycle (ferry review, 2026-12-19). Upstream's
+-- ferry branch (`elseif ferry or rail`) opens every mode the way does not name, even on
+-- `access=private`, so park tour boats and private landings routed bikes. Any key
+-- `M.speaks_of_bicycle` reads (`bicycle=yes` on Jamestown-Scotland) keeps upstream's reading;
+-- a way that is also a `highway` keeps its class's rules. Only narrows.
+function M.closes_unclear_ferry(tags)
+  return tags.route == "ferry" and tags.highway == nil and not M.speaks_of_bicycle(tags)
+end
+
 M.BICYCLE_SPEAKING_KEYS = { bicycle_road = true, cyclestreet = true, vehicle = true, sac_scale = true }
 
 --- Whether any key on the way speaks of a bicycle as upstream reads it: a `bicycle*` or

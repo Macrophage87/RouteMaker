@@ -1738,5 +1738,22 @@ for _, access in ipairs({ "agricultural", "forestry", "discouraged", "emergency"
       { stress_tier = 3 }).bicycle == "no")
 end
 
+-- A ferry with no bicycle rule in OSM is closed to bicycles (M.closes_unclear_ferry, ferry
+-- review 2026-12-19); one tagged for bicycles, either way, keeps its tag.
+check("an untagged ferry is closed to bicycles",
+  M.remap_way({ route = "ferry", name = "Rhine River Cruise" }).bicycle == "no")
+check("and a private one",
+  M.remap_way({ route = "ferry", access = "private" }).bicycle == "no")
+check("and a car ferry that names no bicycle",
+  M.remap_way({ route = "ferry", motor_vehicle = "yes" }).bicycle == "no")
+check("a ferry tagged bicycle=yes keeps it",
+  M.remap_way({ route = "ferry", bicycle = "yes", motor_vehicle = "yes" }).bicycle == nil)
+check("a ferry tagged bicycle=no is left as tagged",
+  M.remap_way({ route = "ferry", bicycle = "no" }).bicycle == nil)
+check("a ferry open to every vehicle keeps upstream's reading",
+  M.remap_way({ route = "ferry", vehicle = "yes" }).bicycle == nil)
+check("a road that also carries route=ferry is left to its class",
+  M.remap_way({ route = "ferry", highway = "residential" }).bicycle ~= "no")
+
 io.write(string.format("%d checks, %d failures\n", checks, failures))
 os.exit(failures == 0 and 0 or 1)
