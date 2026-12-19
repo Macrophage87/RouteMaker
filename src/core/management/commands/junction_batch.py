@@ -83,8 +83,8 @@ class Command(BaseCommand):
             out = Path(options["out"] or folder / "export")
             counts = jb.export(folder, out)
             self.stdout.write(
-                f"Wrote {out}/junctions-stress-delay.csv.gz and junction-nodes.tsv: "
-                + ", ".join(f"{n:,} {what}" for what, n in counts.items())
+                f"Wrote {out}/junctions-stress-delay.csv.gz, junction-nodes.tsv and "
+                "items.jsonl.gz: " + ", ".join(f"{n:,} {what}" for what, n in counts.items())
             )
             self.stdout.write(
                 "Nothing is loaded. Read `load_junction_raters <csv.gz> <tsv>` (dry) first; "

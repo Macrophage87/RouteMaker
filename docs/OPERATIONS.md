@@ -11158,8 +11158,8 @@ reaches the map until the owner loads the exported files. Each command's module 
 
 5. **Rate, tier by tier:**
 
-       junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 20000
-       junction_batch submit --dir /data/backups/junction-batch --tier 1 --limit 20000
+       junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 5000
+       junction_batch submit --dir /data/backups/junction-batch --tier 1 --limit 5000
        junction_batch status --dir /data/backups/junction-batch
        junction_batch collect --dir /data/backups/junction-batch   # again until none runs
        junction_batch submit --dir /data/backups/junction-batch --pass review
@@ -11167,7 +11167,8 @@ reaches the map until the owner loads the exported files. Each command's module 
        junction_batch submit --dir /data/backups/junction-batch --pass tiebreak
        junction_batch collect --dir /data/backups/junction-batch
 
-   A submit is refused when the month's spend, the batches still out and its estimate would pass
+   A submit holds its junctions in memory: keep `--limit` near 5,000 on the worker. A submit is
+   refused when the month's spend, the batches still out and its estimate would pass
    the month cap ($100, our default, unmeasured; `--cap` for one run). A junction missing from an
    answer, or failing its checks, is asked again by the next submit of its pass, three times at
    most. Run `submit` (first pass) again after a collect to ask those.
@@ -11178,7 +11179,8 @@ reaches the map until the owner loads the exported files. Each command's module 
 
    It writes `export/junctions-stress-delay.csv.gz` and `export/junction-nodes.tsv`: every rating
    already loaded, with the new ones added and any older junction that shares a node with a new
-   one replaced, because `load_junction_raters --confirm` replaces the whole table.
+   one replaced, because `load_junction_raters --confirm` replaces the whole table. And
+   `export/items.jsonl.gz`: the new junctions' facts, for `store_junction_facts`.
 
 7. **Loading is the owner's step.** Read the dry run, show it to the owner, and load only once he
    has confirmed this export:
@@ -11187,4 +11189,4 @@ reaches the map until the owner loads the exported files. Each command's module 
            /data/backups/junction-batch/export/junctions-stress-delay.csv.gz \
            /data/backups/junction-batch/export/junction-nodes.tsv
        # the same with --confirm, after the owner's yes; then mark_all_way_stops, and
-       # store_junction_facts items.jsonl.gz --rated <day> (dry, then --confirm)
+       # store_junction_facts export/items.jsonl.gz --rated <day> (dry, then --confirm)

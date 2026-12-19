@@ -497,8 +497,15 @@ def candidates(
             and is_open(j)
             and disagree(a["first"]["answer"], a["review"]["answer"])
         ]
+    if limit is not None and pass_ != "review":
+        order = order[:limit]  # only the items asked are read: all would not fit the worker
     wanted = set(order)
-    items = {i["id"]: i for i in read_items(folder, wanted)}
+    # Streamed, and a review keeps only the items that need one: most first answers do not.
+    items = {
+        i["id"]: i
+        for i in read_items(folder, wanted)
+        if pass_ != "review" or needs_review(answers[i["id"]]["first"]["answer"], i)
+    }
     out = []
     for junction in order:
         item = items.get(junction)
@@ -507,9 +514,7 @@ def candidates(
         if pass_ == "first":
             out.append((OPUS if jp.complex_kind(item) else SONNET, item, None))
         elif pass_ == "review":
-            first = answers[junction]["first"]["answer"]
-            if needs_review(first, item):
-                out.append((OPUS, item, {junction: [first]}))
+            out.append((OPUS, item, {junction: [answers[junction]["first"]["answer"]]}))
         else:
             both = [answers[junction][p]["answer"] for p in ("first", "review")]
             out.append((OPUS, item, {junction: both}))
@@ -758,7 +763,8 @@ def _value(move, key):
 
 
 def export(folder: Path, out: Path) -> dict[str, int]:
-    """Write `junctions-stress-delay.csv.gz` and `junction-nodes.tsv` to `out`: every junction
+    """Write `junctions-stress-delay.csv.gz`, `junction-nodes.tsv` and the new junctions'
+    `items.jsonl.gz` to `out`: every junction
     answered here (and each quiet group's members, with its representative's rating), and every
     rating already loaded (`JunctionRater`) except the junctions that share a node with one
     answered here, which the new rating replaces. So a load of these files keeps every earlier
@@ -779,10 +785,14 @@ def export(folder: Path, out: Path) -> dict[str, int]:
     rep_of = {m: (reps[g], g) for g, ms in members.items() if g in reps for m in ms}
     rated = {j for j, a in answers.items() if final(a)}
     new = rated | {m for m, (rep, _) in rep_of.items() if rep in rated}
-    facts = {
-        i["id"]: (i.get("state") or "", _kind(i), control_tagged(i), _names(i))
-        for i in read_items(folder, new)
-    }
+    out.mkdir(parents=True, exist_ok=True)
+    facts = {}
+    # The new junctions' items, for `store_junction_facts`: the work folder's whole file would
+    # also overwrite the facts of rated junctions not asked here, and clear their `changed`.
+    with gzip.open(out / "items.jsonl.gz", "wt", encoding="utf-8") as kept_items:
+        for i in read_items(folder, new):
+            facts[i["id"]] = (i.get("state") or "", _kind(i), control_tagged(i), _names(i))
+            kept_items.write(json.dumps(i, separators=(",", ":")) + "\n")
     new &= set(facts)
     places: dict[str, list[tuple[int, float, float]]] = {}
     with open(folder / "junction-nodes.tsv", encoding="utf-8", newline="") as rows:
@@ -801,7 +811,6 @@ def export(folder: Path, out: Path) -> dict[str, int]:
         if new_nodes
         else set()
     )
-    out.mkdir(parents=True, exist_ok=True)
     counts = {"new junctions": 0, "kept junctions": 0, "replaced junctions": len(replaced)}
     with (
         gzip.open(out / "junctions-stress-delay.csv.gz", "wt", encoding="utf-8", newline="") as f,

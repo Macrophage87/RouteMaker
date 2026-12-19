@@ -69,6 +69,7 @@ WAY_KEYS = (
     "ref",
     "service",
     "footway",
+    "cycleway",
     "junction",
     "oneway",
     "lanes",

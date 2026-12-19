@@ -138,6 +138,8 @@ def test_complex_kinds_go_to_opus_and_requests_hold_one_model(tmp_path):
     assert [(r.model, r.ids) for r in requests] == [
         (jb.SONNET, ["j1", "j2"]), (jb.SONNET, ["j3"]), (jb.OPUS, ["j9"]),
     ]  # fmt: skip
+    limited = jb.candidates(folder, "first", {"batches": {}, "tries": {}}, {}, limit=2)
+    assert [i["id"] for _, i, _ in limited] == ["j1", "j2"]
 
 
 def test_an_answer_is_checked_against_the_ids_sent():
@@ -301,6 +303,9 @@ def test_export_merges_with_every_rating_already_loaded(tmp_path):
         rows = list(csv.DictReader(f))
     junctions = {r["junction"] for r in rows}
     assert junctions == {"jkeep", "j1", "j5", "j6", "j7"}
+    # The facts to store are the new junctions' only.
+    with gzip.open(tmp_path / "export" / "items.jsonl.gz", "rt") as f:
+        assert {json.loads(line)["id"] for line in f} == {"j1", "j5", "j6", "j7"}
     keep = [r for r in rows if r["junction"] == "jkeep"]
     assert [(r["movement"], r["stress"], r["control_tagged"]) for r in keep] == [
         ("cross", "3.5", "signal")
