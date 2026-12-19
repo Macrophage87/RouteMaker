@@ -271,9 +271,20 @@ def cost(model: str, usage, batch: bool = True) -> float:
     wrote = int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
     read = int(getattr(usage, "cache_read_input_tokens", 0) or 0)
     out = int(getattr(usage, "output_tokens", 0) or 0)
+    # Priced by the model that answered: with the fallback it may not be the one asked.
     price_in, price_write, price_read, price_out = PRICES[model]
     usd = (fresh * price_in + wrote * price_write + read * price_read + out * price_out) / 1e6
     return usd * (DISCOUNT if batch else 1.0)
+
+
+def answered_by(message, asked: str) -> str:
+    """The priced model that wrote `message`: with the fallback it may not be the one asked."""
+    named = getattr(message, "model", None)
+    if isinstance(named, str):
+        for model in PRICES:
+            if named.startswith(model):
+                return model
+    return asked
 
 
 def tokens(usage) -> tuple[int, int]:
@@ -565,10 +576,10 @@ def submit(client, folder: Path, requests: list[Ask], cap: float = MONTH_CAP_USD
     for start in range(0, len(requests), REQUESTS_PER_BATCH):
         part = requests[start : start + REQUESTS_PER_BATCH]
         ids = {f"r{start + k:05d}": ask for k, ask in enumerate(part)}
-        batch = client.messages.batches.create(
-            requests=[{"custom_id": cid, "params": ask.params()} for cid, ask in ids.items()]
-        )
-        (folder / "requests" / f"{batch.id}.json").write_text(
+        # Written before the batch is made and renamed after, so a crash in between leaves
+        # `requests/next.json`: a batch billed but not tracked (`status` warns of it).
+        held = folder / "requests" / "next.json"
+        held.write_text(
             json.dumps(
                 {
                     "requests": {cid: ask.ids for cid, ask in ids.items()},
@@ -576,6 +587,10 @@ def submit(client, folder: Path, requests: list[Ask], cap: float = MONTH_CAP_USD
                 }
             )
         )
+        batch = client.messages.batches.create(
+            requests=[{"custom_id": cid, "params": ask.params()} for cid, ask in ids.items()]
+        )
+        held.rename(folder / "requests" / f"{batch.id}.json")
         found["batches"][batch.id] = {
             "pass": part[0].pass_,
             "submitted": timezone.now().isoformat(),
@@ -632,7 +647,7 @@ def _write(folder: Path, rows: list[dict]) -> None:
 
 def _take(folder, found, done, pass_, model, batch, message, ids, batch_price=True) -> list[str]:
     """Count one answer's spend and keep what passes; returns the ids to ask again."""
-    done.usd += cost(model, message.usage, batch_price)
+    done.usd += cost(answered_by(message, model), message.usage, batch_price)
     inp, out = tokens(message.usage)
     done.input_tokens += inp
     done.output_tokens += out
@@ -689,7 +704,7 @@ def collect(client, folder: Path) -> Collected:
                 continue
             message = result.result.message
             if message.stop_reason == "refusal":
-                done.usd += cost(model, message.usage)
+                done.usd += cost(answered_by(message, model), message.usage)
                 refused.append((pass_, model, ids))
                 continue
             again(pass_, _take(folder, found, done, pass_, model, batch_id, message, ids))

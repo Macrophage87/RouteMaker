@@ -11144,13 +11144,13 @@ reaches the map until the owner loads the exported files. Each command's module 
    line shown.
 
 4. **The canary first** (once, and after any change to the brief or the models): a folder holding
-   the pilot's 300 junctions (`reports/junction-token-trial/data/pilot-inputs.jsonl` copied as
-   `items.jsonl`; no `priority.tsv`, so every item is sent), then:
+   the pilot's 300 junctions (`reports/junction-token-trial/data/pilot-inputs.jsonl.gz` copied as
+   `items.jsonl.gz`; no `priority.tsv`, so every item is sent), then:
 
        junction_batch estimate --dir <canary> --count
        junction_batch submit --dir <canary>
        junction_batch collect --dir <canary>      # again until no batch is running
-       junction_batch compare --dir <canary> --pilot junction-pilot-stress-delay.csv
+       junction_batch compare --dir <canary> --pilot reports/junction-token-trial/data/junction-pilot-stress-delay.csv
 
    `compare` gives, per movement, the share within half a level of the pilot's Opus-high answers
    and the share agreeing whether the movement can be made; `collect` prints the measured output

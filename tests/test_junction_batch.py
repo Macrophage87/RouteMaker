@@ -352,3 +352,13 @@ def test_the_state_is_one_row(tmp_path):
     jb.save(jb.state())
     assert BikeshareFeedCache.objects.filter(key=jb.KEY).count() == 1
     assert jb.state()["spent_usd"] == 3.0
+
+
+def test_an_answer_is_priced_by_the_model_that_wrote_it():
+    from types import SimpleNamespace
+
+    from core import junction_batch as jb
+
+    assert jb.answered_by(SimpleNamespace(model="claude-opus-5-5"), jb.SONNET) == jb.OPUS
+    assert jb.answered_by(SimpleNamespace(model=None), jb.SONNET) == jb.SONNET
+    assert jb.answered_by(SimpleNamespace(model="some-other-model"), jb.SONNET) == jb.SONNET

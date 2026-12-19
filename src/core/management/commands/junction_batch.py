@@ -142,6 +142,11 @@ class Command(BaseCommand):
 
     def _status(self, folder: Path) -> None:
         found = jb.state()
+        if (folder / "requests" / "next.json").exists():
+            self.stdout.write(
+                "WARNING: requests/next.json is left from a submit that stopped mid-way: a batch "
+                "may be billed but untracked. Check the Console's batches before submitting."
+            )
         answers = jb.read_answers(folder)
         for pass_ in jb.PASSES:
             n = sum(1 for a in answers.values() if pass_ in a)
