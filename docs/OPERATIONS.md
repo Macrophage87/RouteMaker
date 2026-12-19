@@ -79,6 +79,7 @@ Contents:
 - [Deployment actions](#deployment-actions)
 - [Build ids](#build-ids)
 - [After a host restart: the postgis bind race](#after-a-host-restart-the-postgis-bind-race)
+- [postgis runs under an init](#postgis-runs-under-an-init)
 - [Wedged jobs](#wedged-jobs)
 - [Rolling back a rebuild](#rolling-back-a-rebuild)
 - [A SwapUndoIncomplete alert or an interrupted swap](#a-swapundoincomplete-alert-or-an-interrupted-swap)
@@ -96,6 +97,7 @@ Contents:
 - [Phone app (v0.8.0)](#phone-app-v080)
 - [Fixing OSM from a ride (scripts/osm_edit.py)](#fixing-osm-from-a-ride-scriptsosm_editpy)
 - [Off-grid way back: the offline road network](#off-grid-way-back-the-offline-road-network)
+- [Junction ratings through the API](#junction-ratings-through-the-api)
 
 <!-- /CONTENTS -->
 
@@ -11181,3 +11183,87 @@ open a pack that lacks the roads there, and falls back to its own mile).
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
   and, where it has a name, its street ("The planned route is 400 feet to the northeast. It
   is on Beach Drive."), and draws the way back to it on the map.
+
+## Junction ratings through the API
+
+The owner, 2026-12-19: rate the new map areas' junctions (Virginia, western Maryland, West
+Virginia, Pittsburgh; priced by the old formula until rated) through the Claude API, as Message
+Batches with the brief cached, from a ranked list. Run by hand, never on a schedule. Nothing
+reaches the map until the owner loads the exported files. Each command's module says the rules:
+`core.junction_export`, `core.junction_priority`, `core.junction_batch`.
+
+1. **Export the junctions** on the build host, from the live map and the extract it was built
+   from (after a cloud rebuild, `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf`),
+   under the heavy-job lock with 3,000 MB free (it reads the whole extract once):
+
+       flock <heavy.lock> docker compose exec -T rebuild ./manage.py junction_export \
+           --pbf /data/extracts/source.osm.pbf --out /data/rebuild/junction-batch \
+           --area virginia --unrated --states-pbf /data/extracts/merged.osm.pbf </dev/null
+
+   `--area` takes a map area's name (or `--box west,south,east,north`; every area by default);
+   `--unrated` leaves out junctions that already have a rating; `--states-pbf` (the unclipped
+   merged extract) gives each junction its state, else only its area. It writes
+   `items.jsonl.gz` and `junction-nodes.tsv`. County is not written (no county boundaries here).
+
+2. **Rank them:**
+
+       docker compose exec -T rebuild ./manage.py junction_priority --dir /data/rebuild/junction-batch
+
+   It writes `priority.tsv` and prints the counts by tier and by area and state, and an estimate
+   of each tier's first pass in dollars. Tiers: skip (every rideable leg 4 or more, paths only,
+   or rated with unchanged facts), 1 (a calm leg meets a busy one, or a ramp or slip lane), 2 (any
+   other busy leg), 3 (quiet: one representative a group of alike junctions is rated).
+
+3. **Move the folder to the worker**, which has the Claude credentials and mounts only the
+   backups folder: copy it to `<DATA_ROOT>/backups/junction-batch/` on the beta (only
+   `.dump.age` files leave that folder for the PC, so these stay put). Every `junction_batch`
+   command below runs there, in the worker: `docker compose exec -T worker ./manage.py` and the
+   line shown.
+
+4. **The canary first** (once, and after any change to the brief or the models): a folder holding
+   the pilot's 300 junctions (`reports/junction-token-trial/data/pilot-inputs.jsonl.gz` copied as
+   `items.jsonl.gz`; no `priority.tsv`, so every item is sent), then:
+
+       junction_batch estimate --dir <canary> --count
+       junction_batch submit --dir <canary>
+       junction_batch collect --dir <canary>      # again until no batch is running
+       junction_batch compare --dir <canary> --pilot reports/junction-token-trial/data/junction-pilot-stress-delay.csv
+
+   `compare` gives, per movement, the share within half a level of the pilot's Opus-high answers
+   and the share agreeing whether the movement can be made; `collect` prints the measured output
+   tokens a junction, which replace the estimate's guess (`OUT_TOKENS_GUESS`).
+
+5. **Rate, tier by tier:**
+
+       junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 5000
+       junction_batch submit --dir /data/backups/junction-batch --tier 1 --limit 5000
+       junction_batch status --dir /data/backups/junction-batch
+       junction_batch collect --dir /data/backups/junction-batch   # again until none runs
+       junction_batch submit --dir /data/backups/junction-batch --pass review
+       junction_batch collect --dir /data/backups/junction-batch
+       junction_batch submit --dir /data/backups/junction-batch --pass tiebreak
+       junction_batch collect --dir /data/backups/junction-batch
+
+   A submit holds its junctions in memory: keep `--limit` near 5,000 on the worker. A submit is
+   refused when the month's spend, the batches still out and its estimate would pass
+   the month cap ($100, our default, unmeasured; `--cap` for one run). A junction missing from an
+   answer, or failing its checks, is asked again by the next submit of its pass, three times at
+   most. Run `submit` (first pass) again after a collect to ask those.
+
+6. **Export the loader's files:**
+
+       junction_batch export --dir /data/backups/junction-batch
+
+   It writes `export/junctions-stress-delay.csv.gz` and `export/junction-nodes.tsv`: every rating
+   already loaded, with the new ones added and any older junction that shares a node with a new
+   one replaced, because `load_junction_raters --confirm` replaces the whole table. And
+   `export/items.jsonl.gz`: the new junctions' facts, for `store_junction_facts`.
+
+7. **Loading is the owner's step.** Read the dry run, show it to the owner, and load only once he
+   has confirmed this export:
+
+       docker compose exec -T worker ./manage.py load_junction_raters \
+           /data/backups/junction-batch/export/junctions-stress-delay.csv.gz \
+           /data/backups/junction-batch/export/junction-nodes.tsv
+       # the same with --confirm, after the owner's yes; then mark_all_way_stops, and
+       # store_junction_facts export/items.jsonl.gz --rated <day> (dry, then --confirm)
