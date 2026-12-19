@@ -6,7 +6,8 @@
  * to the station's WMATA page or the MARC Penn Line timetable (OWNER-DECISIONS
  * 441b-441e; lib/stationLinks.ts). The card also says each line's times now,
  * scheduled (lib/stationTimes.ts): fetched when the card opens, and shown in
- * the hover card too once they are known.
+ * the hover card too once they are known. A commuter line's card has a
+ * Timetable button: today's trains, fetched on press (lib/stationTimetable.ts).
  */
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, PointLike } from "maplibre-gl";
@@ -16,7 +17,7 @@ import type { LonLat } from "./lib/geo.ts";
 import { focusBackTarget } from "./lib/mapGlue.ts";
 import { RailCards } from "./lib/railCards.ts";
 import { stationLinksElement } from "./lib/stationLinks.ts";
-import { BUSES_LABEL, TIMES_LABEL, cachedStationTimes, requestStationTimes, stationCardRows, type TimesRow } from "./lib/stationTimes.ts";
+import type { TimesRow } from "./lib/stationTimes.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import { RAIL_LAYERS, STATION_MIN_ZOOM, STOP_LAYERS, railHitFrom, stationNear, type RailHit } from "./lib/railLayer.ts";
 import {
@@ -106,8 +107,33 @@ function fillTimes(list: HTMLElement, rows: readonly TimesRow[]) {
   list.hidden = rows.length === 0;
 }
 
-function timesRows(options: RailInteractionOptions, times: StationTimes | null | undefined): TimesRow[] {
-  return stationCardRows(times, options.visibility());
+/**
+ * The times' code (lib/stationTimes.ts), loaded as the first card opens, with its times on their way: not in the first
+ * load. Its answers are kept in it, so a card with none loaded has none to show yet.
+ */
+type TimesModule = typeof import("./lib/stationTimes.ts");
+let timesModule: TimesModule | null = null;
+const loadTimes = () => import("./lib/stationTimes.ts").then((m) => (timesModule = m));
+
+/** The station's times in its list, named "Trains" (a bus stop's "Buses"). */
+function showTimes(m: TimesModule, list: HTMLElement, station: Station, options: RailInteractionOptions, times: StationTimes | null | undefined) {
+  list.setAttribute("aria-label", station.bus ? m.BUSES_LABEL : m.TIMES_LABEL);
+  fillTimes(list, m.stationCardRows(times, options.visibility()));
+}
+
+/** The card's Timetable button, after its times: today's trains, loaded and asked on its first press (lib/stationTimetable.ts). */
+function timetableButton(m: TimesModule, station: Station, options: RailInteractionOptions, refit: () => void): HTMLElement {
+  const wrap = document.createElement("div");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary station-timetable-button";
+  button.textContent = m.TIMETABLE_WORD;
+  button.setAttribute("aria-expanded", "false");
+  button.addEventListener("click", () => {
+    void import("./lib/stationTimetable.ts").then((m) => m.toggleTimetable(button, station.point, options.visibility(), refit));
+  });
+  wrap.append(button);
+  return wrap;
 }
 
 function summary(station: Station, options: RailInteractionOptions, elevatorTapped: boolean): HTMLElement {
@@ -137,8 +163,8 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   if (!closed) {
     const times = document.createElement("ul");
     times.className = "station-times";
-    times.setAttribute("aria-label", station.bus ? BUSES_LABEL : TIMES_LABEL);
-    fillTimes(times, timesRows(options, cachedStationTimes(station.point, undefined, station.bus)));
+    times.hidden = true;
+    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus));
     root.append(times);
   }
   // The files list no ways in for another system's stop: nothing to say.
@@ -273,10 +299,17 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       fitCard(popup);
       // The times now (scheduled), filled in when they come; none where the server has no timetable.
       const times = content.querySelector<HTMLElement>(".station-times");
+      let timetable: HTMLElement | null = null;
       if (times) {
-        void requestStationTimes(station.point, { bus: station.bus }).then((answer) => {
+        void loadTimes().then(async (m) => {
+          const answer = await m.requestStationTimes(station.point, { bus: station.bus });
           if (!(popup.isOpen() && times.isConnected)) return;
-          fillTimes(times, timesRows(options, answer));
+          // A commuter line's: the rest of today's trains, on press.
+          if (!station.bus && !timetable && m.hasTimetable(answer, options.visibility())) {
+            timetable = timetableButton(m, station, options, () => fitCard(popup));
+            times.after(timetable);
+          }
+          showTimes(m, times, station, options, answer);
           fitCard(popup);
         });
       }
@@ -288,6 +321,7 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
         if (name) name.textContent = closed ? `${station.name}, closed: ${closed}` : station.name;
         content.classList.toggle("station-closed", closed !== null);
         if (times) times.hidden = closed !== null || times.childElementCount === 0;
+        if (timetable) timetable.hidden = closed !== null;
         fitCard(popup);
       });
       return popup;

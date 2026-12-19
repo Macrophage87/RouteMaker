@@ -1271,6 +1271,42 @@ def test_a_short_turn_heads_the_way_its_route_does_and_each_departure_takes_its_
     assert (later[0].toward, later[0].depart) == ("Delta", 16 * 60 + 20)
 
 
+def test_a_commuter_lines_timetable_is_the_rest_of_its_trains_today_each_way_by_last_stop():
+    """The owner, 2026-12-19: "Add the timetables ... for the commuter rail stops"."""
+    branch = _branch_schedule()
+    bravo = list(branch.stops[1].point)
+    found = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 0))
+    # Toward Delta: the short turn to Charlie, then the 16:00 (at Bravo 16:20 by the evening's
+    # run times); toward Alpha: Charlie's short turn, then Delta's train. Each its own last stop.
+    assert [t.departures for t in found] == [
+        ((14 * 60 + 5, "Charlie"), (16 * 60 + 20, "Delta")),
+        ((14 * 60 + 30, "Alpha"), (14 * 60 + 50, "Alpha")),
+    ]
+    # Later, only what is left.
+    later = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 40))
+    assert [t.departures for t in later] == [
+        ((16 * 60 + 20, "Delta"),),
+        ((14 * 60 + 50, "Alpha"),),
+    ]
+
+
+def test_a_frequent_line_has_no_timetable_and_after_midnight_it_is_the_new_days(schedule):
+    morning = transit.station_times(schedule, UNION_STATION, at(2026, 9, 30, 8, 0))
+    red, camden, penn = morning
+    assert red.kind == "every" and red.departures == ()
+    assert [m for m, _t in camden.departures] == [16 * 60 + 30, 17 * 60 + 10, 17 * 60 + 50]
+    assert penn.departures[0] == (8 * 60, "Baltimore Penn Station")
+    assert [m for m, _t in penn.departures] == sorted({m for m, _t in penn.departures})
+    # Before Metro opens its next trains are said, but its timetable is not a commuter line's.
+    night = transit.station_times(schedule, UNION_STATION, at(2026, 10, 1, 1, 30))
+    assert [(t.route, t.kind, bool(t.departures)) for t in night] == [
+        ("Red Line", "next", False),
+        ("Camden Line", "next", True),
+        ("Penn Line", "next", True),
+    ]
+    assert night[2].service_day == date(2026, 10, 1) and night[2].departures[0][0] == 6 * 60
+
+
 def test_the_planner_and_the_station_card_time_a_train_alike_across_a_band_edge() -> None:
     # The 2:50 pm from Alpha runs on midday times (10 min to Bravo): it leaves Bravo at 3:00,
     # though a request at 3:01 is in the evening rush (20 min). Neither the planner nor the card
@@ -3065,6 +3101,38 @@ class TestApi:
         far = client.get("/api/transit/station-times", {"lon": -77.5, "lat": 38.5}).json()
         assert far["lines"] == []
         assert client.get("/api/transit/station-times").status_code in (400, 422)
+
+    def test_a_stations_timetable_is_asked_for_and_only_a_commuter_lines(
+        self, client, installed
+    ) -> None:
+        lon, lat = UNION_STATION
+        asked = {"lon": lon, "lat": lat, "at": "2026-09-30T08:00:00"}
+        plain = client.get("/api/transit/station-times", asked).json()
+        assert all(line["departures"] is None for line in plain["lines"])
+        body = client.get("/api/transit/station-times", {**asked, "all": 1}).json()
+        red, camden, penn = body["lines"]
+        assert red["departures"] is None
+        assert [(d["time"], d["toward"]) for d in camden["departures"]] == [
+            ("4:30 pm", "Camden Station"),
+            ("5:10 pm", "Camden Station"),
+            ("5:50 pm", "Camden Station"),
+        ]
+        assert penn["departures"][0] == {
+            "time": "8:00 am",
+            "at": "2026-09-30T08:00:00-04:00",
+            "toward": "Baltimore Penn Station",
+        }
+        # The next train is unchanged, and a bus stop's card has no timetable.
+        assert (penn["time"], penn["at"]) == ("8:00 am", "2026-09-30T08:00:00-04:00")
+        bus = client.get("/api/transit/station-times", {**asked, "all": 1, "bus": 1}).json()
+        assert all(line["departures"] is None for line in bus["lines"])
+        # After midnight: the new day's trains, timed on that day.
+        night = client.get(
+            "/api/transit/station-times",
+            {"lon": lon, "lat": lat, "at": "2026-10-01T01:30:00", "all": 1},
+        ).json()
+        penn = next(line for line in night["lines"] if line["line"] == "Penn Line")
+        assert penn["departures"][0]["at"] == "2026-10-01T06:00:00-04:00"
 
     def test_a_stations_times_are_a_503_where_no_schedule_can_be_read(
         self, client, settings, tmp_path
