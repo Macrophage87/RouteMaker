@@ -25,10 +25,15 @@ answer's usage against a month cap, state in one `BikeshareFeedCache` row (`KEY`
   `TRIES` times. A declined request (`refusal`) is asked again at once, outside the batch, with
   the server-side fallback (a batch cannot carry `fallbacks`).
 - **Spend.** Before a submit the requests' cost is estimated (`estimate`: the input measured in
-  characters, `CHARS_PER_TOKEN`; the output `OUT_TOKENS_GUESS` a junction, a guess until the
-  canary measures it) and the submit is refused if the month's spend, the batches still out and
-  this estimate would pass `MONTH_CAP_USD`. Each answer's own usage is counted after
+  characters, `CHARS_PER_TOKEN`; the output `OUT_TOKENS` a junction by pass and model, both
+  measured on the 2026-12-19 canary) and the submit is refused if the month's spend, the batches
+  still out and this estimate would pass `MONTH_CAP_USD`. Each answer's own usage is counted after
   (`PRICES`, with the batch discount).
+- **One client a run** (`run`, `Caller`). Beta's workload-identity token file can be exchanged
+  once: the first exchange in a refresh window works, later ones get 401 until the next refresh
+  (the canary, 2026-12-19; inferred, not confirmed). So `run` does every pass with one client;
+  on a 401 it waits for the token file to be rewritten and makes a new client; and before each
+  call it waits out the closure and re-rate agents' runs (`quiet_until`), which read the same file.
 
 Files live in a work folder (`--dir`): `items.jsonl.gz` and `junction-nodes.tsv` from the export,
 `priority.tsv` from `junction_priority`, `requests/<batch>.json` (which junctions each request
@@ -42,9 +47,11 @@ import csv
 import gzip
 import json
 import math
-from collections.abc import Iterable, Iterator, Mapping
+import os
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from django.utils import timezone
@@ -71,11 +78,20 @@ MAX_TOKENS = 16000
 MONTH_CAP_USD = 100.0
 TRIES = 3
 REQUESTS_PER_BATCH = 1000
-# Estimates, until the canary's answers measure them: characters a token of JSON (F1 of the
-# token trial: 3.6 for the export's JSON) and output tokens a junction, thinking included (F4
-# assumed 80-120 before thinking; this allows for it).
-CHARS_PER_TOKEN = 3.6
-OUT_TOKENS_GUESS = 300
+# Measured on the 2026-12-19 canary, 300 pilot junctions. Input a junction, first pass: Sonnet
+# 1,216 (946 fresh), Opus 1,749 (1,459 fresh); review 1,573; tie-break 2,450. The first pass's
+# requests hold 2,063 (Sonnet) and 3,181 (Opus) characters a junction besides the brief, so 2.2
+# characters a token (946 and 1,459 fresh); at 2.2 the first pass's estimate is within 1% of its
+# measured input, fresh and all (F1's 3.6 under-counted it by about a third). Output tokens a
+# junction, thinking included, by pass and model.
+CHARS_PER_TOKEN = 2.2
+OUT_TOKENS = {
+    ("first", SONNET): 113,
+    ("first", OPUS): 278,
+    ("review", OPUS): 428,
+    ("tiebreak", OPUS): 514,
+}
+OUT_TOKENS_OTHER = max(OUT_TOKENS.values())  # a pass and model the canary did not run
 REVIEW_AT = 4.5
 STEPS = [1 + 0.5 * k for k in range(9)]
 MOVES = ("cross", "left", "along")
@@ -305,13 +321,15 @@ class Estimate:
     usd: float = 0.0
     by_model: dict[str, int] = field(default_factory=dict)
 
-    def add(self, model: str, request: Mapping, junctions: int, first_of_model: bool) -> None:
+    def add(
+        self, model: str, pass_: str, request: Mapping, junctions: int, first_of_model: bool
+    ) -> None:
         price_in, price_write, price_read, price_out = PRICES[model]
         brief_t = len(request["system"][0]["text"]) / CHARS_PER_TOKEN
         rest = (len(request["system"][1]["text"]) + len(request["messages"][0]["content"])) / (
             CHARS_PER_TOKEN
         )
-        out = OUT_TOKENS_GUESS * junctions
+        out = OUT_TOKENS.get((pass_, model), OUT_TOKENS_OTHER) * junctions
         # The brief is written once a model and read by the rest (best case for the cache; a
         # miss costs the input price, about $0.10 a thousand junctions more on Sonnet, F4).
         brief_price = price_write if first_of_model else price_read
@@ -482,11 +500,13 @@ def candidates(
     answers: Mapping[str, dict],
     tiers: Iterable[str] = ("1", "2", "3"),
     limit: int | None = None,
+    within: set[str] | None = None,
 ) -> list[tuple[str, dict, dict[str, list[dict]] | None]]:
     """(model, item, earlier answers) for each junction this pass still needs, in priority
     order: a first pass for each junction `priority.tsv` rates in `tiers` (every item where
     there is no list) with no answer yet; a review or tie-break where the answers call for one.
-    Junctions in a batch not yet collected, or tried `TRIES` times, wait."""
+    Junctions in a batch not yet collected, or tried `TRIES` times, wait; with `within`, only
+    those junctions are considered (`run` asking its own junctions again)."""
     is_open = _open(found, pending(found, folder)[pass_], pass_)
     tiers = set(tiers)
     if pass_ == "first":
@@ -508,6 +528,8 @@ def candidates(
             and is_open(j)
             and disagree(a["first"]["answer"], a["review"]["answer"])
         ]
+    if within is not None:
+        order = [j for j in order if j in within]
     if limit is not None and pass_ != "review":
         order = order[:limit]  # only the items asked are read: all would not fit the worker
     wanted = set(order)
@@ -553,7 +575,7 @@ def estimate(requests: list[Ask]) -> tuple[Estimate, list[float]]:
     total, shares, seen = Estimate(), [], set()
     for ask in requests:
         before = total.usd
-        total.add(ask.model, ask.params(), len(ask.items), ask.model not in seen)
+        total.add(ask.model, ask.pass_, ask.params(), len(ask.items), ask.model not in seen)
         seen.add(ask.model)
         shares.append(total.usd - before)
     return total, shares
@@ -565,7 +587,9 @@ class OverCap(Exception):
 
 def submit(client, folder: Path, requests: list[Ask], cap: float = MONTH_CAP_USD) -> list[str]:
     """Submit the requests as batches of at most `REQUESTS_PER_BATCH`, after checking the month
-    cap against their estimate (`refuse_over_cap`); returns the batch ids."""
+    cap against their estimate (`refuse_over_cap`); returns the batch ids. `client` is a
+    `Caller` or a bare client."""
+    caller = as_caller(client)
     found = state()
     total, shares = estimate(requests)
     why = refuse_over_cap(found, total.usd, cap)
@@ -587,9 +611,8 @@ def submit(client, folder: Path, requests: list[Ask], cap: float = MONTH_CAP_USD
                 }
             )
         )
-        batch = client.messages.batches.create(
-            requests=[{"custom_id": cid, "params": ask.params()} for cid, ask in ids.items()]
-        )
+        sent = [{"custom_id": cid, "params": ask.params()} for cid, ask in ids.items()]
+        batch = caller.call(lambda c, sent=sent: c.messages.batches.create(requests=sent))
         held.rename(folder / "requests" / f"{batch.id}.json")
         found["batches"][batch.id] = {
             "pass": part[0].pass_,
@@ -623,6 +646,13 @@ class Collected:
     output_tokens: int = 0
     answered_junctions: int = 0
     still_running: list[str] = field(default_factory=list)
+
+    def add(self, other: Collected) -> None:
+        for name in ("accepted", "failed", "refused", "input_tokens", "output_tokens"):
+            setattr(self, name, getattr(self, name) + getattr(other, name))
+        self.answered_junctions += other.answered_junctions
+        self.usd += other.usd
+        self.still_running = list(other.still_running)
 
     def line(self) -> str:
         per = (
@@ -669,14 +699,19 @@ def _take(folder, found, done, pass_, model, batch, message, ids, batch_price=Tr
 
 def ask_now(client, ask: Ask):
     """A declined request asked again outside the batch, with the server-side fallback."""
-    return client.beta.messages.create(
-        **ask.params(), betas=["server-side-fallback-2026-07-01"], fallbacks="default"
+    p = ask.params()
+    return as_caller(client).call(
+        lambda c: c.beta.messages.create(
+            **p, betas=["server-side-fallback-2026-07-01"], fallbacks="default"
+        )
     )
 
 
 def collect(client, folder: Path) -> Collected:
     """Read every ended batch not yet collected: keep the answers that pass, count the spend,
-    and mark the junctions to ask again; ask declined requests again at once."""
+    and mark the junctions to ask again; ask declined requests again at once. `client` is a
+    `Caller` or a bare client."""
+    caller = as_caller(client)
     found = state()
     done = Collected()
     refused: list[tuple[str, str, list[str]]] = []
@@ -690,13 +725,16 @@ def collect(client, folder: Path) -> Collected:
     for batch_id, batch in found["batches"].items():
         if batch["collected"]:
             continue
-        if client.messages.batches.retrieve(batch_id).processing_status != "ended":
+        got = caller.call(lambda c, b=batch_id: c.messages.batches.retrieve(b))
+        if got.processing_status != "ended":
             done.still_running.append(batch_id)
             continue
         held = json.loads((folder / "requests" / f"{batch_id}.json").read_text())
         pass_ = batch["pass"]
         before = done.usd
-        for result in client.messages.batches.results(batch_id):
+        # Read whole inside the call, so a 401 part-way is retried from the start.
+        results = caller.call(lambda c, b=batch_id: list(c.messages.batches.results(b)))
+        for result in results:
             ids = held["requests"].get(result.custom_id) or []
             model = held["models"].get(result.custom_id, SONNET)
             if result.result.type != "succeeded":
@@ -728,7 +766,7 @@ def collect(client, folder: Path) -> Collected:
                 }
             before = done.usd
             try:
-                message = ask_now(client, Ask(model, pass_, items, earlier))
+                message = ask_now(caller, Ask(model, pass_, items, earlier))
             except Exception:  # noqa: BLE001 - asked again at the next submit
                 again(pass_, ids)
                 continue
@@ -737,6 +775,193 @@ def collect(client, folder: Path) -> Collected:
             found["spent_usd"] = round(float(found["spent_usd"]) + done.usd - before, 4)
             save(found)
     return done
+
+
+# --- Calling the API: one client, the token file, the other agents' runs ----------------------
+
+# Our defaults, unmeasured: a look at running batches every 5 minutes (a batch of the canary's
+# size ended within an hour); up to 12 minutes for the token file to be rewritten after a 401
+# (its refresher runs every 10), looked at every 15 seconds; three new clients a call at most.
+POLL_S = 5 * 60
+TOKEN_WAIT_S = 12 * 60
+TOKEN_LOOK_S = 15
+AUTH_TRIES = 3
+# The quiet windows, our default: from 10 minutes before each agent's run (a token window that
+# holds its first exchange may begin then) to `after` minutes past it (the closure agent asks
+# within its first minutes; the re-rate agent's first asks can come later). Derived from the
+# schedule in config.procrastinate: the closure agent at :23 gives :13 to :26 every hour, the
+# re-rate agent at 07:41 UTC gives 07:31 to 07:55.
+QUIET_BEFORE_MIN = 10
+QUIET_AFTER_MIN = {"CLOSURE_AGENT_CRON": 3, "RERATE_AGENT_CRON": 14}
+
+
+def quiet_windows() -> list[tuple[int, int | None, int]]:
+    """(minute, hour or None for every hour, minutes after) of each agent that reads the token
+    file, from its cron in config.procrastinate (a minute and an hour, or `*`)."""
+    from config import procrastinate as tasks
+
+    out = []
+    for name, after in QUIET_AFTER_MIN.items():
+        minute, hour = getattr(tasks, name).split()[:2]
+        out.append((int(minute), None if hour == "*" else int(hour), after))
+    return out
+
+
+def quiet_until(now: datetime, windows=None) -> datetime | None:
+    """The end of the quiet window `now` is in (UTC), or None."""
+    now = now.astimezone(UTC)
+    for minute, hour, after in quiet_windows() if windows is None else windows:
+        step = timedelta(hours=1) if hour is None else timedelta(days=1)
+        at = now.replace(minute=minute, second=0, microsecond=0)
+        if hour is not None:
+            at = at.replace(hour=hour)
+        for run_at in (at - step, at, at + step):
+            start = run_at - timedelta(minutes=QUIET_BEFORE_MIN)
+            end = run_at + timedelta(minutes=after)
+            if start <= now < end:
+                return end
+    return None
+
+
+def auth_failed(err: BaseException) -> bool:
+    """A 401: from the API, or from the token exchange."""
+    import anthropic
+
+    if isinstance(err, anthropic.AuthenticationError):
+        return True
+    return isinstance(err, anthropic.WorkloadIdentityError) and err.status_code == 401
+
+
+class Caller:
+    """Every call to the API through one client. Before each call it sleeps out the other agents'
+    quiet windows (`quiet_until`); on a 401 it waits for the token file to be rewritten (its
+    modification time only: the token is never read), makes a new client and asks again, at most
+    `AUTH_TRIES` times. Without a token file (an API key) a 401 is raised at once."""
+
+    def __init__(
+        self,
+        make: Callable[[], object],
+        *,
+        token_file: str | Path | None = None,
+        now: Callable[[], datetime] = timezone.now,
+        sleep: Callable[[float], None] = time.sleep,
+        log: Callable[[str], None] = lambda line: None,
+        windows=None,
+    ):
+        self.make = make
+        self.token_file = Path(token_file) if token_file else None
+        self.now = now
+        self.sleep = sleep
+        self.log = log
+        self.windows = windows
+        self.client = None
+        self.clients = 0
+
+    def quiet(self) -> None:
+        while (until := quiet_until(self.now(), self.windows)) is not None:
+            self.log(
+                f"{self.now():%H:%M} UTC is in the closure or re-rate agent's quiet window "
+                f"(our default): sleeping until {until:%H:%M} UTC"
+            )
+            self.sleep(max((until - self.now()).total_seconds(), 1.0))
+
+    def _stamp(self) -> int | None:
+        try:
+            return os.stat(self.token_file).st_mtime_ns
+        except OSError:
+            return None
+
+    def _await_token(self, seen: int | None) -> None:
+        deadline = self.now() + timedelta(seconds=TOKEN_WAIT_S)
+        while self._stamp() == seen and self.now() < deadline:
+            self.sleep(TOKEN_LOOK_S)
+
+    def call(self, fn: Callable[[object], object]):
+        for attempt in range(AUTH_TRIES + 1):
+            self.quiet()
+            if self.client is None:
+                self.client = self.make()
+                self.clients += 1
+            seen = self._stamp() if self.token_file else None
+            try:
+                return fn(self.client)
+            except Exception as err:
+                if not auth_failed(err) or self.token_file is None or attempt == AUTH_TRIES:
+                    raise
+                self.log(
+                    f"authentication failed ({type(err).__name__}, try {attempt + 1} of "
+                    f"{AUTH_TRIES}): waiting up to {TOKEN_WAIT_S // 60} min for the token file "
+                    "to be rewritten, then a new client"
+                )
+                self._await_token(seen)
+                close = getattr(self.client, "close", None)
+                if callable(close):
+                    close()
+                self.client = None
+        raise AssertionError("unreachable")
+
+
+def as_caller(client) -> Caller:
+    """A `Caller` as it is, or a bare client wrapped in one that neither waits nor renews."""
+    if isinstance(client, Caller):
+        return client
+    return Caller(lambda: client, windows=[])
+
+
+def run(
+    caller: Caller,
+    folder: Path,
+    tiers: Iterable[str] = ("1", "2", "3"),
+    limit: int | None = None,
+    cap: float = MONTH_CAP_USD,
+    per_request: int = PER_REQUEST,
+    poll_s: int = POLL_S,
+) -> Collected:
+    """Every pass with one client: batches still out are collected first; then the first pass
+    (at most `limit` junctions of `tiers`), the review and the tie-break, each submitted, waited
+    on (a look every `poll_s`) and collected, and its failures asked again until none is left
+    or each was tried `TRIES` times. The first pass's later rounds ask only its own junctions.
+    Raises `OverCap` where a submit would pass the cap. Returns the run's totals."""
+    log, total = caller.log, Collected()
+    tiers = tuple(tiers)
+
+    def wait_and_collect() -> None:
+        while True:
+            done = collect(caller, folder)
+            total.add(done)
+            log(f"collect: {done.line()}")
+            if not done.still_running:
+                return
+            log(f"next look in {poll_s // 60} min (our default)")
+            caller.sleep(poll_s)
+
+    if any(not b["collected"] for b in state()["batches"].values()):
+        log("batches from an earlier submit are still out: collecting them first")
+        wait_and_collect()
+    scope: set[str] | None = None
+    for pass_ in PASSES:
+        for round_ in range(1, TRIES + 2):
+            first_round = pass_ == "first" and scope is None
+            chosen = candidates(
+                folder, pass_, state(), read_answers(folder), tiers,
+                limit if first_round else None,
+                scope if pass_ == "first" else None,
+            )  # fmt: skip
+            if first_round:
+                scope = {item["id"] for _, item, _ in chosen}
+            if not chosen:
+                break
+            requests = asks(chosen, pass_, per_request)
+            est, _ = estimate(requests)
+            made = submit(caller, folder, requests, cap)
+            log(
+                f"{pass_} pass, round {round_}: {est.junctions:,} junctions in "
+                f"{est.requests:,} requests, about ${est.usd:.2f}; submitted {', '.join(made)}; "
+                f"first look in {poll_s // 60} min (our default)"
+            )
+            caller.sleep(poll_s)
+            wait_and_collect()
+    return total
 
 
 # --- The loader's files ------------------------------------------------------------------------

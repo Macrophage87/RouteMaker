@@ -11217,38 +11217,49 @@ reaches the map until the owner loads the exported files. Each command's module 
 3. **Move the folder to the worker**, which has the Claude credentials and mounts only the
    backups folder: copy it to `<DATA_ROOT>/backups/junction-batch/` on the beta (only
    `.dump.age` files leave that folder for the PC, so these stay put). Every `junction_batch`
-   command below runs there, in the worker: `docker compose exec -T worker ./manage.py` and the
-   line shown.
+   command below runs there, in a one-off worker container: `docker compose run --rm --no-deps
+   worker ./manage.py` and the line shown (`run` detached, as below).
+
+   **One client a run.** Beta's workload-identity token file can be exchanged only once per
+   refresh (every 10 minutes): later exchanges get 401 until the next one (the canary,
+   2026-12-19; inferred, not confirmed). The closure agent (:23 each hour) and the re-rate agent
+   (07:41 UTC) read the same file. So `run` does every pass with one client, waits out :13-:26
+   and 07:31-07:55 UTC before each call (our default, from their schedules), and on a 401 waits
+   for the file to be rewritten (up to 12 minutes) and makes a new client. Use `run`, not the
+   separate steps, for real work: it may run hours, so start it detached and follow its log:
+
+       docker compose run -d --no-deps --name junction-run worker ./manage.py junction_batch \
+           run --dir /data/backups/junction-batch --tier 1 --limit 5000
+       docker logs -f junction-run          # docker rm junction-run once it has ended
+
+   (Or in `tmux`, without `-d`.) It collects any batch still out, then submits the first pass,
+   looks every 5 minutes (our default) until it ends, collects, asks failures again (three tries
+   a junction), then does the review and the tie-break the same way, and prints the status and
+   the spend. Run it again to go on after a stop.
 
 4. **The canary first** (once, and after any change to the brief or the models): a folder holding
    the pilot's 300 junctions (`reports/junction-token-trial/data/pilot-inputs.jsonl.gz` copied as
    `items.jsonl.gz`; no `priority.tsv`, so every item is sent), then:
 
        junction_batch estimate --dir <canary> --count
-       junction_batch submit --dir <canary>
-       junction_batch collect --dir <canary>      # again until no batch is running
+       junction_batch run --dir <canary>
        junction_batch compare --dir <canary> --pilot reports/junction-token-trial/data/junction-pilot-stress-delay.csv
 
    `compare` gives, per movement, the share within half a level of the pilot's Opus-high answers
    and the share agreeing whether the movement can be made; `collect` prints the measured output
-   tokens a junction, which replace the estimate's guess (`OUT_TOKENS_GUESS`).
+   tokens a junction. The estimate uses the 2026-12-19 canary's figures (`OUT_TOKENS`,
+   `CHARS_PER_TOKEN`); update them after a canary that differs.
 
-5. **Rate, tier by tier:**
+5. **Rate, tier by tier:** `estimate` first, then `run` as in step 3:
 
        junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 5000
-       junction_batch submit --dir /data/backups/junction-batch --tier 1 --limit 5000
-       junction_batch status --dir /data/backups/junction-batch
-       junction_batch collect --dir /data/backups/junction-batch   # again until none runs
-       junction_batch submit --dir /data/backups/junction-batch --pass review
-       junction_batch collect --dir /data/backups/junction-batch
-       junction_batch submit --dir /data/backups/junction-batch --pass tiebreak
-       junction_batch collect --dir /data/backups/junction-batch
+       junction_batch run --dir /data/backups/junction-batch --tier 1 --limit 5000
 
-   A submit holds its junctions in memory: keep `--limit` near 5,000 on the worker. A submit is
-   refused when the month's spend, the batches still out and its estimate would pass
-   the month cap ($100, our default, unmeasured; `--cap` for one run). A junction missing from an
-   answer, or failing its checks, is asked again by the next submit of its pass, three times at
-   most. Run `submit` (first pass) again after a collect to ask those.
+   The separate steps (`submit [--pass review|tiebreak]`, `status`, `collect`) still work, one
+   call each, for a look or a repair. A submit holds its junctions in memory: keep `--limit` near
+   5,000 on the worker. A submit is refused when the month's spend, the batches still out and its
+   estimate would pass the month cap ($100, our default, unmeasured; `--cap` for one run). A
+   junction missing from an answer, or failing its checks, is asked again, three times at most.
 
 6. **Export the loader's files:**
 
