@@ -439,6 +439,10 @@ interface Props {
   stationEndFromHere?: boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): a station card's points are its nearest entrance. */
   stationOnFoot?: boolean;
+  /** A transit ride type is chosen: a tap on a bus stop or a stop's name opens its card; otherwise it adds a point. */
+  transitStopTaps?: boolean;
+  /** The transit stops' layer is on the map: the stops it draws now, for the road info panel's nearby station. */
+  onTransitStops?: (stations: () => readonly Station[]) => void;
   /** Where the rider comes from, for that nearest entrance (App's walkFrom). */
   stationFrom?: (role: StationRole) => LonLat | null;
   /**
@@ -777,6 +781,9 @@ export function MapView(props: Props) {
   const federalSync = useRef<(() => void) | null>(null);
   /** Set once the map has loaded: puts the water and restrooms layer in line with the props. */
   const waterSync = useRef<(() => void) | null>(null);
+  const stopsSync = useRef<(() => void) | null>(null);
+  // The transit stops' module once loaded (lib/transitStops.ts): the flavour change redraws its stops.
+  const stopsModule = useRef<typeof import("./lib/transitStops.ts") | null>(null);
   /** Set once the map has loaded: adds the beaches when their data comes. */
   const beachSync = useRef<(() => void) | null>(null);
   /** Set once the map has loaded: puts the Climbs layer in line with the props. */
@@ -939,6 +946,8 @@ export function MapView(props: Props) {
     // The rail stations' hover card and tap card (railInteraction.ts), once
     // their layers are on the map.
     let rail: ReturnType<typeof attachRailInteraction> | null = null;
+    // The transit layer's other systems (lib/transitStops.ts, loaded when a rail switch is first on).
+    let stops: { station(id: string): Station | undefined; stations(): Station[]; sync(): void } | null = null;
     let federal: ReturnType<typeof attachFederalInteraction> | null = null;
     let federalLoading = false;
     let water: ReturnType<typeof attachWaterInteraction> | null = null;
@@ -1907,8 +1916,23 @@ export function MapView(props: Props) {
           (station) => callbacks.current.railBadges?.(station) ?? null,
         );
       }
+      // Fetched the first time either rail switch is on (the toggles' effect calls this), and not added to a map since removed.
+      stopsSync.current = () => {
+        const { metro, marc } = callbacks.current.rail;
+        if (!(metro || marc)) return;
+        stopsSync.current = null;
+        void import("./lib/transitStops.ts").then((m) => {
+          if (mapRef.current !== map) return;
+          stopsModule.current = m;
+          stops = m.attachTransitStops(map, { rail: () => callbacks.current.rail, stations: RAIL_STATIONS });
+          stopsSync.current = stops.sync;
+          // The road info panel's nearby station includes the stops drawn now (App's stationNearSpot).
+          callbacks.current.onTransitStops?.(stops.stations);
+        });
+      };
+      stopsSync.current();
       rail = attachRailInteraction(map, {
-        station: stationById,
+        station: (id) => stationById(id) ?? stops?.station(id),
         stations: RAIL_STATIONS,
         pennColour: PENN_COLOUR,
         visibility: () => callbacks.current.rail,
@@ -1919,6 +1943,7 @@ export function MapView(props: Props) {
         onStationPoint: (role, point, place) => callbacks.current.onStationPoint(role, point, place),
         endFromHere: () => callbacks.current.stationEndFromHere === true,
         onFoot: () => callbacks.current.stationOnFoot === true,
+        stopTaps: () => callbacks.current.transitStopTaps === true,
         from: (role) => callbacks.current.stationFrom?.(role) ?? null,
         framePadding: () => callbacks.current.framePadding(),
         reducedMotion,
@@ -2467,6 +2492,7 @@ export function MapView(props: Props) {
   useMapFlavour(mapRef, loaded, props.rideLabels === true, openedFlavour, riderSpot, props.rider?.point ?? null, (dark) => {
     if (!mapRef.current) return;
     setRailFlavour(mapRef.current, RAIL_STATIONS, PENN_COLOUR, iconPixelRatio(), dark);
+    stopsModule.current?.setStopsFlavour(mapRef.current, iconPixelRatio(), dark);
     // The group ride's two-minute rings (lib/rideDotsLayer.ts), drawn at the same pixel ratio as RideGroup adds them.
     setRideDotsFlavour(mapRef.current, iconPixelRatio(), dark);
     // The train or bus path's casing and its stops' rings (lib/transit.ts onBoardPaint).
@@ -3500,6 +3526,7 @@ export function MapView(props: Props) {
       (station) => Boolean(props.railClosedReason?.(station)),
       (station) => props.railBadges?.(station) ?? null,
     );
+    stopsSync.current?.();
   }, [props.rail.metro, props.rail.marc, props.railClosedReason, props.railBadges]);
 
   // The federal-land shading: on for a Mass Ride, off for any other ride type.

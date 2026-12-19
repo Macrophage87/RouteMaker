@@ -460,6 +460,12 @@ def _two_ends(shape: str) -> str:
     return "".join(out)
 
 
+# The fields of a `RawJunction` that `node_from_locate` reads, and the only ones its node
+# depends on besides the answers (`_node_kept`'s key; tests/test_speed_hill_climb.py holds it
+# to them).
+NODE_RAW_FIELDS = ("in_edge_id", "out_edge_id", "out_way", "out_heading", "back_edge_ids")
+
+
 def node_from_locate(
     answer: dict, raw: RawJunction, around: dict | None = None, approaches: bool = True
 ) -> Node | None:
@@ -943,6 +949,7 @@ def nodes_at(
     locate: Callable[[dict], list[dict]],
     cut_short: tuple[type[BaseException], ...] = (),
     beacons: Sequence[Beacon] = (),
+    memo: dict | None = None,
 ) -> dict[int, Node]:
     """The node at each junction (by position in `raws`), asked of the router
     in batches. A junction whose answer lacks the route's own edge, or whose
@@ -969,7 +976,10 @@ def nodes_at(
     the node asks rather than after them (routing speed 2026-12-13, item 1). Only the
     answers of the nodes the first pass leaves unsure are read, and any unsure node not
     asked ahead is asked then: a `/locate` answer is the point's own whichever batch it
-    is in (as `refine.locator` already relies on), so the nodes read are the same."""
+    is in (as `refine.locator` already relies on), so the nodes read are the same.
+
+    `memo`: the plan's (`Context.junction_roads`), where it keeps them. A node read from the
+    very answers it was read from before is not read again (`_node_kept`)."""
     from . import parallel
 
     first = _submit(raws, range(len(raws)), LOCATE_RADIUS_M, locate)
@@ -983,14 +993,14 @@ def nodes_at(
         if guessed:
             ahead = _submit(raws, guessed, APPROACH_RADIUS_M, locate)
     try:
-        answers = _read(first, len(raws), cut_short)
+        answers = _read(first, len(raws), cut_short, memo=memo)
     except BaseException:
         if ahead is not None:
             _cancel(ahead)
         raise
     found: dict[int, Node] = {}
     for position, answer in answers.items():
-        node = node_from_locate(answer, raws[position], approaches=False)
+        node = _node_kept(answer, raws[position], None, memo)
         if node is not None:
             found[position] = node
     unsure = [
@@ -1000,25 +1010,58 @@ def nodes_at(
         or beacon_at(raws[p].lon, raws[p].lat, beacons) is not None
     ]
     if ahead is None:
-        arounds = _ask(raws, unsure, APPROACH_RADIUS_M, locate, cut_short)
+        arounds = _ask(raws, unsure, APPROACH_RADIUS_M, locate, cut_short, memo)
     else:
         wanted = set(unsure)
-        arounds = _read(ahead, len(unsure), cut_short, needed=wanted)
+        arounds = _read(ahead, len(unsure), cut_short, needed=wanted, memo=memo)
         arounds = {p: a for p, a in arounds.items() if p in wanted}
         asked_ahead = {p for chunk in ahead[0] for p in chunk}
         rest = [p for p in unsure if p not in asked_ahead]
         if rest:
-            arounds.update(_ask(raws, rest, APPROACH_RADIUS_M, locate, cut_short))
+            arounds.update(_ask(raws, rest, APPROACH_RADIUS_M, locate, cut_short, memo))
     for position in unsure:
         around = arounds.get(position)
         if around is None:
             continue
-        node = node_from_locate(answers[position], raws[position], around)
+        node = _node_kept(answers[position], raws[position], around, memo)
         if node is not None:
             found[position] = node
     if raws and len(found) < len(raws):
         logger.info("intersection nodes: %d of %d matched", len(found), len(raws))
     return found
+
+
+def _node_kept(answer: dict, raw: RawJunction, around: dict | None, memo: dict | None):
+    """`node_from_locate` (with the approaches where `around` is given), kept in `memo`.
+
+    The node depends on the junction's `NODE_RAW_FIELDS` and on the answers it is read from
+    alone; the junction's place along the route (`m`) does not count, so a candidate that
+    detours round part of a route reads the rest of the route's junctions as they were.
+    Within a plan each place's answers are the same objects from one reading to the next (the
+    plan's `located`, and `_merged_kept`), so the key is those fields and the answers' identities,
+    and the entry holds the answers themselves: an identity is never another answer's while
+    its entry is kept. Answers asked afresh (no `located`) may be new objects, and then miss."""
+    approaches = around is not None
+    if memo is None:
+        return node_from_locate(answer, raw, around, approaches=approaches)
+    key = ("node", *(getattr(raw, name) for name in NODE_RAW_FIELDS), id(answer))
+    key += (id(around) if approaches else None,)
+    kept = memo.get(key)
+    if kept is None:
+        kept = memo[key] = (answer, around, node_from_locate(answer, raw, around, approaches))
+    return kept[2]
+
+
+def _merged_kept(answers: Sequence[dict], memo: dict | None) -> dict:
+    """`_merged`, kept in `memo` by the answers' identities (as `_node_kept`, the entry holds
+    them), so a place read again from the same answers is the same merged answer."""
+    if memo is None:
+        return _merged(answers)
+    key = ("merged", *map(id, answers))
+    kept = memo.get(key)
+    if kept is None:
+        kept = memo[key] = (tuple(answers), _merged(answers))
+    return kept[1]
 
 
 Asked = tuple[list[list[int]], list[list[Future]]]
@@ -1071,6 +1114,7 @@ def _ask(
     radius: int,
     locate: Callable[[dict], list[dict]],
     cut_short: tuple[type[BaseException], ...] = (),
+    memo: dict | None = None,
 ) -> dict[int, dict]:
     """`/locate`'s answer at each of `positions` in `raws`, in batches; a batch
     the router will not answer has none. A batch that fails with one of `cut_short`
@@ -1078,7 +1122,7 @@ def _ask(
     asked at once on the router pool (`core.parallel`, review speed-2) and read in
     order, as they were asked one after another before."""
     positions = list(positions)
-    return _read(_submit(raws, positions, radius, locate), len(positions), cut_short)
+    return _read(_submit(raws, positions, radius, locate), len(positions), cut_short, memo=memo)
 
 
 def _read(
@@ -1086,11 +1130,12 @@ def _read(
     count: int,
     cut_short: tuple[type[BaseException], ...] = (),
     needed: set[int] | None = None,
+    memo: dict | None = None,
 ) -> dict[int, dict]:
     """The answers of `_submit`'s batches, read in order (`_ask`). `count`: how many
     junctions were wanted, for the message of a reading cut short. `needed`: where given,
     only the batches holding one of these positions are read (the others are left
-    unasked where not yet started, and never fail the reading)."""
+    unasked where not yet started, and never fail the reading). `memo`: see `_merged_kept`."""
     chunks, futures_of = asked
     found: dict[int, dict] = {}
     for number, (chunk, futures) in enumerate(zip(chunks, futures_of, strict=True)):
@@ -1130,7 +1175,7 @@ def _read(
             continue
         for index, position in enumerate(chunk):
             items = [(a[index] if index < len(a) else None) or {} for a in answered]
-            found[position] = _merged(items)
+            found[position] = _merged_kept(items, memo)
     return found
 
 
@@ -1469,7 +1514,7 @@ def events_of(
         if wanted(raw) or position in by_tier or read_anyway(raw)
     ]
     beacons = beacons_near([(raw.lon, raw.lat) for raw in raws], beacons)
-    nodes = nodes_at(raws, locate, cut_short, beacons)
+    nodes = nodes_at(raws, locate, cut_short, beacons, memo)
     asked: dict[tuple[int, int], tuple[int, int, float, float]] = {}
     for position, raw in enumerate(raws):
         ways = {raw.in_way, raw.out_way}

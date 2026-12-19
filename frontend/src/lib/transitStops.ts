@@ -1,0 +1,264 @@
+/**
+ * The transit layer's other systems (the owner, 2026-12-18: "Do all the busses too for the transit layer"; rail "if
+ * they allow bikes and have reasonable headways"): the installed schedule's stations and bus stops in the map's view
+ * (GET /api/transit/stops; core.transit.map_stops), drawn beside Metro and the Penn Line, which the map keeps drawing
+ * from its own files. Shown with the Rail stations switch (either system on), no switch of their own; rail from mid
+ * zoom, bus stops only close in. A tap opens the station's card (railInteraction.ts), its times the system's.
+ *
+ * A stop a bike may not board at is drawn too, for walk + transit or a parked bike (the owner, 2026-12-18: "there's
+ * options that don't require bikes, like walk plus transit"); its card says "No bikes", and a bus agency that states no
+ * rule, taken as a bike on the rack, "Bike rule unclear".
+ *
+ * Loaded the first time either rail switch is on (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
+ * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
+ * on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`).
+ */
+import type { LonLat } from "./geo.ts";
+import { haversineM } from "./geo.ts";
+import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
+import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
+import { OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
+import { darkMapOn } from "../stressStyle.js";
+import { t } from "./i18n.ts";
+
+export const STOPS_SOURCE = "transit-stops";
+export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES] = STOP_LAYERS;
+export const STOP_ICON = "transit-rail-stop";
+/** As the server's (core.transit MAP_RAIL_MIN_ZOOM, MAP_BUS_MIN_ZOOM). */
+export const RAIL_MIN_ZOOM = 10;
+export const BUS_MIN_ZOOM = 15;
+/** A bus stop's name only at the closest zooms: they crowd before. */
+export const BUS_NAME_MIN_ZOOM = 17;
+export const STOP_NAME_MIN_ZOOM = 12;
+/** The box asked for is snapped to this grid, in degrees, so a pan back is the browser's cache. */
+export const RAIL_GRID = 1;
+export const BUS_GRID = 0.05;
+/** The widest box the server answers, each way (core.transit MAP_RAIL_SPAN_DEG, MAP_BUS_SPAN_DEG): grids' multiples. */
+export const RAIL_SPAN = 6;
+export const BUS_SPAN = 0.3;
+export const DIAMOND_PX = 16;
+
+/** One stop as the API gives it. */
+export interface MapStop {
+  system: string;
+  name: string;
+  lon: number;
+  lat: number;
+  bus: boolean;
+  /** Whether a bike boards here by the agency's rule (core.transit map_bike); absent from an older server: yes. */
+  bike?: "yes" | "no" | "unclear";
+}
+
+/** The card's system line: the system's name, then its bike word where a bike may not board or the rule is unclear. */
+export function systemLabel(stop: Pick<MapStop, "system" | "bike">): string {
+  if (stop.bike === "no") return `${stop.system} · ${t("No bikes")}`;
+  if (stop.bike === "unclear") return `${stop.system} · ${t("Bike rule unclear")}`;
+  return stop.system;
+}
+
+/** A station: a diamond, dark ringed in white on the light map, light ringed in dark on the dark map. */
+export function diamondIcon(pixelRatio = 2, dark = false): Raster {
+  const size = Math.round(DIAMOND_PX * pixelRatio);
+  const c = size / 2;
+  const fill = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
+  const white = hexToRgb(dark ? OUTLINE : "#ffffff");
+  return rasterise(size, pixelRatio, (x, y) => {
+    const d = Math.abs(x - c) + Math.abs(y - c);
+    return d > c ? null : d > c - 1.5 * pixelRatio ? white : fill;
+  });
+}
+
+/**
+ * The box to ask for at `zoom`, snapped out to its grid; null below the rail zoom. A view wider than the server
+ * answers (a wide screen, a pitched map) asks for the widest box, centred on the view.
+ */
+export function stopsBox(west: number, south: number, east: number, north: number, zoom: number): string | null {
+  if (zoom < RAIL_MIN_ZOOM) return null;
+  const bus = zoom >= BUS_MIN_ZOOM;
+  const g = bus ? BUS_GRID : RAIL_GRID;
+  const span = bus ? BUS_SPAN : RAIL_SPAN;
+  const edges = (lo: number, hi: number, limit: number) => {
+    let a = Math.floor(lo / g) * g;
+    let b = Math.ceil(hi / g) * g;
+    if (b - a > span + 1e-9) {
+      a = Math.round(((lo + hi) / 2 - span / 2) / g) * g;
+      b = a + span;
+    }
+    const fix = (v: number) => +Math.min(limit, Math.max(-limit, v)).toFixed(2);
+    return [fix(a), fix(b)];
+  };
+  const [w, e] = edges(west, east, 180);
+  const [s, n] = edges(south, north, 90);
+  return `w=${w}&s=${s}&e=${e}&n=${n}&zoom=${bus ? BUS_MIN_ZOOM : RAIL_MIN_ZOOM}`;
+}
+
+const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : "r"}:${stop.lon},${stop.lat}`;
+
+/**
+ * The stops as Stations for the card, and their features: a station within SHARED_STATION_M of one the map draws
+ * from its own files (`drawn`) is that station, already there with its card, and left out.
+ */
+export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[]) {
+  const stations = new Map<string, Station>();
+  const features = [];
+  for (const stop of stops) {
+    const point: LonLat = [stop.lon, stop.lat];
+    if (!stop.bus && drawn.some((s) => haversineM(s.point, point) <= SHARED_STATION_M)) continue;
+    const id = idOf(stop);
+    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus });
+    features.push({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: point }, properties: { kind: "station", id, name: stop.name, bus: stop.bus } });
+  }
+  return { stations, data: { type: "FeatureCollection" as const, features } };
+}
+
+/** The layers, bottom first. */
+export function stopLayers(dark = darkMapOn()) {
+  const bus = ["==", ["get", "bus"], true];
+  return [
+    {
+      id: BUS_STOPS,
+      type: "circle",
+      source: STOPS_SOURCE,
+      minzoom: BUS_MIN_ZOOM,
+      filter: bus,
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], BUS_MIN_ZOOM, 3.5, 18, 6],
+        "circle-color": dark ? OUTLINE : "#ffffff",
+        "circle-stroke-color": dark ? OUTLINE_DARK_MAP : OUTLINE,
+        "circle-stroke-width": 2,
+      },
+    },
+    {
+      id: RAIL_STOPS,
+      type: "symbol",
+      source: STOPS_SOURCE,
+      minzoom: RAIL_MIN_ZOOM,
+      filter: ["!", bus],
+      layout: {
+        "icon-image": STOP_ICON,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], RAIL_MIN_ZOOM, 0.6, 14, 1, 17, 1.25],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    },
+    {
+      id: STOP_NAMES,
+      type: "symbol",
+      source: STOPS_SOURCE,
+      minzoom: STOP_NAME_MIN_ZOOM,
+      layout: {
+        // A station's name from city zoom; a bus stop's only at street level.
+        "text-field": ["step", ["zoom"], ["case", bus, "", ["get", "name"]], BUS_NAME_MIN_ZOOM, ["get", "name"]],
+        "text-font": [LABEL_FONT],
+        "text-size": ["case", bus, STATION_NAME_SIZE - 4, STATION_NAME_SIZE],
+        "text-anchor": "top",
+        "text-offset": [0, 0.9],
+        "text-max-width": 8,
+        "text-optional": true,
+      },
+      paint: stationNamePaint(dark),
+    },
+  ];
+}
+
+/** The parts of a MapLibre map the flavour change uses. */
+export interface FlavourMap {
+  hasImage(id: string): boolean;
+  getLayer(id: string): unknown;
+  updateImage(id: string, image: Omit<Raster, "pixelRatio">): void;
+  setPaintProperty(id: string, name: string, value: unknown): void;
+}
+
+/** Draw the stops' icon and paint again for the base map's flavour, as railLayer.ts setRailFlavour does the stations. */
+export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boolean): void {
+  if (map.hasImage(STOP_ICON)) {
+    const { width, height, data } = diamondIcon(pixelRatio, dark);
+    map.updateImage(STOP_ICON, { width, height, data });
+  }
+  for (const layer of stopLayers(dark)) {
+    if (!layer.paint || !map.getLayer(layer.id)) continue;
+    for (const [name, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, name, value);
+  }
+}
+
+/** The parts of a MapLibre map this uses. */
+export interface StopsMap {
+  getSource(id: string): unknown;
+  addSource(id: string, source: { type: "geojson"; data: unknown }): void;
+  addLayer(layer: object, beforeId?: string): void;
+  getLayer(id: string): unknown;
+  hasImage(id: string): boolean;
+  addImage(id: string, image: Omit<Raster, "pixelRatio">, options: { pixelRatio: number }): void;
+  setLayoutProperty(id: string, name: string, value: unknown): void;
+  getZoom(): number;
+  getBounds(): { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number };
+  on(event: "moveend", listener: () => void): unknown;
+}
+
+type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+
+/**
+ * Add the layer and keep it to the view: asked again when a move leaves the snapped box, nothing below the rail
+ * zoom, and hidden while both rail switches are off. A failed answer (no schedule: 503) leaves the map as it was.
+ */
+export function attachTransitStops(
+  map: StopsMap,
+  options: { rail(): RailVisibility; stations: readonly Station[]; pixelRatio?: number; fetchImpl?: FetchLike },
+) {
+  const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  // Icons for the screen's pixel density, whole numbers only (as MapView's iconPixelRatio), unless a test says.
+  const ratio = options.pixelRatio ?? Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
+  let stations = new Map<string, Station>();
+  /** The box last answered, its stops, and the drawn stations they were thinned by (their ids). */
+  let asked = "";
+  let stops: readonly MapStop[] = [];
+  let thinnedBy = "";
+  let ask: AbortController | null = null;
+  if (!map.hasImage(STOP_ICON)) {
+    const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn());
+    map.addImage(STOP_ICON, { width, height, data }, { pixelRatio });
+  }
+  if (!map.getSource(STOPS_SOURCE)) map.addSource(STOPS_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;
+  for (const layer of stopLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, before);
+
+  /** The stations the map draws from its own files with the switches as they are. */
+  const drawnNow = () => options.stations.filter((s) => visibleLines(s, options.rail()).length > 0);
+  /** Draw the stops, less those within reach of a station the map now shows (Metro off: VRE by a hidden Metro shows). */
+  function draw() {
+    const drawn = drawnNow();
+    thinnedBy = drawn.map((s) => s.id).join();
+    const next = stopFeatures(stops, drawn);
+    stations = next.stations;
+    (map.getSource(STOPS_SOURCE) as { setData?(data: unknown): void } | undefined)?.setData?.(next.data);
+  }
+
+  function sync() {
+    const on = options.rail().metro || options.rail().marc;
+    for (const id of STOP_LAYERS) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    if (on && stops.length > 0 && drawnNow().map((s) => s.id).join() !== thinnedBy) draw();
+    const b = map.getBounds();
+    const box = on ? stopsBox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), map.getZoom()) : null;
+    if (!box || box === asked) return;
+    ask?.abort();
+    const mine = (ask = new AbortController());
+    fetchImpl(`/api/transit/stops?${box}`, { headers: { Accept: "application/json" }, signal: mine.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { stops?: MapStop[] } | null) => {
+        if (mine.signal.aborted || !Array.isArray(body?.stops)) return;
+        // Remembered only when answered, so a refusal (429, 503) is asked again at the next move.
+        asked = box;
+        stops = body.stops;
+        draw();
+      })
+      .catch(() => {});
+  }
+  map.on("moveend", sync);
+  sync();
+  return {
+    station: (id: string) => stations.get(id),
+    /** The stops drawn now, as Stations: the road info panel's nearby station, for a rider without a pointer. */
+    stations: (): Station[] => [...stations.values()],
+    sync,
+  };
+}
