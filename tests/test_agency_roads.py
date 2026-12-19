@@ -548,6 +548,67 @@ def test_with_no_agency_speed_the_way_s_own_stands_and_the_source_says_so() -> N
     assert assumed.sources["maxspeed"] == A.SOURCE_DEFAULT
 
 
+@pytest.mark.parametrize(
+    ("highway", "urban", "mph", "applied"),
+    [
+        ("residential", True, 55, False),
+        ("primary", True, 55, True),
+        ("tertiary", False, 55, True),
+        ("tertiary", True, 35, True),
+    ],
+)
+def test_penndot_55_in_town_below_primary_is_its_unposted_default(highway, urban, mph, applied):
+    facts = A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",), speed_mph=mph)
+    result = A.overlay({"highway": highway}, facts, urban=urban)
+    assert (result.tags.get("maxspeed") == f"{mph} mph") is applied
+    assert (result.sources["maxspeed"] == A.PENNDOT_AGENCY) is applied
+    if not applied:
+        assert result.sources["maxspeed"] == A.SOURCE_DEFAULT
+
+
+def _penndot_55(highway: str, urban: bool, **tags) -> A.Overlay:
+    facts = A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",), speed_mph=55)
+    return A.overlay({"highway": highway, **tags}, facts, urban=urban)
+
+
+@pytest.mark.parametrize("highway", ["secondary", "tertiary"])
+def test_penndot_55_on_a_town_secondary_or_tertiary_is_dropped(highway) -> None:
+    assert "maxspeed" not in _penndot_55(highway, True).tags
+
+
+def test_penndot_55_on_a_primary_link_in_town_is_kept() -> None:
+    result = _penndot_55("primary_link", True)
+    assert result.tags["maxspeed"] == "55 mph"
+    assert result.sources["maxspeed"] == A.PENNDOT_AGENCY
+
+
+def test_a_dropped_penndot_55_leaves_osm_s_speed_and_says_so() -> None:
+    result = _penndot_55("residential", True, maxspeed="25 mph")
+    assert result.tags["maxspeed"] == "25 mph"
+    assert result.sources["maxspeed"] == A.SOURCE_OSM
+    # No "agency and OSM differ" note: only the one saying the 55 was not read.
+    assert result.disagreements == ("maxspeed: PennDOT 55 read as its unposted default",)
+
+
+def test_only_penndot_s_55_is_read_as_unposted() -> None:
+    facts = A.WayFacts(agency=A.VDOT_AGENCY, blocks=("b1",), speed_mph=55)
+    result = A.overlay({"highway": "residential"}, facts, urban=True)
+    assert result.tags["maxspeed"] == "55 mph"
+    assert result.sources["maxspeed"] == A.VDOT_AGENCY
+
+
+def test_overlay_road_facts_passes_urban_to_the_overlay() -> None:
+    from pipeline.conflation import overlay_road_facts
+
+    ways = [_street(1, {"highway": "residential", "name": "Beech Street"}, 200.0)]
+    by_way = {1: A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",), speed_mph=55)}
+    town = overlay_road_facts(ways, by_way, urban_ways={1})[1]
+    assert "maxspeed" not in town.tags
+    assert town.sources["maxspeed"] == A.SOURCE_DEFAULT
+    country = overlay_road_facts(ways, by_way)[1]
+    assert country.tags["maxspeed"] == "55 mph"
+
+
 def test_the_overlay_does_not_change_the_tags_it_was_given() -> None:
     original = {"highway": "residential", "maxspeed": "35 mph"}
     A.overlay(original, way_facts(speed_mph=25, lanes_per_direction=2, parking_lanes=2))

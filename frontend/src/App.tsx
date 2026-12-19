@@ -48,7 +48,7 @@ import { formatDistance, formatSeconds, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
-import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
+import { endsOnFoot, isTransit, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
@@ -327,7 +327,7 @@ import { announceLevel, readAnnounceChoice, saysExtra, writeAnnounceChoice, type
 import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from "./lib/letteredPlaces.ts";
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
 import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
-import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_FOLLOW_MS, goFollowTo, goWarmDue, goPickStart, goStartStale, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
+import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
 // Ride mode, its graphs and its detours: loaded on first use, and once the page is idle. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
@@ -817,6 +817,8 @@ export function App() {
     void topoAvailable().then(setTopoReady);
   }, [showTopoLines]);
   const [rail, setRail] = useState<RailVisibility>({ metro: true, marc: true });
+  // The transit layer's stops drawn now (lib/transitStops.ts, once MapView loads it): the road panel's nearby station.
+  const transitStops = useRef<() => readonly Station[]>(() => []);
   // The rail stations with no service all day (railClosures.ts): struck through and greyed on the
   // map, and "closed" in their cards and lists; with WMATA's live closures and its badges (a station an
   // alert names, an elevator out). Asked every few minutes while the page is in view, since WMATA's
@@ -2981,12 +2983,12 @@ export function App() {
     setLetteredRefit((n) => n + 1);
     announce(t("Showing all the places found on the map."));
   };
-  const locateForGo = async (quiet = false): Promise<LocateResult | null> => {
+  const locateForGo = async (quiet = false, fresh = false): Promise<LocateResult | null> => {
     const press = gate.begin();
     if (!quiet) announceExtra(FINDING_LOCATION);
     if (press === null) return null;
     setLocating(true);
-    const result = await locate(geoEnv);
+    const result = await locate(geoEnv, undefined, undefined, fresh);
     if (!gate.finish(press)) return null;
     setLocating(false);
     return result;
@@ -3038,19 +3040,22 @@ export function App() {
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   // How many times the rough start below has been looked up again (GO_ROUGH_TRIES); the page back in view starts again.
   const roughTries = useRef(0);
-  const roughBusy = useRef(false);
-  // Go's start found long ago (the page or the phone app left open since an earlier ride; the owner, 2026-10-19) is
-  // looked up again (Go's own look-up, locateForGo), without moving the map, when the page comes back into view, so the first destination picked routes from where the
-  // rider is now. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
+  // Look-ups running (rough, follow, back in view): busy while not 0, so one ending never clears another's.
+  const roughBusy = useRef(0);
+  // Back in view after being away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18): Go's start is looked up
+  // again with no cached fix; if the rider moved (goFollowTo) and the old dot was in view, the map follows. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
   // looks it up itself (goPickAction).
   useEffect(() => {
     const refresh = async () => {
       roughTries.current = 0;
       // Also a Rebalance Ride planned from the location by itself (rebalanceFollows): it follows the fresh fix.
       if (document.visibilityState !== "visible" || modeRef.current !== "go" || (pointsRef.current.length > 0 && !rebalanceFollows.current())) return;
-      if (!goStartStale(goStartRef.current)) return;
-      // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words).
-      const result = await locateForGo(true);
+      const was = goStartRef.current;
+      if (!goBackInViewLooks(was)) return;
+      // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words). The follow and rough
+      // look-ups wait meanwhile, so neither moves the start first.
+      roughBusy.current += 1;
+      const result = await locateForGo(true, true).finally(() => { roughBusy.current -= 1; });
       if (result === null) return;
       if (goWaitingRef.current()) {
         goSettleRef.current(result);
@@ -3059,9 +3064,11 @@ export function App() {
       if (!result.ok || !insideCoverage(result.fix.point)) return;
       const follows = rebalanceFollows.current();
       if (goStartRef.current.kind === "here" && (pointsRef.current.length === 0 || follows)) {
+        const fly = was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
         setHere(result.fix);
         setGoStart(goHereStart(result.fix.point));
         if (follows) rebalanceFrom.current(result.fix.point);
+        if (fly) flyToInView(result.fix.point, 15);
       }
     };
     const onVisible = () => void refresh();
@@ -3082,9 +3089,9 @@ export function App() {
       const before = hereRef.current?.accuracyM ?? 0;
       if (was.kind !== "here" || !goRoughAgain(was, before, roughTries.current)) return;
       roughTries.current += 1;
-      roughBusy.current = true;
+      roughBusy.current += 1;
       void locate(geoEnv, undefined, undefined, true).then((result) => {
-        roughBusy.current = false;
+        roughBusy.current -= 1;
         if (!result.ok || !insideCoverage(result.fix.point)) return;
         // Anything else that set the start meanwhile (Locate, a pick, a typed start) wins.
         if (!inGo() || goStartRef.current !== was) return;
@@ -3110,9 +3117,9 @@ export function App() {
       if (document.visibilityState !== "visible" || !inGo() || roughBusy.current) return;
       const was = goStartRef.current;
       if (was.kind !== "here" || goRough(hereRef.current?.accuracyM ?? 0)) return;
-      roughBusy.current = true;
+      roughBusy.current += 1;
       void locate(geoEnv, undefined, undefined, true).then((result) => {
-        roughBusy.current = false;
+        roughBusy.current -= 1;
         if (!result.ok) return;
         // Anything else that set the start meanwhile (Locate, a pick, a typed start) wins.
         if (!inGo() || goStartRef.current !== was) return;
@@ -7886,6 +7893,8 @@ export function App() {
         onStationPoint={onBike ? ignore : placeStation}
         stationEndFromHere={mode === "go" && !onBike}
         stationOnFoot={endsOnFoot(preset)}
+        transitStopTaps={isTransit(preset)}
+        onTransitStops={(stations) => (transitStops.current = stations)}
         stationFrom={walkFrom}
         onRoadInfo={onBike ? ignore : setRoadInfo /* no road panel (and its Add a stop) during a ride or Roam */}
         tools={
@@ -8125,7 +8134,7 @@ export function App() {
         request={roadInfo}
         massRide={massMap}
         hazards={massHazards}
-        station={roadInfo ? stationNearSpot(RAIL_STATIONS, rail, roadInfo.point, WMATA_SLUGS)?.station ?? null : null}
+        station={roadInfo ? stationNearSpot([...RAIL_STATIONS, ...transitStops.current()], rail, roadInfo.point, WMATA_SLUGS)?.station ?? null : null}
         rail={rail}
         stationClosed={railClosedReason}
         avoid={roadInfo ? avoidNearSpot(route, roadInfo.point) : null}

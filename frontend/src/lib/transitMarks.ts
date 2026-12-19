@@ -120,7 +120,8 @@ export function lineMark(system: string | null | undefined, line: string, mode?:
       return { mark: `${TRAIN}${bare}`, spoken: [name, bare ? lineWords(line) : ""].filter(Boolean).join(" ") || words.train };
     }
     case "light-rail":
-      return { mark: LIGHT_RAIL, spoken: name || "Light RailLink" };
+      // A system of several lines names the line too: "PRT Light Rail RED".
+      return { mark: LIGHT_RAIL, spoken: [name || "Light RailLink", line !== name && line].filter(Boolean).join(" ") };
     case "subway":
       return { mark: SUBWAY, spoken: name || "Metro SubwayLink" };
     default:

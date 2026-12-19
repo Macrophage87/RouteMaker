@@ -16,9 +16,9 @@ import type { LonLat } from "./lib/geo.ts";
 import { focusBackTarget } from "./lib/mapGlue.ts";
 import { RailCards } from "./lib/railCards.ts";
 import { stationLinksElement } from "./lib/stationLinks.ts";
-import { TIMES_LABEL, cachedStationTimes, requestStationTimes, stationCardRows, type TimesRow } from "./lib/stationTimes.ts";
+import { BUSES_LABEL, TIMES_LABEL, cachedStationTimes, requestStationTimes, stationCardRows, type TimesRow } from "./lib/stationTimes.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
-import { RAIL_LAYERS, STATION_MIN_ZOOM, railHitFrom, stationNear, type RailHit } from "./lib/railLayer.ts";
+import { RAIL_LAYERS, STATION_MIN_ZOOM, STOP_LAYERS, railHitFrom, stationNear, type RailHit } from "./lib/railLayer.ts";
 import {
   stationEntrance,
   entranceNote,
@@ -61,6 +61,11 @@ export interface RailInteractionOptions {
   endFromHere?(): boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): its nearest entrance (walkEntrance), from `from`. */
   onFoot?(): boolean;
+  /**
+   * A transit ride type is chosen: a tap on a bus stop's ring or a stop's name opens its card. Otherwise those taps go
+   * to the map (a point), so a bus stop close in does not take a tap meant for the street; other rail stays tappable.
+   */
+  stopTaps?(): boolean;
   from?(role: StationRole): LonLat | null;
   /** The map's part the panel does not cover (App's framePadding): an opened card is panned into it (lib/popupFit.ts). */
   framePadding?(): { top: number; left: number; bottom: number; right: number };
@@ -73,6 +78,8 @@ const ROLE_TEXT: Record<StationRole, string> = {
   end: "End here",
   via: "Add as stop",
 };
+/** The other rail systems' diamonds (lib/transitStops.ts RAIL_STOPS): tappable with any ride type. */
+const RAIL_STOP_LAYER = STOP_LAYERS[0];
 /** Pixels around a tap that still count as on the station. */
 const TAP_SLOP = 6;
 
@@ -84,6 +91,8 @@ function fillTimes(list: HTMLElement, rows: readonly TimesRow[]) {
   list.replaceChildren(
     ...rows.map((row) => {
       const item = document.createElement("li");
+      // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
+      if (row.key.startsWith("credit")) item.className = "station-credit";
       const shown = document.createElement("span");
       shown.setAttribute("aria-hidden", "true");
       shown.textContent = row.shown;
@@ -121,16 +130,19 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
     swatch.setAttribute("aria-hidden", "true");
     row.append(swatch);
   }
-  row.append(document.createTextNode(linesLabel(lines)));
+  // Another system's stop (lib/transitStops.ts) is named by its system: "PRT Light Rail", "Ride On".
+  row.append(document.createTextNode(station.system ?? linesLabel(lines)));
   root.append(row);
   // A closed station keeps its "closed" words and says no times.
   if (!closed) {
     const times = document.createElement("ul");
     times.className = "station-times";
-    times.setAttribute("aria-label", TIMES_LABEL);
-    fillTimes(times, timesRows(options, cachedStationTimes(station.point)));
+    times.setAttribute("aria-label", station.bus ? BUSES_LABEL : TIMES_LABEL);
+    fillTimes(times, timesRows(options, cachedStationTimes(station.point, undefined, station.bus)));
     root.append(times);
   }
+  // The files list no ways in for another system's stop: nothing to say.
+  if (station.system) return root;
   const entrance = document.createElement("p");
   entrance.className = "station-entrance";
   entrance.textContent = elevatorTapped
@@ -158,7 +170,10 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
   const hover = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "rail-popup rail-hover", offset: 12 });
   const canvas = map.getCanvas();
 
-  const layers = () => [RAIL_LAYERS.elevators, RAIL_LAYERS.badges, RAIL_LAYERS.names, RAIL_LAYERS.stations].filter((id) => map.getLayer(id));
+  const layers = () =>
+    [RAIL_LAYERS.elevators, RAIL_LAYERS.badges, RAIL_LAYERS.names, RAIL_LAYERS.stations, ...(options.stopTaps?.() === true ? STOP_LAYERS : [RAIL_STOP_LAYER])].filter((id) =>
+      map.getLayer(id),
+    );
 
   /** The station (or elevator) within the tap slop of a pointer at `point`, if any. */
   function stationAt(point: { x: number; y: number }): StationFound | null {
@@ -259,7 +274,7 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       // The times now (scheduled), filled in when they come; none where the server has no timetable.
       const times = content.querySelector<HTMLElement>(".station-times");
       if (times) {
-        void requestStationTimes(station.point).then((answer) => {
+        void requestStationTimes(station.point, { bus: station.bus }).then((answer) => {
           if (!(popup.isOpen() && times.isConnected)) return;
           fillTimes(times, timesRows(options, answer));
           fitCard(popup);
