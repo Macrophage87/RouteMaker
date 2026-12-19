@@ -44,7 +44,7 @@ def _client():
 
 def _caller(log) -> jb.Caller:
     """A `Caller` making `_client`s; it watches the identity token file where the worker uses
-    workload identity (an API key outranks it in the SDK)."""
+    workload identity (an API key, an auth token or a profile outranks it in the SDK)."""
     from core import closure_agent
 
     if not closure_agent.credentials():
@@ -52,7 +52,8 @@ def _caller(log) -> jb.Caller:
             "no Claude credentials here (closure_agent.credentials): run it on the worker"
         )
     token = None
-    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+    outrank = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE")
+    if not any(os.environ.get(n, "").strip() for n in outrank):
         token = os.environ.get("ANTHROPIC_IDENTITY_TOKEN_FILE", "").strip() or None
     return jb.Caller(_client, token_file=token, log=log)
 

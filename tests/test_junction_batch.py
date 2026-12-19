@@ -551,3 +551,17 @@ def test_the_estimate_uses_the_canarys_measured_tokens():
     rest = len(p["system"][1]["text"]) + len(p["messages"][0]["content"])
     assert jb.estimate([sonnet])[0].input_tokens == int(brief / 2.2 + rest / 2.2)
     assert len(shares) == 4 and all(s > 0 for s in shares)
+
+
+def test_the_token_file_is_watched_only_where_workload_identity_is_used(monkeypatch):
+    from core.management.commands import junction_batch as command
+
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ANTHROPIC_FEDERATION_RULE_ID", "fdrl_x")
+    monkeypatch.setenv("ANTHROPIC_ORGANIZATION_ID", "org_x")
+    monkeypatch.setenv("ANTHROPIC_IDENTITY_TOKEN_FILE", "/run/anthropic-wif/token")
+    assert str(command._caller(print).token_file) == "/run/anthropic-wif/token"
+    # A credential the SDK puts first: a 401 is raised at once, not waited on.
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "x")
+    assert command._caller(print).token_file is None
