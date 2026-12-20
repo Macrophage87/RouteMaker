@@ -25,6 +25,7 @@ import { MassLegend } from "./massLegend.ts";
 import { announceRoute } from "./summary.ts";
 import type { LonLat } from "./geo.ts";
 import type { RouteResponse } from "./api.ts";
+import { BASEMAP_SOURCE_ID } from "./mapStyle.ts";
 
 const WHITE_HOUSE: LonLat = [-77.0365, 38.8977];
 const CAPITOL: LonLat = [-77.009, 38.8899];
@@ -138,6 +139,17 @@ test("the mask goes over the base map, under the overlays and labels, once, show
   }
   setDcMaskVisibility(map, true);
   for (const id of DC_MASK_LAYER_IDS) assert.equal(layout[id], "visible");
+});
+
+test("with the contours added first, the mask still goes under the base map's first label", () => {
+  // 2026-12-20 (#1810): the contours' labels sit under the base map's roads; a layer put under them is hidden.
+  const { map, added } = maskMap();
+  const base = (id: string, type: string) => ({ id, type, source: BASEMAP_SOURCE_ID });
+  map.getStyle = () => ({
+    layers: [base("water", "fill"), { id: "topo-100-label", type: "symbol", source: "topo-contours" }, base("roads", "line"), base("labels", "symbol")],
+  });
+  addDcMask(map, true);
+  for (const a of added) assert.equal(a.before, "labels");
 });
 
 // --- Border roads (OWNER-DECISIONS 420) ---------------------------------------------------------
