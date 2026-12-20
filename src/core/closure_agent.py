@@ -15,8 +15,9 @@ other NPS unit in our areas by its alerts alone (`nps_alerts_all`, `routemaker.n
   gives them (`SCHEMA`). An unchanged page costs nothing; at most `CALLS_PER_DAY` asks a day. The
   page is the evidence: only what it says.
 - **Placing.** Each closure is drawn along its way between its two places from OpenStreetMap
-  (`routemaker.osm_place.between`; the C&O towpath by its mileposts, `park_alerts.towpath_lines`;
-  a closed bridge, boardwalk, underpass or ford at one place by `osm_place.spot`, v0.33.1).
+  (`routemaker.osm_place.between`; the C&O towpath and the GAP by their mileposts,
+  `park_alerts.trail_lines`; a closed bridge, boardwalk, underpass, ford or tunnel at one place by
+  `osm_place.spot`, v0.33.1).
   What cannot be drawn is left out and counted in the run line: never guessed.
 - **Closing.** Each drawn closure is an agent closure (`core.reviewed_closures`, "Agent
   closures", the owner's rule of 2026-11-28: any alert that can be placed goes in, dated or not,
@@ -101,8 +102,9 @@ ASK_TRIES = 3
 TRIES_FROM = "0.31.2"
 # Each page is read afresh once from this release on (the state row keeps it): its last reading
 # was asked under an older prompt (v0.33.1: one-place structures were left out; v0.44.0: a road
-# closed to motor vehicles counts unless the page lets bicycles through).
-READ_AFRESH_FROM = "0.44.0"
+# closed to motor vehicles counts unless the page lets bicycles through; v0.45.0: the GAP's
+# mileposts and tunnels).
+READ_AFRESH_FROM = "0.45.0"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -135,7 +137,8 @@ class Source:
     key: str
     name: str
     page: str
-    area: str  # where its places are, for the map search ("Fairfax County, Virginia")
+    # One place Nominatim can find ("Fairfax County, Virginia"), never two.
+    area: str
     alerts_only: bool = False  # an NPS unit read by its alerts alone (`NPS_UNITS`)
     # The map area (coverage name) its places are in; None for the home area.
     # Read only where served.
@@ -267,7 +270,7 @@ SOURCES = (
         "gwmp",
         "NPS, George Washington Memorial Parkway",
         dc_closures.PARKS["gwmp"].url,
-        "Virginia and Maryland",
+        "Virginia",
     ),
     Source("anac", "NPS, Anacostia Park", dc_closures.PARKS["anac"].url, "Washington, DC"),
     # Added 2026-12-18 (the owner: "update closure lists as we expand");
@@ -314,7 +317,7 @@ SOURCES = (
         "vacap",
         "Virginia Capital Trail Foundation",
         "https://www.virginiacapitaltrail.org/trailalerts",
-        "Richmond to Williamsburg, Virginia",
+        "Virginia",
         map_area="virginia",
     ),
     Source(
@@ -335,7 +338,7 @@ SOURCES = (
         "newriver",
         "Virginia State Parks, New River Trail",
         "https://www.dcr.virginia.gov/state-parks/new-river-trail",
-        "Southwest Virginia",
+        "Virginia",
         map_area="virginia",
     ),
     Source(
@@ -388,7 +391,7 @@ SOURCES = (
         "sfwmd",
         "South Florida Water Management District",
         "https://www.sfwmd.gov/community-residents/recreation",
-        "Southwest Florida",
+        "Florida",
         map_area="southwest-florida",
     ),
     Source(
@@ -418,14 +421,14 @@ SOURCES = (
         "gap",
         "Great Allegheny Passage Conservancy",
         "https://gaptrail.org/updates/",
-        "Pennsylvania and Maryland",
+        "Pennsylvania",
         map_area="western-md-pittsburgh",
     ),
     Source(
         "montour",
         "Montour Trail Council",
         "https://montourtrail.org/trail-alerts/",
-        "Allegheny County and Washington County, Pennsylvania",
+        "Pennsylvania",
         map_area="western-md-pittsburgh",
     ),
     Source(
@@ -440,6 +443,28 @@ SOURCES = (
         "USFS, Monongahela National Forest",
         "https://www.fs.usda.gov/r09/monongahela/alerts",
         "West Virginia",
+        map_area="western-md-pittsburgh",
+    ),
+    # Added 2026-12-20, each read as plain text that day.
+    Source(
+        "pdd9det",
+        "PennDOT District 9 detours",
+        "https://www.pa.gov/agencies/penndot/regional-offices/district-9/detours",
+        "Somerset County, Pennsylvania",
+        map_area="western-md-pittsburgh",
+    ),
+    Source(
+        "ross",
+        "Ross Township",
+        "https://www.ross.pa.us/CivicAlerts.aspx",
+        "Allegheny County, Pennsylvania",
+        map_area="western-md-pittsburgh",
+    ),
+    Source(
+        "bfct",
+        "Butler Freeport Community Trail Council",
+        "https://butlerfreeporttrail.org/category/notices/",
+        "Butler County, Pennsylvania",
         map_area="western-md-pittsburgh",
     ),
 )
@@ -482,13 +507,14 @@ For each closure give:
 - from_place and to_place: the two cross streets or places on the way that bound the closed part,
   as the page names them. Where the page gives only one place, or none, leave the closure out,
   except a closed structure below.
-- structure: "bridge", "boardwalk", "underpass" or "ford" where the page closes one such structure
+- structure: "bridge", "boardwalk", "underpass", "ford" or "tunnel" where the page closes one such
+  structure
   on a trail at one place it names (a street, an address, a park): then from_place is that
   place's name alone ("Storm Dr." for "at the end of Storm Dr."), to_place is "" (also where the
   other end is named only loosely, like "the school campus"), and way is the trail's name, or the
   park's where the page names no trail. Otherwise "".
-- mileposts: for the C&O Canal towpath, the two mileposts that bound it (e.g. [4.7, 5.2]);
-  otherwise [].
+- mileposts: for the C&O Canal towpath or the Great Allegheny Passage (GAP), the two mileposts
+  that bound it, e.g. [4.7, 5.2]; one mile as [88, 88]; otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
   where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
@@ -902,8 +928,8 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
     """The closure's lines, or None where it cannot be drawn. A failed map read raises."""
     way = str(found.get("way") or "").strip()
     miles = [float(m) for m in found.get("mileposts") or [] if isinstance(m, int | float)]
-    if source.key == "choh" and len(miles) == 2:
-        return pa.towpath_lines(min(miles), max(miles)) or None
+    if source.key in pa.MILE_TRAILS and miles:
+        return pa.trail_lines(source.key, min(miles), max(miles)) or None
     first = str(found.get("from_place") or "").strip()
     second = str(found.get("to_place") or "").strip()
     structure = str(found.get("structure") or "").strip()

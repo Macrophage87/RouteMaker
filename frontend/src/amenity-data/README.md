@@ -345,6 +345,10 @@ I-495, I-270) are among the markers. 25,052 bytes, sha256
 | Washington & Old Dominion Trail | 1 | 1 (0.10 at Shirlington) |
 | Capital Crescent Trail | 0 | 1 (0 at Georgetown, 7.5 mi to Bethesda) |
 
+2026-12-20: GAP lines (Cumberland to Pittsburgh, 5-mile pieces) and its 17 Maryland posts
+added by hand from OSM relations 1369277 and 2962355. The next full build with
+`western-md-pittsburgh` replaces them.
+
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece
 (1.6 mi) and its Brookland piece (1.8 mi) are about 2,500 ft (760 m) apart,
 near 38.926 to 38.932 N, more than the quarter-mile join, and each is under
