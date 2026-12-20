@@ -38,7 +38,7 @@ R_MTB_AREAS = {
     "trails": [
         (
             """with no white edge or trail signs. While they""",
-            """with no white edge or trail signs. Zoomed out, a marker shows where trails are; tap it to zoom in. While they""",
+            """with no white edge or trail signs. Zoomed out, tap a trail marker to zoom in. While they""",
             1,
         )
     ],

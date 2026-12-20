@@ -1849,10 +1849,13 @@ export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", 
  * trails are, so people can zoom to them."). Below MTB_MIN_ZOOM, where no trail's line or sign draws (but in Mountain
  * Bike's thin overview line), a small badge marks where trails are: a brown rounded square (the unrated trails'
  * colour, darker and larger with the accessibility switch) in the signs' white outline, with two white peaks
- * (lib/mtbSigns.ts draws it). One per line (`line-center`), and MapLibre's collision with a wide `padding` (by zoom,
- * our default) thins a park's many trails to about one badge. It sits over the base map's labels and lets them
- * through (`icon-ignore-placement`), so badges only thin each other. A tap eases the map to `zoom`, where the trails
- * and their signs draw (MapView, lib/mapGlue.ts zoomToMtbArea). Same trails as the signs; every one in Mountain Bike.
+ * (lib/mtbSigns.ts draws it). One per line (`line-center`), upright to the screen whatever the trail's
+ * bearing or the map's pitch, and MapLibre's collision with a wide `padding` (by zoom, our default) thins a park's
+ * many trails to about one badge. It sits under the base map's labels, which are placed first and win (a badge only
+ * shows where none is), and the badges collide with each other: an ignored placement would leave them out of the
+ * collision grid, so none would thin another. A tap on the badge itself (its anchor, lib/mapGlue.ts mtbAreaAt, not
+ * the padded collision box MapLibre's query hits) eases the map there to `zoom`, where the trails and their signs
+ * draw (MapView, lib/mapGlue.ts zoomToMtbArea). Same trails as the signs; every one in Mountain Bike.
  */
 export const MTB_AREA_LAYER_ID = "mtb-trail-areas";
 export const MTB_AREA = { px: 20, radius: 5, padding: ["interpolate", ["linear"], ["zoom"], MTB_MODE_MIN_ZOOM, 24, MTB_MIN_ZOOM - 1, 60], zoom: MTB_MIN_ZOOM + 1 };
@@ -1874,8 +1877,10 @@ export function mtbAreaLayers(sourceId = "stress", when = DEFAULT_WHEN, strong =
         "symbol-placement": "line-center",
         "icon-image": mtbAreaImageId(strong),
         "icon-allow-overlap": false,
-        "icon-ignore-placement": true,
+        "icon-ignore-placement": false,
         "icon-padding": MTB_AREA.padding,
+        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "viewport",
       },
       paint: {},
     },
@@ -2836,7 +2841,8 @@ export function subscribeHighStressLanes(listener) {
 /**
  * The "Mountain-bike trails" map layer (OWNER-DECISIONS 454): one of the optional layers every
  * ride type has, signed in or out, off until the rider turns it on. It shows or hides the
- * not-for-routes line (`mtb-trail`, 452a) and nothing else: the routable layers never draw these
+ * not-for-routes line (`mtb-trail`, 452a), its signs and names, and the zoomed-out badges where trails are
+ * (`mtb-trail-areas`, 2026-12-20), and nothing else: the routable layers never draw these
  * trails either way, and routing is unchanged. Kept per browser like the lane switch: "on" or "off".
  */
 export const MTB_TRAILS_STORAGE_KEY = "routemaker.mtbTrails";

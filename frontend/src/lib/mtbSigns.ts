@@ -4,7 +4,7 @@
  * trail, each in a white outline. Drawn pixel by pixel (stationIcons.ts rasterise), so node --test can look at them.
  * The legend's swatches draw the same shapes in SVG from the same numbers (mtbSignShape).
  */
-import { MTB_AREA, MTB_SIGN, MTB_TRAIL, mtbAreaImageId, mtbSigns } from "../stressStyle.js";
+import { MTB_AREA, MTB_SIGN, MTB_TRAIL, accessibilityOn, mtbAreaImageId, mtbSigns } from "../stressStyle.js";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export type MtbSignShape = "circle" | "square" | "diamond" | "double-diamond" | "ring" | "area";
@@ -90,6 +90,11 @@ export function mtbSignIcon(shape: MtbSignShape, colour: string, pixelRatio = 2,
     },
     h,
   );
+}
+
+/** Half the trail areas' badge's width on the screen, its outline included, in CSS pixels: larger with the switch. */
+export function mtbAreaHalfSize(strong: boolean = accessibilityOn()): number {
+  return (mtbSignShape("area").width / 2) * (strong ? MTB_SIGN.strongScale : 1);
 }
 
 /** The parts of a MapLibre map the signs' images use. */
