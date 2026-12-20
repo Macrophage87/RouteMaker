@@ -92,7 +92,7 @@ const LISTED = {
   build_id: "20261203T000000Z",
   level_factor: [1, 1, 1, 1, 1.2, 1.5, 2, 3, 4, 6, 12],
   box: [-78, 38, -76, 40],
-  packs: [{ id: "all", name: "Everything", bytes: GZ.byteLength, sha256: createHash("sha256").update(GZ).digest("hex"), url: "/offline-packs/p/all.json.gz", area: { outline: null, outside_beltway: false, whole: true } }],
+  packs: [{ id: "dc-nova", name: "Washington and Northern Virginia", bytes: GZ.byteLength, sha256: createHash("sha256").update(GZ).digest("hex"), url: "/offline-packs/p/dc-nova.json.gz", area: { shape: [[[[-78, 38], [-76, 38], [-76, 40], [-78, 40], [-78, 38]]]], far: false }, replaces: [] }],
 };
 
 async function keep(): Promise<PackStore> {

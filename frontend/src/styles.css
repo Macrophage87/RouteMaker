@@ -12750,7 +12750,7 @@ button.route-note:focus-visible {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 46vh;
+  max-height: min(240px, 46vh);
   background: var(--pack-map-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -12836,11 +12836,6 @@ button.route-note:focus-visible {
 }
 .region-pack-area button {
   min-height: 44px;
-}
-.region-pack-map mask path,
-.region-pack-map mask rect {
-  fill-opacity: 1;
-  stroke: none;
 }
 
 /* The Intervals key (lib/intervals.ts): a short swatch and its words, never the stress key's three columns, which

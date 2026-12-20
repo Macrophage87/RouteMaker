@@ -2,7 +2,9 @@
 download beside the mile-wide corridor each ride already fetches (Stephen, 2026-11-12: "the
 one mile would be a default, with a whole region pack an optional download. Potentially split
 it by subregion"; "Probably Beltway, NoVA, NW exurbs, Baltimore and suburbs, etc. There's a
-lot of county to county crossing. These are more natural borders").
+lot of county to county crossing. These are more natural borders"); since 2026-12-20 those
+areas put together in larger packs (the owner: "We might want to use larger chunks"), with no
+whole-map pack.
 
 The packs are built after each map swap (`pipeline.offline_packs`) as gzip JSON files in the
 format frontend lib/offlineRouter.ts reads (v1), one per region, under
@@ -16,7 +18,8 @@ server serves the files (Caddyfile and the beta nginx template, `/offline-packs/
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
@@ -28,20 +31,33 @@ OVERLAP_M = 1609
 
 
 @dataclass(frozen=True)
+class Part:
+    """One piece of a pack's area: an outline ([lon, lat] around, the first point repeated last),
+    or None for the home box less every other pack's outlines (Baltimore and Southern Maryland);
+    and the joined area (`routemaker.coverage.joined`) it needs, None for the home box's own."""
+
+    outline: tuple[tuple[float, float], ...] | None
+    area: str | None = None
+    # The packs of earlier builds this part alone stands for (beside the region's own `replaces`):
+    # listed only where the part is served, so a deployment with its joined area off never deletes
+    # a kept pack of that ground for one that lacks it.
+    replaces: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Region:
     id: str
     name: str
-    # The border, [lon, lat] around, the first point repeated last. None: the rest of the map,
-    # the coverage box less every other region (Southern Maryland).
-    outline: tuple[tuple[float, float], ...] | None
-    # Whether the Beltway region is cut out of it (the regions outside it).
-    outside_beltway: bool = True
-    # The whole map in one pack (the coverage box), offered beside the areas (Stephen,
-    # 2026-11-13: "Offer everything too to download").
-    whole: bool = False
-    # A later map area's own pack (`regions`): far from the home box, in no other pack, and
-    # not held by the whole-map pack ("Everything" is the home area).
-    separate: bool = False
+    # Its area: the parts a deployment serves, less the outlines of the packs listed before it,
+    # so no two packs' areas overlap (the one-mile overlap is in the packs' ways, not here).
+    parts: tuple[Part, ...]
+    # A later map area's own pack, far off the home map (Southwest Florida): listed, not drawn.
+    far: bool = False
+    # The name when only its home-box parts are served (its joined area is off).
+    home_name: str | None = None
+    # The packs of earlier builds it stands for: a phone that kept one downloads this in its place
+    # and deletes the old one once every pack standing for it is in (frontend lib/regionPack.ts).
+    replaces: tuple[str, ...] = ()
 
 
 # Our draft borders, approximate, drawn along the Beltway, the Potomac and the county lines
@@ -121,101 +137,14 @@ _NW_EXURBS = (
 )
 # fmt: on
 
-# Baltimore and suburbs: the coverage box less Northern Virginia, the northwest exurbs and
-# Southern Maryland (Charles, Calvert and St. Mary's Counties and Prince George's south of Upper
-# Marlboro's latitude, 38.816, by the Census Bureau's 2023 cartographic county boundaries).
-# fmt: off
-_BALTIMORE = (
-    (-76.020, 38.200), (-76.369, 38.200), (-76.385, 38.218), (-76.399, 38.259),
-    (-76.394, 38.278), (-76.375, 38.300), (-76.400, 38.310), (-76.409, 38.305),
-    (-76.423, 38.305), (-76.430, 38.295), (-76.442, 38.292), (-76.459, 38.295),
-    (-76.476, 38.314), (-76.468, 38.328), (-76.456, 38.316), (-76.451, 38.323),
-    (-76.438, 38.325), (-76.421, 38.319), (-76.387, 38.361), (-76.390, 38.375),
-    (-76.381, 38.385), (-76.402, 38.395), (-76.415, 38.415), (-76.492, 38.483),
-    (-76.506, 38.505), (-76.517, 38.536), (-76.516, 38.590), (-76.511, 38.616),
-    (-76.532, 38.678), (-76.528, 38.713), (-76.535, 38.722), (-76.616, 38.721),
-    (-76.622, 38.727), (-76.623, 38.768), (-76.647, 38.769), (-76.673, 38.756),
-    (-76.685, 38.757), (-76.687, 38.749), (-76.696, 38.750), (-76.701, 38.769),
-    (-76.714, 38.778), (-76.712, 38.784), (-76.702, 38.788), (-76.710, 38.796),
-    (-76.710, 38.816), (-77.008, 38.816), (-77.038, 38.793), (-77.039, 38.832),
-    (-77.045, 38.839), (-77.035, 38.840), (-77.032, 38.851), (-77.041, 38.871),
-    (-77.045, 38.875), (-77.049, 38.871), (-77.058, 38.880), (-77.068, 38.900),
-    (-77.090, 38.904), (-77.103, 38.913), (-77.147, 38.964), (-77.120, 38.933),
-    (-77.120, 38.940), (-76.980, 39.040), (-76.950, 39.200), (-77.000, 39.720),
-    (-76.020, 39.720), (-76.020, 38.200),
-)
-# fmt: on
-
-BELTWAY = Region(
-    id="beltway",
-    name="Inside the Beltway",
-    outline=(
-        (-77.040, 39.020),
-        (-76.950, 39.020),
-        (-76.920, 39.000),
-        (-76.870, 38.960),
-        (-76.840, 38.890),
-        (-76.860, 38.840),
-        (-76.920, 38.800),
-        (-77.020, 38.785),
-        (-77.080, 38.795),
-        (-77.170, 38.780),
-        (-77.230, 38.860),
-        (-77.220, 38.920),
-        (-77.180, 38.970),
-        (-77.120, 39.020),
-        (-77.040, 39.020),
-    ),
-    outside_beltway=False,
-)
-REGIONS: tuple[Region, ...] = (
-    BELTWAY,
-    Region(
-        id="nova",
-        name="Northern Virginia",
-        # Everything south of the Potomac in the coverage box: Virginia and the West Virginia
-        # panhandle (Martinsburg, Charles Town), the river being the line riders cross least
-        # outside DC (Stephen, 2026-11-15: "Divide the map along the Potomac. There are so few
-        # crossings outside DC that it's reasonable to divide there"). The Virginia and West
-        # Virginia shore from the Census Bureau's 2023 cartographic state boundaries (1:500,000,
-        # public domain), simplified to about 300 m; the packs' one-mile overlap covers the
-        # river and the far bank's roads.
-        outline=_POTOMAC_SOUTH,
-    ),
-    Region(
-        id="nw-exurbs",
-        name="Northwest exurbs",
-        # Montgomery outside the Beltway (Potomac and Great Falls too), Frederick and Washington
-        # Counties, Carroll and western Howard: north of the Potomac (the river itself, which is
-        # Maryland's, included) and west of about Columbia. Drawn into the Beltway, which is cut
-        # out of it. The river shore is Northern Virginia's, above.
-        outline=_NW_EXURBS,
-    ),
-    Region(
-        id="baltimore",
-        name="Baltimore and suburbs",
-        # Baltimore City and County, eastern Howard, Harford, all of Anne Arundel, Prince George's
-        # north of Upper Marlboro (Bowie, Laurel, Greenbelt outside the Beltway) and the Eastern
-        # Shore across the Bay Bridge: the Maryland side less the northwest exurbs and Southern
-        # Maryland (Stephen, 2026-11-15: "Bowie and the like should be nearer to Baltimore. The
-        # dividing line would be somewhere around Upper Marlboro ... Or just use county borders").
-        outline=_BALTIMORE,
-    ),
-    Region(
-        id="rest",
-        name="Southern Maryland",
-        # Charles, Calvert and St. Mary's Counties and Prince George's south of Upper Marlboro (the
-        # map less every other area, the river south of DC with it): one riding area, named, not
-        # "the rest of the map" (Stephen, 2026-11-15: "rest of map doesn't make a lot of sense").
-        outline=None,
-    ),
-    Region(
-        id="all",
-        name="Everything",
-        outline=None,
-        whole=True,
-    ),
-)
+# Inside the Beltway, drawn along it: part of Washington and Northern Virginia's pack, and cut out
+# of the northwest exurbs' outline, which is drawn into it.
+_BELTWAY = (
+    (-77.040, 39.020), (-76.950, 39.020), (-76.920, 39.000), (-76.870, 38.960),
+    (-76.840, 38.890), (-76.860, 38.840), (-76.920, 38.800), (-77.020, 38.785),
+    (-77.080, 38.795), (-77.170, 38.780), (-77.230, 38.860), (-77.220, 38.920),
+    (-77.180, 38.970), (-77.120, 39.020), (-77.040, 39.020),
+)  # fmt: skip
 
 
 def _box_outline(box) -> tuple[tuple[float, float], ...]:
@@ -224,9 +153,9 @@ def _box_outline(box) -> tuple[tuple[float, float], ...]:
 
 
 # The Virginia / West Virginia line across the 2026-12-17 strip (-79.49 to -78.05), coarse
-# (about 2 km, from the Census state lines): the Shenandoah Valley pack takes the ground south
-# and east of it, the Western Maryland pack the ground north and west, so neither repeats the
-# other. Our default, as the packs' other edges.
+# (about 2 km, from the Census state lines): the Shenandoah Valley takes the ground south and
+# east of it, Western Maryland and West Virginia the ground north and west, so neither repeats
+# the other. Our default, as the packs' other edges.
 _VA_WV_LINE = (
     (-79.49, 38.52),
     (-79.46, 38.47),
@@ -247,111 +176,190 @@ _VA_WV_LINE = (
     (-78.05, 39.3),
 )
 
+# Central Virginia (Virginia, pass 1; Stephen, 2026-11-14; 2026-12-08: "not the whole state just
+# yet"): Richmond, Petersburg, Williamsburg and the Capital Trail, Fredericksburg's south side, the
+# Northern Neck, and Charlottesville: south of the home box's 38.2 N.
+_VA_CENTRAL = _box_outline((-78.76, 37.1, -76.02, 38.2))
+# The Shenandoah Valley: west of the home box's -78.05: Winchester, Front Royal, Luray and the US
+# 29 side through Madison and Culpeper, and from 2026-12-17 on to Maryland's western tip (-79.49):
+# Harrisonburg and the George Washington National Forest's north end, up to the West Virginia line.
+_VA_VALLEY = ((-78.05, 38.2), (-79.49, 38.2), *_VA_WV_LINE, (-78.05, 38.2))
+# Western Maryland and West Virginia (Stephen, 2026-12-10, "Metro plus GAP corridor"): Hancock to
+# Cumberland, Frostburg and Garrett County, the C&O Canal's upper end, the Western Maryland Rail
+# Trail and the GAP's first miles; and from 2026-12-17 West Virginia down to the Virginia line
+# (Berkeley Springs, Romney, Moorefield, Seneca Rocks).
+_MD_WEST = (*_VA_WV_LINE, (-78.05, 39.72), (-79.49, 39.72), _VA_WV_LINE[0])
+# Greater Pittsburgh: north of the Mason-Dixon line (the GAP from Meyersdale to Pittsburgh, the
+# Montour Trail) and Morgantown's strip below it.
+_PITTSBURGH = (
+    (-80.53, 41.18), (-80.53, 39.72), (-80.43, 39.72), (-80.43, 39.43), (-79.49, 39.43),
+    (-79.49, 39.72), (-78.60, 39.72), (-78.60, 41.18), (-80.53, 41.18),
+)  # fmt: skip
 
-# A joined area's riding areas (`routemaker.coverage.joined`): more of the home map beyond the
-# home box, so not in "Everything" (the home box) and each a pack of its own. Virginia, pass 1
-# (Stephen, 2026-11-14; 2026-12-08: "not the whole state just yet"): the Fall Line and Tidewater
-# south of the home box, and the strip west of it up the Blue Ridge and the northern Valley. Our
-# default, unmeasured: sizes are measured on the first build that has Virginia.
-JOINED_REGIONS: dict[str, tuple[Region, ...]] = {
-    "virginia": (
-        Region(
-            id="va-central",
-            name="Central Virginia",
-            # Richmond, Petersburg, Williamsburg and the Capital Trail, Fredericksburg's south
-            # side, the Northern Neck, and Charlottesville: south of the home box's 38.2 N.
-            outline=_box_outline((-78.76, 37.1, -76.02, 38.2)),
-            outside_beltway=False,
-            separate=True,
-        ),
-        Region(
-            id="va-valley",
-            name="Shenandoah Valley",
-            # West of the home box's -78.05: Winchester, Front Royal, Luray and the US 29 side
-            # through Madison and Culpeper, and from 2026-12-17 on to Maryland's western tip
-            # (-79.49): Harrisonburg and the George Washington National Forest's north end, up to
-            # the West Virginia line.
-            outline=((-78.05, 38.2), (-79.49, 38.2), *_VA_WV_LINE, (-78.05, 38.2)),
-            outside_beltway=False,
-            separate=True,
-        ),
+VIRGINIA = "virginia"
+WESTERN_MD_PITTSBURGH = "western-md-pittsburgh"
+
+# The packs, in the popout's order, each a few of the old riding areas put together (the owner,
+# 2026-12-20: "We might want to use larger chunks"). A ride opens the one pack that covers the
+# rider, whole, so none is made larger than about 35 MB to download (about 250 MB in a phone's
+# memory while it is read). Our proposed default, measured from the 2026-12-18 packs: each pack's
+# parts are listed here, so another grouping is a change of this list alone.
+REGIONS: tuple[Region, ...] = (
+    Region(
+        id="dc-nova",
+        name="Washington and Northern Virginia",
+        # Inside the Beltway, and everything south of the Potomac in the home box: Virginia and
+        # the West Virginia panhandle (Martinsburg, Charles Town), the river being the line riders
+        # cross least outside DC (Stephen, 2026-11-15: "Divide the map along the Potomac. There
+        # are so few crossings outside DC that it's reasonable to divide there").
+        parts=(Part(_BELTWAY), Part(_POTOMAC_SOUTH)),
+        replaces=("beltway", "nova", "all"),
     ),
-    # Western Maryland and greater Pittsburgh (Stephen, 2026-12-10, "Metro plus GAP corridor").
-    # Our default, unmeasured, as Virginia's.
-    "western-md-pittsburgh": (
-        Region(
-            id="md-west",
-            name="Western Maryland and West Virginia",
-            # Hancock to Cumberland, Frostburg and Garrett County: the C&O Canal's upper end,
-            # the Western Maryland Rail Trail and the GAP's first miles; and from 2026-12-17 West
-            # Virginia down to the Virginia line (Berkeley Springs, Romney, Moorefield, Seneca
-            # Rocks).
-            outline=(*_VA_WV_LINE, (-78.05, 39.72), (-79.49, 39.72), _VA_WV_LINE[0]),
-            outside_beltway=False,
-            separate=True,
-        ),
-        Region(
-            id="pittsburgh",
-            name="Greater Pittsburgh",
-            # North of the Mason-Dixon line (the GAP from Meyersdale to Pittsburgh, the Montour
-            # Trail) and Morgantown's strip below it.
-            outline=(
-                (-80.53, 41.18),
-                (-80.53, 39.72),
-                (-80.43, 39.72),
-                (-80.43, 39.43),
-                (-79.49, 39.43),
-                (-79.49, 39.72),
-                (-78.60, 39.72),
-                (-78.60, 41.18),
-                (-80.53, 41.18),
-            ),
-            outside_beltway=False,
-            separate=True,
-        ),
+    Region(
+        id="baltimore-somd",
+        name="Baltimore and Southern Maryland",
+        # The home box's Maryland side east of the northwest exurbs, outside the Beltway:
+        # Baltimore and its suburbs, Bowie and Laurel, the Eastern Shore across the Bay Bridge,
+        # and Charles, Calvert and St. Mary's Counties.
+        parts=(Part(None),),
+        replaces=("baltimore", "rest", "all"),
     ),
-}
+    Region(
+        id="frederick-cumberland",
+        name="Frederick to Cumberland",
+        # Montgomery outside the Beltway, Frederick, Washington and Carroll Counties and western
+        # Howard, north of the Potomac (the river, Maryland's, with it); then Western Maryland and
+        # West Virginia where that area is served.
+        parts=(Part(_NW_EXURBS), Part(_MD_WEST, WESTERN_MD_PITTSBURGH, replaces=("md-west",))),
+        home_name="Northwest exurbs",
+        replaces=("nw-exurbs", "all"),
+    ),
+    Region(
+        id="pittsburgh",
+        name="Greater Pittsburgh",
+        parts=(Part(_PITTSBURGH, WESTERN_MD_PITTSBURGH),),
+    ),
+    Region(
+        id="va-central-valley",
+        name="Central Virginia and Shenandoah Valley",
+        parts=(Part(_VA_CENTRAL, VIRGINIA), Part(_VA_VALLEY, VIRGINIA)),
+        replaces=("va-central", "va-valley"),
+    ),
+)
 
 
 def regions() -> tuple[Region, ...]:
-    """The packs built: REGIONS, then each joined area's (`JOINED_REGIONS`), then one pack for
-    each later map area, whose outline is the area's box (`routemaker.coverage`; Southwest
-    Florida, the owner, 2026-11-23). Such an area is a pack of its own and is in no other: the
-    home regions are drawn inside the home box."""
+    """The packs built: each of REGIONS with the parts the deployment serves (its home-box parts,
+    and a joined area's where that area is served, `routemaker.coverage.joined`), none of a
+    region with no part served; then one pack for each later map area, its outline the area's box
+    (`routemaker.coverage`; Southwest Florida, the owner, 2026-11-23), far off the home map."""
     from routemaker import coverage
 
-    joined = tuple(r for name in coverage.joined() for r in JOINED_REGIONS.get(name, ()))
+    served = set(coverage.joined())
+    found = []
+    for region in REGIONS:
+        parts = tuple(p for p in region.parts if p.area is None or p.area in served)
+        if not parts:
+            continue
+        whole = len(parts) == len(region.parts)
+        name = region.name if whole or region.home_name is None else region.home_name
+        stands = region.replaces + tuple(r for p in parts for r in p.replaces)
+        found.append(replace(region, parts=parts, name=name, replaces=stands))
     extra = tuple(
         Region(
             id=name,
             name=AREA_PACK_NAMES.get(name, name),
-            outline=_box_outline(box),
-            outside_beltway=False,
-            separate=True,
+            parts=(Part(_box_outline(box)),),
+            far=True,
         )
         for name, box in coverage.areas().items()
         if name != coverage.HOME
     )
-    return REGIONS + joined + extra
+    return tuple(found) + extra
 
 
 AREA_PACK_NAMES = {"southwest-florida": "Southwest Florida"}
 
+# Pieces of an area smaller than this (square degrees, about 100 m square) are seams where two
+# outlines drawn from the same line part by a rounding, not ground: left out.
+_SLIVER = 1e-6
+
+
+@lru_cache(maxsize=16)
+def _shape(region_id: str, built: tuple[Region, ...], box: tuple[float, ...]):
+    """The region's area as a GEOS (Multi)Polygon: its outlines (the box for the part with none)
+    less the outlines of the packs before it (for the box, of every other pack), so no two
+    areas overlap. GeoDjango's GEOS, which the api image has (shapely is only the pipeline's)."""
+    from django.contrib.gis.geos import MultiPolygon, Polygon
+
+    def union(outlines):
+        shapes = [Polygon(o) for o in outlines]
+        if not shapes:
+            return None
+        return MultiPolygon(*shapes).unary_union if len(shapes) > 1 else shapes[0]
+
+    at = next(i for i, r in enumerate(built) if r.id == region_id)
+    region = built[at]
+    others = [r for r in built if not r.far and r is not region]
+    earlier = [r for r in built[:at] if not r.far]
+    pieces = []
+    for part in region.parts:
+        if part.outline is None:
+            cut = [p.outline for r in others for p in r.parts if p.outline is not None]
+            outline = _box_outline(box)
+        else:
+            cut = [p.outline for r in earlier for p in r.parts if p.outline is not None]
+            outline = part.outline
+        piece = Polygon(outline)
+        less = union(cut)
+        if less is not None:
+            piece = piece.difference(less)
+        pieces.append(piece)
+    shape = pieces[0]
+    for piece in pieces[1:]:
+        shape = shape.union(piece)
+    polygons = [shape] if shape.geom_type == "Polygon" else list(shape)
+    kept = [p for p in polygons if p.geom_type == "Polygon" and p.area >= _SLIVER]
+    return MultiPolygon(*kept) if len(kept) != 1 else kept[0]
+
+
+def region_shape(region: Region, box=None):
+    """The region's area (`_shape`) in the home box `box`, the coverage box by default."""
+    built = regions()
+    if all(r.id != region.id for r in built):
+        built = built + (region,)
+    return _shape(region.id, built, tuple(box or settings.COVERAGE_BBOX))
+
 
 def area_of(region_id: str) -> dict | None:
     """A region's area for the phone, which draws the areas on a map and opens the kept pack
-    that covers the rider: its outline ([lon, lat] around; None for the map less every outlined
-    area, or the whole box), whether the Beltway is cut out of it, and whether it is the whole
-    map. None for an id no longer built."""
-    for region in regions():
-        if region.id == region_id:
-            return {
-                "outline": [list(point) for point in region.outline] if region.outline else None,
-                "outside_beltway": region.outside_beltway and region.outline is not None,
-                "whole": region.whole,
-                "separate": region.separate,
-            }
-    return None
+    that covers the rider: `shape`, its polygons, each [outer ring, hole, ...] of [lon, lat] to
+    five places (about a metre); and whether it is `far` off the home map (listed only). None for
+    an id no longer built. Also the fields a phone from before 2026-12-20 reads (`outline`, its
+    largest polygon's outer ring; `outside_beltway`, `whole`, `separate`): without them such a
+    phone reads every pack as the whole home box and opens the first kept anywhere in it."""
+    region = next((r for r in regions() if r.id == region_id), None)
+    if region is None:
+        return None
+    shape = region_shape(region)
+    polygons = [shape] if shape.geom_type == "Polygon" else list(shape)
+    largest = max(polygons, key=lambda p: p.area)
+    return {
+        "shape": [
+            [[[round(x, 5), round(y, 5)] for x, y in ring.coords] for ring in polygon]
+            for polygon in polygons
+        ],
+        "far": region.far,
+        "outline": [[round(x, 5), round(y, 5)] for x, y in largest.exterior_ring.coords],
+        "outside_beltway": False,
+        "whole": False,
+        "separate": region.far,
+    }
+
+
+def replaces(region_id: str) -> list[str]:
+    """The packs of earlier builds the region stands for (`Region.replaces`)."""
+    return next((list(r.replaces) for r in regions() if r.id == region_id), [])
 
 
 def packs_dir() -> Path:
