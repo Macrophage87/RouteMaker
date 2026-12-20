@@ -9,8 +9,8 @@ Input: a JSON list, one object per place, as researched from each manager's own 
   {"osm_park": the place's OpenStreetMap name (a park, forest or protected area) or null,
    "name", "manager", "url", "words": [names its trails carry, lower case],
    "cluster_lonlat": [lon, lat] for trails outside any mapped place, else null}
-The script reads each place's outline from OpenStreetMap (Overpass) and writes one box per
-tract (outer rings that touch are one tract), padded about 200 m, to
+The script reads each place's outline from OpenStreetMap (Overpass) and writes one ring per
+tract, widened about 50 m, to
 src/core/geodata/land-managers-<area>.json, which `more_links` loads.
 
     python3 scripts/build_land_managers.py western-md-pittsburgh managers.json
@@ -23,20 +23,29 @@ import json
 import pathlib
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OVERPASS = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
-PAD = 0.002
+BUFFER = 0.0005
 # A trail outside any mapped place is placed by its names only inside this box round it.
 CLUSTER_HALF = 0.01
 
 
 def _overpass(query: str) -> list[dict]:
     data = urllib.parse.urlencode({"data": query}).encode()
-    with urllib.request.urlopen(OVERPASS, data=data, timeout=900) as answer:
-        return json.load(answer)["elements"]
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(OVERPASS, data=data, timeout=900) as answer:
+                return json.load(answer)["elements"]
+        except (urllib.error.URLError, OSError):
+            if attempt == 3:
+                raise
+            time.sleep(30 * (attempt + 1))
+    return []
 
 
 def _escape(name: str) -> str:
@@ -45,36 +54,32 @@ def _escape(name: str) -> str:
     return name.replace('"', '\\"')
 
 
-def _bbox(points) -> list[float]:
-    lons = [p["lon"] for p in points]
-    lats = [p["lat"] for p in points]
-    return [min(lons), min(lats), max(lons), max(lats)]
+def tracts(element: dict) -> list[list[list[float]]]:
+    """The place's outline, one ring per tract: its outer rings (a relation's member ways joined
+    into rings), widened by about 50 m so a trail along the edge counts, and simplified to about
+    50 m. A box would take in the towns and private land inside and between a forest's tracts."""
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import polygonize, unary_union
 
-
-def _touch(a, b) -> bool:
-    return a[0] <= b[2] + PAD and b[0] <= a[2] + PAD and a[1] <= b[3] + PAD and b[1] <= a[3] + PAD
-
-
-def tracts(element: dict) -> list[list[float]]:
-    """One box per tract: a way's own box; a relation's outer rings, merged where they touch."""
     if element["type"] == "way":
-        rings = [_bbox(element["geometry"])]
+        lines = [element["geometry"]]
     else:
-        rings = [
-            _bbox(m["geometry"])
+        lines = [
+            m["geometry"]
             for m in element.get("members", [])
             if m.get("role") == "outer" and m.get("geometry")
         ]
-    merged: list[list[float]] = []
-    for box in rings:
-        joined = [m for m in merged if _touch(m, box)]
-        for m in joined:
-            merged.remove(m)
-            box = [min(box[0], m[0]), min(box[1], m[1]), max(box[2], m[2]), max(box[3], m[3])]
-        merged.append(box)
+    lines = [LineString([(p["lon"], p["lat"]) for p in line]) for line in lines if len(line) > 1]
+    if element["type"] == "way":
+        shapes = [Polygon(lines[0].coords)] if len(lines[0].coords) > 3 else []
+    else:
+        shapes = list(polygonize(unary_union(lines)))
+    merged = unary_union([shape.buffer(0) for shape in shapes]).buffer(BUFFER).simplify(BUFFER)
+    parts = getattr(merged, "geoms", [merged])
     return [
-        [round(w - PAD, 4), round(s - PAD, 4), round(e + PAD, 4), round(n + PAD, 4)]
-        for w, s, e, n in merged
+        [[round(x, 4), round(y, 4)] for x, y in part.exterior.coords]
+        for part in parts
+        if not part.is_empty
     ]
 
 
@@ -82,6 +87,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("area")
     parser.add_argument("managers", type=pathlib.Path)
+    parser.add_argument(
+        "--geometry",
+        type=pathlib.Path,
+        help="a saved Overpass answer (out geom) holding the places, instead of asking Overpass",
+    )
     args = parser.parse_args()
     area = json.loads((ROOT / "src/config/areas" / f"{args.area}.json").read_text())
     west = min(b[0] for b in area["boxes"])
@@ -91,31 +101,42 @@ def main() -> int:
     places = json.loads(args.managers.read_text())
     names = sorted({p["osm_park"] for p in places if p.get("osm_park")})
     bbox = f"({south},{west},{north},{east})"
-    found: dict[str, list[list[float]]] = {}
-    for start in range(0, len(names), 40):
-        regex = "|".join(_escape(n) for n in names[start : start + 40])
-        query = (
-            "[out:json][timeout:900];("
-            f'wr["boundary"~"^(protected_area|national_park)$"]["name"~"^({regex})$"]{bbox};'
-            f'wr["leisure"~"^(park|nature_reserve)$"]["name"~"^({regex})$"]{bbox};'
-            ");out geom;"
-        )
-        for element in _overpass(query):
-            name = element.get("tags", {}).get("name")
-            if name in names:
-                found.setdefault(name, []).extend(tracts(element))
+    found: dict[str, list] = {}
+    if args.geometry:
+        elements = json.loads(args.geometry.read_text())["elements"]
+    else:
+        elements = []
+        for start in range(0, len(names), 15):
+            regex = "|".join(_escape(n) for n in names[start : start + 15])
+            query = (
+                "[out:json][timeout:900];("
+                f'wr["boundary"~"^(protected_area|national_park)$"]["name"~"^({regex})$"]{bbox};'
+                f'wr["leisure"~"^(park|nature_reserve)$"]["name"~"^({regex})$"]{bbox};'
+                ");out geom;"
+            )
+            elements += _overpass(query)
+    for element in elements:
+        name = element.get("tags", {}).get("name")
+        if name in names:
+            found.setdefault(name, []).extend(tracts(element))
     out = []
     for p in places:
         if p.get("osm_park"):
-            boxes = found.get(p["osm_park"])
-            if not boxes:
+            rings = found.get(p["osm_park"])
+            if not rings:
                 print(f"no outline on OpenStreetMap: {p['osm_park']}", file=sys.stderr)
                 continue
         else:
             lon, lat = p["cluster_lonlat"]
-            boxes = [[lon - CLUSTER_HALF, lat - CLUSTER_HALF, lon + CLUSTER_HALF, lat + CLUSTER_HALF]]
-        boxes = [
-            b for b in boxes if b[0] <= east and west <= b[2] and b[1] <= north and south <= b[3]
+            w, s_, e, n = lon - CLUSTER_HALF, lat - CLUSTER_HALF, lon + CLUSTER_HALF, lat + CLUSTER_HALF
+            rings = [[[w, s_], [e, s_], [e, n], [w, n], [w, s_]]]
+        rings = [
+            r
+            for r in rings
+            if min(x for x, _ in r) <= east
+            and west <= max(x for x, _ in r)
+            and min(y for _, y in r) <= north
+            and south <= max(y for _, y in r)
         ]
         words = sorted({p["name"].lower(), *(w.lower() for w in p.get("words") or ())})
         out.append(
@@ -124,7 +145,7 @@ def main() -> int:
                 "manager": p["manager"],
                 "url": p["url"],
                 "words": words,
-                "boxes": sorted(boxes),
+                "rings": sorted(rings),
                 # Only a cluster's own trail names place it, not its box (a box round a
                 # point holds other land too).
                 "places_by_box": bool(p.get("osm_park")),

@@ -4327,7 +4327,7 @@ area without them):
   map where it has no page). Never Trailforks, MTB Project, AllTrails or another app's map.
 - Write the list as JSON (fields in the script's docstring) and run
   `python3 scripts/build_land_managers.py <area> <list.json>`, which reads each place's outline
-  boxes from OpenStreetMap into `src/core/geodata/land-managers-<area>.json`.
+  from OpenStreetMap into `src/core/geodata/land-managers-<area>.json`.
 - Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
   docs/SOURCES.md.
 

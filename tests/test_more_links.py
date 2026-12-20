@@ -271,14 +271,12 @@ def test_a_pittsburgh_or_western_maryland_trail_links_its_land_manager() -> None
     frick = more_links.link_for(None, area=WMP, point=(-79.91, 40.435))
     assert frick["system"] == "Frick Park"
     assert frick["url"].startswith("https://pittsburghparks.org/")
-    savage = more_links.link_for("Margraff White Trail", area=WMP, point=(-79.0, 39.65))
+    savage = more_links.link_for("Margraff White Trail", area=WMP, point=(-79.110, 39.579))
     assert savage["system"] == "Savage River State Forest"
     assert "dnr.maryland.gov" in savage["url"]
     # Unplaced: no link, never MORE's guide; a park's name counts only on its own land.
     assert more_links.link_for("Loop 3", area=WMP, point=(-80.3, 40.9)) is None
-    assert more_links.link_for("North Park Trail", area=WMP, point=(-79.0, 39.5))["system"] != (
-        "North Park"
-    )
+    assert more_links.link_for("North Park Trail", area=WMP, point=(-79.0, 39.5)) is None
     # A cluster's trails are placed by their names near it, not by its box.
     alameda = (-79.935, 40.877)
     assert more_links.link_for("Dirt Dealer", area=WMP, point=alameda)["system"] == "Alameda Park"
@@ -295,3 +293,15 @@ def test_the_trail_panel_never_gives_more_in_a_joined_area(settings) -> None:
     assert segment_info.more_link(in_frick, {})["system"] == "Frick Park"
     unplaced = {**trail, "on_lon": -80.3, "on_lat": 40.9}
     assert segment_info.more_link(unplaced, {}) is None
+
+
+def test_a_town_beside_a_forest_is_not_its_land() -> None:
+    """Places are their OSM outlines, not boxes: a town between a forest's tracts, or a
+    private bike park inside one, gets no link."""
+    for town in (
+        (-78.228, 39.626),  # Berkeley Springs, beside the Western Maryland Rail Trail's box
+        (-79.296, 40.022),  # Seven Springs, among Forbes State Forest's tracts
+        (-79.157, 39.695),  # Grantsville, inside Savage River State Forest's box
+        (-78.596, 39.075),  # Wardensville
+    ):
+        assert more_links.link_for(None, area=WMP, point=town) is None, town

@@ -144,6 +144,10 @@ class LandManager:
     # Whether its boxes place an unnamed trail. Off where the box only bounds a long trail's
     # name and holds towns and other land (the Tuscarora Trail's).
     places_by_box: bool = True
+    # The place's outline, one ring of (lon, lat) per box, in the boxes' order, where it is
+    # known: a point in a box but outside its ring (a town between a forest's tracts) is not on
+    # the manager's land.
+    rings: tuple[tuple[tuple[float, float], ...], ...] = ()
 
     def holds(self, lon: float, lat: float) -> bool:
         return self.size_holding(lon, lat) is not None
@@ -158,10 +162,21 @@ class LandManager:
         """The area of the smallest of its boxes that holds the point; None where none does."""
         sizes = [
             (east - west) * (north - south)
-            for west, south, east, north in self.boxes
-            if west <= lon <= east and south <= lat <= north
+            for i, (west, south, east, north) in enumerate(self.boxes)
+            if west <= lon <= east
+            and south <= lat <= north
+            and (not self.rings or _in_ring(self.rings[i], lon, lat))
         ]
         return min(sizes, default=None)
+
+
+def _in_ring(ring, lon: float, lat: float) -> bool:
+    """Whether the point lies inside the ring (even-odd rule)."""
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > lat) != (y2 > lat) and lon < x1 + (lat - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
 
 
 _FSP = "https://www.floridastateparks.org/parks-and-trails/"
@@ -448,21 +463,34 @@ GEODATA = Path(__file__).resolve().parents[1] / "core" / "geodata"
 
 
 def _from_file(area: str) -> tuple[LandManager, ...]:
-    """An area's land managers from its file. Each place's names count only inside its own
-    boxes: a park's name ("North Park", "South Park") is often another place's too."""
+    """An area's land managers from its file: each place's outline. Its names count only
+    inside it: a park's name ("North Park", "South Park") is often another place's too."""
     rows = json.loads((GEODATA / f"land-managers-{area}.json").read_text())
-    return tuple(
-        LandManager(
-            row["name"],
-            row["manager"],
-            row["url"],
-            tuple(row["words"]),
-            tuple(tuple(box) for box in row["boxes"]),
-            words_within_boxes=True,
-            places_by_box=row.get("places_by_box", True),
+    managers = []
+    for row in rows:
+        rings = tuple(tuple((x, y) for x, y in ring) for ring in row["rings"])
+        boxes = tuple(
+            (
+                min(x for x, _ in r),
+                min(y for _, y in r),
+                max(x for x, _ in r),
+                max(y for _, y in r),
+            )
+            for r in rings
         )
-        for row in rows
-    )
+        managers.append(
+            LandManager(
+                row["name"],
+                row["manager"],
+                row["url"],
+                tuple(row["words"]),
+                boxes,
+                words_within_boxes=True,
+                places_by_box=row.get("places_by_box", True),
+                rings=rings,
+            )
+        )
+    return tuple(managers)
 
 
 for _file in sorted(GEODATA.glob("land-managers-*.json")):

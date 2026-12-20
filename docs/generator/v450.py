@@ -121,22 +121,18 @@ R_WMP_TRAILS = {
     "trails": [
         ("""Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
 Park).</li>""",
-         """Virginia, Western Maryland, Pittsburgh and West Virginia beyond the DC area, where MORE's guide does not reach
-(such as Virginia State Parks or Allegheny County Parks).</li>""", 1),
+         """the rest of the map beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or
+Allegheny County Parks).</li>""", 1),
         ("""In Florida, and in
 Virginia beyond the DC area, the panel links""",
-         """In Florida, and in
-Virginia, Western Maryland, Pittsburgh and West Virginia beyond the DC area, the panel links""", 1),
-        ("""so one whose park the list does not name has no link.</li>""",
-         """so one whose park the list does not name has no link. Further west, a trail is placed by the outline of the
-park or forest it lies in.</li>""", 1),
+         """In Florida, and
+beyond the DC area, the panel links""", 1),
     ],
     "acknowledgements": [
         ("""<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>""",
          """<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>
-<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers (state parks and forests,
-county and city parks, the PA Game Commission, WV DNR, federal agencies, towns and land trusts)</th><td>Links to trail
-descriptions and bike rules, Western Maryland, Pittsburgh and West Virginia</td><td>Links only</td></tr>""", 1),
+<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers</th><td>Links to trail
+descriptions</td><td>Links only</td></tr>""", 1),
     ],
 }
 

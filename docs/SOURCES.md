@@ -2077,8 +2077,8 @@ boundaries; core/report_log.py).
   manager's own page (state parks and forests of Pennsylvania, Maryland and West Virginia,
   Allegheny, Beaver, Washington and Westmoreland counties, Pittsburgh Parks, the PA Game
   Commission, WV DNR, the U.S. Forest Service, the U.S. Fish and Wildlife Service, the National
-  Park Service, towns and land trusts), read 2026-12-20. A trail is placed by the smallest
-  OpenStreetMap outline box of the place that holds it (OSM, read 2026-12-20); a place's name
-  counts only inside its own boxes. Unplaced trails get no link.
+  Park Service, towns and land trusts), read 2026-12-20. A trail is placed by the
+  OpenStreetMap outline of the place that holds it (OSM, read 2026-12-20), the smallest where
+  two do; a place's name counts only inside its outline. Unplaced trails get no link.
   `src/core/geodata/land-managers-western-md-pittsburgh.json`, written by
   `scripts/build_land_managers.py`. Links only.
