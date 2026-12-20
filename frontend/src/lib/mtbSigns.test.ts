@@ -2,7 +2,7 @@
 // each level's shape in its colour inside a white outline, the unrated trails' brown ring, added once with the overlay.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MTB_LEVELS, MTB_SIGN, MTB_TRAIL, mtbAreaImageId, mtbSignImageId } from "../stressStyle.js";
+import { MTB_LEVELS, MTB_SIGN, MTB_TRAIL, mtbSignImageId } from "../stressStyle.js";
 import { addMtbSignImages, mtbSignIcon, mtbSignShape, type MtbSignShape } from "./mtbSigns.ts";
 import { hexToRgb } from "./stationIcons.ts";
 
@@ -58,7 +58,8 @@ test("the overlay adds every sign's image once: the four levels' and the ring, p
   addMtbSignImages(map, 2);
   addMtbSignImages(map, 2);
   const ids = (strong: boolean) => [...MTB_LEVELS.map((l) => mtbSignImageId(l.level, strong)), mtbSignImageId(null, strong)];
-  assert.deepEqual([...images.keys()], [...ids(false), ...ids(true), mtbAreaImageId(false), mtbAreaImageId(true)], "and the trail areas' badge (2026-12-20)");
+  // The trail areas' badges have an image each, made with their bars (lib/mtbAreas.ts).
+  assert.deepEqual([...images.keys()], [...ids(false), ...ids(true)]);
   for (const image of images.values()) assert.equal(image.ratio, 2);
   // The switch's signs are drawn larger in more pixels at the same ratio, not scaled up on the map, so they stay sharp.
   for (const level of [1, 2, 3, 4, null]) {
