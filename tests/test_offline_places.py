@@ -166,10 +166,9 @@ def test_each_pack_carries_its_own_places_and_an_older_map_none(tmp_path, settin
             assert graph["place_kinds"] == list(KINDS)
             return [(name, KINDS[kind]) for name, kind, _lon, _lat in graph["places"]]
 
-        assert places("beltway") == [("Corner Cafe", "food")]
-        assert places("baltimore") == [("Inner Harbor", "sight")]
-        assert sorted(places("all")) == [("Corner Cafe", "food"), ("Inner Harbor", "sight")]
-        assert by_id["all"]["places"] == 2
+        assert places("dc-nova") == [("Corner Cafe", "food")]
+        assert places("baltimore-somd") == [("Inner Harbor", "sight")]
+        assert by_id["dc-nova"]["places"] == 1
         # A map built before the table: packs carry no places, and are still built.
         with connection.cursor() as cursor:
             cursor.execute(f"DROP TABLE {SCHEMA}.offline_place")

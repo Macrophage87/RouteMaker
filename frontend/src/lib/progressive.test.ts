@@ -642,8 +642,9 @@ test("App: the better route is taken before Start only, said once, and moves no 
   assert.match(body, /betterRouteSaid\(now\.answer, result\.route\)/);
   assert.match(body, /setNoticeSaying\(line, line\)/);
   assert.doesNotMatch(body, /focus\(/);
-  // The route's own sentence is held, so the swap is not read out twice.
-  assert.match(app, /const routeSaid = refinedHeld && answer === refinedHeld\.route \? refinedHeld\.said : settledSaid;/);
+  // The route's own sentence is held, so the swap is not read out twice (lib/calmerLater.ts routeRegionSaid, rendered
+  // in CalmerLater.test.tsx).
+  assert.match(app, /const routeSaid = routeRegionSaid\(refinedHeld, answer, settledSaid\);/);
 });
 
 test("App: Go starts routing early, to the top result and to Home, through one early start", () => {

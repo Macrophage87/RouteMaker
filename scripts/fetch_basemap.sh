@@ -67,7 +67,7 @@ ASSETS_COMMIT="028c18f713baecad011301ff7a69acc39bcc2ae7"
 ASSETS_SHA256="57e40e8c512bd8042d0a3a251f19d0d1c8523ad963c666c3c6643bada4dc92d0"
 ASSETS_URL="https://github.com/protomaps/basemaps-assets/archive/${ASSETS_COMMIT}.tar.gz"
 
-PROTOMAPS_BUILD="20260926"
+PROTOMAPS_BUILD="20261218"
 # How far back to look for a build when the pin is gone, and how old a pin gets
 # before every run says to refresh it.
 FALLBACK_DAYS=30

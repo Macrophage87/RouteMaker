@@ -94,6 +94,7 @@ from . import (
     audit,
     bike_loop,
     bikeshare,
+    calmer_later,
     climbprofile,
     climbs_near,
     corridor,
@@ -1864,6 +1865,17 @@ class CalmSearchOut(Schema):
             "The router's own alternatives ranked with the search's routes (OWNER-DECISIONS"
             " 435); null where none were asked for (no calm search, stops, a loop, a long"
             " calm plan, or no time)."
+        ),
+    )
+    later: str | None = Field(
+        default=None,
+        description=(
+            "Where the search ran out of time (`limited` `time`), or did not run on a trip this"
+            " long (`span`, `long_ride`; not a loop), and the plan asked for it"
+            " (header `X-Calmer-Later: 1`, Go's full plan, or `typed` where no point is the"
+            " rider's location): the token of a later look for a"
+            " calmer route, run at the lowest priority with a longer budget"
+            " (GET /api/route/calmer/{token}; core.calmer_later). Null otherwise."
         ),
     )
     ice_rounds_taken: list[dict] | None = Field(
@@ -5272,6 +5284,33 @@ def route_cancel(request, body: CancelIn):
     return Status(204, None)
 
 
+class CalmerLaterOut(Schema):
+    state: Literal["looking", "found", "none"] = Field(
+        description=(
+            "`looking` while the later look runs, `found` with `route` where it found a calmer"
+            " route, `none` where it found none, gave way to other plans, or has expired."
+        )
+    )
+    route: RouteOut | None = None
+
+
+@api.get(
+    "/route/calmer/{token}",
+    response={200: CalmerLaterOut, 429: ErrorOut, 500: ErrorOut},
+    summary="What the calmer-route search's later look found",
+    description=(
+        "For a plan answered with `calm_search.later`: whether the later look, run at the"
+        " lowest priority with a longer budget, found a calmer route than the one answered."
+        " Kept no longer than two minutes from the plan's arrival, or five where no point was the"
+        " rider's location (`X-Calmer-Later: typed`); `none` after that."
+    ),
+    by_alias=True,
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.CALMER_LATER), errors_as_json)
+def route_calmer(request, token: str):
+    return calmer_later.read(token)
+
+
 # --- Off-grid riding: the road network around a route (the owner, 2026-11-12) ---------------
 
 
@@ -5394,6 +5433,9 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
             # Where it covers, for the phone's map of the areas and its pick of the pack to
             # open for a ride: from the regions as drawn now (core.offline_packs.area_of).
             "area": offline_packs.area_of(pack["id"]),
+            # The packs of earlier builds it stands for: a phone that kept one of those
+            # downloads this in its place (core.offline_packs.Region.replaces).
+            "replaces": offline_packs.replaces(pack["id"]),
         }
         for pack in found["packs"]
     ]
@@ -5408,8 +5450,8 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
         # signal (frontend lib/offlinePlan.ts) is priced for the ride type then chosen, not the one
         # the list was asked for (v0.34.0 review: Novice was planned at Default's prices).
         "level_factors": {name: offline_network.level_factors(name) for name in presets.PRESETS},
-        # The map's box, [west, south, east, north]: the area of the pack with no outline is
-        # this box less the outlined ones.
+        # The home box, [west, south, east, north]: each pack's area is drawn in full (`area`), so
+        # only a phone from before 2026-12-20 reads it.
         "box": list(settings.COVERAGE_BBOX),
     }
 
@@ -5935,13 +5977,16 @@ class DocksIn(Schema):
         description="The map's view: west,south,east,north in degrees, at most 0.25 by 0.2.",
     )
     operators: str = Field(
-        default="cabi",
+        default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
         max_length=120,
-        description="Comma-separated operator ids to show (cabi, the only one). Default cabi.",
+        description=(
+            "Comma-separated operator ids to show (cabi, pogoh). Default: those on by default."
+        ),
     )
 
 
 class DockOut(Schema):
+    operator: str
     id: str
     name: str
     lon: float
@@ -5979,7 +6024,7 @@ class DocksOut(Schema):
     docks: list[DockOut]
     free_bikes: list[FreeBikeOut]
     operators: list[OperatorOut]
-    credit: list[str] = Field(description="The plain source citations of what is shown.")
+    credit: list[str] = Field(description="The plain source citations of what is in the view.")
 
 
 @api.get(
@@ -6004,6 +6049,8 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
     availability = "unavailable"
     as_of: float | None = None
     for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
+        if not micromobility.serves(operator, box):
+            continue
         client = micromobility.client_for(operator)
         if client is None:
             continue
@@ -6011,17 +6058,28 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             snapshot = client.snapshot()
         except gbfs.Unavailable:
             continue
-        credit.append(operator.credit)
-        if operator.docked:
-            docks = [dataclasses.asdict(d) for d in micromobility.docks_in(snapshot, box)]
+        mine = (
+            [
+                {"operator": operator.id, **dataclasses.asdict(d)}
+                for d in micromobility.docks_in(snapshot, box)
+            ]
+            if operator.docked
+            else []
+        )
+        bikes = [
+            {"operator": operator.id, "lon": lon, "lat": lat}
+            for lon, lat in micromobility.free_bikes_in(snapshot, box)
+        ]
+        # Each operator serves its own area, so a view meets one: its availability is said.
+        if operator.docked and availability == "unavailable":
             availability = (
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        free += [
-            {"operator": operator.id, "lon": lon, "lat": lat}
-            for lon, lat in micromobility.free_bikes_in(snapshot, box)
-        ]
+        if mine or bikes:
+            credit.append(operator.credit)
+        docks += mine[: micromobility.MAX_DOCKS - len(docks)]
+        free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
     return Status(
         200,
         {
@@ -7214,7 +7272,8 @@ def _station_alerts(live, closed_names: set[str]) -> list[dict]:
 # GET /api/transit/station-times: the lines at a map station now (or `at`), from the installed
 # schedule (Metro on its typical timetable where no WMATA GTFS is): a frequent line's minutes
 # between trains, and a commuter line's next train each way (core.transit.station_times). Small,
-# and cached by the browser for a minute. 503 where no schedule can be read: the card just says
+# and cached by the browser for a minute. With `all=1`, a commuter line's rest of today's trains
+# each way too: the card's Timetable button. 503 where no schedule can be read: the card just says
 # no times.
 
 
@@ -7224,6 +7283,13 @@ class StationTimesIn(Schema):
     bus: bool = Field(
         default=False,
         description="A bus stop's card (GET /api/transit/stops): its buses, not trains.",
+    )
+    all: bool = Field(
+        default=False,
+        description=(
+            "The station's timetable: each commuter line's `next` way also lists `departures`,"
+            " the rest of that way's trains today. Ignored with `bus`."
+        ),
     )
     at: datetime | None = Field(
         default=None,
@@ -7237,6 +7303,12 @@ class StationTimesIn(Schema):
     @classmethod
     def _at_near_now(cls, value: datetime | None) -> datetime | None:
         return near_now(value)
+
+
+class DepartureOut(Schema):
+    time: str = Field(description='Local clock time: "5:42 pm".')
+    at: datetime = Field(description="The departure, with its offset.")
+    toward: str = Field(description="This train's last stop.")
 
 
 class LineTimeOut(Schema):
@@ -7256,11 +7328,25 @@ class LineTimeOut(Schema):
     time: str | None = Field(default=None, description='Local clock time: "5:42 pm".')
     at: datetime | None = Field(default=None, description="The departure, with its offset.")
     today: bool = True
+    departures: list[DepartureOut] | None = Field(
+        default=None,
+        description=(
+            "With `all`: a commuter line's trains left today that way, the next first; null"
+            " otherwise (a frequent line's, a bus's, or without `all`)."
+        ),
+    )
     credit: str = Field(
         default="",
         description=(
             "The system's timetable credit, as its plans carry it (systems.json `credit`): some"
             " agencies' terms ask for words of their own (Fairfax Connector's)."
+        ),
+    )
+    color: str | None = Field(
+        default=None,
+        description=(
+            "A rail line's colour, \"#FB1303\": the feed's GTFS `route_color` (or systems.json"
+            " `colors`); null where it gives none, and for a bus."
         ),
     )
 
@@ -7324,7 +7410,10 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         # No lang is sent here (the map's station layers): English, the route's own sentence.
         return _transit_refusal(transit.unavailable_said(), "transit_unavailable", 503)
     moment = transit.moment_of(when)
-    found = transit.station_times(schedule, (params.lon, params.lat), when, bus=params.bus)
+    timetable = params.all and not params.bus
+    found = transit.station_times(
+        schedule, (params.lon, params.lat), when, bus=params.bus, timetable=timetable
+    )
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
     live = (
         None
@@ -7335,7 +7424,7 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,
-        "lines": [_line_time(t, moment.service_day) for t in found],
+        "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
     }
 
@@ -7368,6 +7457,13 @@ class MapStopOut(Schema):
         description=(
             "Whether a bike boards here by the agency's rule: `no` (walk, or park the bike and"
             " ride), `unclear` (a bus agency that states no rule: taken as yes)."
+        ),
+    )
+    colors: list[str] = Field(
+        default_factory=list,
+        description=(
+            "A rail station's lines' colours, \"#FB1303\", in its system's order of lines (the"
+            " feed's GTFS `route_color`); empty for a bus stop or lines with none."
         ),
     )
 
@@ -7415,6 +7511,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "lat": round(stop.point[1], 5),
                 "bus": stop.bus,
                 "bike": stop.bike,
+                "colors": list(stop.colors),
             }
             for stop in found
         ],
@@ -7487,12 +7584,20 @@ def transit_next_vehicle(request, params: Query[NextVehicleIn], response: HttpRe
     return {"vehicle": transit_live.vehicle_out("bus", found)}
 
 
-def _line_time(t: transit.LineTime, service_day) -> dict:
+def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> dict:
     # After midnight, a way's next train may be the new day's first: its own service day.
     service_day = t.service_day or service_day
-    at = None
-    if t.depart is not None:
-        at = transit.day_zero(service_day) + timedelta(minutes=round(t.depart))
+
+    def instant(minute: float) -> str:
+        at = transit.day_zero(service_day) + timedelta(minutes=round(minute))
+        return at.astimezone(ridetime.ZONE).isoformat()
+
+    timetable = None
+    if departures and t.kind == transit.NEXT and t.departures:
+        timetable = [
+            {"time": transit.clock(minute, service_day), "at": instant(minute), "toward": toward}
+            for minute, toward in t.departures
+        ]
     return {
         "system": t.system.name,
         "mode": t.system.mode,
@@ -7502,14 +7607,18 @@ def _line_time(t: transit.LineTime, service_day) -> dict:
         "every_min": t.every_min,
         "toward": t.toward,
         "time": None if t.depart is None else transit.clock(t.depart, service_day),
-        "at": None if at is None else at.astimezone(ridetime.ZONE).isoformat(),
+        "at": None if t.depart is None else instant(t.depart),
         "today": t.today,
+        "departures": timetable,
         "credit": t.system.credit,
+        "color": t.system.color(t.route),
     }
 
 
 def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_calm: bool = False):
     started = getattr(request, "routing_started", None)
+    # A rider's plan on this worker: a later look running here gives way at once.
+    calmer_later.give_way()
     if body.preset in presets.TRANSIT_PRESETS:
         try:
             return Status(200, _transit_body(body, started))
@@ -7547,7 +7656,17 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
         ) as error:
             return _router_refusal(error, body)
     try:
-        return Status(200, _planned(body, _bike_dials(body), started, long_ride, long_calm))
+        planned = _planned(
+            body,
+            _bike_dials(body),
+            started,
+            long_ride,
+            long_calm,
+            _later_asked(request, body),
+            typed=calmer_later.typed(request),
+            think=calmer_later.think(request),
+        )
+        return Status(200, planned)
     except (
         routing.TooLong,
         routing.NoRoute,
@@ -7642,11 +7761,34 @@ def _follow_line(body: RouteIn) -> tuple[tuple[float, float], ...] | None:
         return None
 
 
+def _later_asked(request, body: RouteIn) -> bool:
+    """Whether a plan whose calm search runs out of time may be followed by a later look
+    (`core.calmer_later`): asked for (Go's full plan), and an ordinary plan, not a ride's."""
+    return (
+        calmer_later.asked(request)
+        and not body.quick
+        and not body.ride_replan
+        and _follow_line(body) is None
+    )
+
+
 @route_cache.reads_approvals_once
-def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_calm: bool) -> dict:
+def _planned(
+    body: RouteIn,
+    dials,
+    started: float | None,
+    long_ride: bool,
+    long_calm: bool,
+    later: bool = False,
+    typed: bool = False,
+    think: bool = False,
+) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
-    planned and kept there where it may be."""
+    planned and kept there where it may be. `later`: a plan whose calm search runs out of time,
+    or does not run on a trip this long, is followed by a later look for a calmer route
+    (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer;
+    `think`: the connector's `think` asked for it."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7673,16 +7815,24 @@ def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_
     if timings is not None:
         timings.note("cache", "miss" if key is not None else "off")
     failures_before = timings.failures if timings is not None else 0
+    # Not for Fast, whose answer may be one of its more direct candidates on the same graph, nor
+    # round roads the rider marked closed, whose answer may be another plan's (`plan_onward`).
+    original = (
+        calmer_later.FollowUp()
+        if later and not dials.blocked and not routing._fast_direct_asked(body.preset, dials)
+        else None
+    )
     try:
-        answered = routing.plan_onward(
-            body.points,
-            body.preset,
-            long_ride=long_ride,
-            started=started,
-            dials=dials,
-            quick=body.quick,
-            candidates=body.candidates,
-        )
+        with routing.following_up(original):
+            answered = routing.plan_onward(
+                body.points,
+                body.preset,
+                long_ride=long_ride,
+                started=started,
+                dials=dials,
+                quick=body.quick,
+                candidates=body.candidates,
+            )
     except (routing.NoRoute, routing.TooLong):
         if dials.follow is None:
             raise
@@ -7745,6 +7895,25 @@ def _planned(body: RouteIn, dials, started: float | None, long_ride: bool, long_
             and route_cache.keepable(answered, own_variant, failures)
         ):
             route_cache.put(key.key, answered, key.valid_s)
+    if original is not None and dials.follow is None:
+        answered = calmer_later.offer(
+            answered,
+            original,
+            partial(
+                routing.plan_onward,
+                body.points,
+                body.preset,
+                long_ride=long_ride,
+                dials=dials,
+                candidates=body.candidates,
+            ),
+            started,
+            routing.plan_budget_s(long_ride, long_calm),
+            routing.loop_wanted(body.points, body.loop, body.preset),
+            typed,
+            long_trip=long_ride or long_calm,
+            think=think,
+        )
     return answered
 
 

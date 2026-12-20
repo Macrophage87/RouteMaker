@@ -125,3 +125,21 @@ export function routeNameLayer(sourceId: string = ROUTE_NAME_SOURCE_ID, ride = f
     paint: routeNamePaint(strong),
   };
 }
+
+/** The parts of a MapLibre map the route's names use. */
+export interface RouteNamesMap {
+  addSource(id: string, source: { type: "geojson"; data: unknown }): void;
+  addLayer(layer: object): void;
+  getSource(id: string): unknown;
+}
+
+/** The route's names on the map, over every layer added so far (MapView: over the route line, under its hazard marks); none while the route is `stale`. */
+export function addRouteNames(map: RouteNamesMap, route: NameRoute | null | undefined, stale: boolean, ride: boolean): void {
+  map.addSource(ROUTE_NAME_SOURCE_ID, { type: "geojson", data: routeNameFeatures(stale ? null : route) });
+  map.addLayer(routeNameLayer(ROUTE_NAME_SOURCE_ID, ride));
+}
+
+/** A new route's names, or none while it is `stale` (greyed for a new plan); nothing before the source is added. */
+export function setRouteNames(map: RouteNamesMap, route: NameRoute | null | undefined, stale: boolean): void {
+  (map.getSource(ROUTE_NAME_SOURCE_ID) as { setData(data: unknown): void } | undefined)?.setData(routeNameFeatures(stale ? null : route));
+}

@@ -10,6 +10,7 @@ one (OPERATIONS.md, "Restoring one", "Firing a rebuild by hand").
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -63,15 +64,29 @@ case "$2" in
   rm) if [ "$4" = --recursive ]; then rm -rf "$(map "$3")"; else rm -f "$(map "$3")"; fi ;;
   sync)
     src=$(map "$3"); dst=$(map "$4"); shift 4
-    exclude=""
-    [ "$1" = --exclude ] && exclude=$2
+    # --exclude (one pattern), and --delete: files in dst that src lacks go, but an excluded
+    # one stays, as aws does
+    exclude="" delete=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --exclude) exclude=$2; shift ;;
+        --delete) delete=1 ;;
+      esac; shift
+    done
     [ -d "$src" ] || exit 0
     mkdir -p "$dst"
     (cd "$src" && find . -type f | sed 's|^\./||') | while IFS= read -r rel; do
       # shellcheck disable=SC2254
       case "$rel" in $exclude) continue ;; esac
       mkdir -p "$(dirname "$dst/$rel")"; cp "$src/$rel" "$dst/$rel"
-    done ;;
+    done
+    if [ "$delete" = 1 ]; then
+      (cd "$dst" && find . -type f | sed 's|^\./||') | while IFS= read -r rel; do
+        # shellcheck disable=SC2254
+        case "$rel" in $exclude) continue ;; esac
+        [ -e "$src/$rel" ] || rm -f "$dst/$rel"
+      done
+    fi ;;
   cp)
     src=$(map "$3"); dst=$(map "$4"); shift 4
     recursive=0 excludes=" "
@@ -104,11 +119,38 @@ esac
 FAKE_DOCKER = r"""#!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
 [ "$1" = info ] && [ -e "$FAKE_DIR/docker_info_fails" ] && exit 1
+# build_contours.py in GDAL's image (box-extra.sh): it writes contours.pmtiles into the folder
+# mounted at /out. FAKE_DIR/contours_fails: it fails.
+if [ "$1" = run ]; then
+  case "$*" in *build_contours.py*)
+    [ -e "$FAKE_DIR/contours_fails" ] && { echo "gdal: no such cell" >&2; exit 1; }
+    for a in "$@"; do case "$a" in *:/out) echo topo >"${a%:/out}/contours.pmtiles" ;; esac; done ;;
+  esac
+  exit 0
+fi
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
+root=$(sed -n 's/^DATA_ROOT=//p' .env 2>/dev/null | tail -n1)
 case "$1" in
   ps) cat "$FAKE_DIR/offroad_running" 2>/dev/null; exit 0 ;;
+  run)
+    # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
+    # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
+    while [ $# -gt 0 ]; do
+      [ "$1" = -v ] && case "$2" in
+        *:/work) tree=${2%:/work} ;;
+        *:/after) after=${2%:/after} ;;
+      esac
+      shift
+    done
+    echo "refresh: food"
+    [ -e "$FAKE_DIR/places_fails" ] && { echo "Traceback: no osmium" >&2; exit 1; }
+    echo new >"$tree/frontend/src/amenity-data/food.json"
+    echo new >"$tree/src/core/geodata/barriers.json"
+    echo census >"$after/barrier-census-2026-12-01.md"
+    echo "- food: 1 -> 2 (+1, -0)"
+    exit 0 ;;
   logs) echo "rebuild | stage tiles"; exit 0 ;;
   exec)
     # Under nohup there is no terminal, and docker refuses an exec without -T.
@@ -116,6 +158,12 @@ case "$1" in
     service=$1; shift
     all="$*"
     case "$all" in
+      # Photon inside its container (import-result.sh's test searches). FAKE_DIR/photon_answer:
+      # what /reverse and /api answer instead of a place in the home box.
+      *"localhost:2322/status"*) echo '{"status":"Ok"}' ;;
+      *"localhost:2322/"*)
+        printf '%s\n' "${all#*localhost:2322}" >>"$FAKE_DIR/photon-queries.log"
+        cat "$FAKE_DIR/photon_answer" 2>/dev/null || echo $PHOTON_PLACE ;;
       *"SELECT status FROM procrastinate_jobs"*)
         if [ -s "$FAKE_DIR/job_status" ]; then
           head -n1 "$FAKE_DIR/job_status"
@@ -143,8 +191,15 @@ case "$1" in
         # FAKE_DIR/no_run_key: a build commit older than run keys
         [ -e "$FAKE_DIR/no_run_key" ] && { echo "usage: run_rebuild_now [--fresh]"; exit 0; }
         echo "usage: run_rebuild_now [--fresh] [--run-key KEY]" ;;
+      *"manage.py build_climbs"* | *"manage.py build_intervals"*)
+        # FAKE_DIR/<what>_fails: that builder fails.
+        what=${all#*manage.py build_}; what=${what%% *}
+        [ -e "$FAKE_DIR/${what}_fails" ] && { echo "build_$what: no rows" >&2; exit 1; }
+        echo "{\"$what\": []}" >"$root/rebuild/$what.json" ;;
       *run_rebuild_now*)
         printf '%s\n' "$all" >>"$FAKE_DIR/fired.log"
+        # FAKE_DIR/new_tiles: elevation tiles the rebuild fetches for a new area.
+        [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
       *unwedge_job*) echo "requeued" ;;
@@ -154,7 +209,11 @@ case "$1" in
     esac ;;
 esac
 exit 0
-""".replace("BUILD", BUILD)
+""".replace("BUILD", BUILD).replace(
+    "$PHOTON_PLACE",
+    '\'{"features":[{"geometry":{"coordinates":[-77.03,38.96]},'
+    '"properties":{"name":"Takoma Park"}}]}\'',
+)
 
 FAKE_SUDO = r"""#!/usr/bin/env bash
 printf 'sudo %s\n' "$*" >>"$FAKE_DIR/calls.log"
@@ -176,6 +235,19 @@ case "$*" in
   clone*) dir="${@: -1}"; mkdir -p "$dir/.git" "$dir/scripts"
           cp "$REPO/.env.example" "$dir/.env.example" ;;
   *rev-parse*) cat "$FAKE_DIR/head" 2>/dev/null || echo COMMIT ;;
+  # A worktree holds three tracked files; diff names the ones changed since.
+  *"worktree add"*)
+    tree="${@: -2:1}"
+    mkdir -p "$tree/frontend/src/amenity-data" "$tree/src/core/geodata"
+    for f in README.md frontend/src/amenity-data/food.json src/core/geodata/barriers.json; do
+      echo old >"$tree/$f"
+    done ;;
+  *"diff --name-only"*)
+    tree=$2
+    for f in README.md frontend/src/amenity-data/food.json src/core/geodata/barriers.json; do
+      [ "$(cat "$tree/$f")" = old ] || echo "$f"
+    done ;;
+  *"worktree remove"*) rm -rf "${@: -1}" ;;
   *status*) cat "$FAKE_DIR/dirty" 2>/dev/null ;;
   *"branch -r --contains"*) cat "$FAKE_DIR/remote" 2>/dev/null || echo "  origin/main" ;;
 esac
@@ -707,7 +779,7 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
     assert "memory: 26G" in override
 
 
-def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str):
+def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str, **more: str):
     import yaml
 
     assert send(fake, home).returncode == 0
@@ -715,7 +787,7 @@ def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str):
     built_tiles(fake.root / "box" / "data")
     meminfo = fake.root / "meminfo"
     meminfo.write_text(f"MemTotal:       {mem_kib} kB\nMemFree:        1 kB\n")
-    done, _ = box(fake, *extra, CLOUD_MEMINFO=str(meminfo), CLOUD_NPROC=str(cpus))
+    done, _ = box(fake, *extra, CLOUD_MEMINFO=str(meminfo), CLOUD_NPROC=str(cpus), **more)
     assert done.returncode == 0, done.stdout + done.stderr
     build = fake.root / "box" / "build"
     override = yaml.safe_load((build / "compose.override.yaml").read_text())
@@ -1883,7 +1955,9 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
     assert not (live / "stage").exists()
 
 
-@pytest.mark.parametrize("script", [SEND, BOX, IMPORT], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "script", [SEND, BOX, IMPORT, REPO / "scripts" / "cloud" / "box-extra.sh"], ids=lambda p: p.name
+)
 def test_each_script_parses_and_shellcheck_is_clean_when_available(script: Path) -> None:
     assert subprocess.run(["bash", "-n", str(script)]).returncode == 0
     if shutil.which("shellcheck"):
@@ -2045,6 +2119,12 @@ case "NAME $*" in
   # A router `up` started runs, unless the test left it only created (stuck_routers).
   "beta-compose up -d"*)
     for r in "$@"; do case "$r" in valhalla-*) echo "$r" >>"$FAKE_DIR/running" ;; esac; done ;;
+  "beta-compose exec -T photon curl"*)
+    case "$*" in
+      *2322/status*) echo ok ;;
+      *) echo '{"features":[{"geometry":{"coordinates":[-77.03,38.96]},'\
+'"properties":{"name":"Takoma Park"}}]}' ;;
+    esac ;;
   "beta-compose ps -q --status running "*)
     r=${*: -1}
     stuck=$(cat "$FAKE_DIR/stuck_routers" 2>/dev/null)
@@ -2118,6 +2198,45 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
     assert " files" not in calls and "db --update-data" not in calls and "beta-compose" not in calls
 
 
+def test_on_the_beta_the_download_keeps_nothing_from_an_earlier_bundle(fake, beta) -> None:
+    # 2026-12-19: an earlier bundle's db/row-counts.tsv, the same name and size, was kept by a
+    # plain sync, and verify failed. Home's bundle (ship-data.sh) shares the folder too.
+    beta.incoming.mkdir()
+    (beta.incoming / "MANIFEST.txt").write_text("bundle_format=1\ncreated=2026-12-14T00:00:00Z\n")
+    (beta.incoming / "db").mkdir()
+    (beta.incoming / "db" / "routemaker.dump").write_text("olddump")
+    (beta.incoming / "db" / "row-counts.tsv").write_text("an earlier bundle's")
+    (beta.incoming / "frontend").mkdir()
+    (beta.incoming / "frontend" / "index.html").write_text("home's")
+
+    done = beta.run()
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    sync = next(c for c in fake.calls().splitlines() if " s3 sync " in c)
+    assert "--delete" in sync and "--exact-timestamps" in sync
+    assert (beta.incoming / "db" / "routemaker.dump").read_text() == "dump"
+    assert not (beta.incoming / "db" / "row-counts.tsv").exists()
+    assert not (beta.incoming / "frontend" / "index.html").exists()
+    assert "created 2026-12-14T00:00:00Z" in done.stdout
+    # The folder's mark survives the delete, so a download that stops can be run again.
+    assert (beta.incoming / ".routemaker-incoming").exists()
+    (beta.incoming / "MANIFEST.txt").unlink()
+    (beta.incoming / "SHA256SUMS").unlink()
+    (beta.incoming / ".cloud-run").unlink()
+    assert beta.run().returncode == 0
+
+
+def test_on_the_beta_the_download_never_empties_a_folder_that_holds_no_bundle(fake, beta) -> None:
+    beta.incoming.mkdir()
+    (beta.incoming / "notes.txt").write_text("someone's own file")
+
+    done = beta.run()
+
+    assert done.returncode == 2 and "holds files but no bundle" in done.stderr
+    assert (beta.incoming / "notes.txt").read_text() == "someone's own file"
+    assert "s3 sync" not in fake.calls()
+
+
 def test_on_the_beta_an_unfinished_bundle_is_refused(fake, beta) -> None:
     (fake.in_bucket("beta") / "MANIFEST.txt").unlink()
 
@@ -2160,6 +2279,32 @@ def test_on_the_beta_the_swap_is_the_runbooks_new_data_update(fake, beta) -> Non
     # The settings rows follow the links even with no trail router to start.
     assert "beta-compose exec -T api ./manage.py sync_upstreams" in calls
     assert "valhalla-offroad" not in calls and "valhalla-mtb" not in calls
+
+
+def test_on_the_beta_the_swap_predraws_through_predraw_sh(fake, beta) -> None:
+    # scripts/beta/predraw.sh raises the worker's cap for the pre-draw (OOM-killed at 512M,
+    # 2026-12-19); it is told which compose wrapper and docker to use.
+    stub = fake.root / "bin" / "predraw"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "predraw.sh $RM_PREDRAW_COMPOSE $DOCKER" >>"$FAKE_DIR/calls.log"\n'
+    )
+    stub.chmod(0o755)
+    assert beta.run().returncode == 0
+
+    done = beta.run("--swap", CLOUD_PREDRAW=str(stub))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    log = beta.state / "predraw.log"
+    for _ in range(100):
+        if "predraw exit" in (log.read_text() if log.exists() else ""):
+            break
+        time.sleep(0.05)
+    assert "predraw exit 0" in log.read_text()
+    assert f"predraw.sh {fake.root / 'bin' / 'beta-compose'} {fake.root / 'bin' / 'docker'}" in (
+        fake.calls()
+    )
+    assert "exec -T worker ./manage.py predraw_stress_tiles" not in fake.calls()
 
 
 def test_on_the_beta_the_swap_starts_the_trail_routers_whose_tiles_are_there(fake, beta) -> None:
@@ -2545,3 +2690,762 @@ def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"
+
+
+# --- the after-build files and new elevation tiles ------------------------------------
+
+
+def tar_names(path: Path) -> list[str]:
+    listed = subprocess.run(["tar", "-tf", str(path)], capture_output=True, text=True, check=True)
+    return sorted(n.removeprefix("./") for n in listed.stdout.split() if not n.endswith("/"))
+
+
+def box_run_with_extract(fake, home, *extra: str):
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    return box(fake, *extra)
+
+
+def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_rename(
+    fake, home
+) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    order = [
+        "run_rebuild_now --fresh",
+        "SELECT status FROM procrastinate_jobs",
+        "./manage.py build_climbs --schema live",
+        "./manage.py build_intervals --schema live",
+        "scripts/refresh_places.py --pbf /data/extracts/source.osm.pbf",
+        "ALTER SCHEMA live RENAME TO staging",
+    ]
+    positions = [calls.index(step) for step in order]
+    assert positions == sorted(positions), f"steps out of order:\n{calls}"
+    work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
+    tree = work / "places-tree"
+    assert f"worktree add --quiet --detach {tree} {COMMIT}" in calls, "the manifest's commit"
+    assert f"-v {tree}:/work" in calls and "-e HOME=/after" in calls
+    assert not tree.exists(), "the worktree is removed"
+    assert not (fake.root / "box" / "build" / "frontend").exists(), "~/rm-build is untouched"
+
+    out = fake.in_bucket("out")
+    assert tar_names(out / "after-build.tar") == [
+        "barrier-census-2026-12-01.md",
+        "climbs.json",
+        "intervals.json",
+        "places-report.txt",
+        "places/frontend/src/amenity-data/food.json",
+        "places/src/core/geodata/barriers.json",
+    ], "only the changed files, with the report and the census"
+    assert "extras=after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
+    assert "after-build.tar" in (out / "SHA256SUMS").read_text()
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+
+
+def test_a_failing_after_step_is_a_warning_and_the_run_still_uploads(fake, home) -> None:
+    (fake.dir / "climbs_fails").touch()
+    (fake.dir / "places_fails").touch()
+
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no climbs.json from this run" in done.stdout
+    assert "WARNING: no places from this run" in done.stdout
+    out = fake.in_bucket("out")
+    assert tar_names(out / "after-build.tar") == ["intervals.json", "places-report.txt"]
+    assert (
+        "Traceback: no osmium"
+        in (
+            fake.root / "home" / "cloud-runs" / "cloud-20261011" / "after" / "places-report.txt"
+        ).read_text()
+    )
+    assert {f"tiles-{v}.tar" for v in VARIANTS} <= {p.name for p in out.iterdir()}
+    assert (out / "SHA256SUMS").is_file() and "sudo poweroff" in fake.calls()
+
+
+def test_a_resumed_run_skips_the_after_step_it_finished(fake, home) -> None:
+    assert box_run_with_extract(fake, home)[0].returncode == 0
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    (state / "export.done").unlink()
+    (state / "upload.done").unlink()
+    (fake.dir / "calls.log").unlink()
+    (fake.dir / "powered_off").unlink()
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "build_climbs" not in fake.calls() and "refresh_places" not in fake.calls()
+    assert "climbs.json" in tar_names(fake.in_bucket("out") / "after-build.tar")
+
+
+def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
+    new = fake.dir / "new_tiles" / "N38"
+    new.mkdir(parents=True)
+    (new / "N38W077.hgt").write_text("a new area's tile")
+
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
+    assert "extras=elevation-new.tar after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
+
+
+def with_extras(fake, *, tiles: dict[str, str] | None = None, after: bool = False) -> Path:
+    """Adds the box's extras to the result fixture's out/, as box-rebuild.sh leaves them."""
+    out = fake.in_bucket("out")
+    names = []
+    if tiles:
+        src = fake.root / "boxelev"
+        for rel, body in tiles.items():
+            (src / "elevation" / rel).parent.mkdir(parents=True, exist_ok=True)
+            (src / "elevation" / rel).write_text(body)
+        members = [f"elevation/{rel}" for rel in tiles]
+        subprocess.run(
+            ["tar", "-C", str(src), "-cf", str(out / "elevation-new.tar"), *members], check=True
+        )
+        names.append("elevation-new.tar")
+    if after:
+        src = fake.root / "boxafter"
+        (src / "places" / "src" / "core" / "geodata").mkdir(parents=True)
+        (src / "places" / "src" / "core" / "geodata" / "barriers.json").write_text("{}")
+        (src / "climbs.json").write_text("{}")
+        (src / "places-report.txt").write_text("- barriers: 1 -> 2\n")
+        subprocess.run(
+            ["tar", "-C", str(src), "-cf", str(out / "after-build.tar"), "."], check=True
+        )
+        names.append("after-build.tar")
+    with (out / "MANIFEST.txt").open("a") as manifest:
+        manifest.write(f"extras={' '.join(names)}\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar " + " ".join(names) + " > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+    return out
+
+
+def test_the_import_adds_new_elevation_tiles_and_never_overwrites_one(fake, result) -> None:
+    _, data = result
+    mine = data / "elevation" / "N38" / "N38W077.hgt"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("the tile here")
+    with_extras(fake, tiles={"N38/N38W077.hgt": "the box's", "N39/N39W077.hgt": "new"})
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert mine.read_text() == "the tile here"
+    assert (data / "elevation" / "N39" / "N39W077.hgt").read_text() == "new"
+    assert "--skip-old-files" in fake.calls()
+    # A folder the tar adds takes elevation/'s owner (uid 10001 at home), never root's.
+    assert f"chown --reference={data}/elevation {data}/elevation/N39\n" in fake.calls()
+
+    (fake.dir / "staging_absent").write_text("f\n")
+    again = importing(fake, result)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert mine.read_text() == "the tile here"
+    assert sorted(p.name for p in (data / "elevation").rglob("*.hgt")) == [
+        "N38W077.hgt",
+        "N39W077.hgt",
+    ]
+
+
+def test_the_import_refuses_an_extra_that_does_not_match_its_checksum(fake, result) -> None:
+    out = with_extras(fake, tiles={"N39/N39W077.hgt": "new"})
+    with (out / "elevation-new.tar").open("ab") as tar:
+        tar.write(b"\0")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2 and "does not match SHA256SUMS" in done.stderr
+    assert not (result[1] / "elevation" / "N39").exists()
+    assert_nothing_installed(fake, result[1])
+
+
+def test_the_import_refuses_a_named_extra_that_did_not_arrive(fake, result) -> None:
+    out = fake.in_bucket("out")
+    with (out / "MANIFEST.txt").open("a") as manifest:
+        manifest.write("extras=after-build.tar\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2 and "names after-build.tar" in done.stderr
+    assert "import_cloud_build" not in fake.calls()
+
+
+def test_the_import_unpacks_the_after_build_files_and_lists_their_copies(fake, result) -> None:
+    with_extras(fake, after=True)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    stage = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "out"
+    unpacked = stage / "after-build"
+    assert (unpacked / "climbs.json").is_file()
+    assert f"cp {unpacked}/climbs.json frontend/src/climb-data/climbs.json" in done.stdout
+    assert "intervals.json" not in done.stdout, "only what the box sent"
+    assert (
+        f"cp {unpacked}/places/src/core/geodata/barriers.json src/core/geodata/barriers.json"
+        in done.stdout
+    )
+    assert f"{unpacked}/places-report.txt" in done.stdout
+
+
+# --- the extras: topo lines (--contours) and place search (--photon) -------------------
+
+PHOTON_IMAGE = re.search(
+    r"^ *image: *(\S*photon-docker\S*)$", (REPO / "compose.yaml").read_text(), re.M
+).group(1)
+
+FAKE_CURL = r"""#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >>"$FAKE_DIR/calls.log"
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+echo "downloaded" >"$out"
+"""
+
+# scripts/import_photon.sh on the box: its two print modes, and an import that writes an
+# index (FAKE_DIR/photon_fails: the md5 check fails, and nothing is written).
+FAKE_IMPORT_PHOTON = r"""#!/usr/bin/env bash
+case "$1" in
+  --print-image) echo "IMAGE"; exit 0 ;;
+  --print-boxes) echo "-78.05,38.2,-76.02,39.72"; echo "-78.76,37.1,-76.02,38.2"; exit 0 ;;
+esac
+printf 'import_photon %s areas=%s\n' "$*" "$RM_COVERAGE_AREAS" >>"$FAKE_DIR/calls.log"
+[ -e "$FAKE_DIR/photon_fails" ] && { echo "md5sum: WARNING: 1 checksum did NOT match" >&2; exit 1; }
+mkdir -p "$2/photon_data/node_1"
+echo index >"$2/photon_data/node_1/segments"
+""".replace("IMAGE", PHOTON_IMAGE)
+
+
+@pytest.fixture
+def extras_env(fake):
+    """The environment for a box run with --contours or --photon: fake curl and import_photon.sh."""
+    env = {}
+    for name, body in (("curl", FAKE_CURL), ("import_photon", FAKE_IMPORT_PHOTON)):
+        path = fake.root / "bin" / name
+        path.write_text(body)
+        path.chmod(0o755)
+    env["CLOUD_CURL"] = str(fake.root / "bin" / "curl")
+    env["CLOUD_IMPORT_PHOTON"] = str(fake.root / "bin" / "import_photon")
+    return env
+
+
+def box_run(fake, home, *extra: str, **env: str):
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    return box(fake, *extra, **env)
+
+
+def test_the_extras_are_off_by_default(fake, home) -> None:
+    done, _ = box_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 1 of 1:" in done.stdout and "Test 2" not in done.stdout
+    assert not (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "extras").exists()
+    calls = fake.calls()
+    assert "build_contours.py" not in calls and "curl" not in calls, "nothing downloaded"
+    names = {p.name for p in fake.in_bucket("out").iterdir()}
+    assert "contours.pmtiles" not in names and "photon.tar" not in names
+
+
+def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksummed(
+    fake, home, extras_env
+) -> None:
+    done, _ = box_run(fake, home, "--contours", "--photon", **extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 2 of 3: room for the topo lines (--contours), about 16 GB more ... PASS" in (
+        done.stdout
+    )
+    assert "Test 3 of 3: room for the place search index (--photon)" in done.stdout
+    calls = fake.calls()
+    # Started after the images, beside the rebuild; the export after both.
+    assert calls.index("compose build api rebuild") < calls.index("build_contours.py")
+    assert calls.index("compose build api rebuild") < calls.index("import_photon")
+    assert calls.index("import_photon") < calls.index("ALTER SCHEMA live RENAME TO staging")
+    contours = next(line for line in calls.splitlines() if "build_contours.py" in line)
+    work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
+    assert "--memory 2g" in contours and f"{work}/extras/contours/work:/work" in contours
+    assert "basemap" not in contours, "never the served basemap"
+    assert "photon-dump-usa-1.0-latest.jsonl.zst.md5" in calls
+    assert "areas=dc-baltimore" in calls, "the run's coverage areas"
+
+    out = fake.in_bucket("out")
+    assert (out / "contours.pmtiles").read_text() == "topo\n"
+    listed = subprocess.run(["tar", "-tf", str(out / "photon.tar")], capture_output=True, text=True)
+    assert "./photon_data/node_1/segments" in listed.stdout
+    manifest = (out / "MANIFEST.txt").read_text()
+    assert re.search(r"^extras=.*contours\.pmtiles.*photon\.tar", manifest, re.M), manifest
+    assert f"photon_image={PHOTON_IMAGE}\n" in manifest
+    assert "photon_boxes=-78.05,38.2,-76.02,39.72 -78.76,37.1,-76.02,38.2\n" in manifest
+    sums = (out / "SHA256SUMS").read_text()
+    assert " contours.pmtiles\n" in sums and " photon.tar\n" in sums
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+    # The dump and the unpacked index are gone once the tar is made.
+    assert not (work / "extras" / "photon" / "photon-dump-usa-1.0-latest.jsonl.zst").exists()
+    assert not (work / "extras" / "photon" / "index").exists()
+
+
+def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) -> None:
+    # 64 GiB less the 26G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
+    override, _ = _box_settings(
+        fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
+    )
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "31744M"
+
+
+def test_a_failed_extra_is_a_warning_and_the_map_still_comes_home(fake, home, extras_env) -> None:
+    (fake.dir / "contours_fails").touch()
+    (fake.dir / "photon_fails").touch()
+
+    done, _ = box_run(fake, home, "--contours", "--photon", **extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no the topo lines (--contours) from this run" in done.stdout
+    assert "WARNING: no the place search index (--photon) from this run" in done.stdout
+    assert "md5sum: WARNING" in done.stdout, "the end of the job's log"
+    out = fake.in_bucket("out")
+    names = {p.name for p in out.iterdir()}
+    assert {f"tiles-{v}.tar" for v in VARIANTS} <= names
+    assert "contours.pmtiles" not in names and "photon.tar" not in names
+    assert "photon_image" not in (out / "MANIFEST.txt").read_text()
+
+
+def test_a_short_disk_skips_the_extras_and_still_builds(fake, home, extras_env) -> None:
+    small = fake.root / "small-disk"
+    small.mkdir()
+    (small / "df").write_text(f"#!/bin/sh\necho Avail\necho {5 * 1024**3}\n")
+    (small / "df").chmod(0o755)
+
+    done, _ = box_run(
+        fake,
+        home,
+        "--contours",
+        "--photon",
+        PATH=f"{small}:{os.environ['PATH']}",
+        CLOUD_MEMINFO=str(_meminfo(fake, 64 * 1024 * 1024)),
+        **extras_env,
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 1 of 3: room on the box's disk for this run" in done.stdout
+    assert re.search(
+        r"Test 2 of 3: room for the topo lines .* SKIPPED \(WARNING: 5 GB free", done.stdout
+    )
+    assert re.search(
+        r"Test 3 of 3: room for the place search .* 25 GB more ... SKIPPED \(WARNING", done.stdout
+    )
+    calls = fake.calls()
+    assert "build_contours.py" not in calls and "curl" not in calls
+    assert "run_rebuild_now --fresh" in calls and (fake.in_bucket("out") / "SHA256SUMS").exists()
+    import yaml
+
+    override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "36864M"
+
+
+def _meminfo(fake, kib: int) -> Path:
+    path = fake.root / "meminfo"
+    path.write_text(f"MemTotal:       {kib} kB\n")
+    return path
+
+
+# A job that a reboot stops: on its first start it kills the shell that would write its exit
+# code (as a power-off would), on its second it finishes. It sleeps first, so the export waits.
+FAKE_EXTRA = r"""#!/usr/bin/env bash
+job=$1 dir=$4
+n=$(cat "$FAKE_DIR/extra_starts_$job" 2>/dev/null || echo 0)
+echo $((n + 1)) >"$FAKE_DIR/extra_starts_$job"
+if [ "$n" = 0 ]; then kill -9 "$PPID"; exit 1; fi
+sleep 1
+mkdir -p "$dir" && echo topo >"$dir/contours.pmtiles"
+"""
+
+
+def test_a_job_lost_to_a_reboot_is_started_again_and_the_export_waits_for_it(
+    fake, home, extras_env
+) -> None:
+    extra = fake.root / "bin" / "extra"
+    extra.write_text(FAKE_EXTRA)
+    extra.chmod(0o755)
+    (fake.dir / "rebuild_now_fails").touch()
+
+    first, _ = box_run(fake, home, "--contours", CLOUD_BOX_EXTRA=str(extra), **extras_env)
+
+    assert first.returncode != 0, "the fire was refused: the run stops before the rebuild"
+    for _ in range(50):
+        if (fake.dir / "extra_starts_contours").exists():
+            break
+        time.sleep(0.1)
+    time.sleep(0.3)
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    # Run again as the @reboot line does: the flag is remembered, the job is started again.
+    again, _ = box(fake, CLOUD_BOX_EXTRA=str(extra), **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert (fake.dir / "extra_starts_contours").read_text() == "2\n"
+    assert "SKIPPED (started before; carrying it on)" in again.stdout
+    assert (fake.in_bucket("out") / "contours.pmtiles").read_text() == "topo\n"
+
+
+def test_import_photon_checks_the_md5_before_any_trim(fake) -> None:
+    """scripts/import_photon.sh, the real one: a dump that does not match its .md5 stops it
+    before the container that trims and imports is started."""
+    dumps = fake.root / "dumps"
+    dumps.mkdir()
+    dump = dumps / "photon-dump-usa-1.0-latest.jsonl.zst"
+    dump.write_text("not the dump")
+    (dumps / (dump.name + ".md5")).write_text(f"{'0' * 32}  {dump.name}\n")
+    bin_dir = fake.root / "md5bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text('#!/bin/sh\necho "docker $*" >>"$FAKE_DIR/calls.log"\n')
+    (bin_dir / "docker").chmod(0o755)
+
+    done = fake.run(
+        REPO / "scripts" / "import_photon.sh",
+        str(dump),
+        str(fake.root / "index"),
+        PATH=f"{bin_dir}:{os.environ['PATH']}",
+    )
+
+    assert done.returncode != 0
+    assert "docker" not in fake.calls(), "no trim, no import"
+
+
+@pytest.mark.parametrize(
+    ("areas", "printed"),
+    [
+        ("", ["-78.05,38.2,-76.02,39.72"]),
+        ("dc-baltimore,virginia", ["-78.05,38.2,-76.02,39.72", "-78.76,37.1,-76.02,38.2"]),
+    ],
+)
+def test_import_photon_prints_the_boxes_it_trims_to(fake, areas, printed) -> None:
+    done = fake.run(REPO / "scripts" / "import_photon.sh", "--print-boxes", RM_COVERAGE_AREAS=areas)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[: len(printed)] == printed
+    image = fake.run(REPO / "scripts" / "import_photon.sh", "--print-image")
+    assert image.stdout.strip() == PHOTON_IMAGE, "the image home serves Photon from"
+
+
+# --- photon_check.py: coordinates compared as numbers ---
+
+
+def _photon_check(*args: str, stdin: str = "") -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["python3", str(REPO / "scripts" / "cloud" / "photon_check.py"), *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_boxes_are_compared_as_numbers_not_text() -> None:
+    """A real run's check broke on "-78.60" against "-78.6" (2026-12-19)."""
+    box_side = "-78.60,38.20,-76.02,39.72 -82.75,25.65,-80.70,27.45"
+    home_side = "-82.75,25.65,-80.7,27.45\n-78.6,38.2,-76.02,39.72"
+    assert _photon_check("same-boxes", box_side, home_side).returncode == 0
+    assert _photon_check("same-boxes", box_side, "-78.6,38.2,-76.02,39.72").returncode == 1
+    other = _photon_check("same-boxes", "-78.61,38.2,-76.02,39.72", "-78.6,38.2,-76.02,39.72")
+    assert other.returncode == 1
+
+
+def test_a_hit_counts_only_inside_a_box() -> None:
+    boxes = "-78.60,38.20,-76.02,39.72"
+
+    def answer(lon: float, lat: float) -> str:
+        place = {"geometry": {"coordinates": [lon, lat]}, "properties": {"name": "Laurel"}}
+        return json.dumps({"features": [place]})
+
+    inside = _photon_check("hit", boxes, stdin=answer(-78.6, 38.2))
+    assert inside.returncode == 0 and inside.stdout == "-78.6 38.2 Laurel\n", "edges count"
+    assert _photon_check("hit", boxes, stdin=answer(-78.61, 39)).returncode == 1
+    assert _photon_check("hit", boxes, stdin='{"features":[]}').returncode == 1
+    assert _photon_check("hit", boxes, stdin="not json").returncode == 1
+    assert _photon_check("centers", boxes).stdout == "-77.31000 38.96000\n"
+
+
+# --- import-result.sh with the extras ---
+
+
+def with_box_extras(
+    fake, home, *, boxes: str = "-78.050,38.20,-76.020,39.720", image: str = ""
+) -> Path:
+    """The box's contours.pmtiles and photon.tar in out/, as box-rebuild.sh leaves them, and the
+    live checkout's compose.yaml and import_photon.sh, which the import compares them with."""
+    live, _ = home
+    (live / "scripts").mkdir(exist_ok=True)
+    shutil.copy(REPO / "scripts" / "import_photon.sh", live / "scripts" / "import_photon.sh")
+    shutil.copy(REPO / "compose.yaml", live / "compose.yaml")
+    out = fake.in_bucket("out")
+    (out / "contours.pmtiles").write_text("new topo")
+    index = fake.root / "boxindex"
+    (index / "photon_data" / "node_1").mkdir(parents=True)
+    (index / "photon_data" / "node_1" / "segments").write_text("new index")
+    subprocess.run(["tar", "-C", str(index), "-cf", str(out / "photon.tar"), "."], check=True)
+    with (out / "MANIFEST.txt").open("a") as manifest:
+        manifest.write("extras=contours.pmtiles photon.tar\n")
+        manifest.write(f"photon_image={image or PHOTON_IMAGE}\nphoton_boxes={boxes}\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar contours.pmtiles photon.tar"
+        " > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+    return out
+
+
+def test_the_import_unpacks_the_boxs_index_beside_the_served_one(fake, result) -> None:
+    _, data = result
+    (data / "photon" / "photon_data" / "node_1").mkdir(parents=True)
+    (data / "photon" / "photon_data" / "node_1" / "segments").write_text("old index")
+    # The box wrote its edges with trailing zeros; this host's import_photon.sh does not.
+    with_box_extras(fake, result)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    nxt = data / "photon.next"
+    assert (nxt / "photon_data" / "node_1" / "segments").read_text() == "new index"
+    assert (nxt / ".cloud-run").read_text().strip() == fake.url
+    assert (data / "photon" / "photon_data" / "node_1" / "segments").read_text() == "old index"
+    assert "stop photon" not in fake.calls(), "nothing served changes before --swap"
+    assert not (data / "basemap" / "contours.pmtiles").exists()
+    assert "--swap serves them" in done.stdout
+
+
+@pytest.mark.parametrize(
+    ("boxes", "image", "said"),
+    [
+        ("-78.05,38.2,-76.02,39.72 -78.76,37.1,-76.02,38.2", "", "this deployment's areas"),
+        ("-78.05,38.2,-76.02,39.72", "docker.io/rtuszik/photon-docker:1.0", "compose.yaml serves"),
+    ],
+)
+def test_an_index_for_other_areas_or_another_photon_is_not_unpacked(
+    fake, result, boxes, image, said
+) -> None:
+    _, data = result
+    with_box_extras(fake, result, boxes=boxes, image=image)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the box's place search index" in done.stdout and said in done.stdout
+    assert not (data / "photon.next").exists()
+
+
+def test_an_extra_that_does_not_match_its_checksum_is_refused(fake, result) -> None:
+    out = with_box_extras(fake, result)
+    (out / "photon.tar").write_bytes((out / "photon.tar").read_bytes() + b"x")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 2 and "does not match SHA256SUMS" in done.stderr
+    assert not (result[1] / "photon.next").exists()
+
+
+def test_the_swap_installs_the_topo_lines_and_the_index_and_searches_it(fake, result) -> None:
+    _, data = result
+    (data / "basemap").mkdir()
+    (data / "basemap" / "contours.pmtiles").write_text("old topo")
+    (data / "photon" / "photon_data" / "node_1").mkdir(parents=True)
+    (data / "photon" / "photon_data" / "node_1" / "segments").write_text("old index")
+    with_box_extras(fake, result)
+    assert importing(fake, result).returncode == 0
+    (fake.dir / "calls.log").unlink()
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (data / "basemap" / "contours.pmtiles").read_text() == "new topo"
+    assert (data / "contours.pmtiles.previous").read_text() == "old topo"
+    assert not (data / "basemap" / ".contours.pmtiles.part").exists()
+    assert (data / "photon" / "photon_data" / "node_1" / "segments").read_text() == "new index"
+    assert (data / "photon.prev" / "photon_data" / "node_1" / "segments").read_text() == "old index"
+    assert not (data / "photon.next").exists()
+    assert (data / "photon" / ".cloud-run").read_text().strip() == fake.url
+    calls = fake.calls()
+    # Stop, the two renames, then a recreate: a plain `up -d` keeps the old folder mounted.
+    stop = calls.index("compose stop photon")
+    assert stop < calls.index("up -d --force-recreate photon") < calls.index("2322/status")
+    assert "compose up -d photon" not in calls
+    queries = (fake.dir / "photon-queries.log").read_text()
+    assert "/reverse?lon=-77.03500&lat=38.96000" in queries and "/api?q=Takoma%20Park" in queries
+    assert "place search: 1 of 1 test searches found a place inside the map" in done.stdout
+    assert "WARNING" not in done.stdout
+
+
+def test_a_search_that_lands_outside_the_map_is_a_warning_with_the_way_back(fake, result) -> None:
+    _, data = result
+    (data / "photon").mkdir()
+    with_box_extras(fake, result)
+    assert importing(fake, result).returncode == 0
+    (fake.dir / "photon_answer").write_text(
+        '{"features":[{"geometry":{"coordinates":[-80.0,40.4]},"properties":{"name":"Elsewhere"}}]}'
+    )
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "0 of 1 test searches" in done.stdout
+    assert "WARNING: the new place search index failed its test searches" in done.stdout
+    assert f"sudo mv {data}/photon.prev {data}/photon" in done.stdout
+    assert not (data / "photon.prev").exists(), "the empty folder was removed, not kept"
+
+
+def test_without_extras_the_swap_touches_neither_topo_lines_nor_search(fake, result) -> None:
+    _, data = result
+    (data / "basemap").mkdir()
+    (data / "basemap" / "contours.pmtiles").write_text("old topo")
+    (data / "photon").mkdir()
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (data / "basemap" / "contours.pmtiles").read_text() == "old topo"
+    assert not (data / "contours.pmtiles.previous").exists()
+    assert "stop photon" not in fake.calls() and "2322" not in fake.calls()
+
+
+def test_on_the_beta_the_box_s_extras_are_fetched_checked_and_installed(fake, beta, result) -> None:
+    (beta.data / "basemap").mkdir()
+    (beta.data / "basemap" / "contours.pmtiles").write_text("old topo")
+    (beta.data / "photon" / "photon_data" / "node_1").mkdir(parents=True)
+    shutil.copy(REPO / "scripts" / "import_photon.sh", beta.live / "scripts" / "import_photon.sh")
+    shutil.copy(REPO / "compose.yaml", beta.live / "compose.yaml")
+    with_box_extras(fake, result)
+
+    done = beta.run()
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.data / "photon.next" / "photon_data" / "node_1" / "segments").exists()
+    assert "stop photon" not in fake.calls()
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.data / "basemap" / "contours.pmtiles").read_text() == "new topo"
+    assert (beta.data / "photon" / "photon_data" / "node_1" / "segments").read_text() == "new index"
+    calls = fake.calls()
+    assert (
+        calls.index("beta-compose stop photon")
+        < calls.index("beta-compose up -d --force-recreate photon")
+        < calls.index("smoke --local")
+    )
+    assert "1 of 1 test searches" in done.stdout
+
+
+def test_on_the_beta_a_tampered_extra_is_not_installed(fake, beta, result) -> None:
+    shutil.copy(REPO / "scripts" / "import_photon.sh", beta.live / "scripts" / "import_photon.sh")
+    shutil.copy(REPO / "compose.yaml", beta.live / "compose.yaml")
+    out = with_box_extras(fake, result)
+    (out / "contours.pmtiles").write_text("changed on the way")
+
+    done = beta.run()
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "do not match out/SHA256SUMS" in done.stdout
+    assert not (beta.data / "photon.next").exists()
+
+
+def test_a_slow_extra_never_holds_the_map_back(fake, home, extras_env) -> None:
+    extra = fake.root / "bin" / "slow-extra"
+    extra.write_text("#!/usr/bin/env bash\nsleep 30\n")
+    extra.chmod(0o755)
+
+    done, _ = box_run(
+        fake, home, "--contours", CLOUD_BOX_EXTRA=str(extra), CLOUD_EXTRAS_WAIT_S="1", **extras_env
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "is still running after the export's wait; this run goes without it" in done.stdout
+    assert (fake.in_bucket("out") / "SHA256SUMS").exists()
+    assert not (fake.in_bucket("out") / "contours.pmtiles").exists()
+
+
+def test_an_extra_asked_for_after_the_run_started_is_skipped(fake, home, extras_env) -> None:
+    (fake.dir / "rebuild_now_fails").touch()
+    first, _ = box_run(fake, home, **extras_env)
+    assert first.returncode != 0
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    again, _ = box(fake, "--photon", **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "SKIPPED (WARNING: asked for after this run started" in again.stdout
+    assert "curl" not in fake.calls()
+
+
+def test_a_failed_extra_is_tried_again_when_the_run_carries_on(fake, home, extras_env) -> None:
+    """A shutdown can stop Docker under a job, which then ends `failed`, not gone."""
+    (fake.dir / "contours_fails").touch()
+    (fake.dir / "rebuild_now_fails").touch()
+    first, _ = box_run(fake, home, "--contours", **extras_env)
+    assert first.returncode != 0
+    rc = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state" / "contours.rc"
+    for _ in range(50):
+        if rc.exists():
+            break
+        time.sleep(0.1)
+    assert rc.read_text().strip() != "0"
+    for name in ("contours_fails", "rebuild_now_fails"):
+        (fake.dir / name).unlink()
+
+    again, _ = box(fake, **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert (fake.in_bucket("out") / "contours.pmtiles").read_text() == "topo\n"
+
+
+def test_a_photon_next_built_here_by_hand_is_never_replaced(fake, result) -> None:
+    _, data = result
+    (data / "photon.next" / "photon_data").mkdir(parents=True)
+    (data / "photon.next" / "photon_data" / "mine").write_text("built by hand")
+    with_box_extras(fake, result)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "is not from this run (built by hand?)" in done.stdout
+    assert (data / "photon.next" / "photon_data" / "mine").read_text() == "built by hand"
+
+
+def test_a_second_swap_keeps_the_first_swaps_old_files(fake, beta, result) -> None:
+    (beta.data / "basemap").mkdir()
+    (beta.data / "basemap" / "contours.pmtiles").write_text("old topo")
+    (beta.data / "photon" / "photon_data" / "node_1").mkdir(parents=True)
+    (beta.data / "photon" / "photon_data" / "node_1" / "segments").write_text("old index")
+    shutil.copy(REPO / "scripts" / "import_photon.sh", beta.live / "scripts" / "import_photon.sh")
+    shutil.copy(REPO / "compose.yaml", beta.live / "compose.yaml")
+    with_box_extras(fake, result)
+    assert beta.run().returncode == 0
+    assert beta.run("--swap").returncode == 0
+
+    # Both steps again, as after a smoke test that failed.
+    assert beta.run().returncode == 0
+    done = beta.run("--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.data / "contours.pmtiles.previous").read_text() == "old topo"
+    old = beta.data / "photon.prev" / "photon_data" / "node_1" / "segments"
+    assert old.read_text() == "old index"
+    assert "the box's topo lines are served already" in done.stdout
+    assert not (fake.root / "incoming.box-extras").exists(), "the beta's copy goes after the swap"

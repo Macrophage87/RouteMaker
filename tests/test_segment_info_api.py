@@ -461,8 +461,8 @@ class TestAnswer:
         access = section(body, "access")["Bike access"]
         assert access["value"] == (
             "Closed: a mountain-bike trail, not used for routes except by the Mountain Bike,"
-            " Gravel and Mountain Goat ride types (drawn on a ticked white edge, by level, when the"
-            " Mountain-bike trails map layer is on)"
+            " Gravel and Mountain Goat ride types (shown with trail signs when the"
+            " Mountain-bike trails layer is on)"
         )
 
     def test_the_mtb_property_alone_marks_one(self, client, segment_schemas, router) -> None:

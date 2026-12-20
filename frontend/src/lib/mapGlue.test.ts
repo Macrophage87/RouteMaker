@@ -102,6 +102,22 @@ test("the overlay goes under the first label layer, all of it but the trails' na
   for (const a of added) if (a.layer.id !== TRAIL_LABEL_LAYER_ID) assert.equal(a.before, "road-labels");
 });
 
+test("with the contours added first, the overlay still goes over the base map's roads, under its first label", () => {
+  // 2026-12-20: topo lines on at load put their labels under the roads; the overlay went under them, out of sight.
+  const base = (id: string, type: string) => ({ id, type, source: BASEMAP_SOURCE_ID });
+  const layers = [
+    base("water", "fill"),
+    { id: "topo-100-line", type: "line", source: "topo-contours" },
+    { id: "topo-100-label", type: "symbol", source: "topo-contours" },
+    base("roads", "line"),
+    base("buildings", "fill"),
+    base("road-labels", "symbol"),
+  ];
+  const { map, added } = fakeMap(layers);
+  addStressOverlay(map, "https://example.test", true);
+  for (const a of added) if (a.layer.id !== TRAIL_LABEL_LAYER_ID) assert.equal(a.before, "road-labels", a.layer.id);
+});
+
 test("the trails' names go over the base map's labels, which give way to them, and under the app's own layers", () => {
   // The owner, 2026-11-04: "If anything more labeling on the longer distance trails" (stressStyle.js TRAIL_LABEL).
   const base = BASE.map((layer) => ({ ...layer, source: BASEMAP_SOURCE_ID }));
@@ -519,6 +535,18 @@ test("the mask goes under the stress overlay when the overlay reached the map fi
   for (const a of added) assert.equal(a.before, overlay[0].id);
 });
 
+test("with the contours added first, the mask still goes under the base map's first label", () => {
+  const base = (id: string, type: string) => ({ id, type, source: BASEMAP_SOURCE_ID });
+  const { map, added } = fakeMap([
+    base("water", "fill"),
+    { id: "topo-100-label", type: "symbol", source: "topo-contours" },
+    base("roads", "line"),
+    base("road-labels", "symbol"),
+  ]);
+  addCoverageMask(map, COVERAGE);
+  for (const a of added) assert.equal(a.before, "road-labels");
+});
+
 test("the coverage is read from the API, and anything else is no mask", async () => {
   const answer = (status: number, body: unknown) => async () =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -917,6 +945,7 @@ test("the accessibility switch repaints the Mass Ride casings in place: a pixel 
     setPaintProperty: (id: string, name: string, value: unknown) => {
       if (name === "line-width") widths[id] = value;
     },
+    setLayoutProperty: () => {},
   } as unknown as OverlayMap;
   type L = { id: string; type: string; paint: Record<string, unknown> };
   try {

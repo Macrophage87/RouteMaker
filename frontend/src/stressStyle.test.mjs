@@ -18,6 +18,7 @@ import {
   mtbTrailLayers,
   mtbOverviewLayers,
   mtbLabelLayers,
+  mtbSignLayers,
   trailLabelLayers,
   stressOverlayLayers,
   unpavedLayers,
@@ -260,8 +261,8 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const mtb = mtbTrailLayers("s").map((l) => l.id);
   assert.deepEqual(
     mtb,
-    ["mtb-trail-ticks", "mtb-trail-casing", "mtb-level-casing-1", "mtb-level-casing-2", "mtb-level-casing-3", "mtb-level-casing-4", "mtb-trail", "mtb-level-1", "mtb-level-2", "mtb-level-3", "mtb-level-4"],
-    "the shared not-for-routes ticks (452a), every white edge (the unrated trails', then each level's; v0.6.0), then the unrated trails' dashes (OWNER-DECISIONS 452a) and each level's line (456)",
+    ["mtb-trail-casing", "mtb-level-casing-1", "mtb-level-casing-2", "mtb-level-casing-3", "mtb-level-casing-4", "mtb-trail", "mtb-level-1", "mtb-level-2", "mtb-level-3", "mtb-level-4"],
+    "every white edge (the unrated trails', then each level's; v0.6.0), then the unrated trails' line (OWNER-DECISIONS 452a) and each level's line (456)",
   );
   // The whole mountain-bike layer under every routable line, and its names (2026-10-10) over them, under the
   // Mass Ride's. No popular corridors' band (the owner, 2026-10-23: "The blue just makes things look busy").
@@ -270,17 +271,21 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const names = mtbLabelLayers("s").map((l) => l.id);
   assert.deepEqual(names, ["mtb-trail-label"]);
   assert.deepEqual(ids.slice(-mass.length - 1, -mass.length), names);
-  // The major trails' names (2026-10-21) over every line, under the mountain-bike names.
+  // The trail signs (v0.45.0) just under the names.
+  const signs = mtbSignLayers("s").map((l) => l.id);
+  assert.deepEqual(signs, ["mtb-trail-signs"]);
+  assert.deepEqual(ids.slice(-mass.length - 2, -mass.length - 1), signs);
+  // The major trails' names (2026-10-21) over every line, under the mountain-bike signs and names.
   const trailNames = trailLabelLayers("s").map((l) => l.id);
   assert.deepEqual(trailNames, ["trail-name"]);
-  assert.deepEqual(ids.slice(-mass.length - 2, -mass.length - 1), trailNames);
+  assert.deepEqual(ids.slice(-mass.length - 3, -mass.length - 2), trailNames);
   const overview = mtbOverviewLayers("s").map((l) => l.id);
   assert.deepEqual(ids.slice(mtb.length, mtb.length + 1), overview, "Mountain Bike's zoomed-out line (2026-10-28), over the trail layer's and under every routable line");
-  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...names, ...mass].sort(), "each layer once");
+  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...signs, ...names, ...mass].sort(), "each layer once");
   // A half step's outline under its dash, both over every tier line (458).
   for (let tier = 1; tier <= 4; tier++) assert.ok(ids.indexOf(`stress-half-outline-${tier}`) < ids.indexOf(`stress-half-${tier}`));
   // The mountain-bike layer under everything, so every routable line draws over it.
-  assert.equal(ids[0], "mtb-trail-ticks", "the mountain-bike trails' shared ticks under every line");
+  assert.equal(ids[0], "mtb-trail-casing", "the mountain-bike trails' white edges under every line");
   assert.ok(ids.indexOf("stress-unknown-casing") < ids.indexOf("stress-unknown"), "the edge under its line");
   assert.ok(Math.max(...casings.map((c) => ids.indexOf(c))) < ids.indexOf("stress-unknown-casing"), "after every casing");
   // The Mass Ride's layers (massStyle.js) are drawn over every stress layer, in their own order.

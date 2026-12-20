@@ -79,6 +79,7 @@ Contents:
 - [Deployment actions](#deployment-actions)
 - [Build ids](#build-ids)
 - [After a host restart: the postgis bind race](#after-a-host-restart-the-postgis-bind-race)
+- [postgis runs under an init](#postgis-runs-under-an-init)
 - [Wedged jobs](#wedged-jobs)
 - [Rolling back a rebuild](#rolling-back-a-rebuild)
 - [A SwapUndoIncomplete alert or an interrupted swap](#a-swapundoincomplete-alert-or-an-interrupted-swap)
@@ -96,6 +97,7 @@ Contents:
 - [Phone app (v0.8.0)](#phone-app-v080)
 - [Fixing OSM from a ride (scripts/osm_edit.py)](#fixing-osm-from-a-ride-scriptsosm_editpy)
 - [Off-grid way back: the offline road network](#off-grid-way-back-the-offline-road-network)
+- [Junction ratings through the API](#junction-ratings-through-the-api)
 
 <!-- /CONTENTS -->
 
@@ -2519,6 +2521,16 @@ stops, and the map shows Metro and the Penn Line as before; a file that cannot b
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
 (the buses within 30 m), and its trains otherwise.
 
+**Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
+`color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
+`scripts/build_transit_schedule.py` carries into each rail system's `colors` in the schedule (a
+line the feed gives none takes one from systems.json `colors`, `colors_source`: the agency's page,
+or "our pick", as for PRT's inclines). Every rail line has one (the owner, 2026-12-20: "Each line
+should have a color"; a new rail line goes in tests/test_transit_systems.py `FEED_LINES`). The map
+draws such a station as a diamond of its lines' colours and its card with each line's chip; a bus
+gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
+is rebuilt. No track lines.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
@@ -4196,8 +4208,8 @@ Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is c
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
 setting, so the first build with it starts fresh. With it on the rebuild also builds two
-Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
-the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
+Virginia's offline pack, Central Virginia and Shenandoah Valley (`core.offline_packs.REGIONS`, its parts marked
+`virginia`). `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
 area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
@@ -4252,8 +4264,9 @@ in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on
 this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
-(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh;
-Western Maryland and Virginia's Shenandoah Valley pack meet at the West Virginia line.
+(`pipeline.states.required_states`). Offline packs: Greater Pittsburgh, and Western Maryland as part of
+Frederick to Cumberland (named Northwest exurbs with this area off); Western Maryland and the
+Shenandoah Valley meet at the West Virginia line.
 The plan, data sources and order of work are in the project's own files, outside this repository.
 
 As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
@@ -4306,6 +4319,20 @@ area goes on, add its closure sources:
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
+
+The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
+mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
+managers of the places its mountain-bike trails lie in (`tests/test_more_links.py` fails on an
+area without them):
+
+- Group the area's dirt trails by the OpenStreetMap park, forest or protected area that holds
+  them, and find each manager's own page on its trails and where bikes may go (an official trail
+  map where it has no page). Never Trailforks, MTB Project, AllTrails or another app's map.
+- Write the list as JSON (fields in the script's docstring) and run
+  `python3 scripts/build_land_managers.py <area> <list.json>`, which reads each place's outline
+  from OpenStreetMap into `src/core/geodata/land-managers-<area>.json`.
+- Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
+  docs/SOURCES.md.
 
 ## Map chunks (groundwork)
 
@@ -4759,8 +4786,9 @@ edge never serves half a file. `--print-plan` lists the cells, URLs and levels w
 network.
 
 When: once, as part of the release's last step before the beta, with the rebuild (the owner: "Rebuild
-should be the last step before it's on the beta"), and again only if USGS republishes the cells. It
-needs no database and no router, and it does not touch the running stack: the edge reads the file per
+should be the last step before it's on the beta"), and again only if USGS republishes the cells. A
+cloud run can build it on the box (`launch.sh --contours`, "Topo lines and place search on the
+box"). It needs no database and no router, and it does not touch the running stack: the edge reads the file per
 request, so the next request gets the new archive.
 
 It needs GDAL 3.8 or later with the PMTiles driver, and must write as the basemap directory's owner
@@ -7710,7 +7738,8 @@ home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
 `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
 that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
 from before 2026-12-01 sent none; download and clip a fresh extract instead. Each import keeps
-only its own build's extract there.
+only its own build's extract there. A cloud run does this on the box: copy from
+`<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. The extract's day is the file's modified day
@@ -7839,6 +7868,12 @@ killed during its swap needs "A `SwapUndoIncomplete` alert or an interrupted swa
 force-kill Docker Desktop and never use "Reset to factory defaults": the first
 leaves stale sockets that stop the next start, the second deletes the images
 and volumes.
+
+## postgis runs under an init
+
+postgis has `init: true` (compose.yaml, postgis), so an orphaned healthcheck probe is reaped by the
+init rather than read by PostgreSQL as a crashed backend. A change to it takes effect only once the
+container is recreated (`docker compose up -d --no-deps postgis`): a few seconds without the database.
 
 ## Wedged jobs
 
@@ -9087,6 +9122,9 @@ Mountain Bike ride type is unchanged (slice 6): trails up to the rider's level d
 harder ones in this look. Words: "on a white edge with dark ticks", "unrated as brown dashes". Still
 from zoom 14, where the tiles carry them.
 
+**Since v0.45.0:** solid line + trail sign per level (`MTB_SIGN`, `mtb-trail-signs`): green circle,
+blue square, black diamond, red double diamond, brown ring unrated; ticks and dashes removed.
+
 **Trail names** (the owner, 2026-10-10 (15:16 UTC): "Also, for mountain bikes, try to make sure trail names are added in if they are available."). The rebuild writes `segment.mtb_name` (text, null otherwise; core
 migration 0014, state-only, after 0013) on the mountain-bike-only ways from
 `routemaker.singletrack.mtb_name`: the OSM `name`, else `mtb:name`, else `ref`, trimmed (a bare `ref` such as "12" comes last, as it could be misread as a level). It is a
@@ -10094,6 +10132,13 @@ for 30 minutes counts as unavailable. The operator may end the data licence at w
 then be dropped. The full source reference (data, operator, licence, retrieval) is in
 docs/SOURCES.md, "Capital Bikeshare".
 
+From v0.45.0 the map also shows Pittsburgh's POGOH docks (`core.micromobility`, with Capital
+Bikeshare's defaults under the same Layers switch; docs/SOURCES.md, "POGOH"): the api reads
+`pittsburgh.publicbikesystem.net` only while a rider with bikeshare docks on looks at a map view
+near Pittsburgh (and never reads Capital Bikeshare's feed for one), at most once a minute a
+process, kept in memory only (no shared row). That host is on the egress list (deploy/beta/env.beta.template). If
+it does not answer, the Layers sheet says the docks are unavailable; nothing else depends on it.
+
 `POST /api/bikeshare/stations` (the nearest stations to pick up from or return to,
 OWNER-DECISIONS 466a) has its own limit, `ratelimit.BIKESHARE_STATIONS`, 60 a minute per client
 address, and reads the shared copy, never the feeds directly.
@@ -10333,7 +10378,8 @@ the defaults, so build those here.
    and a `compose.override.yaml` giving `rebuild` 26 GiB, unpacks the inputs, builds the
    two images, restores `db.tar` into the database a fresh postgis volume starts with and
    loads the blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and `rebuild`, and
-   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job succeeds it renames the box's new
+   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job
+   succeeds it builds the after-build files (below), then renames the box's new
    `live` schema to `staging`, dumps it, tars each graph's build directory and the
    rebuild's reports (`reports.tar`, for reading; the import does not use it), uploads
    them with the checksums last, and powers the box off.
@@ -10468,7 +10514,26 @@ the defaults, so build those here.
    dump, which this build does not have. An override revoked or deleted after the
    dump is still in the build and is not listed: the freeze above is what covers it. Nothing served has changed. Run it again after
    a failure and it carries on; once the install has finished, a second run goes straight
-   to the dry run. `--remove-tars` deletes the downloaded graph tars once unpacked.
+   to the dry run. `--remove-tars` deletes the downloaded tars once unpacked.
+
+   **After-build files.** Once the job succeeds, the box builds what used to be built here
+   after the swap: `build_climbs` and `build_intervals` (`--schema live`, before the export
+   renames it) and `scripts/refresh_places.py` (in a throwaway worktree of the run's commit,
+   so `~/rm-build` stays clean). It also sends home the elevation tiles the rebuild fetched
+   that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a
+   failed run. They come home as `after-build.tar` and `elevation-new.tar`, named on
+   MANIFEST.txt's `extras=` line and checked against `SHA256SUMS`. The import adds the new
+   tiles under `<DATA_ROOT>/elevation` (`--skip-old-files`: a tile here is never
+   overwritten) and unpacks the rest to `<stage>/after-build/`:
+
+   - `climbs.json` and `intervals.json`;
+   - `places/`: only the files `refresh_places.py` changed, at their path in the repository;
+   - `places-report.txt` (its change report) and `barrier-census-<day>.md`.
+
+   It prints a `cp` line for each file. For the data PR, read the places report first
+   (any `CHECK` line, see "Refreshing the places after a map rebuild"), run the `cp`
+   lines from the checkout, and commit. A file missing from `after-build/` failed on the
+   box (see `~/cloud-rebuild.log`); build it here as before.
 
    **The v0.7.0 build** was made at commit `4f34f76d`, and the release ships a later one, so
    its install and swap here both take `--allow-sha-mismatch`
@@ -10637,7 +10702,8 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. The box runs the run's
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours` and
+   `--photon` pass as they are ("Topo lines and place search on the box", below). The box runs the run's
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
@@ -10774,6 +10840,60 @@ else: the box holds nothing of this deployment's but the inputs it was sent.
 **A hands-off run.** With the `routemaker-launcher` key (the setup, above) the launcher
 needs no sign-in, so it can run unattended. It is still started by hand: a weekly cron
 run is not set up, and the weekly rebuild here goes on as before.
+
+### Topo lines and place search on the box
+
+Two extras, off unless asked for: `--contours` builds the topo lines and `--photon` the place
+search index (Photon), on the box, beside the rebuild. Pass them to `launch.sh` (or to
+`box-rebuild.sh`) when the run starts; one added to a run already under way is skipped. A
+resumed run remembers them.
+
+**`--photon` is the owner's yes to one download** of GraphHopper's dump (DEPLOYMENT.md,
+"Photon", step 1): pass it only after the owner says yes.
+
+On the box, each extra is a background job (`scripts/cloud/box-extra.sh`) that starts after the
+images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
+
+- **Topo lines:** `build_contours.py` for the run's areas, in GDAL's image, capped at 2 GB. Its
+  work folder is under `extras/`, never the basemap. Output: `contours.pmtiles`.
+- **Place search:** downloads the dump and its `.md5`, then `import_photon.sh` for the run's
+  areas: the md5 check, the trim and Photon's import, in the same pinned image `compose.yaml`
+  serves Photon from, capped at 3 GB. Output: `photon.tar` (the index). MANIFEST.txt gets
+  `photon_image=` and `photon_boxes=`.
+- **Failures are warnings.** A failed job prints a WARNING and the end of its log; the map still
+  comes home. A job that a reboot stopped, or that failed, starts again when the run carries on
+  (three starts at most; to allow more, delete its `state/<job>.rc` and `state/<job>.tries`).
+- **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (our
+  default, unmeasured). Without room, the extra is skipped with a WARNING; the run goes on.
+- **Memory:** PostGIS's cap drops by the jobs' caps (2 GB and 3 GB) while they are on.
+
+The export waits for the jobs 3 hours at most (our default, unmeasured), then goes on without a
+late one. Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
+
+At home, `import-result.sh` without `--swap` checks the index first: its Photon image must be the
+one `compose.yaml` serves, and its boxes this host's `RM_COVERAGE_AREAS`, compared as numbers
+(`-78.60` is `-78.6`). Then it unpacks it to `<DATA_ROOT>/photon.next`. A mismatch is a WARNING,
+and nothing is unpacked. So is a `photon.next` already there that is not from this run (one
+built by hand is never replaced). The topo lines wait in the stage. `--swap`, after the routers:
+
+1. Topo lines: copied to `basemap/.contours.pmtiles.part`, then renamed over `contours.pmtiles`.
+   The old file is kept as `<DATA_ROOT>/contours.pmtiles.previous` (outside `basemap/`, so
+   `ship-data.sh` never sends it to the beta).
+2. Place search: `docker compose stop photon`, `photon` to `photon.prev` (an older `photon.prev`
+   is deleted first), `photon.next` to `photon`, then `docker compose up -d --force-recreate
+   photon`. A plain `up -d` keeps serving the old folder.
+3. Test searches: for each of the map's boxes, the place nearest its middle, then a search for
+   that place's name. Each must land inside the map. A failure prints the commands to go back.
+
+On the beta, `import-result.sh --beta` does the same from the run's `out/`: it downloads the two
+files to `<RM_INCOMING>.box-extras`, checks them against `out/SHA256SUMS`, and `--swap` installs
+them before the smoke test, then deletes that folder. A second `--swap` keeps the first one's
+old files.
+
+Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 min, trim 4,
+import 4, upload 18 s, about 15 min in all; 3.79 million places, a 1.2 GB index; the install on
+this host took 2 min. Not measured yet: the topo lines on the box, and either job beside a
+rebuild.
 
 ### The beta server from the same run
 
@@ -11021,11 +11141,15 @@ the signal returns, the server plans it again.
 
 The optional whole-area download beside each ride's mile-wide network (the owner, 2026-11-12:
 "Potentially split it by subregion"; "Beltway, NoVA, NW exurbs, Baltimore and suburbs, etc.").
-Six packs, `core/offline_packs.py` `REGIONS`: Inside the Beltway, Northern Virginia, Northwest
-exurbs, Baltimore and suburbs, Southern Maryland (the coverage box less the others), and
-Everything, the whole coverage box in one pack (Stephen, 2026-11-13: "Offer everything too to
-download"; the largest, so the biggest memory use on the phone in a ride with no signal). Each
-pack also takes the roads within a mile of its border.
+Since 2026-12-20 (the owner: "We might want to use larger chunks") the packs, `core/offline_packs.py`
+`REGIONS`, are those areas put together, and there is no whole-map pack: Washington and Northern
+Virginia (the Beltway and south of the Potomac), Baltimore and Southern Maryland (the home box less
+the others), Frederick to Cumberland (the northwest exurbs, and Western Maryland and West Virginia
+where served), Greater Pittsburgh and Central Virginia and Shenandoah Valley where their joined
+areas are served, and Southwest Florida where served: six at most, each about 15 to 35 MB to
+download. A ride opens one pack whole, so none is made larger. Each pack's area is its parts less
+the packs listed before it, so no two overlap; each pack also takes the roads within a mile of
+its border. Each lists the packs of earlier builds it `replaces`, for phones that kept them.
 
 Borders (v0.27.1, Stephen, 2026-11-15): the Potomac divides Virginia and West Virginia
 (Northern Virginia, which takes the Martinsburg and Charles Town panhandle) from Maryland ("so
@@ -11054,7 +11178,8 @@ open a pack that lacks the roads there, and falls back to its own mile).
   folder, then the manifest by rename, and keeps one build before it. Without packs at home
   the ship script warns; `--without packs` says so.
 - **Listed** by `GET /api/offline/packs` (each pack's name, bytes, checksum, address and
-  `area`: its outline, whether the Beltway is cut out, whether it is the whole map; the map's
+  `area`: its `shape`, polygons with any holes, and whether it is `far` off the home map, with
+  the old `outline`/`whole` fields for a phone from before 2026-12-20; `replaces`; the home
   `box`; and the ride's level prices); 503 `not_built` before the first build. 30 a minute per
   client (our default).
 - **Served** by the web server, never an api worker:
@@ -11075,15 +11200,23 @@ open a pack that lacks the roads there, and falls back to its own mile).
   areas (drawn from their outlines, so it shows with no signal), each area's Download or
   Delete, Download all and Delete all. Downloads run one at a time, the rest waiting. Each is
   checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
-  under its id; the same area's older map stays until the new one is stored. Download all is
-  the one Everything pack (the areas overlap a mile, so one file is smaller than five) and
-  removes the separate areas once it is in. While Settings is open with a signal, each kept
-  area whose checksum the list no longer gives (the map was rebuilt) is downloaded again. A
+  under its id; the same area's older map stays until the new one is stored. Download all
+  downloads every area, one after another. A kept area whose map was rebuilt says "older map"
+  and has Update (Update all for every one); Delete and Delete all also delete any bytes in
+  the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
+  Everything, ...) stays, opened for a ride by its old area, until every listed pack that
+  `replaces` it is in; then it is deleted. While Settings is open with a signal, and in the
+  background when due, each kept area whose checksum the list no longer gives (the map was
+  rebuilt), and the packs standing for an old one, are downloaded. **After deploying
+  v0.45.0**, run `./manage.py build_offline_packs` on the build host for the live map (it
+  rebuilds a build whose packs are of the old areas), or the list gives the old packs with no
+  area until the next map swap; on beta the packs come with the next shipped map. A
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
   ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
-  rider (by the areas last listed; else the whole map; else the only one kept): unzipped when
+  rider (by the areas last listed, today's before one kept from an earlier map; else the only
+  one kept): unzipped when
   the phone loses its signal (or at the first re-plan that needs it) and held while it is the
   one that holds the rider, one at a time, so a ride with a signal never holds one in memory;
   priced with the ride's own level prices where they were fetched, else the Default ride
@@ -11091,3 +11224,105 @@ open a pack that lacks the roads there, and falls back to its own mile).
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
   and, where it has a name, its street ("The planned route is 400 feet to the northeast. It
   is on Beach Drive."), and draws the way back to it on the map.
+
+## Junction ratings through the API
+
+The owner, 2026-12-19: rate the new map areas' junctions (Virginia, western Maryland, West
+Virginia, Pittsburgh; priced by the old formula until rated) through the Claude API, as Message
+Batches with the brief cached, from a ranked list. Run by hand, never on a schedule. Nothing
+reaches the map until the owner loads the exported files. Each command's module says the rules:
+`core.junction_export`, `core.junction_priority`, `core.junction_batch`.
+
+1. **Export the junctions** on the build host, from the live map and the extract it was built
+   from (after a cloud rebuild, `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf`),
+   under the heavy-job lock with 3,000 MB free (it reads the whole extract once):
+
+       flock <heavy.lock> docker compose exec -T rebuild ./manage.py junction_export \
+           --pbf /data/extracts/source.osm.pbf --out /data/rebuild/junction-batch \
+           --area virginia --unrated --states-pbf /data/extracts/merged.osm.pbf </dev/null
+
+   `--area` takes a map area's name (or `--box west,south,east,north`; every area by default);
+   `--unrated` leaves out junctions that already have a rating; `--states-pbf` (the unclipped
+   merged extract) gives each junction its state, else only its area. It writes
+   `items.jsonl.gz` and `junction-nodes.tsv`. County is not written (no county boundaries here).
+
+2. **Rank them:**
+
+       docker compose exec -T rebuild ./manage.py junction_priority --dir /data/rebuild/junction-batch
+
+   It writes `priority.tsv` and prints the counts by tier and by area and state, and an estimate
+   of each tier's first pass in dollars. Tiers: skip (every rideable leg 4 or more, paths only,
+   or rated with unchanged facts), 1 (a calm leg meets a busy one, or a ramp or slip lane), 2 (any
+   other busy leg), 3 (quiet: one representative a group of alike junctions is rated).
+
+3. **Move the folder to the worker**, which has the Claude credentials and mounts only the
+   backups folder: copy it to `<DATA_ROOT>/backups/junction-batch/` on the beta (only
+   `.dump.age` files leave that folder for the PC, so these stay put). Every `junction_batch`
+   command below runs there, in a one-off worker container: `docker compose run --rm --no-deps
+   worker ./manage.py` and the line shown (`run` detached, as below).
+
+   **One client a run.** Beta's workload-identity token file can be exchanged only once per
+   refresh (every 10 minutes): later exchanges get 401 until the next one (the canary,
+   2026-12-19; inferred, not confirmed). The closure agent (:23 each hour) and the re-rate agent
+   (07:41 UTC) read the same file. So `run` does every pass with one client, waits out :13-:26
+   and 07:31-07:55 UTC before each call (our default, from their schedules), and on a 401 waits
+   for the file to be rewritten (up to 12 minutes) and makes a new client. Use `run`, not the
+   separate steps, for real work: it may run hours, so start it detached and follow its log:
+
+       docker compose run -d --no-deps --name junction-run worker ./manage.py junction_batch \
+           run --dir /data/backups/junction-batch --tier 1 --limit 5000
+       docker logs -f junction-run          # docker rm junction-run once it has ended
+
+   (Or in `tmux`, without `-d`.) It collects any batch still out, then submits the first pass,
+   looks every 5 minutes (our default) until it ends, collects, asks failures again (three tries
+   a junction), then does the review and the tie-break the same way, and prints the status and
+   the spend. Run it again to go on after a stop.
+
+4. **The canary first** (once, and after any change to the brief or the models): a folder holding
+   the pilot's 300 junctions (`reports/junction-token-trial/data/pilot-inputs.jsonl.gz` copied as
+   `items.jsonl.gz`; no `priority.tsv`, so every item is sent), then:
+
+       junction_batch estimate --dir <canary> --count
+       junction_batch run --dir <canary>
+       junction_batch compare --dir <canary> --pilot reports/junction-token-trial/data/junction-pilot-stress-delay.csv
+
+   `compare` gives, per movement, the share within half a level of the pilot's Opus-high answers
+   and the share agreeing whether the movement can be made; `collect` prints the measured output
+   tokens a junction. The estimate uses the 2026-12-19 canary's figures (`OUT_TOKENS`,
+   `CHARS_PER_TOKEN`); update them after a canary that differs.
+
+5. **Rate, tier by tier:** `estimate` first, then `run` as in step 3:
+
+       junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 5000
+       junction_batch run --dir /data/backups/junction-batch --tier 1 --limit 5000
+
+   The separate steps (`submit [--pass review|tiebreak]`, `status`, `collect`) still work, one
+   call each, for a look or a repair. A submit holds its junctions in memory: keep `--limit` near
+   5,000 on the worker. A submit is refused when the month's spend, the batches still out and its
+   estimate would pass the month cap ($100, our default, unmeasured; `--cap` for one run). A
+   junction missing from an answer, or failing its checks, is asked again, three times at most.
+
+   **Interactive sessions** (spare plan usage, no API): `take --limit 200 --out slice-01.jsonl.gz`
+   hands out junctions from the end of the order (`taken.tsv`; the API skips them); rate them as
+   `docs/stress/briefs/JUNCTION-INTERACTIVE.md` says; `import --answers <file>` keeps those that
+   pass the checks as first answers and lists the rest; `release --slice slice-01.jsonl.gz` gives
+   back the ones not imported. `ledger.tsv` gets a line for each batch collected and each import;
+   `status` prints the running total by tier (API, interactive, left) and the all-time spend.
+
+6. **Export the loader's files:**
+
+       junction_batch export --dir /data/backups/junction-batch
+
+   It writes `export/junctions-stress-delay.csv.gz` and `export/junction-nodes.tsv`: every rating
+   already loaded, with the new ones added and any older junction that shares a node with a new
+   one replaced, because `load_junction_raters --confirm` replaces the whole table. And
+   `export/items.jsonl.gz`: the new junctions' facts, for `store_junction_facts`.
+
+7. **Loading is the owner's step.** Read the dry run, show it to the owner, and load only once he
+   has confirmed this export:
+
+       docker compose exec -T worker ./manage.py load_junction_raters \
+           /data/backups/junction-batch/export/junctions-stress-delay.csv.gz \
+           /data/backups/junction-batch/export/junction-nodes.tsv
+       # the same with --confirm, after the owner's yes; then mark_all_way_stops, and
+       # store_junction_facts export/items.jsonl.gz --rated <day> (dry, then --confirm)
