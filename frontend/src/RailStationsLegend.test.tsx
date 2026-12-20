@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
 import { RailStationsLegend } from "./RailStationsLegend.tsx";
+import { OTHER_RAIL } from "./lib/transitStops.ts";
 
 test("the key names the other systems' stations and bus stops by their shapes", async () => {
   const screen = await render(<RailStationsLegend />);
@@ -15,14 +16,14 @@ test("the key names the other systems' stations and bus stops by their shapes", 
   assert.ok(items.some((item) => item?.startsWith("MARC Penn Line")));
 });
 
-test("the diamond and the ring follow the theme, as the other swatches do", async () => {
+test("the diamond is the map's other-rail colour and the ring the theme's, as the other swatches are", async () => {
   const screen = await render(<RailStationsLegend />);
   const rows = [...screen.get("list", "Rail stations legend").querySelectorAll("li")];
   const swatch = (label: string) => rows.find((li) => li.textContent?.trim() === label)?.querySelector("path, circle");
   for (const label of ["Other rail (diamond)", "Bus stop (ring)"]) {
-    const style = swatch(label)?.getAttribute("style") ?? "";
-    assert.match(style, /var\(--rail-ring\)/, label);
-    assert.match(style, /var\(--bg\)/, label);
-    assert.equal(swatch(label)?.getAttribute("fill"), null, label);
+    assert.match(swatch(label)?.getAttribute("style") ?? "", /var\(--rail-ring\)/, label);
   }
+  // The owner, 2026-12-20: "Pick a color for the other rail infrastructure": the map's diamonds' colour.
+  assert.equal(swatch("Other rail (diamond)")?.getAttribute("fill"), OTHER_RAIL);
+  assert.match(swatch("Bus stop (ring)")?.getAttribute("style") ?? "", /var\(--bg\)/);
 });

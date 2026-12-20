@@ -3,6 +3,7 @@
 import { METRO_LINES, PENN_LABEL } from "./lib/railStations.ts";
 import { PENN_COLOUR } from "./lib/railData.ts";
 import { OUTLINE } from "./lib/stationIcons.ts";
+import { OTHER_RAIL } from "./lib/transitStops.ts";
 import type { ReactNode } from "react";
 import { t } from "./lib/i18n.ts";
 
@@ -72,7 +73,7 @@ export function RailStationsLegend() {
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
         </Row>
         <Row label={t("Other rail (diamond)")}>
-          <path d="M8 1 15 8 8 15 1 8Z" style={{ fill: "var(--rail-ring)", stroke: "var(--bg)" }} />
+          <path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill={OTHER_RAIL} style={RING} strokeWidth="1.5" />
         </Row>
         <Row label={t("Bus stop (ring)")}>
           <circle cx="8" cy="8" r="4" style={{ ...RING, fill: "var(--bg)" }} strokeWidth="2" />

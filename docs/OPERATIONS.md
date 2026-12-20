@@ -2524,10 +2524,15 @@ draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus
 **Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
 `color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
 `scripts/build_transit_schedule.py` carries into each rail system's `colors` in the schedule (a
-line the feed gives none can take one from systems.json `colors`, with `colors_source`, the
-agency's page). The map draws such a station as a diamond of its lines' colours and its card with
-each line's chip; a bus gets none. A schedule built before v0.45.0 has none: the stations stay
-one-colour diamonds until the file is rebuilt.
+line the feed gives none takes one from systems.json `colors`, with `colors_source`: the
+agency's page, or "our pick" where it publishes none, as for PRT's inclines). Every rail line
+has one (the owner, 2026-12-20: "Each line should have a color"); tests/test_transit_systems.py
+`FEED_LINES` lists each rail system's lines and its feed's colours, so a new rail system or line
+needs a colour there. The map draws such a station as a diamond of its lines' colours and its
+card with each line's chip; a bus gets none. A station with no line colour (a schedule built
+before v0.45.0, a feed that drops them) is the apple-green other-rail diamond (transitStops.ts
+`OTHER_RAIL`, our pick) until the file is rebuilt. Track lines are never drawn ("Tracks just make
+things confusing").
 
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
