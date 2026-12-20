@@ -267,6 +267,11 @@
    "file": "2026-12-15-busy-narrow-sidewalk-rerate.json",
    "state": "live",
    "note": "Bridge sidewalks under about 12 ft with steady walkers re-rated under the brief sentence of #1729: 26 ways 2.5 -> 3, each retiring its 2026-12-12 or 2026-12-13 bridge-sidewalk row, so it loads after them. Loaded on the PC with the owner's go (2026-12-16), override ids 1605977-1606002."
+  },
+  {
+   "file": "2026-12-20-dc-note-fact-rerate.json",
+   "state": "live",
+   "note": "DC road ways whose live note disagreed with their own lane or count facts on build 20261218T135804Z (scripts/analysis/note_fact_mismatches.py, #1730), plus the other 7 ways of Calvert St NW, re-rated under the lean brief: 1,034 ways in 817 groups, each retiring its live row, so it loads after the files those rows came from. Loaded on the PC with the owner's go (2026-12-20), override ids 1917049-1918082."
   }
  ]
 }

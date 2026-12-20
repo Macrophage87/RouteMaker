@@ -1,7 +1,8 @@
 // The mountain-bike trail areas zoomed out (the owner, 2026-12-20: "When zoomed out and mtb is shown, maybe put an icon
 // where the trails are, so people can zoom to them."; then "Given the sparsity, maybe something to indicate the number
 // and difficulty of trails in the area too."): z7-11, one badge per area of trails, with its length and a bar by
-// difficulty, that fits the map to the area when tapped.
+// difficulty, that fits the map to the area when tapped; then (Stephen, 2026-12-20) "Also make the bar wider if there's
+// more trails. If the area is named, include that."
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as spec from "@maplibre/maplibre-gl-style-spec";
@@ -27,8 +28,18 @@ import { METRES_PER_MILE } from "./format.ts";
 import {
   AREA_LEVEL_KEYS,
   SIMPLIFIED_LENGTH_RATIO,
+  AREA_NAME_KINDS,
+  AREA_SAMPLES,
+  NOT_A_PARK,
+  areaName,
   barUnits,
+  mtbAreaShortName,
+  thinSamples,
+  mtbAreaBarWidth,
   mtbAreaBox,
+  mtbAreaName,
+  mtbAreaWords,
+  namedPlaces,
   mtbAreaFeature,
   mtbAreaIcon,
   mtbAreaImageId,
@@ -79,6 +90,15 @@ test("one symbol layer from zoom 7 to 11, from its own source: a badge per area,
   assert.equal(layer.layout["icon-rotation-alignment"], "viewport", "upright, not turned with the map");
   assert.equal(layer.layout["icon-pitch-alignment"], "viewport", "flat to the screen when the map tilts");
   assert.equal(layer.layout["text-anchor"], "left", "its length beside it");
+  // The words start past the image's widest part, the badge's or its wider bar's (the feature's `half`).
+  const offset = (l: Symbol, half: number) => {
+    const compiled = spec.createPropertyExpression(l.layout["text-offset"] as never, "layout", spec.latest.layout_symbol["text-offset" as never] as never);
+    assert.equal(compiled.result, "success");
+    return (compiled.value as { evaluate(g: object, f: object): number[] }).evaluate({ zoom: 10 }, { type: 1, properties: { half }, geometry: [] });
+  };
+  const size = layer.layout["text-size"] as number;
+  assert.deepEqual(offset(layer, 12).map((v) => +v.toFixed(4)), [+((12 + MTB_AREA.text.gap) / size).toFixed(4), 0]);
+  assert.deepEqual(offset(layer, 26).map((v) => +v.toFixed(4)), [+((26 + MTB_AREA.text.gap) / size).toFixed(4), 0]);
   const strong = (mtbAreaLayers("stress", "weekday_offpeak", true) as Symbol[])[0];
   assert.ok((strong.layout["text-size"] as number) > (layer.layout["text-size"] as number), "larger words with the switch");
   assert.equal(strong.paint["text-color"], MTB_TRAIL.strongColor);
@@ -138,7 +158,7 @@ test("a trail across two tiles counts once: each tile's copy only within its own
   const [area, ...rest] = trailAreas([piece(west, EDGE - 0.01, EDGE + 0.01, 2), piece(east, EDGE - 0.01, EDGE + 0.01, 2)]);
   assert.equal(rest.length, 0, "one area");
   assert.ok(close(area.total, eastWestM(0.02, LAT) * F10), `${area.total} m`);
-  assert.ok(close(area.metres[1], area.total), "all blue");
+  assert.ok(close(area.metres[2], area.total), "all blue");
   // Without its tile, a piece is measured whole: the same trail twice would count twice.
   assert.ok(close(trailAreas([piece(null, EDGE - 0.01, EDGE + 0.01), piece(null, EDGE - 0.01, EDGE + 0.01)])[0].total, 2 * eastWestM(0.02, LAT)));
   // A tile's buffer alone (a trail wholly over the edge in the neighbour) counts nothing there.
@@ -179,10 +199,10 @@ test("a park's trails are one area, with its length by difficulty; a park 10 km 
   const m = (d: number, lat = LAT) => eastWestM(d, lat) * F10;
   assert.deepEqual(
     big.metres.map((v) => Math.round(v)),
-    [m(0.01), 0, m(0.01, lat2), m(0.006, LAT - 0.003), m(0.001)].map((v) => Math.round(v)),
-    "green, blue, black, red, unrated",
+    [m(0.001), m(0.01), 0, m(0.01, lat2), m(0.006, LAT - 0.003)].map((v) => Math.round(v)),
+    "unrated, green, blue, black, red",
   );
-  assert.ok(close(small.metres[1], m(0.01)) && small.total === small.metres[1]);
+  assert.ok(close(small.metres[2], m(0.01)) && small.total === small.metres[2]);
   // Its box and its point: the point is on one of its trails, near the middle.
   assert.ok(close(big.bounds[0], EDGE - 0.03, 1e-6) && close(big.bounds[2], EDGE - 0.006, 1e-6));
   assert.ok(big.bounds[1] < LAT - 0.0029 && big.bounds[3] > lat2 - 1e-6);
@@ -212,13 +232,14 @@ test("the bar: each difficulty's share of the length, in whole pixels, at least 
   /** The bar's whole width: its colours and the gaps between them. */
   const across = (u: number[]) => u.reduce((a, b) => a + b, 0) + G * (u.filter((v) => v > 0).length - 1);
   assert.deepEqual(barUnits([1, 1, 1, 0, 0]), [6, 6, 6, 0, 0], "three levels: two gaps");
-  assert.deepEqual(barUnits([0, 0, 0, 0, 5]), [0, 0, 0, 0, W], "unrated only: all brown, no gap");
-  assert.deepEqual(barUnits([5, 0, 0, 0, 0]), [W, 0, 0, 0, 0]);
+  assert.deepEqual(barUnits([5, 0, 0, 0, 0]), [W, 0, 0, 0, 0], "unrated only: all brown, no gap");
+  assert.deepEqual(barUnits([0, 0, 0, 0, 5]), [0, 0, 0, 0, W], "red only");
+  assert.deepEqual(barUnits([0, 0, 0, 0, 0]), [W, 0, 0, 0, 0], "nothing measured: brown");
   const units = barUnits([700, 200, 100, 0, 0]);
   assert.equal(across(units), W);
   assert.deepEqual(units, [12, 4, 2, 0, 0]);
-  const short = barUnits([1000, 0, 1, 0, 0]);
-  assert.equal(short[2], MTB_AREA.bar.minPx, "one short black trail still shows");
+  const short = barUnits([1000, 0, 0, 1, 0]);
+  assert.equal(short[3], MTB_AREA.bar.minPx, "one short black trail still shows");
   assert.equal(short[0], W - G - MTB_AREA.bar.minPx);
   for (const metres of [[3, 5, 7, 11, 13], [1, 0, 0, 0, 1e6], [5, 5, 5, 0, 0], [1, 1, 1, 1, 0]]) {
     const u = barUnits(metres);
@@ -238,7 +259,7 @@ function pixel(image: { width: number; data: Uint8Array }, x: number, y: number)
 test("the badge's image: the brown badge with white peaks, and under it the bar in the levels' colours by their share, in one white outline", () => {
   for (const strong of [false, true]) {
     const scale = strong ? MTB_SIGN.strongScale : 1;
-    const units = [9, 4, 2, 0, 2];
+    const units = [2, 9, 4, 2, 0];
     const image = mtbAreaIcon(units, strong, 2);
     const half = MTB_AREA.px / 2 + MTB_SIGN.outline;
     assert.equal(image.width, Math.ceil(2 * half * 2 * scale));
@@ -249,11 +270,11 @@ test("the badge's image: the brown badge with white peaks, and under it the bar 
     assert.deepEqual(at(-8, -8), [...hexToRgb(brown), 255], "brown in the badge's top corner");
     assert.deepEqual(at(2, 0), [255, 255, 255, 255], "a white peak in the middle");
     assert.equal(pixel(image, 0, 0)[3], 0, "a clear corner, rounded");
-    // Along the bar's middle: 9 px green, 4 blue, 2 black, no red, 2 brown, a white pixel between each two.
+    // Along the bar's middle: 2 px brown, 9 green, 4 blue, 2 black, no red, a white pixel between each two.
     const y = MTB_AREA.bar.top + MTB_AREA.bar.height / 2;
     const left = -MTB_AREA.bar.width / 2;
-    const colours = [MTB_LEVELS[0].color, MTB_LEVELS[1].color, MTB_LEVELS[2].color, brown, "#ffffff"];
-    const along: Array<[number, number]> = [[0.5, 0], [8.5, 0], [9.5, 4], [10.5, 1], [13.5, 1], [14.5, 4], [15.5, 2], [16.5, 2], [17.5, 4], [18.5, 3], [19.5, 3]];
+    const colours = [brown, MTB_LEVELS[0].color, MTB_LEVELS[1].color, MTB_LEVELS[2].color, "#ffffff"];
+    const along: Array<[number, number]> = [[0.5, 0], [1.5, 0], [2.5, 4], [3.5, 1], [11.5, 1], [12.5, 4], [13.5, 2], [16.5, 2], [17.5, 4], [18.5, 3], [19.5, 3]];
     for (const [x, colour] of along) assert.deepEqual(at(left + x, y), [...hexToRgb(colours[colour]), 255], `bar at ${x}`);
     // The white outline between the badge and the bar, and round the bar.
     assert.deepEqual(at(0, MTB_AREA.bar.top - 1), [255, 255, 255, 255]);
@@ -269,7 +290,7 @@ test("its words: the area's length, miles or kilometres as the Units setting say
   assert.equal(mtbAreaLabel(3.24 * METRES_PER_MILE, false), "3.2 mi");
   assert.equal(mtbAreaLabel(23_000, true), "23 km");
   assert.equal(mtbAreaLabel(20, false), "0.1 mi", "never 0.0");
-  const feature = mtbAreaFeature({ metres: [1609.344, 0, 0, 0, 0], total: 1609.344, bounds: [-77, 39, -76.9, 39.1], at: [-76.95, 39.05] }, false, false);
+  const feature = mtbAreaFeature({ metres: [0, 1609.344, 0, 0, 0], total: 1609.344, bounds: [-77, 39, -76.9, 39.1], at: [-76.95, 39.05] }, false, false);
   assert.equal(feature.properties.label, "1.0 mi");
   assert.deepEqual([feature.properties.has_1, feature.properties.has_2, feature.properties.has_0], [true, false, false]);
   assert.deepEqual(feature.geometry.coordinates, [-76.95, 39.05]);
@@ -296,8 +317,40 @@ test("two badges never overlap: where they would at this zoom, the longer area's
   const area = (total: number, x: number): TrailArea & { x: number } => ({ metres: [total, 0, 0, 0, 0], total, bounds: [0, 0, 0, 0], at: [0, 0], x });
   const box = () => mtbAreaBox("14 mi", false);
   const kept = thinAreas([area(1000, 0), area(5000, 30), area(2000, 300)], (a) => ({ x: a.x, y: 100 }), box);
-  assert.deepEqual(kept.map((a) => a.total), [5000, 2000], "the short one beside the long one waits for a closer zoom");
+  assert.deepEqual(kept.map((k) => k.area.total), [5000, 2000], "the short one beside the long one waits for a closer zoom");
   assert.equal(thinAreas([area(1000, 0), area(5000, 400)], (a) => ({ x: a.x, y: 100 }), box).length, 2);
+  // A wider bar takes more room: two badges 30 px apart fit with the narrowest bars, not with the widest.
+  const at = (bar: number) => thinAreas([area(1000, 0), area(5000, 40)], (a) => ({ x: a.x, y: 100 }), () => ({ ...mtbAreaBox("", false, bar), right: mtbAreaBox("", false, bar).right - MTB_AREA.text.gap }), 0);
+  assert.equal(at(20).length, 2);
+  assert.equal(at(48).length, 1);
+});
+
+test("a name that does not fit beside another badge is left off, the badge kept; one that fits stays", () => {
+  const area = (total: number, x: number, y: number) => ({ total, x, y, name: "Patapsco Valley State Park" });
+  const boxes = (a: { total: number; name: string }) => [mtbAreaBox(mtbAreaWords(a.total, false, a.name), false, mtbAreaBarWidth(a.total)), mtbAreaBox(mtbAreaWords(a.total, false), false, mtbAreaBarWidth(a.total))];
+  // The short one below the long one's name: its own name, taller, would run into it; its length alone does not.
+  const kept = thinAreas([area(30_000, 0, 100), area(3000, 90, 150)], (a) => ({ x: a.x, y: a.y }), boxes);
+  assert.deepEqual(kept.map((k) => [k.area.total, k.fit]), [[30_000, 0], [3000, 1]], "the longer keeps its name; the shorter shows without");
+  const apart = thinAreas([area(30_000, 0, 100), area(3000, 600, 100)], (a) => ({ x: a.x, y: a.y }), boxes);
+  assert.deepEqual(apart.map((k) => k.fit), [0, 0]);
+  // A shorter badge where the longer one's name would run: every bare badge is placed first, so the name gives way and
+  // the shorter badge stays (with its own name, which runs off to the right, clear of the longer badge).
+  const named = mtbAreaBox(mtbAreaWords(30_000, false, "Patapsco Valley State Park"), false, mtbAreaBarWidth(30_000));
+  const bare = mtbAreaBox(mtbAreaWords(30_000, false), false, mtbAreaBarWidth(30_000));
+  const x = 120;
+  assert.ok(bare.right + 4 < x + mtbAreaBox("1.9 mi", false).left - 4 && named.right > x, "the bare badges clear, the name over the shorter one");
+  const under = thinAreas([area(30_000, 0, 100), area(3000, x, 100)], (a) => ({ x: a.x, y: a.y }), boxes);
+  assert.deepEqual(under.map((k) => [k.area.total, k.fit]), [[30_000, 1], [3000, 0]], "both badges; the longer one's name left off");
+});
+
+test("a name too long for two lines drops a parent park's name it starts with; else it ends with an ellipsis", () => {
+  const parents = ["Patapsco Valley State Park", "Patapsco Valley State Park Orange Grove Area", "Rock Creek Park"];
+  assert.equal(mtbAreaShortName("Patapsco Valley State Park Orange Grove Area", parents), "Orange Grove Area");
+  assert.equal(mtbAreaName(mtbAreaShortName("Patapsco Valley State Park Orange Grove Area", parents)), "Orange Grove Area");
+  assert.equal(mtbAreaShortName("Patapsco Valley State Park", parents), "Patapsco Valley State Park", "two lines: as it is");
+  assert.equal(mtbAreaShortName("Patapsco Valley State Park Orange Grove Area", ["Rock Creek Park"]), "Patapsco Valley State Park Orange Grove Area", "no parent in view");
+  const long = mtbAreaName(mtbAreaShortName("Patapsco Valley State Park Orange Grove Area", []));
+  assert.equal(long, "Patapsco Valley\nState Park Orange…");
 });
 
 /** A stand-in map with a badge at (250, 100) (lon -76.75, lat 39.3; 1000 pixels to a degree), or none. */
@@ -315,6 +368,48 @@ function pressMap(badge: boolean, layer = true, label = "14 mi") {
   };
 }
 
+test("a longer area's bar is wider: 20 px to 2 mi, 48 px from 40 mi, by steps of its length's ratio between", () => {
+  const mi = (n: number) => n * METRES_PER_MILE;
+  assert.equal(mtbAreaBarWidth(mi(0.3)), 20);
+  assert.equal(mtbAreaBarWidth(mi(2)), 20);
+  assert.equal(mtbAreaBarWidth(mi(40)), 48);
+  assert.equal(mtbAreaBarWidth(mi(400)), 48);
+  assert.equal(mtbAreaBarWidth(0), 20);
+  let last = 0;
+  for (const n of [1, 2, 3, 5, 8, 14, 25, 40, 60]) {
+    const w = mtbAreaBarWidth(mi(n));
+    assert.equal(w % 2, 0, `${n} mi: even, centred under the badge`);
+    assert.ok(w >= last, `${n} mi: never narrower for more trail`);
+    last = w;
+  }
+  assert.ok(mtbAreaBarWidth(mi(14)) > 30 && mtbAreaBarWidth(mi(14)) < 44, "a middling park, in between");
+  // The bar's colours and gaps fill the wider bar.
+  const units = barUnits([700, 200, 100, 50, 0], 48);
+  assert.equal(units.reduce((a, b) => a + b, 0) + 3 * MTB_AREA.bar.gap, 48);
+});
+
+test("the wider bar's image: the badge still in its middle, the outline round the whole bar; its own image", () => {
+  for (const strong of [false, true]) {
+    const scale = strong ? MTB_SIGN.strongScale : 1;
+    const units = barUnits([600, 300, 100, 0, 0], 48);
+    const image = mtbAreaIcon(units, strong, 2);
+    const side = 48 / 2 + MTB_SIGN.outline;
+    const half = MTB_AREA.px / 2 + MTB_SIGN.outline;
+    assert.equal(image.width, Math.ceil(2 * side * 2 * scale), "as wide as the bar and its outline");
+    const at = (dx: number, dy: number) => pixel(image, (side + dx) * 2 * scale, (half + dy) * 2 * scale);
+    const brown = strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color;
+    assert.deepEqual(at(-8, -8), [...hexToRgb(brown), 255], "the badge in the middle");
+    assert.deepEqual(at(8, -8), [...hexToRgb(brown), 255]);
+    assert.equal(at(-20, -8)[3], 0, "clear beside the badge");
+    const y = MTB_AREA.bar.top + MTB_AREA.bar.height / 2;
+    assert.deepEqual(at(-23.5, y), [...hexToRgb(brown), 255], "the bar to its left end");
+    assert.deepEqual(at(23.5, y), [...hexToRgb(MTB_LEVELS[1].color), 255], "and its right");
+    assert.deepEqual(at(-24.5, y), [255, 255, 255, 255], "the outline round its end");
+    assert.deepEqual(at(20, MTB_AREA.bar.top - 1), [255, 255, 255, 255]);
+  }
+  assert.notEqual(mtbAreaImageId(barUnits([1, 0, 0, 0, 0], 20), false), mtbAreaImageId(barUnits([1, 0, 0, 0, 0], 48), false), "each width its own image");
+});
+
 test("only a press on the badge, its bar or its words, within the slop, counts; larger with the switch", () => {
   const box = mtbAreaBox("14 mi", false);
   const hit = (x: number, y: number, strong = false) => mtbAreaAt(pressMap(true), { x, y }, 6, strong);
@@ -324,6 +419,119 @@ test("only a press on the badge, its bar or its words, within the slop, counts; 
   for (const [x, y] of [[250 + box.left - 7, 100], [250, 100 + box.bottom + 7], [250 + box.right + 7, 100], [250, 100 + box.top - 7]]) assert.equal(hit(x, y), null, `miss at ${x},${y}`);
   assert.ok(hit(250, 100 + box.bottom + 8, true), "the switch's larger badge reaches further");
   assert.ok(mtbAreaBox("140 mi", false).right > box.right, "longer words, a wider box");
+});
+
+test("the press follows the wider bar and the name: on the bar's end or the name's last letters it counts", () => {
+  const label = mtbAreaWords(30 * METRES_PER_MILE, false, "Patapsco Valley State Park");
+  const map = (bar: number) => ({ ...pressMap(true, true, label), queryRenderedFeatures: () => [{ properties: { label, bar, w: -76.8, s: 39.28, e: -76.74, n: 39.31 }, geometry: { type: "Point", coordinates: [-76.75, 39.3] } }] });
+  const narrow = mtbAreaBox("14 mi", false);
+  const wide = mtbAreaBox(label, false, 48);
+  assert.ok(wide.left < narrow.left - 10 && wide.right > narrow.right + 60 && wide.top < narrow.top, String(Object.values(wide)));
+  const y = 100 + MTB_AREA.bar.top;
+  assert.ok(mtbAreaAt(map(48), { x: 250 + wide.left - 3, y }, 6, false), "the wide bar's left end");
+  assert.equal(mtbAreaAt(pressMap(true), { x: 250 + wide.left - 3, y }, 6, false), null, "not a narrow badge's");
+  assert.ok(mtbAreaAt(map(48), { x: 250 + wide.right - 2, y: 100 + wide.top + 4 }, 6, false), "the name's end");
+});
+
+test("the name: wrapped to lines of about 20 letters, two at most, over the length; none, the length alone", () => {
+  assert.equal(mtbAreaName("Rock Creek Park"), "Rock Creek Park");
+  assert.equal(mtbAreaName("Patapsco Valley State Park"), "Patapsco Valley\nState Park");
+  assert.equal(mtbAreaName("Northwest Branch Stream Valley Park"), "Northwest Branch\nStream Valley Park");
+  assert.equal(mtbAreaName("Seneca Creek State Park"), "Seneca Creek\nState Park", "two lines evened out, no word alone");
+  const long = mtbAreaName("Patapsco Valley State Park Woodstock Area Annex");
+  assert.equal(long.split("\n").length, 2);
+  assert.ok(long.endsWith("…") && long.split("\n").every((l) => l.length <= MTB_AREA.text.nameChars));
+  assert.equal(mtbAreaName("Supercalifragilisticexpialidocious"), "Supercalifragilisticexpialidocious", "a long word alone on its line");
+  assert.equal(mtbAreaWords(14 * METRES_PER_MILE, false, "Rock Creek Park"), "Rock Creek Park\n14 mi");
+  assert.equal(mtbAreaWords(23_000, true, "Rock Creek Park"), "Rock Creek Park\n23 km", "the length in the Units setting's units");
+  assert.equal(mtbAreaWords(14 * METRES_PER_MILE, false, null), "14 mi");
+  const feature = mtbAreaFeature({ metres: [0, 30_000, 0, 0, 0], total: 30_000, bounds: [-77, 39, -76.9, 39.1], at: [-76.95, 39.05] }, false, false, "Rock Creek Park");
+  assert.equal(feature.properties.label, "Rock Creek Park\n19 mi");
+  assert.equal(feature.properties.bar, mtbAreaBarWidth(30_000));
+  assert.equal(feature.properties.half, feature.properties.bar / 2 + MTB_SIGN.outline);
+});
+
+/** A base map place: its `pois` point (name, kind, id, min_zoom) and `landuse` square, [w, s, e, n] in degrees. */
+function basePlace(id: number, name: string | null, kind: string, [w, s, e, n]: number[], minZoom = 9) {
+  return {
+    poi: { id, properties: { kind, ...(name ? { name } : {}), min_zoom: minZoom }, geometry: { type: "Point", coordinates: [(w + e) / 2, (s + n) / 2] } },
+    landuse: { id, properties: { kind }, geometry: { type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } },
+  };
+}
+
+test("an area is named for the smallest named park that holds most of its trails; with none, no name", () => {
+  // Trails from -76.80 to -76.76 at lat 39.30: inside a park, inside a state forest round it, in a county park beside.
+  const line = Array.from({ length: 41 }, (_, i) => [-76.8 + i * 0.001, 39.3]);
+  const [area] = trailAreas([{ tile: null, level: 1, lines: [line] }]);
+  const forest = basePlace(1, "Big State Forest", "nature_reserve", [-77.2, 39.0, -76.4, 39.6]);
+  const park = basePlace(2, "Avalon Area", "nature_reserve", [-76.81, 39.29, -76.75, 39.31]);
+  const half = basePlace(3, "Quarter Park", "park", [-76.77, 39.29, -76.7, 39.31]);
+  const other = basePlace(4, "Far Park", "park", [-76.5, 39.29, -76.4, 39.31]);
+  const unnamed = basePlace(5, null, "park", [-76.805, 39.295, -76.77, 39.305]);
+  const golf = basePlace(6, "Links", "golf_course", [-76.805, 39.295, -76.77, 39.305]);
+  const all = [forest, park, half, other, unnamed, golf];
+  const places = namedPlaces(all.map((p) => p.poi), all.map((p) => p.landuse));
+  assert.deepEqual(places.map((p) => p.name).sort(), ["Avalon Area", "Big State Forest", "Far Park", "Quarter Park"], "a golf course or a nameless park names nothing");
+  assert.equal(areaName(area, places), "Avalon Area", "the smallest that holds most of it, not the forest round it");
+  assert.equal(areaName(area, namedPlaces([forest.poi, half.poi], [forest.landuse, half.landuse])), "Big State Forest", "a park holding a quarter of it is not its name");
+  assert.equal(areaName(area, namedPlaces([other.poi], [other.landuse])), null, "a park beside it is not its name");
+  assert.equal(areaName(area, namedPlaces([], [park.landuse])), null, "a polygon with no named point names nothing");
+  assert.equal(areaName(area, []), null);
+  // A park split over two tiles: both pieces count; a hole in it does not.
+  const west = { ...park.landuse, geometry: { type: "Polygon", coordinates: [[[-76.81, 39.29], [-76.775, 39.29], [-76.775, 39.31], [-76.81, 39.31], [-76.81, 39.29]]] } };
+  const east = { ...park.landuse, geometry: { type: "MultiPolygon", coordinates: [[[[-76.775, 39.29], [-76.75, 39.29], [-76.75, 39.31], [-76.775, 39.31], [-76.775, 39.29]]]] } };
+  assert.equal(areaName(area, namedPlaces([park.poi], [west, east])), "Avalon Area");
+  assert.equal(areaName(area, namedPlaces([park.poi], [west])), "Avalon Area", "over half of it, in one piece, is enough");
+  const westThird = { ...west, geometry: { type: "Polygon", coordinates: [[[-76.81, 39.29], [-76.785, 39.29], [-76.785, 39.31], [-76.81, 39.31], [-76.81, 39.29]]] } };
+  assert.equal(areaName(area, namedPlaces([park.poi], [westThird])), null, "under half is not");
+  const holed = { ...park.landuse, geometry: { type: "Polygon", coordinates: [park.landuse.geometry.coordinates[0], [[-76.805, 39.295], [-76.765, 39.295], [-76.765, 39.305], [-76.805, 39.305], [-76.805, 39.295]]] } };
+  assert.equal(areaName(area, namedPlaces([park.poi], [holed])), null, "trails in the park's hole are not in it");
+});
+
+test("a state park the base map has only as a point (a protected_area, no polygon) names the area its point is among", () => {
+  // Patapsco Valley and Gunpowder Falls State Parks, in our archive: a pois point, min_zoom 8, and no landuse polygon.
+  const line = Array.from({ length: 41 }, (_, i) => [-76.8 + i * 0.001, 39.3]);
+  const [area] = trailAreas([{ tile: null, level: 1, lines: [line] }]);
+  const point = (id: number, name: string, lon: number, lat: number, minZoom: number) => basePlace(id, name, "protected_area", [lon, lat, lon, lat], minZoom).poi;
+  const state = point(1, "Patapsco Valley State Park", -76.79, 39.301, 8);
+  assert.equal(areaName(area, namedPlaces([state], [])), "Patapsco Valley State Park", "its point among the trails");
+  assert.equal(areaName(area, namedPlaces([point(1, "Patapsco Valley State Park", -76.79, 39.308, 8)], [])), "Patapsco Valley State Park", "or within about a kilometre of them");
+  assert.equal(areaName(area, namedPlaces([point(1, "Patapsco Valley State Park", -76.79, 39.32, 8)], [])), null, "2 km off, not");
+  assert.equal(areaName(area, namedPlaces([point(2, "Little Park", -76.78, 39.3, 12), state], [])), "Patapsco Valley State Park", "of two points, the bigger place's (lowest min_zoom)");
+  // Only when no polygon holds the trails: a sub-area's polygon names it before the state park's point.
+  const avalon = basePlace(3, "Avalon Area", "nature_reserve", [-76.81, 39.29, -76.75, 39.31], 12);
+  assert.equal(areaName(area, namedPlaces([state, avalon.poi], [avalon.landuse])), "Avalon Area");
+  // A place whose polygon is in the tiles but holds too little of the trails does not name it by its point either.
+  const beside = basePlace(4, "Quarter Park", "park", [-76.77, 39.29, -76.7, 39.31]);
+  assert.equal(areaName(area, namedPlaces([beside.poi], [beside.landuse])), null);
+});
+
+test("a name that is a road, a trail, a race course or a leftover holding names nothing; nor a recreation ground", () => {
+  const line = Array.from({ length: 41 }, (_, i) => [-76.8 + i * 0.001, 39.3]);
+  const [area] = trailAreas([{ tile: null, level: 1, lines: [line] }]);
+  const square = [-76.81, 39.29, -76.75, 39.31];
+  // Each of these is in our archive as a park or a reserve; the rule is by the name's words, not a list of places.
+  for (const name of ["Baltimore-Washington Parkway", "Glatfelter Easement", "Chapman Residual", "Dogwood Surplus Site", "Torrey C Brown Rail Trail", "Gwynns Falls Trail", "Pimlico Race Course", "Laurel Racecourse"]) {
+    assert.match(name, NOT_A_PARK);
+    const place = basePlace(1, name, "nature_reserve", square);
+    assert.equal(areaName(area, namedPlaces([place.poi], [place.landuse])), null, name);
+    assert.equal(areaName(area, namedPlaces([place.poi], [])), null, `${name}, by its point`);
+  }
+  for (const name of ["Patapsco Valley State Park", "Rock Creek Park", "Trailside Nature Center Park", "Parkville Woods", "Gunpowder Falls State Park"]) assert.doesNotMatch(name, NOT_A_PARK, name);
+  const field = basePlace(1, "Avalon Fields", "recreation_ground", square);
+  assert.equal(areaName(area, namedPlaces([field.poi], [field.landuse])), null, "a recreation ground");
+  assert.ok(!AREA_NAME_KINDS.includes("recreation_ground"));
+});
+
+test("an area's samples for its name are thinned to about 200 by length, their metres still its length", () => {
+  const line = Array.from({ length: 3001 }, (_, i) => [-76.8 + i * 0.0001, 39.3 + (i % 2) * 0.0001]);
+  const [area] = trailAreas([{ tile: null, level: 1, lines: [line] }]);
+  const count = area.samples!.length / 3;
+  assert.ok(count <= AREA_SAMPLES + 1 && count >= AREA_SAMPLES - 10, String(count));
+  let sum = 0;
+  for (let i = 2; i < area.samples!.length; i += 3) sum += area.samples![i];
+  assert.ok(Math.abs(sum - area.total) < 1e-6 * area.total);
+  assert.deepEqual(thinSamples([1, 2, 3, 4, 5, 6], 9), [1, 2, 3, 4, 5, 6], "fewer than that: kept as they are");
 });
 
 test("a tap fits the map to the area: never closer than zoom 15, nor farther out than 13, where the trails draw", () => {
@@ -370,14 +578,18 @@ function syncMap(features: unknown[], zoom = 10, visibility = "visible") {
   const listeners = new Map<string, Array<(event: { sourceId?: string }) => void>>();
   const images = new Map<string, { width: number }>();
   const data: Array<{ features: Array<{ properties: Record<string, unknown> }> }> = [];
-  const state = { zoom, visibility, features, removed: [] as string[], queries: 0 };
+  const state = { zoom, visibility, features, removed: [] as string[], queries: 0, baseQueries: 0, base: null as null | { pois: unknown[]; landuse: unknown[] } };
   const source = { setData: (d: object) => void data.push(d as never) };
   const map: MtbAreaMap = {
     getLayer: (id) => (id === MTB_AREA_LAYER_ID ? {} : undefined),
-    getSource: (id) => (id === MTB_AREA_SOURCE_ID ? source : id === "stress" ? {} : undefined),
+    getSource: (id) => (id === MTB_AREA_SOURCE_ID ? source : id === "stress" || (id === "protomaps" && state.base) ? {} : undefined),
     getLayoutProperty: () => state.visibility,
     getZoom: () => state.zoom,
-    querySourceFeatures: () => {
+    querySourceFeatures: (id, { sourceLayer }) => {
+      if (id === "protomaps") {
+        state.baseQueries += 1;
+        return state.base?.[sourceLayer as "pois" | "landuse"] ?? [];
+      }
       state.queries += 1;
       return state.features;
     },
@@ -454,4 +666,38 @@ test("zoomed far out, an area under half a mile is left out; from zoom 10 it sho
   syncMtbAreas(map);
   fire("idle");
   assert.deepEqual(data.at(-1)!.features, [], "none from zoom 12, where the trails draw");
+});
+
+test("on the map: a badge takes its park's name from the base map's tiles, and gets it when they come", () => {
+  const park = [tileFeature(west, EDGE - 0.02, EDGE + 0.01, 1), tileFeature(east, EDGE - 0.02, EDGE + 0.01, 1)];
+  const { map, fire, data, state } = syncMap(park);
+  syncMtbAreas(map);
+  fire("idle");
+  assert.equal(data.at(-1)!.features[0].properties.label, mtbAreaLabel(eastWestM(0.03, LAT) * F10, false), "no base map: the length alone");
+  const place = basePlace(7, "Patapsco Valley State Park", "nature_reserve", [EDGE - 0.05, LAT - 0.01, EDGE + 0.05, LAT + 0.01]);
+  state.base = { pois: [place.poi], landuse: [place.landuse] };
+  fire("sourcedata", { sourceId: "protomaps" });
+  fire("idle");
+  const [badge] = data.at(-1)!.features;
+  assert.equal(badge.properties.label, `Patapsco Valley\nState Park\n${mtbAreaLabel(eastWestM(0.03, LAT) * F10, false)}`);
+  assert.equal(badge.properties.bar, mtbAreaBarWidth(eastWestM(0.03, LAT) * F10));
+  // At rest again after a move that brought no base map tile: the name is kept, the base map not asked again.
+  const asked = state.baseQueries;
+  fire("moveend");
+  fire("idle");
+  assert.equal(state.baseQueries, asked, "the same areas, the same base map tiles: nothing asked");
+  assert.equal(data.at(-1)!.features[0].properties.label, badge.properties.label);
+  // A base map tile comes: asked again. The state park as the archive has it, a protected_area point with no polygon,
+  // among the trails, names the badge; a sub-area's long name drops the park's name it starts with.
+  const point = basePlace(8, "Patapsco Valley State Park", "protected_area", [EDGE, LAT, EDGE, LAT], 8);
+  state.base = { pois: [point.poi], landuse: [] };
+  fire("sourcedata", { sourceId: "protomaps" });
+  fire("idle");
+  assert.ok(state.baseQueries > asked);
+  assert.equal(data.at(-1)!.features[0].properties.label, `Patapsco Valley\nState Park\n${mtbAreaLabel(eastWestM(0.03, LAT) * F10, false)}`);
+  const sub = basePlace(9, "Patapsco Valley State Park Orange Grove Area", "nature_reserve", [EDGE - 0.05, LAT - 0.01, EDGE + 0.05, LAT + 0.01], 12);
+  state.base = { pois: [point.poi, sub.poi], landuse: [sub.landuse] };
+  fire("sourcedata", { sourceId: "protomaps" });
+  fire("idle");
+  assert.equal(data.at(-1)!.features[0].properties.label, `Orange Grove Area\n${mtbAreaLabel(eastWestM(0.03, LAT) * F10, false)}`);
 });

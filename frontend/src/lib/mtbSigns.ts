@@ -97,15 +97,22 @@ export const barFoot = () => MTB_AREA.bar.top + MTB_AREA.bar.height + MTB_SIGN.o
 
 export type Box = { left: number; right: number; top: number; bottom: number };
 
+/** Half the trail area's image's width, in CSS px at the plain size: the badge's or, wider, its bar's and their outline. */
+export const mtbAreaHalf = (bar: number = MTB_AREA.bar.width) => Math.max(MTB_AREA.px, bar) / 2 + MTB_SIGN.outline;
+
 /**
- * Where a badge draws about its point, in CSS px: the badge and its bar, and its length to the right (stressStyle.js
- * mtbAreaLayout; the text's width from its letters, at 0.6 of its size each, a little over the font's figures).
+ * Where a badge draws about its point, in CSS px: the badge and its bar `bar` px wide, and its words to the right, a
+ * line each (stressStyle.js mtbAreaLayout; a line's width from its letters, at 0.6 of its size each, a little over the
+ * font's; its height MapLibre's line height, 1.2 of the size; the lines centred on the badge's middle).
  */
-export function mtbAreaBox(label: string, strong: boolean = accessibilityOn()): Box {
+export function mtbAreaBox(label: string, strong: boolean = accessibilityOn(), bar: number = MTB_AREA.bar.width): Box {
   const scale = strong ? MTB_SIGN.strongScale : 1;
   const half = (MTB_AREA.px / 2 + MTB_SIGN.outline) * scale;
   const size = strong ? MTB_AREA.text.strongSize : MTB_AREA.text.size;
-  return { left: -half, right: half + MTB_AREA.text.gap + label.length * size * 0.6, top: -half, bottom: barFoot() * scale };
+  const lines = label.split("\n");
+  const tall = (lines.length * size * 1.2) / 2;
+  const wide = Math.max(...lines.map((line) => line.length)) * size * 0.6;
+  return { left: -mtbAreaHalf(bar) * scale, right: mtbAreaHalf(bar) * scale + MTB_AREA.text.gap + wide, top: Math.min(-half, -tall), bottom: Math.max(barFoot() * scale, tall) };
 }
 
 /** The parts of a MapLibre map the signs' images use. */
