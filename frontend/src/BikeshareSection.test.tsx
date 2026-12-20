@@ -23,7 +23,7 @@ test("Layers: one switch shows Capital Bikeshare and POGOH, on by default in a b
   await click(screen.button("Bikeshare and e-bikes layers"));
   assert.equal(screen.all("checkbox", "Capital Bikeshare").length, 0);
   assert.equal(screen.all("checkbox", "POGOH").length, 0);
-  assert.match(screen.text(), /Capital Bikeshare and POGOH docks and e-bikes\. On by default in the bikeshare ride types\./);
+  assert.match(screen.text(), /Capital Bikeshare and POGOH docks and e-bikes\. On in bikeshare ride types\./);
   // Off turns both off.
   await click(section);
   assert.deepEqual(changed, { cabi: false, pogoh: false });

@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "單車站暫時用唔到；地圖一分鐘後再試。",
   "Zoom in to see bikeshare docks.": "放大就睇到單車站。",
   "Bikeshare docks are off: switch them on to see the bikes.": "單車站閂咗：打開就睇到單車。",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Capital Bikeshare 同 POGOH 嘅站同電動單車。共享單車行程預設打開。",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in bikeshare ride types.": "Capital Bikeshare 同 POGOH 嘅站同電動單車。共享單車行程預設打開。",
   "Bikeshare and e-bikes": "共享單車同電動單車",
   "Route through this trail": "經呢條徑嘅路線",
   "Looking up the road here": "搵緊呢度嘅路",

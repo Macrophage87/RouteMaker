@@ -64,10 +64,10 @@ R_CALMER = {
     "architecture": [
         (
             """long rides over 93 mi [150 km] included. A route can have""",
-            """long rides over 93 mi [150 km] included. Where the calmer-route search
-runs out of time, or does not run on a long trip, the route shows at once and the search keeps going when the planner is not
-busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes, or 5 where every point is a place
-searched for or picked on the map, away from your location and Home. A route can have""",
+            """long rides over 93 mi [150 km] included. If the calmer-route search runs
+out of time or skips a long trip, the route shows at once and the search goes on when the planner is free; a calmer route
+found is offered with one button. Nothing is kept past 2 minutes (5 when every point is a searched or picked place, not
+your location or Home). A route can have""",
             1,
         ),
     ],
@@ -76,8 +76,8 @@ searched for or picked on the map, away from your location and Home. A route can
     "assistants": [
         (
             """points exactly where they are, as Plan's Exact spot box does.</td></tr>""",
-            """points exactly where they are, as Plan's Exact spot box does. For a trip that can wait, such as a
-multi-day ride, <code>think</code> looks longer for a calmer route; the assistant asks again a little later.</td></tr>""",
+            """points exactly where they are, as Plan's Exact spot box does. For a trip that can wait,
+<code>think</code> looks longer for a calmer route; the assistant asks again later.</td></tr>""",
             1,
         ),
     ],
@@ -89,8 +89,8 @@ R_TIMETABLE = {
     "using": [
         (
             _CARD,
-            _CARD + """ Commuter rail cards (MARC, VRE) have a <strong>Timetable</strong>
-button for the rest of today's trains.""",
+            _CARD + """ MARC and VRE cards have a <strong>Timetable</strong> of today's
+remaining trains.""",
             1,
         )
     ],
@@ -121,14 +121,14 @@ R_COLOURS = {
 # Virginia's trails too (land-managers-virginia.json).
 R_WMP_TRAILS = {
     "trails": [
-        ("""Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
+        ("""the land manager's own page (such as CREW Land &amp; Water Trust) in Florida, and in
+Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
 Park).</li>""",
-         """the rest of the map beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or
-Allegheny County Parks).</li>""", 1),
+         """and elsewhere the land manager's own page (such as CREW Land &amp; Water Trust or Allegheny County
+Parks).</li>""", 1),
         ("""In Florida, and in
 Virginia beyond the DC area, the panel links""",
-         """In Florida, and
-beyond the DC area, the panel links""", 1),
+         """Elsewhere, the panel links""", 1),
         ("""A Virginia trail is matched by its name, or by a box around its trail system
 where a name is shared (Belle Isle) or a long trail leaves the land manager's ground (the Tuscarora),
 so one whose park the list does not name has no link.</li>""",
