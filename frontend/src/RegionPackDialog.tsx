@@ -16,7 +16,9 @@ import {
   PACK_NO_LIST,
   PACK_NO_ROOM,
   PACK_NONE_KEPT,
+  PACK_OLDER_MAP,
   PACK_ON_PHONE,
+  PACK_UPDATE,
   PACK_WAITING,
   areaName,
   covers,
@@ -30,14 +32,20 @@ import {
   onPhoneText,
   removeAll,
   removePack,
+  stalePacks,
   storedAreas,
+  updateAllText,
+  updateName,
+  updatesFor,
   type Areas,
   type DownloadOutcome,
   type KeptPack,
+  type PackInfo,
   type PackList,
+  type PackStore,
 } from "./lib/regionPack.ts";
 
-const totalBytes = (kept: KeptPack[]) => kept.reduce((sum, k) => sum + k.bytes, 0);
+const totalBytes = (packs: readonly { bytes: number }[]) => packs.reduce((sum, k) => sum + k.bytes, 0);
 
 const OUTCOME_SAID: Record<DownloadOutcome, string> = {
   kept: PACK_KEPT,
@@ -48,7 +56,9 @@ const OUTCOME_SAID: Record<DownloadOutcome, string> = {
 
 /**
  * The popout: what is on this phone, the map of the areas, each area's Download or Delete, and all of them at once (each
- * area, one after another). The areas on the map are numbered as their rows; one far off it (Southwest Florida) is
+ * area, one after another). A kept area whose map was rebuilt says "older map" and has Update beside its Delete (the
+ * owner, 2026-12-20: "Is there a way to also allow for it to remove from the cache or force a refresh?"), and while any
+ * is, the first button is Update all in place of Download all; the one kept stays until the new one is in. The areas on the map are numbered as their rows; one far off it (Southwest Florida) is
  * listed with no number, as is a pack kept from an earlier map until the packs that stand for it are in.
  */
 export function RegionPackDialog({
@@ -57,6 +67,8 @@ export function RegionPackDialog({
   list,
   kept,
   onKept,
+  fetcher = fetch,
+  store,
 }: {
   open: boolean;
   onClose: () => void;
@@ -64,6 +76,9 @@ export function RegionPackDialog({
   list: PackList | null | undefined;
   kept: KeptPack[];
   onKept: () => void;
+  /** Where the packs come from and go: the network and IndexedDB, stand-ins in tests. */
+  fetcher?: typeof fetch;
+  store?: PackStore;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
@@ -103,27 +118,30 @@ export function RegionPackDialog({
     queue.active === id || queue.waiting.includes(id);
   const keptIds = new Set(kept.map((k) => k.id));
   const missing = (list?.packs ?? []).filter((p) => !keptIds.has(p.id));
-  const allBusy = missing.length > 0 && missing.every((p) => busy(p.id));
+  // While a kept area is of an older map, the first button brings them all up to date; Download all comes after.
+  const outdated = list ? stalePacks(kept, list) : [];
+  const bulk = outdated.length ? outdated : missing;
+  const bulkBusy = bulk.length > 0 && bulk.every((p) => busy(p.id));
+  const updates = (id: string) => (list ? updatesFor(id, kept, list) : []);
 
-  const get = (id: string) => {
-    const pack = list?.packs.find((p) => p.id === id);
-    if (!list || !pack) {
+  const get = (packs: PackInfo[]) => {
+    if (!list || !packs.length) {
       setSaid(PACK_NO_LIST);
       return;
     }
     void askPersist();
     setSaid(PACK_DOWNLOADING);
-    void downloadPack(pack, list).then((outcome) => {
+    void Promise.all(packs.filter((p) => !busy(p.id)).map((p) => downloadPack(p, list, fetcher, store))).then((outcomes) => {
       onKept();
-      setSaid(OUTCOME_SAID[outcome]);
+      setSaid(OUTCOME_SAID[outcomes.find((o) => o !== "kept") ?? "kept"]);
     });
   };
   const drop = (id: string) => {
-    void removePack(id).then(onKept);
+    void removePack(id, store).then(onKept);
     setSaid("");
   };
   const dropAll = () => {
-    void removeAll().then(onKept);
+    void removeAll(store).then(onKept);
     setSaid("");
   };
 
@@ -171,6 +189,8 @@ export function RegionPackDialog({
             {rows.map((row) => {
               const has = keptIds.has(row.id);
               const n = number(row.id);
+              const newer = has ? updates(row.id) : [];
+              const updating = newer.length > 0 && newer.every((p) => busy(p.id));
               return (
                 <li key={row.id} className="region-pack-area">
                   <span
@@ -187,10 +207,23 @@ export function RegionPackDialog({
                           : queue.waiting.includes(row.id)
                             ? PACK_WAITING
                             : has
-                              ? `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`
+                              ? `${PACK_ON_PHONE} · ${newer.length ? PACK_OLDER_MAP : sizeText(row.bytes)}`
                               : sizeText(row.bytes)}
                     </span>
                   </span>
+                  {newer.length > 0 && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-label={updateName(row.name, sizeText(totalBytes(newer)))}
+                      aria-disabled={updating}
+                      onClick={() => {
+                        if (!updating) get(newer);
+                      }}
+                    >
+                      {PACK_UPDATE}
+                    </button>
+                  )}
                   {(has || listed.has(row.id)) && (
                     // One button that changes between Download and Delete (and is only marked unavailable while this
                     // area downloads), so the focus stays on it.
@@ -203,7 +236,7 @@ export function RegionPackDialog({
                       aria-disabled={!has && busy(row.id)}
                       onClick={() => {
                         if (has) drop(row.id);
-                        else if (!busy(row.id)) get(row.id);
+                        else if (!busy(row.id)) get(list?.packs.filter((p) => p.id === row.id) ?? []);
                       }}
                     >
                       {has ? PACK_DELETE : PACK_DOWNLOAD}
@@ -217,22 +250,20 @@ export function RegionPackDialog({
             {said || (list === null ? PACK_NO_LIST : "")}
           </p>
           <div className="closure-choices">
-            {missing.length > 0 && (
+            {bulk.length > 0 && (
               <button
                 type="button"
                 className="primary"
                 // Marked unavailable, not disabled, so the focus stays on it once it starts.
-                aria-disabled={allBusy}
+                aria-disabled={bulkBusy}
                 onClick={() => {
-                  // Each area not on this phone, one after another (downloads wait their turn).
-                  for (const p of missing) if (!busy(p.id)) get(p.id);
+                  // Each area, one after another (downloads wait their turn).
+                  if (!bulkBusy) get(bulk);
                 }}
               >
-                {allBusy
+                {bulkBusy
                   ? PACK_DOWNLOADING
-                  : downloadAllText(
-                      sizeText(missing.reduce((sum, p) => sum + p.bytes, 0)),
-                    )}
+                  : (outdated.length ? updateAllText : downloadAllText)(sizeText(totalBytes(bulk)))}
               </button>
             )}
             {kept.length > 0 && (

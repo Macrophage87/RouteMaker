@@ -53,6 +53,13 @@ export const PACK_MAP_LABEL = t("Map of the areas");
 export const onPhoneText = (size: string) => t("On this phone: {size}", { size });
 /** "Download all (147 MB)" */
 export const downloadAllText = (size: string) => t("Download all ({size})", { size });
+/** A kept area whose map has been rebuilt: "On this phone · older map". */
+export const PACK_OLDER_MAP = t("older map");
+/** A kept area's newer map, now; its name and size for a screen reader ("Update Greater Pittsburgh (20 MB)"). */
+export const PACK_UPDATE = t("Update");
+export const updateName = (name: string, size: string) => t("Update {name} ({size})", { name, size });
+/** "Update all (61 MB)": every kept area's newer map. */
+export const updateAllText = (size: string) => t("Update all ({size})", { size });
 /** "Map of Nov 15, 2026" from a build id such as 20261115T125405Z; "" when it is not one. */
 export function mapDateText(buildId: string, locale?: string): string {
   const m = /^(\d{4})(\d{2})(\d{2})T/.exec(buildId);
@@ -344,6 +351,8 @@ export interface PackStore {
   put(key: string, bytes: ArrayBuffer): Promise<void>;
   get(key: string): Promise<ArrayBuffer | null>;
   delete(key: string): Promise<void>;
+  /** Every key held, so bytes no kept pack names (left by an earlier map or a stopped app) can be deleted too. */
+  keys?(): Promise<string[]>;
 }
 
 let opened: Promise<IDBDatabase> | null = null;
@@ -380,6 +389,7 @@ export const indexedDbStore: PackStore = {
   delete: async (key) => {
     await run("readwrite", (s) => s.delete(key));
   },
+  keys: async () => (await run<IDBValidKey[]>("readonly", (s) => s.getAllKeys())).filter((k): k is string => typeof k === "string"),
 };
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
@@ -464,6 +474,8 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
   try {
     await store.put(pack.id, bytes);
   } catch (error) {
+    // Nothing half-written stays (a kept pack under the same key, an older map of it, stays).
+    if (!keptPacks().some((k) => k.key === pack.id)) await store.delete(pack.id).catch(() => undefined);
     return error instanceof DOMException && error.name === "QuotaExceededError" ? "no-room" : "failed";
   }
   const before = keptPacks();
@@ -497,6 +509,7 @@ export async function removePack(id: string, store: PackStore = indexedDbStore):
   const gone = before.filter((k) => k.id === id);
   writeKept(before.filter((k) => k.id !== id));
   for (const k of gone) await store.delete(k.key).catch(() => undefined);
+  await sweep(store);
 }
 
 /** Remove every kept pack, and the downloads waiting. */
@@ -506,6 +519,22 @@ export async function removeAll(store: PackStore = indexedDbStore): Promise<void
   const before = keptPacks();
   writeKept([]);
   for (const k of before) await store.delete(k.key).catch(() => undefined);
+  await sweep(store);
+}
+
+/**
+ * Delete the bytes no kept pack names: a pack from an earlier map whose delete did not finish, one left by an app closed
+ * mid-way. The download under way is left to land (and be dropped then, if it was deleted).
+ */
+async function sweep(store: PackStore): Promise<void> {
+  if (!store.keys) return;
+  const keep = new Set(keptPacks().map((k) => k.key));
+  if (jobs[0]) keep.add(jobs[0].pack.id);
+  try {
+    for (const key of await store.keys()) if (!keep.has(key)) await store.delete(key).catch(() => undefined);
+  } catch {
+    // The database could not be read: what was kept is still gone from the list.
+  }
 }
 
 // ---- Opening a pack for a ride -----------------------------------------------------------------------------------
@@ -605,16 +634,21 @@ export function packCheckDue(keptCount: number, lastCheckedMs: number | null, no
  */
 export function stalePacks(kept: readonly KeptPack[], list: PackList): PackInfo[] {
   const out: PackInfo[] = [];
-  const keptIds = new Set(kept.map((k) => k.id));
-  for (const k of kept) {
-    const fresh = list.packs.find((p) => p.id === k.id);
-    if (fresh) {
-      if (fresh.sha256 !== k.sha256 && !out.includes(fresh)) out.push(fresh);
-      continue;
-    }
-    for (const p of list.packs) if (p.replaces.includes(k.id) && !keptIds.has(p.id) && !out.includes(p)) out.push(p);
-  }
+  for (const k of kept) for (const p of updatesFor(k.id, kept, list)) if (!out.includes(p)) out.push(p);
   return out;
+}
+
+/**
+ * What brings kept pack `id` up to `list`'s map: its own newer copy, or, for a pack the list no longer has, the listed
+ * packs standing for it that are not kept yet. None: it is current (or the list has nothing for it).
+ */
+export function updatesFor(id: string, kept: readonly KeptPack[], list: PackList): PackInfo[] {
+  const k = kept.find((one) => one.id === id);
+  if (!k) return [];
+  const fresh = list.packs.find((p) => p.id === k.id);
+  if (fresh) return fresh.sha256 !== k.sha256 ? [fresh] : [];
+  const keptIds = new Set(kept.map((one) => one.id));
+  return list.packs.filter((p) => p.replaces.includes(k.id) && !keptIds.has(p.id));
 }
 
 /** When a background download last failed; null: never (or storage not readable). */

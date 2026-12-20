@@ -1,9 +1,11 @@
 // Settings' maps for no signal, the popout, as the rider sees it (rendered, not read as source).
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { render } from "./testSupport/render.ts";
+import { createHash } from "node:crypto";
+import { act, useState } from "react";
+import { click, render } from "./testSupport/render.ts";
 import { RegionPackDialog } from "./RegionPackDialog.tsx";
-import { downloadPack, type KeptPack, type PackInfo, type PackList } from "./lib/regionPack.ts";
+import { downloadPack, downloads, keptPacks, type KeptPack, type PackInfo, type PackList, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
 const square = (w: number, s: number, e: number, n: number): [number, number][] => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -83,7 +85,8 @@ test("every area kept: no Download all", async () => {
 
 test("a pack kept from an earlier map is listed, unnumbered, with its Delete, until today's are in", async () => {
   const screen = await popout(LIST, [kept("all", 70 * MB, "Everything")]);
-  assert.equal(rows(screen).at(-1), "EverythingOn this phone · 70 MBDelete");
+  assert.equal(rows(screen).at(-1), "EverythingOn this phone · older mapUpdateDelete");
+  assert.ok(screen.button("Update Everything (77 MB)"), "the three packs standing for it");
   assert.ok(screen.button("Delete Everything"));
   assert.ok(screen.button("Download Washington and Northern Virginia"));
 });
@@ -111,6 +114,142 @@ test("while Download all runs, it says so and the areas being fetched wait (none
   assert.match(screen.text(), /Waiting…/);
   const del = screen.button("Delete Washington and Northern Virginia");
   assert.equal(del.getAttribute("aria-disabled"), "false");
+  await act(async () => {
+    land();
+    await Promise.all(done);
+  });
+});
+
+// ---- Update, Delete and a failed download, with the bytes as the phone keeps them ----------------------------------
+
+beforeEach(() => localStorage.clear());
+
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+const buffer = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
+const text = (bytes: ArrayBuffer | undefined) => (bytes ? new TextDecoder().decode(bytes) : undefined);
+
+/** IndexedDB as the phone has it: the bytes under each key. */
+function memoryStore(): PackStore & { bytes: Map<string, ArrayBuffer> } {
+  const bytes = new Map<string, ArrayBuffer>();
+  return {
+    bytes,
+    put: async (key, b) => void bytes.set(key, b),
+    get: async (key) => bytes.get(key) ?? null,
+    delete: async (key) => void bytes.delete(key),
+    keys: async () => [...bytes.keys()],
+  };
+}
+
+/** The list with each pack's bytes as `served` gives them. */
+const listOf = (served: Record<string, string>, buildId = LIST.buildId): PackList => ({
+  ...LIST,
+  buildId,
+  packs: LIST.packs.map((p) => (served[p.id] ? { ...p, sha256: sha(served[p.id]) } : p)),
+});
+const serving = (served: Record<string, string>, gate: Promise<void> = Promise.resolve()) =>
+  (async (url: string) => {
+    await gate;
+    const id = /\/([^/]+)\.json\.gz$/.exec(url)?.[1] ?? "";
+    return served[id] ? new Response(served[id]) : new Response("", { status: 404 });
+  }) as unknown as typeof fetch;
+
+/** The popout as Settings holds it: what is kept read again after each change. */
+function Popout({ list, fetcher, store }: { list: PackList; fetcher: typeof fetch; store: PackStore }) {
+  const [onPhone, setOnPhone] = useState(() => keptPacks());
+  return <RegionPackDialog open list={list} kept={onPhone} onClose={() => undefined} onKept={() => setOnPhone(keptPacks())} fetcher={fetcher} store={store} />;
+}
+
+/** Let the downloads under way land, and the popout show it. */
+const settle = () =>
+  act(async () => {
+    while (downloads().active) await new Promise((r) => setTimeout(r, 1));
+    await new Promise((r) => setTimeout(r, 5));
+  });
+
+test("a kept area of an older map says so, and Update fetches the new one now, the old one kept until it is in", async () => {
+  const store = memoryStore();
+  const older = listOf({ "dc-nova": "dc of Dec 18" }, "20261218T135804Z");
+  assert.equal(await downloadPack(older.packs[0], older, serving({ "dc-nova": "dc of Dec 18" }), store), "kept");
+  let land!: () => void;
+  const gate = new Promise<void>((done) => (land = done));
+  const newer = listOf({ "dc-nova": "dc of Dec 20" });
+  const screen = await render(<Popout list={newer} fetcher={serving({ "dc-nova": "dc of Dec 20" }, gate)} store={store} />);
+
+  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOn this phone · older mapUpdateDelete");
+  assert.ok(screen.button("Update all (32 MB)"), "the first button updates while one is out of date");
+  assert.equal(screen.all("button", /^Download all/).length, 0);
+
+  await click(screen.button("Update Washington and Northern Virginia (32 MB)"));
+  assert.match(rows(screen)[0], /Downloading…/);
+  assert.equal(screen.button("Update Washington and Northern Virginia (32 MB)").getAttribute("aria-disabled"), "true");
+  assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 18", "the old map stays until the new one is in");
+
   land();
-  await Promise.all(done);
+  await settle();
+  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOn this phone · 32 MBDelete");
+  assert.match(screen.text(), /Kept on this phone\./);
+  assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 20");
+  assert.equal(screen.all("button", /^Update/).length, 0);
+  assert.ok(screen.button("Download all (109 MB)"));
+});
+
+test("a new map whose checksum does not match is not kept: the old one stays and it can be tried again", async () => {
+  const store = memoryStore();
+  const older = listOf({ "dc-nova": "dc of Dec 18" }, "20261218T135804Z");
+  await downloadPack(older.packs[0], older, serving({ "dc-nova": "dc of Dec 18" }), store);
+  const newer = listOf({ "dc-nova": "dc of Dec 20" });
+  const screen = await render(<Popout list={newer} fetcher={serving({ "dc-nova": "cut off mid-way" })} store={store} />);
+  await click(screen.button("Update all (32 MB)"));
+  await settle();
+  assert.match(screen.text(), /Could not download it\. Try again with a signal\./);
+  assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 18");
+  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOn this phone · older mapUpdateDelete");
+});
+
+test("Delete takes the bytes off the phone, with any a pack from an earlier map left behind", async () => {
+  const store = memoryStore();
+  const list = listOf({ "dc-nova": "dc", pittsburgh: "pgh" });
+  await downloadPack(list.packs[0], list, serving({ "dc-nova": "dc" }), store);
+  await downloadPack(list.packs[3], list, serving({ pittsburgh: "pgh" }), store);
+  // Inside the Beltway's bytes, from before 2026-12-20, whose delete never finished.
+  store.bytes.set("beltway", buffer("old beltway"));
+  const screen = await render(<Popout list={list} fetcher={serving({})} store={store} />);
+
+  await click(screen.button("Delete Washington and Northern Virginia"));
+  await settle();
+  assert.deepEqual([...store.bytes.keys()], ["pittsburgh"]);
+  assert.equal(rows(screen)[0], "1Washington and Northern Virginia32 MBDownload");
+  assert.match(screen.text(), /On this phone: 1 KB/);
+
+  store.bytes.set("pack", buffer("v0.27.0's one pack"));
+  await click(screen.button("Delete all"));
+  await settle();
+  assert.equal(store.bytes.size, 0, "nothing left in the database");
+  assert.match(screen.text(), /None on this phone/);
+});
+
+test("a download that fails leaves nothing behind", async () => {
+  const store = memoryStore();
+  const list = listOf({ "dc-nova": "dc" });
+  const screen = await render(<Popout list={list} fetcher={serving({ "dc-nova": "half of dc" })} store={store} />);
+  await click(screen.button("Download Washington and Northern Virginia"));
+  await settle();
+  assert.match(screen.text(), /Could not download it\. Try again with a signal\./);
+  assert.equal(store.bytes.size, 0);
+  assert.deepEqual(keptPacks(), []);
+  assert.equal(rows(screen)[0], "1Washington and Northern Virginia32 MBDownload");
+
+  // No room: the half-written pack is taken out again.
+  const full: PackStore = {
+    ...store,
+    put: async (key, b) => {
+      store.bytes.set(key, b);
+      throw new DOMException("full", "QuotaExceededError");
+    },
+  };
+  const again = await render(<Popout list={list} fetcher={serving({ "dc-nova": "dc" })} store={full} />);
+  await click(again.all("button", "Download Washington and Northern Virginia").at(-1)!);
+  await settle();
+  assert.match(again.text(), /Not enough room on this phone\./);
+  assert.equal(store.bytes.size, 0);
 });
