@@ -20,11 +20,14 @@ shows and no ride has started, and offers it with one button.
 
 **Low priority.** The look takes one of routing's deployment slots only while the pool is idle
 enough that the route options could too (`ratelimit.CALMER_LATER_IN_FLIGHT`: `ROOM_FOR_OTHERS`
-left free beside it), and one look runs at a time in the whole deployment. It waits up to
-`SLOT_WAIT_S` for one (the plan's own slot is given back as its answer goes) and gives up after.
-It gives way at its next router call as soon as a rider's plan starts on its worker
-(`give_way`), or, looked at every `WATCH_STEP_S`, once any other routing slot in the deployment
-is taken; its calls on the router pool are settled before its slot is given back.
+left free beside it), and one look runs at a time in the whole deployment. It lets Go's route
+options, asked for as the route shows, start first (`OPTIONS_GRACE_S`), and waits up to
+`SLOT_WAIT_S` for a slot (the plan's own is given back as its answer goes), and as long as
+route options run, while it still fits in its window; it gives up after. It gives way at its
+next router call as soon as a rider's plan starts on its worker (`give_way`), or, looked at
+every `WATCH_STEP_S`, once any other plan takes a routing slot or none is left (route options
+started beside it on a full pool, never refused for it: `ratelimit.NEIGHBOURS_IN_FLIGHT`); its
+calls on the router pool are settled before its slot is given back.
 
 **Privacy.** Nothing of it outlives two minutes from the plan's arrival (`KEEP_S`; the owner's
 rule for a "from my location" start), or about five where every point is a typed or map-picked
@@ -87,6 +90,9 @@ TYPED_BUDGET_S = 240.0
 # How long a look waits for a slot, and how often it looks whether the pool has filled.
 SLOT_WAIT_S = 10.0
 WATCH_STEP_S = 1.0
+# How long a look lets Go's route options (POST /api/route/neighbours, sent as the route
+# shows) start before it asks for a slot (our default, unmeasured).
+OPTIONS_GRACE_S = 3.0
 
 # What a token may be (`secrets.token_urlsafe(16)` makes 22 characters).
 TOKEN = re.compile(r"[A-Za-z0-9_-]{16,64}")
@@ -368,21 +374,27 @@ def _start(name: str, target, *args) -> None:
 
 
 def _slot(until: float, min_s: float):
-    """The look's slot, waited for up to SLOT_WAIT_S while `min_s` still fits; None where none
-    came."""
-    gives_up = min(routing.clock() + SLOT_WAIT_S, until - FINISH_S - min_s)
+    """The look's slot, after OPTIONS_GRACE_S, waited for up to SLOT_WAIT_S, or SLOT_WAIT_S
+    past route options still running, while `min_s` still fits; None where none came."""
+    latest = until - FINISH_S - min_s
+    if routing.clock() + OPTIONS_GRACE_S < latest:
+        time.sleep(OPTIONS_GRACE_S)
+    gives_up = min(routing.clock() + SLOT_WAIT_S, latest)
     while True:
         held = ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
         if held is not None and _others_routing():
             ratelimit.release(held)
             held = None
+        if held is None and _options_running():
+            gives_up = min(max(gives_up, routing.clock() + SLOT_WAIT_S), latest)
         if held is not None or routing.clock() + WATCH_STEP_S > gives_up:
             return held
         time.sleep(WATCH_STEP_S)
 
 
 def _watch(stop, done: threading.Event, until: float) -> None:
-    """Stop the look once any other routing slot is taken, or its time is up."""
+    """Stop the look once another plan takes a routing slot or none is left, or its time is
+    up."""
     try:
         while not done.wait(WATCH_STEP_S):
             if routing.clock() >= until - FINISH_S or _others_routing():
@@ -393,9 +405,20 @@ def _watch(stop, done: threading.Event, until: float) -> None:
 
 
 def _others_routing() -> bool:
-    """Whether any routing slot in the deployment is taken beside the look's own."""
+    """Whether a plan holds a routing slot beside the look's own (route options, which it
+    waits out, are not one), or none is left, so the next plan would be refused."""
     limit = ratelimit.CALMER_LATER_IN_FLIGHT
     try:
-        return ratelimit.deployment_free(limit) < limit.total - 1
+        free = ratelimit.deployment_free(limit)
+        options = ratelimit.running(ratelimit.NEIGHBOURS_IN_FLIGHT)
     except Exception:  # noqa: BLE001 - not known: gives way
         return True
+    return free == 0 or limit.total - free - options > 1
+
+
+def _options_running() -> bool:
+    """Whether Go's route options are being planned anywhere in the deployment."""
+    try:
+        return ratelimit.running(ratelimit.NEIGHBOURS_IN_FLIGHT) > 0
+    except Exception:  # noqa: BLE001 - not known: not waited for
+        return False

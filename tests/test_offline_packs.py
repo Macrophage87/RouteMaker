@@ -241,7 +241,63 @@ def test_packs_of_the_same_build_drawn_for_the_old_areas_are_built_again(
     (folder / "packs.json").write_text(json.dumps(old))
     found = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
     assert [p["id"] for p in found["packs"]] == [r.id for r in offline_packs.regions()]
-    assert not (folder / "beltway.json.gz").exists()
+    # Beside the old folder, which a manifest may name, never over it.
+    assert found["dir"] == "packs-20261113T030000Z-2"
+    assert (folder / "beltway.json.gz").exists()
+
+
+def _offline_builder(monkeypatch, names: list[tuple[str, str]]) -> None:
+    """build_packs with no database: each region an empty network."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        builder, "regions", lambda: [SimpleNamespace(id=i, name=n) for i, n in names]
+    )
+    monkeypatch.setattr(builder, "region_wkt", lambda region, box: "")
+    monkeypatch.setattr(builder, "region_ways", lambda schema, area: [])
+    monkeypatch.setattr(builder, "region_places", lambda schema, area: [])
+
+
+def test_packs_drawn_again_for_the_live_build_never_take_its_folder_away(
+    monkeypatch, tmp_path, settings
+) -> None:
+    """build_offline_packs run again for the build the manifest names, after the areas were
+    drawn again: the folder phones are downloading from stays until the manifest names the
+    new one, which is written beside it."""
+    out = tmp_path / "offline-packs"
+    _offline_builder(monkeypatch, [("beltway", "Inside the Beltway")])
+    first = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
+    assert first["dir"] == "packs-20261113T030000Z"
+    live = out / first["dir"] / "beltway.json.gz"
+
+    _offline_builder(monkeypatch, [("dc-nova", "Washington and Northern Virginia")])
+    again = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
+    assert again["dir"] == "packs-20261113T030000Z-2"
+    assert json.loads((out / "manifest.json").read_text())["dir"] == again["dir"]
+    assert (out / again["dir"] / "dc-nova.json.gz").is_file()
+    assert live.is_file(), "the old folder stays for a download under way; _prune takes it later"
+
+    # A retry finds the newest and keeps it; drawn again once more, the next name.
+    assert (
+        builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)["dir"]
+        == again["dir"]
+    )
+    _offline_builder(monkeypatch, [("pittsburgh", "Greater Pittsburgh")])
+    third = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
+    assert third["dir"] == "packs-20261113T030000Z-3"
+    # Two kept (KEEP_BUILDS): the newest and the one before it.
+    assert sorted(p.name for p in out.iterdir() if p.is_dir()) == [
+        "packs-20261113T030000Z-2",
+        "packs-20261113T030000Z-3",
+    ]
+
+
+def test_a_region_with_nothing_left_of_it_has_no_area(monkeypatch) -> None:
+    from django.contrib.gis.geos import MultiPolygon
+
+    region = offline_packs.regions()[0]
+    monkeypatch.setattr(offline_packs, "region_shape", lambda r: MultiPolygon())
+    assert offline_packs.area_of(region.id) is None
 
 
 def test_a_manifest_of_another_version_lists_nothing(tmp_path, settings) -> None:

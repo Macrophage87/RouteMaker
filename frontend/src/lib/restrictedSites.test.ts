@@ -19,8 +19,9 @@ import {
 } from "./restrictedSites.ts";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { overlayDarkPaint, overlayLightPaint } from "./mapFlavour.ts";
+import { BASEMAP_SOURCE_ID } from "./mapStyle.ts";
 
-function stub(layers: Array<{ id: string; type: string }>) {
+function stub(layers: Array<{ id: string; type: string; source?: string }>) {
   const added: Array<{ layer: { id: string; type: string }; before?: string }> = [];
   const sources = new Map<string, object>();
   const images = new Set<string>();
@@ -56,6 +57,19 @@ test("closed sites: washes, hatches and edges the sites under the labels, and na
     // Once only.
     assert.equal(addRestrictedSites(map, "/assets/x.json", false), false);
   });
+
+test("closed sites: with the contours added first, still over the base map's roads, under its first label", () => {
+  // 2026-12-20 (#1810): the contours' labels sit under the base map's roads; a layer put under them is hidden.
+  const base = (id: string, type: string) => ({ id, type, source: BASEMAP_SOURCE_ID });
+  const { map, added } = stub([
+    base("earth", "fill"),
+    { id: "topo-100-label", type: "symbol", source: "topo-contours" },
+    base("roads", "line"),
+    base("places", "symbol"),
+  ]);
+  addRestrictedSites(map, "/assets/x.json", false);
+  for (const a of added) if (a.layer.id !== RESTRICTED_LABEL_LAYER) assert.equal(a.before, "places", a.layer.id);
+});
 
 test("closed sites: says 'No public access' under the name, and dashes the edge (a cue beyond colour)", () => {
     const layers = restrictedLayers(false);

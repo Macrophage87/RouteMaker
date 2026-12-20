@@ -343,6 +343,9 @@ def area_of(region_id: str) -> dict | None:
         return None
     shape = region_shape(region)
     polygons = [shape] if shape.geom_type == "Polygon" else list(shape)
+    if not polygons:
+        # Nothing left of it (packs before it cover it all): no area to draw or open.
+        return None
     largest = max(polygons, key=lambda p: p.area)
     return {
         "shape": [

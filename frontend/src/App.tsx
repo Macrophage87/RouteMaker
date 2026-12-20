@@ -299,8 +299,6 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
-import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
-import { watchPackUpdates } from "./lib/regionPack.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -329,6 +327,12 @@ import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from ".
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
 import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
 import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
+// The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
+// first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
+type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
+let offlineLib: OfflinePlanLib | null = null;
+const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
+
 // Ride mode, its graphs and its detours: loaded on first use, and once the page is idle. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
@@ -695,7 +699,20 @@ export function App() {
   }, []);
   // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
   // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
-  useEffect(() => watchPackUpdates(window), []);
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void import("./lib/regionPack.ts").then(
+      (m) => {
+        if (live) stop = m.watchPackUpdates(window);
+      },
+      () => {}, // not loaded (offline with no service worker): the next opening checks again
+    );
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, []);
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
   const [runPace, setRunPace] = useState(() => readRunPace());
   useEffect(() => {
@@ -1604,8 +1621,8 @@ export function App() {
           // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
           // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
           if (modeRef.current !== "go" || shownNow.current.riding) return result;
-          const phone = await planOffline(plan.points, plan.preset, plan.dials);
-          if (!phone) releaseOfflinePack();
+          const phone = await loadOfflinePlan().then((m) => m.planOffline(plan.points, plan.preset, plan.dials), () => null);
+          if (!phone) offlineLib?.releaseOfflinePack();
           return phone ? { ok: true, route: phone } : result;
         }
         keptShown.current = kept;
@@ -1647,10 +1664,10 @@ export function App() {
           setStatus({ kind: "ok" });
           setOfflineKept(false);
           // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
-          if (!result.route.offline) releaseOfflinePack();
+          if (!result.route.offline) offlineLib?.releaseOfflinePack();
           const kept = keptShown.current;
           const was = keptNotice.current;
-          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? OFFLINE_ROUTE_SAID : null;
+          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? (offlineLib?.OFFLINE_ROUTE_SAID ?? null) : null;
           if (keptNotice.current) setNotice(keptNotice.current);
           else if (was) setNotice((n) => (n === was ? null : n));
         } else if (result.error.kind === "confirm-long") {
@@ -2317,7 +2334,7 @@ export function App() {
   const phoneRouteShown = route?.offline === true && !riding && mode === "go";
   useEffect(() => {
     if (!phoneRouteShown) {
-      releaseOfflinePack();
+      offlineLib?.releaseOfflinePack();
       return;
     }
     let live = true;
@@ -2325,13 +2342,19 @@ export function App() {
     const check = async () => {
       if (checking || !navigator.onLine) return;
       checking = true;
-      const back = await plannerReachable();
+      const back = await loadOfflinePlan().then((m) => m.plannerReachable(), () => false);
       checking = false;
       if (!live || !back) return;
       sendNow.current = true;
       setRouteAsk((n) => n + 1);
     };
-    const timer = window.setInterval(() => void check(), OFFLINE_RECHECK_MS);
+    let timer: number | undefined;
+    void loadOfflinePlan().then(
+      (m) => {
+        if (live) timer = window.setInterval(() => void check(), m.OFFLINE_RECHECK_MS);
+      },
+      () => {},
+    );
     const onOnline = () => void check();
     window.addEventListener("online", onOnline);
     return () => {
@@ -8571,7 +8594,7 @@ export function App() {
                   }}
                   rides={goRides}
                   notice={notice}
-                  noticeFirst={route?.offline === true && notice === OFFLINE_ROUTE_SAID}
+                  noticeFirst={route?.offline === true && notice === offlineLib?.OFFLINE_ROUTE_SAID}
                   route={points.length > 1 || status.kind !== "idle" ? routeSection : null}
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}

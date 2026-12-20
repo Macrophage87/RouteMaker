@@ -256,3 +256,19 @@ test("a download that fails leaves nothing behind", async () => {
   assert.match(again.text(), /Not enough room on this phone\./);
   assert.equal(store.bytes.size, 0);
 });
+
+test("deleting a pack kept from an earlier map, whose row goes with it, leaves the focus on a button, not the page", async () => {
+  const store = memoryStore();
+  const older: PackList = { ...LIST, buildId: "20261101T120000Z", packs: [{ ...packOf("all", "Everything", 70, area(-80.53, 37.1, -76.02, 41.18)), sha256: sha("everything") }] };
+  assert.equal(await downloadPack(older.packs[0], older, serving({ all: "everything" }), store), "kept");
+  const screen = await render(<Popout list={listOf({})} fetcher={serving({})} store={store} />);
+
+  const del = screen.button("Delete Everything");
+  del.focus();
+  await click(del);
+  await settle();
+  assert.equal(screen.all("button", "Delete Everything").length, 0, "the row went with its pack");
+  const focused = screen.container.ownerDocument.activeElement;
+  assert.equal(focused?.tagName, "BUTTON", `the focus is on ${focused?.tagName}`);
+  assert.equal(focused, screen.button(/^Download all/));
+});

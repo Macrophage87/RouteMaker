@@ -4895,8 +4895,8 @@ exception is counted as a disagreement with its reason:
   count (review r1: a one-lane ramp took its parent's block and read as 2 to 4
   lanes); the block is the parent road, not the ramp.
 - **E. A bike facility OSM maps as its own way is never written onto the road**
-  (item 190's own exception): where the way has `cycleway*=separate`,
-  `facility.separate_pairs` found its facility's own way beside it, or **any
+  (item 190's own exception): where the way has `cycleway*=separate`, or is
+  taken to (below), `facility.separate_pairs` found its facility's own way beside it, or **any
   other way matched to one of its blocks is so mapped**
   (`agency_roads.block_context`), the agency's track is that way, and writing it
   onto the road rated the motor lanes LTS 1 (review r1: 15th Street NW; review r2:
@@ -4906,6 +4906,11 @@ exception is counted as a disagreement with its reason:
   `bicycle=no`, `bicycle=use_sidepath` or any `cycleway*=no` (review r2: Arizona
   Avenue NW, `cycleway:both=no`) - counted as a disagreement. A painted lane the
   District records is still written there.
+  *A road that does not say `separate`* is taken to (the owner, 2026-12-20, New Jersey
+  Avenue NW, P to Q; `facility.roads_with_own_track`) where its own unnamed bike track
+  (`highway=cycleway` or `bicycle=designated`; `foot=no`, `is_sidepath=yes` or a physical
+  `separation*`; not a sidewalk or shared path) runs beside it for 0.6 of its length, one
+  track's worth; a road with a painted lane of its own is not. Only those tracks turn protected.
 - **Baltimore's speed fills only where OSM has no `maxspeed`** (OWNER-DECISIONS
   184, "Fill gaps only (Recommended)"); DC's posted speed takes precedence
   (item 151). **Baltimore's one-way and lanes are never used** (OWNER-DECISIONS

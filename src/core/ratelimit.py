@@ -579,6 +579,9 @@ class InFlight:
     # (at most all but one of a smaller pool, `_free_beside`); fewer, and it is refused at
     # once (503). 0: no such rule.
     leave_free: int = 0
+    # A lower pool's scope_id (one slot per client) whose slots `leave_free` does not count as
+    # taken: it gives way to this one at once (the calmer-route look, core.calmer_later).
+    outranks: int | None = None
 
     @property
     def total(self) -> int:
@@ -641,6 +644,8 @@ NEIGHBOURS_IN_FLIGHT = InFlight(
     total_setting="ROUTING_CONCURRENCY",
     total_scope_id=ROUTING_IN_FLIGHT.scope_id,
     leave_free=ROOM_FOR_OTHERS,
+    # Never refused for the calmer-route look (CALMER_LATER_IN_FLIGHT), which gives way to them.
+    outranks=7,
     client_busy="Route options are already being planned for this address.",
     deployment_busy="The planner is busy; route options are left out.",
 )
@@ -683,6 +688,16 @@ def deployment_free(limit: InFlight) -> int:
     """How many of the deployment slots `limit` takes are free now."""
     with connection.cursor() as cursor:
         return limit.total - _held_in_class(cursor, limit.total_class)
+
+
+def running(limit: InFlight) -> int:
+    """How many of `limit`'s requests hold their slots now (by their first client lock)."""
+    with connection.cursor() as cursor:
+        return _held_in_class(cursor, _client_class(limit))
+
+
+def _client_class(limit: InFlight) -> int:
+    return _LOCK_CLASS_CLIENT + limit.scope_id * 64
 
 
 # Long rides (owner decision of 2026-09-26: planned, with a signed-out visitor
@@ -908,15 +923,16 @@ def _take(limit: InFlight, client: int, held: list, slots=None) -> bool:
     nothing held means the deployment is full, false with the deployment slot
     held means the client is."""
     total_class = limit.total_class
-    client_class = _LOCK_CLASS_CLIENT + limit.scope_id * 64
+    client_class = _client_class(limit)
     order = range(limit.total) if slots is None else slots
     with connection.cursor() as cursor:
         shared = _take_one(cursor, [(total_class, slot) for slot in order])
         if shared is None:
             return False
-        if limit.leave_free and limit.total - _held_in_class(cursor, total_class) < (
-            _free_beside(limit)
-        ):
+        taken = _held_in_class(cursor, total_class)
+        if limit.outranks is not None:
+            taken -= _held_in_class(cursor, _LOCK_CLASS_CLIENT + limit.outranks * 64)
+        if limit.leave_free and limit.total - taken < _free_beside(limit):
             # Too few left beside it: refused as a full deployment, holding nothing.
             _release([shared])
             return False
