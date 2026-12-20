@@ -6,8 +6,13 @@
  * zoom, bus stops only close in. A tap opens the station's card (railInteraction.ts), its times the system's.
  *
  * A stop a bike may not board at is drawn too, for walk + transit or a parked bike (the owner, 2026-12-18: "there's
- * options that don't require bikes, like walk plus transit"); its card says "No bikes", and a bus agency that states no
- * rule, taken as a bike on the rack, "Bike rule unclear".
+ * options that don't require bikes, like walk plus transit"), faded, its name too (the owner, 2026-12-20: "For the PRT,
+ * only high-platform stations are allowed to be boarded. Show the others, but give them a fade"; a bus that takes no
+ * bike the same): its card says "No bikes", and a bus agency that states no rule, taken as a bike on the rack, "Bike
+ * rule unclear", drawn as a stop that takes one.
+ *
+ * A station's name is drawn as Metro's: the same size and zooms, without a trailing "Station" (`stopLabel`; the feed's
+ * capitals are said as the name is written by the server, core.transit plain_case).
  *
  * Loaded the first time either rail switch is on (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
  * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
@@ -41,6 +46,9 @@ export const BUS_GRID = 0.05;
 export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
+/** A stop a bike may not board at: its icon or ring, and its name, this opaque; the name still 4.5:1 or more on the light map. */
+export const FADED_ICON = 0.4;
+export const FADED_NAME = 0.7;
 
 /** One stop as the API gives it. */
 export interface MapStop {
@@ -128,6 +136,16 @@ export function stopsBox(west: number, south: number, east: number, north: numbe
   return `w=${w}&s=${s}&e=${e}&n=${n}&zoom=${bus ? BUS_MIN_ZOOM : RAIL_MIN_ZOOM}`;
 }
 
+/**
+ * A stop's name on the map: a station's as Metro's are, without a trailing "Station" ("South Hills Junction"), but where
+ * the word is the name ("Union Station", "Penn Station", an incline's "Lower Station"); a bus stop's as it is.
+ */
+export function stopLabel(stop: Pick<MapStop, "name" | "bus">): string {
+  const found = /^(.*\S)\s+Station$/i.exec(stop.name.trim());
+  if (stop.bus || !found || /(?:^|\s)(?:Penn|Union|Lower|Upper|Metro|at)$/i.test(found[1])) return stop.name;
+  return found[1];
+}
+
 const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : "r"}:${stop.lon},${stop.lat}`;
 
 /**
@@ -146,7 +164,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     features.push({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: point },
-      properties: { kind: "station", id, name: stop.name, bus: stop.bus, icon: stopIconId(colors) },
+      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, faded: stop.bike === "no", icon: stopIconId(colors) },
     });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
@@ -155,6 +173,8 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
 /** The layers, bottom first. */
 export function stopLayers(dark = darkMapOn()) {
   const bus = ["==", ["get", "bus"], true];
+  const faded = ["==", ["get", "faded"], true];
+  const fade = (opacity: number) => ["case", faded, opacity, 1];
   return [
     {
       id: BUS_STOPS,
@@ -167,6 +187,8 @@ export function stopLayers(dark = darkMapOn()) {
         "circle-color": dark ? OUTLINE : "#ffffff",
         "circle-stroke-color": dark ? OUTLINE_DARK_MAP : OUTLINE,
         "circle-stroke-width": 2,
+        "circle-opacity": fade(FADED_ICON),
+        "circle-stroke-opacity": fade(FADED_ICON),
       },
     },
     {
@@ -181,6 +203,7 @@ export function stopLayers(dark = darkMapOn()) {
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
       },
+      paint: { "icon-opacity": fade(FADED_ICON) },
     },
     {
       id: STOP_NAMES,
@@ -188,8 +211,10 @@ export function stopLayers(dark = darkMapOn()) {
       source: STOPS_SOURCE,
       minzoom: STOP_NAME_MIN_ZOOM,
       layout: {
-        // A station's name from city zoom; a bus stop's only at street level.
-        "text-field": ["step", ["zoom"], ["case", bus, "", ["get", "name"]], BUS_NAME_MIN_ZOOM, ["get", "name"]],
+        // A station's name from city zoom; a bus stop's only at street level. Where two crowd, a stop a bike boards at
+        // keeps its name (lower first).
+        "symbol-sort-key": ["case", faded, 1, 0],
+        "text-field": ["step", ["zoom"], ["case", bus, "", ["get", "label"]], BUS_NAME_MIN_ZOOM, ["get", "label"]],
         "text-font": [LABEL_FONT],
         "text-size": ["case", bus, STATION_NAME_SIZE - 4, STATION_NAME_SIZE],
         "text-anchor": "top",
@@ -197,7 +222,7 @@ export function stopLayers(dark = darkMapOn()) {
         "text-max-width": 8,
         "text-optional": true,
       },
-      paint: stationNamePaint(dark),
+      paint: { ...stationNamePaint(dark), "text-opacity": fade(FADED_NAME) },
     },
   ];
 }

@@ -633,6 +633,68 @@ def station_name(name: str, system: str) -> str:
     )
 
 
+# A name a feed writes all in capitals, as Pittsburgh Regional Transit's T stops ("SOUTH HILLS
+# JUNCTION STATION", "BROADWAY AVE AT BELASCO") and many bus agencies' stops, said as names are
+# written (the owner, 2026-12-20: "Some of the new transit stations are shown way too big"): a
+# street word's short form as the street signs have it, the small words small, an ordinal's ending
+# small ("6th"); two letters ("PA", "NE"), a word with no vowel ("PNC", "WCCC") and the few longer
+# acronyms named here kept in capitals.
+_NAME_LOWER = frozenset("AT OF AND TO ON IN BY FOR OR FROM NEAR OPP".split())
+_NAME_SHORT = {
+    w.upper(): w
+    for w in (
+        "St Ave Av Rd Dr Ln Ct Pl Sq Mt Ft Pk Wy Cr Rt Jr Sr Blvd Pkwy Hwy Jct Ctr Hts Rte Tpke"
+        " Cir Ter Ext Stn Bldg"
+    ).split()
+}
+_NAME_ACRONYMS = frozenset(
+    {"BWI", "CMU", "UPMC", "CCAC", "PRT", "MTA", "MARC", "WMATA", "NIH", "VRE", "USA", "YMCA"}
+    | {"NSU", "EVMC", "ICTC", "VTC", "DMV"}
+)
+_NAME_ORDINAL = frozenset({"ST", "ND", "RD", "TH"})
+_NAME_ROMAN = re.compile(r"^(?:X{0,3})(?:IX|IV|V?I{0,3})$")
+_NAME_PART = re.compile(r"[A-Z]+")
+
+
+def _name_part(text: str) -> str:
+    if text in _NAME_SHORT:
+        return _NAME_SHORT[text]
+    if (
+        text in _NAME_ACRONYMS
+        or len(text) <= 2
+        or not set(text) & set("AEIOUY")
+        or _NAME_ROMAN.match(text)
+    ):
+        return text
+    if text.startswith("MC") and len(text) > 3:
+        return "Mc" + text[2:].capitalize()
+    return text.capitalize()
+
+
+def plain_case(name: str) -> str:
+    """`name` as it is written where its feed gives it all in capitals; else as given."""
+    if not any(c.isalpha() for c in name) or any(c.islower() for c in name):
+        return name
+    out = []
+    for i, word in enumerate(name.split(" ")):
+        if i > 0 and word in _NAME_LOWER:
+            out.append(word.lower())
+            continue
+
+        def part(m: re.Match, word=word) -> str:
+            text, start = m.group(0), m.start()
+            before = word[start - 1] if start > 0 else ""
+            # "6TH", "WENDY'S": an ordinal's ending, an apostrophe's s, small; "66S" kept.
+            if before.isdigit() and text in _NAME_ORDINAL or before == "'" and len(text) == 1:
+                return text.lower()
+            if before == "-" and text in _NAME_LOWER:
+                return text.capitalize()  # "Dash-In"
+            return _name_part(text)
+
+        out.append(_NAME_PART.sub(part, word))
+    return " ".join(out)
+
+
 _COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -666,7 +728,7 @@ def parse(doc: dict) -> Schedule:
     stops = [
         Stop(
             i,
-            (
+            plain_case(
                 s["name"]
                 if systems[int(s["system"])].mode == BUS
                 else station_name(s["name"], systems[int(s["system"])].name)
