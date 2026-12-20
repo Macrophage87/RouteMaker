@@ -1344,7 +1344,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "একাধিক লাইন: প্রতিটির একটি ভাগ",
   "Elevator, the way in with a bike (street zoom)": "লিফট, সাইকেলসহ প্রবেশ (রাস্তার জুম)",
   "Stairs or escalator entrance (closer in)": "সিঁড়ি বা চলন্ত সিঁড়ির প্রবেশ (আরও কাছে)",
-  "Other rail (diamond)": "অন্য রেল (রম্বস)",
   "Bus stop (ring)": "বাস স্টপ (বলয়)",
   "No bikes": "সাইকেল নিষেধ",
   "Bike rule unclear": "সাইকেলের নিয়ম অস্পষ্ট",

@@ -39,27 +39,6 @@ function Swatch({ colours, square = false }: { colours: readonly string[]; squar
   );
 }
 
-/**
- * A sample other-rail station's line colours (the T's Red, Blue and Silver): after a rebuild every line has one,
- * so the key shows a split diamond rather than the fallback green (stationIcons.ts OTHER_RAIL).
- */
-const DIAMOND_SAMPLE = ["#FB1303", "#00E9FF", "#DBDBDB"] as const;
-
-/** Wedge k of n of a diamond of half-diagonal r at (c, c), clockwise from twelve o'clock, as the map's diamondIcon. */
-function diamondWedge(k: number, n: number, c: number, r: number): string {
-  const at = (a: number) => {
-    const s = Math.sin(a);
-    const co = Math.cos(a);
-    const d = r / (Math.abs(s) + Math.abs(co));
-    return `${(c + d * s).toFixed(2)} ${(c - d * co).toFixed(2)}`;
-  };
-  const a0 = (2 * Math.PI * k) / n;
-  const a1 = (2 * Math.PI * (k + 1)) / n;
-  // The diamond's corners (twelve, three, six, nine o'clock) that fall inside the wedge.
-  const corners = [1, 2, 3].map((q) => (q * Math.PI) / 2).filter((a) => a > a0 + 1e-9 && a < a1 - 1e-9);
-  return `M ${c} ${c} L ${[a0, ...corners, a1].map(at).join(" L ")} Z`;
-}
-
 /** A key row whose swatch is drawn here: `children` inside a 16 px icon, then its words. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -91,12 +70,6 @@ export function RailStationsLegend() {
         </Row>
         <Row label={t("Several lines: one slice each")}>
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
-        </Row>
-        <Row label={t("Other rail (diamond)")}>
-          {DIAMOND_SAMPLE.map((colour, k) => (
-            <path key={k} d={diamondWedge(k, DIAMOND_SAMPLE.length, 8, 6.5)} fill={colour} stroke="#ffffff" strokeWidth="1" />
-          ))}
-          <path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="none" style={RING} strokeWidth="1.5" />
         </Row>
         <Row label={t("Bus stop (ring)")}>
           <circle cx="8" cy="8" r="4" style={{ ...RING, fill: "var(--bg)" }} strokeWidth="2" />
