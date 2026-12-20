@@ -2,7 +2,9 @@
 `offline_way` table, after a map swap.
 
 Each pack is the region's ways and those within `OVERLAP_M` of its border, cut at their
-junctions (`core.offline_network.graph_of`), as gzip JSON. The packs of one build are written
+junctions (`core.offline_network.graph_of`), as gzip JSON. One pack is read into memory at a
+time; the largest (Washington and Northern Virginia) is about 1.2 million edges, half of the
+whole-map pack built until 2026-12-20. The packs of one build are written
 to `<dir>/packs-<build id>.part/`, renamed into place when all are written, and only then is
 `<dir>/manifest.json` replaced (one rename) to name them, so the API never lists half a build.
 The two newest builds are kept, so a phone part way through a download when the manifest moves
@@ -24,7 +26,7 @@ from pathlib import Path
 from django.db import connection
 
 from core import offline_network
-from core.offline_packs import OVERLAP_M, PACKS_VERSION, REGIONS, Region, regions
+from core.offline_packs import OVERLAP_M, PACKS_VERSION, Region, region_shape, regions
 from pipeline import offline_places
 from pipeline.schema import validate_schema_name
 
@@ -34,39 +36,10 @@ logger = logging.getLogger(__name__)
 KEEP_BUILDS = 2
 
 
-def _polygon_wkt(outline) -> str:
-    return "POLYGON((" + ",".join(f"{lon} {lat}" for lon, lat in outline) + "))"
-
-
-def _box_wkt(box) -> str:
-    west, south, east, north = box
-    return _polygon_wkt(((west, south), (east, south), (east, north), (west, north), (west, south)))
-
-
 def region_wkt(region: Region, coverage_box) -> str:
-    """The region's area as WKT: its outline less the Beltway (outside it), for the rest of
-    the map the coverage box less every other region, and for everything the coverage box."""
-    beltway = next(r for r in REGIONS if not r.outside_beltway)
-    if region.whole:
-        return _box_wkt(coverage_box)
-    with connection.cursor() as cursor:
-        if region.outline is None:
-            # The home regions only: a later area's box is far outside the home box.
-            others = [_polygon_wkt(r.outline) for r in REGIONS if r.outline is not None]
-            cursor.execute(
-                "SELECT ST_AsText(ST_Difference(ST_GeomFromText(%s, 4326),"
-                " ST_Union(ARRAY(SELECT ST_GeomFromText(w, 4326) FROM unnest(%s::text[]) AS w))))",
-                [_box_wkt(coverage_box), others],
-            )
-        elif region.outside_beltway:
-            cursor.execute(
-                "SELECT ST_AsText(ST_Difference(ST_GeomFromText(%s, 4326),"
-                " ST_GeomFromText(%s, 4326)))",
-                [_polygon_wkt(region.outline), _polygon_wkt(beltway.outline)],
-            )
-        else:
-            return _polygon_wkt(region.outline)
-        return cursor.fetchone()[0]
+    """The region's area as WKT (`core.offline_packs.region_shape`): its parts less the packs
+    before it, the home box's part less every other pack."""
+    return region_shape(region, coverage_box).wkt
 
 
 def region_ways(schema: str, area_wkt: str) -> list:

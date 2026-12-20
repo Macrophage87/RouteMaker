@@ -5,9 +5,10 @@
  * beyond the mile kept with the route (lib/offlineWayBack.ts).
  *
  * Any number of areas can be kept (Stephen, 2026-11-15: "a popout where you can download one or all, and delete one or
- * all from your phone to save space. It should tell you what's on it"). "All" is the one whole-map pack, not every area
- * (the areas overlap a mile at their borders, so the one file is smaller), and keeping it removes the separate areas.
- * A ride opens only the kept pack that covers the rider (packFor), one at a time, so a phone never holds two in memory.
+ * all from your phone to save space. It should tell you what's on it"); "all" is every area, one after another. Since
+ * 2026-12-20 the areas are larger (the owner: "We might want to use larger chunks") and there is no whole-map pack: a
+ * ride opens only the kept pack that covers the rider (packFor), whole, one at a time, so a phone never holds two in
+ * memory. A pack kept from before stays until the packs that stand for it (`replaces`) are in (keepCurrent).
  *
  * The packs are listed by GET /api/offline/packs and served as gzip JSON (core/offline_packs.py), each with the area it
  * covers. Each is kept compressed in IndexedDB (REGION_PACK_DB) under its id, checked against its checksum, and opened
@@ -34,7 +35,6 @@ export const PACK_HELP = `${t(
 export const PACK_MANAGE = t("Manage");
 export const PACK_NONE_KEPT = t("None on this phone");
 export const PACK_ON_PHONE = t("On this phone");
-export const PACK_IN_ALL = t("Part of the whole map");
 export const PACK_DOWNLOAD = t("Download");
 export const PACK_DELETE = t("Delete");
 export const downloadName = (name: string) => t("Download {name}", { name });
@@ -51,7 +51,7 @@ export const PACK_MAP_LABEL = t("Map of the areas");
 
 /** "On this phone: 31 MB" */
 export const onPhoneText = (size: string) => t("On this phone: {size}", { size });
-/** "Download all (69 MB)" */
+/** "Download all (147 MB)" */
 export const downloadAllText = (size: string) => t("Download all ({size})", { size });
 /** "Map of Nov 15, 2026" from a build id such as 20261115T125405Z; "" when it is not one. */
 export function mapDateText(buildId: string, locale?: string): string {
@@ -62,35 +62,42 @@ export function mapDateText(buildId: string, locale?: string): string {
   return t("Map of {date}", { date: day });
 }
 
-/** The areas' names in the page's language, by the server's ids (core/offline_packs.py REGIONS); the server's own name for any other. */
+/**
+ * The areas' names in the page's language, by the server's own (English) name (core/offline_packs.py REGIONS); as the
+ * server names it for any other. Those of packs before 2026-12-20 too, for one kept from then.
+ */
 const AREA_NAMES: Readonly<Record<string, string>> = {
-  beltway: t("Inside the Beltway"),
-  nova: t("Northern Virginia"),
-  "nw-exurbs": t("Northwest exurbs"),
-  baltimore: t("Baltimore and suburbs"),
-  rest: t("Southern Maryland"),
-  all: t("Everything"),
-  // Virginia's, a joined area (core/offline_packs.py JOINED_REGIONS; the owner, 2026-12-08).
-  "va-central": t("Central Virginia"),
-  "va-valley": t("Shenandoah Valley"),
-  // Western Maryland and Pittsburgh's, a joined area (the owner, 2026-12-10).
-  "md-west": t("Western Maryland and West Virginia"),
-  pittsburgh: t("Greater Pittsburgh"),
+  "Washington and Northern Virginia": t("Washington and Northern Virginia"),
+  "Baltimore and Southern Maryland": t("Baltimore and Southern Maryland"),
+  "Frederick to Cumberland": t("Frederick to Cumberland"),
+  "Greater Pittsburgh": t("Greater Pittsburgh"),
+  "Central Virginia and Shenandoah Valley": t("Central Virginia and Shenandoah Valley"),
+  // Frederick to Cumberland where Western Maryland is not served.
+  "Northwest exurbs": t("Northwest exurbs"),
+  // Before 2026-12-20.
+  "Inside the Beltway": t("Inside the Beltway"),
+  "Northern Virginia": t("Northern Virginia"),
+  "Baltimore and suburbs": t("Baltimore and suburbs"),
+  "Southern Maryland": t("Southern Maryland"),
+  Everything: t("Everything"),
+  "Central Virginia": t("Central Virginia"),
+  "Shenandoah Valley": t("Shenandoah Valley"),
+  "Western Maryland and West Virginia": t("Western Maryland and West Virginia"),
 };
 
-export function areaName(id: string, serverName: string): string {
-  return AREA_NAMES[id] ?? serverName;
+export function areaName(_id: string, serverName: string): string {
+  return AREA_NAMES[serverName] ?? serverName;
 }
 
 // ---- The list ------------------------------------------------------------------------------------------------------
 
-/** Where a pack covers: its outline (null: the box less every outlined area, or the whole box), and whether the Beltway is cut out. */
+/** Where a pack covers: its polygons, each its outer ring then any holes ([lon, lat]); no two packs' areas overlap. */
 export interface PackArea {
-  outline: LonLat[] | null;
-  outsideBeltway: boolean;
-  whole: boolean;
-  /** A later map area's own pack (Southwest Florida): not part of the whole map, which is the home area. */
-  separate?: boolean;
+  shape: LonLat[][][];
+  /** Far off the home map (Southwest Florida): listed, not drawn. */
+  far: boolean;
+  /** A pack kept from before 2026-12-20, no longer listed: its area as it was, until the packs standing for it are in. */
+  old?: boolean;
 }
 
 /** One pack as GET /api/offline/packs lists it. */
@@ -101,6 +108,8 @@ export interface PackInfo {
   sha256: string;
   url: string;
   area: PackArea | null;
+  /** The packs of earlier maps it stands for (core/offline_packs.py Region.replaces). */
+  replaces: string[];
 }
 
 export interface PackList {
@@ -109,7 +118,7 @@ export interface PackList {
   levelFactor: number[];
   /** Each ride type's level prices at its starting stress (a server before v0.34.0: none). */
   levelFactors: Record<string, number[]> | null;
-  /** The map's box, [west, south, east, north]; null from a server before the areas were listed. */
+  /** The home box, [west, south, east, north]: only an area kept from before 2026-12-20 needs it. */
   box: [number, number, number, number] | null;
 }
 
@@ -128,18 +137,60 @@ export interface KeptPack {
   key: string;
 }
 
+const isPoint = (p: unknown): p is LonLat => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
+const isRing = (r: unknown): r is LonLat[] => Array.isArray(r) && r.length >= 4 && r.every(isPoint);
+
 function readArea(raw: unknown): PackArea | null {
   if (!raw || typeof raw !== "object") return null;
-  const area = raw as { outline?: unknown; outside_beltway?: unknown; whole?: unknown; separate?: unknown };
-  const outline = Array.isArray(area.outline)
-    ? (area.outline.filter((p): p is LonLat => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number")) as LonLat[])
-    : null;
-  return {
-    outline: outline && outline.length >= 4 ? outline : null,
-    outsideBeltway: area.outside_beltway === true,
-    whole: area.whole === true,
-    ...(area.separate === true ? { separate: true } : {}),
-  };
+  const area = raw as { shape?: unknown; far?: unknown };
+  if (!Array.isArray(area.shape)) return null;
+  const shape = area.shape.filter((polygon): polygon is LonLat[][] => Array.isArray(polygon) && polygon.length > 0 && polygon.every(isRing));
+  return shape.length ? { shape, far: area.far === true } : null;
+}
+
+/** An area as a phone kept it before 2026-12-20 ({outline, outside_beltway, whole, separate}), read as a shape among `all`. */
+interface OldArea {
+  outline?: unknown;
+  outsideBeltway?: unknown;
+  whole?: unknown;
+  separate?: unknown;
+}
+
+function boxRing(box: Areas["box"]): LonLat[] | null {
+  if (!box) return null;
+  const [w, s, e, n] = box;
+  return [[w, s], [e, s], [e, n], [w, n], [w, s]];
+}
+
+/** The holes of an old area are cut from it ("less"), not drawn: covers reads every ring after the first as one. */
+function fromOld(area: OldArea, all: Record<string, OldArea>, box: Areas["box"]): PackArea | null {
+  const box_ = boxRing(box);
+  const others = Object.values(all).filter((a) => a !== area && !a.separate && !a.whole && isRing(a.outline));
+  const beltway = others.find((a) => !a.outsideBeltway)?.outline as LonLat[] | undefined;
+  let polygon: LonLat[][] | null = null;
+  if (area.whole) polygon = box_ ? [box_] : null;
+  else if (isRing(area.outline)) polygon = area.outsideBeltway && beltway ? [area.outline, beltway] : [area.outline];
+  else if (box_) polygon = [box_, ...others.map((a) => a.outline as LonLat[])];
+  if (!polygon) return null;
+  // Far: a later area's box (Southwest Florida), well away from the home box.
+  const far = area.separate === true && !!box && polygon[0].every(([x, y]) => x < box[0] - 3 || x > box[2] + 3 || y < box[1] - 3 || y > box[3] + 3);
+  return { shape: [polygon], far, old: true };
+}
+
+/** The areas as kept: one kept before 2026-12-20 read into the shapes of today's. */
+function readAreas(raw: unknown): Areas | null {
+  if (!raw || typeof raw !== "object") return null;
+  const found = raw as { box?: unknown; areas?: unknown };
+  const box = Array.isArray(found.box) && found.box.length === 4 && found.box.every((n) => typeof n === "number") ? (found.box as Areas["box"]) : null;
+  if (!found.areas || typeof found.areas !== "object") return null;
+  const all = found.areas as Record<string, unknown>;
+  const areas: Record<string, PackArea> = {};
+  for (const [id, area] of Object.entries(all)) {
+    if (!area || typeof area !== "object") continue;
+    const read = "shape" in area ? readArea(area) : fromOld(area as OldArea, all as Record<string, OldArea>, box);
+    if (read) areas[id] = "shape" in area && (area as PackArea).old ? { ...read, old: true } : read;
+  }
+  return { box, areas };
 }
 
 /** The list's `level_factors`: ride type to its prices by level, each a list of numbers; null when absent or unreadable. */
@@ -170,7 +221,8 @@ export async function fetchPackList(fetcher: typeof fetch = fetch): Promise<Pack
         typeof p.url === "string" &&
         p.url.startsWith("/offline-packs/")
       ) {
-        packs.push({ id: p.id, name: p.name, bytes: p.bytes, sha256: p.sha256, url: p.url, area: readArea(p.area) });
+        const replaces = Array.isArray(p.replaces) ? p.replaces.filter((r): r is string => typeof r === "string") : [];
+        packs.push({ id: p.id, name: p.name, bytes: p.bytes, sha256: p.sha256, url: p.url, area: readArea(p.area), replaces });
       }
     }
     const box = Array.isArray(body.box) && body.box.length === 4 && body.box.every((n) => typeof n === "number") ? (body.box as [number, number, number, number]) : null;
@@ -232,13 +284,20 @@ export interface Areas {
 
 /** The areas last listed, for the map in Settings with no signal; null before any list. */
 export function storedAreas(): Areas | null {
-  return read<Areas>(AREAS_KEY);
+  return readAreas(read<unknown>(AREAS_KEY));
 }
 
+/** The listed areas, and those of packs still kept that the list no longer has (kept from an earlier map), as they were. */
 function rememberAreas(list: PackList): void {
   const areas: Record<string, PackArea> = {};
   for (const pack of list.packs) if (pack.area) areas[pack.id] = pack.area;
-  if (Object.keys(areas).length) write(AREAS_KEY, { box: list.box, areas } satisfies Areas);
+  if (!Object.keys(areas).length) return;
+  const before = storedAreas();
+  for (const k of keptPacks()) {
+    const was = before?.areas[k.id];
+    if (!areas[k.id] && was) areas[k.id] = { ...was, old: true };
+  }
+  write(AREAS_KEY, { box: list.box ?? before?.box ?? null, areas } satisfies Areas);
 }
 
 // ---- Which pack covers a place ---------------------------------------------------------------------------------------
@@ -253,35 +312,26 @@ function inRing([x, y]: LonLat, ring: readonly LonLat[]): boolean {
   return inside;
 }
 
-function inBox([x, y]: LonLat, box: Areas["box"]): boolean {
-  return !box || (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]);
-}
-
-/** Whether `id`'s area holds `here`, by the areas last listed. */
-export function covers(id: string, here: LonLat, found: Areas = read<Areas>(AREAS_KEY) ?? { box: null, areas: {} }): boolean {
-  const area = found.areas[id];
+/** Whether `id`'s area holds `here`, by the areas last listed: inside a polygon's outer ring and none of its holes. */
+export function covers(id: string, here: LonLat, found: Areas | null = storedAreas()): boolean {
+  const area = found?.areas[id];
   if (!area) return false;
-  if (area.whole) return inBox(here, found.box);
-  const beltway = Object.values(found.areas).find((a) => a.outline && !a.outsideBeltway && !a.separate)?.outline;
-  if (area.outline) return inRing(here, area.outline) && !(area.outsideBeltway && beltway && inRing(here, beltway));
-  // The map less every outlined area.
-  return inBox(here, found.box) && !Object.values(found.areas).some((a) => a.outline && inRing(here, a.outline));
+  return area.shape.some(([outer, ...holes]) => inRing(here, outer) && !holes.some((hole) => inRing(here, hole)));
 }
 
 /**
- * The kept pack a ride at `here` opens: an area that holds it, else the whole map; else, where the areas are not known
- * (kept before they were listed) or the rider is just outside every kept area, the only one kept. Null: none.
+ * The kept pack a ride at `here` opens: one whose area holds it, today's before one kept from an earlier map; else, where
+ * the areas are not known (kept before they were listed) or the rider is just outside every kept area, the only one
+ * kept. Null: none.
  */
 export function packFor(here: LonLat | null | undefined, kept: KeptPack[] = keptPacks()): string | null {
   if (!kept.length) return null;
   if (here) {
-    const areas = read<Areas>(AREAS_KEY);
+    const areas = storedAreas();
     if (areas) {
-      const parts = kept.filter((k) => !areas.areas[k.id]?.whole);
-      const holding = parts.find((k) => covers(k.id, here, areas));
+      const ordered = [...kept.filter((k) => !areas.areas[k.id]?.old), ...kept.filter((k) => areas.areas[k.id]?.old)];
+      const holding = ordered.find((k) => covers(k.id, here, areas));
       if (holding) return holding.id;
-      const whole = kept.find((k) => areas.areas[k.id]?.whole);
-      if (whole && covers(whole.id, here, areas)) return whole.id;
     }
   }
   return kept.length === 1 ? kept[0].id : null;
@@ -339,7 +389,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 
 // ---- Downloads: one at a time, the rest waiting ------------------------------------------------------------------
 
-/** "cancelled": deleted (or Delete all pressed) before it was in, or an area that finished after the whole map was kept. */
+/** "cancelled": deleted (or Delete all pressed) before it was in. */
 export type DownloadOutcome = "kept" | "failed" | "no-room" | "cancelled";
 
 interface Job {
@@ -369,9 +419,9 @@ export function downloads(): { active: string | null; waiting: string[] } {
 }
 
 /**
- * Download `pack`, check it against its checksum, and keep it (in place of the same area's older map); the outcome.
- * One at a time for the whole app: a pack already downloading or waiting is joined, any other waits its turn. The whole
- * map, once kept, removes the separate areas.
+ * Download `pack`, check it against its checksum, and keep it (in place of the same area's older map, and of a pack from
+ * an earlier map once every pack standing for it is in); the outcome. One at a time for the whole app: a pack already
+ * downloading or waiting is joined, any other waits its turn.
  */
 export function downloadPack(pack: PackInfo, list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<DownloadOutcome> {
   const same = jobs.find((j) => j.pack.sha256 === pack.sha256);
@@ -417,21 +467,23 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
     return error instanceof DOMException && error.name === "QuotaExceededError" ? "no-room" : "failed";
   }
   const before = keptPacks();
-  // Deleted while it downloaded, or an area landing after the whole map was kept (which holds it): not kept.
-  const holds =
-    !pack.area?.whole && !pack.area?.separate && before.some((k) => k.id !== pack.id && (storedAreas()?.areas[k.id]?.whole ?? k.id === "all"));
-  if (job.cancelled || holds) {
+  // Deleted while it downloaded: not kept.
+  if (job.cancelled) {
     if (!before.some((k) => k.key === pack.id)) await store.delete(pack.id).catch(() => undefined);
     return "cancelled";
   }
   const kept: KeptPack = { id: pack.id, name: pack.name, buildId: list.buildId, bytes: bytes.byteLength, sha256: pack.sha256, levelFactor: list.levelFactor, ...(list.levelFactors ? { levelFactors: list.levelFactors } : {}), key: pack.id };
-  // The whole map stands for every area: the separate ones are removed once it is in.
-  // A later area's own pack (separate) is not in it, so it stays.
-  const gone = pack.area?.whole
-    ? before.filter((k) => k.id !== pack.id && !storedAreas()?.areas[k.id]?.separate)
-    : before.filter((k) => k.id === pack.id && k.key !== pack.id);
+  // The same area under another key (v0.27.0's "pack"), and each pack from an earlier map that the list no longer has
+  // once every listed pack standing for it is kept (Everything, once Washington's, Baltimore's and Frederick's are in).
+  const now = new Set([...before.map((k) => k.id), pack.id]);
+  const listed = new Set(list.packs.map((p) => p.id));
+  const replaced = (id: string) => {
+    const standing = list.packs.filter((p) => p.replaces.includes(id));
+    return !listed.has(id) && standing.length > 0 && standing.every((p) => now.has(p.id));
+  };
+  const gone = before.filter((k) => (k.id === pack.id && k.key !== pack.id) || (k.id !== pack.id && replaced(k.id)));
   writeKept([...before.filter((k) => k.id !== pack.id && !gone.includes(k)), kept]);
-  for (const k of gone) await store.delete(k.key).catch(() => undefined);
+  for (const k of gone) if (k.key !== pack.id) await store.delete(k.key).catch(() => undefined);
   return "kept";
 }
 
@@ -547,12 +599,20 @@ export function packCheckDue(keptCount: number, lastCheckedMs: number | null, no
   return nowMs - lastCheckedMs >= PACK_CHECK_EVERY_MS;
 }
 
-/** The listed packs whose kept copy is of an older map: the same area, another checksum. */
+/**
+ * The listed packs whose kept copy is of an older map: the same area with another checksum, and those standing for a
+ * kept pack the list no longer has (Washington and Northern Virginia for Inside the Beltway) that are not kept yet.
+ */
 export function stalePacks(kept: readonly KeptPack[], list: PackList): PackInfo[] {
   const out: PackInfo[] = [];
+  const keptIds = new Set(kept.map((k) => k.id));
   for (const k of kept) {
     const fresh = list.packs.find((p) => p.id === k.id);
-    if (fresh && fresh.sha256 !== k.sha256 && !out.includes(fresh)) out.push(fresh);
+    if (fresh) {
+      if (fresh.sha256 !== k.sha256 && !out.includes(fresh)) out.push(fresh);
+      continue;
+    }
+    for (const p of list.packs) if (p.replaces.includes(k.id) && !keptIds.has(p.id) && !out.includes(p)) out.push(p);
   }
   return out;
 }

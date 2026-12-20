@@ -5433,6 +5433,9 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
             # Where it covers, for the phone's map of the areas and its pick of the pack to
             # open for a ride: from the regions as drawn now (core.offline_packs.area_of).
             "area": offline_packs.area_of(pack["id"]),
+            # The packs of earlier builds it stands for: a phone that kept one of those
+            # downloads this in its place (core.offline_packs.Region.replaces).
+            "replaces": offline_packs.replaces(pack["id"]),
         }
         for pack in found["packs"]
     ]
@@ -5447,8 +5450,8 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
         # signal (frontend lib/offlinePlan.ts) is priced for the ride type then chosen, not the one
         # the list was asked for (v0.34.0 review: Novice was planned at Default's prices).
         "level_factors": {name: offline_network.level_factors(name) for name in presets.PRESETS},
-        # The map's box, [west, south, east, north]: the area of the pack with no outline is
-        # this box less the outlined ones.
+        # The home box, [west, south, east, north]: each pack's area is drawn in full (`area`), so
+        # only a phone from before 2026-12-20 reads it.
         "box": list(settings.COVERAGE_BBOX),
     }
 

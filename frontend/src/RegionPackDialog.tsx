@@ -10,7 +10,6 @@ import {
   PACK_DOWNLOAD,
   PACK_DOWNLOADING,
   PACK_FAILED,
-  PACK_IN_ALL,
   PACK_KEPT,
   PACK_LABEL,
   PACK_MAP_LABEL,
@@ -47,7 +46,11 @@ const OUTCOME_SAID: Record<DownloadOutcome, string> = {
   cancelled: "",
 };
 
-/** The popout: what is on this phone, the map of the areas, each area's Download or Delete, and all of them at once. */
+/**
+ * The popout: what is on this phone, the map of the areas, each area's Download or Delete, and all of them at once (each
+ * area, one after another). The areas on the map are numbered as their rows; one far off it (Southwest Florida) is
+ * listed with no number, as is a pack kept from an earlier map until the packs that stand for it are in.
+ */
 export function RegionPackDialog({
   open,
   onClose,
@@ -86,26 +89,21 @@ export function RegionPackDialog({
     }
   }, [open]);
 
-  const whole = list?.packs.find((p) => p.area?.whole || p.id === "all");
-  const wholeKept = kept.find((k) => k.id === (whole?.id ?? "all"));
-  // The areas: as listed; with no signal, the ones kept.
-  const rows = list
-    ? list.packs
-        .filter((p) => p !== whole)
-        .map((p) => ({
-          id: p.id,
-          name: areaName(p.id, p.name),
-          bytes: p.bytes,
-        }))
-    : kept
-        .filter((k) => k !== wholeKept)
-        .map((k) => ({
-          id: k.id,
-          name: areaName(k.id, k.name),
-          bytes: k.bytes,
-        }));
+  // The areas: as listed, then any kept from an earlier map; with no signal, the ones kept.
+  const listed = new Set(list?.packs.map((p) => p.id) ?? []);
+  const rows = [
+    ...(list?.packs ?? []).map((p) => ({ id: p.id, name: areaName(p.id, p.name), bytes: p.bytes })),
+    ...kept.filter((k) => !listed.has(k.id)).map((k) => ({ id: k.id, name: areaName(k.id, k.name), bytes: k.bytes })),
+  ];
+  const areas: Areas | null = list ? areasOf(list) : storedAreas();
+  // Numbered: the areas drawn on the map, in the rows' order.
+  const drawn = rows.filter((r) => areas?.areas[r.id] && !areas.areas[r.id].far && !areas.areas[r.id].old).map((r) => r.id);
+  const number = (id: string) => drawn.indexOf(id) + 1;
   const busy = (id: string) =>
     queue.active === id || queue.waiting.includes(id);
+  const keptIds = new Set(kept.map((k) => k.id));
+  const missing = (list?.packs ?? []).filter((p) => !keptIds.has(p.id));
+  const allBusy = missing.length > 0 && missing.every((p) => busy(p.id));
 
   const get = (id: string) => {
     const pack = list?.packs.find((p) => p.id === id);
@@ -138,8 +136,6 @@ export function RegionPackDialog({
         language(),
       )
     : "";
-  const areas: Areas | null = list ? areasOf(list) : storedAreas();
-  const keptIds = new Set(kept.map((k) => k.id));
   return (
     <dialog
       ref={dialogRef}
@@ -169,29 +165,24 @@ export function RegionPackDialog({
             )}
           </p>
           {areas && (
-            <AreaMap
-              areas={areas}
-              order={rows.map((r) => r.id)}
-              kept={wholeKept ? new Set(rows.map((r) => r.id)) : keptIds}
-            />
+            <AreaMap areas={areas} order={drawn} kept={keptIds} />
           )}
           <ol className="region-pack-list">
-            {rows.map((row, index) => {
+            {rows.map((row) => {
               const has = keptIds.has(row.id);
+              const n = number(row.id);
               return (
                 <li key={row.id} className="region-pack-area">
                   <span
-                    className={`region-pack-badge area-${index + 1}`}
+                    className={n ? `region-pack-badge area-${n}` : "region-pack-badge"}
                     aria-hidden="true"
                   >
-                    {index + 1}
+                    {n || ""}
                   </span>
                   <span className="region-pack-words">
                     <strong>{row.name}</strong>
                     <span className="hint">
-                      {wholeKept
-                        ? PACK_IN_ALL
-                        : queue.active === row.id
+                      {queue.active === row.id
                           ? PACK_DOWNLOADING
                           : queue.waiting.includes(row.id)
                             ? PACK_WAITING
@@ -200,22 +191,19 @@ export function RegionPackDialog({
                               : sizeText(row.bytes)}
                     </span>
                   </span>
-                  {!wholeKept && (has || list) && (
-                    // One button that changes between Download and Delete (and is only marked unavailable while the
-                    // whole map or this area downloads), so the focus stays on it.
+                  {(has || listed.has(row.id)) && (
+                    // One button that changes between Download and Delete (and is only marked unavailable while this
+                    // area downloads), so the focus stays on it.
                     <button
                       type="button"
                       className={has ? "secondary danger" : "secondary"}
                       aria-label={
                         has ? deleteName(row.name) : downloadName(row.name)
                       }
-                      aria-disabled={
-                        !has && (busy(row.id) || (!!whole && busy(whole.id)))
-                      }
+                      aria-disabled={!has && busy(row.id)}
                       onClick={() => {
                         if (has) drop(row.id);
-                        else if (!busy(row.id) && !(whole && busy(whole.id)))
-                          get(row.id);
+                        else if (!busy(row.id)) get(row.id);
                       }}
                     >
                       {has ? PACK_DELETE : PACK_DOWNLOAD}
@@ -229,19 +217,22 @@ export function RegionPackDialog({
             {said || (list === null ? PACK_NO_LIST : "")}
           </p>
           <div className="closure-choices">
-            {whole && !wholeKept && (
+            {missing.length > 0 && (
               <button
                 type="button"
                 className="primary"
                 // Marked unavailable, not disabled, so the focus stays on it once it starts.
-                aria-disabled={busy(whole.id)}
+                aria-disabled={allBusy}
                 onClick={() => {
-                  if (!busy(whole.id)) get(whole.id);
+                  // Each area not on this phone, one after another (downloads wait their turn).
+                  for (const p of missing) if (!busy(p.id)) get(p.id);
                 }}
               >
-                {busy(whole.id)
+                {allBusy
                   ? PACK_DOWNLOADING
-                  : downloadAllText(sizeText(whole.bytes))}
+                  : downloadAllText(
+                      sizeText(missing.reduce((sum, p) => sum + p.bytes, 0)),
+                    )}
               </button>
             )}
             {kept.length > 0 && (
@@ -269,11 +260,19 @@ function areasOf(list: PackList): Areas | null {
   return Object.keys(areas).length ? { box: list.box, areas } : null;
 }
 
-// Towns for finding one's way on the map: names on every map, so not translated.
+// Towns for finding one's way on the map: names on every map, so not translated. The second set only on a map of the
+// home box alone, where there is room for them.
 const TOWNS: readonly [string, number, number][] = [
   ["Washington", -77.037, 38.907],
   ["Baltimore", -76.612, 39.29],
   ["Frederick", -77.41, 39.414],
+  ["Pittsburgh", -79.996, 40.44],
+  ["Cumberland", -78.763, 39.652],
+  ["Richmond", -77.436, 37.541],
+  ["Charlottesville", -78.477, 38.03],
+  ["Harrisonburg", -78.869, 38.45],
+];
+const NEAR_TOWNS: readonly [string, number, number][] = [
   ["Annapolis", -76.492, 38.978],
   ["Leesburg", -77.564, 39.116],
   ["Fredericksburg", -77.461, 38.303],
@@ -283,8 +282,8 @@ const TOWNS: readonly [string, number, number][] = [
 
 /**
  * The areas on a small map (Stephen, 2026-11-15: "Perhaps show a map of what covers what"), numbered as their rows are,
- * the kept ones filled darker; drawn from the areas' outlines with a few towns, so it shows with no signal too. The area
- * with no outline is the box less the others, drawn under them.
+ * the kept ones filled darker; drawn from the areas' shapes with a few towns, so it shows with no signal too, and framed
+ * to hold every area drawn (DC to Pittsburgh and Richmond, where those are served).
  */
 function AreaMap({
   areas,
@@ -295,17 +294,11 @@ function AreaMap({
   order: string[];
   kept: ReadonlySet<string>;
 }) {
-  const maskId = useId().replace(/:/g, "");
-  // The home area's regions; a later area's own pack (separate) is far off the picture and is listed only.
-  const outlined = Object.entries(areas.areas).filter(([, a]) => a.outline && !a.separate);
-  const xs = outlined.flatMap(([, a]) => a.outline!.map((p) => p[0]));
-  const ys = outlined.flatMap(([, a]) => a.outline!.map((p) => p[1]));
-  const [w, s, e, n] = areas.box ?? [
-    Math.min(...xs),
-    Math.min(...ys),
-    Math.max(...xs),
-    Math.max(...ys),
-  ];
+  const shown = order.filter((id) => areas.areas[id]).map((id) => [id, areas.areas[id]] as const);
+  const points = shown.flatMap(([, a]) => a.shape.flatMap((polygon) => polygon[0]));
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const [w, s, e, n] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   if (![w, s, e, n].every(Number.isFinite)) return null;
   const k = Math.cos((((s + n) / 2) * Math.PI) / 180);
   const W = 320;
@@ -315,31 +308,39 @@ function AreaMap({
     [((lon - w) * k * scale).toFixed(1), ((n - lat) * scale).toFixed(1)].join(
       ",",
     );
-  const path = (outline: readonly (readonly [number, number])[]) =>
-    `M${outline.map(xy).join("L")}Z`;
+  const path = (shape: readonly (readonly (readonly [number, number])[])[][]) =>
+    shape.map((polygon) => polygon.map((ring) => `M${ring.map(xy).join("L")}Z`).join("")).join("");
   const number = (id: string) => order.indexOf(id) + 1;
-  const beltway = outlined.find(([, a]) => !a.outsideBeltway);
-  const rest = Object.entries(areas.areas).find(
-    ([, a]) => !a.outline && !a.whole,
+  // A map wider than about two degrees (the joined areas) has room only for the larger towns.
+  const towns = ((e - w) * k < 2.5 ? [...TOWNS, ...NEAR_TOWNS] : TOWNS).filter(
+    ([, lon, lat]) => lon > w && lon < e && lat > s && lat < n,
   );
-  // Under the rest: the box; over it, the outlined areas, the Beltway's last.
-  const drawn = [
-    ...outlined.filter(([id]) => id !== beltway?.[0]),
-    ...(beltway ? [beltway] : []),
-  ];
-  // Where an area's number goes: the middle of the points of a grid that fall inside it (the Beltway cut out, the rest
-  // less the others), so a long or hollowed area still gets its number inside.
+  const px = ([lon, lat]: readonly [number, number]) => [(lon - w) * k * scale, (n - lat) * scale];
+  // Whether a number's circle there would sit on a town's dot or name (written right of the dot, left near the edge).
+  const onTown = (at: [number, number]) => {
+    const [x, y] = px(at);
+    return towns.some(([, lon, lat]) => {
+      const [tx, ty] = px([lon, lat]);
+      const left = tx > W - 80;
+      const dx = x - tx;
+      return Math.abs(y - ty) < 16 && (left ? dx > -84 && dx < 14 : dx > -14 && dx < 84);
+    });
+  };
+  // Where an area's number goes: the middle of the points of a grid that fall inside it, so a long or bitten area
+  // still gets its number inside.
   const labelAt = (id: string): [number, number] | null => {
     const inside: [number, number][] = [];
-    for (let i = 1; i < 24; i++)
-      for (let j = 1; j < 24; j++) {
+    for (let i = 1; i < 40; i++)
+      for (let j = 1; j < 40; j++) {
         const at: [number, number] = [
-          w + ((e - w) * i) / 24,
-          s + ((n - s) * j) / 24,
+          w + ((e - w) * i) / 40,
+          s + ((n - s) * j) / 40,
         ];
         if (covers(id, at, areas)) inside.push(at);
       }
     if (!inside.length) return null;
+    const clear = inside.filter((at) => !onTown(at));
+    if (clear.length) inside.splice(0, inside.length, ...clear);
     const mean = [
       inside.reduce((t, p) => t + p[0], 0) / inside.length,
       inside.reduce((t, p) => t + p[1], 0) / inside.length,
@@ -358,47 +359,29 @@ function AreaMap({
       role="img"
       aria-label={PACK_MAP_LABEL}
     >
-      {/* The rest: the box less the outlined areas, so its fill never tints theirs. */}
-      <mask id={`${maskId}-rest`}>
-        <rect x="0" y="0" width={W} height={H} fill="#fff" />
-        {outlined.map(([id, a]) => (
-          <path key={id} d={path(a.outline!)} fill="#000" />
-        ))}
-      </mask>
-      {rest && number(rest[0]) > 0 && (
-        <rect
-          x="0"
-          y="0"
-          width={W}
-          height={H}
-          mask={`url(#${maskId}-rest)`}
-          className={`area-${number(rest[0])}${kept.has(rest[0]) ? " kept" : ""}`}
+      {shown.map(([id, a]) => (
+        <path
+          key={id}
+          d={path(a.shape)}
+          fillRule="evenodd"
+          className={`area-${number(id)}${kept.has(id) ? " kept" : ""}`}
         />
-      )}
-      {drawn.map(([id, a]) =>
-        number(id) > 0 ? (
-          <path
-            key={id}
-            d={path(a.outline!)}
-            className={`area-${number(id)}${kept.has(id) ? " kept" : ""}`}
-          />
-        ) : null,
-      )}
-      {TOWNS.filter(
-        ([, lon, lat]) => lon > w && lon < e && lat > s && lat < n,
-      ).map(([name, lon, lat]) => {
+      ))}
+      {towns.map(([name, lon, lat]) => {
         const [x, y] = xy([lon, lat]).split(",").map(Number);
+        // A town near the right edge has its name on its left.
+        const left = x > W - 80;
         return (
           <g key={name} className="region-pack-town" aria-hidden="true">
             <circle cx={x} cy={y} r="2.5" />
-            <text x={x + 4} y={y + 4}>
+            <text x={left ? x - 4 : x + 4} y={y + 4} textAnchor={left ? "end" : "start"}>
               {name}
             </text>
           </g>
         );
       })}
-      {[...drawn, ...(rest ? [rest] : [])].map(([id]) => {
-        const at = number(id) > 0 ? labelAt(id) : null;
+      {shown.map(([id]) => {
+        const at = labelAt(id);
         if (!at) return null;
         const [x, y] = xy(at).split(",").map(Number);
         return (

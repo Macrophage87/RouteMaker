@@ -24,22 +24,88 @@ def _at(lon: float, lat: float, east_m: float = 0.0, north_m: float = 0.0):
     return (lon + east_m / (K_LAT * math.cos(math.radians(lat))), lat + north_m / K_LAT)
 
 
-def test_the_regions_are_his_riding_areas_and_cover_the_map() -> None:
-    assert [r.id for r in offline_packs.REGIONS] == [
-        "beltway",
-        "nova",
-        "nw-exurbs",
-        "baltimore",
-        "rest",
-        "all",
+def test_the_packs_are_his_riding_areas_put_together() -> None:
+    """Six packs in place of eleven (the owner, 2026-12-20: "We might want to use larger
+    chunks"), none the whole map: each a few of the old areas, standing for them."""
+    regions = offline_packs.REGIONS
+    assert [r.id for r in regions] == [
+        "dc-nova",
+        "baltimore-somd",
+        "frederick-cumberland",
+        "pittsburgh",
+        "va-central-valley",
     ]
-    assert sum(r.outline is None and not r.whole for r in offline_packs.REGIONS) == 1, (
-        "one region is the rest"
-    )
-    assert [r.id for r in offline_packs.REGIONS if r.whole] == ["all"], "one pack is the whole map"
-    for region in offline_packs.REGIONS:
-        if region.outline is not None:
-            assert region.outline[0] == region.outline[-1], region.id
+    assert sum(p.outline is None for r in regions for p in r.parts) == 1, "one part is the rest"
+    for region in regions:
+        assert all(p.outline is None or p.outline[0] == p.outline[-1] for p in region.parts)
+        # The part with no outline (the rest of the home box) is a pack alone.
+        assert len(region.parts) == 1 or all(p.outline is not None for p in region.parts)
+    # Every old pack is stood for, the whole map by the home box's three.
+    stood = {
+        old: [r.id for r in regions if old in r.replaces] for r in regions for old in r.replaces
+    }
+    assert stood == {
+        "beltway": ["dc-nova"],
+        "nova": ["dc-nova"],
+        "all": ["dc-nova", "baltimore-somd", "frederick-cumberland"],
+        "baltimore": ["baltimore-somd"],
+        "rest": ["baltimore-somd"],
+        "nw-exurbs": ["frederick-cumberland"],
+        "md-west": ["frederick-cumberland"],
+        "va-central": ["va-central-valley"],
+        "va-valley": ["va-central-valley"],
+    }
+
+
+def _covering(lon: float, lat: float) -> list[str]:
+    from django.contrib.gis.geos import Point
+
+    return [
+        r.id
+        for r in offline_packs.regions()
+        if offline_packs.region_shape(r).covers(Point(lon, lat))
+    ]
+
+
+def test_the_home_areas_tile_the_box_without_overlap(settings) -> None:
+    """Each point of the home box is in one pack's area: the Beltway's in Washington's, the
+    northwest exurbs' outline cut by it."""
+    from django.contrib.gis.geos import Polygon
+
+    shapes = [offline_packs.region_shape(r) for r in offline_packs.regions()]
+    box = Polygon(offline_packs._box_outline(settings.COVERAGE_BBOX))
+    total = sum(s.intersection(box).area for s in shapes)
+    assert abs(total - box.area) < 1e-6
+    assert _covering(-77.03, 38.90) == ["dc-nova"], "downtown DC"
+    assert _covering(-77.10, 38.88) == ["dc-nova"], "Arlington"
+    assert _covering(-77.06, 38.99) == ["dc-nova"], "Bethesda, inside the Beltway"
+    assert _covering(-77.18, 39.00) == ["frederick-cumberland"], "Potomac, Maryland"
+    assert _covering(-76.73, 38.96) == ["baltimore-somd"], "Bowie"
+    assert _covering(-76.98, 38.53) == ["baltimore-somd"], "La Plata"
+
+
+def test_a_pack_spans_the_home_box_and_its_joined_area(settings) -> None:
+    """Frederick to Cumberland reaches from Montgomery County into Western Maryland, one area;
+    with Western Maryland not served, it is the northwest exurbs alone, so named."""
+    from config import settings as config_settings
+
+    settings.COVERAGE_JOINED = {
+        name: config_settings._joined_area(name) for name in ("virginia", "western-md-pittsburgh")
+    }
+    found = {r.id: r for r in offline_packs.regions()}
+    assert found["frederick-cumberland"].name == "Frederick to Cumberland"
+    assert _covering(-77.41, 39.414) == ["frederick-cumberland"], "Frederick"
+    assert _covering(-78.76, 39.65) == ["frederick-cumberland"], "Cumberland"
+    assert _covering(-80.0, 40.44) == ["pittsburgh"]
+    assert _covering(-77.44, 37.54) == ["va-central-valley"], "Richmond"
+    assert _covering(-78.87, 38.45) == ["va-central-valley"], "Harrisonburg"
+    area = offline_packs.area_of("frederick-cumberland")
+    assert area["far"] is False and len(area["shape"]) == 1, "one polygon across the box's edge"
+    settings.COVERAGE_JOINED = {}
+    found = {r.id: r for r in offline_packs.regions()}
+    assert list(found) == ["dc-nova", "baltimore-somd", "frederick-cumberland"]
+    assert found["frederick-cumberland"].name == "Northwest exurbs"
+    assert offline_packs.area_of("pittsburgh") is None
 
 
 @pytest.fixture
@@ -107,22 +173,12 @@ def test_each_pack_holds_its_regions_ways_and_current_names_the_build(
         assert graph["v"] == 1
         return set(graph["names"])
 
-    assert names("beltway") == {"K Street", "Wilson Boulevard"}
-    assert names("nova") == {"Queen Street"}, (
-        "Arlington is inside the Beltway, not cut twice; Martinsburg is south of the Potomac"
+    assert names("dc-nova") == {"K Street", "Wilson Boulevard", "Queen Street"}, (
+        "Arlington is inside the Beltway; Martinsburg is south of the Potomac"
     )
-    assert names("baltimore") == {"Charles Street", "Annapolis Road"}
-    assert names("rest") == {"La Plata Road"}, "La Plata is in Southern Maryland"
-    assert names("nw-exurbs") == {"River Road"}, "Potomac, Maryland is not left to the rest"
-    assert names("all") == {
-        "K Street",
-        "Wilson Boulevard",
-        "Charles Street",
-        "La Plata Road",
-        "River Road",
-        "Queen Street",
-        "Annapolis Road",
-    }, "everything is every street"
+    assert names("baltimore-somd") == {"Charles Street", "Annapolis Road", "La Plata Road"}
+    assert names("frederick-cumberland") == {"River Road"}, "Potomac, Maryland"
+    assert set(by_id) == {"dc-nova", "baltimore-somd", "frederick-cumberland"}, "no whole map"
     assert all(p["bytes"] > 0 and len(p["sha256"]) == 64 for p in found["packs"])
     assert found["dir"] == "packs-20261113T030000Z"
     assert offline_packs.manifest()["build_id"] == "20261113T030000Z"
@@ -156,13 +212,13 @@ def test_a_retry_with_the_same_build_keeps_its_packs_and_the_tile_pruning_never_
     tiles = tmp_path / "tiles"
     out = tiles / "offline-packs"
     first = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    written = (out / first["dir"] / "beltway.json.gz").stat().st_mtime_ns
+    written = (out / first["dir"] / "dc-nova.json.gz").stat().st_mtime_ns
     again = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
     assert again["packs"] == first["packs"]
-    assert (out / first["dir"] / "beltway.json.gz").stat().st_mtime_ns == written
+    assert (out / first["dir"] / "dc-nova.json.gz").stat().st_mtime_ns == written
     # The worker's prune after every rebuild walks every folder under tiles as a router's.
     retention.prune_tile_builds(tiles, keep=0, protect=["20261113T030000Z"])
-    assert (out / first["dir"] / "beltway.json.gz").is_file()
+    assert (out / first["dir"] / "dc-nova.json.gz").is_file()
 
 
 def test_a_manifest_of_another_version_lists_nothing(tmp_path, settings) -> None:
@@ -185,28 +241,22 @@ def test_the_list_names_each_pack_and_its_address(ways, tmp_path, settings, clie
     assert answer.status_code == 200
     body = answer.json()
     assert body["build_id"] == "20261113T030000Z"
-    assert [p["id"] for p in body["packs"]] == [r.id for r in offline_packs.REGIONS]
-    assert body["packs"][0]["url"] == "/offline-packs/packs-20261113T030000Z/beltway.json.gz"
+    assert [p["id"] for p in body["packs"]] == [r.id for r in offline_packs.regions()]
+    assert body["packs"][0]["url"] == "/offline-packs/packs-20261113T030000Z/dc-nova.json.gz"
     assert len(body["level_factor"]) == 11
     # Each ride type's own prices, so the phone plans a Novice route at Novice's (v0.34.0).
     assert body["level_factors"]["novice"] == body["level_factor"]
     assert set(body["level_factors"]) == set(presets.PRESETS)
     # Each pack's area, for the phone's map and its pick of the pack to open for a ride.
     areas = {p["id"]: p["area"] for p in body["packs"]}
-    assert areas["beltway"]["outline"][0] == areas["beltway"]["outline"][-1]
-    assert not areas["beltway"]["outside_beltway"] and areas["nova"]["outside_beltway"]
-    assert areas["rest"] == {
-        "outline": None,
-        "outside_beltway": False,
-        "whole": False,
-        "separate": False,
-    }
-    assert areas["all"] == {
-        "outline": None,
-        "outside_beltway": False,
-        "whole": True,
-        "separate": False,
-    }
+    washington = areas["dc-nova"]
+    assert washington["far"] is False
+    ring = washington["shape"][0][0]
+    assert ring[0] == ring[-1] and len(washington["shape"]) == 1, "the Beltway and NoVA as one"
+    # Baltimore and Southern Maryland is the rest of the box: drawn in full, not left to the phone.
+    assert areas["baltimore-somd"]["shape"][0][0][0] != areas["baltimore-somd"]["shape"][0][0][1]
+    replaced = {p["id"]: p["replaces"] for p in body["packs"]}
+    assert replaced["dc-nova"] == ["beltway", "nova", "all"]
     assert body["box"] == list(settings.COVERAGE_BBOX)
     foreign = client.get("/api/offline/packs", HTTP_SEC_FETCH_SITE="cross-site", **headers)
     assert foreign.status_code == 403
@@ -237,31 +287,32 @@ def test_both_web_servers_serve_only_pack_files_to_this_site() -> None:
 
 def test_a_later_area_is_a_pack_of_its_own(settings) -> None:
     """Southwest Florida (the owner, 2026-11-23) is its own pack, its box the outline, with
-    nothing cut out of it; the home regions are unchanged."""
-    assert [r.id for r in offline_packs.regions()] == [r.id for r in offline_packs.REGIONS]
+    nothing cut out of it, far off the home map; the home regions are unchanged."""
+    home_ids = [r.id for r in offline_packs.regions()]
     settings.COVERAGE_AREAS = {
         "dc-baltimore": settings.COVERAGE_BBOX,
         "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
     }
     *home, florida = offline_packs.regions()
-    assert [r.id for r in home] == [r.id for r in offline_packs.REGIONS]
-    assert (florida.id, florida.name) == ("southwest-florida", "Southwest Florida")
+    assert [r.id for r in home] == home_ids
+    assert (florida.id, florida.name, florida.far) == (
+        "southwest-florida",
+        "Southwest Florida",
+        True,
+    )
     area = offline_packs.area_of("southwest-florida")
-    assert area["outline"][0] == area["outline"][-1]
-    assert area["outside_beltway"] is False and area["whole"] is False
-    assert area["separate"] is True and offline_packs.area_of("beltway")["separate"] is False
+    (ring,) = area["shape"][0]
+    box = offline_packs._box_outline(settings.SOUTHWEST_FLORIDA_BBOX)
+    assert len(area["shape"]) == 1 and {tuple(p) for p in ring} == set(box)
+    assert area["far"] is True and offline_packs.area_of("dc-nova")["far"] is False
 
 
-def test_the_valley_and_western_maryland_packs_split_the_strip() -> None:
-    """The two packs over the 2026-12-17 strip meet at the West Virginia line, not repeat."""
+def test_the_valley_and_western_maryland_split_the_strip() -> None:
+    """The two parts over the 2026-12-17 strip meet at the West Virginia line, not repeat."""
     from shapely.geometry import Polygon
     from shapely.geometry import box as shape
 
-    from core.offline_packs import JOINED_REGIONS
-
-    valley = next(r for r in JOINED_REGIONS["virginia"] if r.id == "va-valley")
-    west = next(r for r in JOINED_REGIONS["western-md-pittsburgh"] if r.id == "md-west")
-    a, b = Polygon(valley.outline), Polygon(west.outline)
+    a, b = Polygon(offline_packs._VA_VALLEY), Polygon(offline_packs._MD_WEST)
     assert a.is_valid and b.is_valid
     assert a.intersection(b).area < 1e-9
     assert abs(a.union(b).area - shape(-79.49, 38.2, -78.05, 39.72).area) < 1e-9

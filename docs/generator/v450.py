@@ -143,6 +143,19 @@ to trail descriptions</td><td>Links only</td></tr>""", 1),
     ],
 }
 
+# Map for no signal's larger areas (core/offline_packs.py REGIONS; the owner, 2026-12-20: "We might want to use larger
+# chunks"): six packs in place of eleven, no whole-map pack; Download all takes every area.
+R_PACKS = {
+    "using": [
+        ("""opens a map of the areas (Inside the Beltway, Northern Virginia, Northwest exurbs, Baltimore and suburbs, Southern
+Maryland, Central Virginia, Shenandoah Valley, Western Maryland and West
+Virginia, Greater Pittsburgh and Southwest Florida), where""",
+         """opens a map of the areas (Washington and Northern Virginia, Baltimore and Southern Maryland, Frederick to
+Cumberland, Greater Pittsburgh, Central Virginia and Shenandoah Valley, and Southwest Florida), where""", 1),
+    ],
+}
+
+
 
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
@@ -159,4 +172,5 @@ def apply(name: str, html: str) -> str:
     html = _replace(name, html, R_TIMETABLE)
     html = _replace(name, html, R_COLOURS)
     html = _replace(name, html, R_WMP_TRAILS)
+    html = _replace(name, html, R_PACKS)
     return _replace(name, html, R_CALMER)
