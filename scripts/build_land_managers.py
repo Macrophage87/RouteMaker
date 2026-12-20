@@ -8,7 +8,8 @@ home box lists the land managers of the places its mountain-bike trails lie in
 Input: a JSON list, one object per place, as researched from each manager's own site:
   {"osm_park": the place's OpenStreetMap name (a park, forest or protected area) or null,
    "name", "manager", "url", "words": [names its trails carry, lower case],
-   "cluster_lonlat": [lon, lat] for trails outside any mapped place, else null}
+   "cluster_lonlat": [lon, lat] for trails outside any mapped place, else null,
+   "osm_ids": ["relation/123", ...], optional: which of the places of that name is meant}
 The script reads each place's outline from OpenStreetMap (Overpass) and writes one ring per
 tract, widened about 50 m, to
 src/core/geodata/land-managers-<area>.json, which `more_links` loads.
@@ -83,6 +84,21 @@ def tracts(element: dict) -> list[list[list[float]]]:
     ]
 
 
+def _clip(rings: list, boxes: list) -> list:
+    """The rings cut to each of the area's boxes: land beyond them is another area's."""
+    from shapely.geometry import Polygon, box
+
+    out = []
+    for ring in rings:
+        shape = Polygon(ring).buffer(0)
+        for b in boxes:
+            cut = shape.intersection(box(*b))
+            for part in getattr(cut, "geoms", [cut]):
+                if part.geom_type == "Polygon" and not part.is_empty:
+                    out.append([[round(x, 4), round(y, 4)] for x, y in part.exterior.coords])
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("area")
@@ -115,8 +131,13 @@ def main() -> int:
                 ");out geom;"
             )
             elements += _overpass(query)
+    # A name many parks share ("Riverview Park"): the list's osm_ids pick the one meant.
+    chosen = {i for p in places for i in p.get("osm_ids") or ()}
+    pinned = {p["osm_park"] for p in places if p.get("osm_ids")}
     for element in elements:
         name = element.get("tags", {}).get("name")
+        if name in pinned and f"{element['type']}/{element['id']}" not in chosen:
+            continue
         if name in names:
             found.setdefault(name, []).extend(tracts(element))
     out = []
@@ -130,14 +151,7 @@ def main() -> int:
             lon, lat = p["cluster_lonlat"]
             w, s_, e, n = lon - CLUSTER_HALF, lat - CLUSTER_HALF, lon + CLUSTER_HALF, lat + CLUSTER_HALF
             rings = [[[w, s_], [e, s_], [e, n], [w, n], [w, s_]]]
-        rings = [
-            r
-            for r in rings
-            if min(x for x, _ in r) <= east
-            and west <= max(x for x, _ in r)
-            and min(y for _, y in r) <= north
-            and south <= max(y for _, y in r)
-        ]
+        rings = _clip(rings, area["boxes"])
         words = sorted({p["name"].lower(), *(w.lower() for w in p.get("words") or ())})
         out.append(
             {

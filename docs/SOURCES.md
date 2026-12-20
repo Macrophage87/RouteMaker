@@ -2082,3 +2082,9 @@ boundaries; core/report_log.py).
   two do; a place's name counts only inside its outline. Unplaced trails get no link.
   `src/core/geodata/land-managers-western-md-pittsburgh.json`, written by
   `scripts/build_land_managers.py`. Links only.
+- **More Virginia trail land managers** (the owner, 2026-12-20, as above): 75 more places in
+  Virginia beyond the home box (Virginia State Parks, the George Washington National Forest,
+  Shenandoah National Park, NPS battlefields, Virginia DWR and Forestry, Richmond, Henrico,
+  Chesterfield, Hanover, Albemarle, Charlottesville, Harrisonburg, Williamsburg, Newport News and
+  other parks), placed by their OpenStreetMap outlines as above, read 2026-12-20;
+  `src/core/geodata/land-managers-virginia.json`. Links only.

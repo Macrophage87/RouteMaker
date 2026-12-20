@@ -117,7 +117,8 @@ R_COLOURS = {
 # The owner, 2026-12-20: "The new areas still point to MORE, which isn't correct. Try to find a land
 # manager or some relevant map every time you add a mountain trail." Western Maryland, Pittsburgh
 # and West Virginia trails link to their land managers (src/core/geodata/
-# land-managers-western-md-pittsburgh.json), placed by the outline of the park or forest they lie in.
+# land-managers-western-md-pittsburgh.json), placed by the outline of the park or forest they lie in;
+# Virginia's trails too (land-managers-virginia.json).
 R_WMP_TRAILS = {
     "trails": [
         ("""Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
@@ -128,12 +129,17 @@ Allegheny County Parks).</li>""", 1),
 Virginia beyond the DC area, the panel links""",
          """In Florida, and
 beyond the DC area, the panel links""", 1),
+        ("""A Virginia trail is matched by its name, or by a box around its trail system
+where a name is shared (Belle Isle) or a long trail leaves the land manager's ground (the Tuscarora),
+so one whose park the list does not name has no link.</li>""",
+         """A trail is placed by its name or by the park or forest it lies in; one outside them all has no
+link.</li>""", 1),
     ],
     "acknowledgements": [
         ("""<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>""",
          """<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>
-<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers</th><td>Links to trail
-descriptions</td><td>Links only</td></tr>""", 1),
+<tr><th scope="row">Western Maryland, Pittsburgh, West Virginia and more Virginia trail land managers</th><td>Links
+to trail descriptions</td><td>Links only</td></tr>""", 1),
     ],
 }
 

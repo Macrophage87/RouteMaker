@@ -124,6 +124,23 @@ export const TRAIL_LINK_SITES = [
   "https://www.shaler.org/",
   "https://www.trailpittsburgh.org/",
   "https://www.westmorelandcountypa.gov/",
+  // Virginia by outline (src/core/geodata/land-managers-virginia.json).
+  "https://dof.virginia.gov/",
+  "https://dwr.virginia.gov/",
+  "https://gloucesterva.gov/",
+  "https://harrisonburgva.gov/",
+  "https://henrico.gov/",
+  "https://www.battlefields.org/",
+  "https://www.charlottesville.gov/",
+  "https://www.chesterfield.gov/",
+  "https://www.fluvanna.gov/",
+  "https://www.hanovercounty.gov/",
+  "https://www.kernstownbattle.org/",
+  "https://www.nnva.gov/",
+  "https://www.rva.gov/",
+  "https://www.williamsburgva.gov/",
+  "https://www.winchesterva.gov/",
+  "https://www.yorkcounty.gov/",
 ];
 
 /**
