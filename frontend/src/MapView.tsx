@@ -109,6 +109,7 @@ import { PENN_COLOUR, RAIL_STATIONS, stationById } from "./lib/railData.ts";
 import { ROUTE_NAME_LAYER_ID, addRouteNames, routeNameField, setRouteNames, type RouteNamesMap } from "./lib/routeNames.ts";
 import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeatures, routeMileLayers } from "./lib/routeMiles.ts";
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
+import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
@@ -2601,6 +2602,32 @@ export function MapView(props: Props) {
       }),
     [],
   );
+
+  // The trail areas' badges zoomed out (stressStyle.js MTB_AREA, lib/mtbAreas.ts): worked out again as the map comes to
+  // rest, and when the units change (their length says miles or kilometres).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    // Loaded after the first screen (lib/sizeBudgetPlugin.mjs): until then no badge shows, and with no signal none does.
+    let stop = () => {};
+    let gone = false;
+    void import("./lib/mtbAreas.ts")
+      .then(({ syncMtbAreas }) => {
+        if (gone) return;
+        const areas = syncMtbAreas(map as unknown as MtbAreaMap);
+        const offUnits = subscribeUnits(areas.mark);
+        areas.mark();
+        stop = () => {
+          offUnits();
+          areas.stop();
+        };
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, []);
 
   // The "Topo lines" layer (OWNER-DECISIONS 454; lib/topoLines.ts): added the first time it is shown,
   // then shown or hidden in place. Its own listener on "load" runs after the one above that sets `loaded`.

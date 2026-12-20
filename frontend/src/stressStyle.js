@@ -1846,43 +1846,90 @@ export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", 
 
 /**
  * THE TRAIL AREAS ZOOMED OUT (the owner, 2026-12-20: "When zoomed out and mtb is shown, maybe put an icon where the
- * trails are, so people can zoom to them."). Below MTB_MIN_ZOOM, where no trail's line or sign draws (but in Mountain
- * Bike's thin overview line), a small badge marks where trails are: a brown rounded square (the unrated trails'
- * colour, darker and larger with the accessibility switch) in the signs' white outline, with two white peaks
- * (lib/mtbSigns.ts draws it). One per line (`line-center`), upright to the screen whatever the trail's
- * bearing or the map's pitch, and MapLibre's collision with a wide `padding` (by zoom, our default) thins a park's
- * many trails to about one badge. It sits under the base map's labels, which are placed first and win (a badge only
- * shows where none is), and the badges collide with each other: an ignored placement would leave them out of the
- * collision grid, so none would thin another. A tap on the badge itself (its anchor, lib/mapGlue.ts mtbAreaAt, not
- * the padded collision box MapLibre's query hits) eases the map there to `zoom`, where the trails and their signs
- * draw (MapView, lib/mapGlue.ts zoomToMtbArea). Same trails as the signs; every one in Mountain Bike.
+ * trails are, so people can zoom to them."; then "Given the sparsity, maybe something to indicate the number and
+ * difficulty of trails in the area too."). Below MTB_MIN_ZOOM, where no trail's line or sign draws (but in Mountain
+ * Bike's thin overview line), a badge marks each trail area: the trails the tiles carry in view, measured within their
+ * own tile and joined into areas by distance (lib/mtbAreas.ts, `joinM`, our default), so a park's trails are one badge
+ * whatever the zoom. The badge is a brown rounded square with two white peaks, and under it, in the same white outline,
+ * a bar split by the area's trail length at each difficulty in the levels' colours (an unrated trail's brown, last);
+ * beside it the area's length ("14 mi", "23 km" in metric). Darker and larger with the accessibility switch.
+ * The badges are drawn from a GeoJSON source of their own (MTB_AREA_SOURCE_ID) over the base map's labels, which give
+ * way to them, and never hide each other: where two would overlap at the zoom shown, the longer area's stays
+ * (lib/mtbAreas.ts thinAreas); an area under `minM` is left out below `smallZoom` (our defaults). A tap on a badge
+ * fits the map to its area, from `zoom` (where the trails and their signs draw) to `maxZoom` (lib/mapGlue.ts
+ * zoomToMtbArea). Same trails as the signs; every one in Mountain Bike.
  */
 export const MTB_AREA_LAYER_ID = "mtb-trail-areas";
-export const MTB_AREA = { px: 20, radius: 5, padding: ["interpolate", ["linear"], ["zoom"], MTB_MODE_MIN_ZOOM, 24, MTB_MIN_ZOOM - 1, 60], zoom: MTB_MIN_ZOOM + 1 };
-/** The badge's map image, plain or the accessibility switch's (larger, darker). */
-export const mtbAreaImageId = (strong = accessibilityOn()) => `mtb-area${strong ? "-strong" : ""}`;
+export const MTB_AREA_SOURCE_ID = "mtb-trail-areas";
+export const MTB_AREA = {
+  px: 20,
+  radius: 5,
+  // The bar under the badge, in CSS px from the badge's middle: its coloured part `width` by `height`, `top` down.
+  bar: { width: 20, height: 5, top: 13, radius: 2, minPx: 2 },
+  text: { size: 13, strongSize: 15, haloWidth: 2, gap: 3 },
+  joinM: 600,
+  minM: 805,
+  smallZoom: 10,
+  zoom: MTB_MIN_ZOOM + 1,
+  maxZoom: 15,
+};
 
-/** The trail areas' layer: z7-11, a badge per trail, thinned by collision. */
-export function mtbAreaLayers(sourceId = "stress", when = DEFAULT_WHEN, strong = accessibilityOn()) {
+/** The trails the areas count, for the tiles' query: the ones the signs mark, or in Mountain Bike every one, as the overview line. */
+export function mtbAreaTrailFilter(when = fadeWhen, routable = routableMtb ?? MTB_TRAILS_ROUTABLE) {
+  const off = typeof routable === "number" ? [] : routable ? [["boolean", false]] : [];
+  return ["all", drawnAt(when), isMtbTrail, ...off];
+}
+
+/** The badges' layout, plain or with the accessibility switch: each badge's own image (`image`) and length (`label`). */
+export function mtbAreaLayout(strong = accessibilityOn()) {
+  const scale = strong ? MTB_SIGN.strongScale : 1;
+  const { bar, text } = MTB_AREA;
+  const half = MTB_AREA.px / 2 + MTB_SIGN.outline;
+  const size = strong ? text.strongSize : text.size;
+  return {
+    "icon-image": ["get", "image"],
+    // The image runs from the badge's top to the bar's foot: moved down so the badge's middle is on the trail.
+    "icon-offset": [0, ((bar.top + bar.height + MTB_SIGN.outline - half) / 2) * scale],
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": false,
+    "icon-rotation-alignment": "viewport",
+    "icon-pitch-alignment": "viewport",
+    "text-field": ["get", "label"],
+    "text-font": [MTB_LABEL.font],
+    "text-size": size,
+    "text-anchor": "left",
+    "text-offset": [(half * scale + text.gap) / size, 0],
+    "text-allow-overlap": true,
+    "text-ignore-placement": false,
+    "text-pitch-alignment": "viewport",
+    "text-rotation-alignment": "viewport",
+  };
+}
+
+/** The badges' text: the trails' brown (darker with the switch) on a white halo, 4.5:1 or more (mtbAreas.test.ts). */
+export function mtbAreaTextPaint(strong = accessibilityOn()) {
+  return {
+    "text-color": strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color,
+    "text-halo-color": "#ffffff",
+    "text-halo-width": MTB_AREA.text.haloWidth * (strong ? MTB_SIGN.strongScale : 1),
+  };
+}
+
+/** The badges' features only: every one carries its image. */
+const MTB_AREA_FILTER = ["has", "image"];
+
+/** The trail areas' layer: z7-11, a badge per area (lib/mtbAreas.ts fills its source). */
+export function mtbAreaLayers(_sourceId = "stress", _when = DEFAULT_WHEN, strong = accessibilityOn()) {
   return [
     {
       id: MTB_AREA_LAYER_ID,
       type: "symbol",
-      source: sourceId,
-      "source-layer": STRESS_TILE_LAYER,
+      source: MTB_AREA_SOURCE_ID,
       minzoom: MTB_MODE_MIN_ZOOM,
       maxzoom: MTB_MIN_ZOOM,
-      filter: stressFilters(when)[MTB_AREA_LAYER_ID],
-      layout: {
-        "symbol-placement": "line-center",
-        "icon-image": mtbAreaImageId(strong),
-        "icon-allow-overlap": false,
-        "icon-ignore-placement": false,
-        "icon-padding": MTB_AREA.padding,
-        "icon-rotation-alignment": "viewport",
-        "icon-pitch-alignment": "viewport",
-      },
-      paint: {},
+      filter: MTB_AREA_FILTER,
+      layout: mtbAreaLayout(strong),
+      paint: mtbAreaTextPaint(strong),
     },
   ];
 }
@@ -2055,8 +2102,8 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
   filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
   filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
-  // The trail areas' badges (2026-12-20): the trails the signs mark, or in Mountain Bike every one, as the overview line.
-  filters[MTB_AREA_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...(upTo !== null ? [] : off)];
+  // The trail areas' badges: their own features (lib/mtbAreas.ts), the trails' filter having picked what they count.
+  filters[MTB_AREA_LAYER_ID] = MTB_AREA_FILTER;
   filters[MTB_TRAIL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
   filters[MTB_TRAIL_CASING_LAYER_ID] = filters[MTB_TRAIL_LAYER_ID];
   for (const { level } of MTB_LEVELS) {
@@ -2785,20 +2832,25 @@ function fadedIn(id, state = levelFilter, routable = routableMtb ?? MTB_TRAILS_R
   const mtbLevel = MTB_LEVEL_LAYER.exec(id)?.[1];
   if (mtbLevel) return state.mtb.includes(Number(mtbLevel)) || null;
   if (id === MTB_TRAIL_LAYER_ID || id === MTB_TRAIL_CASING_LAYER_ID) return state.mtb.includes(MTB_UNRATED_KEY) || null;
-  if (id === MTB_SIGN_LAYER_ID || id === MTB_AREA_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
+  if (id === MTB_SIGN_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
+  // A trail area's badge stands for its trails: faded when every difficulty it has is (lib/mtbAreas.ts `has_` properties).
+  if (id === MTB_AREA_LAYER_ID) return state.mtb.length > 0 ? ["all", ...FILTER_KEYS.mtb.filter((k) => !state.mtb.includes(k)).map((k) => ["!", ["get", `has_${k}`]])] : null;
   if (id === TRAIL_LABEL_LAYER_ID) return state.levels.includes(1) || state.facilities.includes("path") || null;
   return undefined;
 }
 
 /** The opacity property the key fades in a layer: a line's, a sign's icon, or a name's text. */
 export const opacityProperty = (layer) => (layer.type !== "symbol" ? "line-opacity" : layer.layout?.["icon-image"] ? "icon-opacity" : "text-opacity");
+/** Every opacity property the key fades in a layer: as opacityProperty, and a badge's text with its icon. */
+export const opacityProperties = (layer) => (layer.type === "symbol" && layer.layout?.["icon-image"] && layer.layout?.["text-field"] ? ["icon-opacity", "text-opacity"] : [opacityProperty(layer)]);
 
 /** An overlay layer with what the key faded in it at FADED_OPACITY (paint opacity only); the same layer while nothing is. */
 export function fadeOverlayLayer(layer, state = levelFilter) {
   const faded = fadedIn(layer.id, state);
   if (!faded) return layer;
-  const name = opacityProperty(layer);
-  return { ...layer, paint: { ...layer.paint, [name]: fadedOpacity(layer.paint?.[name], faded) } };
+  const paint = { ...layer.paint };
+  for (const name of opacityProperties(layer)) paint[name] = fadedOpacity(layer.paint?.[name], faded);
+  return { ...layer, paint };
 }
 
 /**
@@ -2808,7 +2860,7 @@ export function fadeOverlayLayer(layer, state = levelFilter) {
 export function overlayOpacities(when = DEFAULT_WHEN) {
   return stressOverlayLayers("stress", when)
     .filter((layer) => fadedIn(layer.id) !== undefined)
-    .map((layer) => [layer.id, opacityProperty(layer), layer.paint?.[opacityProperty(layer)]]);
+    .flatMap((layer) => opacityProperties(layer).map((name) => [layer.id, name, layer.paint?.[name]]));
 }
 
 /** Off unless the rider turned it on: the default hides painted lanes on LTS 4 and Avoid. */

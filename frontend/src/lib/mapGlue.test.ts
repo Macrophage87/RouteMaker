@@ -41,7 +41,7 @@ import {
   type OverlayMap,
   EMPTY_HAZARDS,
 } from "./mapGlue.ts";
-import { BASEMAP_SOURCE_ID, MASS_SOURCE_ID, STRESS_SOURCE_ID, firstBaseLabel, massSource, stressSource } from "./mapStyle.ts";
+import { BASEMAP_SOURCE_ID, MASS_SOURCE_ID, STRESS_SOURCE_ID, massSource, stressSource } from "./mapStyle.ts";
 import { HIGH_STRESS_LANE_MIN_TIER, MTB_AREA_LAYER_ID, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, drawnAt, isMtbLayerId, massRideOn, setAccessibility, setHighStressLanes, setMassRide, stressFilters, stressOverlayLayers } from "../stressStyle.js";
 import { ROUTE_BOTTOM_LAYER, railLayers } from "./railLayer.ts";
 import { HAZARD_SOURCE_ID, massLayerIds, massLayers } from "../massStyle.js";
@@ -99,7 +99,7 @@ test("the overlay goes under the first label layer, all of it but the trails' na
   const { map, added } = fakeMap(BASE);
   addStressOverlay(map, "https://example.test", true);
   assert.ok(added.length > 0);
-  for (const a of added) if (a.layer.id !== TRAIL_LABEL_LAYER_ID) assert.equal(a.before, "road-labels");
+  for (const a of added) if (a.layer.id !== TRAIL_LABEL_LAYER_ID && a.layer.id !== MTB_AREA_LAYER_ID) assert.equal(a.before, "road-labels");
 });
 
 test("with the contours added first, the overlay still goes over the base map's roads, under its first label", () => {
@@ -115,7 +115,7 @@ test("with the contours added first, the overlay still goes over the base map's 
   ];
   const { map, added } = fakeMap(layers);
   addStressOverlay(map, "https://example.test", true);
-  for (const a of added) if (a.layer.id !== TRAIL_LABEL_LAYER_ID) assert.equal(a.before, "road-labels", a.layer.id);
+  for (const a of added) if (a.layer.id !== TRAIL_LABEL_LAYER_ID && a.layer.id !== MTB_AREA_LAYER_ID) assert.equal(a.before, "road-labels", a.layer.id);
 });
 
 test("the trails' names go over the base map's labels, which give way to them, and under the app's own layers", () => {
@@ -124,10 +124,10 @@ test("the trails' names go over the base map's labels, which give way to them, a
   const names = (layers: Array<{ id: string; type: string; source?: string }>) => {
     const { map, added } = fakeMap(layers);
     addStressOverlay(map, "https://example.test", true);
-    // The mountain-bike trail areas' badges (2026-12-20) stay under the base map's labels, which win a place over them.
-    const badges = added.find((a) => a.layer.id === MTB_AREA_LAYER_ID)!.before;
-    assert.ok(badges !== undefined && badges === firstBaseLabel(layers), `badges before ${badges}`);
-    return added.find((a) => a.layer.id === TRAIL_LABEL_LAYER_ID)!.before;
+    // The mountain-bike trail areas' badges (2026-12-20) go with them, over the base map's labels, which give way to a badge.
+    const trailNames = added.find((a) => a.layer.id === TRAIL_LABEL_LAYER_ID)!.before;
+    assert.equal(added.find((a) => a.layer.id === MTB_AREA_LAYER_ID)!.before, trailNames);
+    return trailNames;
   };
   assert.equal(names(base), undefined, "on top of a map of the base map's layers alone");
   assert.equal(names([...base, { id: "route-casing", type: "line" }, { id: "rail-names", type: "symbol" }]), "route-casing", "under a route up first");

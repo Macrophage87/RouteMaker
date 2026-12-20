@@ -4,7 +4,7 @@
  * trail, each in a white outline. Drawn pixel by pixel (stationIcons.ts rasterise), so node --test can look at them.
  * The legend's swatches draw the same shapes in SVG from the same numbers (mtbSignShape).
  */
-import { MTB_AREA, MTB_SIGN, MTB_TRAIL, accessibilityOn, mtbAreaImageId, mtbSigns } from "../stressStyle.js";
+import { MTB_AREA, MTB_SIGN, accessibilityOn, mtbSigns } from "../stressStyle.js";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export type MtbSignShape = "circle" | "square" | "diamond" | "double-diamond" | "ring" | "area";
@@ -47,7 +47,7 @@ export function mtbSignShape(shape: MtbSignShape): { width: number; height: numb
       return { width: box, height: box, at: (dx, dy) => pick(Math.abs(Math.hypot(dx, dy) - r), stroke / 2, stroke / 2 + o) };
     }
     case "area": {
-      // The trail areas' badge (stressStyle.js MTB_AREA): a rounded square, two white peaks (drawn as "outline") in it.
+      // The trail areas' badge (stressStyle.js MTB_AREA, lib/mtbAreas.ts mtbAreaIcon): a rounded square, two white peaks (drawn as "outline") in it.
       const { px, radius } = MTB_AREA;
       const h = px / 2;
       const box = 2 * (h + o);
@@ -92,9 +92,20 @@ export function mtbSignIcon(shape: MtbSignShape, colour: string, pixelRatio = 2,
   );
 }
 
-/** Half the trail areas' badge's width on the screen, its outline included, in CSS pixels: larger with the switch. */
-export function mtbAreaHalfSize(strong: boolean = accessibilityOn()): number {
-  return (mtbSignShape("area").width / 2) * (strong ? MTB_SIGN.strongScale : 1);
+/** The trail areas' image's bottom edge, in CSS px below the badge's middle: the bar's foot and its white outline (lib/mtbAreas.ts mtbAreaIcon). */
+export const barFoot = () => MTB_AREA.bar.top + MTB_AREA.bar.height + MTB_SIGN.outline;
+
+export type Box = { left: number; right: number; top: number; bottom: number };
+
+/**
+ * Where a badge draws about its point, in CSS px: the badge and its bar, and its length to the right (stressStyle.js
+ * mtbAreaLayout; the text's width from its letters, at 0.6 of its size each, a little over the font's figures).
+ */
+export function mtbAreaBox(label: string, strong: boolean = accessibilityOn()): Box {
+  const scale = strong ? MTB_SIGN.strongScale : 1;
+  const half = (MTB_AREA.px / 2 + MTB_SIGN.outline) * scale;
+  const size = strong ? MTB_AREA.text.strongSize : MTB_AREA.text.size;
+  return { left: -half, right: half + MTB_AREA.text.gap + label.length * size * 0.6, top: -half, bottom: barFoot() * scale };
 }
 
 /** The parts of a MapLibre map the signs' images use. */
@@ -118,11 +129,5 @@ export function addMtbSignImages(map: SignImageMap, pixelRatio: number = signPix
     if (map.hasImage(sign.id)) continue;
     const { pixelRatio: ratio, ...image } = mtbSignIcon(sign.shape, sign.color, pixelRatio, sign.scale);
     map.addImage(sign.id, image, { pixelRatio: ratio });
-  }
-  // The trail areas' badge (2026-12-20), plain and the switch's.
-  for (const strong of [false, true]) {
-    if (map.hasImage(mtbAreaImageId(strong))) continue;
-    const { pixelRatio: ratio, ...image } = mtbSignIcon("area", strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, pixelRatio, strong ? MTB_SIGN.strongScale : 1);
-    map.addImage(mtbAreaImageId(strong), image, { pixelRatio: ratio });
   }
 }
