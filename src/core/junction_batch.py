@@ -50,6 +50,7 @@ import gzip
 import json
 import math
 import os
+import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -377,13 +378,79 @@ def read_items(folder: Path, wanted: set[str] | None = None) -> Iterator[dict]:
                 yield item
 
 
-def read_priority(folder: Path) -> list[dict]:
-    """priority.tsv's rows, in its order, or [] where there is none (a canary's folder)."""
+def read_priority(folder: Path) -> Iterator[dict]:
+    """priority.tsv's rows, in its order, streamed (none where there is no list: a canary's
+    folder). The whole list as dicts would not fit the worker (812,148 rows, ~700 MB)."""
     path = folder / "priority.tsv"
     if not path.is_file():
-        return []
+        return
     with open(path, encoding="utf-8", newline="") as rows:
-        return list(csv.DictReader(rows, delimiter="\t"))
+        yield from csv.DictReader(rows, delimiter="\t")
+
+
+def _priority_columns(folder: Path, wanted: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
+    """The `wanted` cells of each row of priority.tsv, in its order, as tuples."""
+    path = folder / "priority.tsv"
+    if not path.is_file():
+        return
+    with open(path, encoding="utf-8", newline="") as lines:
+        rows = csv.reader(lines, delimiter="\t")
+        header = next(rows, None) or []
+        at = [header.index(c) for c in wanted]
+        for row in rows:
+            if row:
+                yield tuple(row[k] if k < len(row) else "" for k in at)
+
+
+_ORDER_CACHE: dict[Path, tuple[tuple[int, int], list[tuple[str, str]]]] = {}
+
+
+def priority_order(folder: Path) -> list[tuple[str, str]] | None:
+    """(tier, junction) of each row priority.tsv sends to the raters (rate "yes"), in its
+    order, or None where there is no list. Kept for the process while the file is unchanged:
+    `run` asks for it every round, and it is ~100,000 short tuples, not the 812,148 rows."""
+    path = folder / "priority.tsv"
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    key = (stat.st_mtime_ns, stat.st_size)
+    cached = _ORDER_CACHE.get(path)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    order = [
+        (sys.intern(tier), junction)
+        for tier, junction, rate in _priority_columns(folder, ("tier", "junction", "rate"))
+        if rate == "yes"
+    ]
+    _ORDER_CACHE.clear()  # one work folder a process: never two lists held
+    _ORDER_CACHE[path] = (key, order)
+    return order
+
+
+def _first_pass_order(folder: Path, tiers: set[str]) -> list[str]:
+    """The junctions a first pass rates, in priority order: those priority.tsv sends to the
+    raters in `tiers`, or every item's where there is no list."""
+    listed = priority_order(folder)
+    if listed is None:
+        return [i["id"] for i in read_items(folder)]
+    return [junction for tier, junction in listed if tier in tiers]
+
+
+def quiet_members(folder: Path, wanted: set[str]) -> dict[str, tuple[str, str]]:
+    """{junction: (its quiet group's representative, group)} for each member of a group with a
+    representative where the member or the representative is in `wanted`. Read in two passes
+    over priority.tsv, so only those members are held, not the ~540,000 quiet junctions."""
+    reps: dict[str, str] = {}
+    for junction, group, rate in _priority_columns(folder, ("junction", "group", "rate")):
+        if group and rate == "yes":
+            reps[group] = junction
+    out: dict[str, tuple[str, str]] = {}
+    for junction, group in _priority_columns(folder, ("junction", "group")):
+        rep = reps.get(group) if group else None
+        if rep is not None and (junction in wanted or rep in wanted):
+            out[junction] = (rep, group)
+    return out
 
 
 def read_answers(folder: Path) -> dict[str, dict[str, dict]]:
@@ -529,11 +596,7 @@ def candidates(
     is_open = _open(found, held, pass_)
     tiers = set(tiers)
     if pass_ == "first":
-        rows = read_priority(folder)
-        if rows:
-            order = [r["junction"] for r in rows if r["tier"] in tiers and r["rate"] == "yes"]
-        else:
-            order = [i["id"] for i in read_items(folder)]
+        order = _first_pass_order(folder, tiers)
         order = [j for j in order if "first" not in answers.get(j, {}) and is_open(j)]
     elif pass_ == "review":
         order = [j for j, a in answers.items() if "first" in a and "review" not in a and is_open(j)]
@@ -1151,12 +1214,7 @@ def take(
             raise ValueError(f"the slice name {out.name} is in use already: name a new slice")
         answers = read_answers(folder)
         held = pending(found, folder)["first"] | set(read_taken(folder))
-        rows = read_priority(folder)
-        tiers = set(tiers)
-        if rows:
-            order = [r["junction"] for r in rows if r["tier"] in tiers and r["rate"] == "yes"]
-        else:
-            order = [i["id"] for i in read_items(folder)]
+        order = _first_pass_order(folder, set(tiers))
         chosen = []
         for junction in reversed(order):
             if len(chosen) >= count:
@@ -1307,10 +1365,8 @@ def totals(folder: Path, found: Mapping) -> dict:
     answers = read_answers(folder)
     out_now = pending(found, folder)["first"]
     taken = set(read_taken(folder))
-    rows = read_priority(folder)
-    if rows:
-        listed = [(r["tier"], r["junction"]) for r in rows if r["rate"] == "yes"]
-    else:
+    listed = priority_order(folder)
+    if listed is None:
         listed = [("all", i["id"]) for i in read_items(folder)]
     tiers: dict[str, dict[str, int]] = {}
     seen = set()
@@ -1390,16 +1446,9 @@ def export(folder: Path, out: Path) -> dict[str, int]:
     from .models import JunctionRater
 
     answers = read_answers(folder)
-    # Each quiet group's members take its representative's rating (`junction_priority`).
-    members: dict[str, list[str]] = {}
-    reps: dict[str, str] = {}
-    for row in read_priority(folder):
-        if row.get("group"):
-            members.setdefault(row["group"], []).append(row["junction"])
-            if row["rate"] == "yes":
-                reps[row["group"]] = row["junction"]
-    rep_of = {m: (reps[g], g) for g, ms in members.items() if g in reps for m in ms}
     rated = {j for j, a in answers.items() if final(a)}
+    # Each quiet group's members take its representative's rating (`junction_priority`).
+    rep_of = quiet_members(folder, rated)
     new = rated | {m for m, (rep, _) in rep_of.items() if rep in rated}
     out.mkdir(parents=True, exist_ok=True)
     facts = {}
