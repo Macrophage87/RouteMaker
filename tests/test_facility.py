@@ -559,7 +559,7 @@ def test_a_road_with_its_own_unnamed_tracks_beside_it_is_taken_to_say_separate()
     from routemaker.facility import roads_with_bikeway_beside, roads_with_own_track, separate_pairs
 
     road, east, west = _new_jersey_avenue()
-    assert roads_with_own_track([road, east, west]) == {1436863291}
+    assert roads_with_own_track([road, east, west]) == ({1436863291}, {1052356673, 1052366302})
     assert separate_pairs([road, east, west]) == ({1052356673, 1052366302}, {1436863291})
     assert roads_with_bikeway_beside([road, east, west]) == {1436863291}
     # One track on one side is enough: the tag, and this, speak for the whole way.
@@ -577,6 +577,11 @@ def test_a_road_with_its_own_unnamed_tracks_beside_it_is_taken_to_say_separate()
         {"highway": "cycleway", "foot": "designated"},
         # A footway a bicycle may merely use is no bike way.
         {"highway": "footway", "bicycle": "yes"},
+        # A bare cycleway beside a suburban road, saying nothing of walkers, is a path.
+        {"highway": "cycleway"},
+        {"highway": "cycleway", "bicycle": "designated"},
+        # A segregated path shared with walkers is a shared-use path, not a track.
+        {"highway": "path", "bicycle": "designated", "foot": "designated", "segregated": "yes"},
         # A trail named for itself is its own.
         {"highway": "cycleway", "bicycle": "designated", "foot": "no",
          "name": "Metropolitan Branch Trail"},
@@ -587,7 +592,7 @@ def test_only_an_unnamed_bike_way_beside_a_road_makes_it_separate(tags):
 
     road = (1, dict(NJ_AVENUE_TAGS), _line(-77.0165, 38.9105))
     beside = (2, tags, _line(-77.0165, 38.9105 + 8 / 111_195))
-    assert roads_with_own_track([road, beside]) == set()
+    assert roads_with_own_track([road, beside]) == (set(), set())
     assert separate_pairs([road, beside])[1] == set()
     assert roads_with_bikeway_beside([road, beside]) == set()
 
@@ -600,9 +605,53 @@ def test_a_track_must_run_along_most_of_the_road_way():
     road, east, _west = _new_jersey_avenue()
     # The next block: 110 m on, of which the track overlaps the first 10 m.
     onward = (2, dict(NJ_AVENUE_TAGS), _line(-77.0165 + 0.0010 - 0.000115, 38.9105, n=6))
-    assert roads_with_own_track([road, onward, east]) == {1436863291}
+    assert roads_with_own_track([road, onward, east])[0] == {1436863291}
     unnamed = (3, {"highway": "tertiary"}, _line(-77.0165, 38.9105))
-    assert roads_with_own_track([unnamed, east]) == set()
+    assert roads_with_own_track([unnamed, east]) == (set(), set())
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"highway": "cycleway", "is_sidepath": "yes"},
+        {"highway": "path", "bicycle": "designated", "separation": "kerb"},
+    ],
+)
+def test_a_sidepath_or_a_physically_separated_bike_way_is_a_track(tags):
+    from routemaker.facility import roads_with_own_track
+
+    road = (1, dict(NJ_AVENUE_TAGS), _line(-77.0165, 38.9105))
+    beside = (2, tags, _line(-77.0165, 38.9105 + 8 / 111_195))
+    assert roads_with_own_track([road, beside]) == ({1}, {2})
+
+
+def test_a_road_taken_to_say_separate_speaks_only_for_its_own_tracks():
+    """A shared path on the far side of the road stays the off-road path it is."""
+    from routemaker.facility import separate_pairs
+
+    road, east, _west = _new_jersey_avenue()
+    shared = (9, {"highway": "path", "bicycle": "designated", "foot": "designated"},
+              _line(-77.0165, 38.9105 - 8 / 111_195))  # fmt: skip
+    assert separate_pairs([road, east, shared]) == ({1052356673}, {1436863291})
+
+
+def test_two_tracks_over_the_same_short_stretch_do_not_add_up():
+    """Two tracks beside the same 40% of the road way: 40%, not 80%."""
+    from routemaker.facility import roads_with_own_track
+
+    road = (1, dict(NJ_AVENUE_TAGS), _line(-77.0165, 38.9105, n=11))
+    north = (2, dict(NJ_TRACK_TAGS), _line(-77.0165, 38.9105 + 8 / 111_195, n=5))
+    south = (3, dict(NJ_TRACK_TAGS), _line(-77.0165, 38.9105 - 8 / 111_195, n=5)[::-1])
+    assert roads_with_own_track([road, north, south]) == (set(), set())
+
+
+def test_a_road_with_its_own_painted_lane_is_not_taken_to_say_separate():
+    from routemaker.facility import roads_with_own_track, separate_pairs
+
+    road, east, west = _new_jersey_avenue()
+    painted = (road[0], {**road[1], "cycleway:right": "lane"}, road[2])
+    assert roads_with_own_track([painted, east, west]) == (set(), set())
+    assert separate_pairs([painted, east, west]) == (set(), set())
 
 
 def test_beside_is_within_twenty_metres():

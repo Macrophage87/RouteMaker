@@ -1058,6 +1058,9 @@ class RebuildContext:
     # The trails beside a road that maps its bikeway separately (`facility.beside_separate_roads`),
     # worked out once after the overrides for the facts-changed report and the facility pass.
     beside_separate: set[int] | None = None
+    # The roads taken to say `cycleway*=separate` and their own tracks
+    # (`facility.roads_with_own_track`), worked out once after the overrides for both.
+    own_track: tuple[set[int], set[int]] | None = None
     # The class the map shows where it is not `facility_by_way`'s: a contraflow-only
     # lane (`facility.shown_facility`; the review of 17f69082). Display only.
     facility_shown_by_way: dict[int, str] = field(default_factory=dict)
@@ -4428,11 +4431,20 @@ def build_handlers(
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
 
+    def own_track() -> tuple[set[int], set[int]]:
+        """`facility.roads_with_own_track` over the extract, once (after the overrides)."""
+        if context.own_track is None:
+            context.own_track = facility.roads_with_own_track(
+                [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
+            )
+        return context.own_track
+
     def beside_separate() -> set[int]:
         """`facility.beside_separate_roads` over the extract, once (after the overrides)."""
         if context.beside_separate is None:
             context.beside_separate = facility.beside_separate_roads(
-                [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
+                [(way.osm_id, way.tags, way.coordinates) for way in context.ways],
+                implied=own_track(),
             )
         return context.beside_separate
 
@@ -4447,7 +4459,9 @@ def build_handlers(
             return
         placed_ways = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
         beside = beside_separate()
-        context.separate_roads = facility.roads_with_bikeway_beside(placed_ways)
+        context.separate_roads = facility.roads_with_bikeway_beside(
+            placed_ways, implied=own_track()
+        )
         context.short_paths_hidden = set()
         # By their place: the roads inside a military base, many with no access
         # tag of their own (the Pentagon's; OWNER-DECISIONS 88), every way inside
