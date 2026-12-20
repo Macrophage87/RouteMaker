@@ -1049,6 +1049,9 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
     - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
     - USFS, Monongahela National Forest, Alerts, <https://www.fs.usda.gov/r09/monongahela/alerts> (`monnf`)
+    - PennDOT District 9, Detours, <https://www.pa.gov/agencies/penndot/regional-offices/district-9/detours> (`pdd9det`; added 2026-12-20)
+    - Ross Township news flash, <https://www.ross.pa.us/CivicAlerts.aspx> (`ross`; added 2026-12-20)
+    - Butler Freeport Community Trail Council, Notices, <https://butlerfreeporttrail.org/category/notices/> (`bfct`; added 2026-12-20)
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of

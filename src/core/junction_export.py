@@ -211,8 +211,10 @@ def live_pieces(schema: str, wanted: list[tuple[int, ji.Way, tuple[float, float]
                 [
                     [n for n, _, _ in part],
                     [w.id for _, w, _ in part],
-                    [p[0] for _, _, p in part],
-                    [p[1] for _, _, p in part],
+                    # float(): a whole-number coordinate read as int makes a mixed list,
+                    # which psycopg refuses ("cannot dump lists of mixed types").
+                    [float(p[0]) for _, _, p in part],
+                    [float(p[1]) for _, _, p in part],
                 ],
             )
             for (
