@@ -377,7 +377,7 @@ OPTIONAL_PROPERTIES = {
     # NO-BIKE-PATHS (OWNER-DECISIONS 290, 291): `mtb` marks a trail only a
     # mountain bike rides (kept open for Gravel and Mountain Goat, closed for
     # the rest) and `rough` a surface that sheds riders. The map draws an `mtb`
-    # trail in its own not-for-routes look, a line on a ticked white edge, and in no
+    # trail in its own not-for-routes look, a line on a white edge with trail signs, and in no
     # routable layer (452a, superseding 452's hiding and 290(b)'s faint drawing;
     # frontend/src/stressStyle.js, `mtb-trail`); a future MTB mode would draw it
     # as routable. `rough` splits the unpaved ways by colour (the owner, 2026-10-21:

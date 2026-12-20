@@ -15,6 +15,15 @@ import { refreshTiles, revSuffix } from "./tileRev.ts";
 import { t } from "./i18n.ts";
 
 export const BASEMAP_SOURCE_ID = "protomaps";
+
+/**
+ * The base map's first label layer (else the first label of any): what overlays go under. Not an overlay's own label:
+ * the contours' (lib/topoLines.ts) sit under the base map's roads, so a layer put under them is hidden (2026-12-20).
+ */
+export function firstBaseLabel(layers: ReadonlyArray<{ id: string; type: string; source?: string }>): string | undefined {
+  const labels = layers.filter((layer) => layer.type === "symbol");
+  return (labels.find((layer) => layer.source === BASEMAP_SOURCE_ID) ?? labels[0])?.id;
+}
 export const STRESS_SOURCE_ID = "stress";
 export { MASS_SOURCE_ID };
 export const SPRITE_FLAVOR = "light";

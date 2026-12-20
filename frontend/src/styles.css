@@ -7718,6 +7718,12 @@ details.fold > summary .icon {
   overflow-wrap: anywhere;
 }
 
+/* A note's one button (the calmer route's Use it): a full touch target. */
+.note-action {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* Weather along the route (lib/weather.ts): the whole line wraps, so the NWS link is never cut off. */
 .weather-lines .note-line {
   align-items: flex-start;
@@ -12744,7 +12750,7 @@ button.route-note:focus-visible {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 46vh;
+  max-height: min(240px, 46vh);
   background: var(--pack-map-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -12830,11 +12836,6 @@ button.route-note:focus-visible {
 }
 .region-pack-area button {
   min-height: 44px;
-}
-.region-pack-map mask path,
-.region-pack-map mask rect {
-  fill-opacity: 1;
-  stroke: none;
 }
 
 /* The Intervals key (lib/intervals.ts): a short swatch and its words, never the stress key's three columns, which

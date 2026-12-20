@@ -739,7 +739,7 @@ alone. Shape comes first and colour second:
   carry `mtb_level` (1-4, left out when null; `segment.mtb_level` from
   `routemaker.singletrack.mtb_level`, the higher of `mtb:scale` and
   `mtb:scale:imba`, 0 being no level, 456b). `MTB_LEVELS` in `stressStyle.js`
-  holds each level's colour, name, dash (in line widths) and pattern words;
+  holds each level's colour, name, sign shape and sign words;
   `mtbTrailLayers` adds, after the grey dots (now filtered to the trails with
   no `mtb_level`), `mtb-level-casing-1..4` (the shared dark cross-ticks,
   `MTB_LEVEL.tick` in `MTB_LEVEL.tickDash`; 452a) and then
@@ -757,15 +757,15 @@ alone. Shape comes first and colour second:
   nothing but its rating closes it (`pipeline.trail_closures.drawn_singletrack`),
   and hides the rest as before. mtbLevels.test.ts holds each colour at 3:1
   from the base map (`testSupport/baseSurfaces.ts`, shared with
-  mtbTrail.test.ts), each pattern distinct from the others and from every
-  other line pattern on the map, every level unlike every stress tier on
-  dash (gaps 1.5 widths or more) and edge (ticks against a solid casing,
-  in every palette), and the filters. The rebuild writes `mtb_level` on rated singletrack
+  mtbTrail.test.ts), each level's sign a shape of its own (no routable line
+  has a sign), and the filters. The rebuild writes `mtb_level` on rated singletrack
   only (`pipeline.trail_closures.mtb_level`). Since v0.6.0 (the owner could
   hardly see them) every trail is a 3 px line on a solid white edge
   (`MTB_HALO`; `mtb-trail-casing`, `mtb-level-casing-1..4`), unrated as grey
   dashes, over one shared layer of dark cross-ticks (`mtb-trail-ticks`,
   `MTB_TICKS`; LTS 4's casing is white, so the ticks are the 452a mark).
+  Since v0.45.0: solid line + trail sign per level (`MTB_SIGN`,
+  `mtb-trail-signs`); ticks and dashes removed.
 - **Major trail names (2026-10-21).** The owner: "Major off road bike trails
   like the Metropolitan Branch Trail should be named on the map." The tiles
   carry `trail_name` (`core.stress_tiles.trail_name_rule`, format 11) on a
@@ -4895,8 +4895,8 @@ exception is counted as a disagreement with its reason:
   count (review r1: a one-lane ramp took its parent's block and read as 2 to 4
   lanes); the block is the parent road, not the ramp.
 - **E. A bike facility OSM maps as its own way is never written onto the road**
-  (item 190's own exception): where the way has `cycleway*=separate`,
-  `facility.separate_pairs` found its facility's own way beside it, or **any
+  (item 190's own exception): where the way has `cycleway*=separate`, or is
+  taken to (below), `facility.separate_pairs` found its facility's own way beside it, or **any
   other way matched to one of its blocks is so mapped**
   (`agency_roads.block_context`), the agency's track is that way, and writing it
   onto the road rated the motor lanes LTS 1 (review r1: 15th Street NW; review r2:
@@ -4906,6 +4906,11 @@ exception is counted as a disagreement with its reason:
   `bicycle=no`, `bicycle=use_sidepath` or any `cycleway*=no` (review r2: Arizona
   Avenue NW, `cycleway:both=no`) - counted as a disagreement. A painted lane the
   District records is still written there.
+  *A road that does not say `separate`* is taken to (the owner, 2026-12-20, New Jersey
+  Avenue NW, P to Q; `facility.roads_with_own_track`) where its own unnamed bike track
+  (`highway=cycleway` or `bicycle=designated`; `foot=no`, `is_sidepath=yes` or a physical
+  `separation*`; not a sidewalk or shared path) runs beside it for 0.6 of its length, one
+  track's worth; a road with a painted lane of its own is not. Only those tracks turn protected.
 - **Baltimore's speed fills only where OSM has no `maxspeed`** (OWNER-DECISIONS
   184, "Fill gaps only (Recommended)"); DC's posted speed takes precedence
   (item 151). **Baltimore's one-way and lanes are never used** (OWNER-DECISIONS

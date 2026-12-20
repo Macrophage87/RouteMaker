@@ -38,6 +38,8 @@ What is kept, and nothing else (core.transit's docstring has the method):
   later one per band of the service day (core.transit.BANDS), and every trip's departure from the
   first stop by service id, with whether the trip takes a bike (systems.json `bike.vehicle`;
   `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none).
+- **colours:** a rail system's lines by name and their GTFS `route_color` ("Red Line": "#FB1303"),
+  or systems.json `colors` where the feed has none; the map's stations and their cards show them.
 
 Times past 24:00 stay on their service day, as GTFS writes them. The file is the agencies' data,
 derived: it stays on the host and is never committed (docs/SOURCES.md).
@@ -348,6 +350,35 @@ def route_names(feed, metro: bool, long_first: bool = False, line: bool = False)
         else:
             out[row["route_id"]] = short or long or row["route_id"]
     return out
+
+
+_HEX = re.compile(r"^[0-9a-fA-F]{6}$")
+# Feeds that leave route_color unset often write white or black for every route: no line colour.
+_PLACEHOLDER = {"FFFFFF", "000000"}
+# Systems whose stations the map draws itself, in its own colours (frontend/src/rail-data: Metro's
+# lines, the Penn Line): their cards and diamonds take no feed colour, so map and card agree.
+_MAP_DRAWN = {"wmata-rail", "marc"}
+
+
+def route_colours(feed, names: dict[str, str], used: set[str], config: dict) -> dict[str, str]:
+    """A rail system's lines by name, each its GTFS `route_color` as "#RRGGBB" (PRT's "RED LINE":
+    "#FB1303"), only the names a kept pattern runs (`used`). systems.json `colors` (name: hex,
+    with `colors_source`) stands in where the feed gives a line none. A bus's route colours are
+    left out: its stops are rings, and its routes many."""
+    if config["mode"] == "bus" or config.get("id") in _MAP_DRAWN:
+        return {}
+    out: dict[str, str] = {}
+    for row in _rows(feed, "routes.txt"):
+        name = names.get(row["route_id"])
+        colour = (row.get("route_color") or "").strip().lstrip("#").upper()
+        if name in used and name not in out and _HEX.match(colour) and colour not in _PLACEHOLDER:
+            out[name] = f"#{colour}"
+    if len(out) > 1 and len(set(out.values())) == 1:
+        out = {}  # one colour for every line is the feed's default, not the lines' own
+    for name, colour in (config.get("colors") or {}).items():
+        if name in used and name not in out and _HEX.match(colour.lstrip("#")):
+            out[name] = f"#{colour.lstrip('#').upper()}"
+    return dict(sorted(out.items()))
 
 
 def band_index(minute: float) -> int | None:
@@ -831,15 +862,16 @@ def build(
             else:
                 key = station_stop_key(feed, stops, system, config["bike"].get("stations_named"))
             routes, no_bike = kept_routes(feed, config)
+            names = route_names(
+                feed,
+                metro=config.get("stations") == "wmata-map",
+                long_first=config.get("route_name") == "long",
+                line=config.get("route_name") == "line",
+            )
             found = patterns(
                 feed,
                 calendar,
-                route_names(
-                    feed,
-                    metro=config.get("stations") == "wmata-map",
-                    long_first=config.get("route_name") == "long",
-                    line=config.get("route_name") == "line",
-                ),
+                names,
                 key,
                 config["bike"]["vehicle"],
                 routes,
@@ -852,6 +884,7 @@ def build(
                 if config["mode"] != "bus"
                 else {}
             )
+            colours = route_colours(feed, names, {p["route"] for p in found}, config)
         drawn = 0
         for pattern in found:
             line = tracks.get(pattern.pop("shape_id", ""), [])
@@ -872,6 +905,15 @@ def build(
                 f"{config['id']}: no trip says bikes_allowed 1, so a bike boards none of its"
                 " trips: check the feed or set bike.vehicle in systems.json"
             )
+        # The owner, 2026-12-20: "Each line should have a color": a kept rail line left without
+        # one (the feed gives none, systems.json `colors` names none) is drawn in fallback green.
+        if config["mode"] != "bus" and config["id"] not in _MAP_DRAWN:
+            bare = sorted({p["route"] for p in found} - set(colours))
+            if bare:
+                report.append(
+                    f"{config['id']}: no colour for {', '.join(bare)}: add it to systems.json"
+                    " `colors` (with `colors_source`)"
+                )
         for pattern in found:
             pattern["system"] = system
             pattern["trips"] = {str(index[sid]): deps for sid, deps in pattern["trips"].items()}
@@ -883,6 +925,7 @@ def build(
                 **{k: config[k] for k in ("id", "name", "operator", "mode", "words", "credit")},
                 "idle_notes": config.get("idle_notes", False),
                 "bike": config["bike"],
+                **({"colors": colours} if colours else {}),
                 "source": _source(path),
                 **({"last_day": last_day.isoformat()} if last_day is not None else {}),
             }

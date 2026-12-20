@@ -1,16 +1,16 @@
-// The region packs for riding off grid (lib/regionPack.ts): listed, downloaded and checked, kept (one, several or the
-// whole map), deleted, and the one covering the rider opened for a ride.
+// The region packs for riding off grid (lib/regionPack.ts): listed, downloaded and checked, kept (one or several),
+// deleted, the one covering the rider opened for a ride, and a phone's packs from before 2026-12-20 replaced by today's.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { readFileSync } from "node:fs";
 import {
   areaName,
   covers,
   downloadPack,
   downloads,
   fetchPackList,
+  keepCurrent,
   keptPacks,
   lastPackCheck,
   packCheckDue,
@@ -19,6 +19,7 @@ import {
   packRetryWaiting,
   refreshKeptPacks,
   stalePacks,
+  storedAreas,
   mapDateText,
   openPack,
   packFor,
@@ -45,34 +46,40 @@ const GRAPH = { v: 1, nodes: [-77000000, 38900000, -77001000, 38900000], edges: 
 const GZ = gzipSync(JSON.stringify(GRAPH));
 const SHA = createHash("sha256").update(GZ).digest("hex");
 const asBuffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
-// A second pack's bytes: the same network, another file.
+// Other packs' bytes: the same network, other files.
 const GZ2 = gzipSync(JSON.stringify({ ...GRAPH, names: ["Other"] }));
 const SHA2 = createHash("sha256").update(GZ2).digest("hex");
-const GZ3 = gzipSync(JSON.stringify({ ...GRAPH, names: ["Whole"] }));
+const GZ3 = gzipSync(JSON.stringify({ ...GRAPH, names: ["Third"] }));
 const SHA3 = createHash("sha256").update(GZ3).digest("hex");
 
-// Squares for areas: the Beltway in the middle of Northern Virginia's square, which cuts it out; the rest is the box less both.
-const BELTWAY: [number, number][] = [[-77.2, 38.8], [-76.9, 38.8], [-76.9, 39.0], [-77.2, 39.0], [-77.2, 38.8]];
-const NOVA: [number, number][] = [[-78, 38.3], [-76.8, 38.3], [-76.8, 39.1], [-78, 39.1], [-78, 38.3]];
-const url = (id: string) => `/offline-packs/packs-20261115T125405Z/${id}.json.gz`;
+type Ring = [number, number][];
+const square = (w: number, s: number, e: number, n: number): Ring => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+// Washington and Northern Virginia; Baltimore and Southern Maryland east of it, with a hole (ground in no pack, for the
+// test); Frederick to Cumberland across the home box's west edge into Western Maryland; and Southwest Florida, far off.
+const DC_NOVA = square(-78, 38.3, -76.95, 39.1);
+const BALT = square(-76.95, 38.2, -76.02, 39.72);
+const HOLE = square(-76.7, 39.0, -76.5, 39.2);
+const FRED = square(-79.5, 39.1, -76.95, 39.72);
+const FLORIDA = square(-82.75, 25.65, -80.7, 27.45);
+const url = (id: string) => `/offline-packs/packs-20261220T125405Z/${id}.json.gz`;
 const LISTED = {
-  build_id: "20261115T125405Z",
-  built_at: "2026-11-15T12:54:05+00:00",
+  build_id: "20261220T125405Z",
+  built_at: "2026-12-20T12:54:05+00:00",
   graph_v: 1,
   level_factor: [1, 1, 1, 1, 1.2, 1.5, 2, 3, 4, 6, 12],
   box: [-78.05, 38.2, -76.02, 39.72],
   packs: [
-    { id: "beltway", name: "Inside the Beltway", bytes: GZ.byteLength, sha256: SHA, url: url("beltway"), area: { outline: BELTWAY, outside_beltway: false, whole: false } },
-    { id: "nova", name: "Northern Virginia", bytes: GZ2.byteLength, sha256: SHA2, url: url("nova"), area: { outline: NOVA, outside_beltway: true, whole: false } },
-    { id: "rest", name: "Southern Maryland", bytes: 9, sha256: "r", url: url("rest"), area: { outline: null, outside_beltway: false, whole: false } },
-    { id: "all", name: "Everything", bytes: GZ3.byteLength, sha256: SHA3, url: url("all"), area: { outline: null, outside_beltway: false, whole: true } },
+    { id: "dc-nova", name: "Washington and Northern Virginia", bytes: GZ.byteLength, sha256: SHA, url: url("dc-nova"), area: { shape: [[DC_NOVA]], far: false }, replaces: ["beltway", "nova", "all"] },
+    { id: "baltimore-somd", name: "Baltimore and Southern Maryland", bytes: GZ2.byteLength, sha256: SHA2, url: url("baltimore-somd"), area: { shape: [[BALT, HOLE]], far: false }, replaces: ["baltimore", "rest", "all"] },
+    { id: "frederick-cumberland", name: "Frederick to Cumberland", bytes: GZ3.byteLength, sha256: SHA3, url: url("frederick-cumberland"), area: { shape: [[FRED]], far: false }, replaces: ["nw-exurbs", "md-west", "all"] },
+    { id: "southwest-florida", name: "Southwest Florida", bytes: 9, sha256: "f", url: url("southwest-florida"), area: { shape: [[FLORIDA]], far: true }, replaces: [] },
     // Refused: not where the packs are served.
     { id: "evil", name: "Elsewhere", bytes: 1, sha256: "0", url: "https://example.com/x.json.gz" },
   ],
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-const BYTES: Record<string, Buffer> = { [url("beltway")]: GZ, [url("nova")]: GZ2, [url("all")]: GZ3 };
+const BYTES: Record<string, Buffer> = { [url("dc-nova")]: GZ, [url("baltimore-somd")]: GZ2, [url("frederick-cumberland")]: GZ3 };
 const served = (async (u: string) => (BYTES[u] ? new Response(BYTES[u]) : new Response("", { status: 404 }))) as unknown as typeof fetch;
 
 function memoryStore(fail?: Error): PackStore & { bytes: Map<string, ArrayBuffer> } {
@@ -94,17 +101,21 @@ async function listed(): Promise<PackList> {
   return list;
 }
 const pack = (list: PackList, id: string) => list.packs.find((p) => p.id === id)!;
+const settle = async () => {
+  while (downloads().active) await new Promise((r) => setTimeout(r, 1));
+  await new Promise((r) => setTimeout(r, 1));
+};
 
-test("the list: the packs served from /offline-packs/ only, each with its area, and null with no signal or before any are built", async () => {
+test("the list: the packs served from /offline-packs/ only, each with its area and the packs it stands for, and null with no signal or before any are built", async () => {
   const list = await listed();
   assert.deepEqual(
     list.packs.map((p) => p.id),
-    ["beltway", "nova", "rest", "all"],
+    ["dc-nova", "baltimore-somd", "frederick-cumberland", "southwest-florida"],
   );
-  assert.equal(list.buildId, "20261115T125405Z");
-  assert.deepEqual(list.box, [-78.05, 38.2, -76.02, 39.72]);
-  assert.deepEqual(pack(list, "nova").area, { outline: NOVA, outsideBeltway: true, whole: false });
-  assert.equal(pack(list, "all").area?.whole, true);
+  assert.equal(list.buildId, "20261220T125405Z");
+  assert.deepEqual(pack(list, "baltimore-somd").area, { shape: [[BALT, HOLE]], far: false });
+  assert.equal(pack(list, "southwest-florida").area?.far, true);
+  assert.deepEqual(pack(list, "dc-nova").replaces, ["beltway", "nova", "all"]);
   assert.equal(await fetchPackList(async () => json({ error: "not_built" }, 503)), null);
   assert.equal(
     await fetchPackList(async () => {
@@ -117,14 +128,14 @@ test("the list: the packs served from /offline-packs/ only, each with its area, 
 test("a pack is kept only when its checksum matches, and opens to the network for a ride", async () => {
   const list = await listed();
   const store = memoryStore();
-  assert.equal(await downloadPack(pack(list, "beltway"), list, async () => new Response(Buffer.from("not it")), store), "failed");
+  assert.equal(await downloadPack(pack(list, "dc-nova"), list, async () => new Response(Buffer.from("not it")), store), "failed");
   assert.deepEqual(keptPacks(), []);
-  assert.equal(await downloadPack(pack(list, "beltway"), list, served, store), "kept");
+  assert.equal(await downloadPack(pack(list, "dc-nova"), list, served, store), "kept");
   assert.deepEqual(
     keptPacks().map((k) => [k.id, k.bytes]),
-    [["beltway", GZ.byteLength]],
+    [["dc-nova", GZ.byteLength]],
   );
-  const opened = await openPack("beltway", store);
+  const opened = await openPack("dc-nova", store);
   assert.deepEqual(opened?.graph, GRAPH);
   assert.deepEqual(opened?.levelFactor, LISTED.level_factor);
 });
@@ -132,74 +143,43 @@ test("a pack is kept only when its checksum matches, and opens to the network fo
 test("several areas are kept side by side; one or all can be deleted", async () => {
   const list = await listed();
   const store = memoryStore();
-  await downloadPack(pack(list, "beltway"), list, served, store);
-  await downloadPack(pack(list, "nova"), list, served, store);
+  await downloadPack(pack(list, "dc-nova"), list, served, store);
+  await downloadPack(pack(list, "baltimore-somd"), list, served, store);
   assert.deepEqual(
     keptPacks().map((k) => k.id),
-    ["beltway", "nova"],
+    ["dc-nova", "baltimore-somd"],
   );
-  await removePack("beltway", store);
+  await removePack("dc-nova", store);
   assert.deepEqual(
     keptPacks().map((k) => k.id),
-    ["nova"],
+    ["baltimore-somd"],
   );
-  assert.deepEqual([...store.bytes.keys()], ["nova"]);
-  assert.equal(await openPack("beltway", store), null);
+  assert.deepEqual([...store.bytes.keys()], ["baltimore-somd"]);
+  assert.equal(await openPack("dc-nova", store), null);
   await removeAll(store);
   assert.deepEqual(keptPacks(), []);
   assert.equal(store.bytes.size, 0);
 });
 
-test("the whole map, once kept, removes the separate areas (it holds them, in one smaller file)", async () => {
-  const list = await listed();
-  const store = memoryStore();
-  await downloadPack(pack(list, "beltway"), list, served, store);
-  await downloadPack(pack(list, "all"), list, served, store);
-  assert.deepEqual(
-    keptPacks().map((k) => k.id),
-    ["all"],
-  );
-  assert.deepEqual([...store.bytes.keys()], ["all"]);
-});
-
 test("a failed download leaves what was kept; no room says so", async () => {
   const list = await listed();
   const store = memoryStore();
-  await downloadPack(pack(list, "beltway"), list, served, store);
-  assert.equal(await downloadPack({ ...pack(list, "beltway"), sha256: "newer" }, list, async () => new Response("", { status: 502 }), store), "failed");
+  await downloadPack(pack(list, "dc-nova"), list, served, store);
+  assert.equal(await downloadPack({ ...pack(list, "dc-nova"), sha256: "newer" }, list, async () => new Response("", { status: 502 }), store), "failed");
   assert.equal(keptPacks()[0]?.sha256, SHA);
-  assert.ok(store.bytes.get("beltway"));
+  assert.ok(store.bytes.get("dc-nova"));
   const full = memoryStore(new DOMException("full", "QuotaExceededError"));
-  assert.equal(await downloadPack(pack(list, "nova"), list, served, full), "no-room");
-});
-
-test("the one pack v0.27.0 kept is still kept, and is replaced by the same area's download", async () => {
-  items.set("routemaker.regionPack", JSON.stringify({ id: "beltway", name: "Inside the Beltway", buildId: "20261113T050000Z", bytes: 5, sha256: "old", levelFactor: [1] }));
-  const store = memoryStore();
-  store.bytes.set("pack", asBuffer(GZ));
-  assert.deepEqual(
-    keptPacks().map((k) => [k.id, k.key]),
-    [["beltway", "pack"]],
-  );
-  assert.deepEqual((await openPack("beltway", store))?.graph, GRAPH);
-  const list = await listed();
-  await downloadPack(pack(list, "beltway"), list, served, store);
-  assert.deepEqual(
-    keptPacks().map((k) => [k.id, k.key, k.sha256]),
-    [["beltway", "beltway", SHA]],
-  );
-  assert.deepEqual([...store.bytes.keys()], ["beltway"]);
-  assert.equal(items.get("routemaker.regionPack"), undefined);
+  assert.equal(await downloadPack(pack(list, "baltimore-somd"), list, served, full), "no-room");
 });
 
 test("bytes that are not a pack open to nothing, not an error", async () => {
   const list = await listed();
   const store = memoryStore();
-  await downloadPack(pack(list, "beltway"), list, served, store);
-  store.bytes.set("beltway", asBuffer(gzipSync("{}")));
-  assert.equal(await openPack("beltway", store), null);
-  store.bytes.set("beltway", asBuffer(Buffer.from("plain")));
-  assert.equal(await openPack("beltway", store), null);
+  await downloadPack(pack(list, "dc-nova"), list, served, store);
+  store.bytes.set("dc-nova", asBuffer(gzipSync("{}")));
+  assert.equal(await openPack("dc-nova", store), null);
+  store.bytes.set("dc-nova", asBuffer(Buffer.from("plain")));
+  assert.equal(await openPack("dc-nova", store), null);
 });
 
 test("one download at a time: the same pack joins the one under way, another waits its turn", async () => {
@@ -211,11 +191,11 @@ test("one download at a time: the same pack joins the one under way, another wai
     await new Promise((done) => setTimeout(done, 5));
     return served(u);
   }) as unknown as typeof fetch;
-  const first = downloadPack(pack(list, "beltway"), list, slow, store);
-  const again = downloadPack(pack(list, "beltway"), list, slow, store);
-  const second = downloadPack(pack(list, "nova"), list, slow, store);
+  const first = downloadPack(pack(list, "dc-nova"), list, slow, store);
+  const again = downloadPack(pack(list, "dc-nova"), list, slow, store);
+  const second = downloadPack(pack(list, "baltimore-somd"), list, slow, store);
   assert.equal(again, first);
-  assert.deepEqual(downloads(), { active: "beltway", waiting: ["nova"] });
+  assert.deepEqual(downloads(), { active: "dc-nova", waiting: ["baltimore-somd"] });
   assert.equal(await first, "kept");
   assert.equal(await second, "kept");
   assert.equal(fetches, 2);
@@ -229,63 +209,51 @@ test("a pack deleted while it downloads is not kept when it lands; Delete all st
     await new Promise((done) => setTimeout(done, 5));
     return served(u);
   }) as unknown as typeof fetch;
-  const whole = downloadPack(pack(list, "all"), list, slow, store);
-  const area = downloadPack(pack(list, "beltway"), list, slow, store);
+  const one = downloadPack(pack(list, "dc-nova"), list, slow, store);
+  const two = downloadPack(pack(list, "baltimore-somd"), list, slow, store);
   await removeAll(store);
-  assert.equal(await whole, "cancelled");
-  assert.equal(await area, "cancelled");
+  assert.equal(await one, "cancelled");
+  assert.equal(await two, "cancelled");
   assert.deepEqual(keptPacks(), []);
   assert.equal(store.bytes.size, 0);
-  const one = downloadPack(pack(list, "nova"), list, slow, store);
-  await removePack("nova", store);
-  assert.equal(await one, "cancelled");
+  const three = downloadPack(pack(list, "frederick-cumberland"), list, slow, store);
+  await removePack("frederick-cumberland", store);
+  assert.equal(await three, "cancelled");
   assert.deepEqual(keptPacks(), []);
 });
 
-test("an area that lands after the whole map is kept is not kept beside it", async () => {
-  const list = await listed();
-  const store = memoryStore();
-  await downloadPack(pack(list, "all"), list, served, store);
-  assert.equal(await downloadPack(pack(list, "beltway"), list, served, store), "cancelled");
-  assert.deepEqual(
-    keptPacks().map((k) => k.id),
-    ["all"],
-  );
-  assert.deepEqual([...store.bytes.keys()], ["all"]);
-});
-
-test("which area holds a place: the Beltway cut out of the areas around it, the rest the box less the others", async () => {
+test("which area holds a place: inside its polygon and none of its holes; one area across the home box's edge", async () => {
   await listed();
   const downtown: [number, number] = [-77.03, 38.9];
-  const manassas: [number, number] = [-77.47, 38.75];
-  const laPlata: [number, number] = [-76.6, 38.5];
-  assert.ok(covers("beltway", downtown));
-  assert.ok(!covers("nova", downtown), "the Beltway is cut out of Northern Virginia");
-  assert.ok(covers("nova", manassas));
-  assert.ok(covers("rest", laPlata) && !covers("rest", downtown) && !covers("rest", manassas));
-  assert.ok(covers("all", laPlata) && covers("all", downtown));
-  assert.ok(!covers("all", [-80, 38]), "outside the map");
+  const bowie: [number, number] = [-76.73, 38.96];
+  const inHole: [number, number] = [-76.6, 39.1];
+  const frederick: [number, number] = [-77.41, 39.41];
+  const cumberland: [number, number] = [-78.76, 39.65];
+  assert.ok(covers("dc-nova", downtown) && !covers("baltimore-somd", downtown));
+  assert.ok(covers("baltimore-somd", bowie));
+  assert.ok(!covers("baltimore-somd", inHole), "a hole is not the area's");
+  assert.ok(covers("frederick-cumberland", frederick) && covers("frederick-cumberland", cumberland));
+  assert.ok(covers("southwest-florida", [-81.79, 26.14]));
+  assert.ok(!covers("dc-nova", [-80, 38]), "outside the map");
 });
 
 test("a ride opens the kept pack that covers the rider, one at a time; the only one kept where the areas are not known", async () => {
   const list = await listed();
   const store = memoryStore();
-  await downloadPack(pack(list, "beltway"), list, served, store);
-  await downloadPack(pack(list, "nova"), list, served, store);
-  assert.equal(packFor([-77.03, 38.9]), "beltway");
-  assert.equal(packFor([-77.47, 38.75]), "nova");
-  assert.equal(packFor([-76.6, 38.5]), null, "no kept area holds Southern Maryland");
+  await downloadPack(pack(list, "dc-nova"), list, served, store);
+  await downloadPack(pack(list, "frederick-cumberland"), list, served, store);
+  assert.equal(packFor([-77.03, 38.9]), "dc-nova");
+  assert.equal(packFor([-78.76, 39.65]), "frederick-cumberland", "Cumberland, beyond the home box, in the same pack");
+  assert.equal(packFor([-76.73, 38.96]), null, "no kept area holds Bowie");
   const ride = ridePacks(store);
   const first = ride.open([-77.03, 38.9]);
   assert.equal(ride.open([-77.02, 38.91]), first, "held while it still covers");
   assert.deepEqual((await first)?.graph, GRAPH);
-  assert.deepEqual((await ride.open([-77.47, 38.75]))?.graph.names, ["Other"]);
-  // The whole map stands in where no kept area holds the rider.
-  await downloadPack(pack(list, "all"), list, served, store);
-  assert.equal(packFor([-76.6, 38.5]), "all");
+  assert.deepEqual((await ride.open([-77.41, 39.41]))?.graph.names, ["Third"]);
   // Kept before the areas were listed: the only one kept.
+  await removePack("frederick-cumberland", store);
   items.delete("routemaker.regionPackAreas");
-  assert.equal(packFor([-76.6, 38.5]), "all");
+  assert.equal(packFor([-76.73, 38.96]), "dc-nova");
 });
 
 test("the map's date, from the build id", () => {
@@ -293,34 +261,83 @@ test("the map's date, from the build id", () => {
   assert.equal(mapDateText("not a build"), "");
 });
 
-test("each area the server builds has its name in the page's words; any other keeps the server's", () => {
-  const server = readFileSync(new URL("../../../src/core/offline_packs.py", import.meta.url), "utf8");
-  const ids = [...server.matchAll(/^\s+id="([a-z-]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual(ids, ["beltway", "nova", "nw-exurbs", "baltimore", "rest", "all", "va-central", "va-valley", "md-west", "pittsburgh"]);
-  for (const id of ids) assert.notEqual(areaName(id, "x"), "x", id);
-  assert.equal(areaName("shenandoah", "Shenandoah Valley"), "Shenandoah Valley");
+test("an area's name is the page's words for the server's; a name it does not know, as the server gives it", () => {
+  assert.equal(areaName("dc-nova", "Washington and Northern Virginia"), "Washington and Northern Virginia");
+  assert.equal(areaName("somewhere", "Somewhere new"), "Somewhere new");
 });
 
-test("a later map area (Southwest Florida) is its own pack: the whole map neither holds it nor removes it", async () => {
-  const FLORIDA: [number, number][] = [[-82.75, 25.65], [-80.7, 25.65], [-80.7, 27.45], [-82.75, 27.45], [-82.75, 25.65]];
-  const swfl = { id: "southwest-florida", name: "Southwest Florida", bytes: GZ2.byteLength, sha256: SHA2, url: url("southwest-florida"), area: { outline: FLORIDA, outside_beltway: false, whole: false, separate: true } };
-  const list = await fetchPackList(async () => json({ ...LISTED, packs: [...LISTED.packs, swfl] }));
-  assert.ok(list);
-  assert.equal(pack(list, "southwest-florida").area?.separate, true);
-  const bytes = { ...BYTES, [url("southwest-florida")]: GZ2 };
-  const servedToo = (async (u: string) => (bytes[u] ? new Response(bytes[u]) : new Response("", { status: 404 }))) as unknown as typeof fetch;
+// A phone's packs from before 2026-12-20 (the eleven areas and Everything), kept until the packs that stand for them
+// are in, and then deleted, bytes and all.
+const OLD_BELTWAY: Ring = [[-77.2, 38.8], [-76.9, 38.8], [-76.9, 39.0], [-77.2, 39.0], [-77.2, 38.8]];
+const OLD_NOVA: Ring = [[-78, 38.3], [-76.8, 38.3], [-76.8, 39.1], [-78, 39.1], [-78, 38.3]];
+const OLD_AREAS = {
+  box: [-78.05, 38.2, -76.02, 39.72],
+  areas: {
+    beltway: { outline: OLD_BELTWAY, outsideBeltway: false, whole: false },
+    nova: { outline: OLD_NOVA, outsideBeltway: true, whole: false },
+    rest: { outline: null, outsideBeltway: false, whole: false },
+    all: { outline: null, outsideBeltway: false, whole: true },
+  },
+};
+const oldKept = (id: string, key = id) => ({ id, name: id === "all" ? "Everything" : "Inside the Beltway", buildId: "20261218T135804Z", bytes: 5, sha256: `old-${id}`, levelFactor: [1], key });
+
+test("packs from before 2026-12-20: still opened for a ride by their old areas until today's are in", () => {
+  items.set("routemaker.regionPacks", JSON.stringify([oldKept("beltway"), oldKept("nova")]));
+  items.set("routemaker.regionPackAreas", JSON.stringify(OLD_AREAS));
+  assert.equal(packFor([-77.03, 38.9]), "beltway");
+  assert.equal(packFor([-77.47, 38.75]), "nova", "the Beltway cut out of Northern Virginia, as it was");
+  assert.ok(storedAreas()?.areas.nova.old);
+});
+
+test("Everything kept: today's three home packs are downloaded in its place, and it is deleted once all three are in", async () => {
   const store = memoryStore();
-  await downloadPack(pack(list, "southwest-florida"), list, servedToo, store);
-  await downloadPack(pack(list, "all"), list, servedToo, store);
-  assert.deepEqual(keptPacks().map((k) => k.id).sort(), ["all", "southwest-florida"]);
-  // Kept after the whole map, it is still kept: the whole map is the home area only.
-  await removePack("southwest-florida", store);
-  assert.equal(await downloadPack(pack(list, "southwest-florida"), list, servedToo, store), "kept");
-  const naples: [number, number] = [-81.79, 26.14];
-  assert.ok(covers("southwest-florida", naples) && !covers("all", naples));
-  assert.ok(!covers("rest", naples), "the rest of the home map does not reach Florida");
-  assert.equal(packFor(naples), "southwest-florida");
-  assert.equal(packFor([-76.6, 38.5]), "all");
+  store.bytes.set("all", asBuffer(GZ));
+  items.set("routemaker.regionPacks", JSON.stringify([oldKept("all")]));
+  items.set("routemaker.regionPackAreas", JSON.stringify(OLD_AREAS));
+  const list = await listed();
+  assert.deepEqual(
+    stalePacks(keptPacks(), list).map((p) => p.id),
+    ["dc-nova", "baltimore-somd", "frederick-cumberland"],
+  );
+  // The old area is kept beside the listed ones, so a ride still opens Everything meanwhile.
+  assert.equal(packFor([-76.73, 38.96]), "all");
+  await downloadPack(pack(list, "dc-nova"), list, served, store);
+  assert.deepEqual(keptPacks().map((k) => k.id), ["all", "dc-nova"], "kept until every pack standing for it is in");
+  assert.equal(packFor([-77.03, 38.9]), "dc-nova", "today's pack before the old one");
+  assert.equal(packFor([-76.73, 38.96]), "all");
+  await downloadPack(pack(list, "baltimore-somd"), list, served, store);
+  await downloadPack(pack(list, "frederick-cumberland"), list, served, store);
+  assert.deepEqual(keptPacks().map((k) => k.id), ["dc-nova", "baltimore-somd", "frederick-cumberland"]);
+  assert.deepEqual([...store.bytes.keys()].sort(), ["baltimore-somd", "dc-nova", "frederick-cumberland"], "no orphan bytes");
+  // The next list forgets the old area.
+  await listed();
+  assert.equal(storedAreas()?.areas.all, undefined);
+});
+
+test("the Beltway and Northern Virginia kept, v0.27.0's one key among them: one pack in their place, the old bytes gone", async () => {
+  const store = memoryStore();
+  store.bytes.set("pack", asBuffer(GZ));
+  store.bytes.set("nova", asBuffer(GZ));
+  items.set("routemaker.regionPacks", JSON.stringify([oldKept("beltway", "pack"), oldKept("nova")]));
+  const list = await listed();
+  const started = keepCurrent(list, served, store, 1_000);
+  assert.deepEqual(
+    started.map((p) => p.id),
+    ["dc-nova"],
+  );
+  await settle();
+  assert.deepEqual(keptPacks().map((k) => k.id), ["dc-nova"]);
+  assert.deepEqual([...store.bytes.keys()], ["dc-nova"]);
+  assert.equal(lastPackCheck(), 1_000);
+});
+
+test("Southwest Florida is its own pack, far off the home map, standing for nothing", async () => {
+  const list = await listed();
+  assert.equal(pack(list, "southwest-florida").area?.far, true);
+  assert.ok(!covers("baltimore-somd", [-81.79, 26.14]));
+  items.set("routemaker.regionPacks", JSON.stringify([{ ...oldKept("southwest-florida"), sha256: "f" }]));
+  assert.equal(packFor([-81.79, 26.14]), "southwest-florida");
+  assert.deepEqual(stalePacks(keptPacks(), list), [], "the same pack, the same checksum");
 });
 
 // Keeping the backup current (the owner, 2026-12-14: "Then we need a way to refresh our backup"): a kept map rebuilt
@@ -338,16 +355,16 @@ test("the check is due with a map kept, at most twice a day, and never on a data
   assert.equal(packCheckDue(1, null, now, { type: "wifi" }), true);
 });
 
-test("a stale kept map is the same area with another checksum", async () => {
+test("a stale kept map is the same area with another checksum; one no pack stands for is left as it is", async () => {
   const list = await listed();
   const kept = [
-    { id: "beltway", name: "B", buildId: "20261101T000000Z", bytes: 1, sha256: "old", levelFactor: [], key: "beltway" },
-    { id: "nova", name: "N", buildId: "20261115T125405Z", bytes: 1, sha256: SHA2, levelFactor: [], key: "nova" },
+    { id: "dc-nova", name: "B", buildId: "20261101T000000Z", bytes: 1, sha256: "old", levelFactor: [], key: "dc-nova" },
+    { id: "baltimore-somd", name: "N", buildId: "20261220T125405Z", bytes: 1, sha256: SHA2, levelFactor: [], key: "baltimore-somd" },
     { id: "gone", name: "G", buildId: "20261101T000000Z", bytes: 1, sha256: "x", levelFactor: [], key: "gone" },
   ];
   assert.deepEqual(
     stalePacks(kept, list).map((p) => p.id),
-    ["beltway"],
+    ["dc-nova"],
   );
 });
 
@@ -356,7 +373,7 @@ test("a kept map rebuilt on the server is downloaded again in the background, an
   // Kept from an older map: another checksum than the list's.
   const older = gzipSync(JSON.stringify({ ...GRAPH, names: ["Before the retag"] }));
   const olderSha = createHash("sha256").update(older).digest("hex");
-  await downloadPack({ ...pack(await listed(), "beltway"), sha256: olderSha }, { ...(await listed()), buildId: "20261101T000000Z" }, async () => new Response(older), store);
+  await downloadPack({ ...pack(await listed(), "dc-nova"), sha256: olderSha }, { ...(await listed()), buildId: "20261101T000000Z" }, async () => new Response(older), store);
   assert.equal(keptPacks()[0].sha256, olderSha);
   items.delete("routemaker.regionPacksChecked");
   const asked: string[] = [];
@@ -368,14 +385,12 @@ test("a kept map rebuilt on the server is downloaded again in the background, an
   const started = await refreshKeptPacks(server, store, now, { type: "wifi" });
   assert.deepEqual(
     started.map((p) => p.id),
-    ["beltway"],
+    ["dc-nova"],
   );
-  // Wait for the download's turn to finish.
-  while (downloads().active) await new Promise((r) => setTimeout(r, 1));
-  await new Promise((r) => setTimeout(r, 1));
+  await settle();
   assert.equal(keptPacks()[0].sha256, SHA);
-  assert.equal(keptPacks()[0].buildId, "20261115T125405Z");
-  assert.deepEqual(asked, ["/api/offline/packs?preset=default", url("beltway")]);
+  assert.equal(keptPacks()[0].buildId, "20261220T125405Z");
+  assert.deepEqual(asked, ["/api/offline/packs?preset=default", url("dc-nova")]);
   assert.equal(lastPackCheck(), now);
   // Within the half day: no request at all.
   assert.deepEqual(await refreshKeptPacks(server, store, now + 60_000, { type: "wifi" }), []);
@@ -393,7 +408,7 @@ test("with no signal or nothing kept, the background check asks nothing", async 
   }) as unknown as typeof fetch;
   assert.deepEqual(await refreshKeptPacks(offline, memoryStore(), Date.now(), null), []);
   assert.deepEqual(asked, [], "nothing kept");
-  items.set("routemaker.regionPacks", JSON.stringify([{ id: "beltway", name: "B", buildId: "x", bytes: 1, sha256: "old", levelFactor: [], key: "beltway" }]));
+  items.set("routemaker.regionPacks", JSON.stringify([{ id: "dc-nova", name: "B", buildId: "x", bytes: 1, sha256: "old", levelFactor: [], key: "dc-nova" }]));
   assert.deepEqual(await refreshKeptPacks(offline, memoryStore(), Date.now(), null), []);
   assert.equal(asked.length, 1);
   assert.equal(lastPackCheck(), null, "not counted as checked, so it is asked again with a signal");

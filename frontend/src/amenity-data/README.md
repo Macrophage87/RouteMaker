@@ -307,7 +307,14 @@ sha256 here and commit the file. `test_bundled_file_is_well_formed` in
 a distance without crossing a road"; Stephen, 2026-10-16: "Make sure the mile
 markers are added to 311 when built"). The 311 report, "Where am I?" and the
 road panel name a trail's nearest posted marker, or its computed mile, worked
-out on the device; the map draws the markers from zoom 14 in. What counts as a
+out on the device; the map draws the markers from zoom 14 in, and on each line
+a computed mark at every whole mile with no post of that trail within half a mile
+(our default, unmeasured). Each is a small sign with the number in it, never a
+circle (the route's own mile dots are): a post brown with a white number, a
+computed mile white with a brown edge and number, its tap card saying "About
+mile 12.". The signs sit beside the line, clear of a route mile dot on the same spot, and
+are drawn just over the route's names (placed before them, so a name never hides
+a sign) and under its mile dots. What counts as a
 marker and as a trail, how a trail's line is found and which end is mile 0 is
 in the docstring of `scripts/build_trail_miles.py`. App fetches it once the map
 reaches zoom 14, a ride starts or the road panel opens; it is precached (not a
@@ -344,6 +351,21 @@ I-495, I-270) are among the markers. 25,052 bytes, sha256
 | Chesapeake and Ohio Canal Towpath | 1 | 1 (19.6, from its post) |
 | Washington & Old Dominion Trail | 1 | 1 (0.10 at Shirlington) |
 | Capital Crescent Trail | 0 | 1 (0 at Georgetown, 7.5 mi to Bethesda) |
+| Great Allegheny Passage (2026-12-20, below) | 17 | 30 (0 at Cumberland; 5-mile pieces, from posts and anchors) |
+| Montour Trail (2026-12-20, below) | 0 | 10 (0 at Coraopolis; 5-mile pieces, from the Council's posts) |
+| Mount Vernon Trail (2026-12-20, below) | 0 | 1 (0 at the Mount Vernon estate, 18.0 mi) |
+
+2026-12-20: GAP lines (Cumberland to Pittsburgh, 5-mile pieces) and its 17 Maryland posts
+added by hand from OSM relations 1369277 and 2962355. The next full build with
+`western-md-pittsburgh` replaces them.
+
+2026-12-20, likewise: the Mount Vernon Trail's line (relation 1161688, 18.0 mi
+from mile 0 at the Mount Vernon estate, the National Park Service's "Mount Vernon
+Trail Mile 0") and the Montour Trail's (relation 2273484, 10 pieces, 46.7 mi from
+Coraopolis to Clairton, its miles following the Montour Trail Council's own posts
+every 5 miles, `MILE_ANCHORS`). 77,700 bytes (from 64,876), sha256
+`4db330cdbb5900cd12015f9ef8d67ffefa97ed6f34757616e84b8f6f7ce3a625`.
+Not added (no agency mile 0 found): Western Maryland Rail Trail, Legacy Trail, B&A Trail, Panhandle Trail, Three Rivers Heritage Trail, Anacostia River Trail.
 
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece
 (1.6 mi) and its Brookland piece (1.8 mi) are about 2,500 ft (760 m) apart,
@@ -365,10 +387,11 @@ from cycleways and `bicycle=yes`/`designated` ways (and any way of a table
 trail), and only where mile 0 is known: the trail's own posts, or the script's
 `MILE_ZERO` table (the C&O Canal towpath and the Capital Crescent Trail from
 Georgetown, the Metropolitan Branch Trail from Union Station, the W&OD from
-Shirlington). Check that those four are there and their mile 0 is the right
-end, and that no road's posts (I-66, I-495) are on a trail; record the counts,
-size and sha256 here and commit the file. Add a trail to `MILE_ZERO` only once
-its posts' numbering is checked (the Mount Vernon and Custis trails are not
-yet).
+Shirlington, the GAP from Cumberland, the Mount Vernon Trail from the Mount
+Vernon estate) or, for the Montour Trail, its `MILE_ANCHORS`. Check that those
+are there and their mile 0 is the right end, and that no road's posts (I-66,
+I-495) are on a trail; record the counts, size and sha256 here and commit the
+file. Add a trail to `MILE_ZERO` only from the managing agency's own published
+mile 0, with its source in a comment (the Custis Trail's is not yet).
 `test_bundled_file_is_well_formed` in `tests/test_build_trail_miles.py` checks
 it. No map rebuild is needed: the tiles and the routing graph do not change.

@@ -104,12 +104,12 @@ import { focusFeatures, type LegFocus } from "./lib/legFocus.ts";
 import { dragPreview, legOfSegment, nearestOnPath } from "./lib/lineEdit.ts";
 import { LineGesture } from "./lib/lineGesture.ts";
 import { PENN_COLOUR, RAIL_STATIONS, stationById } from "./lib/railData.ts";
-import { ROUTE_NAME_LAYER_ID, ROUTE_NAME_SOURCE_ID, routeNameField, routeNameFeatures, routeNameLayer } from "./lib/routeNames.ts";
+import { ROUTE_NAME_LAYER_ID, addRouteNames, routeNameField, setRouteNames, type RouteNamesMap } from "./lib/routeNames.ts";
 import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeatures, routeMileLayers } from "./lib/routeMiles.ts";
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
-import { setRideLabelOrder, type LabelHomes } from "./lib/rideLabelOrder.ts";
-import { RIDE_LABEL_SCALE, RIDE_SCALED_LABEL_LAYERS, scaledTextSize } from "./lib/rideLabelSize.ts";
+import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
+import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
 import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, ROUTE_TRAIL_SOURCE, routeTrailFeatures, routeTrailLayers } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
@@ -439,8 +439,6 @@ interface Props {
   stationEndFromHere?: boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): a station card's points are its nearest entrance. */
   stationOnFoot?: boolean;
-  /** A transit ride type is chosen: a tap on a bus stop or a stop's name opens its card; otherwise it adds a point. */
-  transitStopTaps?: boolean;
   /** The transit stops' layer is on the map: the stops it draws now, for the road info panel's nearby station. */
   onTransitStops?: (stations: () => readonly Station[]) => void;
   /** Where the rider comes from, for that nearest entrance (App's walkFrom). */
@@ -588,8 +586,6 @@ function riderOffset(container: HTMLElement, at: number): number {
 }
 /** The closures in force at the ride (v0.7.0, lib/closureMap.ts). */
 const CLOSURE_SOURCE = "closures";
-/** Whether a layer is a street's or a major trail's name. */
-const isNameLayer = (id: string) => id === TRAIL_LABEL_LAYER_ID || ROAD_LABEL_LAYER_IDS.includes(id);
 /** The lowest of the street and trail names (the trails' are over the base map's labels since 2026-11-04): the climbs go under it. */
 const lowestName = (map: maplibregl.Map) => map.getStyle().layers.map((layer) => layer.id).find(isNameLayer) ?? TRAIL_LABEL_LAYER_ID;
 /** The names the closed stretches' lines go under: the major trails' and the streets'. */
@@ -987,12 +983,10 @@ export function MapView(props: Props) {
       // Under the street names, so a name is never drawn under a climb's dashes or summit (the owner, 2026-10-20:
       // "The climb dots go over the road name"): the names are placed first and a summit gives way to one, as two
       // summits give way to each other. Under the route, the water and the stations too. Without the names, the route.
-      const layerIds = map.getStyle().layers.map((layer) => layer.id);
       // The major trails' names too (stressStyle.js, TRAIL_LABEL), over the base map's labels: under the lowest name of
       // all. In a ride the names are lifted over the route (lib/rideLabelOrder.ts): the climbs go under the route, and
       // under the names once home.
-      const lifted = labelHomes.current.size > 0;
-      const underNames = (!lifted && layerIds.find(isNameLayer)) || ROUTE_BOTTOM_LAYER;
+      const underNames = climbsTarget(map.getStyle().layers.map((layer) => layer.id), labelHomes.current);
       addClimbs(map as unknown as ClimbsMap, data, on, iconPixelRatio(), underNames, callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT);
     };
     const anyPopupOpen = () => popupsOpen(popup.current, rail, map.getContainer());
@@ -1665,8 +1659,7 @@ export function MapView(props: Props) {
       map.addSource(ROUTE_TRAIL_SOURCE, { type: "geojson", data: routeTrailFeatures(callbacks.current.stale ? null : (callbacks.current.route ?? null)) as never });
       for (const layer of routeTrailLayers()) map.addLayer(layer as never);
       // The route's own street and path names, along its line (lib/routeNames.ts; the owner, 2026-10-25).
-      map.addSource(ROUTE_NAME_SOURCE_ID, { type: "geojson", data: routeNameFeatures(callbacks.current.stale ? null : (callbacks.current.route ?? null)) as never });
-      map.addLayer(routeNameLayer(ROUTE_NAME_SOURCE_ID, Boolean(callbacks.current.rideLabels)) as never);
+      addRouteNames(map as unknown as RouteNamesMap, callbacks.current.route, Boolean(callbacks.current.stale), Boolean(callbacks.current.rideLabels));
       // The stops' names beside their pins (lib/stopLabels.ts; Stephen 2026-12-13).
       map.addSource(STOP_LABEL_SOURCE, { type: "geojson", data: stopLabelFeatures(callbacks.current.stopLabels) as never });
       map.addLayer(withDarkPaint(stopLabelLayer(Boolean(callbacks.current.rideLabels))) as never);
@@ -1943,7 +1936,6 @@ export function MapView(props: Props) {
         onStationPoint: (role, point, place) => callbacks.current.onStationPoint(role, point, place),
         endFromHere: () => callbacks.current.stationEndFromHere === true,
         onFoot: () => callbacks.current.stationOnFoot === true,
-        stopTaps: () => callbacks.current.transitStopTaps === true,
         from: (role) => callbacks.current.stationFrom?.(role) ?? null,
         framePadding: () => callbacks.current.framePadding(),
         reducedMotion,
@@ -3407,15 +3399,7 @@ export function MapView(props: Props) {
     const map = mapRef.current;
     if (!map) return;
     const riding = Boolean(props.rideLabels);
-    const apply = () => {
-      for (const id of RIDE_SCALED_LABEL_LAYERS) {
-        if (!map.getLayer(id)) continue;
-        baseLabelSize.current[id] ??= map.getLayoutProperty(id, "text-size");
-        const base = baseLabelSize.current[id];
-        const want = riding ? scaledTextSize(base, RIDE_LABEL_SCALE) : base;
-        if (JSON.stringify(map.getLayoutProperty(id, "text-size")) !== JSON.stringify(want)) map.setLayoutProperty(id, "text-size", want as never);
-      }
-    };
+    const apply = () => applyRideLabelSizes(map, riding, baseLabelSize.current);
     apply();
     map.on("styledata", apply);
     return () => {
@@ -3429,14 +3413,9 @@ export function MapView(props: Props) {
     const map = mapRef.current;
     if (!map) return;
     const riding = Boolean(props.rideLabels);
-    const apply = () => {
-      // Climbs added during the ride went under the route: home, they go back under the names, as syncClimbs puts them;
-      // closures added (or trail names come) during it go under the names too.
-      if (setRideLabelOrder(map, riding, labelHomes.current)) {
-        climbsUnder(map, lowestName(map));
-        closuresUnder(map, false);
-      }
-    };
+    // Climbs added during the ride went under the route: home, they go back under the names, as syncClimbs puts them;
+    // closures added (or trail names come) during it go under the names too.
+    const apply = () => applyRideLabelOrder(map, riding, labelHomes.current, () => closuresUnder(map, false));
     apply();
     if (!riding) return;
     map.on("styledata", apply);
@@ -3917,7 +3896,7 @@ function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean })
   (map.getSource(ROUTE_TRAIL_SOURCE) as GeoJSONSource | undefined)?.setData(focusFeatures(routeTrailFeatures(stale ? null : route) as never, line, focus) as never);
   (map.getSource(STEEP_GRADE_SOURCE) as GeoJSONSource | undefined)?.setData(steepGradeFeatures(stale ? null : route) as never);
   (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(stale ? null : route, props.barrierAvoided ?? []) as never);
-  (map.getSource(ROUTE_NAME_SOURCE_ID) as GeoJSONSource | undefined)?.setData(routeNameFeatures(stale ? null : route) as never);
+  setRouteNames(map as unknown as RouteNamesMap, route, stale);
   (map.getSource(ROUTE_MILES_SOURCE_ID) as GeoJSONSource | undefined)?.setData(routeMileFeatures(stale ? null : route) as never);
   // A ride's camera follows the rider; a re-planned route is not framed over it.
   if (!route || stale || route.geometry.coordinates.length < 2 || props.rider) return;
