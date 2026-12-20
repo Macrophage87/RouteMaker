@@ -115,10 +115,10 @@ def test_the_mile_zero_table_matches_osm_names():
         "Metropolitan Branch Trail",
         "C&O Canal Towpath",
         "Great Allegheny Passage",
+        "Mount Vernon Trail",
     ):
         assert mod.trail_key(name) in mod.MILE_ZERO, name
     assert mod.trail_key("Washington & Old Dominion Trail") in mod.MILE_ZERO
-    assert mod.trail_key("Mount Vernon Trail") not in mod.MILE_ZERO  # numbering not checked
     assert mod.trail_key("Custis Trail") not in mod.MILE_ZERO
 
 
@@ -350,6 +350,20 @@ def test_a_route_trail_is_drawn_from_its_relation_its_miles_following_its_anchor
     assert miles == pytest.approx([0, 4.5, 9], abs=0.02)
 
 
+def test_a_trail_with_anchors_and_no_mile_zero_starts_from_its_anchors(monkeypatch):
+    """The Montour Trail (2026-12-20): its Council's posts, not in OSM, turn and start the line."""
+    monkeypatch.setattr(
+        mod,
+        "MILE_ANCHORS",
+        {"anchored trail": ((LON, 38.95 - 0.1 * MILE_DEG, 0), (LON, 38.95 - 2.1 * MILE_DEG, 2))},
+    )
+    way = [(i, LON, 38.95 - i * MILE_DEG / 2) for i in range(6)]  # 2.5 miles south
+    trails, _, _ = mod.build([], {"Anchored Trail": [way]})
+    assert [t.name for t in trails] == ["Anchored Trail"]
+    assert trails[0].line[0] == (LON, 38.95)
+    assert trails[0].start_m == pytest.approx(-0.1 * mod.METRES_PER_MILE, abs=5)
+
+
 def test_over_the_size_budget_the_build_fails_and_writes_nothing(tmp_path, capsys):
     pytest.importorskip("osmium")
     src = tmp_path / "tiny.osm"
@@ -361,8 +375,8 @@ def test_over_the_size_budget_the_build_fails_and_writes_nothing(tmp_path, capsy
 
 
 def test_bundled_file_is_well_formed(monkeypatch):
-    # The committed file is built for every served area (the 2026-12-11 Virginia build; the GAP
-    # from its OSM relations, 2026-12-20).
+    # The committed file is built for every served area (the 2026-12-11 Virginia build; the GAP,
+    # the Mount Vernon and Montour trails from their OSM relations, 2026-12-20).
     monkeypatch.setenv(
         "RM_COVERAGE_AREAS", "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida"
     )

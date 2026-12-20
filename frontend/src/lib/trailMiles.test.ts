@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { LonLat } from "./geo.ts";
 import {
+  computedMiles,
   LINE_NEAR_M,
   MARKER_FAR_M,
   MARKER_NEAR_M,
@@ -133,6 +134,38 @@ test("the map: posts from the trail zooms in, the figure beside each in text, a 
   assert.equal(label.minzoom, MILE_MIN_ZOOM);
   assert.deepEqual(label.layout["text-field"], ["concat", "MM ", ["get", "label"]]);
   assert.deepEqual(milesCard(data.markers[1]), ["Capital Crescent Trail", "Mile marker 2.", "From OpenStreetMap."]);
+  const [computed] = computedMiles(data);
+  assert.deepEqual(milesCard(computed), ["Capital Crescent Trail", "About mile 0, measured along the trail."]);
+  assert.deepEqual((milesGeoJson([computed]) as { features: Array<{ properties: object }> }).features[0].properties, { id: "c0", label: "0" });
+});
+
+test("computed miles: each whole mile along a line from its start, none beside a post, none twice at a piece's join", () => {
+  // 4 km from mile 0: miles 0, 1 and 2; the posts at 1 and 2 stand there, so only mile 0 is computed.
+  assert.deepEqual(computedMiles(parseTrailMiles(file())!).map((m) => m.mile), [0]);
+  const noPosts = parseTrailMiles({ ...file(), markers: [] })!;
+  const miles = computedMiles(noPosts);
+  assert.deepEqual(miles.map((m) => [m.mile, m.computed]), [[0, true], [1, true], [2, true]]);
+  const at = (m: (typeof miles)[number]): LonLat => [m.lon, m.lat];
+  assert.ok(Math.abs(projectOnLine(noPosts.lines[0].line, noPosts.lines[0].along, at(miles[1])).alongM - 1609.3) < 1);
+  // A line starting at 0.5 mi: its first whole mile is 1, half a mile in.
+  const late = parseTrailMiles({ ...file(), markers: [], trails: [{ n: "Late Trail", s: 805, l: [north(0), north(2000)] }] })!;
+  const [one] = computedMiles(late);
+  assert.equal(one.mile, 1);
+  assert.ok(Math.abs(north(804)[1] - one.lat) < 0.00002);
+  // Two pieces meeting at mile 1 (the GAP's 5-mile pieces): mile 1 once.
+  const pieces = parseTrailMiles({
+    ...file(),
+    markers: [],
+    trails: [
+      { n: "Piece Trail", s: 0, l: [north(0), north(1609.344)] },
+      { n: "Piece Trail", s: 1609, l: [north(1609.344), north(3300)] },
+    ],
+  })!;
+  assert.deepEqual(computedMiles(pieces).map((m) => m.mile), [0, 1, 2]);
+  // A post 0.15 mi off the mile still takes its place; one at 0.2 mi does not.
+  const near = (m: number) => parseTrailMiles({ ...file(), markers: [{ id: "n9", x: north(m)[0], y: north(m)[1], t: "Capital Crescent Trail", m: 1 }] })!;
+  assert.deepEqual(computedMiles(near(1609 + 0.14 * 1609)).map((m) => m.mile), [0, 2]);
+  assert.deepEqual(computedMiles(near(1609 + 0.2 * 1609)).map((m) => m.mile), [0, 1, 2]);
 });
 
 test("worked out on the device: the mile code fetches only its own file, never with a position", () => {

@@ -256,7 +256,8 @@ def _between(a, b, share: float) -> tuple[float, float]:
 
 
 # The trails whose closures name mileposts, by closure source: the words their lines' names in
-# `trail-miles.json` hold, and how far either side of a closure at one milepost is closed.
+# `trail-miles.json` hold, and how far either side of a closure at one milepost is closed. Any
+# other trail with a mile line is found by the way's name (`trail_lines`), 50 m either side.
 MILE_TRAILS = {
     # The C&O's posts are tenths ("Little Falls (MP 4.7)"): 50 m either side, our default.
     "choh": ("chesapeake and ohio canal", 50.0),
@@ -267,13 +268,16 @@ MILE_TRAILS = {
 
 
 def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | None = None) -> list:
-    """A milepost trail's (`MILE_TRAILS`: the C&O towpath, the GAP) lines from one milepost to
+    """A milepost trail's (a `MILE_TRAILS` source, or a trail's name as the page gives it, "B&A
+    Trail" too) lines from one milepost to
     another, cut from the trail mile lines (`trail-miles.json`: OpenStreetMap's ways, simplified to
     about 10 m, each piece with `s`, its first point's distance from mile 0 in metres, set from
     the posted mile markers), ready for a closure's `lines`. A stretch the mile lines do not cover
     has no line, and the caller says so: on 2026-11-12 the C&O's had gaps at about miles
     9.0-19.6, 22.09-22.12, 54.1-54.75 and 93.15-93.36, and stopped at mile 106.05."""
-    words, one_post_m = MILE_TRAILS[trail]
+    words, one_post_m = MILE_TRAILS.get(trail, (None, 50.0))  # 50 m: our default, as the C&O's
+    if not (words or trail.strip()):
+        return []
     if data is None:
         data = json.loads(TRAIL_MILES.read_text())
     low, high = sorted((first_mile * MILE_M, last_mile * MILE_M))
@@ -281,7 +285,8 @@ def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | No
         low, high = low - one_post_m, high + one_post_m
     out = []
     for piece in data.get("trails") or []:
-        if words not in str(piece.get("n", "")).lower():
+        name = str(piece.get("n", ""))
+        if not (words in name.lower() if words else _named({"name": name}, trail)):
             continue
         along = float(piece.get("s") or 0.0)
         points = [tuple(p) for p in piece.get("l") or []]

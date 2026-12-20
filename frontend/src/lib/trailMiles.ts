@@ -13,7 +13,9 @@
  * at the line's first point that make the computed mile agree with the posts. A trail with no line gets no
  * computed mile, only its posts: a guessed mile 0 would be wrong.
  * The map draws the markers from MILE_MIN_ZOOM in, always (no switch: the owner's "Go stays one control per
- * feature"); a tap names the marker in words, and the road panel names the nearest for a trail way.
+ * feature"), and on each line a computed mark at every whole mile with no post near (Stephen, 2026-12-20: "We
+ * should be able to place the mile markers on many of the long-distance trails"); a tap names the marker in
+ * words, a computed one as measured, and the road panel names the nearest for a trail way.
  *
  * A trail is matched by name (`trailKey`: case, "&" and punctuation aside), the route's street name and the
  * road panel's title being the way's OSM name, as the file's are.
@@ -33,6 +35,8 @@ export interface TrailMarker {
   key: string;
   /** The figure on the post, in miles. */
   mile: number;
+  /** A whole mile measured along the trail's line (`computedMiles`), not a post. */
+  computed?: boolean;
 }
 
 export interface TrailLine {
@@ -214,6 +218,33 @@ export const MILE_MIN_ZOOM = 14;
 export const MILES_COLOUR = "#5b4a2f";
 export const MILES_FONT = "Noto Sans Medium";
 
+/** A computed mile this near a post of its trail (about 0.15 mi) is left to the post. */
+export const COMPUTED_POST_M = 0.15 * METRES_PER_MILE;
+
+/**
+ * A mark at each whole mile along each trail line, measured from its `s`, where no post of the trail is within
+ * COMPUTED_POST_M; a mile once per trail, so a line in pieces (the GAP's) does not double one at a join.
+ */
+export function computedMiles(data: TrailMiles): TrailMarker[] {
+  const out: TrailMarker[] = [];
+  const seen = new Set<string>();
+  for (const { trail, key, line, along, startM } of data.lines) {
+    let i = 1;
+    const end = startM + along[along.length - 1];
+    for (let mile = Math.max(0, Math.ceil(startM / METRES_PER_MILE)); mile * METRES_PER_MILE <= end; mile++) {
+      const at = mile * METRES_PER_MILE - startM;
+      while (i < along.length - 1 && along[i] < at) i++;
+      const share = along[i] > along[i - 1] ? (at - along[i - 1]) / (along[i] - along[i - 1]) : 0;
+      const point: LonLat = [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * share, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * share];
+      const id = `${key}:${mile}`;
+      if (seen.has(id) || data.markers.some((m) => m.key === key && haversineM(point, [m.lon, m.lat]) <= COMPUTED_POST_M)) continue;
+      seen.add(id);
+      out.push({ id: `c${out.length}`, lon: point[0], lat: point[1], trail, key, mile, computed: true });
+    }
+  }
+  return out;
+}
+
 export function milesGeoJson(markers: readonly TrailMarker[]): object {
   return {
     type: "FeatureCollection",
@@ -261,7 +292,8 @@ export function milesLabelLayer(): Record<string, unknown> {
   };
 }
 
-/** The tap card's lines: the trail and the marker, then where it is from. */
+/** The tap card's lines: the trail and the marker, then where it is from (a computed mile says it was measured). */
 export function milesCard(marker: TrailMarker): string[] {
+  if (marker.computed) return [marker.trail, `About mile ${marker.mile}, measured along the trail.`];
   return [marker.trail, `Mile marker ${mileFigure(marker.mile)}.`, "From OpenStreetMap."];
 }

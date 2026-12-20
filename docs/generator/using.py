@@ -910,7 +910,7 @@ changes the route.</li>{CLOSURES_ON_MAP}
 has Crab, Coffee, Pizza, Tacos, Ice cream and Farm stands, near you or in the map's view.</li>
 <li><strong>Repair stands and bike shops</strong> (Go's More, Repair) lists the nearest.</li>
 <li>On towpaths and long trails, <strong>trail mile markers</strong> are shown on the map, in the road
-panel and in Where am I?.</li>
+panel and in Where am I?. Zoomed in, a mile with no post is marked too, measured along the trail.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
