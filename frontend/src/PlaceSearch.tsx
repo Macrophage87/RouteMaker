@@ -19,7 +19,6 @@
  * the places found are lettered (in English and Spanish, lettersHeard), and "B", "Bravo" or a place's name said picks
  * one; other words keep the list.
  */
-import { searchOffline } from "./lib/offlineSearch.ts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import {
   COVERS_LINE,
@@ -255,7 +254,10 @@ export function PlaceSearch({
       setOpen(true);
     };
     runner.current = new PlaceSearchRunner({
-      send: searchSender(gate, () => biasRef.current(), undefined, searchOffline),
+      send: searchSender(gate, () => biasRef.current(), undefined, (query, near) =>
+        // Loaded only when a search cannot reach the server, so it stays out of the first load.
+        import("./lib/offlineSearch.ts").then((m) => m.searchOffline(query, near)),
+      ),
       onResult: (q, r) => {
         const turn = ++answerTurn.current;
         // A food word's answer waits for Find food's file (fetched once), so its rows and the top place show at once.

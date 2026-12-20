@@ -36,6 +36,9 @@ tests
 docs
 # The lean rater brief, read by the re-rate agent (core.rerate_agent) on the worker.
 !docs/stress/briefs/RATER-BRIEF-LEAN.md
+# The junction brief and its regional notes, read by the junction batch job (core.junction_batch).
+!docs/stress/briefs/JUNCTION-BRIEF-LEAN.md
+!docs/stress/briefs/regions
 scratchpad
 PLAN.md
 handoff.md

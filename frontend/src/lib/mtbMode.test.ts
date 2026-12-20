@@ -248,7 +248,7 @@ test("the trails show at every zoom in Mountain Bike, as one thin line below z12
   assert.equal(overview.id, MTB_OVERVIEW_LAYER_ID);
   assert.equal(overview.minzoom, MTB_MODE_MIN_ZOOM);
   assert.equal(overview.maxzoom, MTB_MIN_ZOOM);
-  // No white edge, ticks or dashes zoomed out: one thin solid line.
+  // No white edge, sign or casing zoomed out: one thin solid line.
   assert.equal(overview.paint["line-dasharray"], undefined);
   // Every other line of the trail layer still starts at z12.
   for (const layer of mtbTrailLayers()) assert.equal(layer.minzoom, MTB_MIN_ZOOM);

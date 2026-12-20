@@ -110,10 +110,15 @@ def test_with_no_markers_only_a_known_trail_gets_a_line_from_its_mile_0():
 
 
 def test_the_mile_zero_table_matches_osm_names():
-    for name in ("Capital Crescent Trail", "Metropolitan Branch Trail", "C&O Canal Towpath"):
+    for name in (
+        "Capital Crescent Trail",
+        "Metropolitan Branch Trail",
+        "C&O Canal Towpath",
+        "Great Allegheny Passage",
+        "Mount Vernon Trail",
+    ):
         assert mod.trail_key(name) in mod.MILE_ZERO, name
     assert mod.trail_key("Washington & Old Dominion Trail") in mod.MILE_ZERO
-    assert mod.trail_key("Mount Vernon Trail") not in mod.MILE_ZERO  # numbering not checked
     assert mod.trail_key("Custis Trail") not in mod.MILE_ZERO
 
 
@@ -302,6 +307,68 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys):
     assert "left out, nearer a main road than the trail: 1" in said
 
 
+_ROUTE_NODES = "".join(
+    f'<node id="{i}" version="1" lat="{38.90 + i * 0.0025:.5f}" lon="{LON}"/>\n' for i in range(73)
+)
+ROUTE_OSM = f"""<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6" generator="test">
+{_ROUTE_NODES}
+ <way id="10" version="1">
+  {_refs(0, 36)}
+  <tag k="highway" v="cycleway"/><tag k="name" v="Route Trail"/>
+ </way>
+ <way id="11" version="1">
+  {_refs(36, 72)}
+  <tag k="highway" v="residential"/><tag k="name" v="Main Street"/>
+ </way>
+ <relation id="99" version="1">
+  <member type="way" ref="10" role=""/><member type="way" ref="11" role=""/>
+  <tag k="type" v="route"/><tag k="route" v="bicycle"/>
+ </relation>
+</osm>
+"""
+
+
+def test_a_route_trail_is_drawn_from_its_relation_its_miles_following_its_anchors(
+    tmp_path, monkeypatch
+):
+    """The GAP (2026-12-20): drawn from its route relations, a street's block included, and cut
+    into pieces whose miles follow a place's posted mile where the measured miles drift."""
+    pytest.importorskip("osmium")
+    src = tmp_path / "route.osm"
+    src.write_text(ROUTE_OSM)
+    monkeypatch.setattr(mod, "ROUTE_TRAILS", {99: "Route Trail"})
+    monkeypatch.setitem(mod.MILE_ZERO, "route trail", (LON, 38.90))
+    # Measured 10 miles from mile 0, posted 9.
+    monkeypatch.setattr(mod, "MILE_ANCHORS", {"route trail": ((LON, 38.90 + 10 * MILE_DEG, 9),)})
+    out = tmp_path / "trail-miles.json"
+    assert mod.main(["--pbf", str(src), "--out", str(out)]) == 0
+    trails = json.loads(out.read_text())["trails"]
+    assert [t["n"] for t in trails] == ["Route Trail"] * 3  # 5, 5 and 2.4 miles
+    assert trails[0]["l"][0] == [LON, 38.90] and trails[-1]["l"][-1] == [LON, 38.90 + 0.18]
+    miles = [t["s"] / mod.METRES_PER_MILE for t in trails]
+    assert miles == pytest.approx([0, 4.5, 9], abs=0.02)
+
+
+def test_a_trail_with_anchors_and_no_mile_zero_starts_from_its_anchors(monkeypatch):
+    """The Montour Trail (2026-12-20): its Council's posts, not in OSM, turn and start the line."""
+    monkeypatch.setattr(
+        mod,
+        "MILE_ANCHORS",
+        {
+            "anchored trail": (
+                (LON, 38.95 - 0.1 * MILE_DEG, 1.1),
+                (LON, 38.95 - 2.1 * MILE_DEG, 3.1),
+            )
+        },
+    )
+    way = [(i, LON, 38.95 - i * MILE_DEG / 2) for i in range(6)]  # 2.5 miles south
+    trails, _, _ = mod.build([], {"Anchored Trail": [way]})
+    assert [t.name for t in trails] == ["Anchored Trail"]
+    assert trails[0].line[0] == (LON, 38.95)
+    assert trails[0].start_m == pytest.approx(mod.METRES_PER_MILE, abs=5)
+
+
 def test_over_the_size_budget_the_build_fails_and_writes_nothing(tmp_path, capsys):
     pytest.importorskip("osmium")
     src = tmp_path / "tiny.osm"
@@ -313,8 +380,11 @@ def test_over_the_size_budget_the_build_fails_and_writes_nothing(tmp_path, capsy
 
 
 def test_bundled_file_is_well_formed(monkeypatch):
-    # The committed file is built for every served area (the 2026-12-11 Virginia build).
-    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia,southwest-florida")
+    # The committed file is built for every served area (the 2026-12-11 Virginia build; the GAP,
+    # the Mount Vernon and Montour trails from their OSM relations, 2026-12-20).
+    monkeypatch.setenv(
+        "RM_COVERAGE_AREAS", "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida"
+    )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
     west, south, east, north = mod.COVERAGE_BBOX

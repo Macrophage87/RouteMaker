@@ -2,9 +2,13 @@
 `offline_way` table, after a map swap.
 
 Each pack is the region's ways and those within `OVERLAP_M` of its border, cut at their
-junctions (`core.offline_network.graph_of`), as gzip JSON. The packs of one build are written
+junctions (`core.offline_network.graph_of`), as gzip JSON. One pack is read into memory at a
+time; the largest (Washington and Northern Virginia) is about 1.2 million edges, half of the
+whole-map pack built until 2026-12-20. The packs of one build are written
 to `<dir>/packs-<build id>.part/`, renamed into place when all are written, and only then is
 `<dir>/manifest.json` replaced (one rename) to name them, so the API never lists half a build.
+A build's packs written again (the areas drawn again since) go to `packs-<build id>-2/` and so
+on, never over the folder the manifest may name.
 The two newest builds are kept, so a phone part way through a download when the manifest moves
 still finishes it.
 """
@@ -24,7 +28,7 @@ from pathlib import Path
 from django.db import connection
 
 from core import offline_network
-from core.offline_packs import OVERLAP_M, PACKS_VERSION, REGIONS, Region, regions
+from core.offline_packs import OVERLAP_M, PACKS_VERSION, Region, region_shape, regions
 from pipeline import offline_places
 from pipeline.schema import validate_schema_name
 
@@ -34,39 +38,10 @@ logger = logging.getLogger(__name__)
 KEEP_BUILDS = 2
 
 
-def _polygon_wkt(outline) -> str:
-    return "POLYGON((" + ",".join(f"{lon} {lat}" for lon, lat in outline) + "))"
-
-
-def _box_wkt(box) -> str:
-    west, south, east, north = box
-    return _polygon_wkt(((west, south), (east, south), (east, north), (west, north), (west, south)))
-
-
 def region_wkt(region: Region, coverage_box) -> str:
-    """The region's area as WKT: its outline less the Beltway (outside it), for the rest of
-    the map the coverage box less every other region, and for everything the coverage box."""
-    beltway = next(r for r in REGIONS if not r.outside_beltway)
-    if region.whole:
-        return _box_wkt(coverage_box)
-    with connection.cursor() as cursor:
-        if region.outline is None:
-            # The home regions only: a later area's box is far outside the home box.
-            others = [_polygon_wkt(r.outline) for r in REGIONS if r.outline is not None]
-            cursor.execute(
-                "SELECT ST_AsText(ST_Difference(ST_GeomFromText(%s, 4326),"
-                " ST_Union(ARRAY(SELECT ST_GeomFromText(w, 4326) FROM unnest(%s::text[]) AS w))))",
-                [_box_wkt(coverage_box), others],
-            )
-        elif region.outside_beltway:
-            cursor.execute(
-                "SELECT ST_AsText(ST_Difference(ST_GeomFromText(%s, 4326),"
-                " ST_GeomFromText(%s, 4326)))",
-                [_polygon_wkt(region.outline), _polygon_wkt(beltway.outline)],
-            )
-        else:
-            return _polygon_wkt(region.outline)
-        return cursor.fetchone()[0]
+    """The region's area as WKT (`core.offline_packs.region_shape`): its parts less the packs
+    before it, the home box's part less every other pack."""
+    return region_shape(region, coverage_box).wkt
 
 
 def region_ways(schema: str, area_wkt: str) -> list:
@@ -134,6 +109,27 @@ def pack_dir_name(build_id: str) -> str:
     return f"packs-{build_id}"
 
 
+def _written(out_dir: Path, base: str) -> list[int]:
+    """The revisions of a build in `out_dir` with all their packs written: 1 for `base`, n for
+    `base-n` (written again, the areas drawn again since), in order."""
+    found = []
+    for path in out_dir.glob(f"{base}*"):
+        rest = path.name[len(base) :]
+        if rest == "":
+            n = 1
+        elif rest.startswith("-") and rest[1:].isdigit():
+            n = int(rest[1:])
+        else:
+            continue  # a half-written one (.part)
+        if (path / "packs.json").is_file():
+            found.append(n)
+    return sorted(found)
+
+
+def _revision(base: str, n: int) -> str:
+    return base if n == 1 else f"{base}-{n}"
+
+
 def build_packs(
     schema: str, out_dir: Path, build_id: str, coverage_box, now: datetime | None = None
 ) -> dict:
@@ -141,17 +137,30 @@ def build_packs(
     manifest. A build whose packs are already written (a retry with the same id: the same map)
     is not written again."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = pack_dir_name(build_id)
+    base = pack_dir_name(build_id)
+    written = _written(out_dir, base)
+    name = _revision(base, written[-1] if written else 1)
     final = out_dir / name
-    if final.is_dir() and (final / "packs.json").is_file():
+    built = regions()
+    packs = None
+    if written:
         packs = json.loads((final / "packs.json").read_text())
-    else:
+        # Written for other regions (the packs drawn again since, as on 2026-12-20, and
+        # build_offline_packs run for the map already live): built again, never listed as they
+        # were, which the API would give no area. In a folder of their own: the one there may
+        # be the one the manifest names, whose files phones are downloading; _prune takes it
+        # once the manifest names the new one.
+        if [(p["id"], p["name"]) for p in packs] != [(r.id, r.name) for r in built]:
+            packs = None
+            name = _revision(base, written[-1] + 1)
+            final = out_dir / name
+    if packs is None:
         part = out_dir / f"{name}.part"
         if part.exists():
             shutil.rmtree(part)
         part.mkdir()
         packs = []
-        for region in regions():
+        for region in built:
             area = region_wkt(region, coverage_box)
             ways = region_ways(schema, area)
             graph = offline_network.graph_of(ways)

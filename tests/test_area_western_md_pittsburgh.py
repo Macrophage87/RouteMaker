@@ -209,12 +209,13 @@ def test_a_joined_areas_states_are_required(with_area) -> None:
     assert "PA" not in states.required_states(("dc-baltimore",))
 
 
-def test_it_has_its_own_packs_beside_everything(with_area) -> None:
+def test_its_ground_joins_the_frederick_pack_and_pittsburgh_is_its_own(with_area) -> None:
     from core import offline_packs
 
-    ids = [r.id for r in offline_packs.regions()]
-    assert ids[: len(offline_packs.REGIONS)] == [r.id for r in offline_packs.REGIONS]
-    assert {"md-west", "pittsburgh"} <= set(ids)
+    found = {r.id: r for r in offline_packs.regions()}
+    assert list(found) == ["dc-nova", "baltimore-somd", "frederick-cumberland", "pittsburgh"]
+    assert found["frederick-cumberland"].name == "Frederick to Cumberland"
+    assert len(found["frederick-cumberland"].parts) == 2
 
 
 def test_its_packs_cover_its_places() -> None:
@@ -223,7 +224,9 @@ def test_its_packs_cover_its_places() -> None:
 
     from core import offline_packs
 
-    packs = unary_union([Polygon(r.outline) for r in offline_packs.JOINED_REGIONS[NAME]])
+    packs = unary_union(
+        [Polygon(p.outline) for r in offline_packs.REGIONS for p in r.parts if p.area == NAME]
+    )
     for place in INSIDE:
         assert packs.contains(Point(*place)), place
 

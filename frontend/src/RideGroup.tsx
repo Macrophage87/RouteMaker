@@ -118,6 +118,7 @@ import { ridesHidden } from "./lib/nativeShell.ts";
 import { dotsKey } from "./lib/seeEveryone.ts";
 import { LISTENING_SAID, SPEAK_LABEL, speechSupported } from "./lib/speechInput.ts";
 import { alertDictation } from "./lib/alertDictation.ts";
+import { noteFix } from "./lib/seenFixes.ts";
 
 export interface RideGroupProps {
   type: RideLinkType;
@@ -1140,7 +1141,10 @@ function currentPosition(): Promise<LonLat | null> {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve([p.coords.longitude, p.coords.latitude]),
+      (p) => {
+        noteFix([p.coords.longitude, p.coords.latitude]);
+        resolve([p.coords.longitude, p.coords.latitude]);
+      },
       () => resolve(null),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 15_000 },
     );
