@@ -6,7 +6,8 @@ marked live; every other line keeps its scheduled times (core/live_arrivals.py; 
 lists the feeds and their terms).
 
 v0.46.0 (the owner, 2026-12-20: "When zoomed out and mtb is shown, maybe put an icon where the trails are, so
-people can zoom to them"): below zoom 12 a badge marks where mountain-bike trails are; a tap zooms in.
+people can zoom to them"; then "Given the sparsity, maybe something to indicate the number and difficulty of trails in
+the area too"): below zoom 12 a badge per trail area shows its trail miles and a bar by difficulty; a tap zooms in.
 """
 
 import common
@@ -38,7 +39,7 @@ R_MTB_AREAS = {
     "trails": [
         (
             """Trails show from zoom 12. In the Mountain Bike""",
-            """Trails show from zoom 12; farther out, a brown badge marks where they are: tap it to zoom in. In the Mountain Bike""",
+            """Trails show from zoom 12; farther out, a badge shows each trail area's length and a bar colored by difficulty: tap it to zoom in. In the Mountain Bike""",
             1,
         )
     ],

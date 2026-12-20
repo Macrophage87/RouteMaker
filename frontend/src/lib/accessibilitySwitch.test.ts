@@ -45,7 +45,7 @@ import {
   tiersFor,
 } from "../stressStyle.js";
 import { ROUTE_STRESS_SOURCE_ID, setRouteSections, setStressPalette } from "./mapGlue.ts";
-import { mtbLevelPaint, mtbSignImage, mtbTrailHaloPaint, mtbTrailPaint } from "../stressStyle.js";
+import { mtbAreaLayout, mtbAreaTextPaint, mtbLevelPaint, mtbSignImage, mtbTrailHaloPaint, mtbTrailPaint } from "../stressStyle.js";
 import { ROUTE_AVOID_MAGENTA, ROUTE_BLUE, ROUTE_CASING_CVD, routeCasing, routeClasses, routeLegend, routePaint, spanClass } from "./routeColours.ts";
 import { UNRATED, UNRATED_CVD_COLOUR, stressSegments, unrated } from "./stressBar.ts";
 import {
@@ -634,8 +634,11 @@ test("repaint wiring: the mountain-bike trails' white edges (v0.6.0) widen with 
     const width = (id: string) => paint.find(([layer, name]) => layer === id && name === "line-width")?.[2];
     assert.equal(width("mtb-trail-casing"), mtbTrailHaloPaint(strong)["line-width"]);
     assert.deepEqual(paint.find(([layer, name]) => layer === "mtb-trail-signs" && name === "icon-image")?.[2], mtbSignImage(strong));
-    // The trail areas' badge (2026-12-20): the switch's larger, darker one.
-    assert.equal(paint.find(([layer, name]) => layer === "mtb-trail-areas" && name === "icon-image")?.[2], strong ? "mtb-area-strong" : "mtb-area");
+    // The trail areas' badges (2026-12-20): the switch's larger words, darker, and their image moved for its larger badge.
+    const area = (name: string) => paint.find(([layer, n]) => layer === "mtb-trail-areas" && n === name)?.[2];
+    assert.equal(area("text-size"), mtbAreaLayout(strong)["text-size"]);
+    assert.deepEqual(area("icon-offset"), mtbAreaLayout(strong)["icon-offset"]);
+    assert.equal(area("text-color"), mtbAreaTextPaint(strong)["text-color"]);
     assert.equal(width("mtb-trail"), mtbTrailPaint(strong)["line-width"]);
     assert.equal(width("mtb-level-casing-3"), mtbLevelPaint(3, strong).casing["line-width"]);
     assert.equal(width("mtb-level-3"), mtbLevelPaint(3, strong).line["line-width"]);
