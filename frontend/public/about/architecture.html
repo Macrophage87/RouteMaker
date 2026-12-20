@@ -626,7 +626,10 @@ elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14"
 
 <p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot
 slow everyone else. The calm search runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the
-top of the traffic slider is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. A route can have
+top of the traffic slider is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. Where the calmer-route search
+runs out of time, or does not run on a long trip, the route shows at once and the search keeps going when the planner is not
+busy. A calmer route it finds is offered with one button. Nothing is kept past 2 minutes, or 5 where every point is a place
+searched for or picked on the map, away from your location and Home. A route can have
 2 to 25
 points; very long plans over 93 mi [150 km] ask for confirmation when signed out. A long leg is rated along its whole
 length where the router can trace it; a part it cannot read is said under the route ("... of this route could not
@@ -715,6 +718,7 @@ has room to fit along it.</figcaption>
 <thead><tr><th scope="col">Feed</th><th scope="col">Read</th><th scope="col">Used for</th></tr></thead>
 <tbody>
 <tr><th scope="row">Capital Bikeshare (GBFS) <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
+<tr><th scope="row">POGOH, Pittsburgh (GBFS) <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute, when shown</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">WMATA <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Maryland and Virginia work zones (WZDx)</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter</th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
@@ -1003,7 +1007,7 @@ release has short rider-facing notes.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.44.0).</li>
+  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.45.0).</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). MIT. Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>.</li>
   <li id="ref-3">Geofabrik. <a href="https://download.geofabrik.de/">OpenStreetMap extracts</a>. ODbL 1.0. OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
   <li id="ref-4">OSM Code. <a href="https://osmcode.org/">Osmium tool and PyOsmium</a>. GPL 3; BSD-2-Clause.</li>
@@ -1026,7 +1030,7 @@ release has short rider-facing notes.</li>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.44.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.45.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

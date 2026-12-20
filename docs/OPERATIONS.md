@@ -4208,8 +4208,8 @@ Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is c
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
 setting, so the first build with it starts fresh. With it on the rebuild also builds two
-Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
-the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
+Virginia's offline pack, Central Virginia and Shenandoah Valley (`core.offline_packs.REGIONS`, its parts marked
+`virginia`). `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
 area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
@@ -4264,8 +4264,9 @@ in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on
 this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
-(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh;
-Western Maryland and Virginia's Shenandoah Valley pack meet at the West Virginia line.
+(`pipeline.states.required_states`). Offline packs: Greater Pittsburgh, and Western Maryland as part of
+Frederick to Cumberland (named Northwest exurbs with this area off); Western Maryland and the
+Shenandoah Valley meet at the West Virginia line.
 The plan, data sources and order of work are in the project's own files, outside this repository.
 
 As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
@@ -11140,11 +11141,15 @@ the signal returns, the server plans it again.
 
 The optional whole-area download beside each ride's mile-wide network (the owner, 2026-11-12:
 "Potentially split it by subregion"; "Beltway, NoVA, NW exurbs, Baltimore and suburbs, etc.").
-Six packs, `core/offline_packs.py` `REGIONS`: Inside the Beltway, Northern Virginia, Northwest
-exurbs, Baltimore and suburbs, Southern Maryland (the coverage box less the others), and
-Everything, the whole coverage box in one pack (Stephen, 2026-11-13: "Offer everything too to
-download"; the largest, so the biggest memory use on the phone in a ride with no signal). Each
-pack also takes the roads within a mile of its border.
+Since 2026-12-20 (the owner: "We might want to use larger chunks") the packs, `core/offline_packs.py`
+`REGIONS`, are those areas put together, and there is no whole-map pack: Washington and Northern
+Virginia (the Beltway and south of the Potomac), Baltimore and Southern Maryland (the home box less
+the others), Frederick to Cumberland (the northwest exurbs, and Western Maryland and West Virginia
+where served), Greater Pittsburgh and Central Virginia and Shenandoah Valley where their joined
+areas are served, and Southwest Florida where served: six at most, each about 15 to 35 MB to
+download. A ride opens one pack whole, so none is made larger. Each pack's area is its parts less
+the packs listed before it, so no two overlap; each pack also takes the roads within a mile of
+its border. Each lists the packs of earlier builds it `replaces`, for phones that kept them.
 
 Borders (v0.27.1, Stephen, 2026-11-15): the Potomac divides Virginia and West Virginia
 (Northern Virginia, which takes the Martinsburg and Charles Town panhandle) from Maryland ("so
@@ -11173,7 +11178,8 @@ open a pack that lacks the roads there, and falls back to its own mile).
   folder, then the manifest by rename, and keeps one build before it. Without packs at home
   the ship script warns; `--without packs` says so.
 - **Listed** by `GET /api/offline/packs` (each pack's name, bytes, checksum, address and
-  `area`: its outline, whether the Beltway is cut out, whether it is the whole map; the map's
+  `area`: its `shape`, polygons with any holes, and whether it is `far` off the home map, with
+  the old `outline`/`whole` fields for a phone from before 2026-12-20; `replaces`; the home
   `box`; and the ride's level prices); 503 `not_built` before the first build. 30 a minute per
   client (our default).
 - **Served** by the web server, never an api worker:
@@ -11194,15 +11200,23 @@ open a pack that lacks the roads there, and falls back to its own mile).
   areas (drawn from their outlines, so it shows with no signal), each area's Download or
   Delete, Download all and Delete all. Downloads run one at a time, the rest waiting. Each is
   checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
-  under its id; the same area's older map stays until the new one is stored. Download all is
-  the one Everything pack (the areas overlap a mile, so one file is smaller than five) and
-  removes the separate areas once it is in. While Settings is open with a signal, each kept
-  area whose checksum the list no longer gives (the map was rebuilt) is downloaded again. A
+  under its id; the same area's older map stays until the new one is stored. Download all
+  downloads every area, one after another. A kept area whose map was rebuilt says "older map"
+  and has Update (Update all for every one); Delete and Delete all also delete any bytes in
+  the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
+  Everything, ...) stays, opened for a ride by its old area, until every listed pack that
+  `replaces` it is in; then it is deleted. While Settings is open with a signal, and in the
+  background when due, each kept area whose checksum the list no longer gives (the map was
+  rebuilt), and the packs standing for an old one, are downloaded. **After deploying
+  v0.45.0**, run `./manage.py build_offline_packs` on the build host for the live map (it
+  rebuilds a build whose packs are of the old areas), or the list gives the old packs with no
+  area until the next map swap; on beta the packs come with the next shipped map. A
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
   ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
-  rider (by the areas last listed; else the whole map; else the only one kept): unzipped when
+  rider (by the areas last listed, today's before one kept from an earlier map; else the only
+  one kept): unzipped when
   the phone loses its signal (or at the first re-plan that needs it) and held while it is the
   one that holds the rider, one at a time, so a ride with a signal never holds one in memory;
   priced with the ride's own level prices where they were fetched, else the Default ride
