@@ -214,7 +214,8 @@ def test_a_bike_boards_only_at_the_stations_the_rule_names(tmp_path) -> None:
     schedule = transit.parse(doc)
 
     rail = {s.name: s.bike for s in schedule.stops if schedule.systems[s.system].id == "ag-rail"}
-    assert rail == {"STEEL PLAZA STATION": True, "PALM GARDEN": False}
+    # The feed's capitals said as a name is written (`transit.plain_case`).
+    assert rail == {"Steel Plaza Station": True, "Palm Garden": False}
     incline = [s.bike for s in schedule.stops if schedule.systems[s.system].id == "ag-incline"]
     assert incline == [True, True]
 
@@ -338,12 +339,12 @@ def test_a_rail_lines_colour_is_the_feeds_and_reaches_the_map(tmp_path) -> None:
     assert rail.color("Red Line") == "#FB1303" and rail.color("Blue Line") is None
     found, _ = transit.map_stops(schedule, (-81, 40, -79, 41), 16)
     assert {s.name: s.colors for s in found} == {
-        "STEEL PLAZA STATION": ("#FB1303",),
-        "PALM GARDEN": ("#FB1303",),
-        "LOWER STATION": (),
-        "UPPER STATION": (),
-        "MAIN ST AT 1ST": (),
-        "MAIN ST AT 9TH": (),
+        "Steel Plaza Station": ("#FB1303",),
+        "Palm Garden": ("#FB1303",),
+        "Lower Station": (),
+        "Upper Station": (),
+        "Main St at 1st": (),
+        "Main St at 9th": (),
     }
 
 

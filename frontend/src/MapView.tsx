@@ -439,8 +439,6 @@ interface Props {
   stationEndFromHere?: boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): a station card's points are its nearest entrance. */
   stationOnFoot?: boolean;
-  /** A transit ride type is chosen: a tap on a bus stop or a stop's name opens its card; otherwise it adds a point. */
-  transitStopTaps?: boolean;
   /** The transit stops' layer is on the map: the stops it draws now, for the road info panel's nearby station. */
   onTransitStops?: (stations: () => readonly Station[]) => void;
   /** Where the rider comes from, for that nearest entrance (App's walkFrom). */
@@ -1938,7 +1936,6 @@ export function MapView(props: Props) {
         onStationPoint: (role, point, place) => callbacks.current.onStationPoint(role, point, place),
         endFromHere: () => callbacks.current.stationEndFromHere === true,
         onFoot: () => callbacks.current.stationOnFoot === true,
-        stopTaps: () => callbacks.current.transitStopTaps === true,
         from: (role) => callbacks.current.stationFrom?.(role) ?? null,
         framePadding: () => callbacks.current.framePadding(),
         reducedMotion,
