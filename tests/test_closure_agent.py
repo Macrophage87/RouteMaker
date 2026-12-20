@@ -287,6 +287,27 @@ def test_the_c_and_o_is_drawn_by_its_mileposts(monkeypatch) -> None:
     assert PLACE(agent.BY_KEY["fcpa"], dict(TREE, to_place=""), get_json=None) is None
 
 
+def test_any_trail_with_a_mile_line_is_drawn_by_its_mileposts(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        agent.pa, "trail_lines", lambda *args: calls.append(args) or [[[0, 0], [1, 1]]]
+    )
+    found = dict(TREE, way="Mount Vernon Trail", mileposts=[4, 3])
+    assert PLACE(agent.BY_KEY["gwmp"], found, get_json=None) == [[[0, 0], [1, 1]]]
+    assert calls == [("Mount Vernon Trail", 3, 4)]
+    # No mile line for the way: drawn between its places, as before.
+    monkeypatch.setattr(agent.pa, "trail_lines", lambda *args: [])
+    monkeypatch.setattr(agent.osm_place, "between", lambda *args: [[2, 2], [3, 3]])
+    assert PLACE(agent.BY_KEY["gwmp"], found, get_json=None) == [[[2, 2], [3, 3]]]
+
+
+def test_a_trail_name_that_finds_two_mile_lines_is_drawn_between_its_places(monkeypatch) -> None:
+    # The WB&A's two sections are both numbered from 0: which mile 1 is not known.
+    monkeypatch.setattr(agent.osm_place, "between", lambda *args: [[2, 2], [3, 3]])
+    found = dict(TREE, way="Washington, Baltimore & Annapolis Trail", mileposts=[1, 2])
+    assert PLACE(agent.BY_KEY["gwmp"], found, get_json=None) == [[[2, 2], [3, 3]]]
+
+
 # The GAP's updates page, read with the agent's request on 2026-12-20 and cut to its trail alerts.
 GAP_PAGE = (CLOSURES / "gap-updates.html").read_text()
 

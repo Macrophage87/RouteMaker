@@ -240,6 +240,26 @@ class TestCAndOCanal:
         assert len(lines) == 1 and all(len(set(map(tuple, line))) == len(line) for line in lines)
         assert pa.trail_lines("choh", boundary, boundary - 0.2, data) == lines
 
+    def test_any_trail_with_a_mile_line_is_found_by_the_pages_name_for_it(self) -> None:
+        # Not a MILE_TRAILS source: the way's name ("W&OD Trail" for OSM's full name) finds it.
+        data = {
+            "trails": [
+                {"n": "Washington & Old Dominion Trail", "s": 0, "l": [[-77, 39], [-77, 39.1]]}
+            ]
+        }
+        (line,) = pa.trail_lines("W&OD Trail", 1, 2, data)
+        assert abs(line[0][1] - (39 + pa.MILE_M / 111_195)) < 0.0002
+        assert pa.trail_lines("Custis Trail", 1, 2, data) == []
+        # On the bundled file: the Mount Vernon Trail's mile 3 to 4.
+        (line,) = pa.trail_lines("Mount Vernon Trail", 3, 4)
+        length = sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
+        assert abs(length - pa.MILE_M) < 30.0
+
+    def test_a_name_that_finds_two_trails_or_two_sections_has_no_line(self) -> None:
+        # "Trail" names every trail in the file; the WB&A's two sections are both numbered from 0.
+        assert pa.trail_lines("Trail", 1, 2) == []
+        assert pa.trail_lines("Washington, Baltimore & Annapolis Trail", 1, 2) == []
+
     def test_a_stretch_with_no_mile_line_has_no_line(self) -> None:
         data = {"trails": [{"n": "Chesapeake and Ohio Canal Trail", "s": 0, "l": [[-77, 39]]}]}
         assert pa.trail_lines("choh", 12, 14, data) == []
