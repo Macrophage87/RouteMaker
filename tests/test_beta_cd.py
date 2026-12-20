@@ -1467,6 +1467,103 @@ def test_a_tile_format_release_deploys_and_then_runs_the_predraw(
     assert "predraw exit 0" in (beta.state / "predraw.log").read_text()
 
 
+def test_a_release_with_predraw_sh_runs_the_predraw_through_it(beta: Beta) -> None:
+    # predraw.sh raises the worker's cap for the pre-draw (2026-12-19's OOM kill at 512M); the
+    # stub compose names no worker container, so it runs at the worker's own cap here.
+    real = (BETA / "predraw.sh").read_text()
+    files = {"src/core/stress_tiles.py": "FORMAT_VERSION = 8\n", "scripts/beta/predraw.sh": real}
+    beta.release("v0.2.0", files)
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_PREDRAW_RC="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    log = (beta.state / "predraw.log").read_text()
+    assert "predraw: no running worker found" in log and "predraw exit 1" in log
+    assert beta.calls().count("predraw_stress_tiles") == 1
+
+
+# --- predraw.sh: the worker's cap raised for the pre-draw ---
+
+PREDRAW_COMPOSE = """#!/bin/sh
+echo "compose $*" >> "$STUB_LOG"
+case "$*" in
+  "ps -q worker") [ -e "$STUB_DIR/recreated" ] && echo w2 || echo "${STUB_WORKER:-}" ;;
+  *predraw_stress_tiles*) [ -n "${STUB_RECREATE:-}" ] && : > "$STUB_DIR/recreated"
+    exit "${STUB_PREDRAW_RC:-0}" ;;
+esac
+"""
+PREDRAW_DOCKER = """#!/bin/sh
+echo "docker $*" >> "$STUB_LOG"
+case "$1" in
+  inspect) echo "${STUB_MEM:-536870912} ${STUB_SWAP:-536870912}" ;;
+  update) exit "${STUB_UPDATE_RC:-0}" ;;
+esac
+"""
+
+
+def _predraw(tmp_path: Path, **env: str) -> tuple[subprocess.CompletedProcess, list[str]]:
+    for name, body in (("compose", PREDRAW_COMPOSE), ("docker", PREDRAW_DOCKER)):
+        (tmp_path / name).write_text(body)
+        (tmp_path / name).chmod(0o755)
+    log = tmp_path / "log"
+    done = subprocess.run(
+        ["bash", str(BETA / "predraw.sh")],
+        capture_output=True,
+        text=True,
+        env={
+            **os.environ,
+            "RM_PREDRAW_COMPOSE": str(tmp_path / "compose"),
+            "DOCKER": str(tmp_path / "docker"),
+            "STUB_LOG": str(log),
+            "STUB_DIR": str(tmp_path),
+            "STUB_WORKER": "w1",
+            **env,
+        },
+        check=False,
+    )
+    return done, log.read_text().splitlines() if log.exists() else []
+
+
+def test_predraw_raises_the_workers_cap_for_its_run_and_puts_it_back(tmp_path: Path) -> None:
+    done, calls = _predraw(tmp_path, STUB_PREDRAW_RC="3")
+    assert done.returncode == 3, done.stdout + done.stderr
+    raised = "docker update --memory 805306368 --memory-swap 805306368 w1"
+    back = "docker update --memory 536870912 --memory-swap 536870912 w1"
+    exec_ = "compose exec -T worker ./manage.py predraw_stress_tiles"
+    assert calls.index(raised) < calls.index(exec_) < calls.index(back), calls
+    assert calls.count(back) == 1
+    assert "768M for the pre-draw (was 512M)" in done.stdout and "back to 512M" in done.stdout
+
+
+def test_predraw_takes_its_cap_from_the_environment(tmp_path: Path) -> None:
+    done, calls = _predraw(tmp_path, RM_PREDRAW_WORKER_MEM="1G")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "docker update --memory 1073741824 --memory-swap 1073741824 w1" in calls
+
+
+@pytest.mark.parametrize("mem", ["805306368", "1073741824", "0"])
+def test_predraw_never_lowers_a_cap(tmp_path: Path, mem: str) -> None:
+    done, calls = _predraw(tmp_path, STUB_MEM=mem, STUB_SWAP=mem)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not [c for c in calls if c.startswith("docker update")], calls
+    assert "compose exec -T worker ./manage.py predraw_stress_tiles" in calls
+
+
+def test_predraw_leaves_a_recreated_worker_alone(tmp_path: Path) -> None:
+    done, calls = _predraw(tmp_path, STUB_RECREATE="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert [c for c in calls if c.startswith("docker update")] == [
+        "docker update --memory 805306368 --memory-swap 805306368 w1"
+    ]
+    assert "recreated meanwhile" in done.stdout
+
+
+def test_predraw_runs_at_the_workers_own_cap_when_it_cannot_raise_it(tmp_path: Path) -> None:
+    done, calls = _predraw(tmp_path, STUB_UPDATE_RC="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "could not raise" in done.stdout
+    assert len([c for c in calls if c.startswith("docker update")]) == 1, "nothing to put back"
+    assert "compose exec -T worker ./manage.py predraw_stress_tiles" in calls
+
+
 def test_a_predraw_that_fails_after_a_tile_format_deploy_warns_and_does_not_roll_back(
     beta: Beta,
 ) -> None:

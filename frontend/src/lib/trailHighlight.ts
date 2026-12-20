@@ -10,7 +10,7 @@
 import type { LonLat } from "./geo.ts";
 import { profileEnds } from "./climbCard.ts";
 import { LABEL_FONT } from "./railLayer.ts";
-import { MTB_MIN_ZOOM, MTB_TICKS_LAYER_ID, accessibilityOn, mtbTicksPaint } from "../stressStyle.js";
+import { MTB_LINE_LAYER_IDS, MTB_MIN_ZOOM, accessibilityOn, mtbLevelPaint } from "../stressStyle.js";
 
 export const TRAIL_HIGHLIGHT_SOURCE_ID = "trail-highlight";
 export const TRAIL_HIGHLIGHT_EDGE_LAYER_ID = "trail-highlight-edge";
@@ -53,14 +53,16 @@ export function trailHighlightData(lines: Line[]): { type: "FeatureCollection"; 
   return { type: "FeatureCollection", features };
 }
 
+/** How far past the trail's white edge the band reaches before its `pad`, so the band stays clear of the edge. */
+const HIGHLIGHT_EXTRA_PX = 4;
+
 /**
- * The band's widths: from MTB_MIN_ZOOM on, wider than the trail's own ticked edge (mtbTicksPaint, wider again with
- * the accessibility switch) by `pad` px, so it shows either side of it; zoomed out, a little wider than the thin
- * overview line.
+ * The band's widths: from MTB_MIN_ZOOM on, the trail's white edge (mtbLevelPaint, wider with the accessibility switch)
+ * plus HIGHLIGHT_EXTRA_PX, then `pad` px, so it shows either side of it; zoomed out, a little wider than the thin overview line.
  */
 export function trailHighlightWidth(pad: number, strong = accessibilityOn()): unknown {
-  const ticks = Number(mtbTicksPaint(strong)["line-width"]);
-  return ["interpolate", ["linear"], ["zoom"], 7, 2 + pad, MTB_MIN_ZOOM - 1, 4 + pad, MTB_MIN_ZOOM, ticks + pad];
+  const edge = Number(mtbLevelPaint(1, strong).casing["line-width"]) + HIGHLIGHT_EXTRA_PX;
+  return ["interpolate", ["linear"], ["zoom"], 7, 2 + pad, MTB_MIN_ZOOM - 1, 4 + pad, MTB_MIN_ZOOM, edge + pad];
 }
 
 export function trailHighlightLayers(strong = accessibilityOn()): object[] {
@@ -122,7 +124,7 @@ function draw(map: HighlightMap): void {
   else map.addSource(TRAIL_HIGHLIGHT_SOURCE_ID, { type: "geojson", data });
   // Added on first use (the band under the trail's own lines, the ends on top); the widths again each time, which
   // follow the accessibility switch.
-  const under = map.getLayer(MTB_TICKS_LAYER_ID) ? MTB_TICKS_LAYER_ID : undefined;
+  const under = map.getLayer(MTB_LINE_LAYER_IDS[0]) ? MTB_LINE_LAYER_IDS[0] : undefined;
   for (const layer of trailHighlightLayers() as { id: string; paint: Record<string, unknown> }[]) {
     const onTop = layer.id === TRAIL_HIGHLIGHT_ENDS_LAYER_ID || layer.id === TRAIL_HIGHLIGHT_LETTERS_LAYER_ID;
     if (!map.getLayer(layer.id)) map.addLayer(layer, onTop ? undefined : under);

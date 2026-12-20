@@ -432,6 +432,8 @@ export interface CalmSearch {
    * may exist).
    */
   limited: string | null;
+  /** Where it ran out of time or did not run on a trip this long: the token of the server's later look for a calmer route (GET /api/route/calmer/{token}). */
+  later?: string | null;
   /**
    * True only when no route within the rider's target distance was found: the
    * answer is then the calmest route found (OWNER-DECISIONS 267, 298(2)), flagged
@@ -744,8 +746,12 @@ export interface StationLineTime {
   at: string | null;
   /** Whether the line runs at all today (that way). */
   today: boolean;
+  /** Asked with `all=1`: a commuter line's trains left today that way, the next first; null otherwise. */
+  departures?: { time: string; at: string; toward: string }[] | null;
   /** The system's timetable credit, as its plans carry it; absent from an older server. */
   credit?: string;
+  /** A rail line's colour, "#FB1303" (the feed's GTFS route_color); null or absent where none. */
+  color?: string | null;
 }
 
 /** A Metro station's live values (core.transit_live.station; v0.7.0), credited "Data: WMATA". */
@@ -1795,6 +1801,8 @@ export interface RouteRequestOptions {
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
   runPaceMph?: number;
+  /** Every point picked this visit, none the rider's location (lib/calmerLater.ts typedPlaces): the later look may keep five minutes. */
+  typedPlaces?: boolean;
 }
 
 /** Most points of a line to follow (core/follow.py MAX_POINTS). */
@@ -1901,6 +1909,9 @@ async function sendRoute(
         Accept: "application/json",
         ...(options.planId ? { "X-Plan-Id": options.planId } : {}),
         ...(options.replaces ? { "X-Plan-Replaces": options.replaces } : {}),
+        // A full plan whose calm search runs out of time goes on looking, at low priority (core/calmer_later.py): kept up
+        // to five minutes where no point is the rider's location ("typed"), else two.
+        ...(!options.quick && !options.routeOnly && !options.rideReplan ? { "X-Calmer-Later": options.typedPlaces ? "typed" : "1" } : {}),
       },
       body: routeRequestBody(points, preset, options),
       signal,
@@ -1919,6 +1930,8 @@ async function sendRoute(
     const route = unitsFirstDeep(body);
     // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6).
     if (route.transit?.departure) noteArrived(route.transit.departure, Date.now());
+    const later = route.calm_search?.later;
+    if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };
   }
   const status = response.ok ? 500 : response.status;
@@ -1932,6 +1945,42 @@ async function sendRoute(
     return { ok: false, error: { ...error, title: t("Planner busy"), message: said } };
   }
   return { ok: false, error };
+}
+
+/** The plan each later look follows up, by its token: its cancel (`cancelRoute`) stops the look too. */
+const laterPlans = new Map<string, string>();
+
+/** Stop the later look `token`, through the cancel of the plan it follows up (core/calmer_later.py). */
+export function stopCalmerLater(token: string): void {
+  const plan = laterPlans.get(token);
+  laterPlans.delete(token);
+  if (plan) cancelRoute(plan);
+}
+
+/** What the server's later look for a calmer route has found (GET /api/route/calmer/{token}). */
+export type CalmerLater = { state: "looking" | "none" } | { state: "found"; route: RouteResponse };
+
+/**
+ * Ask once what the later look `token` has found; "none" on any failure (the route shown stays). A look that has
+ * ended (found, none) has nothing left to stop: its plan is forgotten.
+ */
+export async function requestCalmerLater(token: string, options: { fetchImpl?: FetchLike } = {}): Promise<CalmerLater> {
+  const said = await askCalmerLater(token, options);
+  if (said.state !== "looking") laterPlans.delete(token);
+  return said;
+}
+
+async function askCalmerLater(token: string, options: { fetchImpl?: FetchLike }): Promise<CalmerLater> {
+  const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  try {
+    const response = await fetchImpl(`/api/route/calmer/${encodeURIComponent(token)}`, { headers: { Accept: "application/json" } });
+    const body = (await response.json().catch(() => null)) as { state?: unknown; route?: unknown } | null;
+    if (!response.ok || !body) return { state: "none" };
+    if (body.state === "found" && looksLikeRoute(body.route)) return { state: "found", route: unitsFirstDeep(body.route) };
+    return { state: body.state === "looking" ? "looking" : "none" };
+  } catch {
+    return { state: "none" };
+  }
 }
 
 /**
