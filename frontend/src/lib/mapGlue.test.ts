@@ -535,6 +535,18 @@ test("the mask goes under the stress overlay when the overlay reached the map fi
   for (const a of added) assert.equal(a.before, overlay[0].id);
 });
 
+test("with the contours added first, the mask still goes under the base map's first label", () => {
+  const base = (id: string, type: string) => ({ id, type, source: BASEMAP_SOURCE_ID });
+  const { map, added } = fakeMap([
+    base("water", "fill"),
+    { id: "topo-100-label", type: "symbol", source: "topo-contours" },
+    base("roads", "line"),
+    base("road-labels", "symbol"),
+  ]);
+  addCoverageMask(map, COVERAGE);
+  for (const a of added) assert.equal(a.before, "road-labels");
+});
+
 test("the coverage is read from the API, and anything else is no mask", async () => {
   const answer = (status: number, body: unknown) => async () =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

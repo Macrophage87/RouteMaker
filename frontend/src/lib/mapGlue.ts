@@ -77,7 +77,7 @@ export function setHazardData(map: HazardMap | null, data: object | null): void 
   source?.setData?.(data ?? EMPTY_HAZARDS);
 }
 import type { When } from "./dials.ts";
-import { BASEMAP_SOURCE_ID, MASS_SOURCE_ID, STRESS_SOURCE_ID, massSource, stressSource } from "./mapStyle.ts";
+import { BASEMAP_SOURCE_ID, MASS_SOURCE_ID, firstBaseLabel, STRESS_SOURCE_ID, massSource, stressSource } from "./mapStyle.ts";
 import { setDcMaskVisibility } from "./dcBoundary.ts";
 import { withDarkPaint } from "./darkPaint.ts";
 import type { RouteResponse } from "./api.ts";
@@ -143,11 +143,7 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
   if (!map.getSource(MASS_SOURCE_ID)) map.addSource(MASS_SOURCE_ID, massSource(origin));
   // The approved Mass Ride hazards (massStyle.js hazardLayers): empty until MapView is given them.
   if (!map.getSource(HAZARD_SOURCE_ID)) map.addSource(HAZARD_SOURCE_ID, { type: "geojson", data: EMPTY_HAZARDS });
-  // Under the base map's own first label, not an overlay's: the contours (lib/topoLines.ts), added first when they
-  // are on at load, sit under the base map's roads with labels of their own, and the stress lines put under those
-  // were drawn under the roads, water and buildings (2026-12-20: no colors with topo lines on).
-  const symbols = map.getStyle().layers.filter((layer) => layer.type === "symbol");
-  const firstSymbol = (symbols.find((layer) => layer.source === BASEMAP_SOURCE_ID) ?? symbols[0])?.id;
+  const firstSymbol = firstBaseLabel(map.getStyle().layers);
   // Just over the base map's last layer (its top label), under whatever the app added already (a route up first).
   // Not counting the street names, which a ride lifts over the route (lib/rideLabelOrder.ts): over them the trail
   // names would go home over the route after the ride.
@@ -1014,7 +1010,7 @@ export const COVERAGE_MASK_LAYERS = [
 export interface MaskMap {
   getSource(id: string): unknown;
   addSource(id: string, source: object): void;
-  getStyle(): { layers: ReadonlyArray<{ id: string; type: string }> };
+  getStyle(): { layers: ReadonlyArray<{ id: string; type: string; source?: string }> };
   addLayer(layer: object, beforeId?: string): void;
 }
 
@@ -1028,7 +1024,9 @@ export function addCoverageMask(map: MaskMap, coverage: Coverage): boolean {
   if (map.getSource(COVERAGE_SOURCE_ID)) return false;
   map.addSource(COVERAGE_SOURCE_ID, { type: "geojson", data: coverageMask(coverage) });
   const overlay = new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((layer: { id: string }) => layer.id));
-  const before = map.getStyle().layers.find((layer) => layer.type === "symbol" || overlay.has(layer.id))?.id;
+  const layers = map.getStyle().layers;
+  const label = firstBaseLabel(layers);
+  const before = layers.find((layer) => layer.id === label || overlay.has(layer.id))?.id;
   // Its dark-map paint while the dark map shows (lib/darkPaint.ts; the owner, 2026-11-01: battery audit).
   for (const layer of COVERAGE_MASK_LAYERS) map.addLayer(withDarkPaint({ ...layer }), before);
   return true;
