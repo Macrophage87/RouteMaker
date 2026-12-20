@@ -41,7 +41,7 @@ R_MTB_AREAS = {
     "trails": [
         (
             """Trails show from zoom 12. In the Mountain Bike""",
-            """Trails show from zoom 12; farther out, a badge shows each trail area's name, length and a bar colored by difficulty: tap it to zoom in. In the Mountain Bike""",
+            """Trails show from zoom 12; farther out, a badge shows each trail area's length, a bar colored by difficulty and its park's name where the map has one: tap it to zoom in. In the Mountain Bike""",
             1,
         )
     ],
