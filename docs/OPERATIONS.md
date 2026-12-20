@@ -2682,10 +2682,14 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
   A key is sent only in its feed's header, never in a URL, a log line or a page.
 - **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
-  30 s per api worker (the requests that come meanwhile share the fetch), within 3 s and 8 MB; a
-  failed fetch waits 30 s; a card waits at most 3.5 s for all its feeds, then shows what it has.
-  The browser keeps a card's answer 30 s. Only the hosts in systems.json are fetched, over HTTPS,
-  and a redirect to another host is refused (beta egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
+  30 s per api worker (while one request refreshes a feed, the others are answered from its last
+  reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
+  error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
+  3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
+  has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
+  carries its own time and the card counts the minutes when it draws them. Only the hosts and
+  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused (beta
+  egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
 - **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
   asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
 - **The schedule must be rebuilt once** (`scripts/build_transit_schedule.py`, above): from v0.46.0

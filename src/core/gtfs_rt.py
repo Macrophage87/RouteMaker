@@ -32,7 +32,6 @@ class BadFeed(Exception):
 # TripDescriptor.schedule_relationship and StopTimeUpdate.schedule_relationship values.
 TRIP_CANCELED = 3
 STOP_SKIPPED = 1
-STOP_NO_DATA = 2
 
 
 @dataclass(frozen=True)
@@ -113,6 +112,8 @@ def _signed(value: int) -> int:
 
 
 def _event_time(buf: bytes) -> int | None:
+    """A StopTimeEvent's absolute time. An event that gives only a `delay` (no `time`) is None:
+    the stop then has no live time here, and the card keeps its timetable's times for it."""
     for number, wire, value in _fields(buf):
         if number == 2 and wire == 0:
             return _signed(value)

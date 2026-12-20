@@ -7393,7 +7393,16 @@ class LiveArrivalOut(Schema):
         default=None,
         description="The trip's last stop by the timetable; null where the feed does not say.",
     )
-    minutes: list[int] = Field(description="Minutes until each of the next arrivals (0: due).")
+    at: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Each of the next arrivals as epoch seconds: the card counts its minutes from these"
+            " when it draws them, so a kept answer does not say old minutes."
+        ),
+    )
+    minutes: list[int] = Field(
+        description="Minutes until each arrival when answered (0: now), for an older page."
+    )
     times: list[str] = Field(description='The same arrivals as local clock times: "5:42 pm".')
     color: str | None = Field(default=None, description="A rail line's colour, as `lines` gives.")
     credit: str = Field(description='The feed\'s credit: "Data: Pittsburgh Regional Transit".')
@@ -7451,7 +7460,12 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         if params.at or params.all
         else live_arrivals.arrivals(schedule, (params.lon, params.lat), params.bus, now)
     )
-    response["Cache-Control"] = "public, max-age=30" if live or arrivals else "public, max-age=60"
+    # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
+    # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
+    # page from each arrival's `at`.
+    response["Cache-Control"] = (
+        "public, max-age=15" if arrivals else "public, max-age=30" if live else "public, max-age=60"
+    )
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,

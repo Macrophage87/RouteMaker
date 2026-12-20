@@ -16,12 +16,15 @@ Each feed's URL is in systems.json (docs/SOURCES.md has each one and its terms):
 - `credit`: the words its live times carry ("Data: Pittsburgh Regional Transit").
 
 Limits: a feed is fetched only while a card is open (each card's request), at most once every
-`CACHE_TTL_S` (30 s) per feed in each API worker (one fetch shared by the requests that wait for
-it), each fetch within `TIMEOUT_S` and `MAX_BYTES`, the whole lookup within `BUDGET_S`; a failed
-fetch is not tried again for `FAILURE_PAUSE_S`. Only the hosts of the configured URLs are
-fetched (`allowed_hosts`), over HTTPS, and a redirect off that host is refused. What is kept is
-the feed's predictions alone, replaced each fetch: never the stop asked for, nor who asked, and
-nothing is logged of a lookup but a feed's failure (by system).
+`CACHE_TTL_S` (30 s) per feed in each API worker; while one request refreshes it, the others
+answer from its last good reading rather than wait. Each fetch is within `DOWNLOAD_S` from
+connecting to its last byte (each socket read within `TIMEOUT_S`) and `MAX_BYTES`, the whole
+lookup within `BUDGET_S`; a failed fetch (whatever its error) is not tried again for
+`FAILURE_PAUSE_S`. A feed whose header time is more than `STALE_S` (3 min) old is not shown
+live. Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
+redirect off that host is refused. What is kept is the feed's predictions alone, replaced each
+fetch: never the stop asked for, nor who asked, and nothing is logged of a lookup but a feed's
+failure (by system).
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as FutureTimeout
+from concurrent.futures import wait as wait_for
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -51,11 +54,16 @@ SYSTEMS_PATH = Path(__file__).resolve().parent / "transitdata" / "systems.json"
 
 CACHE_TTL_S = 30.0
 FAILURE_PAUSE_S = 30.0
+# Each socket read, and the whole download (connecting to the last byte).
 TIMEOUT_S = 3.0
+DOWNLOAD_S = 3.0
 BUDGET_S = 3.5
+# A feed whose header says it was made longer ago than this is not shown live.
+STALE_S = 180
+CHUNK = 64 * 1024
 MAX_BYTES = 8_000_000
 USER_AGENT = "RouteMaker-transit-live"
-# An arrival this far past (seconds) is still "arriving"; one further ahead (minutes) is left out.
+# An arrival this far past (seconds) is still "now"; one further ahead (minutes) is left out.
 PAST_S = 60
 AHEAD_MIN = 90
 # Arrivals shown per line and way.
@@ -104,10 +112,20 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
     return out
 
 
+def _host_port(url: str) -> str:
+    """The "host:port" of an https URL (443 where none is given); "" where it has no host."""
+    parts = urllib.parse.urlsplit(url)
+    try:
+        port = parts.port or 443
+    except ValueError:
+        return ""
+    return f"{parts.hostname}:{port}" if parts.hostname else ""
+
+
 def allowed_hosts(configs: dict[str, FeedConfig] | None = None) -> frozenset[str]:
-    """The hosts of the configured feeds: the only ones ever fetched."""
+    """The hosts and ports ("host:443") of the configured feeds: the only ones ever fetched."""
     configs = feeds() if configs is None else configs
-    return frozenset(urllib.parse.urlsplit(c.url).hostname or "" for c in configs.values()) - {""}
+    return frozenset(_host_port(c.url) for c in configs.values()) - {""}
 
 
 def key_for(config: FeedConfig) -> str:
@@ -127,7 +145,7 @@ def available(config: FeedConfig) -> bool:
 
 def _allowed(url: str, hosts: frozenset[str]) -> bool:
     parts = urllib.parse.urlsplit(url)
-    return parts.scheme == "https" and (parts.hostname or "") in hosts
+    return parts.scheme == "https" and _host_port(url) in hosts
 
 
 class _SameHostOnly(urllib.request.HTTPRedirectHandler):
@@ -136,25 +154,52 @@ class _SameHostOnly(urllib.request.HTTPRedirectHandler):
         self.hosts = hosts
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        old = urllib.parse.urlsplit(req.full_url).hostname
-        if not _allowed(newurl, self.hosts) or urllib.parse.urlsplit(newurl).hostname != old:
+        if not _allowed(newurl, self.hosts) or _host_port(newurl) != _host_port(req.full_url):
             raise urllib.error.URLError("a redirect off the feed's host was refused")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def http_get(url: str, headers: dict, timeout: float, hosts: frozenset[str] | None = None) -> bytes:
-    """GET one feed, its key (if any) in `headers`. Errors name the host only."""
+def read_body(
+    response,
+    host: str,
+    deadline: float,
+    clock: Callable[[], float] = time.monotonic,
+) -> bytes:
+    """A response's body, read a chunk at a time until `deadline` (on `clock`): a server that
+    trickles its bytes is given up on there, not after `MAX_BYTES` reads of `TIMEOUT_S` each."""
+    body = bytearray()
+    while True:
+        if clock() > deadline:
+            raise Unavailable(f"{host}: too slow")
+        chunk = response.read1(CHUNK) if hasattr(response, "read1") else response.read(CHUNK)
+        if not chunk:
+            return bytes(body)
+        body += chunk
+        if len(body) > MAX_BYTES:
+            raise Unavailable(f"{host}: larger than expected")
+
+
+def http_get(
+    url: str,
+    headers: dict,
+    timeout: float,
+    hosts: frozenset[str] | None = None,
+    download_s: float = DOWNLOAD_S,
+) -> bytes:
+    """GET one feed, its key (if any) in `headers`, within `download_s` in all. Errors name the
+    host only."""
     hosts = allowed_hosts() if hosts is None else hosts
     if not _allowed(url, hosts):
         raise Unavailable("not an allowed feed URL")
     host = urllib.parse.urlsplit(url).hostname
+    deadline = time.monotonic() + download_s
     opener = urllib.request.build_opener(_SameHostOnly(hosts))
     request = urllib.request.Request(
         url, headers={"Accept": "application/x-protobuf", "User-Agent": USER_AGENT, **headers}
     )
     try:
-        with opener.open(request, timeout=timeout) as response:
-            body = response.read(MAX_BYTES + 1)
+        with opener.open(request, timeout=min(timeout, download_s)) as response:
+            body = read_body(response, host or "", deadline)
     except urllib.error.HTTPError as error:
         raise Unavailable(f"{host}: HTTP {error.code}") from None
     except (
@@ -165,8 +210,6 @@ def http_get(url: str, headers: dict, timeout: float, hosts: frozenset[str] | No
         http.client.HTTPException,
     ) as error:
         raise Unavailable(f"{host}: {type(error).__name__}") from None
-    if len(body) > MAX_BYTES:
-        raise Unavailable(f"{host}: larger than expected")
     return body
 
 
@@ -179,9 +222,14 @@ class Index:
 
     trips: tuple[gtfs_rt.TripUpdate, ...]
     at_stop: dict[str, list[tuple[int, int, int]]]
+    # When the feed was made (its header's time; when it was read where the header has none).
+    timestamp: float | None = None
+
+    def stale(self, now: float) -> bool:
+        return self.timestamp is not None and self.timestamp < now - STALE_S
 
 
-def index(feed: gtfs_rt.Feed) -> Index:
+def index(feed: gtfs_rt.Feed, read_at: float | None = None) -> Index:
     at_stop: dict[str, list[tuple[int, int, int]]] = {}
     for number, trip in enumerate(feed.trips):
         if trip.canceled:
@@ -192,69 +240,88 @@ def index(feed: gtfs_rt.Feed) -> Index:
             if stop.skipped or not stop.stop_id or not when:
                 continue
             at_stop.setdefault(stop.stop_id, []).append((when, number, pos))
-    return Index(feed.trips, at_stop)
+    stamp = feed.timestamp if feed.timestamp else read_at
+    return Index(feed.trips, at_stop, None if stamp is None else float(stamp))
 
 
 class Feeds:
-    """Each feed's last reading, kept `CACHE_TTL_S`; one fetch at a time per feed."""
+    """Each feed's last reading, kept `CACHE_TTL_S`; one fetch at a time per feed. While a
+    fetch is in flight (or after one fails) the feed's last good reading is the answer; whether
+    it is still fresh enough to show is the caller's to judge (`Index.stale`)."""
 
     def __init__(
         self,
         fetch: Fetch | None = None,
         clock: Callable[[], float] = time.monotonic,
         configs: Callable[[], dict[str, FeedConfig]] = feeds,
+        wall: Callable[[], float] = time.time,
     ) -> None:
         self._fetch = fetch
         self._clock = clock
+        self._wall = wall
         self._configs = configs
         self._lock = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
-        # url -> (when read, its index, or None for a failure)
-        self._kept: dict[str, tuple[float, Index | None]] = {}
+        # url -> (when last fetched, whether that fetch worked)
+        self._tried: dict[str, tuple[float, bool]] = {}
+        # url -> its last good reading
+        self._good: dict[str, Index] = {}
 
     def clear(self) -> None:
         with self._lock:
-            self._kept.clear()
+            self._tried.clear()
+            self._good.clear()
 
-    def _fresh(self, url: str) -> tuple[bool, Index | None]:
-        kept = self._kept.get(url)
-        if kept is None:
-            return False, None
-        age = self._clock() - kept[0]
-        ttl = CACHE_TTL_S if kept[1] is not None else FAILURE_PAUSE_S
-        return age < ttl, kept[1]
+    def _fresh(self, url: str) -> bool:
+        tried = self._tried.get(url)
+        if tried is None:
+            return False
+        ttl = CACHE_TTL_S if tried[1] else FAILURE_PAUSE_S
+        return self._clock() - tried[0] < ttl
 
-    def reading(self, config: FeedConfig) -> Index | None:
-        """The feed's predictions now (from the cache when fresh), or None."""
+    def reading(self, config: FeedConfig, wait_s: float = DOWNLOAD_S + 0.5) -> Index | None:
+        """The feed's predictions now (its last good reading while fresh, or while another
+        request refreshes it), or None. Waits at most `wait_s` for a fetch another request has
+        in flight when there is no reading yet."""
         if not available(config):
             return None
-        fresh, value = self._fresh(config.url)
-        if fresh:
-            return value
+        url = config.url
+        if self._fresh(url):
+            return self._good.get(url)
         with self._lock:
-            lock = self._locks.setdefault(config.url, threading.Lock())
-        with lock:
-            fresh, value = self._fresh(config.url)
-            if fresh:
-                return value
-            value = None
+            lock = self._locks.setdefault(url, threading.Lock())
+        if not lock.acquire(blocking=False):
+            # Another request is fetching it: its last good reading, rather than wait.
+            if url in self._good:
+                return self._good[url]
+            if not lock.acquire(timeout=wait_s):
+                return None
+        try:
+            if self._fresh(url):
+                return self._good.get(url)
+            ok = False
             try:
                 headers = {config.key_header: key_for(config)} if config.key_env else {}
                 if self._fetch is not None:
-                    body = self._fetch(config.url, headers, TIMEOUT_S)
+                    body = self._fetch(url, headers, TIMEOUT_S)
                 else:
                     hosts = allowed_hosts(self._configs())
-                    body = http_get(config.url, headers, TIMEOUT_S, hosts)
-                value = index(gtfs_rt.parse(body))
+                    body = http_get(url, headers, TIMEOUT_S, hosts)
+                self._good[url] = index(gtfs_rt.parse(body), self._wall())
+                ok = True
             except (Unavailable, gtfs_rt.BadFeed) as error:
                 # The system and why, never the stop asked for, the key or who asked.
                 logger.warning("live arrivals: %s: %s", config.system, error)
-            self._kept[config.url] = (self._clock(), value)
-            return value
+            except Exception as error:  # noqa: BLE001 - any failure is the timetable's times
+                # Its type alone: an unexpected error's words could carry the URL or the key.
+                logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
+            self._tried[url] = (self._clock(), ok)
+            return self._good.get(url)
+        finally:
+            lock.release()
 
 
 client = Feeds()
-_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="live-arrivals")
 
 
 # --- A card's arrivals -----------------------------------------------------------------------
@@ -340,17 +407,27 @@ def arrivals(
         wanted.append((system, platforms, config))
     if not wanted:
         return []
-    futures = [(w, _pool.submit(feeds_client.reading, w[2])) for w in wanted]
-    deadline = time.monotonic() + BUDGET_S
+    # A thread for each feed this card asks for (not a pool shared by every card, where one slow
+    # server held the others' places); each fetch ends within its own `DOWNLOAD_S`.
+    pool = ThreadPoolExecutor(max_workers=len(wanted), thread_name_prefix="live-arrivals")
+    try:
+        futures = [(w, pool.submit(feeds_client.reading, w[2])) for w in wanted]
+        wait_for([f for _w, f in futures], timeout=BUDGET_S)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     out: list[Arrival] = []
     for (system, platforms, config), future in futures:
+        if not future.done():
+            continue
         try:
-            reading = future.result(timeout=max(0.0, deadline - time.monotonic()))
-        except FutureTimeout:
+            reading = future.result(timeout=0)
+            if reading is None or reading.stale(now):
+                continue
+            found_here = system_arrivals(schedule, system, platforms, reading, now)
+        except Exception as error:  # noqa: BLE001 - one system's failure leaves the others
+            logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
             continue
-        if reading is None:
-            continue
-        for found in system_arrivals(schedule, system, platforms, reading, now):
+        for found in found_here:
             out.append(Arrival(found.system, found.route, found.toward, found.at, config.credit))
     return out
 
@@ -373,6 +450,7 @@ def as_out(arrival: Arrival, now: float) -> dict:
         "mode": arrival.system.mode,
         "line": arrival.route,
         "toward": arrival.toward,
+        "at": list(arrival.at),
         "minutes": [minutes(a, now) for a in arrival.at],
         "times": [clock(a) for a in arrival.at],
         "color": arrival.system.color(arrival.route),

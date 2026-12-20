@@ -38,8 +38,8 @@ def trip(trip_id, *stops, route="B10", canceled=False):
     return gtfs_rt.TripUpdate(trip_id, route, None, canceled, tuple(stops))
 
 
-def feed(*trips) -> bytes:
-    return gtfs_rt.encode(gtfs_rt.Feed(int(NOW), tuple(trips)))
+def feed(*trips, made=NOW) -> bytes:
+    return gtfs_rt.encode(gtfs_rt.Feed(int(made), tuple(trips)))
 
 
 class Fetcher:
@@ -144,6 +144,8 @@ def test_a_stops_next_buses_are_live_by_line_and_way(schedule) -> None:
     assert [live_arrivals.minutes(at, NOW) for at in found[0].at] == [3, 11]
     out = live_arrivals.as_out(found[0], NOW)
     assert out["minutes"] == [3, 11] and out["line"] == "B10" and out["mode"] == "bus"
+    # Each arrival's own time, so the page counts its minutes when it draws them.
+    assert out["at"] == [int(NOW) + 3 * 60, int(NOW) + 11 * 60]
     assert all(t.endswith(("am", "pm")) for t in out["times"])
     # The feed has no key to need: none is sent.
     assert fetch.asked == [(URL, {})]
@@ -224,7 +226,7 @@ def test_a_feed_is_read_once_in_its_cache_time(schedule) -> None:
 
 def test_only_a_configured_feeds_host_is_fetched(monkeypatch) -> None:
     hosts = live_arrivals.allowed_hosts(CONFIGS)
-    assert hosts == {"feeds.example.org"}
+    assert hosts == {"feeds.example.org:443"}
     opened: list[str] = []
     monkeypatch.setattr(
         urllib.request.OpenerDirector, "open", lambda self, req, timeout=None: opened.append(req)
@@ -233,6 +235,8 @@ def test_only_a_configured_feeds_host_is_fetched(monkeypatch) -> None:
         "https://elsewhere.example.org/bus.pb",
         "http://feeds.example.org/bus/trip-updates.pb",
         "file:///etc/passwd",
+        # The configured host on another port.
+        "https://feeds.example.org:8443/bus/trip-updates.pb",
     ):
         with pytest.raises(live_arrivals.Unavailable):
             live_arrivals.http_get(url, {}, 1.0, hosts)
@@ -242,6 +246,12 @@ def test_only_a_configured_feeds_host_is_fetched(monkeypatch) -> None:
     request = urllib.request.Request(URL)
     with pytest.raises(urllib.error.URLError):
         handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example.com/x")
+    with pytest.raises(urllib.error.URLError):
+        handler.redirect_request(
+            request, None, 302, "Found", {}, "https://feeds.example.org:8443/bus/trip-updates.pb"
+        )
+    # The port as configured, written out, is the same feed.
+    assert live_arrivals._allowed("https://feeds.example.org:443/bus/trip-updates.pb", hosts)
 
 
 def test_every_configured_feed_is_https_credited_and_its_key_documented() -> None:
@@ -277,7 +287,9 @@ def test_the_cards_answer_carries_live_arrivals_and_none_for_a_time_asked(
     pinned = at(2026, 9, 30, 8, 0)
     monkeypatch.setattr(api.timezone, "now", lambda: pinned)
     now = pinned.timestamp()
-    body = feed(trip("b1", stop("1002", int(now) + 300), stop("1003", int(now) + 600)))
+    body = feed(
+        trip("b1", stop("1002", int(now) + 300), stop("1003", int(now) + 600)), made=now - 20
+    )
     fetch = Fetcher(body)
     monkeypatch.setattr(live_arrivals, "feeds", lambda path=None: CONFIGS)
     monkeypatch.setattr(
@@ -286,13 +298,165 @@ def test_the_cards_answer_carries_live_arrivals_and_none_for_a_time_asked(
     asked = {"lon": STANTON[0], "lat": STANTON[1], "bus": 1}
     answer = client.get("/api/transit/station-times", asked)
     assert answer.status_code == 200
-    assert answer["Cache-Control"] == "public, max-age=30"
+    assert answer["Cache-Control"] == "public, max-age=15"
     found = answer.json()["arrivals"]
     assert [(a["system"], a["line"], a["toward"], a["credit"]) for a in found] == [
         ("Metrobus", "B10", "Union Station Bus Bay", "Data: Example")
     ]
     assert found[0]["minutes"] in ([4], [5])
+    assert found[0]["at"] == [int(now) + 300]
     # A time asked for is the timetable's alone: nothing fetched.
     later = client.get("/api/transit/station-times", {**asked, "at": "2026-09-30T08:00:00"})
     assert later.json()["arrivals"] == []
     assert len(fetch.asked) == 1
+
+
+@pytest.mark.django_db
+def test_a_fetch_failing_in_any_way_keeps_the_timetable_and_waits_before_trying_again(
+    client,
+    installed,  # noqa: F811
+    monkeypatch,
+    caplog,
+) -> None:
+    """A review's blocker: an error no one expected (http.client's ValueError on a key with a bad
+    character) once answered 500 and lost the card's timetable, and was tried again each card."""
+    from test_transit import at
+
+    from core import api
+
+    monkeypatch.setattr(api.timezone, "now", lambda: at(2026, 9, 30, 8, 0))
+    fetch = Fetcher(ValueError("Invalid header value b'k\\n-secret'"))
+    clock = Clock()
+    monkeypatch.setattr(live_arrivals, "feeds", lambda path=None: CONFIGS)
+    feeds = live_arrivals.Feeds(fetch=fetch, clock=clock, configs=lambda: CONFIGS)
+    monkeypatch.setattr(live_arrivals, "client", feeds)
+    asked = {"lon": STANTON[0], "lat": STANTON[1], "bus": 1}
+    answer = client.get("/api/transit/station-times", asked)
+    assert answer.status_code == 200
+    assert answer.json()["arrivals"] == [] and answer.json()["lines"]
+    # Logged by system and the error's type alone: never its words (here, a key).
+    assert "wmata-bus: ValueError" in caplog.text and "secret" not in caplog.text
+    client.get("/api/transit/station-times", asked)
+    assert len(fetch.asked) == 1
+    clock.now += live_arrivals.FAILURE_PAUSE_S + 1
+    client.get("/api/transit/station-times", asked)
+    assert len(fetch.asked) == 2
+
+
+def test_a_failure_reading_one_systems_arrivals_leaves_the_card(schedule, monkeypatch) -> None:
+    body = feed(trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)))
+
+    def broken(*_args):
+        raise KeyError("x")
+
+    monkeypatch.setattr(live_arrivals, "system_arrivals", broken)
+    found, _ = arrivals(schedule, body)
+    assert found == []
+
+
+def test_a_stale_feed_is_not_shown_live(schedule) -> None:
+    trips = (trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)),)
+    found, _ = arrivals(schedule, feed(*trips, made=NOW - live_arrivals.STALE_S - 1))
+    assert found == []
+    found, _ = arrivals(schedule, feed(*trips, made=NOW - live_arrivals.STALE_S + 30))
+    assert [a.route for a in found] == ["B10"]
+
+
+def test_a_feed_with_no_header_time_is_as_old_as_its_reading(schedule) -> None:
+    body = gtfs_rt.encode(
+        gtfs_rt.Feed(None, (trip("b1", stop("1002", int(NOW) + 120), stop("1003", 0)),))
+    )
+    feeds = live_arrivals.Feeds(fetch=Fetcher(body), clock=Clock(), wall=lambda: NOW - 10)
+    reading = feeds.reading(CONFIGS["wmata-bus"])
+    assert reading is not None and reading.timestamp == NOW - 10
+    assert not reading.stale(NOW) and reading.stale(NOW + live_arrivals.STALE_S)
+
+
+class Trickle:
+    """A response that sends its body a few bytes at a time, each read taking a second."""
+
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock
+        self.reads = 0
+
+    def read1(self, size: int) -> bytes:
+        self.reads += 1
+        self.clock.now += 1.0
+        return b"x" * 10
+
+
+def test_a_server_that_trickles_its_feed_is_given_up_on_at_the_overall_deadline() -> None:
+    clock = Clock()
+    response = Trickle(clock)
+    deadline = clock.now + live_arrivals.DOWNLOAD_S
+    with pytest.raises(live_arrivals.Unavailable, match="too slow"):
+        live_arrivals.read_body(response, "feeds.example.org", deadline, clock)
+    # Each read stays within its socket timeout, but the download ends at the deadline.
+    assert response.reads == int(live_arrivals.DOWNLOAD_S) + 1
+
+
+def test_a_whole_body_is_read_in_chunks_and_a_huge_one_refused(monkeypatch) -> None:
+    class Body:
+        def __init__(self, data: bytes) -> None:
+            self.data = data
+
+        def read1(self, size: int) -> bytes:
+            chunk, self.data = self.data[:size], self.data[size:]
+            return chunk
+
+    data = bytes(range(256)) * 1000
+    assert live_arrivals.read_body(Body(data), "h", float("inf")) == data
+    monkeypatch.setattr(live_arrivals, "MAX_BYTES", 1000)
+    with pytest.raises(live_arrivals.Unavailable, match="larger"):
+        live_arrivals.read_body(Body(data), "h", float("inf"))
+
+
+def test_while_a_feed_is_refreshed_others_get_its_last_reading_at_once(schedule) -> None:
+    import threading
+
+    body = feed(trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)))
+    release = threading.Event()
+    started = threading.Event()
+    calls = []
+
+    def fetch(url, headers, timeout):
+        calls.append(url)
+        if len(calls) == 2:
+            started.set()
+            release.wait(5)
+        return body
+
+    clock = Clock()
+    feeds = live_arrivals.Feeds(fetch=fetch, clock=clock, configs=lambda: CONFIGS)
+    config = CONFIGS["wmata-bus"]
+    first = feeds.reading(config)
+    assert first is not None
+    clock.now += live_arrivals.CACHE_TTL_S + 1
+    refresher = threading.Thread(target=feeds.reading, args=(config,))
+    refresher.start()
+    assert started.wait(5)
+    # The refresh is in flight: another card is answered from the last reading, not held.
+    assert feeds.reading(config) is first
+    release.set()
+    refresher.join(5)
+    assert len(calls) == 2
+
+
+def test_a_card_waits_no_longer_than_its_budget_for_a_slow_feed(schedule, monkeypatch) -> None:
+    import threading
+    import time as real_time
+
+    release = threading.Event()
+
+    def slow(url, headers, timeout):
+        release.wait(5)
+        raise live_arrivals.Unavailable("slow")
+
+    monkeypatch.setattr(live_arrivals, "BUDGET_S", 0.2)
+    feeds = live_arrivals.Feeds(fetch=slow, clock=Clock(), configs=lambda: CONFIGS)
+    started = real_time.monotonic()
+    found = live_arrivals.arrivals(
+        schedule, STANTON, True, NOW, feeds_client=feeds, configs=CONFIGS
+    )
+    assert found == [] and real_time.monotonic() - started < 1.0
+    release.set()

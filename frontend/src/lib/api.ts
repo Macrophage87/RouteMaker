@@ -775,7 +775,9 @@ export interface LiveArrival {
   line: string;
   /** The trip's last stop; null where the feed does not say. */
   toward: string | null;
-  /** Minutes until each arrival (0: arriving). */
+  /** Each arrival as epoch seconds: the card counts its minutes from these when it draws them (absent from an older server). */
+  at?: number[];
+  /** Minutes until each arrival when the server answered (0: now): the fallback where `at` is absent. */
   minutes: number[];
   /** The same arrivals as clock times, "5:42 pm". */
   times: string[];
