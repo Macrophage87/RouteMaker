@@ -1,8 +1,11 @@
 /**
  * The Layers sheet's bikeshare section (v0.7.0; lib/bikeshareDocks.ts), a LayerSection (lib/layerSection.ts).
- * Capital Bikeshare is the only service (Lime and Veo were left out, the owner 2026-10-15), so the section's
- * switch is its switch, and inside is only the hint. Should the server name a second licensed service, each
- * gets a switch of its own inside. Plain createElement, so node --test renders it.
+ * Services with the same defaults share the section's one switch: Capital Bikeshare and (v0.45.0) Pittsburgh's
+ * POGOH are both on by default in the bikeshare ride types, so the switch shows or hides both, with no list
+ * inside and no "Some on" (a view meets one of them, core.micromobility). Should a service's defaults differ
+ * (POGOH's on_by_default false, in core.micromobility and KNOWN_OPERATORS), each service gets a switch of its own
+ * inside, with its colour and initial. Lime and Veo were left out (the owner 2026-10-15). Plain createElement, so
+ * node --test renders it.
  */
 import { createElement as h, type ReactElement } from "react";
 import { DOCKS_HINT, DOCKS_SECTION_TITLE, type OperatorInfo } from "./bikeshareDocks.ts";
@@ -15,21 +18,31 @@ export interface BikeshareSectionProps {
   status: string;
 }
 
+/** Whether the licensed services go on and off together: one switch, theirs all. */
+export function oneSwitch(licensed: readonly OperatorInfo[]): boolean {
+  return licensed.every((o) => o.on_by_default === licensed[0].on_by_default);
+}
+
 export function BikeshareSection({ operators, choices, onChange, status }: BikeshareSectionProps): ReactElement {
   const licensed = operators.filter((o) => o.licensed);
+  const together = oneSwitch(licensed);
+  const all = (on: boolean) => Object.fromEntries(licensed.map((o) => [o.id, on]));
   return h(
     LayerSection,
     {
       id: "bikeshare",
       title: DOCKS_SECTION_TITLE,
       headingId: "bikeshare-heading",
-      layers: licensed.map((o) => ({ key: o.id, label: o.name, on: choices[o.id] === true })),
-      onLayers: (next: Record<string, boolean>) => onChange({ ...choices, ...next }),
+      // Together: one layer, so the section's switch is its switch (on while any service is).
+      layers: together
+        ? [{ key: "bikeshare", label: DOCKS_SECTION_TITLE, on: licensed.some((o) => choices[o.id] === true) }]
+        : licensed.map((o) => ({ key: o.id, label: o.name, on: choices[o.id] === true })),
+      onLayers: (next: Record<string, boolean>) => onChange({ ...choices, ...(together ? all(next.bikeshare === true) : next) }),
       status,
     },
-    // One service: the section switch above is its switch, so no list of one.
-    ...(licensed.length > 1
-      ? licensed.map((o) =>
+    ...(together
+      ? []
+      : licensed.map((o) =>
           h(
             "div",
             { key: o.id, className: "bikeshare-operator" },
@@ -45,8 +58,7 @@ export function BikeshareSection({ operators, choices, onChange, status }: Bikes
               o.name,
             ),
           ),
-        )
-      : []),
+        )),
     h("p", { className: "hint" }, DOCKS_HINT),
   );
 }

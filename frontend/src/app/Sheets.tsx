@@ -31,7 +31,6 @@ import { stressShowable, terrainLayers, terrainStatus, terrainTitle } from "../l
 import { LayerSection } from "../lib/layerSection.ts";
 import { AccessibilitySwitch } from "../lib/accessibilitySwitch.ts";
 import { AvoidStairsSwitch } from "../AvoidStairsSwitch.tsx";
-import { RegionPackSetting } from "../RegionPackSetting.tsx";
 import { ACCESS_FINE_TUNE, ACCESS_HELP, ACCESS_LABEL } from "../lib/accessMode.ts";
 import { RideSettingsFields } from "../RideSettingsFields.tsx";
 import { ThemeSetting, UnitsSetting } from "../DisplaySettings.tsx";
@@ -88,6 +87,10 @@ import { APP_VERSION, versionSaid } from "../lib/appVersion.ts";
 import { dataAgeSaid } from "../lib/dataAge.ts";
 import { t } from "../lib/i18n.ts";
 import { LanguageSetting } from "./LanguageSetting.tsx";
+import { later } from "./later.tsx";
+
+// Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
+const RegionPackSetting = later(() => import("../RegionPackSetting.tsx").then((m) => m.RegionPackSetting));
 
 /** How the sheets go back: to the planner, or to the sheet that opened them (Suggest for Review). */
 export interface SheetNav {
