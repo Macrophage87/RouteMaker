@@ -309,9 +309,11 @@ markers are added to 311 when built"). The 311 report, "Where am I?" and the
 road panel name a trail's nearest posted marker, or its computed mile, worked
 out on the device; the map draws the markers from zoom 14 in, and on each line
 a computed mark at every whole mile with no post of that trail within half a mile
-(our default, unmeasured), drawn hollow (white with a brown ring) and labelled
-with the number only ("12", where a post reads "MM 12"); its tap card says
-"About mile 12.". What counts as a
+(our default, unmeasured). Each is a small sign with the number in it, never a
+circle (the route's own mile dots are): a post brown with a white number, a
+computed mile white with a brown edge and number, its tap card saying "About
+mile 12.". The signs are drawn over a route's line, under its mile dots and
+names. What counts as a
 marker and as a trail, how a trail's line is found and which end is mile 0 is
 in the docstring of `scripts/build_trail_miles.py`. App fetches it once the map
 reaches zoom 14, a ride starts or the road panel opens; it is precached (not a

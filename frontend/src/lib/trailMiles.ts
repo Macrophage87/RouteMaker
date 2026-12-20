@@ -23,6 +23,7 @@
 import { FEET_PER_METRE, formatDistance, METRES_PER_MILE } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
+import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export interface TrailMarker {
   /** The OSM node, "n123". */
@@ -212,7 +213,6 @@ export function milePanelRow(data: TrailMiles | null | undefined, way: string | 
 
 export const MILES_SOURCE_ID = "trail-miles";
 export const MILES_LAYER = "trail-miles";
-export const MILES_LABEL_LAYER = "trail-miles-label";
 /** The trail zooms: a marker a mile from the next means little further out. */
 export const MILE_MIN_ZOOM = 14;
 export const MILES_COLOUR = "#5b4a2f";
@@ -260,42 +260,72 @@ export function milesGeoJson(markers: readonly TrailMarker[]): object {
   };
 }
 
+/** The signs' images: a posted mile's, solid; a computed one's, white with the brown edge. */
+export const MILE_POST_ICON = "trail-mile-post";
+export const MILE_COMPUTED_ICON = "trail-mile-computed";
+/** The sign's image before the map stretches it round the figure (CSS px), its corners and edge. */
+const SIGN_PX = 12;
+const SIGN_RADIUS_PX = 3;
+const SIGN_EDGE_PX = 1.5;
+/** The room round the figure inside the sign: top, right, bottom, left (CSS px). */
+export const SIGN_PADDING = [1, 4, 1, 4];
+
 /**
- * A small brown post with a white ring, the trail-sign colour; a computed mile hollow (white, a brown ring), so it
- * does not pass for a post. The label beside it and the tap card say the figure.
+ * A trail-post sign, a small rounded rectangle the map stretches round the figure (icon-text-fit), never a circle,
+ * so it is not taken for the route's own mile dots (lib/routeMiles.ts, white circles on a near-black ring; Stephen,
+ * 2026-12-20: "make sure it looks distinct from route miles"). A post: brown with a white edge, the figure in white;
+ * a computed mile: white with a brown edge, the figure in brown, so it does not pass for a post.
+ */
+export function mileSignIcon(computed: boolean, pixelRatio = 2): Raster & { stretchX: Array<[number, number]>; stretchY: Array<[number, number]> } {
+  const size = Math.round(SIGN_PX * pixelRatio);
+  const radius = SIGN_RADIUS_PX * pixelRatio;
+  const edge = SIGN_EDGE_PX * pixelRatio;
+  const brown = hexToRgb(MILES_COLOUR);
+  const white = hexToRgb("#ffffff");
+  const raster = rasterise(size, pixelRatio, (x, y): Rgb | null => {
+    const cx = Math.min(Math.max(x, radius), size - radius);
+    const cy = Math.min(Math.max(y, radius), size - radius);
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > radius) return null;
+    const onEdge = d > radius - edge || x < edge || y < edge || x > size - edge || y > size - edge;
+    return onEdge === computed ? brown : white;
+  });
+  const middle: Array<[number, number]> = [[radius, size - radius]];
+  return { ...raster, stretchX: middle, stretchY: middle };
+}
+
+/** Both signs' images, by id, for map.addImage. */
+export function mileSignImages(pixelRatio = 2): Array<[string, ReturnType<typeof mileSignIcon>]> {
+  return [
+    [MILE_POST_ICON, mileSignIcon(false, pixelRatio)],
+    [MILE_COMPUTED_ICON, mileSignIcon(true, pixelRatio)],
+  ];
+}
+
+/**
+ * The marks: each figure in its sign (no "MM": the sign says it), in the street names' face a little smaller. One
+ * symbol, so a sign and its figure come and go together; where signs crowd, a post wins over a computed mile. Drawn
+ * over the route's line (TrailMilesOverlay), under the route's names, mile dots and marks, which are placed first.
  */
 export function milesLayer(): Record<string, unknown> {
   return {
     id: MILES_LAYER,
-    type: "circle",
-    source: MILES_SOURCE_ID,
-    minzoom: MILE_MIN_ZOOM,
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], MILE_MIN_ZOOM, 3.5, 17, 5.5],
-      "circle-color": ["case", ["get", "computed"], "#ffffff", MILES_COLOUR],
-      "circle-stroke-color": ["case", ["get", "computed"], MILES_COLOUR, "#ffffff"],
-      "circle-stroke-width": 1.5,
-    },
-  };
-}
-
-/** The figure beside the mark, in text with a white halo, so it reads on any base: "MM 12" at a post, "12" computed. */
-export function milesLabelLayer(): Record<string, unknown> {
-  return {
-    id: MILES_LABEL_LAYER,
     type: "symbol",
     source: MILES_SOURCE_ID,
     minzoom: MILE_MIN_ZOOM,
     layout: {
-      "text-field": ["case", ["get", "computed"], ["get", "label"], ["concat", "MM ", ["get", "label"]]],
+      "text-field": ["get", "label"],
       "text-font": [MILES_FONT],
       // The street names' face, a little smaller: a number, not a name (the owner, 2026-10-21: "All into stret name style").
-      "text-size": 13,
-      "text-anchor": "left",
-      "text-offset": [0.7, 0],
-      "text-optional": true,
+      "text-size": 12,
+      "icon-image": ["case", ["get", "computed"], MILE_COMPUTED_ICON, MILE_POST_ICON],
+      "icon-text-fit": "both",
+      "icon-text-fit-padding": SIGN_PADDING,
+      "text-allow-overlap": false,
+      "icon-allow-overlap": false,
+      "symbol-sort-key": ["case", ["get", "computed"], 1, 0],
     },
-    paint: { "text-color": MILES_COLOUR, "text-halo-color": "#ffffff", "text-halo-width": 3 },
+    paint: { "text-color": ["case", ["get", "computed"], MILES_COLOUR, "#ffffff"] },
   };
 }
 

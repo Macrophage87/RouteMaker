@@ -5,16 +5,16 @@ import { readFileSync } from "node:fs";
 import { MTB_LABEL, MTB_LABEL_LAYER_ID } from "../stressStyle.js";
 import { RIDE_LABEL_SCALE, RIDE_SCALED_LABEL_LAYERS, scaledTextSize } from "./rideLabelSize.ts";
 import { STEEP_GRADE_LAYER, steepGradeLayer } from "./steepGrades.ts";
-import { MILES_LABEL_LAYER, milesLabelLayer } from "./trailMiles.ts";
+import { MILES_LAYER, milesLayer } from "./trailMiles.ts";
 import { CLIMBS_MARKER_LAYER, climbMarkerLayer } from "./climbs.ts";
 
 const sizeOf = (layer: Record<string, unknown>) => (layer.layout as Record<string, unknown>)["text-size"];
 
 test("grades, mile markers, mountain-bike names and climbs go up by the street names' share (20 / 15)", () => {
   assert.equal(RIDE_LABEL_SCALE, 20 / 15);
-  assert.deepEqual([...RIDE_SCALED_LABEL_LAYERS].sort(), [STEEP_GRADE_LAYER, MILES_LABEL_LAYER, MTB_LABEL_LAYER_ID, CLIMBS_MARKER_LAYER].sort());
+  assert.deepEqual([...RIDE_SCALED_LABEL_LAYERS].sort(), [STEEP_GRADE_LAYER, MILES_LAYER, MTB_LABEL_LAYER_ID, CLIMBS_MARKER_LAYER].sort());
   assert.equal(scaledTextSize(sizeOf(steepGradeLayer()), RIDE_LABEL_SCALE), 17);
-  assert.equal(scaledTextSize(sizeOf(milesLabelLayer()), RIDE_LABEL_SCALE), 17);
+  assert.equal(scaledTextSize(sizeOf(milesLayer()), RIDE_LABEL_SCALE), 16);
   assert.equal(scaledTextSize(MTB_LABEL.size, RIDE_LABEL_SCALE), 20);
   // A zoom curve keeps its stops; only its sizes go up.
   const climb = sizeOf(climbMarkerLayer()) as unknown[];
