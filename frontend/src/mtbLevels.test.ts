@@ -20,6 +20,7 @@ import {
   MTB_HALO,
   MTB_SIGN,
   MTB_SIGN_LAYER_ID,
+  MTB_AREA_LAYER_ID,
   MTB_LEVEL,
   MTB_LEVELS,
   MTB_MIN_ZOOM,
@@ -229,7 +230,7 @@ test("no routable line is drawn with a sign, and no mountain-bike line is dashed
       setAccessibility(strong, { remember: false });
       const layers = stressOverlayLayers("s") as Layer[];
       for (const layer of layers) {
-        if (layer.type === "symbol" && (layer as unknown as Symbol).layout["icon-image"]) assert.equal(layer.id, MTB_SIGN_LAYER_ID, `${layer.id} draws an icon`);
+        if (layer.type === "symbol" && (layer as unknown as Symbol).layout["icon-image"]) assert.ok([MTB_SIGN_LAYER_ID, MTB_AREA_LAYER_ID].includes(layer.id), `${layer.id} draws an icon`);
         if (isMtbLayerId(layer.id) && layer.type === "line") assert.ok(!("line-dasharray" in layer.paint), `${layer.id} is solid`);
       }
       assert.ok(!layers.some((l) => l.id === "mtb-trail-ticks"), "the ticks are gone");

@@ -18,6 +18,7 @@ import {
   MTB_TRAIL,
   MTB_TRAIL_CASING_LAYER_ID,
   MTB_SIGN_LAYER_ID,
+  MTB_AREA_LAYER_ID,
   MTB_TRAILS_ROUTABLE,
   PALETTES,
   UNPAVED_PALETTES,
@@ -46,7 +47,7 @@ function drawsWith(filter: unknown, id: string, properties: Record<string, unkno
 const WHENS = ["weekday_offpeak", "weekday_rush", "weekend"];
 const MTB_ID = "mtb-trail";
 /** The layers that draw an unrated trail: the white edge and the brown line (v0.6.0), and its ring sign (v0.45.0). */
-const UNRATED_IDS = [MTB_TRAIL_CASING_LAYER_ID, MTB_ID, MTB_SIGN_LAYER_ID];
+const UNRATED_IDS = [MTB_TRAIL_CASING_LAYER_ID, MTB_ID, MTB_SIGN_LAYER_ID, MTB_AREA_LAYER_ID];
 
 /** The features a layer could draw: every tier, surface, facility and car-free time. */
 function samples(): Array<Record<string, unknown>> {

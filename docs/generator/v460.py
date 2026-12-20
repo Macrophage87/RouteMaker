@@ -4,6 +4,9 @@ v0.46.0 (the owner, 2026-12-20: "When pressing the bus stop, look up the live da
 station's card says the next arrivals from the agency's own live feed where it publishes one,
 marked live; every other line keeps its scheduled times (core/live_arrivals.py; docs/SOURCES.md
 lists the feeds and their terms).
+
+v0.46.0 (the owner, 2026-12-20: "When zoomed out and mtb is shown, maybe put an icon where the trails are, so
+people can zoom to them"): below zoom 12 a badge marks where mountain-bike trails are; a tap zooms in.
 """
 
 import common
@@ -31,6 +34,16 @@ agency publishes live arrivals, the card shows them, marked live; other times ar
     ],
 }
 
+R_MTB_AREAS = {
+    "trails": [
+        (
+            """Trails show from zoom 12. In the Mountain Bike""",
+            """Trails show from zoom 12; farther out, a brown badge marks where they are: tap it to zoom in. In the Mountain Bike""",
+            1,
+        )
+    ],
+}
+
 
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
@@ -42,4 +55,4 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    return _replace(name, html, R_LIVE)
+    return _replace(name, _replace(name, html, R_LIVE), R_MTB_AREAS)

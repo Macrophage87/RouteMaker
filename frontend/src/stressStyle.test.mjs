@@ -17,6 +17,7 @@ import {
   ringLayers,
   mtbTrailLayers,
   mtbOverviewLayers,
+  mtbAreaLayers,
   mtbLabelLayers,
   mtbSignLayers,
   trailLabelLayers,
@@ -275,13 +276,17 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const signs = mtbSignLayers("s").map((l) => l.id);
   assert.deepEqual(signs, ["mtb-trail-signs"]);
   assert.deepEqual(ids.slice(-mass.length - 2, -mass.length - 1), signs);
+  // The trail areas' badges (2026-12-20, z7-11) just under the signs.
+  const areas = mtbAreaLayers("s").map((l) => l.id);
+  assert.deepEqual(areas, ["mtb-trail-areas"]);
+  assert.deepEqual(ids.slice(-mass.length - 3, -mass.length - 2), areas);
   // The major trails' names (2026-10-21) over every line, under the mountain-bike signs and names.
   const trailNames = trailLabelLayers("s").map((l) => l.id);
   assert.deepEqual(trailNames, ["trail-name"]);
-  assert.deepEqual(ids.slice(-mass.length - 3, -mass.length - 2), trailNames);
+  assert.deepEqual(ids.slice(-mass.length - 4, -mass.length - 3), trailNames);
   const overview = mtbOverviewLayers("s").map((l) => l.id);
   assert.deepEqual(ids.slice(mtb.length, mtb.length + 1), overview, "Mountain Bike's zoomed-out line (2026-10-28), over the trail layer's and under every routable line");
-  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...signs, ...names, ...mass].sort(), "each layer once");
+  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...areas, ...signs, ...names, ...mass].sort(), "each layer once");
   // A half step's outline under its dash, both over every tier line (458).
   for (let tier = 1; tier <= 4; tier++) assert.ok(ids.indexOf(`stress-half-outline-${tier}`) < ids.indexOf(`stress-half-${tier}`));
   // The mountain-bike layer under everything, so every routable line draws over it.

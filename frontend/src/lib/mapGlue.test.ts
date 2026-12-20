@@ -41,8 +41,8 @@ import {
   type OverlayMap,
   EMPTY_HAZARDS,
 } from "./mapGlue.ts";
-import { BASEMAP_SOURCE_ID, MASS_SOURCE_ID, STRESS_SOURCE_ID, massSource, stressSource } from "./mapStyle.ts";
-import { HIGH_STRESS_LANE_MIN_TIER, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, drawnAt, isMtbLayerId, massRideOn, setAccessibility, setHighStressLanes, setMassRide, stressFilters, stressOverlayLayers } from "../stressStyle.js";
+import { BASEMAP_SOURCE_ID, MASS_SOURCE_ID, STRESS_SOURCE_ID, firstBaseLabel, massSource, stressSource } from "./mapStyle.ts";
+import { HIGH_STRESS_LANE_MIN_TIER, MTB_AREA_LAYER_ID, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, drawnAt, isMtbLayerId, massRideOn, setAccessibility, setHighStressLanes, setMassRide, stressFilters, stressOverlayLayers } from "../stressStyle.js";
 import { ROUTE_BOTTOM_LAYER, railLayers } from "./railLayer.ts";
 import { HAZARD_SOURCE_ID, massLayerIds, massLayers } from "../massStyle.js";
 
@@ -124,6 +124,9 @@ test("the trails' names go over the base map's labels, which give way to them, a
   const names = (layers: Array<{ id: string; type: string; source?: string }>) => {
     const { map, added } = fakeMap(layers);
     addStressOverlay(map, "https://example.test", true);
+    // The mountain-bike trail areas' badges (2026-12-20) stay under the base map's labels, which win a place over them.
+    const badges = added.find((a) => a.layer.id === MTB_AREA_LAYER_ID)!.before;
+    assert.ok(badges !== undefined && badges === firstBaseLabel(layers), `badges before ${badges}`);
     return added.find((a) => a.layer.id === TRAIL_LABEL_LAYER_ID)!.before;
   };
   assert.equal(names(base), undefined, "on top of a map of the base map's layers alone");
