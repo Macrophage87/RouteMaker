@@ -1344,7 +1344,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "څو کرښې: د هرې یوه ټوټه",
   "Elevator, the way in with a bike (street zoom)": "لفټ، د بایسکل سره دروازه (د سړک نږدې کېدل)",
   "Stairs or escalator entrance (closer in)": "د زینو یا برقي زینو دروازه (نږدې)",
-  "Other rail (diamond)": "بل اورګاډی (معین)",
   "Bus stop (ring)": "د بس تمځای (کړۍ)",
   "No bikes": "بايسکل نه",
   "Bike rule unclear": "د بايسکل قاعده روښانه نه ده",
