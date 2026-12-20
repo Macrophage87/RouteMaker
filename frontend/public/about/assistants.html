@@ -444,7 +444,8 @@ cobbles and rails are. It can time the route at your own pace, weigh waits at li
 ride type does (up to five times), leave out a road, follow a line you already have, and
 answer the other routes its search found at the same settings, each as its own draft with its extra miles and
 minutes against the chosen route. <code>exact_points</code> ("start", "end", "vias" or a point's number) keeps those
-points exactly where they are, as Plan's Exact spot box does.</td></tr>
+points exactly where they are, as Plan's Exact spot box does. For a trip that can wait, such as a
+multi-day ride, <code>think</code> looks longer for a calmer route; the assistant asks again a little later.</td></tr>
 <tr><th scope="row"><code>reach</code></th><td>Says where you can get to in 15, 30, 45 and 60 minutes (or other
 minutes, 5 to 60) from or to one to five places, by a bike ride type, Walk or Run: each ring's area and the Metro
 stations, bike racks, places to eat and places to see inside, by default the same at Low-stress too, and a link that
@@ -827,15 +828,15 @@ planned.</li>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
   <li id="ref-1"><a href="https://modelcontextprotocol.io/">Model Context Protocol</a>.</li>
-  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.44.0).</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.44.0).</li>
+  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.45.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.45.0).</li>
   <li id="ref-4">DC GIS. <a href="https://opendata.dc.gov/datasets/ab5661e1a4d74a338ee51cd9533ac787">Metro Station Entrances in DC</a> (item ab5661e1a4d74a338ee51cd9533ac787). DC Open Data. CC BY 4.0.</li>
   <li id="ref-5"><a href="https://oauth.net/2.1/">OAuth 2.1</a>. Also: <a href="https://www.rfc-editor.org/rfc/rfc7591">RFC 7591, Dynamic Client Registration</a>.</li>
 </ol>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.44.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.45.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
