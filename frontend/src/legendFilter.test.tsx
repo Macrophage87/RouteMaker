@@ -609,7 +609,7 @@ test("the mountain-bike keys show each trail's sign, not dashes, and name the si
     const layers = await render(<MtbTrailLegend />);
     const key = await render(<MtbMapKey drawn />);
     // Layers says the sign in words, so the shape is never only a picture.
-    for (const [name, sign] of [["Level 1 (green)", "circle sign"], ["Level 2 (blue)", "square sign"], ["Level 3 (black)", "diamond sign"], ["Level 4 (red)", "double diamond sign"], ["Unrated", "ring sign"]]) {
+    for (const [name, sign] of [["Level 1 (green)", "circle sign"], ["Level 2 (blue)", "square sign"], ["Level 3 (black)", "diamond sign"], ["Level 4 (red)", "double diamond sign"], ["Unrated", "ring"]]) {
       const row = layers.button(name).closest("li")!.textContent!;
       assert.ok(row.includes(sign), `${name}: ${row}`);
     }

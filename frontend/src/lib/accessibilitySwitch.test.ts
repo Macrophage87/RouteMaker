@@ -45,7 +45,7 @@ import {
   tiersFor,
 } from "../stressStyle.js";
 import { ROUTE_STRESS_SOURCE_ID, setRouteSections, setStressPalette } from "./mapGlue.ts";
-import { mtbLevelPaint, mtbSignSize, mtbTrailHaloPaint, mtbTrailPaint } from "../stressStyle.js";
+import { mtbLevelPaint, mtbSignImage, mtbTrailHaloPaint, mtbTrailPaint } from "../stressStyle.js";
 import { ROUTE_AVOID_MAGENTA, ROUTE_BLUE, ROUTE_CASING_CVD, routeCasing, routeClasses, routeLegend, routePaint, spanClass } from "./routeColours.ts";
 import { UNRATED, UNRATED_CVD_COLOUR, stressSegments, unrated } from "./stressBar.ts";
 import {
@@ -626,14 +626,14 @@ test("repaint wiring: LTS 2's gap layer (OWNER-DECISIONS 356) is repainted with 
   );
 });
 
-test("repaint wiring: the mountain-bike trails' white edges (v0.6.0) widen with the switch, and their signs grow (v0.45.0), and back", () => {
+test("repaint wiring: the mountain-bike trails' white edges (v0.6.0) widen with the switch, and their signs take the switch's larger set (v0.45.0), and back", () => {
   const ids = ["mtb-trail-signs", "mtb-trail-casing", "mtb-trail", "mtb-level-casing-3", "mtb-level-3"];
   for (const strong of [true, false]) {
     const { map, paint } = recordingMap(ids, undefined);
     withSwitch(strong, () => setStressPalette(map as never));
     const width = (id: string) => paint.find(([layer, name]) => layer === id && name === "line-width")?.[2];
     assert.equal(width("mtb-trail-casing"), mtbTrailHaloPaint(strong)["line-width"]);
-    assert.equal(paint.find(([layer, name]) => layer === "mtb-trail-signs" && name === "icon-size")?.[2], mtbSignSize(strong));
+    assert.deepEqual(paint.find(([layer, name]) => layer === "mtb-trail-signs" && name === "icon-image")?.[2], mtbSignImage(strong));
     assert.equal(width("mtb-trail"), mtbTrailPaint(strong)["line-width"]);
     assert.equal(width("mtb-level-casing-3"), mtbLevelPaint(3, strong).casing["line-width"]);
     assert.equal(width("mtb-level-3"), mtbLevelPaint(3, strong).line["line-width"]);

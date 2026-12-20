@@ -46,7 +46,7 @@ test("a sign is its colour in the middle, white at its edge, clear in its corner
   assert.deepEqual(pixel(ring, ring.width / 2 + (MTB_SIGN.ring.px / 2) * 2, ring.height / 2), [...hexToRgb(MTB_TRAIL.color), 255]);
 });
 
-test("the overlay adds every sign's image once: the four levels' and the ring, none twice", () => {
+test("the overlay adds every sign's image once: the four levels' and the ring, plain and the switch's, none twice", () => {
   const images = new Map<string, { width: number; height: number; ratio: number }>();
   const map = {
     hasImage: (id: string) => images.has(id),
@@ -57,6 +57,18 @@ test("the overlay adds every sign's image once: the four levels' and the ring, n
   };
   addMtbSignImages(map, 2);
   addMtbSignImages(map, 2);
-  assert.deepEqual([...images.keys()], [...MTB_LEVELS.map((l) => mtbSignImageId(l.level)), mtbSignImageId(null)]);
+  const ids = (strong: boolean) => [...MTB_LEVELS.map((l) => mtbSignImageId(l.level, strong)), mtbSignImageId(null, strong)];
+  assert.deepEqual([...images.keys()], [...ids(false), ...ids(true)]);
   for (const image of images.values()) assert.equal(image.ratio, 2);
+  // The switch's signs are drawn larger in more pixels at the same ratio, not scaled up on the map, so they stay sharp.
+  for (const level of [1, 2, 3, 4, null]) {
+    const plain = images.get(mtbSignImageId(level))!;
+    const strong = images.get(mtbSignImageId(level, true))!;
+    assert.ok(Math.abs(strong.width / plain.width - MTB_SIGN.strongScale) < 0.1, `level ${level ?? "unrated"}`);
+  }
+});
+
+test("the switch's unrated ring is the darker brown the legend draws it in", () => {
+  const ring = mtbSignIcon("ring", MTB_TRAIL.strongColor, 2, MTB_SIGN.strongScale);
+  assert.deepEqual(pixel(ring, ring.width / 2 + (MTB_SIGN.ring.px / 2) * 2 * MTB_SIGN.strongScale, ring.height / 2), [...hexToRgb(MTB_TRAIL.strongColor), 255]);
 });

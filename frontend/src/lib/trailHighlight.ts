@@ -53,13 +53,15 @@ export function trailHighlightData(lines: Line[]): { type: "FeatureCollection"; 
   return { type: "FeatureCollection", features };
 }
 
+/** How far past the trail's white edge the band reaches before its `pad`, so the band stays clear of the edge. */
+const HIGHLIGHT_EXTRA_PX = 4;
+
 /**
- * The band's widths: from MTB_MIN_ZOOM on, wider than the trail's own white edge and 4 px more (where its cross-ticks
- * were until v0.45.0; mtbLevelPaint, wider again with the accessibility switch) by `pad` px, so it shows either side of
- * it; zoomed out, a little wider than the thin overview line.
+ * The band's widths: from MTB_MIN_ZOOM on, the trail's white edge (mtbLevelPaint, wider with the accessibility switch)
+ * plus HIGHLIGHT_EXTRA_PX, then `pad` px, so it shows either side of it; zoomed out, a little wider than the thin overview line.
  */
 export function trailHighlightWidth(pad: number, strong = accessibilityOn()): unknown {
-  const edge = Number(mtbLevelPaint(1, strong).casing["line-width"]) + 4;
+  const edge = Number(mtbLevelPaint(1, strong).casing["line-width"]) + HIGHLIGHT_EXTRA_PX;
   return ["interpolate", ["linear"], ["zoom"], 7, 2 + pad, MTB_MIN_ZOOM - 1, 4 + pad, MTB_MIN_ZOOM, edge + pad];
 }
 

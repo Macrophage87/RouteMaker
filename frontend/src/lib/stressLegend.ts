@@ -78,7 +78,7 @@ export const PAVED_RUN_MI = { 11: 2.5, 10: 5 };
  */
 export const MTB_LEGEND: { short: string; label: string } | null = MTB_TRAILS_ROUTABLE
   ? null
-  : { short: "Unrated", label: "Brown, ring sign. Off-road ride types." };
+  : { short: "Unrated", label: "Brown ring. Off-road ride types." };
 
 type MtbLevel = (typeof MTB_LEVELS)[number];
 

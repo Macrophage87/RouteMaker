@@ -321,7 +321,7 @@ test("the legend passes the zoom and whether the overlay is on to the zoom notes
 test("the trails' key has a row for their line, in words, at every zoom, while their layer is on, and the stress list does not repeat it (OWNER-DECISIONS 452a, 454; the owner, 2026-10-19)", () => {
   assert.deepEqual(MTB_LEGEND, {
     short: "Unrated",
-    label: "Brown, ring sign. Off-road ride types.",
+    label: "Brown ring. Off-road ride types.",
   });
   for (const strong of [false, true]) {
     withSwitches(strong, false, () => {

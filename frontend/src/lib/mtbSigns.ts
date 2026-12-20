@@ -51,18 +51,22 @@ export function mtbSignShape(shape: MtbSignShape): { width: number; height: numb
 
 const pick = (d: number, fill: number, outline: number) => (d <= fill ? "fill" : d <= outline ? "outline" : null);
 
-/** A sign's image at `pixelRatio`, in its colour and the white outline. */
-export function mtbSignIcon(shape: MtbSignShape, colour: string, pixelRatio = 2): Raster {
+/**
+ * A sign's image at `pixelRatio`, in its colour and the white outline, `scale` times its size (the accessibility
+ * switch's larger signs, drawn in more pixels rather than scaled up on the map, so they stay sharp).
+ */
+export function mtbSignIcon(shape: MtbSignShape, colour: string, pixelRatio = 2, scale = 1): Raster {
   const { width, height, at } = mtbSignShape(shape);
-  const w = Math.ceil(width * pixelRatio);
-  const h = Math.ceil(height * pixelRatio);
+  const density = pixelRatio * scale;
+  const w = Math.ceil(width * density);
+  const h = Math.ceil(height * density);
   const fill = hexToRgb(colour);
   const outline = hexToRgb(MTB_SIGN.outlineColor);
   return rasterise(
     w,
     pixelRatio,
     (x, y): Rgb | null => {
-      const part = at((x - w / 2) / pixelRatio, (y - h / 2) / pixelRatio);
+      const part = at((x - w / 2) / density, (y - h / 2) / density);
       return part === "fill" ? fill : part === "outline" ? outline : null;
     },
     h,
@@ -81,13 +85,14 @@ export function signPixelRatio(): number {
 }
 
 /**
- * Add every sign's image the map has not got (lib/mapGlue.ts addStressOverlay, before the signs' layer, so a map
- * whose style was made again gets them again with its overlay).
+ * Add every sign's image the map has not got, plain and the accessibility switch's (lib/mapGlue.ts addStressOverlay,
+ * before the signs' layer, so a map whose style was made again gets them again with its overlay; the switch then only
+ * picks the other set, stressStyle.js mtbSignImage).
  */
 export function addMtbSignImages(map: SignImageMap, pixelRatio: number = signPixelRatio()): void {
-  for (const sign of mtbSigns(false) as Array<{ id: string; shape: MtbSignShape; color: string }>) {
+  for (const sign of [...mtbSigns(false), ...mtbSigns(true)] as Array<{ id: string; shape: MtbSignShape; color: string; scale: number }>) {
     if (map.hasImage(sign.id)) continue;
-    const { pixelRatio: ratio, ...image } = mtbSignIcon(sign.shape, sign.color, pixelRatio);
+    const { pixelRatio: ratio, ...image } = mtbSignIcon(sign.shape, sign.color, pixelRatio, sign.scale);
     map.addImage(sign.id, image, { pixelRatio: ratio });
   }
 }

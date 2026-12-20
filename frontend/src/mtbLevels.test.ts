@@ -100,7 +100,9 @@ test("each level has a trail sign of its own shape, named in words for the legen
   );
   const signs = mtbSigns(false) as { id: string; level: number | null; shape: string; color: string }[];
   assert.deepEqual(new Set(signs.map((s) => s.shape)).size, signs.length, "no two signs share a shape");
-  assert.deepEqual(signs.at(-1), { id: mtbSignImageId(null), level: null, shape: "ring", color: MTB_TRAIL.color });
+  assert.deepEqual(signs.at(-1), { id: mtbSignImageId(null), level: null, shape: "ring", color: MTB_TRAIL.color, scale: 1 });
+  const strong = mtbSigns(true) as { id: string; color: string; scale: number }[];
+  assert.deepEqual(strong.at(-1), { id: mtbSignImageId(null, true), level: null, shape: "ring", color: MTB_TRAIL.strongColor, scale: MTB_SIGN.strongScale }, "the switch's darker ring, as the legend's");
   for (const shape of MTB_LEVELS as Shape[]) assert.equal(signs.find((s) => s.level === shape.level)!.color, shape.color);
 });
 
@@ -185,10 +187,16 @@ test("the signs: one symbol layer over the trails' lines, upright, spaced, givin
     assert.equal(layer.layout["icon-rotation-alignment"], "viewport", "upright whatever the line's bearing");
     assert.equal(layer.layout["icon-keep-upright"], false);
     assert.equal(layer.layout["icon-allow-overlap"], false, "signs give way to each other and to names");
-    assert.equal(layer.layout["symbol-spacing"], MTB_SIGN.spacing);
-    assert.ok(MTB_SIGN.spacing >= 300, "not crowded where a trail comes in short tile pieces");
+    assert.deepEqual(layer.layout["symbol-spacing"], MTB_SIGN.spacing);
+    const spacing = (zoom: number) => {
+      const compiled = spec.expression.createExpression(MTB_SIGN.spacing as never, spec.latest.layout_symbol["symbol-spacing"] as never);
+      assert.equal(compiled.result, "success");
+      return Number((compiled.value as { evaluate: (g: unknown) => unknown }).evaluate({ zoom }));
+    };
+    assert.ok(spacing(12) >= 300, "not crowded zoomed out, where a trail comes in short tile pieces");
+    assert.ok(spacing(16.5) < spacing(12), "closer zoomed in, so a trail in view has a sign");
     assert.equal(layer.layout["icon-padding"], MTB_SIGN.padding);
-    assert.equal(layer.layout["icon-size"], strong ? MTB_SIGN.strongScale : 1);
+    assert.equal(layer.layout["icon-size"], undefined, "never scaled up: the switch's images are drawn larger");
     assert.ok(MTB_SIGN.strongScale > 1, "larger with the accessibility switch");
     // Each level's image, the ring for an unrated trail.
     const image = (properties: Record<string, unknown>) => {
@@ -196,8 +204,8 @@ test("the signs: one symbol layer over the trails' lines, upright, spaced, givin
       assert.equal(compiled.result, "success");
       return String((compiled.value as { evaluate: (g: unknown, f: unknown) => unknown }).evaluate({ zoom: 15 }, { properties, type: 2 }));
     };
-    for (const level of [1, 2, 3, 4]) assert.equal(image({ mtb: true, mtb_level: level }), mtbSignImageId(level));
-    assert.equal(image({ mtb: true }), mtbSignImageId(null));
+    for (const level of [1, 2, 3, 4]) assert.equal(image({ mtb: true, mtb_level: level }), mtbSignImageId(level, strong));
+    assert.equal(image({ mtb: true }), mtbSignImageId(null, strong));
   }
   const all = (stressOverlayLayers("stress") as Layer[]).map((l) => l.id);
   for (const id of MTB_LINE_LAYER_IDS) assert.ok(all.indexOf(id) < all.indexOf(MTB_SIGN_LAYER_ID), `${id} under the signs`);

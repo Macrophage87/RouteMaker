@@ -30,7 +30,7 @@ import {
   MTB_TRAIL_CASING_LAYER_ID,
   mtbTrailHaloPaint,
   MTB_SIGN_LAYER_ID,
-  mtbSignSize,
+  mtbSignImage,
   MTB_LEVELS,
   isMtbLayerId,
   mtbLevelCasingLayerId,
@@ -294,8 +294,8 @@ export function setStressPalette(
     map.setPaintProperty(MTB_TRAIL_LAYER_ID, "line-width", paint["line-width"]);
   }
   if (map.getLayer(MTB_TRAIL_CASING_LAYER_ID)) map.setPaintProperty(MTB_TRAIL_CASING_LAYER_ID, "line-width", mtbTrailHaloPaint()["line-width"]);
-  // The trail signs (v0.45.0) are larger with the accessibility switch.
-  if (map.getLayer(MTB_SIGN_LAYER_ID)) map.setLayoutProperty(MTB_SIGN_LAYER_ID, "icon-size", mtbSignSize());
+  // The trail signs (v0.45.0): the switch's set, larger and with the darker ring (lib/mtbSigns.ts adds both).
+  if (map.getLayer(MTB_SIGN_LAYER_ID)) map.setLayoutProperty(MTB_SIGN_LAYER_ID, "icon-image", mtbSignImage());
   // Each level's line and white edge (456): wider with the accessibility switch; the colours stay.
   for (const { level } of MTB_LEVELS) {
     const paint = mtbLevelPaint(level);

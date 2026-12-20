@@ -46,8 +46,7 @@ LEVELS = [
 ]
 
 
-# v0.45.0 (the owner, 2026-12-20: "The dashes in the mtb trails look a bit clunky"): a solid line with a trail
-# sign along it (frontend/src/stressStyle.js MTB_SIGN), by level: none (a ring), circle, square, diamond, double diamond.
+# v0.45.0: a solid line with a trail sign along it (frontend/src/stressStyle.js MTB_SIGN), by level.
 SIGNS = {"Unrated": "ring", "1 Green": "circle", "2 Blue": "square", "3 Black": "diamond", "4 Red": "double"}
 
 

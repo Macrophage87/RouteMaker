@@ -1764,9 +1764,7 @@ export const MTB_TRAIL_CASING_LAYER_ID = "mtb-trail-casing";
  * 452a asks the not-for-routes look to be "clearly unlike any routable trail or road": no routable line has a sign.
  * Each colour is 3:1 or more from every surface of the light base map (mtbLevels.test.ts, as MTB_TRAIL's) and 4.5:1
  * or more on the white edge; the green is #28702c, darker than the starting #2e7d32, which was 3.0009:1 on the
- * base map's scrub (review of slice 2). Until v0.6.0 a level was 2 px over dark cross-ticks, thinner than
- * any tier, and the owner could hardly see them (2026-10-12); a level is now 3 px (4 strong) on its white edge.
- * Until v0.45.0 each level was dashed in a pattern of its own over the ticks (the owner, 2026-12-20: "a bit clunky").
+ * base map's scrub (review of slice 2). Until v0.45.0 dashed over ticks.
  * An unrated mountain-bike trail is brown (`mtb-trail`, MTB_TRAIL), with a brown ring for its sign.
  */
 export const MTB_LEVELS = [
@@ -1784,15 +1782,8 @@ export const MTB_LEVELS = [
 export const MTB_LEVEL = { width: 3, strongWidth: 4 };
 
 /**
- * THE TRAIL SIGNS (v0.45.0; the owner, 2026-12-20, option B: "solid line + trail signs"). Along every mountain-bike
- * trail the layer draws, a small sign in its level's shape and colour (MTB_LEVELS `sign`), or a brown ring for an
- * unrated trail, each in a white outline (`outline` px) that keeps it off park green and the dark map alike. Sizes in
- * CSS pixels (`px`: a circle's diameter, a square's side, a diamond's height tip to tip; the double diamond is two
- * such diamonds `gap` apart, centre to centre; the ring's middle diameter and its stroke). They stay upright (viewport
- * alignment) and give way to each other and to names (no overlap), `spacing` px apart along a line and `padding` px
- * clear around each: the mockup's 200 px was too dense where a trail comes in short tile pieces (our default, not
- * measured). `strongScale` with the accessibility switch. Drawn by lib/mtbSigns.ts (the map's images) and
- * lib/stressLegend.ts (the legend's swatches) from these numbers.
+ * THE TRAIL SIGNS (v0.45.0): a sign per level (MTB_LEVELS `sign`) or a brown ring for an unrated trail, in a white outline,
+ * sizes in CSS px (lib/mtbSigns.ts draws them); `spacing` by zoom, closer zoomed in (our default, not measured).
  */
 export const MTB_SIGN = {
   outline: 2,
@@ -1802,18 +1793,22 @@ export const MTB_SIGN = {
   diamond: { px: 16 },
   "double-diamond": { px: 16, gap: 14 },
   ring: { px: 10, stroke: 2.5 },
-  spacing: 350,
+  spacing: ["interpolate", ["linear"], ["zoom"], 12, 350, 16, 120],
   padding: 8,
   strongScale: 1.25,
 };
 export const MTB_SIGN_LAYER_ID = "mtb-trail-signs";
-/** The map image of a level's sign, or of the unrated trails' ring (`level` null). */
-export const mtbSignImageId = (level) => (level ? `mtb-sign-${level}` : "mtb-sign-u");
-/** Every sign the map draws: each level's shape and colour, then the unrated ring. */
+/**
+ * The map image of a level's sign, or of the unrated trails' ring (`level` null); `strong`, the accessibility switch's,
+ * drawn larger (not scaled up, so it stays sharp) and with the ring in its darker brown.
+ */
+export const mtbSignImageId = (level, strong = false) => `mtb-sign-${level ?? "u"}${strong ? "-strong" : ""}`;
+/** Every sign the map draws, plain or with the switch: each level's shape and colour, then the unrated ring. */
 export function mtbSigns(strong = accessibilityOn()) {
+  const scale = mtbSignSize(strong);
   return [
-    ...MTB_LEVELS.map((l) => ({ id: mtbSignImageId(l.level), level: l.level, shape: l.sign, color: l.color })),
-    { id: mtbSignImageId(null), level: null, shape: "ring", color: strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color },
+    ...MTB_LEVELS.map((l) => ({ id: mtbSignImageId(l.level, strong), level: l.level, shape: l.sign, color: l.color, scale })),
+    { id: mtbSignImageId(null, strong), level: null, shape: "ring", color: strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, scale },
   ];
 }
 
@@ -1912,8 +1907,7 @@ export function mtbSignLayers(sourceId = "stress", when = DEFAULT_WHEN, strong =
       layout: {
         "symbol-placement": "line",
         "symbol-spacing": MTB_SIGN.spacing,
-        "icon-image": ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, mtbSignImageId(l.level)]), mtbSignImageId(null)],
-        "icon-size": mtbSignSize(strong),
+        "icon-image": mtbSignImage(strong),
         "icon-rotation-alignment": "viewport",
         "icon-keep-upright": false,
         "icon-allow-overlap": false,
@@ -1924,7 +1918,12 @@ export function mtbSignLayers(sourceId = "stress", when = DEFAULT_WHEN, strong =
   ];
 }
 
-/** The signs' icon size: larger with the accessibility switch. */
+/** The signs' layer's `icon-image`: each level's sign, else the ring, in the switch's set (mtbSignImageId). */
+export function mtbSignImage(strong = accessibilityOn()) {
+  return ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, mtbSignImageId(l.level, strong)]), mtbSignImageId(null, strong)];
+}
+
+/** The signs' scale: larger with the accessibility switch (drawn so in the map's images and the legend's swatches). */
 export function mtbSignSize(strong = accessibilityOn()) {
   return strong ? MTB_SIGN.strongScale : 1;
 }
