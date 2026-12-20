@@ -37,8 +37,8 @@ agency publishes live arrivals, the card shows them, marked live; other times ar
 R_MTB_AREAS = {
     "trails": [
         (
-            """with no white edge or trail signs. While they""",
-            """with no white edge or trail signs. Zoomed out, tap a trail marker to zoom in. While they""",
+            """Trails show from zoom 12. In the Mountain Bike""",
+            """Trails show from zoom 12; farther out, a brown badge marks where they are: tap it to zoom in. In the Mountain Bike""",
             1,
         )
     ],
