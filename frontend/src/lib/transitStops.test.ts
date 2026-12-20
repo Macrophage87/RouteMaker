@@ -71,10 +71,6 @@ test("a station is a diamond: filled at its middle, empty at its corners", () =>
   assert.deepEqual(px(icon, c, c), [0x8d, 0xb6, 0x00]);
   assert.deepEqual(px(diamondIcon(2, true), c, c), [0x8d, 0xb6, 0x00]);
   assert.ok(px(icon, c, 1)[0] < 60 && px(diamondIcon(2, true), c, 1)[0] > 200);
-  // Not a colour any line has: the inclines' (systems.json, our pick) and the T's.
-  for (const line of ["#00897B", "#8B1E3F", "#FB1303", "#00E9FF", "#DBDBDB"]) {
-    assert.notDeepEqual(px(diamondIcon(2, false, [line]), c, c), px(icon, c, c), line);
-  }
 });
 
 // The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". PRT's own feed's colours.

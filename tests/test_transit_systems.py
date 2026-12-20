@@ -366,8 +366,10 @@ def test_systems_json_colours_stand_in_where_the_feed_gives_a_line_none(tmp_path
     ]
 
 
-# Each rail system's lines as the build names them, and the route_color its own feed gave each
-# (fetched 2026-12-20; "" = none). Metro and MARC are drawn in the map's own colours.
+# A snapshot of each rail system's lines as the build names them, and the route_color its own
+# feed gave each (fetched 2026-12-20; "" = none): a feed that changes later is caught by the
+# build's own warning (test_a_rail_line_left_without_a_colour_is_warned_of). Metro and MARC are
+# drawn in the map's own colours.
 FEED_LINES = {
     "mta-light-rail": {"LIGHT RAILLINK": "007499"},
     "mta-metro": {"METRO SUBWAYLINK": "008000"},
@@ -395,6 +397,29 @@ def test_every_rail_line_has_a_colour(monkeypatch) -> None:
     # The inclines (our pick) differ from each other and from the T's lines.
     pittsburgh = [every[n] for n in (*FEED_LINES["prt-light-rail"], *FEED_LINES["prt-inclines"])]
     assert len(set(pittsburgh)) == len(pittsburgh)
+
+
+def test_a_rail_line_left_without_a_colour_is_warned_of(tmp_path) -> None:
+    # The owner, 2026-12-20: "Each line should have a color". The test feed's inclines have no
+    # route_color; the T's Red Line has one; a bus is never warned of.
+    feed = _feed(tmp_path / "feed")
+    path = _systems(tmp_path / "systems.json")
+    _built, report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+    warned = [line for line in report if "no colour for" in line]
+    assert len(warned) == 1 and warned[0].startswith("ag-incline: no colour for "), warned
+
+    # With systems.json colours for its lines, no warning.
+    doc = json.loads(path.read_text())
+    lines = warned[0].split("no colour for ", 1)[1].split(":", 1)[0].split(", ")
+    doc["systems"][2]["colors"] = {name: "#00897B" for name in lines}
+    doc["systems"][2]["colors_source"] = "our pick"
+    path.write_text(json.dumps(doc))
+    _built, report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+    assert not [line for line in report if "no colour for" in line]
 
 
 def test_a_trip_rule_whose_feed_marks_no_trip_for_bikes_is_warned_of(tmp_path) -> None:

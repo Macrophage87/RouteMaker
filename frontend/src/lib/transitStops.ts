@@ -21,7 +21,7 @@ import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
 import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
-import { OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
+import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 
@@ -41,12 +41,6 @@ export const BUS_GRID = 0.05;
 export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
-/**
- * A rail station whose lines have no colour (an older schedule, a feed that drops them): one apple green for all
- * other rail (our pick; the owner, 2026-12-20: "Pick a color for the other rail infrastructure"), not Metro's, the
- * T's, purple (the Purple Line), brown (unpaved) or the Avoid magenta. Its diamond keeps the map's dark/light ring.
- */
-export const OTHER_RAIL = "#8db600";
 
 /** One stop as the API gives it. */
 export interface MapStop {

@@ -4,7 +4,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
 import { RailStationsLegend } from "./RailStationsLegend.tsx";
-import { OTHER_RAIL } from "./lib/transitStops.ts";
 
 test("the key names the other systems' stations and bus stops by their shapes", async () => {
   const screen = await render(<RailStationsLegend />);
@@ -16,14 +15,17 @@ test("the key names the other systems' stations and bus stops by their shapes", 
   assert.ok(items.some((item) => item?.startsWith("MARC Penn Line")));
 });
 
-test("the diamond is the map's other-rail colour and the ring the theme's, as the other swatches are", async () => {
+test("the diamond is split in line colours and ringed in the theme's, as the other swatches are", async () => {
   const screen = await render(<RailStationsLegend />);
   const rows = [...screen.get("list", "Rail stations legend").querySelectorAll("li")];
-  const swatch = (label: string) => rows.find((li) => li.textContent?.trim() === label)?.querySelector("path, circle");
-  for (const label of ["Other rail (diamond)", "Bus stop (ring)"]) {
-    assert.match(swatch(label)?.getAttribute("style") ?? "", /var\(--rail-ring\)/, label);
-  }
-  // The owner, 2026-12-20: "Pick a color for the other rail infrastructure": the map's diamonds' colour.
-  assert.equal(swatch("Other rail (diamond)")?.getAttribute("fill"), OTHER_RAIL);
-  assert.match(swatch("Bus stop (ring)")?.getAttribute("style") ?? "", /var\(--bg\)/);
+  const row = (label: string) => rows.find((li) => li.textContent?.trim() === label);
+  const ring = (el: Element | undefined | null) => el?.getAttribute("style") ?? "";
+  // The owner, 2026-12-20: "Each line should have a color": a few lines' wedges (the T's), not one fallback green.
+  const paths = [...(row("Other rail (diamond)")?.querySelectorAll("path") ?? [])];
+  assert.deepEqual(paths.slice(0, -1).map((p) => p.getAttribute("fill")), ["#FB1303", "#00E9FF", "#DBDBDB"]);
+  assert.equal(paths.at(-1)?.getAttribute("fill"), "none");
+  assert.match(ring(paths.at(-1)), /var\(--rail-ring\)/);
+  const bus = row("Bus stop (ring)")?.querySelector("circle");
+  assert.match(ring(bus), /var\(--rail-ring\)/);
+  assert.match(ring(bus), /var\(--bg\)/);
 });

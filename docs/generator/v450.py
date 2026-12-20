@@ -99,10 +99,9 @@ button for the rest of today's trains.""",
 # The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors": a
 # station's diamond and its card in its lines' colours, from the agency's feed (route_color).
 _DIAMONDS = """Other rail stations are diamonds;"""
-# Then "Pick a color for the other rail infrastructure", "Each line should have a color": a station
-# with no line colour is green.
+# Then "Each line should have a color": every rail line has one.
 _COLOURED = (
-    """Other rail stations are diamonds in their lines' colors (green where none);"""
+    """Other rail stations are diamonds in their lines' colors;"""
 )
 R_COLOURS = {
     "using": [
