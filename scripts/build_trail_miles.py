@@ -75,15 +75,19 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
 MILE_ZERO holds only the trails whose mile 0 is known: the C&O Canal towpath
 (Georgetown, at Rock Creek's mouth; the canal's own mileage), the Capital
 Crescent Trail (Georgetown), the Metropolitan Branch Trail (Union Station), the
-W&OD (Shirlington) and the Great Allegheny Passage (Cumberland). Other trails
-(the Mount Vernon Trail, the Custis Trail) are left out until their posts'
-numbering is checked; their mapped posts still work. A rider's computed mile is
-said as "about mile 3.2", never as a post.
+W&OD (Shirlington), the Great Allegheny Passage (Cumberland) and the Mount
+Vernon Trail (the Mount Vernon estate, the National Park Service's "Mount
+Vernon Trail Mile 0"). Other trails (the Custis Trail) are left out until their
+posts' numbering is checked; their mapped posts still work. A rider's computed
+mile is said as "about mile 3.2", never as a post.
 
-ROUTE_TRAILS trails (the GAP) are drawn from their OSM route relations,
-whatever the ways' names. MILE_ANCHORS trails are cut into PIECE_M pieces whose
-`s` follows the posts and anchors, since the GAP's measured miles run about 1.2
-over its posts in Pennsylvania.
+ROUTE_TRAILS trails (the GAP, the Mount Vernon and Montour trails) are drawn
+from their OSM route relations, whatever the ways' names. MILE_ANCHORS trails
+are cut into PIECE_M pieces whose `s` follows the posts and anchors, since the
+GAP's measured miles run about 1.2 over its posts in Pennsylvania. A MILE_ANCHORS
+trail with no MILE_ZERO (the Montour Trail, whose posts the Montour Trail Council
+publishes but OSM does not map) is turned and started from its anchors as from
+posts.
 
 Run from the repository root with the development venv (osmium is in
 requirements-dev.txt):
@@ -135,6 +139,9 @@ _CCT_ZERO = (-77.0680, 38.9030)  # Georgetown, Water Street
 _MBT_ZERO = (-77.0060, 38.8990)  # Union Station
 _WOD_ZERO = (-77.0870, 38.8440)  # Shirlington
 _GAP_ZERO = (-78.7630, 39.6493)  # Cumberland, where the GAP meets the C&O
+# The National Park Service's "Mount Vernon Trail Mile 0", at the Mount Vernon estate
+# (https://www.nps.gov/places/mount-vernon-trail-mile-0.htm; its point from the NPS places API).
+_MVT_ZERO = (-77.0851, 38.7136)
 MILE_ZERO = {
     "chesapeake and ohio canal towpath": _GEORGETOWN_LOCK,
     "c and o canal towpath": _GEORGETOWN_LOCK,
@@ -146,10 +153,17 @@ MILE_ZERO = {
     "w and od trail": _WOD_ZERO,
     "w and od railroad regional park": _WOD_ZERO,
     "great allegheny passage": _GAP_ZERO,
+    "mount vernon trail": _MVT_ZERO,
 }
 # Trails drawn from their OSM route relations (see the docstring): {relation id: name}. The GAP's
-# Maryland and Pennsylvania relations.
-ROUTE_TRAILS = {1369277: "Great Allegheny Passage", 2962355: "Great Allegheny Passage"}
+# Maryland and Pennsylvania relations, the Mount Vernon Trail's (it runs on Alexandria's streets)
+# and the Montour Trail's main line (its spurs are relations of their own, left out).
+ROUTE_TRAILS = {
+    1369277: "Great Allegheny Passage",
+    2962355: "Great Allegheny Passage",
+    1161688: "Mount Vernon Trail",
+    2273484: "Montour Trail",
+}
 # Known posted miles off the mapped posts: (lon, lat, mile).
 MILE_ANCHORS = {
     "great allegheny passage": (
@@ -157,6 +171,20 @@ MILE_ANCHORS = {
         (-79.8535, 40.3826, 136.0),  # the Port Perry Flyover
         # Its end at Point State Park: "150 miles ... Cumberland, Md. to Pittsburgh" (gaptrail.org)
         (-80.0132, 40.4419, 150.0),
+    ),
+    # The main line's posts every 5 miles from mile 0 (Coraopolis), as the Montour Trail Council's
+    # own map places them ("Mile Markers" layer of https://montourtrail.org/maps-v-2/, 2026-12-20).
+    "montour trail": (
+        (-80.14512, 40.50487, 0.0),
+        (-80.18637, 40.45798, 5.0),
+        (-80.26801, 40.44084, 10.0),
+        (-80.27601, 40.38935, 15.0),
+        (-80.25816, 40.33532, 20.0),
+        (-80.18301, 40.31702, 25.0),
+        (-80.10878, 40.29790, 30.0),
+        (-80.03650, 40.28917, 35.0),
+        (-79.96472, 40.27455, 40.0),
+        (-79.90152, 40.29848, 45.0),
     ),
 }
 ANCHOR_NEAR_M = 100.0  # our default
@@ -578,15 +606,18 @@ def build(
     line_ways = ways if line_ways is None else line_ways
     for name in sorted(line_ways):
         zero = MILE_ZERO.get(trail_key(name))
+        anchors = MILE_ANCHORS.get(trail_key(name))
+        posts = by_trail.get(name, [])
+        if anchors and zero is None:
+            posts = posts + [Marker("", x, y, mile, name) for x, y, mile in anchors]
         for line in trail_lines(line_ways[name]):
             if line_length(line) < TRAIL_MIN_M:
                 continue
             # Simplified first, so the start is measured along the line the front end measures.
-            oriented = orient(simplify(line), by_trail.get(name, []), zero)
+            oriented = orient(simplify(line), posts, zero)
             if oriented is None:
                 continue
             short, start = oriented
-            anchors = MILE_ANCHORS.get(trail_key(name))
             pieces = (
                 [(start, short)]
                 if anchors is None
