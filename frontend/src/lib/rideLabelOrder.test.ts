@@ -2,8 +2,9 @@
 // for the ride and put back after, run against a stand-in map that keeps its layers in draw order as MapLibre does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { RIDE_LABEL_LAYERS, labelHomes, rideLabelsTarget, setRideLabelOrder, type LabelHomes } from "./rideLabelOrder.ts";
+import { CLIMBS_LAYERS } from "./climbs.ts";
+import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
+import { RIDE_LABEL_LAYERS, applyRideLabelOrder, climbsTarget, labelHomes, rideLabelsTarget, setRideLabelOrder, type LabelHomes } from "./rideLabelOrder.ts";
 
 // The order a ride's map has, bottom first: the base map's labels low, the overlay's trail names under them, the
 // shops' names, the place names, the water icons and the route over them, the station names and hazards on top.
@@ -121,10 +122,29 @@ test("a home is the next layer up; the names only lifted are left out", () => {
   assert.equal(rideLabelsTarget(["a", "b"]), null);
 });
 
-test("MapView lifts the names with the ride's labels and keeps the climbs under the route", () => {
-  const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  assert.match(mapView, /if \(setRideLabelOrder\(map, riding, labelHomes\.current\)\) \{\n\s+climbsUnder\(map, lowestName\(map\)\);/);
-  assert.match(mapView, /\(!lifted && layerIds\.find\(.*\)\) \|\| ROUTE_BOTTOM_LAYER/);
+test("climbs go under the lowest name, or under the route while the names are lifted or before any has come", () => {
+  assert.equal(climbsTarget(MAP, new Map()), "trail-name");
+  assert.equal(climbsTarget(MAP, new Map([["trail-name", "roads_oneway"]])), ROUTE_BOTTOM_LAYER);
+  assert.equal(climbsTarget(["roads_minor", "route-casing"], new Map()), ROUTE_BOTTOM_LAYER);
+});
+
+test("climbs added during a ride go back under the lowest name when the names are home, then the rest goes home", () => {
+  const map = fakeMap(MAP);
+  const homes: LabelHomes = new Map();
+  let homeRuns = 0;
+  applyRideLabelOrder(map, true, homes, () => (homeRuns += 1));
+  // A climb comes during the ride: under the route, as climbsTarget says.
+  assert.equal(climbsTarget(map.layers, homes), ROUTE_BOTTOM_LAYER);
+  map.layers.splice(map.layers.indexOf("route-casing"), 0, ...CLIMBS_LAYERS);
+  applyRideLabelOrder(map, true, homes, () => (homeRuns += 1));
+  assert.equal(homeRuns, 0);
+  applyRideLabelOrder(map, false, homes, () => (homeRuns += 1));
+  assert.equal(homeRuns, 1);
+  const at = map.layers.indexOf("trail-name");
+  assert.deepEqual(map.layers.slice(at - CLIMBS_LAYERS.length, at + 1), [...CLIMBS_LAYERS, "trail-name"]);
+  // Home already: nothing more.
+  applyRideLabelOrder(map, false, homes, () => (homeRuns += 1));
+  assert.equal(homeRuns, 1);
 });
 
 test("the route's own names (lib/routeNames.ts) go up on top of the street names, and back over the route after", () => {

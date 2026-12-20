@@ -12,7 +12,8 @@
  * over the route line on its white halo, so the street the rider is on can be read. After the ride they go back where
  * the base map put them, and Plan and the overview keep their own order.
  */
-import { OVER_STATION_NAMES, RAIL_LAYERS } from "./railLayer.ts";
+import { climbsUnder } from "./climbs.ts";
+import { OVER_STATION_NAMES, RAIL_LAYERS, ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
 import { ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID } from "../stressStyle.js";
 import { ROUTE_NAME_LAYER_ID } from "./routeNames.ts";
 import { ROUTE_MILE_BIG_LAYER_ID, ROUTE_MILE_DOT_LAYER_ID, ROUTE_MILE_NUMBER_LAYER_ID } from "./routeMiles.ts";
@@ -98,4 +99,25 @@ export function setRideLabelOrder(map: LabelOrderMap, riding: boolean, homes: La
   }
   homes.clear();
   return true;
+}
+
+/** Whether a layer is a street's or a major trail's name. */
+export const isNameLayer = (id: string): boolean => id === TRAIL_LABEL_LAYER_ID || ROAD_LABEL_LAYER_IDS.includes(id);
+
+/**
+ * Where climbs added now go (lib/climbs.ts), in `order`: under the lowest street or trail name, so a name is never drawn
+ * under a climb (the owner, 2026-10-20); under the route while a ride has the names lifted over it, or with no names.
+ */
+export function climbsTarget(order: readonly string[], homes: LabelHomes): string {
+  return (homes.size === 0 && order.find(isNameLayer)) || ROUTE_BOTTOM_LAYER;
+}
+
+/**
+ * setRideLabelOrder, and once the names are home the climbs added during the ride (under the route) go back under the
+ * lowest name, as climbsTarget puts them, and `home` runs (MapView: the closures under the names).
+ */
+export function applyRideLabelOrder(map: LabelOrderMap, riding: boolean, homes: LabelHomes, home: () => void): void {
+  if (!setRideLabelOrder(map, riding, homes)) return;
+  climbsUnder(map, map.getLayersOrder().find(isNameLayer) ?? TRAIL_LABEL_LAYER_ID);
+  home();
 }
