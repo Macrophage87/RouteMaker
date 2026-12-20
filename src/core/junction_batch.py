@@ -273,10 +273,19 @@ def check(text: str, sent: Iterable[str]) -> tuple[dict[str, dict], set[str]]:
             seen.add(junction)
             continue
         seen.add(junction)
-        moves = [row.get(m) for m in MOVES]
-        if all(_move_ok(m) for m in moves) and any(m is not None for m in moves):
+        if moves_problem(row) is None:
             good[junction] = {m: row.get(m) for m in MOVES} | {"why": str(row.get("why", ""))}
     return good, sent - set(good)
+
+
+def moves_problem(row: Mapping) -> str | None:
+    """Why one junction's answer fails its movements' checks, or None."""
+    moves = [row.get(m) for m in MOVES]
+    if not all(_move_ok(m) for m in moves):
+        return "a movement is not null or {stress: a half step 1 to 5, delay_s: seconds from 0}"
+    if all(m is None for m in moves):
+        return "no movement rated"
+    return None
 
 
 # --- Spend -------------------------------------------------------------------------------------
@@ -505,9 +514,13 @@ def candidates(
     """(model, item, earlier answers) for each junction this pass still needs, in priority
     order: a first pass for each junction `priority.tsv` rates in `tiers` (every item where
     there is no list) with no answer yet; a review or tie-break where the answers call for one.
-    Junctions in a batch not yet collected, or tried `TRIES` times, wait; with `within`, only
-    those junctions are considered (`run` asking its own junctions again)."""
-    is_open = _open(found, pending(found, folder)[pass_], pass_)
+    Junctions in a batch not yet collected, taken for interactive rating (`take`, first pass
+    only), or tried `TRIES` times, wait; with `within`, only those junctions are considered
+    (`run` asking its own junctions again)."""
+    held = pending(found, folder)[pass_]
+    if pass_ == "first":
+        held |= set(read_taken(folder))  # taken for interactive rating (`take`)
+    is_open = _open(found, held, pass_)
     tiers = set(tiers)
     if pass_ == "first":
         rows = read_priority(folder)
@@ -713,6 +726,7 @@ def collect(client, folder: Path) -> Collected:
     `Caller` or a bare client."""
     caller = as_caller(client)
     found = state()
+    ensure_ledger(folder, found)
     done = Collected()
     refused: list[tuple[str, str, list[str]]] = []
 
@@ -731,7 +745,7 @@ def collect(client, folder: Path) -> Collected:
             continue
         held = json.loads((folder / "requests" / f"{batch_id}.json").read_text())
         pass_ = batch["pass"]
-        before = done.usd
+        before, accepted_before = done.usd, done.accepted
         # Read whole inside the call, so a 401 part-way is retried from the start.
         results = caller.call(lambda c, b=batch_id: list(c.messages.batches.results(b)))
         for result in results:
@@ -750,6 +764,19 @@ def collect(client, folder: Path) -> Collected:
         batch["cost_usd"] = round(done.usd - before, 4)
         found["spent_usd"] = round(float(found.get("spent_usd") or 0.0) + done.usd - before, 4)
         save(found)
+        append_ledger(
+            folder,
+            [
+                {
+                    "method": "api",
+                    "pass": pass_,
+                    "model": "+".join(sorted(set(held["models"].values()))),
+                    "junctions": done.accepted - accepted_before,
+                    "usd": done.usd - before,
+                    "note": f"batch {batch_id}",
+                }
+            ],
+        )
     if refused:
         answers = read_answers(folder)
         for pass_, model, ids in refused:
@@ -764,7 +791,7 @@ def collect(client, folder: Path) -> Collected:
                     for j in ids
                     if j in answers
                 }
-            before = done.usd
+            before, accepted_before = done.usd, done.accepted
             try:
                 message = ask_now(caller, Ask(model, pass_, items, earlier))
             except Exception:  # noqa: BLE001 - asked again at the next submit
@@ -774,6 +801,19 @@ def collect(client, folder: Path) -> Collected:
             again(pass_, _take(folder, found, done, pass_, model, "now", message, ids, False))
             found["spent_usd"] = round(float(found["spent_usd"]) + done.usd - before, 4)
             save(found)
+            append_ledger(
+                folder,
+                [
+                    {
+                        "method": "api",
+                        "pass": pass_,
+                        "model": answered_by(message, model),
+                        "junctions": done.accepted - accepted_before,
+                        "usd": done.usd - before,
+                        "note": "a declined request asked again outside the batch",
+                    }
+                ],
+            )
     return done
 
 
@@ -962,6 +1002,296 @@ def run(
             caller.sleep(poll_s)
             wait_and_collect()
     return total
+
+
+# --- The running total, and ratings made in interactive sessions -------------------------------
+#
+# The owner, 2026-12-20: "make sure a running total is kept somehow. If I have leftover usage for
+# interactive credits, I'll probably do it here." Junctions are rated two ways: the API job above
+# (its spend capped a month, `state` resets each month) and interactive Claude Code sessions on
+# spare plan usage. `ledger.tsv` keeps the total across months: one line per batch collected (and
+# per declined request asked again) and per interactive import, appended, never rewritten.
+# `take` hands out junctions for interactive work from the END of the priority order (the API
+# works from the top), recorded in `taken.tsv` so the API skips them; `import` checks the answers
+# as the API's are checked and keeps them as first answers (model "interactive"), which the review
+# and the tie-break then treat like any other.
+
+LEDGER = "ledger.tsv"
+LEDGER_COLUMNS = ("at", "method", "pass", "model", "junctions", "usd", "note")
+TAKEN = "taken.tsv"
+TAKEN_COLUMNS = ("junction", "at", "slice")
+INTERACTIVE = "interactive"
+
+
+def _cell(value) -> str:
+    return " ".join(str(value).split())  # no tab or line break inside a cell
+
+
+def _tsv_rows(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    with open(path, encoding="utf-8", newline="") as rows:
+        return list(csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def _tsv_append(path: Path, columns: tuple[str, ...], rows: Iterable[Mapping]) -> None:
+    new = not path.is_file()
+    with open(path, "a", encoding="utf-8", newline="") as out:
+        if new:
+            out.write("\t".join(columns) + "\n")
+        for row in rows:
+            out.write("\t".join(_cell(row.get(c, "")) for c in columns) + "\n")
+
+
+def _backfill(folder: Path, found: Mapping) -> list[dict]:
+    """Ledger lines for the batches of this folder collected before the ledger began (the state
+    keeps every batch; its requests file says which folder it was)."""
+    by_batch: dict[str, int] = {}
+    for passes in read_answers(folder).values():
+        for row in passes.values():
+            by_batch[row.get("batch", "")] = by_batch.get(row.get("batch", ""), 0) + 1
+    out = []
+    for batch_id, batch in found.get("batches", {}).items():
+        held = folder / "requests" / f"{batch_id}.json"
+        if not batch.get("collected") or not held.is_file():
+            continue
+        models = json.loads(held.read_text()).get("models", {}).values()
+        out.append(
+            {
+                "at": batch.get("submitted", ""),
+                "method": "api",
+                "pass": batch["pass"],
+                "model": "+".join(sorted(set(models))),
+                "junctions": by_batch.get(batch_id, 0),
+                "usd": f"{float(batch.get('cost_usd') or 0.0):.4f}",
+                "note": f"batch {batch_id}, written from the state when the ledger began",
+            }
+        )
+    return sorted(out, key=lambda r: r["at"])
+
+
+def ensure_ledger(folder: Path, found: Mapping) -> None:
+    """Start `ledger.tsv` where there is none, with the batches already collected here."""
+    if not (folder / LEDGER).is_file():
+        _tsv_append(folder / LEDGER, LEDGER_COLUMNS, _backfill(folder, found))
+
+
+def append_ledger(folder: Path, rows: Iterable[Mapping]) -> None:
+    now = timezone.now().isoformat(timespec="seconds")
+    _tsv_append(
+        folder / LEDGER,
+        LEDGER_COLUMNS,
+        [{"at": now, **r, "usd": f"{float(r.get('usd') or 0.0):.4f}"} for r in rows],
+    )
+
+
+def read_ledger(folder: Path) -> list[dict]:
+    return _tsv_rows(folder / LEDGER)
+
+
+def read_taken(folder: Path) -> dict[str, dict]:
+    """{junction: its row of taken.tsv}: junctions out for interactive rating."""
+    return {r["junction"]: r for r in _tsv_rows(folder / TAKEN)}
+
+
+def _write_taken(folder: Path, rows: Iterable[Mapping]) -> None:
+    path = folder / TAKEN
+    tmp = path.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    _tsv_append(tmp, TAKEN_COLUMNS, rows)
+    tmp.replace(path)
+
+
+def _open_text(path: Path, mode: str):
+    return (
+        gzip.open(path, mode, encoding="utf-8")
+        if path.suffix == ".gz"
+        else open(path, mode, encoding="utf-8")
+    )
+
+
+def take(
+    folder: Path, found: Mapping, count: int, out: Path, tiers: Iterable[str] = ("1", "2", "3")
+) -> list[str]:
+    """Hand out `count` junctions that still need a first answer, from the end of the priority
+    order (every item's order where there is no list), skipping those in a batch not yet
+    collected or already taken. Writes their records as the raters read them (`rater_view`) to
+    `out`, one JSON line each, and adds them to taken.tsv under `out`'s name. No API."""
+    answers = read_answers(folder)
+    held = pending(found, folder)["first"] | set(read_taken(folder))
+    rows = read_priority(folder)
+    tiers = set(tiers)
+    if rows:
+        order = [r["junction"] for r in rows if r["tier"] in tiers and r["rate"] == "yes"]
+    else:
+        order = [i["id"] for i in read_items(folder)]
+    chosen = []
+    for junction in reversed(order):
+        if len(chosen) >= count:
+            break
+        if junction not in held and "first" not in answers.get(junction, {}):
+            chosen.append(junction)
+    items = {i["id"]: i for i in read_items(folder, set(chosen))}
+    chosen = [j for j in chosen if j in items]
+    if not chosen:
+        return []
+    with _open_text(out, "wt") as lines:
+        for junction in chosen:
+            lines.write(json.dumps(rater_view(items[junction]), separators=(",", ":")) + "\n")
+    now = timezone.now().isoformat(timespec="seconds")
+    _tsv_append(
+        folder / TAKEN,
+        TAKEN_COLUMNS,
+        [{"junction": j, "at": now, "slice": out.name} for j in chosen],
+    )
+    return chosen
+
+
+def release(folder: Path, slice_name: str) -> int:
+    """Give a slice's junctions not yet imported back to the API; returns how many."""
+    name = Path(slice_name).name
+    rows = _tsv_rows(folder / TAKEN)
+    kept = [r for r in rows if r["slice"] != name]
+    _write_taken(folder, kept)
+    return len(rows) - len(kept)
+
+
+def _answer_rows(text: str) -> tuple[list, list[tuple[str, str]]]:
+    """Each junction's answer in a file: a JSON object or array, `{"junctions": [...]}`, or JSON
+    lines of any of those. And the lines that could not be read, with why."""
+
+    def rows_of(value) -> list:
+        if isinstance(value, dict) and isinstance(value.get("junctions"), list):
+            return value["junctions"]
+        return value if isinstance(value, list) else [value]
+
+    try:
+        return rows_of(json.loads(text)), []
+    except ValueError:
+        pass
+    rows, bad = [], []
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("```"):
+            continue
+        try:
+            rows += rows_of(json.loads(line))
+        except ValueError:
+            bad.append((f"line {n}", "not JSON"))
+    return rows, bad
+
+
+@dataclass
+class Imported:
+    accepted: list[str] = field(default_factory=list)
+    rejected: list[tuple[str, str]] = field(default_factory=list)
+
+
+def import_answers(folder: Path, path: Path, found: Mapping, note: str = "") -> Imported:
+    """Keep the interactive answers in `path` that pass `check`'s checks, for junctions taken
+    (`take`), as first answers by model "interactive"; one ledger line; the kept ones leave
+    taken.tsv. Returns the ids kept and those refused, with why. No API."""
+    if path.resolve() == (folder / "answers.jsonl").resolve():
+        raise ValueError("that is the work folder's own answers.jsonl: name the session's file")
+    ensure_ledger(folder, found)
+    taken = read_taken(folder)
+    rows, bad = _answer_rows(path.read_text(encoding="utf-8"))
+    done = Imported(rejected=bad)
+    counts: dict[str, int] = {}
+    for row in rows:
+        if isinstance(row, dict) and isinstance(row.get("id"), str):
+            counts[row["id"]] = counts.get(row["id"], 0) + 1
+    good: dict[str, dict] = {}
+    for k, row in enumerate(rows, 1):
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            done.rejected.append((f"answer {k}", "not an object with a string id"))
+            continue
+        junction = row["id"]
+        if counts[junction] > 1:
+            why = "answered more than once in this file"
+        elif junction not in taken:
+            why = "not taken (no slice holds it): already imported, released, or never taken"
+        else:
+            why = moves_problem(row)
+        if why:
+            if (junction, why) not in done.rejected:
+                done.rejected.append((junction, why))
+            continue
+        good[junction] = {m: row.get(m) for m in MOVES} | {"why": str(row.get("why", ""))}
+    now = timezone.now().isoformat()
+    _write(
+        folder,
+        [
+            {"id": j, "pass": "first", "model": INTERACTIVE, "method": INTERACTIVE,
+             "batch": taken[j]["slice"], "answer": a, "at": now}
+            for j, a in good.items()
+        ],
+    )  # fmt: skip
+    done.accepted = list(good)
+    if good:
+        slices = sorted({taken[j]["slice"] for j in good})
+        append_ledger(
+            folder,
+            [
+                {
+                    "method": INTERACTIVE,
+                    "pass": "first",
+                    "model": INTERACTIVE,
+                    "junctions": len(good),
+                    "usd": 0.0,
+                    "note": "; ".join(
+                        [f"{path.name} for {', '.join(slices)}"] + [note][: 1 if note else 0]
+                    ),
+                }
+            ],
+        )
+        _write_taken(folder, [r for j, r in taken.items() if j not in good])
+    return done
+
+
+def is_interactive(row: Mapping) -> bool:
+    return row.get("method") == INTERACTIVE or row.get("model") == INTERACTIVE
+
+
+def totals(folder: Path, found: Mapping) -> dict:
+    """The running total: by tier of priority.tsv (rows sent to the raters; a quiet group counts
+    its representative), the junctions to rate, those with a first answer by the API and by an
+    interactive session, those in a batch not yet collected or taken, and those left; and the
+    ledger's sums by method (it survives the month's reset)."""
+    answers = read_answers(folder)
+    out_now = pending(found, folder)["first"]
+    taken = set(read_taken(folder))
+    rows = read_priority(folder)
+    if rows:
+        listed = [(r["tier"], r["junction"]) for r in rows if r["rate"] == "yes"]
+    else:
+        listed = [("all", i["id"]) for i in read_items(folder)]
+    tiers: dict[str, dict[str, int]] = {}
+    seen = set()
+    for tier, junction in listed:
+        row = tiers.setdefault(
+            tier, {"to rate": 0, "api": 0, "interactive": 0, "out": 0, "taken": 0, "left": 0}
+        )
+        seen.add(junction)
+        row["to rate"] += 1
+        first = answers.get(junction, {}).get("first")
+        if first:
+            row["interactive" if is_interactive(first) else "api"] += 1
+            continue
+        row["left"] += 1
+        row["out"] += junction in out_now
+        row["taken"] += junction in taken
+    ledger: dict[str, dict[str, float]] = {}
+    for line in read_ledger(folder):
+        got = ledger.setdefault(line["method"], {"lines": 0, "junctions": 0, "usd": 0.0})
+        got["lines"] += 1
+        got["junctions"] += int(line["junctions"] or 0)
+        got["usd"] += float(line["usd"] or 0.0)
+    return {
+        "tiers": tiers,
+        "unlisted": sum(1 for j, a in answers.items() if "first" in a and j not in seen),
+        "ledger": ledger,
+    }
 
 
 # --- The loader's files ------------------------------------------------------------------------

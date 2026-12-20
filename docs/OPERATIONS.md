@@ -11261,6 +11261,13 @@ reaches the map until the owner loads the exported files. Each command's module 
    estimate would pass the month cap ($100, our default, unmeasured; `--cap` for one run). A
    junction missing from an answer, or failing its checks, is asked again, three times at most.
 
+   **Interactive sessions** (spare plan usage, no API): `take --limit 200 --out slice-01.jsonl.gz`
+   hands out junctions from the end of the order (`taken.tsv`; the API skips them); rate them as
+   `docs/stress/briefs/JUNCTION-INTERACTIVE.md` says; `import --answers <file>` keeps those that
+   pass the checks as first answers and lists the rest; `release --slice slice-01.jsonl.gz` gives
+   back the ones not imported. `ledger.tsv` gets a line for each batch collected and each import;
+   `status` prints the running total by tier (API, interactive, left) and the all-time spend.
+
 6. **Export the loader's files:**
 
        junction_batch export --dir /data/backups/junction-batch

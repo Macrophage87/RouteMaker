@@ -7,6 +7,9 @@
     python manage.py junction_batch collect  --dir <folder>
     python manage.py junction_batch export   --dir <folder> [--out <folder>/export]
     python manage.py junction_batch compare  --dir <folder> --pilot junction-pilot-stress-delay.csv
+    python manage.py junction_batch take     --dir <folder> --limit N --out <slice> [--tier 3]
+    python manage.py junction_batch import   --dir <folder> --answers <file> [--note TEXT]
+    python manage.py junction_batch release  --dir <folder> --slice <slice>
 
 `run` does every pass with one client, start to end (it may run hours): the first pass, the
 review and the tie-break, each submitted, waited on and collected, failures asked again, then the
@@ -18,6 +21,11 @@ cap. `collect` reads the batches that have ended; run it again until none is run
 `submit --pass review`, collect, `submit --pass tiebreak`, collect. `export` writes the loader's
 files merged with every rating already loaded; loading them is the owner's step
 (`load_junction_raters`, dry first). Run by hand, never on a schedule.
+
+`take`, `import` and `release` are for rating in interactive sessions (no API): `take` hands out
+junctions from the end of the priority order and the API skips them; `import` keeps the answers
+that pass the checks; `release` gives a slice's junctions not imported back. `status` prints the
+running total from `ledger.tsv` and the answers, by tier and by way of rating.
 """
 
 from __future__ import annotations
@@ -64,8 +72,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             "action",
-            choices=["run", "estimate", "submit", "status", "collect", "export", "compare"],
-        )
+            choices=[
+                "run", "estimate", "submit", "status", "collect", "export", "compare",
+                "take", "import", "release",
+            ],
+        )  # fmt: skip
         parser.add_argument("--dir", required=True, help="the work folder")
         parser.add_argument("--pass", dest="pass_", choices=jb.PASSES, default="first")
         parser.add_argument(
@@ -87,8 +98,14 @@ class Command(BaseCommand):
             action="store_true",
             help="estimate: count the first request of each model with the API",
         )
-        parser.add_argument("--out", help="export: the folder to write (default <dir>/export)")
+        parser.add_argument(
+            "--out",
+            help="export: the folder to write (default <dir>/export); take: the slice file",
+        )
         parser.add_argument("--pilot", help="compare: the pilot's stress-delay CSV")
+        parser.add_argument("--answers", help="import: the interactive session's answers")
+        parser.add_argument("--slice", help="release: the slice file's name")
+        parser.add_argument("--note", default="", help="import: a note for the ledger line")
 
     def handle(self, *args, **options):
         folder = Path(options["dir"])
@@ -99,6 +116,8 @@ class Command(BaseCommand):
             return self._asks(folder, options, send=action == "submit")
         if action == "status":
             return self._status(folder)
+        if action in ("take", "import", "release"):
+            return self._interactive(folder, action, options)
         if action == "collect":
             done = jb.collect(_caller(self._log), folder)
             self.stdout.write(done.line())
@@ -167,6 +186,44 @@ class Command(BaseCommand):
         self.stdout.write(f"Submitted {len(made)} batch(es): {', '.join(made)}")
         self._spent(options["cap"])
 
+    def _interactive(self, folder: Path, action: str, options) -> None:
+        if action == "take":
+            if not options["limit"] or not options["out"]:
+                raise CommandError("take needs --limit N and --out <slice>.jsonl.gz")
+            out = Path(options["out"])
+            if out.exists():
+                raise CommandError(f"{out} exists: name a new slice")
+            chosen = jb.take(
+                folder, jb.state(), options["limit"], out, options["tier"] or ("1", "2", "3")
+            )
+            self.stdout.write(
+                f"Took {len(chosen):,} junctions into {out} (from the end of the priority order; "
+                f"recorded in {jb.TAKEN}, so the API skips them). Rate them as "
+                "docs/stress/briefs/JUNCTION-INTERACTIVE.md says, then `import --answers`."
+            )
+        elif action == "import":
+            if not options["answers"]:
+                raise CommandError("import needs --answers <file>")
+            try:
+                done = jb.import_answers(
+                    folder, Path(options["answers"]), jb.state(), options["note"]
+                )
+            except ValueError as why:
+                raise CommandError(str(why)) from why
+            self.stdout.write(
+                f"Imported {len(done.accepted):,} first answers (model interactive); "
+                f"{len(done.rejected):,} refused:"
+            )
+            for junction, why in done.rejected:
+                self.stdout.write(f"  {junction}: {why}")
+            left = len(jb.read_taken(folder))
+            self.stdout.write(f"{left:,} junctions still taken ({jb.TAKEN}).")
+        else:
+            if not options["slice"]:
+                raise CommandError("release needs --slice <slice file name>")
+            n = jb.release(folder, options["slice"])
+            self.stdout.write(f"Released {n:,} junctions of {options['slice']} back to the API.")
+
     def _log(self, line: str) -> None:
         self.stdout.write(f"{jb.timezone.now():%Y-%m-%d %H:%M} UTC  {line}")
         self.stdout.flush()
@@ -201,6 +258,7 @@ class Command(BaseCommand):
         for pass_ in jb.PASSES:
             n = sum(1 for a in answers.values() if pass_ in a)
             self.stdout.write(f"{pass_}: {n:,} junctions answered")
+        self._totals(folder, found)
         spent = sum(1 for n in found["tries"].values() if n >= jb.TRIES)
         self.stdout.write(f"{spent:,} junction passes tried {jb.TRIES} times (not asked again)")
         out = [b for b in found["batches"].items() if not b[1]["collected"]]
@@ -213,6 +271,28 @@ class Command(BaseCommand):
                     f"${batch['estimate_usd']:.2f}): {got.processing_status}"
                 )
         self._spent(cap)
+
+    def _totals(self, folder: Path, found: dict) -> None:
+        got = jb.totals(folder, found)
+        self.stdout.write("Running total of first answers, by tier (a quiet group counts once):")
+        for tier, n in sorted(got["tiers"].items()):
+            self.stdout.write(
+                f"  tier {tier}: {n['to rate']:,} to rate; {n['api']:,} by API, "
+                f"{n['interactive']:,} interactive; {n['left']:,} left ({n['out']:,} in batches "
+                f"out, {n['taken']:,} taken for interactive work)"
+            )
+        if got["unlisted"]:
+            self.stdout.write(
+                f"  and {got['unlisted']:,} answered junctions the list no longer sends"
+            )
+        ledger = got["ledger"]
+        api = ledger.get("api", {"junctions": 0, "usd": 0.0})
+        mine = ledger.get(jb.INTERACTIVE, {"junctions": 0, "lines": 0})
+        self.stdout.write(
+            f"All time ({jb.LEDGER}): ${api['usd']:.2f} through the API for "
+            f"{int(api['junctions']):,} answers of every pass; {int(mine['junctions']):,} "
+            f"interactive answers in {int(mine['lines']):,} import(s), $0."
+        )
 
     def _spent(self, cap: float = jb.MONTH_CAP_USD) -> None:
         found = jb.state()

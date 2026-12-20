@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.gis.geos import Point
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 from core import junction_batch as jb
 from core import junction_priority as jp
@@ -571,3 +571,148 @@ def test_the_token_file_is_watched_only_where_workload_identity_is_used(monkeypa
     # A credential the SDK puts first: a 401 is raised at once, not waited on.
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "x")
     assert command._caller(print).token_file is None
+
+
+# --- The running total and interactive ratings (the owner, 2026-12-20) --------------------------
+
+
+def _ranked(tmp_path, n=6):
+    """A folder of `n` tier-1 junctions j1..jn, ranked in that order."""
+    folder = _folder(tmp_path, [item(f"j{k}") for k in range(1, n + 1)])
+    with redirect_stdout(io.StringIO()):
+        call_command("junction_priority", "--dir", str(folder), stdout=io.StringIO())
+    assert [r["junction"] for r in jb.read_priority(folder)] == [f"j{k}" for k in range(1, n + 1)]
+    return folder
+
+
+@db
+def test_each_collected_batch_adds_a_ledger_line(tmp_path):
+    folder = _folder(tmp_path, [item("j1"), item("j2"), item("j9", ramp_meets_surface=True)])
+    client = Client()
+    (batch_id,) = jb.submit(client, folder, jb.asks(jb.candidates(folder, "first", jb.state(), {}),
+                                                    "first"))  # fmt: skip
+    client.replies = {"r00000": message([answer("j1"), answer("j2")]), "r00001": "errored"}
+    jb.collect(client, folder)
+    (line,) = jb.read_ledger(folder)
+    assert (line["method"], line["pass"], line["junctions"]) == ("api", "first", "2")
+    assert line["model"] == f"{jb.OPUS}+{jb.SONNET}" and line["note"] == f"batch {batch_id}"
+    assert float(line["usd"]) == pytest.approx(jb.state()["spent_usd"], abs=1e-4)
+    # Collecting again (nothing out) adds nothing; the file is only appended to.
+    jb.collect(client, folder)
+    assert len(jb.read_ledger(folder)) == 1
+
+
+@db
+def test_a_ledger_begun_late_starts_with_the_batches_already_collected_here(tmp_path):
+    folder = _folder(tmp_path, [item("j1")])
+    client = Client()
+    jb.submit(client, folder, jb.asks(jb.candidates(folder, "first", jb.state(), {}), "first"))
+    client.replies = {"r00000": message([answer("j1")])}
+    jb.collect(client, folder)
+    (folder / jb.LEDGER).unlink()
+    jb.ensure_ledger(folder, jb.state())
+    (line,) = jb.read_ledger(folder)
+    assert line["junctions"] == "1" and "from the state" in line["note"]
+
+
+@db
+def test_take_hands_out_the_end_of_the_order_and_the_api_skips_it(tmp_path):
+    folder = _ranked(tmp_path)
+    out = tmp_path / "slice-01.jsonl.gz"
+    assert jb.take(folder, jb.state(), 2, out) == ["j6", "j5"]
+    with gzip.open(out, "rt") as f:
+        sent = [json.loads(line) for line in f]
+    assert [s["id"] for s in sent] == ["j6", "j5"] and "lon" not in sent[0]
+    assert {r["slice"] for r in jb.read_taken(folder).values()} == {"slice-01.jsonl.gz"}
+    # The API's first pass skips them; a second take skips them and anything out in a batch.
+    chosen = jb.candidates(folder, "first", jb.state(), {})
+    assert [i["id"] for _, i, _ in chosen] == ["j1", "j2", "j3", "j4"]
+    jb.submit(Client(), folder, jb.asks(chosen[3:], "first"))  # j4 out in a batch
+    assert jb.take(folder, jb.state(), 2, tmp_path / "slice-02.jsonl") == ["j3", "j2"]
+    assert jb.release(folder, "slice-01.jsonl.gz") == 2
+    assert sorted(jb.read_taken(folder)) == ["j2", "j3"]
+
+
+@db
+def test_import_keeps_good_answers_and_says_why_it_refuses_the_rest(tmp_path):
+    folder = _ranked(tmp_path, 4)
+    jb.take(folder, jb.state(), 3, tmp_path / "slice-01.jsonl.gz")  # j4, j3, j2
+    bad_move = answer("j3") | {"left": {"stress": 2.3, "delay_s": 5}}
+    lines = [json.dumps(answer("j4")), json.dumps(bad_move), json.dumps(answer("j1")), "oops"]
+    answers_file = tmp_path / "slice-01-answers.jsonl"
+    answers_file.write_text("\n".join(lines) + "\n")
+    done = jb.import_answers(folder, answers_file, jb.state(), note="spare usage")
+    assert done.accepted == ["j4"]
+    refused = dict(done.rejected)
+    assert set(refused) == {"j3", "j1", "line 4"} and "half step" in refused["j3"]
+    assert "not taken" in refused["j1"]
+    row = jb.read_answers(folder)["j4"]["first"]
+    assert row["model"] == "interactive" and row["batch"] == "slice-01.jsonl.gz"
+    (line,) = jb.read_ledger(folder)
+    assert (line["method"], line["junctions"], line["usd"]) == ("interactive", "1", "0.0000")
+    assert "spare usage" in line["note"]
+    assert sorted(jb.read_taken(folder)) == ["j2", "j3"]
+    # A JSON array (the brief's own Output form) is read too; a second import of j4 is refused.
+    answers_file.write_text(json.dumps([answer("j2") | {"confidence": "high"}, answer("j4")]))
+    done = jb.import_answers(folder, answers_file, jb.state())
+    assert done.accepted == ["j2"] and [j for j, _ in done.rejected] == ["j4"]
+    # Interactive first answers go to review like any other.
+    review = jb.candidates(folder, "review", jb.state(), jb.read_answers(folder))
+    assert review == []  # level 2: nothing to review
+    jb._write(folder, [{"id": "j4", "pass": "first", "model": "interactive", "batch": "s",
+                        "answer": answer("j4", 4.5)}])  # fmt: skip
+    review = jb.candidates(folder, "review", jb.state(), jb.read_answers(folder))
+    assert [i["id"] for _, i, _ in review] == ["j4"]
+
+
+@db
+def test_status_gives_the_running_total_by_tier_and_method(tmp_path):
+    quiet = [[arm(1, "residential", 1.5)], [arm(2, "residential", 1.0)]]
+    folder = _folder(tmp_path, [item(f"j{k}") for k in range(1, 5)] +
+                     [item("j8", quiet), item("j9", quiet)])  # fmt: skip
+    with redirect_stdout(io.StringIO()):
+        call_command("junction_priority", "--dir", str(folder), stdout=io.StringIO())
+    client = Client()
+    jb.submit(client, folder, jb.asks(jb.candidates(folder, "first", jb.state(), {}, limit=1),
+                                      "first"))  # fmt: skip
+    client.replies = {"r00000": message([answer("j1")])}
+    jb.collect(client, folder)
+    jb.take(folder, jb.state(), 2, tmp_path / "s.jsonl", tiers=("1",))  # j4, j3
+    answers_file = tmp_path / "a.jsonl"
+    answers_file.write_text(json.dumps(answer("j4")))
+    jb.import_answers(folder, answers_file, jb.state())
+    got = jb.totals(folder, jb.state())
+    assert got["tiers"]["1"] == {"to rate": 4, "api": 1, "interactive": 1, "out": 0,
+                                 "taken": 1, "left": 2}  # fmt: skip
+    # The quiet pair is one group: one to rate.
+    assert got["tiers"]["3"]["to rate"] == 1
+    assert got["ledger"]["api"]["junctions"] == 1 and got["ledger"]["api"]["usd"] > 0
+    assert got["ledger"]["interactive"] == {"lines": 1, "junctions": 1, "usd": 0.0}
+    out = io.StringIO()
+    call_command("junction_batch", "status", "--dir", str(folder), stdout=out)
+    text = out.getvalue()
+    assert "tier 1: 4 to rate; 1 by API, 1 interactive; 2 left (0 in batches out, 1 taken" in text
+    assert "1 interactive answers in 1 import(s)" in text and "All time (ledger.tsv): $" in text
+
+
+def test_the_interactive_instructions_carry_the_batch_task():
+    path = jb.BRIEF.parent / "JUNCTION-INTERACTIVE.md"
+    text = " ".join(path.read_text().split())
+    assert " ".join(jb.OUTPUT.split()) in text
+    assert "A fact left out of a record is not known, or not there" in text
+
+
+@db
+def test_take_import_and_release_from_the_command(tmp_path):
+    folder = _ranked(tmp_path, 3)
+    run = lambda *a: call_command("junction_batch", *a, "--dir", str(folder), stdout=io.StringIO())  # noqa: E731
+    run("take", "--limit", "2", "--out", str(tmp_path / "s1.jsonl"))
+    assert sorted(jb.read_taken(folder)) == ["j2", "j3"]
+    with pytest.raises(CommandError):
+        run("import", "--answers", str(folder / "answers.jsonl"))
+    (tmp_path / "s1-answers.jsonl").write_text(json.dumps(answer("j3")))
+    run("import", "--answers", str(tmp_path / "s1-answers.jsonl"))
+    run("release", "--slice", "s1.jsonl")
+    assert jb.read_taken(folder) == {}
+    chosen = jb.candidates(folder, "first", jb.state(), jb.read_answers(folder))
+    assert [i["id"] for _, i, _ in chosen] == ["j1", "j2"]
