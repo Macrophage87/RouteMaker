@@ -260,6 +260,15 @@ class TestZoomedOut:
         bn.mark_strays(staging)
         assert set(found(staging, "stray_zoom").values()) == {0}
 
+    def test_minor_trails_joined_by_a_street_stay_zoomed_out(self, segment_schemas) -> None:
+        _, staging = segment_schemas
+        insert(staging, 1, (0, 0), (10, 0), facility="path", is_trail_class=True)
+        insert(staging, 2, (10, 0), (10, 4), tier=2)
+        insert(staging, 3, (10, 4), (20, 4), facility="path", is_trail_class=True)
+        bn.connect(staging)
+        bn.mark_strays(staging)
+        assert set(found(staging, "stray_zoom").values()) == {0}
+
     def test_the_live_table_is_refused(self, segment_schemas) -> None:
         live, _ = segment_schemas
         with pytest.raises(Exception, match="live"):
