@@ -1344,7 +1344,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "複数路線：路線ごとに 1 区画",
   "Elevator, the way in with a bike (street zoom)": "エレベーター、自転車で入れる入口（街路の拡大）",
   "Stairs or escalator entrance (closer in)": "階段・エスカレーターの入口（さらに拡大）",
-  "Other rail (diamond)": "その他の鉄道（ひし形）",
   "Bus stop (ring)": "バス停（輪）",
   "No bikes": "自転車不可",
   "Bike rule unclear": "自転車の規則は不明",

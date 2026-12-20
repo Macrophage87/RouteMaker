@@ -1344,7 +1344,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Plizyè liy: yon mòso chak",
   "Elevator, the way in with a bike (street zoom)": "Asansè, antre ak bisiklèt (zoom lari)",
   "Stairs or escalator entrance (closer in)": "Antre eskalye oswa eskalatè (pi pre)",
-  "Other rail (diamond)": "Lòt tren (lozanj)",
   "Bus stop (ring)": "Arè bis (bag)",
   "No bikes": "Pa gen bisiklèt",
   "Bike rule unclear": "Règ bisiklèt la pa klè",
