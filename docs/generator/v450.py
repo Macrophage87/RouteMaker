@@ -113,6 +113,34 @@ R_COLOURS = {
 }
 
 
+# The owner, 2026-12-20: "The new areas still point to MORE, which isn't correct. Try to find a land
+# manager or some relevant map every time you add a mountain trail." Western Maryland, Pittsburgh
+# and West Virginia trails link to their land managers (src/core/geodata/
+# land-managers-western-md-pittsburgh.json), placed by the outline of the park or forest they lie in.
+R_WMP_TRAILS = {
+    "trails": [
+        ("""Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
+Park).</li>""",
+         """Virginia, Western Maryland, Pittsburgh and West Virginia beyond the DC area, where MORE's guide does not reach
+(such as Virginia State Parks or Allegheny County Parks).</li>""", 1),
+        ("""In Florida, and in
+Virginia beyond the DC area, the panel links""",
+         """In Florida, and in
+Virginia, Western Maryland, Pittsburgh and West Virginia beyond the DC area, the panel links""", 1),
+        ("""so one whose park the list does not name has no link.</li>""",
+         """so one whose park the list does not name has no link. Further west, a trail is placed by the outline of the
+park or forest it lies in.</li>""", 1),
+    ],
+    "acknowledgements": [
+        ("""<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>""",
+         """<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>
+<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers (state parks and forests,
+county and city parks, the PA Game Commission, WV DNR, federal agencies, towns and land trusts)</th><td>Links to trail
+descriptions and bike rules, Western Maryland, Pittsburgh and West Virginia</td><td>Links only</td></tr>""", 1),
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -127,4 +155,5 @@ def apply(name: str, html: str) -> str:
     html = _replace(name, html, R_POGOH)
     html = _replace(name, html, R_TIMETABLE)
     html = _replace(name, html, R_COLOURS)
+    html = _replace(name, html, R_WMP_TRAILS)
     return _replace(name, html, R_CALMER)

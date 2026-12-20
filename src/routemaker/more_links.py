@@ -27,8 +27,10 @@ that holds it. Where neither places it, no link is given: MORE's guide is not ab
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 GENERAL_URL = "https://more-mtb.org/collections/trails"
 GENERAL_LABEL = "MORE trail guide and conditions"
@@ -436,6 +438,36 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
         ),
     ),
 }
+
+
+# Areas whose land managers are many: written by scripts/build_land_managers.py from a list
+# researched on each manager's own site, one file per area. The owner, 2026-12-20: "The new
+# areas still point to MORE, which isn't correct. Try to find a land manager or some relevant
+# map every time you add a mountain trail."
+GEODATA = Path(__file__).resolve().parents[1] / "core" / "geodata"
+
+
+def _from_file(area: str) -> tuple[LandManager, ...]:
+    """An area's land managers from its file. Each place's names count only inside its own
+    boxes: a park's name ("North Park", "South Park") is often another place's too."""
+    rows = json.loads((GEODATA / f"land-managers-{area}.json").read_text())
+    return tuple(
+        LandManager(
+            row["name"],
+            row["manager"],
+            row["url"],
+            tuple(row["words"]),
+            tuple(tuple(box) for box in row["boxes"]),
+            words_within_boxes=True,
+            places_by_box=row.get("places_by_box", True),
+        )
+        for row in rows
+    )
+
+
+for _file in sorted(GEODATA.glob("land-managers-*.json")):
+    _area = _file.stem.removeprefix("land-managers-")
+    LAND_MANAGERS[_area] = LAND_MANAGERS.get(_area, ()) + _from_file(_area)
 
 
 def _by_words(candidates, names):

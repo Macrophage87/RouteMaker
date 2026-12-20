@@ -1,0 +1,2384 @@
+[
+ {
+  "name": "Forbes State Forest",
+  "manager": "PA State Forests",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/forbes/mountain-biking",
+  "words": [
+   "forbes state forest"
+  ],
+  "boxes": [
+   [
+    -79.7432,
+    39.719,
+    -79.5749,
+    39.8721
+   ],
+   [
+    -79.5709,
+    39.7286,
+    -79.5553,
+    39.7477
+   ],
+   [
+    -79.3465,
+    39.9525,
+    -79.1222,
+    40.1623
+   ],
+   [
+    -79.3439,
+    39.8913,
+    -79.283,
+    39.9463
+   ],
+   [
+    -79.3341,
+    39.8758,
+    -79.3232,
+    39.885
+   ],
+   [
+    -79.2535,
+    40.3608,
+    -79.1905,
+    40.3899
+   ],
+   [
+    -79.2063,
+    39.7554,
+    -79.123,
+    39.8273
+   ],
+   [
+    -79.1957,
+    40.2075,
+    -79.1848,
+    40.2159
+   ],
+   [
+    -79.1416,
+    40.1851,
+    -79.1208,
+    40.2006
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Laurel Ridge State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/laurel-ridge-state-park/hiking",
+  "words": [
+   "laurel ridge state park"
+  ],
+  "boxes": [
+   [
+    -79.3817,
+    39.9181,
+    -79.3074,
+    40.0262
+   ],
+   [
+    -79.1415,
+    40.1519,
+    -79.0912,
+    40.2172
+   ],
+   [
+    -79.1059,
+    40.2398,
+    -79.0342,
+    40.2884
+   ],
+   [
+    -79.023,
+    40.3304,
+    -78.9481,
+    40.4191
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Ohiopyle State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/ohiopyle-state-park/mountain-biking",
+  "words": [
+   "ohiopyle state park"
+  ],
+  "boxes": [
+   [
+    -79.5508,
+    39.7933,
+    -79.3753,
+    39.941
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Moraine State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/moraine-state-park/mountain-biking",
+  "words": [
+   "moraine state park"
+  ],
+  "boxes": [
+   [
+    -80.1395,
+    40.9108,
+    -79.9733,
+    41.009
+   ],
+   [
+    -80.1114,
+    41.0284,
+    -80.0963,
+    41.0383
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Raccoon Creek State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/raccoon-creek-state-park/mountain-biking",
+  "words": [
+   "raccoon creek state park"
+  ],
+  "boxes": [
+   [
+    -80.4946,
+    40.4842,
+    -80.351,
+    40.5499
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Hillman State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/hillman-state-park/mountain-biking",
+  "words": [
+   "hillman state park"
+  ],
+  "boxes": [
+   [
+    -80.4359,
+    40.4264,
+    -80.3569,
+    40.4778
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Jennings Env. Ed. Center",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/jennings-environmental-education-center/hiking",
+  "words": [
+   "jennings env. ed. center"
+  ],
+  "boxes": [
+   [
+    -80.0168,
+    41.0017,
+    -79.9965,
+    41.0188
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Ryerson Station State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/ryerson-station-state-park/hiking",
+  "words": [
+   "ryerson station state park"
+  ],
+  "boxes": [
+   [
+    -80.4614,
+    39.8724,
+    -80.4229,
+    39.8976
+   ],
+   [
+    -80.4614,
+    39.8724,
+    -80.4229,
+    39.8976
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Laurel Hill State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/laurel-hill-state-park/mountain-biking",
+  "words": [
+   "laurel hill state park"
+  ],
+  "boxes": [
+   [
+    -79.2747,
+    39.9777,
+    -79.2144,
+    40.0323
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Keystone State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/keystone-state-park/biking",
+  "words": [
+   "keystone state park"
+  ],
+  "boxes": [
+   [
+    -79.4132,
+    40.3603,
+    -79.3582,
+    40.3854
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "McConnells Mill State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/mcconnells-mill-state-park/hiking",
+  "words": [
+   "mcconnells mill state park"
+  ],
+  "boxes": [
+   [
+    -80.2437,
+    40.8806,
+    -80.1612,
+    40.9718
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Linn Run State Park",
+  "manager": "PA State Parks",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/linn-run-state-park/hiking",
+  "words": [
+   "linn run state park"
+  ],
+  "boxes": [
+   [
+    -79.242,
+    40.1461,
+    -79.2056,
+    40.1771
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Roaring Run Natural Area",
+  "manager": "PA State Forests",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/forbes/wild-and-natural-areas",
+  "words": [
+   "roaring run natural area"
+  ],
+  "boxes": [
+   [
+    -79.3465,
+    40.0397,
+    -79.2827,
+    40.0825
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Quebec Run Wild Area",
+  "manager": "PA State Forests",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/forbes/wild-and-natural-areas",
+  "words": [
+   "quebec run wild area"
+  ],
+  "boxes": [
+   [
+    -79.7432,
+    39.719,
+    -79.646,
+    39.7745
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Clear Shade Wild Area",
+  "manager": "PA State Forests",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/gallitzin/wild-and-natural-areas",
+  "words": [
+   "clear shade wild area"
+  ],
+  "boxes": [
+   [
+    -78.7686,
+    40.1755,
+    -78.7072,
+    40.2176
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Gallitzin SF Babcock Division",
+  "manager": "PA State Forests",
+  "url": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/gallitzin/mountain-biking",
+  "words": [
+   "gallitzin sf babcock division"
+  ],
+  "boxes": [
+   [
+    -78.8026,
+    40.1755,
+    -78.6539,
+    40.2952
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "North Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "north park"
+  ],
+  "boxes": [
+   [
+    -80.0545,
+    40.576,
+    -79.9716,
+    40.6292
+   ],
+   [
+    -80.0105,
+    40.4518,
+    -80.0043,
+    40.4573
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "South Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "south park"
+  ],
+  "boxes": [
+   [
+    -80.0279,
+    40.2853,
+    -79.9877,
+    40.3388
+   ],
+   [
+    -78.2226,
+    40.8939,
+    -78.218,
+    40.8985
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Boyce Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "boyce park"
+  ],
+  "boxes": [
+   [
+    -79.7606,
+    40.4495,
+    -79.7292,
+    40.4797
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "White Oak Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "white oak park"
+  ],
+  "boxes": [
+   [
+    -79.8053,
+    40.3271,
+    -79.7745,
+    40.3585
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Deer Lakes Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "deer lakes park"
+  ],
+  "boxes": [
+   [
+    -79.8345,
+    40.6072,
+    -79.8015,
+    40.6399
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Hartwood Acres",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "hartwood acres"
+  ],
+  "boxes": [
+   [
+    -79.931,
+    40.557,
+    -79.8976,
+    40.578
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Round Hill Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "round hill park"
+  ],
+  "boxes": [
+   [
+    -79.8618,
+    40.222,
+    -79.8166,
+    40.2572
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Settlers Cabin Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "settlers cabin park"
+  ],
+  "boxes": [
+   [
+    -80.1844,
+    40.401,
+    -80.1464,
+    40.4417
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Harrison Hills Park",
+  "manager": "Allegheny County Parks",
+  "url": "https://www.alleghenycounty.us/Parks-and-Events/Activities/Trails-and-Hiking",
+  "words": [
+   "harrison hills park"
+  ],
+  "boxes": [
+   [
+    -79.7099,
+    40.6381,
+    -79.6903,
+    40.6689
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 203",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 203"
+  ],
+  "boxes": [
+   [
+    -80.1292,
+    40.6097,
+    -80.1045,
+    40.6422
+   ],
+   [
+    -79.8132,
+    40.5548,
+    -79.8046,
+    40.564
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 42",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 42"
+  ],
+  "boxes": [
+   [
+    -79.1516,
+    40.1999,
+    -79.0434,
+    40.2611
+   ],
+   [
+    -79.107,
+    40.359,
+    -79.0775,
+    40.3817
+   ],
+   [
+    -79.0751,
+    40.2744,
+    -78.9808,
+    40.4047
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 51",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 51"
+  ],
+  "boxes": [
+   [
+    -79.6387,
+    39.8528,
+    -79.4973,
+    39.9855
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 111",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 111"
+  ],
+  "boxes": [
+   [
+    -79.4201,
+    39.836,
+    -79.3106,
+    39.9237
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 138",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 138"
+  ],
+  "boxes": [
+   [
+    -79.753,
+    39.7819,
+    -79.6862,
+    39.833
+   ],
+   [
+    -79.747,
+    39.7569,
+    -79.7169,
+    39.7761
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 285",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 285"
+  ],
+  "boxes": [
+   [
+    -80.5211,
+    40.765,
+    -80.4649,
+    40.818
+   ],
+   [
+    -80.514,
+    40.8209,
+    -80.494,
+    40.8371
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 296",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 296"
+  ],
+  "boxes": [
+   [
+    -79.7491,
+    40.098,
+    -79.6571,
+    40.132
+   ],
+   [
+    -79.7212,
+    40.0659,
+    -79.7009,
+    40.0789
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 95",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 95"
+  ],
+  "boxes": [
+   [
+    -79.9108,
+    41.021,
+    -79.8093,
+    41.1298
+   ],
+   [
+    -79.8036,
+    41.0421,
+    -79.6881,
+    41.101
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 287",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 287"
+  ],
+  "boxes": [
+   [
+    -79.4799,
+    40.8907,
+    -79.4263,
+    40.9637
+   ],
+   [
+    -79.421,
+    40.9383,
+    -79.4143,
+    40.9453
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "State Game Lands 105",
+  "manager": "PA Game Commission",
+  "url": "https://www.pa.gov/agencies/pgc/huntingandtrapping/where-to-hunt/state-game-lands",
+  "words": [
+   "state game lands 105"
+  ],
+  "boxes": [
+   [
+    -79.6524,
+    40.9501,
+    -79.6046,
+    40.9891
+   ],
+   [
+    -79.6302,
+    41.021,
+    -79.6108,
+    41.0378
+   ],
+   [
+    -79.5975,
+    40.9366,
+    -79.563,
+    40.985
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Frick Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/frick-park/",
+  "words": [
+   "frick park"
+  ],
+  "boxes": [
+   [
+    -79.9233,
+    40.4123,
+    -79.8902,
+    40.4484
+   ],
+   [
+    -79.9113,
+    40.4032,
+    -79.9056,
+    40.4084
+   ],
+   [
+    -79.5505,
+    40.147,
+    -79.5443,
+    40.1524
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Riverview Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/riverview-park/",
+  "words": [
+   "riverview park"
+  ],
+  "boxes": [
+   [
+    -80.0293,
+    40.4738,
+    -80.0099,
+    40.4921
+   ],
+   [
+    -79.7552,
+    40.5975,
+    -79.7452,
+    40.6039
+   ],
+   [
+    -78.4956,
+    38.8709,
+    -78.4868,
+    38.8767
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Schenley Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/schenley-park/",
+  "words": [
+   "schenley park"
+  ],
+  "boxes": [
+   [
+    -79.9529,
+    40.4263,
+    -79.9307,
+    40.4435
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Highland Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/highland-park/",
+  "words": [
+   "highland park"
+  ],
+  "boxes": [
+   [
+    -80.0109,
+    40.2817,
+    -80.0057,
+    40.2868
+   ],
+   [
+    -79.9303,
+    40.4655,
+    -79.9049,
+    40.4901
+   ],
+   [
+    -79.5838,
+    38.4053,
+    -79.5772,
+    38.4117
+   ],
+   [
+    -78.4201,
+    40.4756,
+    -78.4122,
+    40.4832
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Emerald View Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/emerald-view-park/",
+  "words": [
+   "emerald view",
+   "emerald view park"
+  ],
+  "boxes": [
+   [
+    -80.0347,
+    40.4134,
+    -79.9887,
+    40.4455
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Duquesne Heights",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/emerald-view-park/",
+  "words": [
+   "duquesne heights"
+  ],
+  "boxes": [
+   [
+    -80.0347,
+    40.4252,
+    -80.0123,
+    40.4455
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Mount Washington Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/emerald-view-park/",
+  "words": [
+   "mount washington park"
+  ],
+  "boxes": [
+   [
+    -80.0212,
+    40.4134,
+    -80.0098,
+    40.4289
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Chatham Village",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/emerald-view-park/",
+  "words": [
+   "chatham village"
+  ],
+  "boxes": [
+   [
+    -80.0238,
+    40.424,
+    -80.0122,
+    40.4321
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "The Saddle",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/emerald-view-park/",
+  "words": [
+   "the saddle"
+  ],
+  "boxes": [
+   [
+    -80.0077,
+    40.4256,
+    -79.9975,
+    40.4337
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Grandview Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/venue/grandview-park/",
+  "words": [
+   "grandview park"
+  ],
+  "boxes": [
+   [
+    -80.0059,
+    40.4223,
+    -79.9892,
+    40.4308
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Hays Woods",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/hays-woods/",
+  "words": [
+   "hays woods"
+  ],
+  "boxes": [
+   [
+    -79.9721,
+    40.3876,
+    -79.9353,
+    40.4128
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "McKinley Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/mckinley-park/",
+  "words": [
+   "mckinley park"
+  ],
+  "boxes": [
+   [
+    -80.0078,
+    40.4066,
+    -79.9949,
+    40.4178
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "South Side Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/venue/south-side-park/",
+  "words": [
+   "south side park"
+  ],
+  "boxes": [
+   [
+    -79.9844,
+    40.4161,
+    -79.972,
+    40.4257
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "West End Park",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/venue/west-end-park/",
+  "words": [
+   "west end park"
+  ],
+  "boxes": [
+   [
+    -80.0415,
+    40.4338,
+    -80.0336,
+    40.4402
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Seldom Seen Greenway",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/park-overview-and-map/",
+  "words": [
+   "seldom seen greenway"
+  ],
+  "boxes": [
+   [
+    -80.0317,
+    40.4186,
+    -80.0159,
+    40.4316
+   ],
+   [
+    -80.0247,
+    40.41,
+    -80.0091,
+    40.4192
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Hazelwood Greenway",
+  "manager": "Pittsburgh Parks",
+  "url": "https://pittsburghparks.org/explore-your-parks/park-overview-and-map/",
+  "words": [
+   "hazelwood greenway"
+  ],
+  "boxes": [
+   [
+    -79.9534,
+    40.4033,
+    -79.9279,
+    40.4275
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Savage River State Forest",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/forests/Pages/publiclands/SavageRiver/recreation-trails.aspx",
+  "words": [
+   "margraff",
+   "mt. aetna",
+   "savage river state forest"
+  ],
+  "boxes": [
+   [
+    -79.3008,
+    39.489,
+    -78.9524,
+    39.7242
+   ],
+   [
+    -79.2778,
+    39.5181,
+    -79.2642,
+    39.5317
+   ],
+   [
+    -79.1291,
+    39.4438,
+    -79.1065,
+    39.4637
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Green Ridge State Forest",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/forests/Pages/publiclands/GreenRidge/recreation-trails.aspx",
+  "words": [
+   "green ridge state forest"
+  ],
+  "boxes": [
+   [
+    -78.5771,
+    39.5238,
+    -78.3321,
+    39.7246
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Potomac-Garrett State Forest",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/forests/Pages/publiclands/PotomacGarrett/recreation-trails.aspx",
+  "words": [
+   "meshach browning",
+   "potomac-garrett state forest"
+  ],
+  "boxes": [
+   [
+    -79.4847,
+    39.4395,
+    -79.4238,
+    39.5145
+   ],
+   [
+    -79.4776,
+    39.4059,
+    -79.4505,
+    39.4251
+   ],
+   [
+    -79.4772,
+    39.5741,
+    -79.4609,
+    39.5928
+   ],
+   [
+    -79.4691,
+    39.5215,
+    -79.4417,
+    39.5633
+   ],
+   [
+    -79.4352,
+    39.5383,
+    -79.4186,
+    39.5605
+   ],
+   [
+    -79.4242,
+    39.4873,
+    -79.4127,
+    39.496
+   ],
+   [
+    -79.4237,
+    39.4785,
+    -79.4121,
+    39.4875
+   ],
+   [
+    -79.3096,
+    39.3013,
+    -79.2261,
+    39.4313
+   ],
+   [
+    -79.2346,
+    39.4312,
+    -79.119,
+    39.5111
+   ],
+   [
+    -79.1747,
+    39.3857,
+    -79.1606,
+    39.3983
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Garrett State Forest",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/forests/Pages/publiclands/PotomacGarrett/recreation-trails.aspx",
+  "words": [
+   "garrett state forest",
+   "snaggy mountain"
+  ],
+  "boxes": [
+   [
+    -79.4847,
+    39.4395,
+    -79.4238,
+    39.5145
+   ],
+   [
+    -79.4776,
+    39.4059,
+    -79.4505,
+    39.4251
+   ],
+   [
+    -79.4772,
+    39.5741,
+    -79.4609,
+    39.5928
+   ],
+   [
+    -79.4691,
+    39.5215,
+    -79.4417,
+    39.5633
+   ],
+   [
+    -79.4352,
+    39.5383,
+    -79.4186,
+    39.5605
+   ],
+   [
+    -79.4242,
+    39.4873,
+    -79.4127,
+    39.496
+   ],
+   [
+    -79.4237,
+    39.4785,
+    -79.4121,
+    39.4875
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Rocky Gap State Park",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/rockygap.aspx",
+  "words": [
+   "rocky gap state park"
+  ],
+  "boxes": [
+   [
+    -78.685,
+    39.6783,
+    -78.6242,
+    39.7249
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Deep Creek Lake State Park",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/DeepCreek/Trails-and-Trail-Map.aspx",
+  "words": [
+   "deep creek lake state park"
+  ],
+  "boxes": [
+   [
+    -79.3207,
+    39.51,
+    -79.2733,
+    39.5422
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Deep Creek Lake NRMA",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/deepcreeknrma.aspx",
+  "words": [
+   "deep creek lake nrma"
+  ],
+  "boxes": [
+   [
+    -79.3939,
+    39.4441,
+    -79.2439,
+    39.5634
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Herrington Manor State Park",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/HerringtonManor/Hiking-Trail-Maps.aspx",
+  "words": [
+   "herrington manor state park"
+  ],
+  "boxes": [
+   [
+    -79.4646,
+    39.4437,
+    -79.4423,
+    39.4658
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "New Germany State Park",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/NewGermany/Trails.aspx",
+  "words": [
+   "new germany state park"
+  ],
+  "boxes": [
+   [
+    -79.1456,
+    39.6138,
+    -79.1111,
+    39.6416
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Dans Mountain State Park",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/DansMountain/trails.aspx",
+  "words": [
+   "dans mountain state park"
+  ],
+  "boxes": [
+   [
+    -78.9646,
+    39.5446,
+    -78.9431,
+    39.5675
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Youghiogheny Wild River NEA",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/youghiogheny.aspx",
+  "words": [
+   "youghiogheny wild river nea"
+  ],
+  "boxes": [
+   [
+    -79.4505,
+    39.527,
+    -79.3965,
+    39.6644
+   ],
+   [
+    -79.4258,
+    39.4222,
+    -79.4047,
+    39.4719
+   ],
+   [
+    -79.4218,
+    39.4736,
+    -79.4015,
+    39.5242
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Western Maryland Rail Trail",
+  "manager": "Maryland DNR",
+  "url": "https://dnr.maryland.gov/publiclands/Pages/western/wmrt.aspx",
+  "words": [
+   "western maryland rail trail"
+  ],
+  "boxes": [
+   [
+    -78.3365,
+    39.6188,
+    -78.0139,
+    39.701
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Cacapon Resort State Park",
+  "manager": "WV State Parks",
+  "url": "https://wvstateparks.com/parks/cacapon-resort-state-park/trails/",
+  "words": [
+   "cacapon resort state park"
+  ],
+  "boxes": [
+   [
+    -78.36,
+    39.4568,
+    -78.2665,
+    39.6045
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Canaan Valley Resort State Park",
+  "manager": "WV State Parks",
+  "url": "https://wvstateparks.com/parks/canaan-valley-resort-state-park/trails/",
+  "words": [
+   "canaan valley resort state park"
+  ],
+  "boxes": [
+   [
+    -79.4943,
+    38.9915,
+    -79.4172,
+    39.0631
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Lost River State Park",
+  "manager": "WV State Parks",
+  "url": "https://wvstateparks.com/parks/lost-river-state-park/trails/",
+  "words": [
+   "lost river state park"
+  ],
+  "boxes": [
+   [
+    -78.9407,
+    38.8747,
+    -78.8541,
+    38.9577
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Coopers Rock State Forest",
+  "manager": "WV State Parks",
+  "url": "https://wvstateparks.com/parks/coopers-rock-state-forest/trails/",
+  "words": [
+   "coopers rock state forest"
+  ],
+  "boxes": [
+   [
+    -79.8502,
+    39.6169,
+    -79.7312,
+    39.7118
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Snake Hill WMA",
+  "manager": "WV DNR",
+  "url": "https://wvdnr.gov/lands-waters/wildlife-management-areas/rules-and-regulations/",
+  "words": [
+   "snake hill wma"
+  ],
+  "boxes": [
+   [
+    -79.8524,
+    39.5917,
+    -79.7493,
+    39.6443
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Sleepy Creek WMA",
+  "manager": "WV DNR",
+  "url": "https://wvdnr.gov/lands-waters/wildlife-management-areas/rules-and-regulations/",
+  "words": [
+   "sleepy creek wma"
+  ],
+  "boxes": [
+   [
+    -78.2266,
+    39.3836,
+    -78.0893,
+    39.6269
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Little Canaan WMA",
+  "manager": "WV DNR",
+  "url": "https://wvdnr.gov/lands-waters/wildlife-management-areas/rules-and-regulations/",
+  "words": [
+   "little canaan wma"
+  ],
+  "boxes": [
+   [
+    -79.4589,
+    39.1049,
+    -79.4058,
+    39.1533
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Wardensville WMA",
+  "manager": "U.S. Forest Service",
+  "url": "https://www.fs.usda.gov/r08/gwj/recreation/lee-ranger-district",
+  "words": [
+   "wardensville wma"
+  ],
+  "boxes": [
+   [
+    -78.8867,
+    38.761,
+    -78.4738,
+    39.139
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Dolly Sods Wilderness",
+  "manager": "U.S. Forest Service",
+  "url": "https://www.fs.usda.gov/r09/monongahela/recreation/dolly-sods-wilderness",
+  "words": [
+   "dolly sods wilderness"
+  ],
+  "boxes": [
+   [
+    -79.4078,
+    38.9563,
+    -79.2986,
+    39.0793
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Roaring Plains West Wilderness",
+  "manager": "U.S. Forest Service",
+  "url": "https://www.fs.usda.gov/r09/monongahela/recreation/roaring-plains-west",
+  "words": [
+   "roaring plains west wilderness"
+  ],
+  "boxes": [
+   [
+    -79.4657,
+    38.8893,
+    -79.3788,
+    38.9639
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Spruce Knob-Seneca Rocks NRA",
+  "manager": "U.S. Forest Service",
+  "url": "https://www.fs.usda.gov/r09/monongahela/recreation/spruce-knob-seneca-rocks-national-recreation-area",
+  "words": [
+   "spruce knob-seneca rocks nra"
+  ],
+  "boxes": [
+   [
+    -79.5837,
+    38.6739,
+    -79.4517,
+    38.8961
+   ],
+   [
+    -79.4046,
+    38.7349,
+    -79.1644,
+    39.0125
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Canaan Valley NWR",
+  "manager": "U.S. Fish & Wildlife",
+  "url": "https://www.fws.gov/locations/canaan-valley-national-wildlife-refuge/biking",
+  "words": [
+   "canaan valley nwr"
+  ],
+  "boxes": [
+   [
+    -79.457,
+    39.0031,
+    -79.3242,
+    39.1532
+   ],
+   [
+    -79.3592,
+    39.1523,
+    -79.3382,
+    39.1752
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Fort Necessity",
+  "manager": "National Park Service",
+  "url": "https://www.nps.gov/fone/planyourvisit/things2do.htm",
+  "words": [
+   "fort necessity"
+  ],
+  "boxes": [
+   [
+    -79.648,
+    39.8762,
+    -79.6361,
+    39.883
+   ],
+   [
+    -79.6046,
+    39.7994,
+    -79.5721,
+    39.8228
+   ],
+   [
+    -79.6041,
+    39.8295,
+    -79.5948,
+    39.8378
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Friendship Hill",
+  "manager": "National Park Service",
+  "url": "https://www.nps.gov/thingstodo/hiking-friendship-hill.htm",
+  "words": [
+   "friendship hill"
+  ],
+  "boxes": [
+   [
+    -79.9361,
+    39.7585,
+    -79.9106,
+    39.7884
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Pleasant Valley Park",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "pleasant valley park"
+  ],
+  "boxes": [
+   [
+    -79.6935,
+    40.3989,
+    -79.6747,
+    40.416
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Duff Park",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "duff park"
+  ],
+  "boxes": [
+   [
+    -79.8319,
+    40.4559,
+    -79.8261,
+    40.4611
+   ],
+   [
+    -79.6956,
+    40.4162,
+    -79.6668,
+    40.4293
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Kellman Reserve",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "kellman reserve"
+  ],
+  "boxes": [
+   [
+    -79.684,
+    40.4309,
+    -79.6725,
+    40.4398
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Skena Reserve",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "skena reserve"
+  ],
+  "boxes": [
+   [
+    -79.6823,
+    40.4353,
+    -79.6733,
+    40.442
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Townsend Park",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "townsend park"
+  ],
+  "boxes": [
+   [
+    -80.3181,
+    40.7347,
+    -80.3132,
+    40.7394
+   ],
+   [
+    -80.0426,
+    40.4408,
+    -80.0378,
+    40.4454
+   ],
+   [
+    -79.6849,
+    40.4549,
+    -79.6683,
+    40.4683
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Murrysville Community Park",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "murrysville community park"
+  ],
+  "boxes": [
+   [
+    -79.6328,
+    40.4497,
+    -79.6171,
+    40.4642
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Murrysville Community Park South",
+  "manager": "Murrysville",
+  "url": "https://www.murrysville.com/276/Park-Trail-Maps",
+  "words": [
+   "murrysville community park south"
+  ],
+  "boxes": [
+   [
+    -79.6302,
+    40.4415,
+    -79.6158,
+    40.4571
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Dead Man's Hollow",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/dead-mans-hollow/",
+  "words": [
+   "dead man's hollow"
+  ],
+  "boxes": [
+   [
+    -79.8622,
+    40.3056,
+    -79.8279,
+    40.3239
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Churchill Valley Greenway",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/churchill-valley-greenway/",
+  "words": [
+   "churchill valley greenway"
+  ],
+  "boxes": [
+   [
+    -79.8501,
+    40.4399,
+    -79.8306,
+    40.4575
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Wingfield Pines",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/wingfield-pines/",
+  "words": [
+   "wingfield pines"
+  ],
+  "boxes": [
+   [
+    -80.1175,
+    40.3313,
+    -80.106,
+    40.345
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Girty's Woods",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/girtys-woods/",
+  "words": [
+   "girty's woods"
+  ],
+  "boxes": [
+   [
+    -79.9851,
+    40.4811,
+    -79.9732,
+    40.4957
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Linbrook Woodlands",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/linbrook-woodlands/",
+  "words": [
+   "linbrook woodlands"
+  ],
+  "boxes": [
+   [
+    -80.1606,
+    40.6021,
+    -80.1425,
+    40.6154
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Audubon Greenway",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/audubon-greenway/",
+  "words": [
+   "audubon greenway"
+  ],
+  "boxes": [
+   [
+    -80.1335,
+    40.5578,
+    -80.1126,
+    40.5697
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Bethel Green",
+  "manager": "Allegheny Land Trust",
+  "url": "https://alleghenylandtrust.org/green-space/bethel-green/",
+  "words": [
+   "bethel green"
+  ],
+  "boxes": [
+   [
+    -80.0307,
+    40.3504,
+    -80.0198,
+    40.3619
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Montour Woods",
+  "manager": "Hollow Oak Land Trust",
+  "url": "https://hollowoak.org/our-conservation-areas-2/montour-woods-conservation-area/",
+  "words": [
+   "montour woods"
+  ],
+  "boxes": [
+   [
+    -80.1843,
+    40.4899,
+    -80.1754,
+    40.4975
+   ],
+   [
+    -80.1779,
+    40.4894,
+    -80.1716,
+    40.4949
+   ],
+   [
+    -80.1745,
+    40.4761,
+    -80.1492,
+    40.4969
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Sahli Nature Park",
+  "manager": "Hollow Oak Land Trust",
+  "url": "https://hollowoak.org/our-conservation-areas-2/sahli-nature-park/",
+  "words": [
+   "sahli nature park"
+  ],
+  "boxes": [
+   [
+    -80.3912,
+    40.7804,
+    -80.3798,
+    40.791
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Vinegar Hollow",
+  "manager": "Hollow Oak Land Trust",
+  "url": "https://hollowoak.org/our-conservation-areas-2/vinegar-hollow/",
+  "words": [
+   "vinegar hollow"
+  ],
+  "boxes": [
+   [
+    -80.09,
+    40.5085,
+    -80.0776,
+    40.5177
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Trout Run",
+  "manager": "Hollow Oak Land Trust",
+  "url": "https://hollowoak.org/our-conservation-areas-2/trout-run-conservation-area/",
+  "words": [
+   "trout run"
+  ],
+  "boxes": [
+   [
+    -80.1745,
+    40.4597,
+    -80.1588,
+    40.4712
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Kenmawr",
+  "manager": "Hollow Oak Land Trust",
+  "url": "https://hollowoak.org/our-conservation-areas-2/kenmawr-conservation-area/",
+  "words": [
+   "kenmawr"
+  ],
+  "boxes": [
+   [
+    -80.1192,
+    40.489,
+    -80.1091,
+    40.5008
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Brady's Run Park",
+  "manager": "Beaver County",
+  "url": "https://www.beavercountypa.gov/departments/recreation-and-tourism/bradys-run-park",
+  "words": [
+   "brady's run park"
+  ],
+  "boxes": [
+   [
+    -80.3743,
+    40.7152,
+    -80.3239,
+    40.7552
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Brush Creek Park",
+  "manager": "Beaver County",
+  "url": "https://www.beavercountypa.gov/departments/recreation-and-tourism/brush-creek-park",
+  "words": [
+   "brush creek park"
+  ],
+  "boxes": [
+   [
+    -80.2526,
+    40.7818,
+    -80.2286,
+    40.8116
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Cross Creek Park",
+  "manager": "Washington County",
+  "url": "https://cms.washingtoncopa.gov/uploads/Cross_Creek_Map_Reduced_72c2b76cd7.pdf",
+  "words": [
+   "cross creek park"
+  ],
+  "boxes": [
+   [
+    -80.4406,
+    40.2394,
+    -80.3707,
+    40.2729
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Mingo Creek Park",
+  "manager": "Washington County",
+  "url": "https://cms.washingtoncopa.gov/uploads/2018_Mingo_Creek_Map_Reduced_59ce30f9a7.pdf",
+  "words": [
+   "mingo creek park"
+  ],
+  "boxes": [
+   [
+    -80.0598,
+    40.179,
+    -80.0008,
+    40.2208
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Alameda Park",
+  "manager": "Trail Pittsburgh",
+  "url": "https://www.trailpittsburgh.org/parks/alameda-park/",
+  "words": [
+   "alameda park"
+  ],
+  "boxes": [
+   [
+    -79.9333,
+    40.8702,
+    -79.9238,
+    40.8822
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Alameda Park",
+  "manager": "Trail Pittsburgh",
+  "url": "https://www.trailpittsburgh.org/parks/alameda-park/",
+  "words": [
+   "alameda park (singletrack)",
+   "alien armpit",
+   "dirt dealer",
+   "rainbows and unicorns"
+  ],
+  "boxes": [
+   [
+    -79.94000000000001,
+    40.865,
+    -79.92,
+    40.885
+   ]
+  ],
+  "places_by_box": false
+ },
+ {
+  "name": "Twin Lakes Park",
+  "manager": "Westmoreland County Parks",
+  "url": "https://www.westmorelandcountypa.gov/737/Twin-Lakes-Park",
+  "words": [
+   "twin lakes park"
+  ],
+  "boxes": [
+   [
+    -79.4882,
+    40.313,
+    -79.4665,
+    40.3301
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Cedar Creek Park",
+  "manager": "Westmoreland County Parks",
+  "url": "https://www.westmorelandcountypa.gov/730/Cedar-Creek-Park",
+  "words": [
+   "cedar creek park"
+  ],
+  "boxes": [
+   [
+    -79.7898,
+    40.1644,
+    -79.7606,
+    40.1824
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Sewickley Heights Park",
+  "manager": "Sewickley Heights",
+  "url": "https://www.sewickleyheightsboro.com/borough-park",
+  "words": [
+   "sewickley heights park"
+  ],
+  "boxes": [
+   [
+    -80.1673,
+    40.559,
+    -80.1355,
+    40.592
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Sewickley Valley",
+  "manager": "Sewickley Heights",
+  "url": "https://www.sewickleyheightsboro.com/borough-park",
+  "words": [
+   "sewickley valley"
+  ],
+  "boxes": [
+   [
+    -80.1835,
+    40.5586,
+    -80.1513,
+    40.5791
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Bushy Run Battlefield",
+  "manager": "Bushy Run Heritage Society",
+  "url": "https://www.bushyrun.org/walking-trails",
+  "words": [
+   "bushy run battlefield"
+  ],
+  "boxes": [
+   [
+    -79.6376,
+    40.348,
+    -79.6157,
+    40.363
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Hereford Manor Lakes",
+  "manager": "PA Fish & Boat Commission",
+  "url": "https://www.pa.gov/agencies/fishandboat/about-us/pfbc-lakes/hereford-manor-lake",
+  "words": [
+   "hereford manor lakes"
+  ],
+  "boxes": [
+   [
+    -80.174,
+    40.8088,
+    -80.1545,
+    40.8341
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Butler Township Park",
+  "manager": "Butler Township",
+  "url": "https://butlertwp.org/recreation/butler-twp-park/",
+  "words": [
+   "butler township park"
+  ],
+  "boxes": [
+   [
+    -79.9489,
+    40.8441,
+    -79.9369,
+    40.8541
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Preston Park",
+  "manager": "Butler Township",
+  "url": "https://butlertwp.org/recreation/preston-park/",
+  "words": [
+   "preston park"
+  ],
+  "boxes": [
+   [
+    -79.9558,
+    40.8497,
+    -79.9419,
+    40.8597
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Fall Run Park",
+  "manager": "Shaler Township",
+  "url": "https://www.shaler.org/349/Fall-Run-Park-Judge-DM-Miller",
+  "words": [
+   "fall run park"
+  ],
+  "boxes": [
+   [
+    -79.9515,
+    40.5258,
+    -79.9385,
+    40.543
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Pleasant Hills Arboretum",
+  "manager": "Pleasant Hills Arboretum",
+  "url": "https://www.pleasanthillsarboretum.org/index.php/about-us/rules",
+  "words": [
+   "pleasant hills arboretum"
+  ],
+  "boxes": [
+   [
+    -79.9689,
+    40.3253,
+    -79.9615,
+    40.333
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Big Bear Lake Trail Center",
+  "manager": "Big Bear Lake Camplands",
+  "url": "https://www.bigbearwv.com/pageload.cfm?pageid=3",
+  "words": [
+   "big bear lake trail center",
+   "little canaan-hardest",
+   "race loop"
+  ],
+  "boxes": [
+   [
+    -79.51,
+    39.57,
+    -79.49,
+    39.589999999999996
+   ]
+  ],
+  "places_by_box": false
+ },
+ {
+  "name": "Succop Nature Park",
+  "manager": "Audubon Society of W. PA",
+  "url": "https://www.aswp.org/our-places/succop-nature-park/",
+  "words": [
+   "succop nature park"
+  ],
+  "boxes": [
+   [
+    -79.938,
+    40.7746,
+    -79.9278,
+    40.7822
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Kane Woods",
+  "manager": "Scott Conservancy",
+  "url": "https://scottconservancy.org/kane-woods-trails-history-projects/",
+  "words": [
+   "kane woods"
+  ],
+  "boxes": [
+   [
+    -80.0941,
+    40.3724,
+    -80.0734,
+    40.384
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Robb Hollow Park",
+  "manager": "Mt. Lebanon",
+  "url": "https://mtlebanon.org/parks-recreation/parks/robb-hollow-park/",
+  "words": [
+   "robb hollow park"
+  ],
+  "boxes": [
+   [
+    -80.0738,
+    40.3599,
+    -80.0595,
+    40.371
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Twin Hills Trails Park",
+  "manager": "Mt. Lebanon",
+  "url": "https://mtlebanon.org/parks-recreation/parks/twin-hills-trails-park/",
+  "words": [
+   "twin hills trails park"
+  ],
+  "boxes": [
+   [
+    -80.061,
+    40.3932,
+    -80.0521,
+    40.4011
+   ]
+  ],
+  "places_by_box": true
+ },
+ {
+  "name": "Fork Run Recreation Area",
+  "manager": "Garrett County",
+  "url": "https://www.garrettcountymd.gov/planning-land-management/news/2023-09/fork-run-recreation-area-offers-new-accessible-trail",
+  "words": [
+   "fork run recreation area"
+  ],
+  "boxes": [
+   [
+    -79.4108,
+    39.5201,
+    -79.3684,
+    39.5505
+   ]
+  ],
+  "places_by_box": true
+ }
+]
