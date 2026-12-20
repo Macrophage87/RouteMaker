@@ -27,6 +27,7 @@ import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
+import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
 import {
@@ -48,7 +49,7 @@ import { formatDistance, formatSeconds, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
-import { endsOnFoot, isTransit, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
+import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
@@ -298,8 +299,6 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
-import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
-import { watchPackUpdates } from "./lib/regionPack.ts";
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -328,6 +327,12 @@ import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from ".
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
 import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
 import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
+// The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
+// first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
+type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
+let offlineLib: OfflinePlanLib | null = null;
+const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
+
 // Ride mode, its graphs and its detours: loaded on first use, and once the page is idle. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
@@ -694,7 +699,20 @@ export function App() {
   }, []);
   // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
   // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
-  useEffect(() => watchPackUpdates(window), []);
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void import("./lib/regionPack.ts").then(
+      (m) => {
+        if (live) stop = m.watchPackUpdates(window);
+      },
+      () => {}, // not loaded (offline with no service worker): the next opening checks again
+    );
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, []);
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
   const [runPace, setRunPace] = useState(() => readRunPace());
   useEffect(() => {
@@ -955,8 +973,8 @@ export function App() {
     if (waterOn) void ensureRacks();
   }, [waterOn, ensureRacks]);
   const racks = Array.isArray(racksData) ? racksData : null;
-  // Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): shown while Capital Bikeshare's switch in
-  // Layers is on. It is on by default in the bikeshare ride types and off in the others (the owner, 2026-10-17),
+  // Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): shown while the bikeshare section's switch
+  // in Layers is on. It is on by default in the bikeshare ride types and off in the others (the owner, 2026-10-17),
   // each choice kept on this device apart.
   const bikeshareRide = usesBikeshare(preset) || preset === "bikeshare-transit";
   const [docksOperators, setDocksOperators] = useState<OperatorInfo[]>(() => [...KNOWN_OPERATORS]);
@@ -1206,6 +1224,9 @@ export function App() {
   // Every point that came from a look-up, or a drag of one, for the link note (the start may be an earlier
   // one than `here`). Not capped: a few points of memory, and a cap could drop a start still in the plan.
   const [fromHere, setFromHere] = useState<LonLat[]>([]);
+  // For the route scheduler, made once: whether a plan's points are all picked places (lib/calmerLater.ts typedPlaces).
+  const fromHereRef = useRef(fromHere);
+  fromHereRef.current = fromHere;
   // Announcements, Brief or Full (Settings > Display): the rider's choice, kept on this device.
   const [announceChoice, setAnnounceChoice] = useState<AnnounceChoice>(() => readAnnounceChoice());
   // Go's start (the owner, 2026-10-11): the rider's location, asked for once when Go opens, never in Plan.
@@ -1534,6 +1555,9 @@ export function App() {
     return () => requestNeighbours(plan.points, plan.preset, { dials, kinds, vias: viaIndices(plan.points, VIA_MARKS.isVia) });
   };
   if (scheduler.current === null) {
+    // Whether the later look may keep five minutes: every point picked this visit, none the rider's location or Home.
+    const placesTyped = (points: LonLat[], follows: boolean) =>
+      typedPlaces(points, { isPicked: VIA_MARKS.isPicked, located: fromHereRef.current, home: myGoRef.current.home?.point ?? null, follows });
     scheduler.current = new RouteScheduler<Plan, AfterAnswer>({
       // `planId`: this request's own id, so Cancel stops it on the server too (the 2026-12-02 review, PL-03).
       send: async (plan, replaces, planId) => {
@@ -1573,6 +1597,7 @@ export function App() {
           quick: plan.quick,
           follow,
           followExact,
+          typedPlaces: placesTyped(plan.points, follow !== undefined),
         };
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
@@ -1596,8 +1621,8 @@ export function App() {
           // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
           // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
           if (modeRef.current !== "go" || shownNow.current.riding) return result;
-          const phone = await planOffline(plan.points, plan.preset, plan.dials);
-          if (!phone) releaseOfflinePack();
+          const phone = await loadOfflinePlan().then((m) => m.planOffline(plan.points, plan.preset, plan.dials), () => null);
+          if (!phone) offlineLib?.releaseOfflinePack();
           return phone ? { ok: true, route: phone } : result;
         }
         keptShown.current = kept;
@@ -1639,10 +1664,10 @@ export function App() {
           setStatus({ kind: "ok" });
           setOfflineKept(false);
           // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
-          if (!result.route.offline) releaseOfflinePack();
+          if (!result.route.offline) offlineLib?.releaseOfflinePack();
           const kept = keptShown.current;
           const was = keptNotice.current;
-          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? OFFLINE_ROUTE_SAID : null;
+          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? (offlineLib?.OFFLINE_ROUTE_SAID ?? null) : null;
           if (keptNotice.current) setNotice(keptNotice.current);
           else if (was) setNotice((n) => (n === was ? null : n));
         } else if (result.error.kind === "confirm-long") {
@@ -1670,6 +1695,7 @@ export function App() {
                 vias: viaIndices(plan.points, VIA_MARKS.isVia),
                 straight: drawnLegs(plan.points),
                 planId,
+                typedPlaces: placesTyped(plan.points, followLine(importBase.current, plan.points, plan.dials.loop) !== undefined),
               })
           : null,
       cancel: (planId: string) => cancelRoute(planId),
@@ -1683,9 +1709,7 @@ export function App() {
         // After a change of settings, what the change did (P3), not what the full plan did to Go's first route.
         const line = replanned(plan, result.route) ? null : heard ? betterRouteSaid(now.answer, result.route) : null;
         if (heard) setRefinedHeld({ route: result.route, said: heard });
-        drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: result.route } : drawnRef.current;
-        if (drawnRef.current) setDrawn(drawnRef.current);
-        setRoute(result.route);
+        showInPlace(result.route);
         routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
         if (line) setNoticeSaying(line, line);
       },
@@ -1884,6 +1908,16 @@ export function App() {
   const asked = useRef<{ points: LonLat[]; preset: PresetId; routeKey: string; planKey: string; confirmedKm: number | null; ice?: string } | null>(null);
   const drawnRef = useRef<Drawn | null>(null);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
+  // The server's later look for a calmer route (lib/calmerLater.ts; the owner, 2026-12-19): asked while the route sheet
+  // shows a final route and no ride has started; Use it takes the route it found in place of the answer, as the full
+  // plan takes Go's first route's place (onRefined).
+  // A route shown in the place of the one drawn for the same plan (the full plan's, the later look's).
+  const showInPlace = (next: RouteResponse) => {
+    drawnRef.current = drawnRef.current ? { ...drawnRef.current, route: next } : drawnRef.current;
+    if (drawnRef.current) setDrawn(drawnRef.current);
+    setRoute(next);
+  };
+  const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
   const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
@@ -2060,6 +2094,14 @@ export function App() {
     setSaid((s) => ({ text, count: s.count + 1 }));
     sayInPopup(text);
   }, []);
+  // Offered on the answer's own route, as planned only: not an option chosen, nor the way round an Avoid junction.
+  // "Calmer route found." is said once (useCalmerOffer); Use it shows the route in place and, as the full plan's swap
+  // does (refinedHeld), the route region says one line, "Calmer route shown.", not the whole new route.
+  const takeCalmer = useCalmerOffer(calmerFound, choice === 0 && !aroundAvoid, announce, (next, said) => {
+    if (shownNow.current.riding) return;
+    setRefinedHeld({ route: next, said });
+    showInPlace(next);
+  });
   // Extra narration (lib/announceLevel.ts): said only at Full; Brief, Go's default, keeps to the essentials.
   const announceLevelNow = useRef<AnnounceLevel>("full");
   const announceExtra = useCallback((text: string) => {
@@ -2292,7 +2334,7 @@ export function App() {
   const phoneRouteShown = route?.offline === true && !riding && mode === "go";
   useEffect(() => {
     if (!phoneRouteShown) {
-      releaseOfflinePack();
+      offlineLib?.releaseOfflinePack();
       return;
     }
     let live = true;
@@ -2300,13 +2342,19 @@ export function App() {
     const check = async () => {
       if (checking || !navigator.onLine) return;
       checking = true;
-      const back = await plannerReachable();
+      const back = await loadOfflinePlan().then((m) => m.plannerReachable(), () => false);
       checking = false;
       if (!live || !back) return;
       sendNow.current = true;
       setRouteAsk((n) => n + 1);
     };
-    const timer = window.setInterval(() => void check(), OFFLINE_RECHECK_MS);
+    let timer: number | undefined;
+    void loadOfflinePlan().then(
+      (m) => {
+        if (live) timer = window.setInterval(() => void check(), m.OFFLINE_RECHECK_MS);
+      },
+      () => {},
+    );
     const onOnline = () => void check();
     window.addEventListener("online", onOnline);
     return () => {
@@ -2520,6 +2568,7 @@ export function App() {
       void setHomeAtRef.current(point);
       return;
     }
+    VIA_MARKS.picked(point);
     // In Go, the spot pressed is the destination, in place of any before it, routed as a picked one is.
     if (goTapSetsEnd(modeRef.current)) {
       void goToRef.current(point, goPlaceName(namer.name(point)?.name, point), true);
@@ -2566,7 +2615,7 @@ export function App() {
   }, [place]);
   // Go's Route here, and its Set as end before the plan has a point: the spot is the destination, routed from Go's
   // start as a tap was (goTo, a pressed destination).
-  const goRouteHere = (point: LonLat) => void goToRef.current(point, goPlaceName(namer.name(point)?.name, point), true);
+  const goRouteHere = (point: LonLat) => void goToRef.current(VIA_MARKS.picked(point), goPlaceName(namer.name(point)?.name, point), true);
 
   // "Use my location": one look-up per press (lib/geolocation.ts), then placeFix decides: from the button,
   // the map click's path; from the "Your location" choice, the search's Start / Destination / Stop choice.
@@ -2715,6 +2764,8 @@ export function App() {
   const placeStation = useCallback((role: StationRole, point: LonLat, place: { name: string; label: string; tapped?: boolean }) => {
     // An elevator tapped on the map is the rider's choice: never moved to a quicker way in (lib/stationWayIn.ts).
     if (place.tapped) wayInKept.current.add(lonLatKey(point));
+    // A station on the map or in a list: picked.
+    VIA_MARKS.picked(point);
     if (!insideCoverage(point)) {
       setNotice(t("That station is outside the area this map covers."));
       return;
@@ -2753,6 +2804,8 @@ export function App() {
     // And its icon (2026-11-10) and details (2026-12-13), likewise on its own pair.
     if (!asVia && icon) VIA_MARKS.setIcon(point, icon);
     if (!asVia && details) VIA_MARKS.setDetails(point, details);
+    // A spot on the map, a search's or a list's place: picked (never the location's, which is not placed here).
+    VIA_MARKS.picked(point);
     cancelLocateNotice();
     if (!insideCoverage(point)) {
       setNotice(OUTSIDE_NOTICE);
@@ -2893,7 +2946,7 @@ export function App() {
     namer.remember(item.place.point, item.place.title);
     const ride = rideRef.current;
     // To a place and no further: a loop the rider had on is turned off, in the same edit.
-    commit([origin, item.place.point], ride.dials.loop ? { ...ride, dials: { ...ride.dials, loop: false } } : undefined);
+    commit([origin, VIA_MARKS.picked(item.place.point)], ride.dials.loop ? { ...ride, dials: { ...ride.dials, loop: false } } : undefined);
     if (from === "location") setFromHere((prior) => [...prior, origin]);
     setNotice(null);
     announce(`${t("Planning a route to {place}.", { place: item.place.title })}${had ? ` ${t("Undo puts your plan back.")}` : ""}`);
@@ -2923,7 +2976,7 @@ export function App() {
       commit: commitPick,
       loop: loopVias,
       remember: (p, name, label) => {
-        namer.remember(p, name, label);
+        namer.remember(VIA_MARKS.picked(p), name, label);
         // Add a stop: the stop keeps the place's name as its own (2026-10-24).
         if (choice === "via") VIA_MARKS.named(p, name);
       },
@@ -3138,7 +3191,7 @@ export function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A start typed into Go's start box: the plan's first point, in place of the location.
   const goStartPick = (found: Place) => {
-    const point = placeFromSearch(found, (p, name, label) => namer.remember(p, name, label), (place) => entranceForPlace(place, "start"));
+    const point = placeFromSearch(found, (p, name, label) => namer.remember(VIA_MARKS.picked(p), name, label), (place) => entranceForPlace(place, "start"));
     if (point === null) {
       setNotice(OUTSIDE_NOTICE);
       return;
@@ -3332,7 +3385,7 @@ export function App() {
   useEffect(() => () => window.clearTimeout(goEarlyTimer.current), []);
   const goToPlace = (found: Place) => {
     window.clearTimeout(goEarlyTimer.current);
-    const point = placeFromSearch(found, (p, name, label) => namer.remember(p, name, label), entranceForPlace);
+    const point = placeFromSearch(found, (p, name, label) => namer.remember(VIA_MARKS.picked(p), name, label), entranceForPlace);
     if (point === null) {
       setNotice(OUTSIDE_NOTICE);
       return;
@@ -3386,13 +3439,13 @@ export function App() {
     }
     const loop = loopStops(ride.preset, ride.dials.loop);
     // The stop keeps the place's name as its own (2026-10-24), for the files, the courses and the cues.
-    const added = addStopWhereShortest(current, VIA_MARKS.named([point[0], point[1]], name), loop);
+    const added = addStopWhereShortest(current, VIA_MARKS.picked(VIA_MARKS.named([point[0], point[1]], name)), loop);
     setNotice(null);
     commit(added.points);
     announce(stopAddedSaid(added.points, added.index, VIA_MARKS.isVia, loop, name));
   };
   const goAddStop = (found: Place) => {
-    const point = placeFromSearch(found, (p, name, label) => namer.remember(p, name, label), entranceForPlace);
+    const point = placeFromSearch(found, (p, name, label) => namer.remember(VIA_MARKS.picked(p), name, label), entranceForPlace);
     if (point === null) {
       setNotice(OUTSIDE_NOTICE);
       return;
@@ -6612,7 +6665,7 @@ export function App() {
   const goToLettered = (point: LonLat, title: string) => {
     namer.remember(point, title);
     showPlanner(true);
-    void goTo(point, title);
+    void goTo(VIA_MARKS.picked(point), title);
   };
   // A stop's card (lib/stopCard.ts; Stephen 2026-10-19: "provide information on what's there including a link to
   // the website if available. Then offer a route/detour here", and "don't auto route"): one action, Ride here
@@ -6626,7 +6679,7 @@ export function App() {
     }
     // From the rider, as the nearest's Ride here: one edit, a loop turned off in it.
     const ride = rideRef.current;
-    commit([fix, point], ride.dials.loop ? { ...ride, dials: { ...ride.dials, loop: false } } : undefined);
+    commit([fix, VIA_MARKS.picked(point)], ride.dials.loop ? { ...ride, dials: { ...ride.dials, loop: false } } : undefined);
     setFromHere((prior) => [...prior, fix]);
     setNotice(null);
     announce(t("Planning a route to {place}.", { place: name }));
@@ -6736,7 +6789,7 @@ export function App() {
   const rideToRack = (near: RackNear, heading: string | null) => {
     const name = rackPlaceName(near, heading ?? namer.name(goSpot?.point ?? rackPoint(near.rack))?.name ?? null);
     namer.remember(rackPoint(near.rack), name);
-    void goToRef.current(rackPoint(near.rack), name, true);
+    void goToRef.current(VIA_MARKS.picked(rackPoint(near.rack)), name, true);
   };
   // Go's route to a place, picked or pressed (Stephen, 2026-11-01: "by map press or by selecting a location"): the
   // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest.
@@ -6881,6 +6934,8 @@ export function App() {
   // edit either way, so Undo takes it back.
   const rideClimb = (climb: Climb) => {
     const { bottom, top } = climbEnds(climb);
+    VIA_MARKS.picked(bottom);
+    VIA_MARKS.picked(top);
     namer.remember(bottom, climbEndName(climb, "Bottom"));
     namer.remember(top, climbEndName(climb, "Top"));
     if (modeRef.current === "go") {
@@ -6987,7 +7042,7 @@ export function App() {
   const settledSaid = useSettled(status.kind === "ok" && !gpxFitting ? announcement : "", ANNOUNCE_SETTLE_MS);
   // While a full plan stands in for Go's first route, the region keeps the first route's sentence: the swap has its
   // own line (lib/progressive.ts betterRouteSaid), said once, and a better route is not read out twice.
-  const routeSaid = refinedHeld && answer === refinedHeld.route ? refinedHeld.said : settledSaid;
+  const routeSaid = routeRegionSaid(refinedHeld, answer, settledSaid);
   routeSaidNow.current = routeSaid;
   // A plan still going after a few seconds is said once, so a screen-reader rider
   // can tell a slow plan (a calm route at the top of the slider takes up to half a
@@ -7511,6 +7566,7 @@ export function App() {
     rideTypeChips
   );
   const go = {
+    onCalmer: takeCalmer,
     peek: goSheet === "peek",
     full: goSheet === "full" || (!narrow && goSheet !== "peek"),
     options: goOptions ? { list: goOptions, picked: pickedOption(goOptions, bikeshareOf(shown)), busy: stale, onPick: pickOption } : null,
@@ -7893,7 +7949,6 @@ export function App() {
         onStationPoint={onBike ? ignore : placeStation}
         stationEndFromHere={mode === "go" && !onBike}
         stationOnFoot={endsOnFoot(preset)}
-        transitStopTaps={isTransit(preset)}
         onTransitStops={(stations) => (transitStops.current = stations)}
         stationFrom={walkFrom}
         onRoadInfo={onBike ? ignore : setRoadInfo /* no road panel (and its Add a stop) during a ride or Roam */}
@@ -7919,7 +7974,7 @@ export function App() {
       <RacksOverlay getMap={getMap} racks={racks} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={rackActionFor} />
       <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} actionFor={stopActionFor} />
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
-      <TrailMilesOverlay getMap={getMap} data={trailMiles} />
+      <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}
       <ScenicOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={scenicShown(scenicOn, mode, massMap)} placesOn={placesOn && !onBike} />
       {/* Go and Plan, not the Mass Ride map (lib/intervals.ts). */}
@@ -8538,7 +8593,7 @@ export function App() {
                   }}
                   rides={goRides}
                   notice={notice}
-                  noticeFirst={route?.offline === true && notice === OFFLINE_ROUTE_SAID}
+                  noticeFirst={route?.offline === true && notice === offlineLib?.OFFLINE_ROUTE_SAID}
                   route={points.length > 1 || status.kind !== "idle" ? routeSection : null}
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}

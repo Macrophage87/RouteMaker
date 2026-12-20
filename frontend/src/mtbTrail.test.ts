@@ -12,17 +12,14 @@ import { massLayers } from "./massStyle.js";
 import { baseSurfaces } from "./testSupport/baseSurfaces.ts";
 import { STRESS_ZOOMS } from "./lib/mapStyle.ts";
 import {
-  FACILITIES,
   MTB_MIN_ZOOM,
   MTB_HALO,
   MTB_LEVELS,
   MTB_TRAIL,
   MTB_TRAIL_CASING_LAYER_ID,
-  MTB_TICKS_LAYER_ID,
+  MTB_SIGN_LAYER_ID,
   MTB_TRAILS_ROUTABLE,
   PALETTES,
-  UNKNOWN_SURFACE_DASH,
-  UNPAVED_DASH,
   UNPAVED_PALETTES,
   contrastRatio,
   isMtbLayerId,
@@ -48,8 +45,8 @@ function drawsWith(filter: unknown, id: string, properties: Record<string, unkno
 
 const WHENS = ["weekday_offpeak", "weekday_rush", "weekend"];
 const MTB_ID = "mtb-trail";
-/** The layers that draw an unrated trail: the shared ticks, the white edge and the grey dashes (v0.6.0). */
-const UNRATED_IDS = [MTB_TICKS_LAYER_ID, MTB_TRAIL_CASING_LAYER_ID, MTB_ID];
+/** The layers that draw an unrated trail: the white edge and the brown line (v0.6.0), and its ring sign (v0.45.0). */
+const UNRATED_IDS = [MTB_TRAIL_CASING_LAYER_ID, MTB_ID, MTB_SIGN_LAYER_ID];
 
 /** The features a layer could draw: every tier, surface, facility and car-free time. */
 function samples(): Array<Record<string, unknown>> {
@@ -133,15 +130,15 @@ test("a future MTB mode (`routableMtb`) draws them as any other trail, and the n
   assert.equal(drawsWith(routable[MTB_ID], MTB_ID, trail), false);
 });
 
-test("the unrated line (v0.6.0, the owner's report of 2026-10-12): 3 px grey dashes on a solid white edge over the shared ticks, no rails, from zoom 12, under every routable layer", () => {
+test("the unrated line (v0.6.0, the owner's report of 2026-10-12): a 3 px solid brown line on a solid white edge, no rails, from zoom 12, under every routable layer", () => {
   assert.equal(MTB_MIN_ZOOM, STRESS_ZOOMS.quiet, "where the tiles carry them: every segment from z12");
   for (const strong of [false, true]) {
     try {
       setAccessibility(strong, { remember: false });
       const layers = stressOverlayLayers("stress") as Layer[];
-      assert.equal(layers[0].id, MTB_TICKS_LAYER_ID, "the bottom line layer: every routable line draws over it");
-      // The shared ticks, the unrated trails' edge and dashes, with no ring or rail of their own; the rest of the
-      // mountain-bike layer is the levels' edges and lines (456; mtbLevels.test.ts).
+      assert.equal(layers[0].id, MTB_TRAIL_CASING_LAYER_ID, "the bottom line layer: every routable line draws over it");
+      // The unrated trails' edge and line, with no ring or rail of their own; the rest of the mountain-bike layer is the
+      // levels' edges and lines (456), the signs and the names (mtbLevels.test.ts).
       assert.deepEqual(layers.filter((l) => l.id.startsWith("mtb")).map((l) => l.id), MTB_LAYER_IDS);
       const mine = mtbTrailLayers("stress") as Layer[];
       const edge = mine.find((l) => l.id === MTB_TRAIL_CASING_LAYER_ID)!;
@@ -151,8 +148,8 @@ test("the unrated line (v0.6.0, the owner's report of 2026-10-12): 3 px grey das
       assert.deepEqual(edge.filter, layer.filter, "the edge goes with the line");
       assert.deepEqual(layer.paint, mtbTrailPaint(strong));
       assert.deepEqual(edge.paint, mtbTrailHaloPaint(strong));
-      assert.deepEqual(layer.paint["line-dasharray"], MTB_TRAIL.dash);
       assert.ok(!("line-gap-width" in layer.paint) && !("line-dasharray" in edge.paint), "a solid edge");
+      assert.ok(!("line-dasharray" in layer.paint), "a solid line (v0.45.0: the ring sign says what it is, not dashes)");
       const width = layer.paint["line-width"] as number;
       assert.equal(width, strong ? MTB_TRAIL.strongWidth : MTB_TRAIL.width);
       assert.equal(layer.paint["line-color"], strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color);
@@ -164,11 +161,6 @@ test("the unrated line (v0.6.0, the owner's report of 2026-10-12): 3 px grey das
       setAccessibility(false, { remember: false });
     }
   }
-  // The dashes are their own pattern: not the unpaved mark's, the surface-unknown dashes, any rail's or any level's.
-  for (const other of [UNPAVED_DASH, UNKNOWN_SURFACE_DASH, ...FACILITIES.map((f) => f.dash).filter(Boolean), ...MTB_LEVELS.map((l) => l.dash)]) {
-    assert.notDeepEqual(MTB_TRAIL.dash, other);
-  }
-  assert.ok(MTB_TRAIL.dash[1] >= 1.5, "gaps of 1.5 widths or more, longer than any stress tier's, show the white edge");
 });
 
 const surfaces = baseSurfaces;

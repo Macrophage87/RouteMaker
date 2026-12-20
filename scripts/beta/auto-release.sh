@@ -668,7 +668,15 @@ recreated() {
 }
 predraw() { # the step 8 pre-draw, waited for here (a systemd pass ends by killing what it started)
 	say "pre-drawing the stress tiles (the step 8 pre-draw; log: $RM_STATE/predraw.log)"
-	(umask 077 && { bc exec -T worker ./manage.py predraw_stress_tiles; echo "predraw exit $?"; } </dev/null >"$RM_STATE/predraw.log" 2>&1)
+	# predraw.sh raises the worker's memory cap for the pre-draw and puts it back (the first
+	# pre-draw after the four-area map was OOM-killed at 512M, 2026-12-19); a checkout without it
+	# (an older release, rolled back to) runs the plain exec.
+	local p="$RM_SRC/scripts/beta/predraw.sh"
+	if [ -x "$p" ]; then
+		(umask 077 && { RM_PREDRAW_COMPOSE="$RM_SRC/scripts/beta/beta-compose.sh" DOCKER="${DOCKER:-docker}" "$p"; echo "predraw exit $?"; } </dev/null >"$RM_STATE/predraw.log" 2>&1)
+	else
+		(umask 077 && { bc exec -T worker ./manage.py predraw_stress_tiles; echo "predraw exit $?"; } </dev/null >"$RM_STATE/predraw.log" 2>&1)
+	fi
 	tail -n 2 "$RM_STATE/predraw.log" >>"$report"
 	grep -q '^predraw exit 0$' "$RM_STATE/predraw.log"
 }

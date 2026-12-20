@@ -127,7 +127,7 @@ const LISTED = {
   build_id: "20261201T000000Z",
   level_factor: FACTORS,
   box: [-78, 38, -76, 40],
-  packs: [{ id: "beltway", name: "Inside the Beltway", bytes: GZ.byteLength, sha256: SHA, url: "/offline-packs/p/beltway.json.gz", area: { outline: AREA, outside_beltway: false, whole: false } }],
+  packs: [{ id: "dc-nova", name: "Washington and Northern Virginia", bytes: GZ.byteLength, sha256: SHA, url: "/offline-packs/p/dc-nova.json.gz", area: { shape: [[AREA]], far: false }, replaces: [] }],
 };
 
 function memoryStore(): PackStore & { gets: number } {
@@ -160,7 +160,7 @@ test("with no map kept, nothing is planned on the phone", async () => {
 test("with the area's map kept, Go's plan is found on the phone, once: asked again, the same route without a search", async () => {
   const store = await keep();
   const points = [at(0, 0), at(600, 600)];
-  assert.equal(packForPlan(points), "beltway");
+  assert.equal(packForPlan(points), "dc-nova");
   const route = await planOffline(points, "default", NO_DIALS, store);
   assert.ok(route);
   assert.equal(route.offline, true);
