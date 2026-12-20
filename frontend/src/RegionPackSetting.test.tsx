@@ -179,7 +179,9 @@ test("a kept area of an older map says so, and Update fetches the new one now, t
   assert.ok(screen.button("Update all (32 MB)"), "the first button updates while one is out of date");
   assert.equal(screen.all("button", /^Download all/).length, 0);
 
-  await click(screen.button("Update Washington and Northern Virginia (32 MB)"));
+  const update = screen.button("Update Washington and Northern Virginia (32 MB)");
+  update.focus();
+  await click(update);
   assert.match(rows(screen)[0], /Downloading…/);
   assert.equal(screen.button("Update Washington and Northern Virginia (32 MB)").getAttribute("aria-disabled"), "true");
   assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 18", "the old map stays until the new one is in");
@@ -190,6 +192,7 @@ test("a kept area of an older map says so, and Update fetches the new one now, t
   assert.match(screen.text(), /Kept on this phone\./);
   assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 20");
   assert.equal(screen.all("button", /^Update/).length, 0);
+  assert.equal(screen.container.ownerDocument.activeElement, screen.button("Delete Washington and Northern Virginia"), "Update gone: the focus on its Delete");
   assert.ok(screen.button("Download all (109 MB)"));
 });
 

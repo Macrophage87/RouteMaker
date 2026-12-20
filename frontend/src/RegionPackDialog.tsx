@@ -86,6 +86,15 @@ export function RegionPackDialog({
   const [queue, setQueue] = useState(() => downloads());
   // Empty at first, so a screen reader hears each change of the live line.
   const [said, setSaid] = useState("");
+  // Where the focus goes when the button pressed goes away once its downloads are in (a row's Update, Update all or
+  // Download all with nothing left): that area's Delete, or Delete all; never left on the page behind the popout.
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!refocus.current || !dialog || dialog.contains(document.activeElement)) return;
+    dialog.querySelector<HTMLElement>(`[data-focus="${CSS.escape(refocus.current)}"]`)?.focus();
+    refocus.current = null;
+  });
 
   useEffect(() => onDownloads(() => setQueue(downloads())), []);
   useEffect(() => {
@@ -124,7 +133,8 @@ export function RegionPackDialog({
   const bulkBusy = bulk.length > 0 && bulk.every((p) => busy(p.id));
   const updates = (id: string) => (list ? updatesFor(id, kept, list) : []);
 
-  const get = (packs: PackInfo[]) => {
+  const get = (packs: PackInfo[], focusAfter: string | null = null) => {
+    refocus.current = focusAfter;
     if (!list || !packs.length) {
       setSaid(PACK_NO_LIST);
       return;
@@ -132,6 +142,8 @@ export function RegionPackDialog({
     void askPersist();
     setSaid(PACK_DOWNLOADING);
     void Promise.all(packs.filter((p) => !busy(p.id)).map((p) => downloadPack(p, list, fetcher, store))).then((outcomes) => {
+      // Not all in: the button pressed stays, with the focus.
+      if (outcomes.some((o) => o !== "kept")) refocus.current = null;
       onKept();
       setSaid(OUTCOME_SAID[outcomes.find((o) => o !== "kept") ?? "kept"]);
     });
@@ -218,7 +230,7 @@ export function RegionPackDialog({
                       aria-label={updateName(row.name, sizeText(totalBytes(newer)))}
                       aria-disabled={updating}
                       onClick={() => {
-                        if (!updating) get(newer);
+                        if (!updating) get(newer, newer[0].id);
                       }}
                     >
                       {PACK_UPDATE}
@@ -234,6 +246,7 @@ export function RegionPackDialog({
                         has ? deleteName(row.name) : downloadName(row.name)
                       }
                       aria-disabled={!has && busy(row.id)}
+                      data-focus={row.id}
                       onClick={() => {
                         if (has) drop(row.id);
                         else if (!busy(row.id)) get(list?.packs.filter((p) => p.id === row.id) ?? []);
@@ -258,7 +271,7 @@ export function RegionPackDialog({
                 aria-disabled={bulkBusy}
                 onClick={() => {
                   // Each area, one after another (downloads wait their turn).
-                  if (!bulkBusy) get(bulk);
+                  if (!bulkBusy) get(bulk, "*all");
                 }}
               >
                 {bulkBusy
@@ -270,6 +283,7 @@ export function RegionPackDialog({
               <button
                 type="button"
                 className="secondary danger"
+                data-focus="*all"
                 onClick={dropAll}
               >
                 {PACK_DELETE_ALL}
