@@ -9,8 +9,9 @@ legs' levels on the live map, the owner's tiers (he may revise them):
   sidewalks and crosswalks joining: nothing to cross), or the junction is rated already
   (`JunctionRater` holds one of its nodes) and its facts have not moved since
   (`JunctionRatedFacts.changed` empty).
-- **1**: a calm leg (level 2.5 or less, road or path) meets a busy one (3 or more), or a ramp or
-  slip lane is there: where the formula is most often wrong and riders most often cross.
+- **1**: a calm leg (level 2.5 or less, road or path) meets a busy one (a car road rated 3 or
+  more), or a ramp or slip lane is there: where the formula is most often wrong and riders most
+  often cross.
 - **2**: any other junction with a leg at 3 or more.
 - **3**: quiet junctions (every leg 2.5 or less), grouped by a signature of their traits as the
   first run grouped its quiet ones (`signature`): one representative a group is rated, and its

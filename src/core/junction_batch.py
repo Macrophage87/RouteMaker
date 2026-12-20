@@ -43,7 +43,9 @@ loader's files, merged with every rating already loaded, and loading them stays 
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import fcntl
 import gzip
 import json
 import math
@@ -247,8 +249,10 @@ def _move_ok(move) -> bool:
     stress, delay = move.get("stress"), move.get("delay_s")
     return (
         isinstance(stress, (int, float))
+        and not isinstance(stress, bool)
         and float(stress) in STEPS
         and isinstance(delay, (int, float))
+        and not isinstance(delay, bool)
         and math.isfinite(delay)
         and delay >= 0
     )
@@ -454,12 +458,14 @@ def outstanding_usd(found: Mapping) -> float:
 
 
 def pending(found: Mapping, folder: Path) -> dict[str, set[str]]:
-    """{pass: the junctions in batches of that pass not yet collected}."""
+    """{pass: the junctions in this folder's batches of that pass not yet collected} (a batch
+    whose requests file is not here is another work folder's)."""
     out: dict[str, set[str]] = {p: set() for p in PASSES}
     for batch_id, batch in found["batches"].items():
-        if batch["collected"]:
+        path = folder / "requests" / f"{batch_id}.json"
+        if batch["collected"] or not path.is_file():
             continue
-        held = json.loads((folder / "requests" / f"{batch_id}.json").read_text())
+        held = json.loads(path.read_text())
         out[batch["pass"]].update(j for ids in held["requests"].values() for j in ids)
     return out
 
@@ -1020,6 +1026,7 @@ LEDGER = "ledger.tsv"
 LEDGER_COLUMNS = ("at", "method", "pass", "model", "junctions", "usd", "note")
 TAKEN = "taken.tsv"
 TAKEN_COLUMNS = ("junction", "at", "slice")
+TAKEN_LOCK = "taken.lock"
 INTERACTIVE = "interactive"
 
 
@@ -1064,7 +1071,8 @@ def _backfill(folder: Path, found: Mapping) -> list[dict]:
                 "model": "+".join(sorted(set(models))),
                 "junctions": by_batch.get(batch_id, 0),
                 "usd": f"{float(batch.get('cost_usd') or 0.0):.4f}",
-                "note": f"batch {batch_id}, written from the state when the ledger began",
+                "note": f"batch {batch_id}, written from the state when the ledger began "
+                "(declined requests asked again outside the batch not included)",
             }
         )
     return sorted(out, key=lambda r: r["at"])
@@ -1094,6 +1102,18 @@ def read_taken(folder: Path) -> dict[str, dict]:
     return {r["junction"]: r for r in _tsv_rows(folder / TAKEN)}
 
 
+@contextlib.contextmanager
+def _taken_locked(folder: Path):
+    """Hold the work folder's lock around a read-modify-write of taken.tsv (take, import,
+    release), so two sessions do not lose each other's lines. Not reentrant."""
+    with open(folder / TAKEN_LOCK, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
 def _write_taken(folder: Path, rows: Iterable[Mapping]) -> None:
     path = folder / TAKEN
     tmp = path.with_suffix(".tmp")
@@ -1110,49 +1130,62 @@ def _open_text(path: Path, mode: str):
     )
 
 
+def slice_names(folder: Path) -> set[str]:
+    """The slice names in use: in taken.tsv, or the `batch` of an interactive answer."""
+    used = {r["slice"] for r in _tsv_rows(folder / TAKEN)}
+    for passes in read_answers(folder).values():
+        used |= {r.get("batch", "") for r in passes.values() if is_interactive(r)}
+    return used
+
+
 def take(
     folder: Path, found: Mapping, count: int, out: Path, tiers: Iterable[str] = ("1", "2", "3")
 ) -> list[str]:
     """Hand out `count` junctions that still need a first answer, from the end of the priority
     order (every item's order where there is no list), skipping those in a batch not yet
     collected or already taken. Writes their records as the raters read them (`rater_view`) to
-    `out`, one JSON line each, and adds them to taken.tsv under `out`'s name. No API."""
-    answers = read_answers(folder)
-    held = pending(found, folder)["first"] | set(read_taken(folder))
-    rows = read_priority(folder)
-    tiers = set(tiers)
-    if rows:
-        order = [r["junction"] for r in rows if r["tier"] in tiers and r["rate"] == "yes"]
-    else:
-        order = [i["id"] for i in read_items(folder)]
-    chosen = []
-    for junction in reversed(order):
-        if len(chosen) >= count:
-            break
-        if junction not in held and "first" not in answers.get(junction, {}):
-            chosen.append(junction)
-    items = {i["id"]: i for i in read_items(folder, set(chosen))}
-    chosen = [j for j in chosen if j in items]
-    if not chosen:
-        return []
-    with _open_text(out, "wt") as lines:
-        for junction in chosen:
-            lines.write(json.dumps(rater_view(items[junction]), separators=(",", ":")) + "\n")
-    now = timezone.now().isoformat(timespec="seconds")
-    _tsv_append(
-        folder / TAKEN,
-        TAKEN_COLUMNS,
-        [{"junction": j, "at": now, "slice": out.name} for j in chosen],
-    )
-    return chosen
+    `out`, one JSON line each, and adds them to taken.tsv under `out`'s name (refused, with
+    ValueError, where that name is in use). No API."""
+    with _taken_locked(folder):
+        if out.name in slice_names(folder):
+            raise ValueError(f"the slice name {out.name} is in use already: name a new slice")
+        answers = read_answers(folder)
+        held = pending(found, folder)["first"] | set(read_taken(folder))
+        rows = read_priority(folder)
+        tiers = set(tiers)
+        if rows:
+            order = [r["junction"] for r in rows if r["tier"] in tiers and r["rate"] == "yes"]
+        else:
+            order = [i["id"] for i in read_items(folder)]
+        chosen = []
+        for junction in reversed(order):
+            if len(chosen) >= count:
+                break
+            if junction not in held and "first" not in answers.get(junction, {}):
+                chosen.append(junction)
+        items = {i["id"]: i for i in read_items(folder, set(chosen))}
+        chosen = [j for j in chosen if j in items]
+        if not chosen:
+            return []
+        with _open_text(out, "wt") as lines:
+            for junction in chosen:
+                lines.write(json.dumps(rater_view(items[junction]), separators=(",", ":")) + "\n")
+        now = timezone.now().isoformat(timespec="seconds")
+        _tsv_append(
+            folder / TAKEN,
+            TAKEN_COLUMNS,
+            [{"junction": j, "at": now, "slice": out.name} for j in chosen],
+        )
+        return chosen
 
 
 def release(folder: Path, slice_name: str) -> int:
     """Give a slice's junctions not yet imported back to the API; returns how many."""
     name = Path(slice_name).name
-    rows = _tsv_rows(folder / TAKEN)
-    kept = [r for r in rows if r["slice"] != name]
-    _write_taken(folder, kept)
+    with _taken_locked(folder):
+        rows = _tsv_rows(folder / TAKEN)
+        kept = [r for r in rows if r["slice"] != name]
+        _write_taken(folder, kept)
     return len(rows) - len(kept)
 
 
@@ -1189,13 +1222,22 @@ class Imported:
 
 def import_answers(folder: Path, path: Path, found: Mapping, note: str = "") -> Imported:
     """Keep the interactive answers in `path` that pass `check`'s checks, for junctions taken
-    (`take`), as first answers by model "interactive"; one ledger line; the kept ones leave
-    taken.tsv. Returns the ids kept and those refused, with why. No API."""
+    (`take`) with no first answer yet and in no batch out, as first answers by model
+    "interactive"; one ledger line; the kept ones leave taken.tsv. Returns the ids kept and those
+    refused, with why. No API."""
     if path.resolve() == (folder / "answers.jsonl").resolve():
         raise ValueError("that is the work folder's own answers.jsonl: name the session's file")
+    text = path.read_text(encoding="utf-8")
+    with _taken_locked(folder):
+        return _import(folder, path.name, text, found, note)
+
+
+def _import(folder: Path, name: str, text: str, found: Mapping, note: str) -> Imported:
     ensure_ledger(folder, found)
     taken = read_taken(folder)
-    rows, bad = _answer_rows(path.read_text(encoding="utf-8"))
+    answered = read_answers(folder)
+    out_now = pending(found, folder)["first"]
+    rows, bad = _answer_rows(text)
     done = Imported(rejected=bad)
     counts: dict[str, int] = {}
     for row in rows:
@@ -1209,15 +1251,19 @@ def import_answers(folder: Path, path: Path, found: Mapping, note: str = "") -> 
         junction = row["id"]
         if counts[junction] > 1:
             why = "answered more than once in this file"
+        elif "first" in answered.get(junction, {}) or junction in out_now:
+            why = "already answered, or in a batch out"
         elif junction not in taken:
             why = "not taken (no slice holds it): already imported, released, or never taken"
+        elif not isinstance(row.get("why"), str) or not row["why"].strip():
+            why = "no `why`: one plain sentence a rider can read"
         else:
             why = moves_problem(row)
         if why:
             if (junction, why) not in done.rejected:
                 done.rejected.append((junction, why))
             continue
-        good[junction] = {m: row.get(m) for m in MOVES} | {"why": str(row.get("why", ""))}
+        good[junction] = {m: row.get(m) for m in MOVES} | {"why": row["why"]}
     now = timezone.now().isoformat()
     _write(
         folder,
@@ -1230,6 +1276,7 @@ def import_answers(folder: Path, path: Path, found: Mapping, note: str = "") -> 
     done.accepted = list(good)
     if good:
         slices = sorted({taken[j]["slice"] for j in good})
+        _write_taken(folder, [r for j, r in taken.items() if j not in good])
         append_ledger(
             folder,
             [
@@ -1240,12 +1287,11 @@ def import_answers(folder: Path, path: Path, found: Mapping, note: str = "") -> 
                     "junctions": len(good),
                     "usd": 0.0,
                     "note": "; ".join(
-                        [f"{path.name} for {', '.join(slices)}"] + [note][: 1 if note else 0]
+                        [f"{name} for {', '.join(slices)}"] + [note][: 1 if note else 0]
                     ),
                 }
             ],
         )
-        _write_taken(folder, [r for j, r in taken.items() if j not in good])
     return done
 
 

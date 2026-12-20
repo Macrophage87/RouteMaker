@@ -716,3 +716,95 @@ def test_take_import_and_release_from_the_command(tmp_path):
     assert jb.read_taken(folder) == {}
     chosen = jb.candidates(folder, "first", jb.state(), jb.read_answers(folder))
     assert [i["id"] for _, i, _ in chosen] == ["j1", "j2"]
+
+
+@db
+def test_an_answer_already_kept_is_not_imported_twice(tmp_path):
+    folder = _ranked(tmp_path, 3)
+    jb.take(folder, jb.state(), 2, tmp_path / "s1.jsonl")  # j3, j2
+    answers_file = tmp_path / "s1-answers.jsonl"
+    answers_file.write_text(json.dumps(answer("j3")) + "\n" + json.dumps(answer("j2")))
+    assert sorted(jb.import_answers(folder, answers_file, jb.state()).accepted) == ["j2", "j3"]
+    ledger = jb.read_ledger(folder)
+    # Taken again by hand (a slice re-added), the same file is refused whole.
+    again = [{"junction": j, "at": "x", "slice": "s1.jsonl"} for j in ("j2", "j3")]
+    jb._tsv_append(folder / jb.TAKEN, jb.TAKEN_COLUMNS, again)
+    done = jb.import_answers(folder, answers_file, jb.state())
+    assert done.accepted == []
+    assert {why for _, why in done.rejected} == {"already answered, or in a batch out"}
+    assert jb.read_ledger(folder) == ledger
+
+
+@db
+def test_a_junction_in_a_batch_out_is_not_imported(tmp_path):
+    folder = _ranked(tmp_path, 2)
+    chosen = jb.candidates(folder, "first", jb.state(), {}, limit=1)  # j1
+    jb.submit(Client(), folder, jb.asks(chosen, "first"))
+    jb._tsv_append(folder / jb.TAKEN, jb.TAKEN_COLUMNS,
+                   [{"junction": "j1", "at": "x", "slice": "s1.jsonl"}])  # fmt: skip
+    answers_file = tmp_path / "a.jsonl"
+    answers_file.write_text(json.dumps(answer("j1")))
+    done = jb.import_answers(folder, answers_file, jb.state())
+    assert done.accepted == [] and dict(done.rejected)["j1"].startswith("already answered")
+
+
+@db
+def test_a_true_or_false_is_not_a_level_and_an_import_needs_a_why(tmp_path):
+    assert not jb._move_ok({"stress": True, "delay_s": 5})
+    assert not jb._move_ok({"stress": 2, "delay_s": False})
+    assert jb._move_ok({"stress": 1, "delay_s": 0})
+    folder = _ranked(tmp_path, 3)
+    jb.take(folder, jb.state(), 3, tmp_path / "s1.jsonl")
+    rows = [answer("j1") | {"why": ""}, answer("j2") | {"why": None}, answer("j3")]
+    del rows[1]["why"]
+    answers_file = tmp_path / "a.jsonl"
+    answers_file.write_text("\n".join(json.dumps(r) for r in rows))
+    done = jb.import_answers(folder, answers_file, jb.state())
+    assert done.accepted == ["j3"]
+    assert {j: "why" in w for j, w in done.rejected} == {"j1": True, "j2": True}
+
+
+@db
+def test_a_batch_of_another_work_folder_is_passed_over(tmp_path):
+    (tmp_path / "here").mkdir()
+    folder = _ranked(tmp_path / "here", 2)
+    found = jb.state()
+    found["batches"]["msgbatch_elsewhere"] = {
+        "pass": "first", "collected": False, "junctions": 1, "estimate_usd": 0.1,
+    }  # fmt: skip
+    jb.save(found)
+    assert jb.pending(jb.state(), folder)["first"] == set()
+    assert jb.take(folder, jb.state(), 1, tmp_path / "s1.jsonl") == ["j2"]
+    assert jb.totals(folder, jb.state())["tiers"]["1"]["taken"] == 1
+
+
+@db
+def test_take_refuses_a_slice_name_in_use(tmp_path):
+    folder = _ranked(tmp_path, 4)
+    (tmp_path / "other").mkdir()
+    jb.take(folder, jb.state(), 1, tmp_path / "s1.jsonl")  # j4
+    with pytest.raises(ValueError, match="in use"):
+        jb.take(folder, jb.state(), 1, tmp_path / "other" / "s1.jsonl")
+    (tmp_path / "a.jsonl").write_text(json.dumps(answer("j4")))
+    jb.import_answers(folder, tmp_path / "a.jsonl", jb.state())
+    assert jb.read_taken(folder) == {}
+    # Imported whole, the name is still in use by the answers.
+    with pytest.raises(ValueError, match="in use"):
+        jb.take(folder, jb.state(), 1, tmp_path / "other" / "s1.jsonl")
+    run = lambda *a: call_command("junction_batch", *a, "--dir", str(folder), stdout=io.StringIO())  # noqa: E731
+    with pytest.raises(CommandError, match="in use"):
+        run("take", "--limit", "1", "--out", str(tmp_path / "other" / "s1.jsonl"))
+    with pytest.raises(CommandError, match="not a folder"):
+        run("take", "--limit", "1", "--out", str(tmp_path / "nowhere" / "s2.jsonl"))
+    with pytest.raises(CommandError, match="not a file"):
+        run("import", "--answers", str(tmp_path / "missing.jsonl"))
+
+
+@db
+def test_status_begins_the_ledger_where_there_is_none(tmp_path):
+    folder = _ranked(tmp_path, 2)
+    assert not (folder / jb.LEDGER).exists()
+    out = io.StringIO()
+    call_command("junction_batch", "status", "--dir", str(folder), stdout=out)
+    assert (folder / jb.LEDGER).is_file()
+    assert f"left counts any tried {jb.TRIES} times" in out.getvalue()

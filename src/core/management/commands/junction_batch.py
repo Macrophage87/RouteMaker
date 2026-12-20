@@ -193,9 +193,14 @@ class Command(BaseCommand):
             out = Path(options["out"])
             if out.exists():
                 raise CommandError(f"{out} exists: name a new slice")
-            chosen = jb.take(
-                folder, jb.state(), options["limit"], out, options["tier"] or ("1", "2", "3")
-            )
+            if not out.parent.is_dir():
+                raise CommandError(f"{out.parent} is not a folder: make it, or name another")
+            try:
+                chosen = jb.take(
+                    folder, jb.state(), options["limit"], out, options["tier"] or ("1", "2", "3")
+                )
+            except ValueError as why:
+                raise CommandError(str(why)) from why
             self.stdout.write(
                 f"Took {len(chosen):,} junctions into {out} (from the end of the priority order; "
                 f"recorded in {jb.TAKEN}, so the API skips them). Rate them as "
@@ -204,6 +209,8 @@ class Command(BaseCommand):
         elif action == "import":
             if not options["answers"]:
                 raise CommandError("import needs --answers <file>")
+            if not Path(options["answers"]).is_file():
+                raise CommandError(f"{options['answers']} is not a file")
             try:
                 done = jb.import_answers(
                     folder, Path(options["answers"]), jb.state(), options["note"]
@@ -273,13 +280,15 @@ class Command(BaseCommand):
         self._spent(cap)
 
     def _totals(self, folder: Path, found: dict) -> None:
+        jb.ensure_ledger(folder, found)
         got = jb.totals(folder, found)
         self.stdout.write("Running total of first answers, by tier (a quiet group counts once):")
         for tier, n in sorted(got["tiers"].items()):
             self.stdout.write(
                 f"  tier {tier}: {n['to rate']:,} to rate; {n['api']:,} by API, "
                 f"{n['interactive']:,} interactive; {n['left']:,} left ({n['out']:,} in batches "
-                f"out, {n['taken']:,} taken for interactive work)"
+                f"out, {n['taken']:,} taken for interactive work; left counts any tried "
+                f"{jb.TRIES} times)"
             )
         if got["unlisted"]:
             self.stdout.write(
