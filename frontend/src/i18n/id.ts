@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "Dok sepeda sewa tidak tersedia untuk saat ini; peta mencoba lagi dalam satu menit.",
   "Zoom in to see bikeshare docks.": "Perbesar untuk melihat dok sepeda sewa.",
   "Bikeshare docks are off: switch them on to see the bikes.": "Dok sepeda sewa dimatikan: nyalakan untuk melihat sepedanya.",
-  "Capital Bikeshare and POGOH docks and e-bikes. On in bikeshare ride types.": "Dok dan sepeda listrik Capital Bikeshare dan POGOH. Menyala bawaan pada jenis Sepeda sewa.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.": "Dok dan sepeda listrik Capital Bikeshare dan POGOH. Menyala bawaan pada jenis Sepeda sewa.",
   "Bikeshare and e-bikes": "Sepeda sewa dan sepeda listrik",
   "Route through this trail": "Rute lewat jalur ini",
   "Looking up the road here": "Mencari jalan di sini",

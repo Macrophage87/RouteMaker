@@ -259,7 +259,7 @@ const CALM_SEARCH_LIMITS: Record<string, string> = {
 // Where the server goes on looking on a trip this long (`calm_search.later`, core/calmer_later.py), the search does run:
 // after the route shows. A calmer route found takes the line's place ("Calmer route found.").
 const CALM_LATER = "The calmer-route search keeps going after the route shows.";
-const CROSSING_LATER = "The search round busy crossings keeps going after the route shows.";
+const CROSSING_LATER = "The busy-crossing search keeps going after the route shows.";
 
 function lookingLater(search: CalmSearch | null | undefined): boolean {
   return !!search?.later && (search.limited === "span" || search.limited === "long_ride");

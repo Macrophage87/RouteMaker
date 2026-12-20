@@ -175,8 +175,8 @@ one there, and a Great Allegheny Passage closure by its trail miles.""", 1),
     # The later look's offer in Go (core/calmer_later.py; frontend app/RoutePanel.tsx).
     "using": [
         ("""Clear says "Route cleared".</li>""",
-         """Clear says "Route cleared". If the search for a calmer route runs out of time, it keeps looking after the
-route shows and offers a calmer route it finds with a <strong>Use it</strong> button.</li>""", 1),
+         """Clear says "Route cleared". If the calmer-route search runs out of time or skips a long trip, it keeps
+looking after the route shows; a calmer route found comes with a <strong>Use it</strong> button.</li>""", 1),
     ],
     # The mountain-bike trails' signs in place of dashes (#1808).
     "trails": [
