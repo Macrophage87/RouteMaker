@@ -218,12 +218,14 @@ export const MILE_MIN_ZOOM = 14;
 export const MILES_COLOUR = "#5b4a2f";
 export const MILES_FONT = "Noto Sans Medium";
 
-/** A computed mile this near a post of its trail (about 0.15 mi) is left to the post. */
+/** A computed mile this near a post of its trail (about 0.15 mi) is left to the post; our default, unmeasured. */
 export const COMPUTED_POST_M = 0.15 * METRES_PER_MILE;
+/** ...and one this near a post with the same figure (about half a mile), so a post never gets a twin. Our default. */
+export const SAME_FIGURE_M = 0.5 * METRES_PER_MILE;
 
 /**
  * A mark at each whole mile along each trail line, measured from its `s`, where no post of the trail is within
- * COMPUTED_POST_M; a mile once per trail, so a line in pieces (the GAP's) does not double one at a join.
+ * COMPUTED_POST_M (or SAME_FIGURE_M with the same figure); a mile once per trail, so a line in pieces (the GAP's) does not double one at a join.
  */
 export function computedMiles(data: TrailMiles): TrailMarker[] {
   const out: TrailMarker[] = [];
@@ -237,7 +239,11 @@ export function computedMiles(data: TrailMiles): TrailMarker[] {
       const share = along[i] > along[i - 1] ? (at - along[i - 1]) / (along[i] - along[i - 1]) : 0;
       const point: LonLat = [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * share, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * share];
       const id = `${key}:${mile}`;
-      if (seen.has(id) || data.markers.some((m) => m.key === key && haversineM(point, [m.lon, m.lat]) <= COMPUTED_POST_M)) continue;
+      const nearPost = (m: TrailMarker) => {
+        const d = haversineM(point, [m.lon, m.lat]);
+        return d <= COMPUTED_POST_M || (d <= SAME_FIGURE_M && Math.round(m.mile) === mile);
+      };
+      if (seen.has(id) || data.markers.some((m) => m.key === key && nearPost(m))) continue;
       seen.add(id);
       out.push({ id: `c${out.length}`, lon: point[0], lat: point[1], trail, key, mile, computed: true });
     }

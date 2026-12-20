@@ -162,10 +162,11 @@ test("computed miles: each whole mile along a line from its start, none beside a
     ],
   })!;
   assert.deepEqual(computedMiles(pieces).map((m) => m.mile), [0, 1, 2]);
-  // A post 0.15 mi off the mile still takes its place; one at 0.2 mi does not.
-  const near = (m: number) => parseTrailMiles({ ...file(), markers: [{ id: "n9", x: north(m)[0], y: north(m)[1], t: "Capital Crescent Trail", m: 1 }] })!;
-  assert.deepEqual(computedMiles(near(1609 + 0.14 * 1609)).map((m) => m.mile), [0, 2]);
-  assert.deepEqual(computedMiles(near(1609 + 0.2 * 1609)).map((m) => m.mile), [0, 1, 2]);
+  // A post 0.15 mi off the mile still takes its place; one at 0.2 mi does too if it says the same mile, else not.
+  const near = (m: number, fig = 1) => parseTrailMiles({ ...file(), markers: [{ id: "n9", x: north(m)[0], y: north(m)[1], t: "Capital Crescent Trail", m: fig }] })!;
+  assert.deepEqual(computedMiles(near(1609 + 0.14 * 1609, 7)).map((m) => m.mile), [0, 2]);
+  assert.deepEqual(computedMiles(near(1609 + 0.2 * 1609)).map((m) => m.mile), [0, 2]);
+  assert.deepEqual(computedMiles(near(1609 + 0.2 * 1609, 7)).map((m) => m.mile), [0, 1, 2]);
 });
 
 test("worked out on the device: the mile code fetches only its own file, never with a position", () => {
