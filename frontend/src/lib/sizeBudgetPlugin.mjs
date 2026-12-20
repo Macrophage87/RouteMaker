@@ -40,8 +40,10 @@ export const BUDGET_KB = {
   // (lib/calmerLater.ts, its note and Use it) took release/v0.45.0 from 960.3 KB (as built here) to 960.9 KB. 962 since
   // its review: the look stopped on a re-plan, its status line and the focus after Use it took it to 961.05 KB.
   // 963 since 2026-12-20: the mountain-bike trail signs in place of dashes (lib/mtbSigns.ts, the signs' layer and the
-  // keys' sign swatches) took release/v0.45.0 from 961.4 KB (as built here) to 962.6 KB.
-  firstLoad: 963,
+  // keys' sign swatches) took release/v0.45.0 from 961.4 KB (as built here) to 962.6 KB. 965 since 2026-12-20:
+  // release/v0.45.0 built at 963.5 KB, over 963, after the larger no-signal packs (#1809); updating them by themselves
+  // on Wi-Fi and asking elsewhere (lib/regionPack.ts packUpdateWay, packOffer; the notice loads on first use) took it to 964.0 KB.
+  firstLoad: 965,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement } from "react";
 // Parts loaded on first use, and in the background once idle (app/later.tsx): `later(...)` below, a dialog's kept mounted by <Once>.
 import { Once, later, usePreloadLater } from "./app/later.tsx";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -300,7 +300,9 @@ import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 import { OFFLINE_RECHECK_MS, OFFLINE_ROUTE_SAID, planOffline, plannerReachable, releaseOfflinePack } from "./lib/offlinePlan.ts";
-import { watchPackUpdates } from "./lib/regionPack.ts";
+import { onPackOffer, packOffer, watchPackUpdates } from "./lib/regionPack.ts";
+// Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
+const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -696,6 +698,8 @@ export function App() {
   // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
   // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
   useEffect(() => watchPackUpdates(window), []);
+  // A kept map for no signal out of date and not updated by itself (on mobile data, or an iPhone): Go and Plan ask.
+  const packOutOfDate = useSyncExternalStore(onPackOffer, packOffer) !== null;
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
   const [runPace, setRunPace] = useState(() => readRunPace());
   useEffect(() => {
@@ -8514,6 +8518,7 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
               <h2 id="home-offer-heading" className="visually-hidden">

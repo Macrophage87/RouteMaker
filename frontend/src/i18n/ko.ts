@@ -2674,4 +2674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "더 한적한 경로를 찾았습니다.",
   "Use it": "사용",
   "Calmer route shown.": "더 한적한 경로를 표시했습니다.",
+  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
+  "Map for no signal is out of date": "신호 없을 때 쓸 지도가 오래되었습니다",
+  "Update ({size})": "업데이트 ({size})",
 };

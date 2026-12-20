@@ -2674,4 +2674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Đã tìm thấy lộ trình êm hơn.",
   "Use it": "Dùng",
   "Calmer route shown.": "Đang hiển thị lộ trình êm hơn.",
+  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
+  "Map for no signal is out of date": "Bản đồ khi không có sóng đã cũ",
+  "Update ({size})": "Cập nhật ({size})",
 };

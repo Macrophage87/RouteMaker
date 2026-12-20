@@ -11205,9 +11205,16 @@ open a pack that lacks the roads there, and falls back to its own mile).
   and has Update (Update all for every one); Delete and Delete all also delete any bytes in
   the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
   Everything, ...) stays, opened for a ride by its old area, until every listed pack that
-  `replaces` it is in; then it is deleted. While Settings is open with a signal, and in the
-  background when due, each kept area whose checksum the list no longer gives (the map was
-  rebuilt), and the packs standing for an old one, are downloaded. **After deploying
+  `replaces` it is in; then it is deleted. While Settings is open, and in the background when
+  due (about twice a day, after the app opens, comes back online or to the front, or the
+  connection changes), each kept area whose checksum the list no longer gives (the map was
+  rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
+  ethernet, or on a computer whose browser does not say (`packUpdateWay`). On mobile data, a
+  data saver, or a phone that does not say (an iPhone: Safari has no `navigator.connection`),
+  only the list is fetched, and Go and Plan's first screen says "Map for no signal is out of
+  date" with Update (its size) and Close (`RegionPackNotice.tsx`; never in a ride). Close
+  hides it until the next build id; a check that only asked is not counted, so Wi-Fi then
+  updates at once, and the list is asked again at most hourly. **After deploying
   v0.45.0**, run `./manage.py build_offline_packs` on the build host for the live map (it
   rebuilds a build whose packs are of the old areas), or the list gives the old packs with no
   area until the next map swap; on beta the packs come with the next shipped map. A
