@@ -17,8 +17,10 @@ import {
   milePanelValue,
   milesCard,
   milesGeoJson,
-  milesLabelLayer,
   milesLayer,
+  mileSignImages,
+  MILE_COMPUTED_ICON,
+  MILE_POST_ICON,
   mileWords,
   parseTrailMiles,
   projectOnLine,
@@ -123,15 +125,21 @@ test("the words: a post as it says it, a computed mile as about; the panel with 
   assert.equal(milePanelRow(data, "Unnamed road", north(2400)), null);
 });
 
-test("the map: posts from the trail zooms in, the figure beside each in text, a tap card in words", () => {
+test("the map: posts from the trail zooms in, the figure in a sign, a tap card in words", () => {
   const data = parseTrailMiles(file())!;
   const geo = milesGeoJson(data.markers) as { features: Array<{ properties: { id: string; label: string } }> };
   assert.deepEqual(geo.features.map((f) => f.properties), [{ id: "n1", label: "1", computed: false }, { id: "n2", label: "2", computed: false }]);
   assert.equal(MILE_MIN_ZOOM, 14);
   assert.equal(milesLayer().id, MILES_LAYER);
   assert.equal(milesLayer().minzoom, MILE_MIN_ZOOM);
-  const label = milesLabelLayer() as { minzoom: number; layout: Record<string, unknown> };
-  assert.equal(label.minzoom, MILE_MIN_ZOOM);
+  // Both signs' images, each stretched along its middle round the figure: 12 px at 1x, 24 at 2x.
+  const images = mileSignImages(2);
+  assert.deepEqual(images.map(([id]) => id), [MILE_POST_ICON, MILE_COMPUTED_ICON]);
+  for (const [, image] of images) {
+    assert.equal(image.width, 24);
+    assert.deepEqual(image.stretchX, [[6, 18]]);
+    assert.equal(image.data[3], 0, "rounded: the corner is clear");
+  }
   assert.deepEqual(milesCard(data.markers[1]), ["Capital Crescent Trail", "Mile marker 2.", "From OpenStreetMap."]);
   const [computed] = computedMiles(data);
   assert.deepEqual(milesCard(computed), ["Capital Crescent Trail", "About mile 0."]);
