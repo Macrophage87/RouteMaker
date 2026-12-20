@@ -7,6 +7,8 @@ time; the largest (Washington and Northern Virginia) is about 1.2 million edges,
 whole-map pack built until 2026-12-20. The packs of one build are written
 to `<dir>/packs-<build id>.part/`, renamed into place when all are written, and only then is
 `<dir>/manifest.json` replaced (one rename) to name them, so the API never lists half a build.
+A build's packs written again (the areas drawn again since) go to `packs-<build id>-2/` and so
+on, never over the folder the manifest may name.
 The two newest builds are kept, so a phone part way through a download when the manifest moves
 still finishes it.
 """
@@ -107,6 +109,27 @@ def pack_dir_name(build_id: str) -> str:
     return f"packs-{build_id}"
 
 
+def _written(out_dir: Path, base: str) -> list[int]:
+    """The revisions of a build in `out_dir` with all their packs written: 1 for `base`, n for
+    `base-n` (written again, the areas drawn again since), in order."""
+    found = []
+    for path in out_dir.glob(f"{base}*"):
+        rest = path.name[len(base) :]
+        if rest == "":
+            n = 1
+        elif rest.startswith("-") and rest[1:].isdigit():
+            n = int(rest[1:])
+        else:
+            continue  # a half-written one (.part)
+        if (path / "packs.json").is_file():
+            found.append(n)
+    return sorted(found)
+
+
+def _revision(base: str, n: int) -> str:
+    return base if n == 1 else f"{base}-{n}"
+
+
 def build_packs(
     schema: str, out_dir: Path, build_id: str, coverage_box, now: datetime | None = None
 ) -> dict:
@@ -114,17 +137,23 @@ def build_packs(
     manifest. A build whose packs are already written (a retry with the same id: the same map)
     is not written again."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = pack_dir_name(build_id)
+    base = pack_dir_name(build_id)
+    written = _written(out_dir, base)
+    name = _revision(base, written[-1] if written else 1)
     final = out_dir / name
     built = regions()
     packs = None
-    if final.is_dir() and (final / "packs.json").is_file():
+    if written:
         packs = json.loads((final / "packs.json").read_text())
         # Written for other regions (the packs drawn again since, as on 2026-12-20, and
         # build_offline_packs run for the map already live): built again, never listed as they
-        # were, which the API would give no area.
+        # were, which the API would give no area. In a folder of their own: the one there may
+        # be the one the manifest names, whose files phones are downloading; _prune takes it
+        # once the manifest names the new one.
         if [(p["id"], p["name"]) for p in packs] != [(r.id, r.name) for r in built]:
             packs = None
+            name = _revision(base, written[-1] + 1)
+            final = out_dir / name
     if packs is None:
         part = out_dir / f"{name}.part"
         if part.exists():
