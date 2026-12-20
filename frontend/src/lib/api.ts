@@ -767,12 +767,33 @@ export interface StationLive {
   as_of: string;
 }
 
+/** A line's next arrivals one way at a stop, from its agency's GTFS-realtime (core.live_arrivals; v0.46.0). */
+export interface LiveArrival {
+  system: string;
+  mode?: string;
+  /** The route, as `lines` names it. */
+  line: string;
+  /** The trip's last stop; null where the feed does not say. */
+  toward: string | null;
+  /** Each arrival as epoch seconds: the card counts its minutes from these when it draws them (absent from an older server). */
+  at?: number[];
+  /** Minutes until each arrival when the server answered (0: now): the fallback where `at` is absent. */
+  minutes: number[];
+  /** The same arrivals as clock times, "5:42 pm". */
+  times: string[];
+  color?: string | null;
+  /** "Data: Pittsburgh Regional Transit". */
+  credit: string;
+}
+
 export interface StationTimes {
   service_day: string;
   source: TimeSource;
   lines: StationLineTime[];
   /** Live values where the station is WMATA's and a reading is to hand; null or absent otherwise. */
   live?: StationLive | null;
+  /** Live arrivals from the agencies' feeds: a line here is said live instead of its timetable; absent from an older server. */
+  arrivals?: LiveArrival[];
 }
 
 /** A transit ride type's trip: scheduled times, with WMATA's predicted departures on a plan for now. */

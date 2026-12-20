@@ -527,6 +527,9 @@ PHOTON_TIMEOUT_S = 4.0
 # panel's street photo). Both are used server-side only: never logged, never in a URL a
 # browser sees, never in a page.
 WMATA_API_KEY = os.environ.get("WMATA_API_KEY", "").strip()
+# Swiftly's realtime API key (v0.46.0, core.live_arrivals): MDOT MTA's Light RailLink, Metro
+# SubwayLink, LocalLink and Commuter Bus and RTA Central Maryland's live arrivals. Empty: off.
+SWIFTLY_API_KEY = os.environ.get("SWIFTLY_API_KEY", "").strip()
 MAPILLARY_ACCESS_TOKEN = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
 # The Census Bureau's ACS API key (free), for the connector's who_lives_along (the advocacy
 # toolkit, 2026-12-04; mcp/routemaker_mcp.py reads it from the environment, as on a rider's own
