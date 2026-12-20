@@ -228,7 +228,9 @@ def test_a_name_another_place_shares_counts_only_in_its_box() -> None:
         "Belle Isle State Park"
     )
     assert more_links.link_for(None, area=VA, point=park)["system"] == "Belle Isle State Park"
-    assert more_links.link_for("Belle Isle Loop", area=VA, point=(-77.452, 37.529)) is None
+    # Richmond's Belle Isle is James River Park's, by its own outline.
+    richmond = more_links.link_for("Belle Isle Loop", area=VA, point=(-77.452, 37.529))
+    assert richmond["system"] == "James River Park"
     # The Tuscarora Trail in the national forest, not where it runs on into West Virginia; and
     # its box, which holds towns, places no unnamed trail.
     in_forest = more_links.link_for("Tuscarora Trail", area=VA, point=(-78.55, 38.95))
