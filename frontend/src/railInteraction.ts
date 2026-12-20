@@ -17,7 +17,6 @@ import type { LonLat } from "./lib/geo.ts";
 import { focusBackTarget } from "./lib/mapGlue.ts";
 import { RailCards } from "./lib/railCards.ts";
 import { stationLinksElement } from "./lib/stationLinks.ts";
-import type { TimesRow } from "./lib/stationTimes.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import { RAIL_LAYERS, STATION_MIN_ZOOM, STOP_LAYERS, railHitFrom, stationNear, type RailHit } from "./lib/railLayer.ts";
 import {
@@ -84,27 +83,13 @@ const RAIL_STOP_LAYER = STOP_LAYERS[0];
 /** Pixels around a tap that still count as on the station. */
 const TAP_SLOP = 6;
 
-/**
- * The station's times, one line per transit line: the words shown with their emoji are aria-hidden,
- * and a screen reader reads the same line in words ("Red Line every 8 minutes, scheduled").
- */
-function fillTimes(list: HTMLElement, rows: readonly TimesRow[]) {
-  list.replaceChildren(
-    ...rows.map((row) => {
-      const item = document.createElement("li");
-      // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
-      if (row.key.startsWith("credit")) item.className = "station-credit";
-      const shown = document.createElement("span");
-      shown.setAttribute("aria-hidden", "true");
-      shown.textContent = row.shown;
-      const spoken = document.createElement("span");
-      spoken.className = "visually-hidden";
-      spoken.textContent = row.spoken;
-      item.append(shown, spoken);
-      return item;
-    }),
-  );
-  list.hidden = rows.length === 0;
+/** A line's colour chip, aria-hidden: the line's name says it. */
+function swatch(colour: string): HTMLElement {
+  const chip = document.createElement("span");
+  chip.className = "station-swatch";
+  chip.style.backgroundColor = colour;
+  chip.setAttribute("aria-hidden", "true");
+  return chip;
 }
 
 /**
@@ -118,7 +103,7 @@ const loadTimes = () => import("./lib/stationTimes.ts").then((m) => (timesModule
 /** The station's times in its list, named "Trains" (a bus stop's "Buses"). */
 function showTimes(m: TimesModule, list: HTMLElement, station: Station, options: RailInteractionOptions, times: StationTimes | null | undefined) {
   list.setAttribute("aria-label", station.bus ? m.BUSES_LABEL : m.TIMES_LABEL);
-  fillTimes(list, m.stationCardRows(times, options.visibility()));
+  m.fillTimes(list, m.stationCardRows(times, options.visibility()));
 }
 
 /** The card's Timetable button, after its times: today's trains, loaded and asked on its first press (lib/stationTimetable.ts). */
@@ -149,13 +134,8 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   const lines = visibleLines(station, options.visibility());
   const row = document.createElement("div");
   row.className = "station-lines";
-  for (const line of lines) {
-    const swatch = document.createElement("span");
-    swatch.className = "station-swatch";
-    swatch.style.backgroundColor = lineStyle(line, options.pennColour).color;
-    swatch.setAttribute("aria-hidden", "true");
-    row.append(swatch);
-  }
+  // Its lines' colours: Metro's and the Penn Line's, or another system's from its feed (the T's).
+  for (const colour of [...lines.map((line) => lineStyle(line, options.pennColour).color), ...(station.colors ?? [])]) row.append(swatch(colour));
   // Another system's stop (lib/transitStops.ts) is named by its system: "PRT Light Rail", "Ride On".
   row.append(document.createTextNode(station.system ?? linesLabel(lines)));
   root.append(row);

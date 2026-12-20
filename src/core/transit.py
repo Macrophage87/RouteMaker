@@ -371,6 +371,15 @@ class System:
     # The feed's own last day of service, when the file says it (scripts/build_transit_schedule):
     # a later day is not covered for this system (`load` leaves it out), never "no service".
     last_day: date | None = None
+    # A rail system's lines by name, each its colour (GTFS `route_color`, "#FB1303"), as the
+    # schedule carries them (scripts/build_transit_schedule.py `route_colours`): the map's station
+    # and its card show them (the owner, 2026-12-20: "Pittsburgh has colored lines on its light
+    # rail. Use those colors").
+    colors: tuple[tuple[str, str], ...] = ()
+
+    def color(self, route: str) -> str | None:
+        """`route`'s colour, "#RRGGBB", or None where the schedule gives it none."""
+        return next((c for name, c in self.colors if name == route), None)
 
     def vehicle_words(self, routes) -> str:
         """The vehicle a step boards: "the MARC Penn Line", "bus B10". A route the feed names after
@@ -624,6 +633,9 @@ def station_name(name: str, system: str) -> str:
     )
 
 
+_COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
 def parse(doc: dict) -> Schedule:
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise Unavailable(f"the transit schedule is not schema {SCHEMA}")
@@ -643,6 +655,11 @@ def parse(doc: dict) -> Schedule:
             s["bike"].get("source", ""),
             unclear=bool(s["bike"].get("unclear")),
             last_day=date.fromisoformat(s["last_day"]) if s.get("last_day") else None,
+            colors=tuple(
+                (str(name), colour)
+                for name, colour in (s.get("colors") or {}).items()
+                if isinstance(colour, str) and _COLOUR.match(colour)
+            ),
         )
         for i, s in enumerate(doc["systems"])
     ]
@@ -3792,6 +3809,9 @@ class MapStop:
     point: tuple[float, float]
     bus: bool
     bike: str = BIKE_YES
+    # The lines' colours at a rail station, in the system's order of its lines (`System.colors`):
+    # its diamond on the map and its card's chips. Empty for a bus stop or a line with none.
+    colors: tuple[str, ...] = ()
 
 
 def map_bike(system: System, stop: Stop) -> str:
@@ -3812,21 +3832,40 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
     cached = _map_stops.get(id(schedule))
     if cached is not None and cached[0] is schedule:
         return cached[1]
+    # The lines through each rail stop, by name.
+    routes: dict[int, set[str]] = {}
+    for pattern in schedule.patterns:
+        if schedule.systems[pattern.system].colors:
+            for index in pattern.stops:
+                routes.setdefault(index, set()).add(pattern.route)
     rail: list[MapStop] = []
     buses: list[MapStop] = []
-    seen: dict[tuple[int, str], list[tuple[float, float]]] = {}
+    # (system, name) -> [(point, the stop's place in its list, the lines it gathers)]
+    seen: dict[tuple[int, str], list[tuple[tuple[float, float], int, set[str]]]] = {}
     for stop in schedule.stops:
         system = schedule.systems[stop.system]
         if system.id in MAP_LEFT_OUT:
             continue
         same = seen.setdefault((stop.system, stop.name), [])
         reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
-        if any(_distance(p, stop.point) <= reach for p in same):
+        near = next((s for s in same if _distance(s[0], stop.point) <= reach), None)
+        if near is not None:
+            # A platform of a station kept already: its lines are the station's too.
+            near[2].update(routes.get(stop.index, ()))
             continue
-        same.append(stop.point)
-        (rail if stop.rail else buses).append(
+        out_list = rail if stop.rail else buses
+        same.append((stop.point, len(out_list), set(routes.get(stop.index, ()))))
+        out_list.append(
             MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
         )
+    for (system_index, _name), found in seen.items():
+        system = schedule.systems[system_index]
+        if system.mode == BUS or not system.colors:
+            continue
+        for _point, at, lines in found:
+            colours = tuple(dict.fromkeys(c for name, c in system.colors if name in lines))
+            if colours:
+                rail[at] = replace(rail[at], colors=colours)
     out = tuple(rail + buses)
     while len(_map_stops) >= MAP_STOPS_KEPT:
         del _map_stops[next(iter(_map_stops))]

@@ -8,6 +8,10 @@ its defaults. Map display only: the Bikeshare ride types still plan with Capital
 v0.45.0 (the owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops"): a
 commuter rail station's card (MARC, VRE) has a Timetable button listing the rest of today's trains.
 
+v0.45.0 (the owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those
+colors"): the other rail systems' diamonds, and their cards' lines, take their lines' colours from
+the agency's feed.
+
 The acknowledgements row (R_CREDIT) is not gated on the release: it ships with the map's
 "POGOH (CC BY 4.0)" credit (frontend/src/lib/credits.json), which the map shows at once.
 """
@@ -92,6 +96,22 @@ button for the rest of today's trains.""",
     ],
 }
 
+# The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors": a
+# station's diamond and its card in its lines' colours, from the agency's feed (route_color).
+_DIAMONDS = """Other rail stations are diamonds;"""
+_COLOURED = (
+    """Other rail stations are diamonds, in their lines' colours where the agency gives them;"""
+)
+R_COLOURS = {
+    "using": [
+        (
+            _DIAMONDS,
+            _COLOURED,
+            1,
+        )
+    ],
+}
+
 
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
@@ -106,4 +126,5 @@ def apply(name: str, html: str) -> str:
         return html
     html = _replace(name, html, R_POGOH)
     html = _replace(name, html, R_TIMETABLE)
+    html = _replace(name, html, R_COLOURS)
     return _replace(name, html, R_CALMER)

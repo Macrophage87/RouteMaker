@@ -750,6 +750,8 @@ export interface StationLineTime {
   departures?: { time: string; at: string; toward: string }[] | null;
   /** The system's timetable credit, as its plans carry it; absent from an older server. */
   credit?: string;
+  /** A rail line's colour, "#FB1303" (the feed's GTFS route_color); null or absent where none. */
+  color?: string | null;
 }
 
 /** A Metro station's live values (core.transit_live.station; v0.7.0), credited "Data: WMATA". */

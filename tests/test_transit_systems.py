@@ -67,12 +67,13 @@ def _feed(folder: Path) -> Path:
     _write(
         folder,
         "routes.txt",
-        ["route_id", "route_short_name", "route_long_name", "route_type"],
+        # PRT's own feed's colours (route_color, 2026-12): its buses' too, which are left out.
+        ["route_id", "route_short_name", "route_long_name", "route_type", "route_color"],
         [
-            ["b1", "54", "Local", 3],
-            ["b2", "612", "Commuter Express", 3],
-            ["t1", "RED", "RED LINE", 1],
-            ["i1", "MI", "MONONGAHELA INCLINE", 7],
+            ["b1", "54", "Local", 3, "3300cc"],
+            ["b2", "612", "Commuter Express", 3, ""],
+            ["t1", "RED", "RED LINE", 1, "FB1303"],
+            ["i1", "MI", "MONONGAHELA INCLINE", 7, ""],
         ],
     )
     stops = [
@@ -279,6 +280,10 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
         for key in ("no_routes", "stations_named"):
             if key in s["bike"]:
                 re.compile(s["bike"][key])
+        # A colour stands in for a line the feed gives none, with the agency's own page.
+        if "colors" in s:
+            assert s["mode"] != "bus" and s["colors_source"].startswith("https://"), s["id"]
+            assert all(re.fullmatch("#[0-9A-Fa-f]{6}", c) for c in s["colors"].values()), s["id"]
         # Systems sharing a zip share its address.
         assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
         assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
@@ -317,6 +322,46 @@ def test_the_unclear_flag_reaches_the_schedule(tmp_path) -> None:
     # A bike boards none of the inclines' trips; on foot they all stay.
     incline = next(p for p in built["patterns"] if p["route"] == "Monongahela Incline")
     assert {d % 2 for deps in incline["trips"].values() for d in deps} == {0}
+
+
+def test_a_rail_lines_colour_is_the_feeds_and_reaches_the_map(tmp_path) -> None:
+    # The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors".
+    doc = _built(tmp_path)
+
+    colours = {s["id"]: s.get("colors") for s in doc["systems"]}
+    # A bus's route colours are left out; an incline the feed gives none has none.
+    assert colours == {"ag-bus": None, "ag-rail": {"Red Line": "#FB1303"}, "ag-incline": None}
+    schedule = transit.parse(doc)
+    rail = next(s for s in schedule.systems if s.id == "ag-rail")
+    assert rail.color("Red Line") == "#FB1303" and rail.color("Blue Line") is None
+    found, _ = transit.map_stops(schedule, (-81, 40, -79, 41), 16)
+    assert {s.name: s.colors for s in found} == {
+        "STEEL PLAZA STATION": ("#FB1303",),
+        "PALM GARDEN": ("#FB1303",),
+        "LOWER STATION": (),
+        "UPPER STATION": (),
+        "MAIN ST AT 1ST": (),
+        "MAIN ST AT 9TH": (),
+    }
+
+
+def test_systems_json_colours_stand_in_where_the_feed_gives_a_line_none(tmp_path) -> None:
+    feed = _feed(tmp_path / "feed")
+    path = _systems(tmp_path / "systems.json")
+    doc = json.loads(path.read_text())
+    doc["systems"][2]["colors"] = {"Monongahela Incline": "#7a5c3e", "Duquesne Incline": "#000000"}
+    doc["systems"][1]["colors"] = {"Red Line": "#000000"}
+    path.write_text(json.dumps(doc))
+    built, _report = build.build(
+        {"ag-bus": feed, "ag-rail": feed, "ag-incline": feed}, date(2026, 12, 14), systems_path=path
+    )
+
+    # Only the lines the system runs; the feed's own colour first.
+    assert [s.get("colors") for s in built["systems"]] == [
+        None,
+        {"Red Line": "#FB1303"},
+        {"Monongahela Incline": "#7A5C3E"},
+    ]
 
 
 def test_a_trip_rule_whose_feed_marks_no_trip_for_bikes_is_warned_of(tmp_path) -> None:
