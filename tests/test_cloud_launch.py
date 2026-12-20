@@ -244,6 +244,21 @@ def test_fresh_is_passed_on_with_refire_and_refused_without_it(fake) -> None:
     assert refused.returncode == 2 and "--fresh goes with --refire" in refused.stderr
 
 
+def test_the_extras_are_off_unless_asked_for_and_passed_on_when_they_are(fake) -> None:
+    """--contours and --photon go to box-rebuild.sh; without them nothing extra is built
+    (and nothing is downloaded from GraphHopper: --photon is the owner's yes to that)."""
+    assert fake.run(URL).returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert "box_args=()" in ubuntu or "box_args=( )" in ubuntu, ubuntu
+    assert "--contours" not in ubuntu and "--photon" not in ubuntu
+
+
+def test_contours_and_photon_are_passed_to_the_box(fake) -> None:
+    assert fake.run(URL, "--contours", "--photon").returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert "box_args=(--contours --photon )" in ubuntu
+
+
 def test_the_box_script_sets_up_once_checks_out_the_commit_and_runs_box_rebuild(fake) -> None:
     assert fake.run(URL, "--beta", "--refire").returncode == 0
     root, ubuntu = fake.box_scripts()

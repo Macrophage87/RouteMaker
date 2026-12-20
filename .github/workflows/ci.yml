@@ -52,8 +52,10 @@ jobs:
           POSTGRES_PASSWORD: routemaker
         ports: ["5432:5432"]
         # Checked over TCP: the image's first-start server listens on the socket only, so a socket
-        # check can pass before the real server is up.
+        # check can pass before the real server is up. --init, as compose.yaml's postgis: an overrun
+        # check's orphaned pg_isready would otherwise be reaped by the postmaster as a crashed backend.
         options: >-
+          --init
           --health-cmd "pg_isready -h 127.0.0.1"
           --health-interval 2s
           --health-timeout 5s

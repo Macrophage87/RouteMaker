@@ -24,14 +24,8 @@ test("a card taller than the room keeps its top, the name and buttons, in view",
   assert.deepEqual(popupPan({ top: 300, left: 50, bottom: 900, right: 300 }, room), [0, 284]);
 });
 
-test("the station card is fitted when it opens and when its times come", () => {
-  const rail = readFileSync(new URL("../railInteraction.ts", import.meta.url), "utf8");
-  assert.match(rail, /fitCard\(popup\)[\s\S]*fillTimes\(times[^;]*;\s*fitCard\(popup\)/);
-});
-
+// The station card's fitting and its End here with no route are rendered in stationCard.test.tsx.
 test("Go with no route: a station card's End here rides there from Go's start", () => {
-  const rail = readFileSync(new URL("../railInteraction.ts", import.meta.url), "utf8");
-  assert.match(rail, /if \(options\.endFromHere\?\.\(\) === true && options\.pointCount\(\) === 0\) roles\.push\("end"\);/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   // Said as a pressed destination is ("Destination set"): pressed = true.
   assert.match(app, /role === "end" && modeRef\.current === "go" && pointsRef\.current\.length === 0\) \{[\s\S]{0,120}goToRef\.current\(point, place\.name, true\)/);

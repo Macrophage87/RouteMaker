@@ -6,18 +6,27 @@
  * zoom, bus stops only close in. A tap opens the station's card (railInteraction.ts), its times the system's.
  *
  * A stop a bike may not board at is drawn too, for walk + transit or a parked bike (the owner, 2026-12-18: "there's
- * options that don't require bikes, like walk plus transit"); its card says "No bikes", and a bus agency that states no
- * rule, taken as a bike on the rack, "Bike rule unclear".
+ * options that don't require bikes, like walk plus transit"), faded, its name too (the owner, 2026-12-20: "For the PRT,
+ * only high-platform stations are allowed to be boarded. Show the others, but give them a fade"; a bus that takes no
+ * bike the same): its card says "No bikes", and a bus agency that states no rule, taken as a bike on the rack, "Bike
+ * rule unclear", drawn as a stop that takes one.
+ *
+ * A station's name is drawn as Metro's: the same size and zooms, without a trailing "Station" (`stopLabel`; the feed's
+ * capitals are said as the name is written by the server, core.transit plain_case).
  *
  * Loaded the first time either rail switch is on (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
  * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
- * on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`).
+ * on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`). A station whose lines the agency's feed
+ * gives colours (the owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors") is a
+ * diamond of its lines' colours, one wedge each as Metro's circles, ringed dark on the light map and light on the dark;
+ * one whose lines have none is the same diamond in the one other-rail colour (OTHER_RAIL; the owner, 2026-12-20: "Pick
+ * a color for the other rail infrastructure"). No track lines are drawn ("Tracks just make things confusing").
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
 import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
-import { OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
+import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 
@@ -37,6 +46,9 @@ export const BUS_GRID = 0.05;
 export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
+/** A stop a bike may not board at: its icon or ring, and its name, this opaque; the name still 4.5:1 or more on the light map. */
+export const FADED_ICON = 0.4;
+export const FADED_NAME = 0.7;
 
 /** One stop as the API gives it. */
 export interface MapStop {
@@ -47,6 +59,8 @@ export interface MapStop {
   bus: boolean;
   /** Whether a bike boards here by the agency's rule (core.transit map_bike); absent from an older server: yes. */
   bike?: "yes" | "no" | "unclear";
+  /** A rail station's lines' colours, "#FB1303" (the feed's route_color); absent or empty where none. */
+  colors?: string[];
 }
 
 /** The card's system line: the system's name, then its bike word where a bike may not board or the rule is unclear. */
@@ -56,15 +70,45 @@ export function systemLabel(stop: Pick<MapStop, "system" | "bike">): string {
   return stop.system;
 }
 
-/** A station: a diamond, dark ringed in white on the light map, light ringed in dark on the dark map. */
-export function diamondIcon(pixelRatio = 2, dark = false): Raster {
+/** The colours of a station's diamond that are drawn: valid "#rrggbb" only, each once. */
+function lineColours(colours: readonly string[] | undefined): string[] {
+  return [...new Set((colours ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()))];
+}
+
+/** A station's icon name: the plain diamond, or one of its lines' colours ("transit-rail-stop:#fb1303,#00e9ff"). */
+export function stopIconId(colours?: readonly string[]): string {
+  const drawn = lineColours(colours);
+  return drawn.length > 0 ? `${STOP_ICON}:${drawn.join(",")}` : STOP_ICON;
+}
+
+/**
+ * A station: a diamond of its lines' colours, one wedge each from twelve o'clock clockwise split by thin white lines,
+ * or OTHER_RAIL where it has none, ringed as Metro's circles are (dark on the light map, light on the dark one), so a
+ * pale line (the T's Silver) keeps its edge.
+ */
+export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly string[]): Raster {
   const size = Math.round(DIAMOND_PX * pixelRatio);
   const c = size / 2;
-  const fill = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
-  const white = hexToRgb(dark ? OUTLINE : "#ffffff");
+  const own = lineColours(colours);
+  const lines = (own.length > 0 ? own : [OTHER_RAIL]).map(hexToRgb);
+  const ring = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
+  const white = hexToRgb("#ffffff");
+  const wedge = (2 * Math.PI) / Math.max(1, lines.length);
+  const gap = 0.5 * pixelRatio;
   return rasterise(size, pixelRatio, (x, y) => {
-    const d = Math.abs(x - c) + Math.abs(y - c);
-    return d > c ? null : d > c - 1.5 * pixelRatio ? white : fill;
+    const dx = x - c;
+    const dy = y - c;
+    const d = Math.abs(dx) + Math.abs(dy);
+    if (d > c) return null;
+    if (d > c - 1.5 * pixelRatio) return ring;
+    if (lines.length === 1) return lines[0];
+    for (let k = 0; k < lines.length; k += 1) {
+      const theta = k * wedge;
+      if (dx * Math.sin(theta) - dy * Math.cos(theta) > 0 && Math.abs(dx * Math.cos(theta) + dy * Math.sin(theta)) < gap) return white;
+    }
+    let angle = Math.atan2(dx, -dy);
+    if (angle < 0) angle += 2 * Math.PI;
+    return lines[Math.min(lines.length - 1, Math.floor(angle / wedge))];
   });
 }
 
@@ -92,6 +136,16 @@ export function stopsBox(west: number, south: number, east: number, north: numbe
   return `w=${w}&s=${s}&e=${e}&n=${n}&zoom=${bus ? BUS_MIN_ZOOM : RAIL_MIN_ZOOM}`;
 }
 
+/**
+ * A stop's name on the map: a station's as Metro's are, without a trailing "Station" ("South Hills Junction"), but where
+ * the word is the name ("Union Station", "Penn Station", an incline's "Lower Station"); a bus stop's as it is.
+ */
+export function stopLabel(stop: Pick<MapStop, "name" | "bus">): string {
+  const found = /^(.*\S)\s+Station$/i.exec(stop.name.trim());
+  if (stop.bus || !found || /(?:^|\s)(?:Penn|Union|Lower|Upper|Metro|at)$/i.test(found[1])) return stop.name;
+  return found[1];
+}
+
 const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : "r"}:${stop.lon},${stop.lat}`;
 
 /**
@@ -105,8 +159,13 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     const point: LonLat = [stop.lon, stop.lat];
     if (!stop.bus && drawn.some((s) => haversineM(s.point, point) <= SHARED_STATION_M)) continue;
     const id = idOf(stop);
-    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus });
-    features.push({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: point }, properties: { kind: "station", id, name: stop.name, bus: stop.bus } });
+    const colors = stop.bus ? [] : lineColours(stop.colors);
+    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(colors.length > 0 ? { colors } : {}) });
+    features.push({
+      type: "Feature" as const,
+      geometry: { type: "Point" as const, coordinates: point },
+      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, faded: stop.bike === "no", icon: stopIconId(colors) },
+    });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
 }
@@ -114,6 +173,8 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
 /** The layers, bottom first. */
 export function stopLayers(dark = darkMapOn()) {
   const bus = ["==", ["get", "bus"], true];
+  const faded = ["==", ["get", "faded"], true];
+  const fade = (opacity: number) => ["case", faded, opacity, 1];
   return [
     {
       id: BUS_STOPS,
@@ -126,6 +187,8 @@ export function stopLayers(dark = darkMapOn()) {
         "circle-color": dark ? OUTLINE : "#ffffff",
         "circle-stroke-color": dark ? OUTLINE_DARK_MAP : OUTLINE,
         "circle-stroke-width": 2,
+        "circle-opacity": fade(FADED_ICON),
+        "circle-stroke-opacity": fade(FADED_ICON),
       },
     },
     {
@@ -135,11 +198,12 @@ export function stopLayers(dark = darkMapOn()) {
       minzoom: RAIL_MIN_ZOOM,
       filter: ["!", bus],
       layout: {
-        "icon-image": STOP_ICON,
+        "icon-image": ["coalesce", ["get", "icon"], STOP_ICON],
         "icon-size": ["interpolate", ["linear"], ["zoom"], RAIL_MIN_ZOOM, 0.6, 14, 1, 17, 1.25],
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
       },
+      paint: { "icon-opacity": fade(FADED_ICON) },
     },
     {
       id: STOP_NAMES,
@@ -147,8 +211,10 @@ export function stopLayers(dark = darkMapOn()) {
       source: STOPS_SOURCE,
       minzoom: STOP_NAME_MIN_ZOOM,
       layout: {
-        // A station's name from city zoom; a bus stop's only at street level.
-        "text-field": ["step", ["zoom"], ["case", bus, "", ["get", "name"]], BUS_NAME_MIN_ZOOM, ["get", "name"]],
+        // A station's name from city zoom; a bus stop's only at street level. Where two crowd, a stop a bike boards at
+        // keeps its name (lower first).
+        "symbol-sort-key": ["case", faded, 1, 0],
+        "text-field": ["step", ["zoom"], ["case", bus, "", ["get", "label"]], BUS_NAME_MIN_ZOOM, ["get", "label"]],
         "text-font": [LABEL_FONT],
         "text-size": ["case", bus, STATION_NAME_SIZE - 4, STATION_NAME_SIZE],
         "text-anchor": "top",
@@ -156,7 +222,7 @@ export function stopLayers(dark = darkMapOn()) {
         "text-max-width": 8,
         "text-optional": true,
       },
-      paint: stationNamePaint(dark),
+      paint: { ...stationNamePaint(dark), "text-opacity": fade(FADED_NAME) },
     },
   ];
 }
@@ -169,11 +235,15 @@ export interface FlavourMap {
   setPaintProperty(id: string, name: string, value: unknown): void;
 }
 
-/** Draw the stops' icon and paint again for the base map's flavour, as railLayer.ts setRailFlavour does the stations. */
+/** The coloured diamonds made so far, by icon name: their colours, redrawn with the map's flavour. */
+const colouredIcons = new Map<string, string[]>();
+
+/** Draw the stops' icons and paint again for the base map's flavour, as railLayer.ts setRailFlavour does the stations. */
 export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boolean): void {
-  if (map.hasImage(STOP_ICON)) {
-    const { width, height, data } = diamondIcon(pixelRatio, dark);
-    map.updateImage(STOP_ICON, { width, height, data });
+  for (const [id, colours] of [[STOP_ICON, []] as [string, string[]], ...colouredIcons]) {
+    if (!map.hasImage(id)) continue;
+    const { width, height, data } = diamondIcon(pixelRatio, dark, colours);
+    map.updateImage(id, { width, height, data });
   }
   for (const layer of stopLayers(dark)) {
     if (!layer.paint || !map.getLayer(layer.id)) continue;
@@ -230,6 +300,14 @@ export function attachTransitStops(
     thinnedBy = drawn.map((s) => s.id).join();
     const next = stopFeatures(stops, drawn);
     stations = next.stations;
+    // Each set of lines' colours its diamond, made once.
+    for (const station of stations.values()) {
+      const id = stopIconId(station.colors);
+      if (id === STOP_ICON || map.hasImage(id)) continue;
+      colouredIcons.set(id, station.colors ?? []);
+      const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn(), station.colors);
+      map.addImage(id, { width, height, data }, { pixelRatio });
+    }
     (map.getSource(STOPS_SOURCE) as { setData?(data: unknown): void } | undefined)?.setData?.(next.data);
   }
 

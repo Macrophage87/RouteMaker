@@ -71,9 +71,6 @@ export function RailStationsLegend() {
         <Row label={t("Several lines: one slice each")}>
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
         </Row>
-        <Row label={t("Other rail (diamond)")}>
-          <path d="M8 1 15 8 8 15 1 8Z" style={{ fill: "var(--rail-ring)", stroke: "var(--bg)" }} />
-        </Row>
         <Row label={t("Bus stop (ring)")}>
           <circle cx="8" cy="8" r="4" style={{ ...RING, fill: "var(--bg)" }} strokeWidth="2" />
         </Row>

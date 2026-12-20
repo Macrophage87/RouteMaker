@@ -1,5 +1,5 @@
-"""A named way's line between two cross streets, or a trail's closed bridge, boardwalk, underpass
-or ford at one place, from OpenStreetMap (v0.31.0; one place, v0.33.1).
+"""A named way's line between two cross streets, or a trail's closed bridge, boardwalk, underpass,
+ford or tunnel at one place, from OpenStreetMap (v0.31.0; one place, v0.33.1).
 
 What `scripts/park_alerts.py between` and the closure agent (`core.closure_agent`) share: each
 cross street is looked up in Nominatim within the area, the pair of hits nearest each other
@@ -12,9 +12,9 @@ is drawn.
 A closure at one place (`spot`, v0.33.1): the owner, 2026-12-03, on Fairfax's park alerts
 ("The bridge at Pimmit View Park at the end of Storm Dr. will remain closed") going unplaced
 because they name no second place. The place is looked up the same way, the map is read round
-it, and the one bridge (boardwalk, underpass, ford) on a trail within `SPOT_RADIUS_M` of it is
-drawn, unless the map already closes it to bicycles. Where there is none, two are about as near,
-or the name is found at two places, nothing is drawn.
+it, and the one bridge (boardwalk, underpass, ford, tunnel) on a trail within `SPOT_RADIUS_M` of
+it is drawn, unless the map already closes it to bicycles. Where there is none, two are about as
+near, or the name is found at two places, nothing is drawn.
 
 No network here: `get_json(url)` is the caller's, so the tests pass saved answers.
 """
@@ -49,7 +49,7 @@ SPOT_HITS_APART_M = 2000.0
 # The trails a park's structure is on (a road's bridge is a road closure). One closed to bicycles
 # on the map counts when telling which is meant, but is not drawn: riders are kept off it already.
 TRAIL_HIGHWAYS = {"path", "cycleway", "footway", "bridleway", "track", "pedestrian"}
-STRUCTURES = ("bridge", "boardwalk", "underpass", "ford")
+STRUCTURES = ("bridge", "boardwalk", "underpass", "ford", "tunnel")
 
 GetJson = Callable[[str], object]
 
@@ -105,7 +105,7 @@ def _is(structure: str, tags: dict) -> bool:
         return bridge == "boardwalk" or str(tags.get("boardwalk", "no")).lower() == "yes"
     if structure == "bridge":
         return bridge not in ("no", "", "boardwalk")
-    if structure == "underpass":
+    if structure in ("underpass", "tunnel"):
         return str(tags.get("tunnel", "no")).lower() not in ("no", "")
     if structure == "ford":
         return str(tags.get("ford", "no")).lower() not in ("no", "")
