@@ -194,6 +194,30 @@ class TestCAndOCanal:
         (line,) = pa.trail_lines("gap", 9, 11)
         assert len(line) == len({tuple(p) for p in line})
 
+    def test_a_long_gap_range_is_one_line(self) -> None:
+        # The GAP turns back east in places: its pieces go in mile order, not by longitude.
+        for first, last in ((10, 60), (0, 150), (80, 140)):
+            assert len(pa.trail_lines("gap", first, last)) == 1, (first, last)
+        # No negative mile; Point State Park, its end, is mile 150 (the GAP Conservancy's).
+        gap = [t for t in json.loads(pa.TRAIL_MILES.read_text())["trails"] if "Allegheny" in t["n"]]
+        assert min(t["s"] for t in gap) == 0
+        (end,) = pa.trail_lines("gap", 149, 150)
+        assert pa._metres(end[-1], (-80.0132, 40.4419)) < 100
+
+    def test_the_c_and_o_lines_are_as_before_the_gap(self) -> None:
+        """The C&O's lines (and so its closures' keys) are what `towpath_lines` gave before the
+        GAP was added: its pieces are neither joined nor reordered."""
+        import random
+
+        data = json.loads(pa.TRAIL_MILES.read_text())
+        rng = random.Random(1)
+        for _ in range(300):
+            a, b = round(rng.uniform(0, 110), 1), round(rng.uniform(0, 110), 1)
+            if rng.random() < 0.2:
+                b = a
+            old = _towpath_lines_before_gap(a, b, data)
+            assert pa.trail_lines("choh", a, b, data) == old, (a, b)
+
     def test_a_piece_boundary_adds_no_empty_line_and_a_reversed_range_reads_the_same(
         self,
     ) -> None:
@@ -386,3 +410,31 @@ def test_a_road_matches_its_maps_name_written_out_or_shortened() -> None:
 def test_a_quadrant_tells_two_streets_apart() -> None:
     assert pa._named({"name": "4th Street Northwest"}, "Fourth Street NW")
     assert not pa._named({"name": "4th Street Southwest"}, "Fourth Street NW")
+
+
+def _towpath_lines_before_gap(first_mile: float, last_mile: float, data: dict) -> list[list]:
+    """park_alerts.towpath_lines as it was before the GAP."""
+    low, high = sorted((first_mile * pa.MILE_M, last_mile * pa.MILE_M))
+    if high - low < 1.0:
+        low, high = low - 50.0, high + 50.0
+    out = []
+    for trail in data.get("trails") or []:
+        if "chesapeake and ohio canal" not in str(trail.get("n", "")).lower():
+            continue
+        along = float(trail.get("s") or 0.0)
+        points = [tuple(p) for p in trail.get("l") or []]
+        cut: list[tuple[float, float]] = []
+        for a, b in zip(points, points[1:], strict=False):
+            length = pa._metres(a, b)
+            start, end = along, along + length
+            if end > low and start < high and length > 0:
+                if not cut:
+                    cut.append(pa._between(a, b, max(0.0, (low - start) / length)))
+                point = pa._between(a, b, min(1.0, (high - start) / length))
+                if point != cut[-1]:
+                    cut.append(point)
+            along = end
+        if len(cut) >= 2:
+            out.append([list(p) for p in cut])
+    out.sort(key=lambda line: -line[0][0])
+    return out

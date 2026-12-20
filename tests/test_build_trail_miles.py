@@ -355,13 +355,18 @@ def test_a_trail_with_anchors_and_no_mile_zero_starts_from_its_anchors(monkeypat
     monkeypatch.setattr(
         mod,
         "MILE_ANCHORS",
-        {"anchored trail": ((LON, 38.95 - 0.1 * MILE_DEG, 0), (LON, 38.95 - 2.1 * MILE_DEG, 2))},
+        {
+            "anchored trail": (
+                (LON, 38.95 - 0.1 * MILE_DEG, 1.1),
+                (LON, 38.95 - 2.1 * MILE_DEG, 3.1),
+            )
+        },
     )
     way = [(i, LON, 38.95 - i * MILE_DEG / 2) for i in range(6)]  # 2.5 miles south
     trails, _, _ = mod.build([], {"Anchored Trail": [way]})
     assert [t.name for t in trails] == ["Anchored Trail"]
     assert trails[0].line[0] == (LON, 38.95)
-    assert trails[0].start_m == pytest.approx(-0.1 * mod.METRES_PER_MILE, abs=5)
+    assert trails[0].start_m == pytest.approx(mod.METRES_PER_MILE, abs=5)
 
 
 def test_over_the_size_budget_the_build_fails_and_writes_nothing(tmp_path, capsys):

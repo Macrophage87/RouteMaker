@@ -137,8 +137,7 @@ class Source:
     key: str
     name: str
     page: str
-    # Where its places are, for the map search: one place Nominatim can find ("Fairfax County,
-    # Virginia"). "Pennsylvania and Maryland" finds nothing, so no place on the page is found.
+    # One place Nominatim can find ("Fairfax County, Virginia"), never two.
     area: str
     alerts_only: bool = False  # an NPS unit read by its alerts alone (`NPS_UNITS`)
     # The map area (coverage name) its places are in; None for the home area.
@@ -514,9 +513,9 @@ For each closure give:
   place's name alone ("Storm Dr." for "at the end of Storm Dr."), to_place is "" (also where the
   other end is named only loosely, like "the school campus"), and way is the trail's name, or the
   park's where the page names no trail. Otherwise "".
-- mileposts: where the page places it on a trail by its mileposts (the C&O Canal towpath, the
-  Great Allegheny Passage (GAP), any trail), the two mileposts that bound it (e.g. [4.7, 5.2]),
-  or the one mile the page gives twice ("GAP Mile 88": [88, 88]); otherwise [].
+- mileposts: for the C&O Canal towpath, the Great Allegheny Passage (GAP) or any trail the page
+  places by its mileposts, the two mileposts that bound it, e.g. [4.7, 5.2]; one mile as [88, 88];
+  otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
   where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
@@ -930,7 +929,7 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
     """The closure's lines, or None where it cannot be drawn. A failed map read raises."""
     way = str(found.get("way") or "").strip()
     miles = [float(m) for m in found.get("mileposts") or [] if isinstance(m, int | float)]
-    if miles and source.key in pa.MILE_TRAILS:
+    if source.key in pa.MILE_TRAILS and miles:
         return pa.trail_lines(source.key, min(miles), max(miles)) or None
     if miles and way:
         # Another trail with a mile line (trail-miles.json); else its cross streets, below.

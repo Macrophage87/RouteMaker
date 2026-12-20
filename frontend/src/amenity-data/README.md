@@ -347,22 +347,19 @@ I-495, I-270) are among the markers. 25,052 bytes, sha256
 | Washington & Old Dominion Trail | 1 | 1 (0.10 at Shirlington) |
 | Capital Crescent Trail | 0 | 1 (0 at Georgetown, 7.5 mi to Bethesda) |
 | Great Allegheny Passage (2026-12-20, below) | 17 | 30 (0 at Cumberland; 5-mile pieces, from posts and anchors) |
-| Montour Trail (2026-12-20, below) | 0 | 10 (-0.08 near Coraopolis; 5-mile pieces, from the Council's posts) |
+| Montour Trail (2026-12-20, below) | 0 | 10 (0 at Coraopolis; 5-mile pieces, from the Council's posts) |
 | Mount Vernon Trail (2026-12-20, below) | 0 | 1 (0 at the Mount Vernon estate, 18.0 mi) |
 
-2026-12-20: the Great Allegheny Passage's lines (30 pieces of 5 miles, each with
-its own `s`, Cumberland to Pittsburgh) and its 17 Maryland posts were added by
-hand, made with the script's own code from OSM's two GAP route relations
-(1369277, 2962355) and the posts, read from the OSM API that day, so the closure
-agent can place the GAP's alerts by mile. The next full build, with
-`RM_COVERAGE_AREAS` naming `western-md-pittsburgh`, replaces them.
+2026-12-20: GAP lines (Cumberland to Pittsburgh, 5-mile pieces) and its 17 Maryland posts
+added by hand from OSM relations 1369277 and 2962355. The next full build with
+`western-md-pittsburgh` replaces them.
 
-2026-12-20, the same way: the Mount Vernon Trail's line (relation 1161688, 18.0 mi
+2026-12-20, likewise: the Mount Vernon Trail's line (relation 1161688, 18.0 mi
 from mile 0 at the Mount Vernon estate, the National Park Service's "Mount Vernon
 Trail Mile 0") and the Montour Trail's (relation 2273484, 10 pieces, 46.7 mi from
 Coraopolis to Clairton, its miles following the Montour Trail Council's own posts
-every 5 miles, `MILE_ANCHORS`). 77,706 bytes (from 64,879), sha256
-`514a7ef392cdc9e10fb7c0094fe39a3977d71fb47dfdd423c1997a2b7ad070a9`.
+every 5 miles, `MILE_ANCHORS`). 77,700 bytes (from 64,876), sha256
+`4db330cdbb5900cd12015f9ef8d67ffefa97ed6f34757616e84b8f6f7ce3a625`.
 Not added, with no published mile 0 found from the agency: the Western Maryland
 Rail Trail (two numberings on Maryland DNR's pages), the Legacy Trail (the county's
 page could not be read), the Baltimore & Annapolis Trail (the county's own page not

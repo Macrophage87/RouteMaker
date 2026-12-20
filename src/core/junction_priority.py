@@ -9,8 +9,9 @@ legs' levels on the live map, the owner's tiers (he may revise them):
   sidewalks and crosswalks joining: nothing to cross), or the junction is rated already
   (`JunctionRater` holds one of its nodes) and its facts have not moved since
   (`JunctionRatedFacts.changed` empty).
-- **1**: a calm leg (level 2.5 or less, road or path) meets a busy one (3 or more), or a ramp or
-  slip lane is there: where the formula is most often wrong and riders most often cross.
+- **1**: a calm leg (level 2.5 or less, road or path) meets a busy one (a car road rated 3 or
+  more), or a ramp or slip lane is there: where the formula is most often wrong and riders most
+  often cross.
 - **2**: any other junction with a leg at 3 or more.
 - **3**: quiet junctions (every leg 2.5 or less), grouped by a signature of their traits as the
   first run grouped its quiet ones (`signature`): one representative a group is rated, and its
@@ -34,16 +35,20 @@ COMPLEX_FLAGS = ("ramp_meets_surface", "slip_or_link_leg", "divided_crosses_divi
 
 
 def _legs(item: Mapping) -> list[tuple[bool, bool, float | None, int]]:
-    """Each leg: (rideable, a car road, its hardest level, its largest count)."""
+    """Each leg: (rideable, a car road, its hardest level, its largest count). A car road's
+    level is its roads' alone: a sidewalk or crosswalk beside it (often rated 4) is not
+    traffic, and counting it put some 39,700 driveway-meets-sidewalk junctions in tier 1 (the
+    2026-12-20 list)."""
     out = []
     for leg in item.get("legs") or []:
         arms = leg.get("arms") or []
-        levels = [a["level"] for a in arms if a.get("level") is not None]
+        roads = [a for a in arms if a.get("class") in ji.ROAD_CLASSES]
+        levels = [a["level"] for a in (roads or arms) if a.get("level") is not None]
         counts = [a.get("aadt") or 0 for a in arms]
         out.append(
             (
                 any(a.get("open_to_bikes", True) for a in arms),
-                any(a.get("class") in ji.ROAD_CLASSES for a in arms),
+                bool(roads),
                 max(levels) if levels else None,
                 max(counts, default=0),
             )
@@ -74,7 +79,7 @@ def tier_of(item: Mapping) -> tuple[str, str]:
     flags = item.get("flags") or {}
     if flags.get("ramp_meets_surface") or flags.get("slip_or_link_leg"):
         return "1", "a ramp or slip lane"
-    busy = any(level is not None and level >= BUSY for _, _, level, _ in legs)
+    busy = any(car and level is not None and level >= BUSY for _, car, level, _ in legs)
     calm = any(level is not None and level <= CALM for rideable, _, level, _ in legs if rideable)
     if busy and calm:
         return "1", "a calm leg meets a busy one"

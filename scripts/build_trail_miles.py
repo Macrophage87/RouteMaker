@@ -81,17 +81,13 @@ Vernon Trail Mile 0"). Other trails (the Custis Trail) are left out until their
 posts' numbering is checked; their mapped posts still work. A rider's computed
 mile is said as "about mile 3.2", never as a post.
 
-A trail in ROUTE_TRAILS (the GAP, 2026-12-20) is drawn from its OSM route
-relations' ways, whatever their names (the GAP runs as the Eliza Furnace Trail
-and over the Hot Metal Bridge into Pittsburgh), not from the ways of its name.
-A trail in MILE_ANCHORS has places whose posted mile is known: its line is cut
-into pieces of at most PIECE_M (5 miles), each with its own `s`, its miles
-following the posts and those places, linear between them. Where a long trail's
-measured miles drift from its posts (the GAP's run about a mile over in
-Pennsylvania), one `s` would put a closure at "GAP Mile 88" a mile out. A
-trail with MILE_ANCHORS and no MILE_ZERO (the Montour Trail, whose posts the
-Montour Trail Council publishes but OSM does not map) is turned and started
-from its anchors as from posts.
+ROUTE_TRAILS trails (the GAP, the Mount Vernon and Montour trails) are drawn
+from their OSM route relations, whatever the ways' names. MILE_ANCHORS trails
+are cut into PIECE_M pieces whose `s` follows the posts and anchors, since the
+GAP's measured miles run about 1.2 over its posts in Pennsylvania. A MILE_ANCHORS
+trail with no MILE_ZERO (the Montour Trail, whose posts the Montour Trail Council
+publishes but OSM does not map) is turned and started from its anchors as from
+posts.
 
 Run from the repository root with the development venv (osmium is in
 requirements-dev.txt):
@@ -99,9 +95,6 @@ requirements-dev.txt):
     RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh \\
     .venv311/bin/python scripts/build_trail_miles.py \\
         --pbf <DATA_ROOT>/extracts/source.osm.pbf
-
-(RM_COVERAGE_AREAS names the areas whose boxes are kept, as the map's; the GAP
-is in western-md-pittsburgh.)
 
 It writes frontend/src/amenity-data/trail-miles.json
 (frontend/src/amenity-data/README.md, "Trail mile markers"), and fails
@@ -171,13 +164,13 @@ ROUTE_TRAILS = {
     1161688: "Mount Vernon Trail",
     2273484: "Montour Trail",
 }
-# Places whose posted mile is known, besides the trail's mapped posts (the GAP has them for miles
-# 1-17, in Maryland): (lon, lat, posted mile), each within ANCHOR_NEAR_M of the line. The GAP's
-# measured miles from Cumberland ran about 1.2 over its posts in Pennsylvania (2026-12-20).
+# Known posted miles off the mapped posts: (lon, lat, mile).
 MILE_ANCHORS = {
     "great allegheny passage": (
         (-79.5960, 39.9939, 87.0),  # the Sheepskin Trail's junction, Dunbar
         (-79.8535, 40.3826, 136.0),  # the Port Perry Flyover
+        # Its end at Point State Park: "150 miles ... Cumberland, Md. to Pittsburgh" (gaptrail.org)
+        (-80.0132, 40.4419, 150.0),
     ),
     # The main line's posts every 5 miles from mile 0 (Coraopolis), as the Montour Trail Council's
     # own map places them ("Mile Markers" layer of https://montourtrail.org/maps-v-2/, 2026-12-20).
@@ -532,7 +525,7 @@ def calibrated(
     along = 0.0
     total = line_length(line)
     for piece in cut(line, [PIECE_M * k for k in range(1, int(total // PIECE_M) + 1)]):
-        out.append((round(posted_at(along)), piece))
+        out.append((max(0, round(posted_at(along))), piece))  # never a negative mile
         along += line_length(piece)
     return out
 

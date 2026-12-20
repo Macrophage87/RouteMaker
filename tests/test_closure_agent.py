@@ -318,9 +318,7 @@ def _gap_alert(way: str, mile: float, reason: str, structure: str = "") -> dict:
 
 
 def test_the_gaps_fully_obstructed_alerts_are_drawn_by_their_miles(monkeypatch) -> None:
-    """The owner, 2026-12-20: "Known closures on the GAP aren't on the map." Its alerts name a
-    mile ("(GAP Mile 88)") and towns 11 miles apart, so they are drawn from its mile line, about
-    half a mile either side of the mile (`park_alerts.MILE_TRAILS`), with no map search."""
+    """GAP alerts name one mile; drawn from the mile line, no map search."""
     monkeypatch.setattr(agent, "place", PLACE)
     source = agent.BY_KEY["gap"]
     text = agent.read(source, get=lambda url: GAP_PAGE)
