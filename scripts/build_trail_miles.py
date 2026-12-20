@@ -74,15 +74,25 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
 
 MILE_ZERO holds only the trails whose mile 0 is known: the C&O Canal towpath
 (Georgetown, at Rock Creek's mouth; the canal's own mileage), the Capital
-Crescent Trail (Georgetown), the Metropolitan Branch Trail (Union Station) and
-the W&OD (Shirlington). Other trails (the Mount Vernon Trail, the Custis
-Trail) are left out until their posts' numbering is checked; their mapped
-posts still work. A rider's computed mile is said as "about mile 3.2", never
-as a post.
+Crescent Trail (Georgetown), the Metropolitan Branch Trail (Union Station), the
+W&OD (Shirlington), the Great Allegheny Passage (Cumberland) and the Mount
+Vernon Trail (the Mount Vernon estate, the National Park Service's "Mount
+Vernon Trail Mile 0"). Other trails (the Custis Trail) are left out until their
+posts' numbering is checked; their mapped posts still work. A rider's computed
+mile is said as "about mile 3.2", never as a post.
+
+ROUTE_TRAILS trails (the GAP, the Mount Vernon and Montour trails) are drawn
+from their OSM route relations, whatever the ways' names. MILE_ANCHORS trails
+are cut into PIECE_M pieces whose `s` follows the posts and anchors, since the
+GAP's measured miles run about 1.2 over its posts in Pennsylvania. A MILE_ANCHORS
+trail with no MILE_ZERO (the Montour Trail, whose posts the Montour Trail Council
+publishes but OSM does not map) is turned and started from its anchors as from
+posts.
 
 Run from the repository root with the development venv (osmium is in
 requirements-dev.txt):
 
+    RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh \\
     .venv311/bin/python scripts/build_trail_miles.py \\
         --pbf <DATA_ROOT>/extracts/source.osm.pbf
 
@@ -128,6 +138,10 @@ _GEORGETOWN_LOCK = (-77.0577, 38.9008)  # C&O Canal mile 0, Rock Creek's mouth
 _CCT_ZERO = (-77.0680, 38.9030)  # Georgetown, Water Street
 _MBT_ZERO = (-77.0060, 38.8990)  # Union Station
 _WOD_ZERO = (-77.0870, 38.8440)  # Shirlington
+_GAP_ZERO = (-78.7630, 39.6493)  # Cumberland, where the GAP meets the C&O
+# The National Park Service's "Mount Vernon Trail Mile 0", at the Mount Vernon estate
+# (https://www.nps.gov/places/mount-vernon-trail-mile-0.htm; its point from the NPS places API).
+_MVT_ZERO = (-77.0851, 38.7136)
 MILE_ZERO = {
     "chesapeake and ohio canal towpath": _GEORGETOWN_LOCK,
     "c and o canal towpath": _GEORGETOWN_LOCK,
@@ -138,7 +152,44 @@ MILE_ZERO = {
     "washington and old dominion railroad trail": _WOD_ZERO,
     "w and od trail": _WOD_ZERO,
     "w and od railroad regional park": _WOD_ZERO,
+    "great allegheny passage": _GAP_ZERO,
+    "mount vernon trail": _MVT_ZERO,
 }
+# Trails drawn from their OSM route relations (see the docstring): {relation id: name}. The GAP's
+# Maryland and Pennsylvania relations, the Mount Vernon Trail's (it runs on Alexandria's streets)
+# and the Montour Trail's main line (its spurs are relations of their own, left out).
+ROUTE_TRAILS = {
+    1369277: "Great Allegheny Passage",
+    2962355: "Great Allegheny Passage",
+    1161688: "Mount Vernon Trail",
+    2273484: "Montour Trail",
+}
+# Known posted miles off the mapped posts: (lon, lat, mile).
+MILE_ANCHORS = {
+    "great allegheny passage": (
+        (-79.5960, 39.9939, 87.0),  # the Sheepskin Trail's junction, Dunbar
+        (-79.8535, 40.3826, 136.0),  # the Port Perry Flyover
+        # Its end at Point State Park: "150 miles ... Cumberland, Md. to Pittsburgh" (gaptrail.org)
+        (-80.0132, 40.4419, 150.0),
+    ),
+    # The main line's posts every 5 miles from mile 0 (Coraopolis), as the Montour Trail Council's
+    # own map places them ("Mile Markers" layer of https://montourtrail.org/maps-v-2/, 2026-12-20).
+    "montour trail": (
+        (-80.14512, 40.50487, 0.0),
+        (-80.18637, 40.45798, 5.0),
+        (-80.26801, 40.44084, 10.0),
+        (-80.27601, 40.38935, 15.0),
+        (-80.25816, 40.33532, 20.0),
+        (-80.18301, 40.31702, 25.0),
+        (-80.10878, 40.29790, 30.0),
+        (-80.03650, 40.28917, 35.0),
+        (-79.96472, 40.27455, 40.0),
+        (-79.90152, 40.29848, 45.0),
+    ),
+}
+ANCHOR_NEAR_M = 100.0  # our default
+# A calibrated trail's pieces: our default, unmeasured (the GAP's drift is under 0.1 mi a piece).
+PIECE_M = 5 * METRES_PER_MILE
 MILE_ZERO_NEAR_M = 1500.0  # about a mile
 # Over this the front end's offline copy grows too much; the build fails.
 SIZE_BUDGET = 600_000
@@ -418,6 +469,67 @@ def orient(
     return line, 0
 
 
+def cut(line, at: list[float]) -> list[list[tuple[float, float]]]:
+    """The line cut at these metres along it (each cut point in both pieces)."""
+    pieces: list[list[tuple[float, float]]] = []
+    current = [tuple(line[0])]
+    marks = sorted(m for m in at if 0 < m < line_length(line))
+    along = 0.0
+    for a, b in pairwise(line):
+        length = metres(a, b)
+        while marks and marks[0] < along + length:
+            share = (marks.pop(0) - along) / length
+            point = (
+                round(a[0] + (b[0] - a[0]) * share, 5),
+                round(a[1] + (b[1] - a[1]) * share, 5),
+            )
+            if point != current[-1]:
+                current.append(point)
+            pieces.append(current)
+            current = [point]
+        if tuple(b) != current[-1]:
+            current.append(tuple(b))
+        along += length
+    pieces.append(current)
+    return [p for p in pieces if len(p) >= 2]
+
+
+def calibrated(
+    line, start: int, markers: list[Marker], anchors
+) -> list[tuple[int, list[tuple[float, float]]]]:
+    """(s, piece) for each PIECE_M of the line, its miles following the trail's posts on the line
+    and its MILE_ANCHORS (see the docstring), linear between them and flat past the last. `start`
+    is `orient`'s, the line's first point's posted metres."""
+    found = [(0.0, float(start))]
+    near = [(m.lon, m.lat, m.mile, LINE_MARKER_M) for m in markers]
+    near += [(lon, lat, mile, ANCHOR_NEAR_M) for lon, lat, mile in anchors]
+    for lon, lat, mile, within in near:
+        off, along = project(line, (lon, lat))
+        if off <= within:
+            found.append((along, mile * METRES_PER_MILE))
+    points: list[tuple[float, float]] = []
+    for along, posted in sorted(found):
+        if not points or posted > points[-1][1]:  # a stray post that runs backwards is left out
+            points.append((along, posted))
+
+    def posted_at(along: float) -> float:
+        if along >= points[-1][0]:
+            return along + points[-1][1] - points[-1][0]
+        for (a0, p0), (a1, p1) in pairwise(points):
+            if a0 <= along <= a1:
+                share = (along - a0) / (a1 - a0) if a1 > a0 else 0.0
+                return along + (p0 - a0) + share * ((p1 - a1) - (p0 - a0))
+        return along + start
+
+    out = []
+    along = 0.0
+    total = line_length(line)
+    for piece in cut(line, [PIECE_M * k for k in range(1, int(total // PIECE_M) + 1)]):
+        out.append((max(0, round(posted_at(along))), piece))  # never a negative mile
+        along += line_length(piece)
+    return out
+
+
 class _Grid:
     """Trail segments by 0.005-degree cell (about 500 m), for the nearest-trail test."""
 
@@ -494,23 +606,45 @@ def build(
     line_ways = ways if line_ways is None else line_ways
     for name in sorted(line_ways):
         zero = MILE_ZERO.get(trail_key(name))
+        anchors = MILE_ANCHORS.get(trail_key(name))
+        posts = by_trail.get(name, [])
+        if anchors and zero is None:
+            posts = posts + [Marker("", x, y, mile, name) for x, y, mile in anchors]
         for line in trail_lines(line_ways[name]):
             if line_length(line) < TRAIL_MIN_M:
                 continue
             # Simplified first, so the start is measured along the line the front end measures.
-            oriented = orient(simplify(line), by_trail.get(name, []), zero)
+            oriented = orient(simplify(line), posts, zero)
             if oriented is None:
                 continue
             short, start = oriented
-            trails.append(Trail(name, start, tuple((round(x, 5), round(y, 5)) for x, y in short)))
+            pieces = (
+                [(start, short)]
+                if anchors is None
+                else calibrated(short, start, by_trail.get(name, []), anchors)
+            )
+            for s, piece in pieces:
+                trails.append(Trail(name, s, tuple((round(x, 5), round(y, 5)) for x, y in piece)))
     return trails, kept, lost
 
 
 def read_extract(path: Path) -> tuple[list[Marker], Ways, list, Ways]:
     """The marker candidates, the named trail ways, the main roads, and the trail ways the
-    lines are drawn from, in the coverage box."""
+    lines are drawn from (a ROUTE_TRAILS trail's from its relations), in the coverage box."""
     import osmium
 
+    route_ways: dict[int, str] = {}
+
+    class Routes(osmium.SimpleHandler):
+        def relation(self, r):
+            name = ROUTE_TRAILS.get(r.id)
+            if name:
+                for m in r.members:
+                    if m.type == "w":
+                        route_ways[m.ref] = name
+
+    Routes().apply_file(str(path))
+    routed = {trail_key(n) for n in ROUTE_TRAILS.values()}
     markers: list[Marker] = []
     ways: Ways = defaultdict(list)
     line_ways: Ways = defaultdict(list)
@@ -533,19 +667,24 @@ def read_extract(path: Path) -> tuple[list[Marker], Ways, list, Ways]:
                 return
             tags = dict(w.tags)
             road = tags["highway"] in MAIN_ROADS
-            if not road and not is_trail(tags):
+            route = route_ways.get(w.id)
+            if not road and not route and not is_trail(tags):
                 return
             nodes = [
                 (nd.ref, nd.location.lon, nd.location.lat) for nd in w.nodes if nd.location.valid()
             ]
             if len(nodes) < 2 or not any(in_box(x, y) for _, x, y in nodes):
                 return
+            if route:
+                line_ways[route].append(nodes)
             if road:
                 roads.append(nodes)
                 return
+            if not is_trail(tags):
+                return
             name = water._text(tags.get("name"))
             ways[name].append(nodes)
-            if is_line_way(tags):
+            if is_line_way(tags) and trail_key(name) not in routed:
                 line_ways[name].append(nodes)
 
     Handler().apply_file(str(path), locations=True)

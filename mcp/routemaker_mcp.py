@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.44.0"
+SERVER_VERSION = "0.45.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -88,6 +88,58 @@ TEST_SCHEMA = {
 TEST_CALL: contextvars.ContextVar[bool] = contextvars.ContextVar("TEST_CALL", default=False)
 # The tools that take `test` (a revision of an archived route stays archived on its own).
 TEST_TOOLS = ("plan_route", "plan_metro_loop", "open_link")
+# `think` (the owner, 2026-12-19: "Especially on the MCP server, we should offer a 'time to
+# think' option"; a multi-day trip can wait for a better route, a commute cannot). Where the
+# plan's calm search ran out of time or did not run on a trip this long, the site's later look
+# (core/calmer_later.py: at the lowest priority, giving way to riders' plans; nothing kept past
+# two minutes, or five where every point is a place name, think_header) is started for it, and
+# the same call sent again answers its calmer route, or that the first call's draft stands.
+THINK_SCHEMA = {
+    "type": "boolean",
+    "description": (
+        "true for a trip that can wait: look longer for a calmer route. If the answer has"
+        " retry_after_s, send the same call again then. Default false."
+    ),
+}
+# Set while plan_route runs with `think` (plan_once): the call's first plan thinks, and says how
+# in "state" (looking, found, none, or done where no look was started).
+THINK: contextvars.ContextVar[dict | None] = contextvars.ContextVar("THINK", default=None)
+# What plan_route's answer says of `think`, by THINK's state.
+THOUGHT = {
+    "looking": "a longer look for a calmer route has started: send the same call again after"
+    " retry_after_s",
+    "found": "found a calmer route: use this draft, not the first; don't send again",
+    "replanned": "the calmer route was re-planned to add a station or drop an out-and-back;"
+    " use this draft",
+    "none": "no calmer route: the first call's draft stands; don't send again",
+    "done": "no further look: the calm search finished or the planner was busy",
+}
+
+
+def think_header(typed: bool) -> dict:
+    """The header that asks the site for the later look (core.calmer_later.HEADER): `typed`
+    only where every point was given as a place, address or station name (`think_typed`), since
+    coordinates may be the rider's location (the owner, 2026-12-19: "Longer for typed places"
+    only where no point is); else "1", kept two minutes. `X-Calmer-Think`: a trip that can wait,
+    so a typed look may search longer however long the trip."""
+    return {"X-Calmer-Later": "typed" if typed else "1", "X-Calmer-Think": "1"}
+
+
+def think_typed(points_given) -> bool:
+    """Whether every point the call gave is a name (a string), none coordinates."""
+    return bool(points_given) and all(isinstance(point, str) for point in points_given)
+
+
+# When the first answer asks for the call again, how long the call sent again waits for the look
+# to end, and how often it asks: the look ends within two or five minutes of the first call's
+# arrival, so a call sent again waits a good part of it out. Our defaults, unmeasured.
+THINK_RETRY_S = 10
+THINK_WAIT_S = 35.0
+THINK_POLL_S = 2.0
+# How long a look's token is kept from the first plan's start: the look's own two minutes
+# (core.calmer_later.KEEP_S), or five for names alone (KEEP_TYPED_S).
+THINK_KEEP_S = 120.0
+THINK_KEEP_TYPED_S = 300.0
 PLAN_BUDGET_S = 48  # the longest one plan can take: the site's long-plan budget, and a little
 # Another plan starts while one more as long as the longest timed so far, by this factor and
 # these seconds over, still fits before the call's deadline (as _best_order always has; the
@@ -197,6 +249,23 @@ MIN_GAP_MI = 2.0
 
 class ToolError(Exception):
     """A refusal to show the model as the tool's answer, not a protocol error."""
+
+
+class Thinking(ToolError):
+    """The later look for a calmer route (`think`) is still running: send the same call again
+    after `retry_after_s`."""
+
+    def __init__(self, retry_after_s: int):
+        self.retry_after_s = max(1, int(retry_after_s))
+        super().__init__(
+            f"Still looking for a calmer route; send the same call again in"
+            f" {self.retry_after_s} s. The first call's draft stands meanwhile."
+        )
+
+
+class NoCalmer(Exception):
+    """The later look (`think`) found no calmer route: the call answers THOUGHT["none"] and
+    makes no new draft."""
 
 
 class Busy(ToolError):
@@ -589,12 +658,14 @@ class Api:
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise ToolError(f"could not reach {self.base}: {error}") from None
 
-    def route(self, body: dict) -> dict:
+    def route(self, body: dict, headers: dict | None = None) -> dict:
         """POST /api/route, waiting out one busy answer (a 429, or a 503 that is not a long
-        ride that ran out of time) for its Retry-After, up to 30 s."""
+        ride that ran out of time) for its Retry-After, up to 30 s. `headers`: think_header
+        where the plan thinks."""
+        asked = headers
         for attempt in range(2):
             status, payload, headers = self._request(
-                "POST", "/api/route", body, timeout=ROUTE_TIMEOUT_S
+                "POST", "/api/route", body, headers=asked, timeout=ROUTE_TIMEOUT_S
             )
             if status == 200 and isinstance(payload, dict):
                 return payload
@@ -615,6 +686,35 @@ class Api:
                 )
             raise ToolError(refusal(status, message or payload))
         raise Busy("The route planner", math.ceil(retry_after(headers, 5.0)))
+
+    def calmer(self, token: str) -> dict:
+        """GET /api/route/calmer/{token}: what the later look found (`state`, and `route`)."""
+        status, payload, _ = self._request(
+            "GET", "/api/route/calmer/" + urllib.parse.quote(token, safe="")
+        )
+        return payload if status == 200 and isinstance(payload, dict) else {"state": "none"}
+
+    def thought(self, body: dict) -> str | None:
+        """The later look's token for a plan of `body` this rider asked to think about, while
+        its minutes last."""
+        now = time.monotonic()
+        self._thoughts = {k: v for k, v in getattr(self, "_thoughts", {}).items() if v[0] > now}
+        kept = self._thoughts.get(_body_key(body))
+        return kept[1] if kept else None
+
+    def keep_thought(
+        self, body: dict, token: str | None, started: float = 0.0, typed: bool = False
+    ) -> None:
+        """Keep the look's token for `body` until its time from `started` (the plan's
+        time.monotonic(); THINK_KEEP_S, or THINK_KEEP_TYPED_S for names alone) is up, or forget
+        it."""
+        thoughts = getattr(self, "_thoughts", {})
+        if token is None:
+            thoughts.pop(_body_key(body), None)
+        else:
+            keep_s = THINK_KEEP_TYPED_S if typed else THINK_KEEP_S
+            thoughts[_body_key(body)] = (started + keep_s, token)
+        self._thoughts = thoughts
 
     def geocode(self, query: str, near: tuple[float, float] | None = None) -> list[dict]:
         params = {"q": query, "limit": 5}
@@ -5205,11 +5305,54 @@ def plan_once(api, stations, points, vias, preset, options, limit_mi) -> Plan:
     elif preset in TWO_POINT_PRESETS and len(points) != 2:
         raise ToolError(f"{preset} plans from a start and an end only")
     sent = request_body(points, vias, preset, options)
-    answer = api.route(sent)
+    answer = thought_route(api, sent)
     check = metro_check(answer["geometry"]["coordinates"], limit_mi, stations) if limit_mi else None
     names = dict(options.get("stop_names") or {})
     details = dict(options.get("stop_details") or {})
     return Plan(list(points), list(vias), preset, answer, check, sent, names, details)
+
+
+def _body_key(body: dict) -> str:
+    return json.dumps(body, sort_keys=True, separators=(",", ":"))
+
+
+def thought_route(api, sent: dict) -> dict:
+    """`api.route(sent)`, but the call's first plan with `think` (THINK) asks for the site's
+    later look, or, sent again while one is kept for the same body, answers its calmer route
+    (kept in THINK's "route"). Raises `Thinking` while the look still runs after THINK_WAIT_S
+    (or the call's deadline), and `NoCalmer` where it found none."""
+    think = THINK.get()
+    if think is None or "state" in think:
+        return api.route(sent)
+    token = api.thought(sent)
+    if token is None:
+        started = time.monotonic()
+        typed = bool(think.get("typed"))
+        answer = api.route(sent, think_header(typed))
+        later = (answer.get("calm_search") or {}).get("later")
+        if later:
+            api.keep_thought(sent, later, started, typed)
+        think["state"] = "looking" if later else "done"
+        return answer
+    call = CURRENT_CALL.get()
+    ends = time.monotonic() + THINK_WAIT_S
+    if call is not None and call.deadline is not None:
+        ends = min(ends, call.deadline - PLAN_TIME_SPARE_S - THINK_POLL_S)
+    while True:
+        said = api.calmer(token)
+        if said.get("state") != "looking":
+            break
+        if time.monotonic() + THINK_POLL_S > ends:
+            raise Thinking(THINK_RETRY_S)
+        if call is not None:
+            call.check()
+        time.sleep(THINK_POLL_S)
+    api.keep_thought(sent, None)
+    if said.get("state") == "found" and isinstance(said.get("route"), dict):
+        think["state"] = "found"
+        think["route"] = said["route"]
+        return said["route"]
+    raise NoCalmer
 
 
 def leg_of(plan: Plan, at_mile: float) -> int:
@@ -6759,6 +6902,7 @@ TOOLS = [
             "properties": {
                 "name": DRAFT_NAME_SCHEMA,
                 "test": TEST_SCHEMA,
+                "think": THINK_SCHEMA,
                 "points": {
                     "type": "array",
                     "items": POINT_SCHEMA,
@@ -10013,6 +10157,13 @@ class Server:
         trim = bool(args.get("trim_spurs", True))
         ordered = first = None
         alternatives = None
+        # Names alone may think five minutes; coordinates, or a line to follow, two.
+        typed = follow is None and think_typed(args.get("points"))
+        think = {"typed": typed} if args.get("think") else None
+        if think is not None and (args.get("best_order") or args.get("alternatives")):
+            raise ToolError(
+                "think looks longer at one route: leave best_order and alternatives out"
+            )
         if args.get("best_order"):
             first, ordered = self._best_order(call, points, vias, preset, options, limit, taken)
             points = first.points
@@ -10033,9 +10184,15 @@ class Server:
         elif args.get("alternatives"):
             first = self._plan(call, points, vias, preset, {**options, "candidates": True}, limit)
             alternatives = self._alternatives(first, options, limit)
-        plan, notes = self._plan_and_fix(
-            call, points, vias, preset, options, limit, rounds, trim, first=first
-        )
+        thinking = THINK.set(think)
+        try:
+            plan, notes = self._plan_and_fix(
+                call, points, vias, preset, options, limit, rounds, trim, first=first
+            )
+        except NoCalmer:
+            return {"think": THOUGHT["none"]}
+        finally:
+            THINK.reset(thinking)
         if avoided:
             notes.append("left out of the plan (not ridden along or across): " + "; ".join(avoided))
         if ordered:
@@ -10068,6 +10225,14 @@ class Server:
         )
         if ordered:
             out["checkpoint_order"] = ordered["order"]
+        if think is not None:
+            state = think.get("state")
+            if state == "found" and plan.answer is not think.get("route"):
+                # A Metro fix or a spur trim planned it again, with no look.
+                state = "replanned"
+            out["think"] = THOUGHT.get(state, THOUGHT["done"])
+            if think.get("state") == "looking":
+                out["retry_after_s"] = THINK_RETRY_S
         if alternatives is not None:
             out["alternatives"] = self._alternatives_said(alternatives, plan is not first)
         why = self._why(call, plan, options)
@@ -11245,7 +11410,8 @@ PLAYBOOK = (
     " closure and notice, and `why` when the route is much longer or the rider asks. Give"
     " distances in miles first, km in brackets. Share the link whole, with its # part: after a"
     " week only that part can plan the route again. Save to My routes only when asked. Planning"
-    " only to test RouteMaker: pass test: true, or archive_draft each draft when done. Calls"
+    " only to test RouteMaker: pass test: true, or archive_draft each draft when done. For a"
+    " trip that can wait, plan_route's think: true looks longer for a calmer route. Calls"
     " may be sent together; an answer with retry_after_s asks for the same call again after"
     " that. A via point rides the way it sits nearest: put it on the trail or street meant,"
     " mid-block (on an untagged sidewalk it goes to the nearest bike way or street; exact_points"

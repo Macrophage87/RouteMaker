@@ -3437,6 +3437,45 @@ class TestUTurns:
         vias = [e["text"] for e in entries if e["kind"] == "via"]
         assert vias == ["Via point at 0.3 mi (0.6 km)."]
 
+    def test_a_u_turn_on_the_via_point_itself_is_said(self):
+        # The owner, 2026-12-19: no U-turn cue at a via point at an out-and-back's turnaround.
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        back = [replace(a, bearing=190.0) for a in sligo(600, 190)]
+        for entries in d.describe_both([out, back], through={1}):
+            assert [e["turn"]["movement"] for e in entries if e["turn"]] == ["uturn"]
+            assert [e["kind"] for e in entries] == ["stretch", "via", "stretch"]
+
+    def test_a_u_turn_at_the_tip_of_a_short_spur_via_is_said(self):
+        out = [replace(a, bearing=10.0) for a in sligo(40, 10)]
+        back = [replace(a, bearing=190.0) for a in sligo(600, 190)]
+        legs = [
+            flat([replace(a, bearing=10.0) for a in road("A Street", 1, 500, 10, 10)], out),
+            back,
+        ]
+        for entries in d.describe_both(legs, through={1}):
+            assert "uturn" in [e["turn"]["movement"] for e in entries if e["turn"]]
+
+    def test_a_stop_at_the_turnaround_is_left_as_a_stop(self):
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        back = [replace(a, bearing=190.0) for a in sligo(600, 190)]
+        entries = d.describe([out, back])
+        assert entries[1]["text"].startswith("Stop 1")
+        assert "uturn" not in [e["turn"]["movement"] for e in entries if e["turn"]]
+
+    def test_a_sharp_turn_at_a_via_point_onto_another_way_is_no_u_turn(self):
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        back = road("B Trail", 1, 600, 190, 190, "path", "cycleway")
+        back = [replace(a, bearing=190.0) for a in back]
+        entries = d.describe([out, back], through={1})
+        assert "uturn" not in [e["turn"]["movement"] for e in entries if e["turn"]]
+
+    def test_a_via_point_ridden_straight_through_adds_no_turn(self):
+        out = [replace(a, bearing=10.0) for a in sligo(600, 10)]
+        on = [replace(a, bearing=12.0) for a in sligo(600, 12)]
+        entries = d.describe([out, on], through={1})
+        assert [e["kind"] for e in entries] == ["stretch", "via"]
+        assert not any(e["turn"] for e in entries)
+
     def test_a_u_turn_40_m_past_a_stop_is_said(self):
         legs = [sligo(560), flat(sligo(40), retraced(sligo(600, 180)))]
         for entries in d.describe_both(legs):

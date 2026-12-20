@@ -1,0 +1,27 @@
+{
+ "last_updated": 1797672586,
+ "ttl": 30,
+ "version": "2.3",
+ "data": {
+  "en": {
+   "feeds": [
+    {
+     "name": "station_information",
+     "url": "https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/en/station_information"
+    },
+    {
+     "name": "station_status",
+     "url": "https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/en/station_status"
+    },
+    {
+     "name": "system_information",
+     "url": "https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/en/system_information"
+    },
+    {
+     "name": "vehicle_types",
+     "url": "https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/en/vehicle_types"
+    }
+   ]
+  }
+ }
+}
