@@ -30,8 +30,11 @@ export { mtbAreaBox };
 
 /** The Earth's circumference at the equator, in metres: one unit of Web Mercator across, there. */
 const EARTH_M = 40_075_016.686;
-/** The bar's order and the `has_` keys: green, blue, black, red, then unrated (MTB_UNRATED_KEY). */
-export const AREA_LEVEL_KEYS: readonly number[] = [...MTB_LEVELS.map((l) => l.level), MTB_UNRATED_KEY];
+/**
+ * The bar's order and the `has_` keys: unrated (MTB_UNRATED_KEY) first, then green, blue, black, red. Stephen, 2026-12-20:
+ * "Brown should probably go first. They tend to be natural surface trails people don't bother to rate".
+ */
+export const AREA_LEVEL_KEYS: readonly number[] = [MTB_UNRATED_KEY, ...MTB_LEVELS.map((l) => l.level)];
 
 /**
  * The tiles below zoom 11 are simplified to one tile unit (src/core/stress_tiles.py, ST_Simplify), which cuts a winding
@@ -116,7 +119,7 @@ function coarsest(pieces: readonly TrailPiece[]): TrailPiece[] {
 
 const levelIndex = (level: number | null) => {
   const i = level === null ? -1 : AREA_LEVEL_KEYS.indexOf(level);
-  return i === -1 || level === MTB_UNRATED_KEY ? AREA_LEVEL_KEYS.length - 1 : i;
+  return i === -1 || level === MTB_UNRATED_KEY ? 0 : i;
 };
 
 /**
@@ -270,8 +273,8 @@ export function barUnits(metres: readonly number[], bar: number = MTB_AREA.bar.w
   return units;
 }
 
-/** The badge's colours: each level's, then the unrated trails' brown (darker with the switch). */
-const barColours = (strong: boolean) => [...MTB_LEVELS.map((l) => l.color), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color];
+/** The badge's colours, in AREA_LEVEL_KEYS order: the unrated trails' brown (darker with the switch), then each level's. */
+const barColours = (strong: boolean) => [strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, ...MTB_LEVELS.map((l) => l.color)];
 
 /**
  * The badge's image: the brown badge with its peaks (mtbSigns.ts "area"), and under it the bar in `units` (barUnits,
@@ -287,7 +290,7 @@ export function mtbAreaIcon(units: readonly number[], strong: boolean, pixelRati
   const w = Math.ceil(2 * half * density);
   const h = Math.ceil((half + barFoot()) * density);
   const colours = barColours(strong).map(hexToRgb);
-  const brown = colours[colours.length - 1];
+  const brown = colours[0];
   const white = hexToRgb(MTB_SIGN.outlineColor);
   // Each level's span along the bar, left to right, a `gap` of white between two.
   const spans: Array<[number, number, Rgb]> = [];

@@ -138,7 +138,7 @@ test("a trail across two tiles counts once: each tile's copy only within its own
   const [area, ...rest] = trailAreas([piece(west, EDGE - 0.01, EDGE + 0.01, 2), piece(east, EDGE - 0.01, EDGE + 0.01, 2)]);
   assert.equal(rest.length, 0, "one area");
   assert.ok(close(area.total, eastWestM(0.02, LAT) * F10), `${area.total} m`);
-  assert.ok(close(area.metres[1], area.total), "all blue");
+  assert.ok(close(area.metres[2], area.total), "all blue");
   // Without its tile, a piece is measured whole: the same trail twice would count twice.
   assert.ok(close(trailAreas([piece(null, EDGE - 0.01, EDGE + 0.01), piece(null, EDGE - 0.01, EDGE + 0.01)])[0].total, 2 * eastWestM(0.02, LAT)));
   // A tile's buffer alone (a trail wholly over the edge in the neighbour) counts nothing there.
@@ -179,10 +179,10 @@ test("a park's trails are one area, with its length by difficulty; a park 10 km 
   const m = (d: number, lat = LAT) => eastWestM(d, lat) * F10;
   assert.deepEqual(
     big.metres.map((v) => Math.round(v)),
-    [m(0.01), 0, m(0.01, lat2), m(0.006, LAT - 0.003), m(0.001)].map((v) => Math.round(v)),
-    "green, blue, black, red, unrated",
+    [m(0.001), m(0.01), 0, m(0.01, lat2), m(0.006, LAT - 0.003)].map((v) => Math.round(v)),
+    "unrated, green, blue, black, red",
   );
-  assert.ok(close(small.metres[1], m(0.01)) && small.total === small.metres[1]);
+  assert.ok(close(small.metres[2], m(0.01)) && small.total === small.metres[2]);
   // Its box and its point: the point is on one of its trails, near the middle.
   assert.ok(close(big.bounds[0], EDGE - 0.03, 1e-6) && close(big.bounds[2], EDGE - 0.006, 1e-6));
   assert.ok(big.bounds[1] < LAT - 0.0029 && big.bounds[3] > lat2 - 1e-6);
@@ -238,7 +238,7 @@ function pixel(image: { width: number; data: Uint8Array }, x: number, y: number)
 test("the badge's image: the brown badge with white peaks, and under it the bar in the levels' colours by their share, in one white outline", () => {
   for (const strong of [false, true]) {
     const scale = strong ? MTB_SIGN.strongScale : 1;
-    const units = [9, 4, 2, 0, 2];
+    const units = [2, 9, 4, 2, 0];
     const image = mtbAreaIcon(units, strong, 2);
     const half = MTB_AREA.px / 2 + MTB_SIGN.outline;
     assert.equal(image.width, Math.ceil(2 * half * 2 * scale));
@@ -249,11 +249,11 @@ test("the badge's image: the brown badge with white peaks, and under it the bar 
     assert.deepEqual(at(-8, -8), [...hexToRgb(brown), 255], "brown in the badge's top corner");
     assert.deepEqual(at(2, 0), [255, 255, 255, 255], "a white peak in the middle");
     assert.equal(pixel(image, 0, 0)[3], 0, "a clear corner, rounded");
-    // Along the bar's middle: 9 px green, 4 blue, 2 black, no red, 2 brown, a white pixel between each two.
+    // Along the bar's middle: 2 px brown, 9 green, 4 blue, 2 black, no red, a white pixel between each two.
     const y = MTB_AREA.bar.top + MTB_AREA.bar.height / 2;
     const left = -MTB_AREA.bar.width / 2;
-    const colours = [MTB_LEVELS[0].color, MTB_LEVELS[1].color, MTB_LEVELS[2].color, brown, "#ffffff"];
-    const along: Array<[number, number]> = [[0.5, 0], [8.5, 0], [9.5, 4], [10.5, 1], [13.5, 1], [14.5, 4], [15.5, 2], [16.5, 2], [17.5, 4], [18.5, 3], [19.5, 3]];
+    const colours = [brown, MTB_LEVELS[0].color, MTB_LEVELS[1].color, MTB_LEVELS[2].color, "#ffffff"];
+    const along: Array<[number, number]> = [[0.5, 0], [1.5, 0], [2.5, 4], [3.5, 1], [11.5, 1], [12.5, 4], [13.5, 2], [16.5, 2], [17.5, 4], [18.5, 3], [19.5, 3]];
     for (const [x, colour] of along) assert.deepEqual(at(left + x, y), [...hexToRgb(colours[colour]), 255], `bar at ${x}`);
     // The white outline between the badge and the bar, and round the bar.
     assert.deepEqual(at(0, MTB_AREA.bar.top - 1), [255, 255, 255, 255]);
@@ -269,7 +269,7 @@ test("its words: the area's length, miles or kilometres as the Units setting say
   assert.equal(mtbAreaLabel(3.24 * METRES_PER_MILE, false), "3.2 mi");
   assert.equal(mtbAreaLabel(23_000, true), "23 km");
   assert.equal(mtbAreaLabel(20, false), "0.1 mi", "never 0.0");
-  const feature = mtbAreaFeature({ metres: [1609.344, 0, 0, 0, 0], total: 1609.344, bounds: [-77, 39, -76.9, 39.1], at: [-76.95, 39.05] }, false, false);
+  const feature = mtbAreaFeature({ metres: [0, 1609.344, 0, 0, 0], total: 1609.344, bounds: [-77, 39, -76.9, 39.1], at: [-76.95, 39.05] }, false, false);
   assert.equal(feature.properties.label, "1.0 mi");
   assert.deepEqual([feature.properties.has_1, feature.properties.has_2, feature.properties.has_0], [true, false, false]);
   assert.deepEqual(feature.geometry.coordinates, [-76.95, 39.05]);
