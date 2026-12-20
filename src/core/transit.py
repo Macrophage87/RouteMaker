@@ -644,7 +644,7 @@ _NAME_SHORT = {
     w.upper(): w
     for w in (
         "St Ave Av Rd Dr Ln Ct Pl Sq Mt Ft Pk Wy Cr Rt Jr Sr Blvd Pkwy Hwy Jct Ctr Hts Rte Tpke"
-        " Cir Ter Ext Stn"
+        " Cir Ter Ext Stn Bldg"
     ).split()
 }
 _NAME_ACRONYMS = frozenset(
@@ -652,13 +652,19 @@ _NAME_ACRONYMS = frozenset(
     | {"NSU", "EVMC", "ICTC", "VTC", "DMV"}
 )
 _NAME_ORDINAL = frozenset({"ST", "ND", "RD", "TH"})
+_NAME_ROMAN = re.compile(r"^(?:X{0,3})(?:IX|IV|V?I{0,3})$")
 _NAME_PART = re.compile(r"[A-Z]+")
 
 
 def _name_part(text: str) -> str:
     if text in _NAME_SHORT:
         return _NAME_SHORT[text]
-    if text in _NAME_ACRONYMS or len(text) <= 2 or not set(text) & set("AEIOUY"):
+    if (
+        text in _NAME_ACRONYMS
+        or len(text) <= 2
+        or not set(text) & set("AEIOUY")
+        or _NAME_ROMAN.match(text)
+    ):
         return text
     if text.startswith("MC") and len(text) > 3:
         return "Mc" + text[2:].capitalize()

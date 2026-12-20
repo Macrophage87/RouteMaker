@@ -265,6 +265,8 @@ def test_a_name_a_feed_gives_in_capitals_is_said_as_it_is_written() -> None:
         "THE MALL": "The Mall",
         "OWINGS DASH-IN MD 2": "Owings Dash-In MD 2",
         "BWI AIRPORT": "BWI Airport",
+        "KENSINGTON III": "Kensington III",
+        "VIVA BLDG 4": "Viva Bldg 4",
         # A name the feed writes as names are written is left as it is.
         "Station Square": "Station Square",
         "Penn Station MARC": "Penn Station MARC",
