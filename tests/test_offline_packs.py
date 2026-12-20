@@ -41,8 +41,11 @@ def test_the_packs_are_his_riding_areas_put_together() -> None:
         # The part with no outline (the rest of the home box) is a pack alone.
         assert len(region.parts) == 1 or all(p.outline is not None for p in region.parts)
     # Every old pack is stood for, the whole map by the home box's three.
+    standing = {r.id: r.replaces + tuple(x for p in r.parts for x in p.replaces) for r in regions}
     stood = {
-        old: [r.id for r in regions if old in r.replaces] for r in regions for old in r.replaces
+        old: [r for r, olds in standing.items() if old in olds]
+        for olds in standing.values()
+        for old in olds
     }
     assert stood == {
         "beltway": ["dc-nova"],
@@ -101,10 +104,13 @@ def test_a_pack_spans_the_home_box_and_its_joined_area(settings) -> None:
     assert _covering(-78.87, 38.45) == ["va-central-valley"], "Harrisonburg"
     area = offline_packs.area_of("frederick-cumberland")
     assert area["far"] is False and len(area["shape"]) == 1, "one polygon across the box's edge"
+    assert offline_packs.replaces("frederick-cumberland") == ["nw-exurbs", "all", "md-west"]
     settings.COVERAGE_JOINED = {}
     found = {r.id: r for r in offline_packs.regions()}
     assert list(found) == ["dc-nova", "baltimore-somd", "frederick-cumberland"]
     assert found["frederick-cumberland"].name == "Northwest exurbs"
+    # Western Maryland is not in it, so a kept Western Maryland pack is not deleted for it.
+    assert offline_packs.replaces("frederick-cumberland") == ["nw-exurbs", "all"]
     assert offline_packs.area_of("pittsburgh") is None
 
 
@@ -221,6 +227,23 @@ def test_a_retry_with_the_same_build_keeps_its_packs_and_the_tile_pruning_never_
     assert (out / first["dir"] / "dc-nova.json.gz").is_file()
 
 
+@db
+def test_packs_of_the_same_build_drawn_for_the_old_areas_are_built_again(
+    ways, tmp_path, settings
+) -> None:
+    """build_offline_packs run for the map already live, after the areas were drawn again
+    (2026-12-20): the old packs are not listed as they were (the API has no area for them)."""
+    out = tmp_path / "offline-packs"
+    folder = out / "packs-20261113T030000Z"
+    folder.mkdir(parents=True)
+    (folder / "beltway.json.gz").write_bytes(b"old")
+    old = [{"id": "beltway", "name": "Inside the Beltway", "file": "beltway.json.gz"}]
+    (folder / "packs.json").write_text(json.dumps(old))
+    found = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
+    assert [p["id"] for p in found["packs"]] == [r.id for r in offline_packs.regions()]
+    assert not (folder / "beltway.json.gz").exists()
+
+
 def test_a_manifest_of_another_version_lists_nothing(tmp_path, settings) -> None:
     settings.TILES_DIR = tmp_path
     (tmp_path / "offline-packs").mkdir()
@@ -255,6 +278,10 @@ def test_the_list_names_each_pack_and_its_address(ways, tmp_path, settings, clie
     assert ring[0] == ring[-1] and len(washington["shape"]) == 1, "the Beltway and NoVA as one"
     # Baltimore and Southern Maryland is the rest of the box: drawn in full, not left to the phone.
     assert areas["baltimore-somd"]["shape"][0][0][0] != areas["baltimore-somd"]["shape"][0][0][1]
+    # What a phone from before 2026-12-20 reads: each pack its own outline, none the whole map,
+    # so it never takes one pack for the whole home box.
+    assert washington["outline"] == washington["shape"][0][0]
+    assert not any(areas[i]["whole"] or areas[i]["outside_beltway"] for i in areas)
     replaced = {p["id"]: p["replaces"] for p in body["packs"]}
     assert replaced["dc-nova"] == ["beltway", "nova", "all"]
     assert body["box"] == list(settings.COVERAGE_BBOX)

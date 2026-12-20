@@ -116,15 +116,22 @@ def build_packs(
     out_dir.mkdir(parents=True, exist_ok=True)
     name = pack_dir_name(build_id)
     final = out_dir / name
+    built = regions()
+    packs = None
     if final.is_dir() and (final / "packs.json").is_file():
         packs = json.loads((final / "packs.json").read_text())
-    else:
+        # Written for other regions (the packs drawn again since, as on 2026-12-20, and
+        # build_offline_packs run for the map already live): built again, never listed as they
+        # were, which the API would give no area.
+        if [(p["id"], p["name"]) for p in packs] != [(r.id, r.name) for r in built]:
+            packs = None
+    if packs is None:
         part = out_dir / f"{name}.part"
         if part.exists():
             shutil.rmtree(part)
         part.mkdir()
         packs = []
-        for region in regions():
+        for region in built:
             area = region_wkt(region, coverage_box)
             ways = region_ways(schema, area)
             graph = offline_network.graph_of(ways)

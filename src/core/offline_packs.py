@@ -38,6 +38,10 @@ class Part:
 
     outline: tuple[tuple[float, float], ...] | None
     area: str | None = None
+    # The packs of earlier builds this part alone stands for (beside the region's own `replaces`):
+    # listed only where the part is served, so a deployment with its joined area off never deletes
+    # a kept pack of that ground for one that lacks it.
+    replaces: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -226,9 +230,9 @@ REGIONS: tuple[Region, ...] = (
         # Montgomery outside the Beltway, Frederick, Washington and Carroll Counties and western
         # Howard, north of the Potomac (the river, Maryland's, with it); then Western Maryland and
         # West Virginia where that area is served.
-        parts=(Part(_NW_EXURBS), Part(_MD_WEST, WESTERN_MD_PITTSBURGH)),
+        parts=(Part(_NW_EXURBS), Part(_MD_WEST, WESTERN_MD_PITTSBURGH, replaces=("md-west",))),
         home_name="Northwest exurbs",
-        replaces=("nw-exurbs", "md-west", "all"),
+        replaces=("nw-exurbs", "all"),
     ),
     Region(
         id="pittsburgh",
@@ -259,7 +263,8 @@ def regions() -> tuple[Region, ...]:
             continue
         whole = len(parts) == len(region.parts)
         name = region.name if whole or region.home_name is None else region.home_name
-        found.append(replace(region, parts=parts, name=name))
+        stands = region.replaces + tuple(r for p in parts for r in p.replaces)
+        found.append(replace(region, parts=parts, name=name, replaces=stands))
     extra = tuple(
         Region(
             id=name,
@@ -330,18 +335,25 @@ def area_of(region_id: str) -> dict | None:
     """A region's area for the phone, which draws the areas on a map and opens the kept pack
     that covers the rider: `shape`, its polygons, each [outer ring, hole, ...] of [lon, lat] to
     five places (about a metre); and whether it is `far` off the home map (listed only). None for
-    an id no longer built."""
+    an id no longer built. Also the fields a phone from before 2026-12-20 reads (`outline`, its
+    largest polygon's outer ring; `outside_beltway`, `whole`, `separate`): without them such a
+    phone reads every pack as the whole home box and opens the first kept anywhere in it."""
     region = next((r for r in regions() if r.id == region_id), None)
     if region is None:
         return None
     shape = region_shape(region)
     polygons = [shape] if shape.geom_type == "Polygon" else list(shape)
+    largest = max(polygons, key=lambda p: p.area)
     return {
         "shape": [
             [[[round(x, 5), round(y, 5)] for x, y in ring.coords] for ring in polygon]
             for polygon in polygons
         ],
         "far": region.far,
+        "outline": [[round(x, 5), round(y, 5)] for x, y in largest.exterior_ring.coords],
+        "outside_beltway": False,
+        "whole": False,
+        "separate": region.far,
     }
 
 
