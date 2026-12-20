@@ -11,13 +11,15 @@
  *
  * From v0.7.0 a Metro station also says WMATA's next trains, each line marked "live", an elevator out and
  * WMATA's incidents, credited "Data: WMATA" (`stationCardRows`); a line without live trains keeps its
- * timetable row, so the timetable is the fallback. Every other time is scheduled (the timetable, or
+ * timetable row, so the timetable is the fallback. From v0.46.0 any stop's or station's card also says its agency's
+ * live arrivals where it publishes them ("🚌46: to Downtown 3 min, 12 min, live", `arrivalRows`), credited as the
+ * feed asks; a line without them keeps its timetable row. Every other time is scheduled (the timetable, or
  * Metro's typical one), in Washington's time, as the API
  * gives it (GET /api/transit/station-times; core.transit.station_times). The marks are the shared
  * transitMarks.ts's, aria-hidden: a screen reader hears the words instead ("Red Line every 8
  * minutes, scheduled"). Where the server has no timetable, or does not answer, the card has no times.
  */
-import type { StationLineTime, StationLive, StationTimes } from "./api.ts";
+import type { LiveArrival, StationLineTime, StationLive, StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { RailVisibility } from "./railStations.ts";
 import { lineMark } from "./transitMarks.ts";
@@ -76,10 +78,6 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
   const rows: TimesRow[] = [];
   for (const [key, group] of groups) {
     const { system, line, mode, color } = group[0];
-    // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
-    // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
-    const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
-    const mark = chip && mode !== "rail" ? { mark: "", spoken: line } : lineMark(system, line, mode);
     const every = group.find((item) => item.kind === "every" && item.every_min !== null);
     let shownParts: string[];
     let spokenParts: string[];
@@ -96,14 +94,49 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
     }
     const timed = group.some((item) => item.kind === "every" || item.kind === "next");
     const tail = timed ? `, ${SCHEDULED_WORD}` : "";
-    const body = shownParts.join(", ") + tail;
-    const said = spokenParts.join(", ") + tail;
-    // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
-    const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
-    const startsWithTo = body.startsWith("to ");
-    const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
-    const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
-    rows.push(chip ? { key, shown, spoken, color: chip } : { key, shown, spoken });
+    rows.push(lineRow(key, system, line, mode, color, shownParts.join(", ") + tail, spokenParts.join(", ") + tail));
+  }
+  return rows;
+}
+
+/** One line's row: its mark (or colour chip) and name, then `body` ("to Downtown 5:42 pm, scheduled"). */
+function lineRow(key: string, system: string, line: string, mode: string | undefined, color: string | null | undefined, body: string, said: string): TimesRow {
+  // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
+  // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
+  const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
+  const mark = chip && mode !== "rail" ? { mark: "", spoken: line } : lineMark(system, line, mode);
+  // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
+  const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
+  const startsWithTo = body.startsWith("to ");
+  const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
+  const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
+  return chip ? { key, shown, spoken, color: chip } : { key, shown, spoken };
+}
+
+/** "arriving" for 0, else "3 min". */
+function arrivalWhen(minutes: number): string {
+  return minutes <= 0 ? "arriving" : `${minutes} min`;
+}
+
+/**
+ * The agencies' live arrivals as card rows (v0.46.0), one per line, each way's next arrivals marked live:
+ * "🚌46: to Downtown 3 min, 12 min; to Oakland 8 min, live". A way the feed does not name has no "to".
+ */
+export function arrivalRows(arrivals: readonly LiveArrival[]): TimesRow[] {
+  const groups = new Map<string, LiveArrival[]>();
+  for (const arrival of arrivals) {
+    const key = `${arrival.system}|${arrival.line}`;
+    groups.set(key, [...(groups.get(key) ?? []), arrival]);
+  }
+  const rows: TimesRow[] = [];
+  for (const [key, group] of groups) {
+    const { system, line, mode, color } = group[0];
+    const ways = group.map((a) => {
+      const when = a.minutes.map(arrivalWhen).join(", ");
+      return a.toward ? `to ${place(a.toward, system)} ${when}` : when;
+    });
+    const body = `${ways.join("; ")}, ${LIVE_WORD}`;
+    rows.push(lineRow(`live|${key}`, system, line, mode, color, body, minutesSaid(body)));
   }
   return rows;
 }
@@ -159,13 +192,20 @@ export function stationCardRows(times: StationTimes | null | undefined, visibili
   if (!times) return [];
   const live = visibility.metro ? times.live : null;
   const liveLines = new Set((live?.trains ?? []).map((t) => t.line));
+  // The agencies' live arrivals (v0.46.0), of the systems shown: each such line is said live, not by its timetable.
+  const arrivals = (times.arrivals ?? []).filter((a) => (a.system === "Metro" ? visibility.metro : a.system === "MARC" ? visibility.marc : true));
+  const arriving = new Set(arrivals.map((a) => `${a.system}|${a.line}`));
   const shown = shownLines(times.lines, visibility);
-  const scheduled = shown.filter((l) => !(l.system === "Metro" && liveLines.has(l.line)));
+  const scheduled = shown.filter((l) => !(l.system === "Metro" && liveLines.has(l.line)) && !arriving.has(`${l.system}|${l.line}`));
   // Each timetable's credit once, as a plan says it (an agency's terms can ask for its words: Fairfax Connector's
   // "Visit fairfaxconnector.com for more information"); Metro's card credits WMATA with its live values instead.
-  const credits = new Set(shown.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string));
+  // A system all of whose lines are live is credited by its feed alone.
+  const credits = new Set([
+    ...arrivals.map((a) => a.credit).filter(Boolean),
+    ...scheduled.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string),
+  ]);
   const creditRows = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
-  return [...liveRows(live), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
+  return [...liveRows(live), ...arrivalRows(arrivals), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -185,6 +225,23 @@ function looksLikeTimes(body: unknown): body is StationTimes {
         (l.toward === null || typeof l.toward === "string") &&
         (l.time === null || typeof l.time === "string"),
     )
+  );
+}
+
+/** The well-formed live arrivals of an answer; an older server's none. */
+function arrivalsOf(body: unknown): LiveArrival[] {
+  const arrivals = (body as { arrivals?: unknown }).arrivals;
+  if (!Array.isArray(arrivals)) return [];
+  return arrivals.filter(
+    (a): a is LiveArrival =>
+      Boolean(a) &&
+      typeof a.system === "string" &&
+      typeof a.line === "string" &&
+      (a.toward === null || typeof a.toward === "string") &&
+      Array.isArray(a.minutes) &&
+      a.minutes.length > 0 &&
+      a.minutes.every((m: unknown) => Number.isFinite(m)) &&
+      typeof a.credit === "string",
   );
 }
 
@@ -220,7 +277,7 @@ export async function requestStationTimes(
     const response = await fetchImpl(url, { headers: { Accept: "application/json" }, signal: options.signal });
     if (response.ok) {
       const body: unknown = await response.json();
-      value = looksLikeTimes(body) ? body : null;
+      value = looksLikeTimes(body) ? { ...body, arrivals: arrivalsOf(body) } : null;
     }
   } catch {
     // An aborted request is not remembered: the next card asks again.

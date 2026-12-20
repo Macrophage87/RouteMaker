@@ -105,6 +105,7 @@ from . import (
     geocode,
     intervalprofile,
     intervals_near,
+    live_arrivals,
     map_match,
     micromobility,
     nearest,
@@ -7384,6 +7385,20 @@ class StationLiveOut(Schema):
     as_of: str = Field(description="When WMATA was read, local ISO time.")
 
 
+class LiveArrivalOut(Schema):
+    system: str = Field(description='The system, by name: "PRT", "Ride On".')
+    mode: str = Field(description='The system\'s mode: "bus", "light-rail", ...')
+    line: str = Field(description='The route, as `lines` names it: "46", "Red Line".')
+    toward: str | None = Field(
+        default=None,
+        description="The trip's last stop by the timetable; null where the feed does not say.",
+    )
+    minutes: list[int] = Field(description="Minutes until each of the next arrivals (0: due).")
+    times: list[str] = Field(description='The same arrivals as local clock times: "5:42 pm".')
+    color: str | None = Field(default=None, description="A rail line's colour, as `lines` gives.")
+    credit: str = Field(description='The feed\'s credit: "Data: Pittsburgh Regional Transit".')
+
+
 class StationTimesOut(Schema):
     service_day: str = Field(description="The GTFS service day (before 3 am, the day before).")
     source: Literal["scheduled"] = Field(description="Where `lines` are from: the timetable.")
@@ -7391,6 +7406,14 @@ class StationTimesOut(Schema):
     live: StationLiveOut | None = Field(
         default=None,
         description="A Metro station's live values (core.transit_live.station); null where none.",
+    )
+    arrivals: list[LiveArrivalOut] = Field(
+        default_factory=list,
+        description=(
+            "Live arrivals from the agencies' GTFS-realtime (core.live_arrivals), by line and"
+            " way: a line here is said live, its `lines` entries are the fallback. Empty where"
+            " no feed, key or prediction is to hand, and with `at`."
+        ),
     )
 
 
@@ -7420,12 +7443,21 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         if params.at or params.bus
         else transit_live.station((params.lon, params.lat), wmata_live.client.snapshot())
     )
-    response["Cache-Control"] = "public, max-age=30" if live else "public, max-age=60"
+    # The agencies' live arrivals at this stop (the owner, 2026-12-20: "When pressing the bus
+    # stop, look up the live data"), read as the card opens; the timetable's where none.
+    now = when.timestamp()
+    arrivals = (
+        []
+        if params.at or params.all
+        else live_arrivals.arrivals(schedule, (params.lon, params.lat), params.bus, now)
+    )
+    response["Cache-Control"] = "public, max-age=30" if live or arrivals else "public, max-age=60"
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,
         "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
+        "arrivals": [live_arrivals.as_out(a, now) for a in arrivals],
     }
 
 

@@ -333,6 +333,13 @@ by `api` alone, sent only in a request header and never logged, and nothing is
 stored under them. A rotation costs at most the live values or street photos
 until `api` is recreated with the new value. `up -d`, not `restart`, as above.
 
+**`SWIFTLY_API_KEY`: rotate it at Swiftly, then here, then `up -d api`.** The
+owner's key for MDOT MTA's and RTA Central Maryland's live arrivals on a stop's
+card (v0.46.0, core/live_arrivals.py). Optional (empty, those cards say scheduled
+times), held by `api` alone, sent only as the `Authorization` header and never
+logged; nothing is stored under it. A rotation costs at most those live arrivals
+until `api` is recreated.
+
 **`NPS_API_KEY`: rotate it at developer.nps.gov, then here, then `up -d
 worker`.** The owner's key for National Park Service alerts on the closures
 check (v0.7.0). Optional (empty, NPS alerts are off), held by `worker` alone,

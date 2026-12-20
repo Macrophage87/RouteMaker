@@ -2670,8 +2670,32 @@ trip planned for another day is not reshaped by today's incidents (hunt M4). To 
 it is working: open a Metro station's card on the map; its Metro lines say "live" and the card ends
 "Data: WMATA". The log says `wmata live: ...` (never the key) when a reading fails.
 
-**What is not checked:** MARC, MTA and VRE real-time (docs/SOURCES.md lists the feeds found).
-Every plan says "Scheduled service; check for track work."
+**Live arrivals on a stop's card (v0.46.0).** When a station's or bus stop's card opens, the api
+reads the agency's GTFS-realtime TripUpdates for that stop (`core.live_arrivals`; each system's
+`live` in `src/core/transitdata/systems.json`; the feeds and their terms in docs/SOURCES.md) and
+the card says the next arrivals, "live"; a line with none keeps its timetable times, "scheduled".
+
+- **Keys.** Most feeds need none and are on. Two variables turn the rest on, in the api's
+  environment (the server's `.env`; the owner sets them, nobody else reads them; restart the api):
+  - `WMATA_API_KEY`: Metrobus (the same key as above).
+  - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
+    and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
+  A key is sent only in its feed's header, never in a URL, a log line or a page.
+- **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
+  30 s per api worker (the requests that come meanwhile share the fetch), within 3 s and 8 MB; a
+  failed fetch waits 30 s; a card waits at most 3.5 s for all its feeds, then shows what it has.
+  The browser keeps a card's answer 30 s. Only the hosts in systems.json are fetched, over HTTPS,
+  and a redirect to another host is refused (beta egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
+- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
+  asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
+- **The schedule must be rebuilt once** (`scripts/build_transit_schedule.py`, above): from v0.46.0
+  it carries each stop's GTFS stop ids and each route's id, which the predictions are matched by.
+  A schedule built before has none, and every card stays scheduled until the rebuild.
+- **To check it is working:** open a bus stop's card in Pittsburgh or Fairfax County at a time
+  buses run; its lines say "live" and the card ends with "Data: ..." for the agency.
+
+**What is not checked:** service alerts and vehicle positions from these feeds, and the systems
+docs/SOURCES.md lists with no feed. Every plan says "Scheduled service; check for track work."
 
 ## Avoid-rated junctions: adding one (FOLLOWUP-ISECT-AVOID, OWNER-DECISIONS 307-310, 335)
 

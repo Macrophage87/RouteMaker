@@ -127,6 +127,51 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   assert.equal(screen.all("list", "Trains").length, 0);
 });
 
+// The owner, 2026-12-20: "When pressing the bus stop, look up the live data" (core.live_arrivals, v0.46.0).
+const ARRIVAL = (line: string, toward: string | null, minutes: number[], credit = "Data: Ride On") => ({ system: "Ride On", mode: "bus", line, toward, minutes, times: minutes.map(() => "5:40 pm"), color: null, credit });
+
+test("a bus stop's card says its live buses marked live, keeps the timetable for a line with none, and credits the feed", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], line: "55", toward: "Germantown", credit: "Ride On GTFS (scheduled times)" }],
+    arrivals: [ARRIVAL("46", "Medical Center", [0, 12]), ARRIVAL("46", null, [7])],
+  };
+  const { screen, asked } = await openCard(POLE, answer);
+  // One request, as before: nothing new is asked for, and nothing new to press.
+  assert.equal(asked.length, 1);
+  const list = screen.get("list", "Buses");
+  assert.equal(list.querySelectorAll("button, input").length, 0);
+  const rows = [...list.querySelectorAll("li")].map(spokenText);
+  assert.deepEqual(rows, [
+    "bus 46 to Medical Center arriving, 12 minutes; 7 minutes, live",
+    "bus 55 to Germantown 5:42 pm, scheduled",
+    "Data: Ride On",
+    "Ride On GTFS (scheduled times)",
+  ]);
+  // Line 46's timetable row is not said twice.
+  assert.doesNotMatch(spokenText(list), /Medical Center 5:42 pm/);
+  assert.match(list.textContent ?? "", /🚌46 to Medical Center arriving, 12 min; 7 min, live/);
+});
+
+// An answer with no `arrivals` at all (an older server) is the bus-stop test above.
+test("live arrivals that cannot be read leave the card on the timetable", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const { screen } = await openCard(POLE, { ...scheduled, arrivals: [{ system: "Ride On", line: "46", minutes: "soon" }, { ...ARRIVAL("46", null, []) }] });
+  assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
+  assert.doesNotMatch(screen.text(), /\blive\b/);
+});
+
+test("a rail station's live arrivals keep its line's colour chip", async () => {
+  const station = stopCard({ system: "PRT Light Rail", name: "Steel Plaza", lon: -79.9966, lat: 40.4405, bus: false, colors: ["#FB1303"] });
+  const line = { system: "PRT Light Rail", mode: "light-rail", line: "Red Line", station: "x", kind: "every", every_min: 10, toward: null, time: null, at: null, today: true, color: "#FB1303" };
+  const live = { system: "PRT Light Rail", mode: "light-rail", line: "Red Line", toward: "South Hills Village", minutes: [4], times: ["5:46 pm"], color: "#FB1303", credit: "Data: Pittsburgh Regional Transit" };
+  const { screen } = await openCard(station, { service_day: "2026-12-18", source: "scheduled", lines: [line], arrivals: [live] });
+  const times = screen.get("list", "Trains");
+  assert.deepEqual([...times.querySelectorAll("li")].map(spokenText), ["Red Line to South Hills Village 4 minutes, live", "Data: Pittsburgh Regional Transit"]);
+  assert.deepEqual([...times.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase()), ["#fb1303"]);
+});
+
 test("with no timetable (503) the card shows no times and still offers its actions", async () => {
   const { screen } = await openCard(SQUARE, {}, 503);
   assert.equal(screen.all("list", "Trains").length, 0);

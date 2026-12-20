@@ -1,0 +1,240 @@
+"""A GTFS-realtime TripUpdates reader, standard library only (v0.46.0).
+
+The owner, 2026-12-20: "When pressing the bus stop, look up the live data". The agencies publish
+their predictions as GTFS-realtime protocol buffers (<https://gtfs.org/realtime/reference/>).
+Only the few fields a stop's card needs are read, straight from the protobuf wire format, so no
+protobuf library (and no generated code) is added to the images:
+
+    FeedMessage   header (1): FeedHeader { timestamp (3) }
+                  entity (2): FeedEntity { id (1), is_deleted (2), trip_update (3) }
+    TripUpdate    trip (1): TripDescriptor { trip_id (1), start_date (3),
+                                             schedule_relationship (4), route_id (5),
+                                             direction_id (6) }
+                  stop_time_update (2): StopTimeUpdate { stop_sequence (1), arrival (2),
+                                             departure (3), stop_id (4),
+                                             schedule_relationship (5) }
+                  timestamp (4)
+    StopTimeEvent delay (1), time (2)
+
+Every other field is skipped by its wire type. A body that is not a FeedMessage raises
+`BadFeed`; the caller then shows the timetable's times.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+class BadFeed(Exception):
+    """The body is not a readable GTFS-realtime FeedMessage."""
+
+
+# TripDescriptor.schedule_relationship and StopTimeUpdate.schedule_relationship values.
+TRIP_CANCELED = 3
+STOP_SKIPPED = 1
+STOP_NO_DATA = 2
+
+
+@dataclass(frozen=True)
+class StopTime:
+    stop_id: str
+    sequence: int | None
+    arrival: int | None  # epoch seconds
+    departure: int | None
+    skipped: bool = False
+
+
+@dataclass(frozen=True)
+class TripUpdate:
+    trip_id: str
+    route_id: str
+    direction_id: int | None
+    canceled: bool
+    stops: tuple[StopTime, ...]
+
+
+@dataclass(frozen=True)
+class Feed:
+    timestamp: int | None
+    trips: tuple[TripUpdate, ...]
+
+
+def _varint(buf: bytes, pos: int) -> tuple[int, int]:
+    result = shift = 0
+    while True:
+        if pos >= len(buf) or shift > 63:
+            raise BadFeed("a number runs past the end")
+        byte = buf[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return result, pos
+        shift += 7
+
+
+def _fields(buf: bytes):
+    """(field number, wire type, value) for each field: an int for varints and fixed numbers,
+    bytes for length-delimited ones."""
+    pos, end = 0, len(buf)
+    while pos < end:
+        key, pos = _varint(buf, pos)
+        number, wire = key >> 3, key & 7
+        if number == 0:
+            raise BadFeed("field number 0")
+        if wire == 0:
+            value, pos = _varint(buf, pos)
+        elif wire == 1:
+            if pos + 8 > end:
+                raise BadFeed("a fixed64 runs past the end")
+            value, pos = int.from_bytes(buf[pos : pos + 8], "little"), pos + 8
+        elif wire == 2:
+            size, pos = _varint(buf, pos)
+            if pos + size > end:
+                raise BadFeed("a field runs past the end")
+            value, pos = buf[pos : pos + size], pos + size
+        elif wire == 5:
+            if pos + 4 > end:
+                raise BadFeed("a fixed32 runs past the end")
+            value, pos = int.from_bytes(buf[pos : pos + 4], "little"), pos + 4
+        else:
+            raise BadFeed(f"wire type {wire}")
+        yield number, wire, value
+
+
+def _text(value) -> str:
+    if not isinstance(value, bytes):
+        raise BadFeed("a string field is not length-delimited")
+    return value.decode("utf-8", "replace")
+
+
+def _signed(value: int) -> int:
+    """An int64 varint as a signed number."""
+    return value - (1 << 64) if value >= 1 << 63 else value
+
+
+def _event_time(buf: bytes) -> int | None:
+    for number, wire, value in _fields(buf):
+        if number == 2 and wire == 0:
+            return _signed(value)
+    return None
+
+
+def _stop_time(buf: bytes) -> StopTime:
+    stop_id, sequence, arrival, departure, relation = "", None, None, None, 0
+    for number, wire, value in _fields(buf):
+        if number == 1 and wire == 0:
+            sequence = value
+        elif number == 2 and wire == 2:
+            arrival = _event_time(value)
+        elif number == 3 and wire == 2:
+            departure = _event_time(value)
+        elif number == 4 and wire == 2:
+            stop_id = _text(value)
+        elif number == 5 and wire == 0:
+            relation = value
+    return StopTime(stop_id, sequence, arrival, departure, relation == STOP_SKIPPED)
+
+
+def _trip_update(buf: bytes) -> TripUpdate:
+    trip_id, route_id, direction, relation = "", "", None, 0
+    stops: list[StopTime] = []
+    for number, wire, value in _fields(buf):
+        if number == 1 and wire == 2:
+            for n, w, v in _fields(value):
+                if n == 1 and w == 2:
+                    trip_id = _text(v)
+                elif n == 4 and w == 0:
+                    relation = v
+                elif n == 5 and w == 2:
+                    route_id = _text(v)
+                elif n == 6 and w == 0:
+                    direction = v
+        elif number == 2 and wire == 2:
+            stops.append(_stop_time(value))
+    return TripUpdate(trip_id, route_id, direction, relation == TRIP_CANCELED, tuple(stops))
+
+
+def parse(body: bytes) -> Feed:
+    """A TripUpdates feed's trips. Vehicle positions and alerts in the same message are skipped."""
+    if not isinstance(body, bytes | bytearray):
+        raise BadFeed("not bytes")
+    body = bytes(body)
+    timestamp = None
+    trips: list[TripUpdate] = []
+    saw_header = False
+    try:
+        for number, wire, value in _fields(body):
+            if number == 1 and wire == 2:
+                saw_header = True
+                for n, w, v in _fields(value):
+                    if n == 3 and w == 0:
+                        timestamp = v
+            elif number == 2 and wire == 2:
+                deleted = False
+                update = None
+                for n, w, v in _fields(value):
+                    if n == 2 and w == 0:
+                        deleted = bool(v)
+                    elif n == 3 and w == 2:
+                        update = _trip_update(v)
+                if update is not None and not deleted:
+                    trips.append(update)
+    except (BadFeed, RecursionError, UnicodeError) as error:
+        raise BadFeed(str(error) or "unreadable") from None
+    if not saw_header:
+        # Every FeedMessage has its header (it is `required`): an HTML error page has none.
+        raise BadFeed("no feed header")
+    return Feed(timestamp, tuple(trips))
+
+
+# --- Writing, for the tests' fixtures --------------------------------------------------------
+
+
+def _put_varint(value: int) -> bytes:
+    value &= (1 << 64) - 1
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def _put(number: int, value) -> bytes:
+    if isinstance(value, int):
+        return _put_varint(number << 3) + _put_varint(value)
+    data = value.encode() if isinstance(value, str) else bytes(value)
+    return _put_varint(number << 3 | 2) + _put_varint(len(data)) + data
+
+
+def encode(feed: Feed) -> bytes:
+    """A FeedMessage holding `feed`'s trips (tests build their fixtures with it)."""
+    header = _put(1, "2.0") + (_put(3, feed.timestamp) if feed.timestamp is not None else b"")
+    out = _put(1, header)
+    for index, trip in enumerate(feed.trips):
+        descriptor = _put(1, trip.trip_id)
+        if trip.canceled:
+            descriptor += _put(4, TRIP_CANCELED)
+        if trip.route_id:
+            descriptor += _put(5, trip.route_id)
+        if trip.direction_id is not None:
+            descriptor += _put(6, trip.direction_id)
+        body = _put(1, descriptor)
+        for stop in trip.stops:
+            update = b""
+            if stop.sequence is not None:
+                update += _put(1, stop.sequence)
+            if stop.arrival is not None:
+                update += _put(2, _put(2, stop.arrival))
+            if stop.departure is not None:
+                update += _put(3, _put(2, stop.departure))
+            if stop.stop_id:
+                update += _put(4, stop.stop_id)
+            if stop.skipped:
+                update += _put(5, STOP_SKIPPED)
+            body += _put(2, update)
+        out += _put(2, _put(1, str(index)) + _put(3, body))
+    return out

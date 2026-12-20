@@ -1,0 +1,45 @@
+"""v0.46.0 docs changes.
+
+v0.46.0 (the owner, 2026-12-20: "When pressing the bus stop, look up the live data"): a stop's or
+station's card says the next arrivals from the agency's own live feed where it publishes one,
+marked live; every other line keeps its scheduled times (core/live_arrivals.py; docs/SOURCES.md
+lists the feeds and their terms).
+"""
+
+import common
+
+_CARD = """Tap one for its times and whether bikes may board (bus stops: with a transit ride type)."""
+_WMATA_ROW = """<td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>"""
+
+R_LIVE = {
+    "using": [
+        (
+            _CARD,
+            """Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Where the
+agency publishes live arrivals, the card shows them, marked live; other times are scheduled.""",
+            1,
+        )
+    ],
+    "architecture": [
+        (
+            _WMATA_ROW,
+            _WMATA_ROW
+            + """
+<tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime)</th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>""",
+            1,
+        )
+    ],
+}
+
+
+def _replace(name: str, html: str, table: dict) -> str:
+    for old, new, n in table.get(name, []):
+        assert html.count(old) == n, (name, old[:60], html.count(old))
+        html = html.replace(old, new)
+    return html
+
+
+def apply(name: str, html: str) -> str:
+    if not common.V460:
+        return html
+    return _replace(name, html, R_LIVE)

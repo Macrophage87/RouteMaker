@@ -90,6 +90,8 @@ V430 = RELEASE >= (0, 43, 0)
 V440 = RELEASE >= (0, 44, 0)
 # v0.45.0 (v450.py): Pittsburgh's POGOH docks on the map (CC BY 4.0; the owner, 2026-12-19).
 V450 = RELEASE >= (0, 45, 0)
+# v0.46.0 (v460.py): a stop's card shows the agency's live arrivals (the owner, 2026-12-20).
+V460 = RELEASE >= (0, 46, 0)
 # #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
 RESUME_JOIN = V152
 # v0.13.0 (#570): Purple Line construction closures, read by hand.

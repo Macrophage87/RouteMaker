@@ -1,0 +1,298 @@
+"""Live arrivals on a stop's card from the agencies' GTFS-realtime (core.gtfs_rt,
+core.live_arrivals, GET /api/transit/station-times; v0.46.0). The owner, 2026-12-20: "When
+pressing the bus stop, look up the live data". Against the synthetic schedule of
+tests/data/transit (Metrobus B10: Lincoln Park 1001, Stanton Park 1002, Union Station Bus Bay
+1003) and TripUpdates feeds written here."""
+
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+import pytest
+from test_transit import FIXTURES, installed, schedule_from  # noqa: F401
+
+from core import gtfs_rt, live_arrivals
+
+REPO = Path(__file__).resolve().parents[1]
+STANTON = (-76.9993, 38.8935)
+BUS_BAY = (-77.0070, 38.8972)
+NOW = 1_790_000_000.0
+URL = "https://feeds.example.org/bus/trip-updates.pb"
+CONFIGS = {"wmata-bus": live_arrivals.FeedConfig("wmata-bus", URL, "Data: Example")}
+
+
+@pytest.fixture(scope="module")
+def schedule():
+    return schedule_from(date(2026, 9, 28))
+
+
+def stop(stop_id, at=None, skipped=False, sequence=None):
+    return gtfs_rt.StopTime(stop_id, sequence, None, at, skipped)
+
+
+def trip(trip_id, *stops, route="B10", canceled=False):
+    return gtfs_rt.TripUpdate(trip_id, route, None, canceled, tuple(stops))
+
+
+def feed(*trips) -> bytes:
+    return gtfs_rt.encode(gtfs_rt.Feed(int(NOW), tuple(trips)))
+
+
+class Fetcher:
+    def __init__(self, body: bytes | Exception) -> None:
+        self.body = body
+        self.asked: list[tuple[str, dict]] = []
+
+    def __call__(self, url, headers, timeout):
+        self.asked.append((url, headers))
+        if isinstance(self.body, Exception):
+            raise self.body
+        return self.body
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def arrivals(schedule, body, point=STANTON, configs=CONFIGS, now=NOW, clock=None):
+    fetch = Fetcher(body)
+    feeds = live_arrivals.Feeds(fetch=fetch, clock=clock or Clock(), configs=lambda: configs)
+    found = live_arrivals.arrivals(
+        schedule, point, bus=True, now=now, feeds_client=feeds, configs=configs
+    )
+    return found, fetch
+
+
+# --- Reading the protobuf ---------------------------------------------------------------------
+
+
+def test_a_trip_updates_feed_reads_back_its_trips_and_times() -> None:
+    body = feed(
+        trip("t1", stop("1002", 100), stop("1003", 200, skipped=True)),
+        trip("t2", stop("1001", 300), canceled=True),
+    )
+    read = gtfs_rt.parse(body)
+    assert read.timestamp == int(NOW)
+    assert [(t.trip_id, t.route_id, t.canceled) for t in read.trips] == [
+        ("t1", "B10", False),
+        ("t2", "B10", True),
+    ]
+    assert read.trips[0].stops == (
+        gtfs_rt.StopTime("1002", None, None, 100, False),
+        gtfs_rt.StopTime("1003", None, None, 200, True),
+    )
+
+
+def test_unknown_fields_are_skipped() -> None:
+    # A vehicle position entity (field 4) and a header field of 64-bit and 32-bit types.
+    header = gtfs_rt._put(1, "2.0") + bytes([0x21]) + bytes(8) + bytes([0x2D]) + bytes(4)
+    body = gtfs_rt._put(1, header) + gtfs_rt._put(2, gtfs_rt._put(1, "v") + gtfs_rt._put(4, b""))
+    assert gtfs_rt.parse(body).trips == ()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"",
+        b"<html><body>Service unavailable</body></html>",
+        feed(trip("t1", stop("1002", 100)))[:-3],
+        bytes([0x0A, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01]),
+    ],
+)
+def test_a_body_that_is_no_feed_is_refused(body) -> None:
+    with pytest.raises(gtfs_rt.BadFeed):
+        gtfs_rt.parse(body)
+
+
+# --- The schedule carries the GTFS ids ---------------------------------------------------------
+
+
+def test_the_built_schedule_names_each_stop_and_route_by_its_gtfs_id(schedule) -> None:
+    stanton = next(s for s in schedule.stops if s.name == "Stanton Park")
+    assert stanton.ids == ("1002",)
+    bus = next(s for s in schedule.systems if s.id == "wmata-bus")
+    assert dict(bus.route_ids)["B10"] == "B10"
+    assert schedule.stop_by_id(bus.index, "1003").name == "Union Station Bus Bay"
+    assert schedule.stop_by_id(bus.index, "nope") is None
+
+
+# --- Matching a card's stop ---------------------------------------------------------------------
+
+
+def test_a_stops_next_buses_are_live_by_line_and_way(schedule) -> None:
+    body = feed(
+        trip("b2", stop("1002", int(NOW) + 11 * 60), stop("1003", int(NOW) + 15 * 60)),
+        trip("b1", stop("1001", int(NOW)), stop("1002", int(NOW) + 3 * 60), stop("1003", 0)),
+        # Another stop's bus, a skipped stop, a cancelled trip and one too far ahead: left out.
+        trip("x1", stop("1001", int(NOW) + 60), stop("1003", int(NOW) + 600)),
+        trip("x2", stop("1002", int(NOW) + 120, skipped=True), stop("1003", int(NOW) + 400)),
+        trip("x3", stop("1002", int(NOW) + 240), stop("1003", int(NOW) + 500), canceled=True),
+        trip("x4", stop("1002", int(NOW) + 3 * 3600), stop("1003", int(NOW) + 3 * 3600 + 60)),
+    )
+    found, fetch = arrivals(schedule, body)
+    assert [(a.system.name, a.route, a.toward, a.credit) for a in found] == [
+        ("Metrobus", "B10", "Union Station Bus Bay", "Data: Example")
+    ]
+    assert [live_arrivals.minutes(at, NOW) for at in found[0].at] == [3, 11]
+    out = live_arrivals.as_out(found[0], NOW)
+    assert out["minutes"] == [3, 11] and out["line"] == "B10" and out["mode"] == "bus"
+    assert all(t.endswith(("am", "pm")) for t in out["times"])
+    # The feed has no key to need: none is sent.
+    assert fetch.asked == [(URL, {})]
+
+
+def test_a_feed_that_gives_only_the_next_stop_names_the_route_not_the_way(schedule) -> None:
+    found, _ = arrivals(schedule, feed(trip("b1", stop("1002", int(NOW) + 120))))
+    assert [(a.route, a.toward) for a in found] == [("B10", None)]
+    # With no route id either, nothing names the bus: left out.
+    found, _ = arrivals(schedule, feed(trip("b1", stop("1002", int(NOW) + 120), route="")))
+    assert found == []
+
+
+def test_a_bus_that_ends_at_the_stop_is_not_one_to_board(schedule) -> None:
+    body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
+    found, _ = arrivals(schedule, body, point=BUS_BAY)
+    assert found == []
+
+
+def test_no_feed_no_key_or_no_prediction_is_no_live_times(schedule, settings, monkeypatch) -> None:
+    body = feed(trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)))
+    # A system with no feed configured.
+    assert arrivals(schedule, body, configs={})[0] == []
+    # A feed that needs a key the host has not set: never fetched.
+    keyed = {
+        "wmata-bus": live_arrivals.FeedConfig(
+            "wmata-bus", URL, "Data: Example", "EXAMPLE_FEED_KEY", "api_key"
+        )
+    }
+    monkeypatch.delenv("EXAMPLE_FEED_KEY", raising=False)
+    found, fetch = arrivals(schedule, body, configs=keyed)
+    assert found == [] and fetch.asked == []
+    # Set: sent in its header, never in the URL.
+    monkeypatch.setenv("EXAMPLE_FEED_KEY", "k-123")
+    found, fetch = arrivals(schedule, body, configs=keyed)
+    assert found and fetch.asked == [(URL, {"api_key": "k-123"})]
+    # No prediction for this stop.
+    found, _ = arrivals(schedule, feed(trip("b1", stop("1001", int(NOW) + 60))))
+    assert found == []
+
+
+def test_a_bad_feed_or_failed_fetch_is_the_timetable_and_waits_before_trying_again(
+    schedule,
+) -> None:
+    for body in (b"<html>oops</html>", live_arrivals.Unavailable("feeds.example.org: HTTP 500")):
+        clock = Clock()
+        fetch = Fetcher(body)
+        feeds = live_arrivals.Feeds(fetch=fetch, clock=clock, configs=lambda: CONFIGS)
+
+        def ask(feeds=feeds):
+            return live_arrivals.arrivals(
+                schedule, STANTON, True, NOW, feeds_client=feeds, configs=CONFIGS
+            )
+
+        assert ask() == []
+        clock.now += live_arrivals.FAILURE_PAUSE_S - 1
+        assert ask() == [] and len(fetch.asked) == 1
+        clock.now += 2
+        ask()
+        assert len(fetch.asked) == 2
+
+
+def test_a_feed_is_read_once_in_its_cache_time(schedule) -> None:
+    body = feed(trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)))
+    clock = Clock()
+    fetch = Fetcher(body)
+    feeds = live_arrivals.Feeds(fetch=fetch, clock=clock, configs=lambda: CONFIGS)
+    for _ in range(3):
+        live_arrivals.arrivals(schedule, STANTON, True, NOW, feeds_client=feeds, configs=CONFIGS)
+    assert len(fetch.asked) == 1
+    clock.now += live_arrivals.CACHE_TTL_S + 1
+    live_arrivals.arrivals(schedule, STANTON, True, NOW, feeds_client=feeds, configs=CONFIGS)
+    assert len(fetch.asked) == 2
+
+
+# --- Only the configured hosts, over HTTPS ------------------------------------------------------
+
+
+def test_only_a_configured_feeds_host_is_fetched(monkeypatch) -> None:
+    hosts = live_arrivals.allowed_hosts(CONFIGS)
+    assert hosts == {"feeds.example.org"}
+    opened: list[str] = []
+    monkeypatch.setattr(
+        urllib.request.OpenerDirector, "open", lambda self, req, timeout=None: opened.append(req)
+    )
+    for url in (
+        "https://elsewhere.example.org/bus.pb",
+        "http://feeds.example.org/bus/trip-updates.pb",
+        "file:///etc/passwd",
+    ):
+        with pytest.raises(live_arrivals.Unavailable):
+            live_arrivals.http_get(url, {}, 1.0, hosts)
+    assert opened == []
+    # A redirect off the feed's host is refused.
+    handler = live_arrivals._SameHostOnly(hosts)
+    request = urllib.request.Request(URL)
+    with pytest.raises(urllib.error.URLError):
+        handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example.com/x")
+
+
+def test_every_configured_feed_is_https_credited_and_its_key_documented() -> None:
+    configs = live_arrivals.feeds()
+    systems = {s["id"] for s in json.loads(live_arrivals.SYSTEMS_PATH.read_text())["systems"]}
+    operations = (REPO / "docs" / "OPERATIONS.md").read_text()
+    sources = (REPO / "docs" / "SOURCES.md").read_text()
+    assert configs and set(configs) <= systems
+    # Metro's trains are WMATA's own predictions (core.wmata_live), not a feed here.
+    assert "wmata-rail" not in configs
+    for config in configs.values():
+        assert config.url.startswith("https://"), config.system
+        assert config.credit, config.system
+        assert config.url in sources, config.system
+        if config.key_env:
+            assert config.key_header, config.system
+            assert config.key_env in operations, config.system
+
+
+# --- The card's answer ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_the_cards_answer_carries_live_arrivals_and_none_for_a_time_asked(
+    client,
+    installed,  # noqa: F811
+    monkeypatch,
+) -> None:
+    from test_transit import at
+
+    from core import api
+
+    pinned = at(2026, 9, 30, 8, 0)
+    monkeypatch.setattr(api.timezone, "now", lambda: pinned)
+    now = pinned.timestamp()
+    body = feed(trip("b1", stop("1002", int(now) + 300), stop("1003", int(now) + 600)))
+    fetch = Fetcher(body)
+    monkeypatch.setattr(live_arrivals, "feeds", lambda path=None: CONFIGS)
+    monkeypatch.setattr(
+        live_arrivals, "client", live_arrivals.Feeds(fetch=fetch, configs=lambda: CONFIGS)
+    )
+    asked = {"lon": STANTON[0], "lat": STANTON[1], "bus": 1}
+    answer = client.get("/api/transit/station-times", asked)
+    assert answer.status_code == 200
+    assert answer["Cache-Control"] == "public, max-age=30"
+    found = answer.json()["arrivals"]
+    assert [(a["system"], a["line"], a["toward"], a["credit"]) for a in found] == [
+        ("Metrobus", "B10", "Union Station Bus Bay", "Data: Example")
+    ]
+    assert found[0]["minutes"] in ([4], [5])
+    # A time asked for is the timetable's alone: nothing fetched.
+    later = client.get("/api/transit/station-times", {**asked, "at": "2026-09-30T08:00:00"})
+    assert later.json()["arrivals"] == []
+    assert len(fetch.asked) == 1
