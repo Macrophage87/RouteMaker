@@ -1851,7 +1851,7 @@ export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", 
  * Bike's thin overview line), a badge marks each trail area: the trails the tiles carry in view, measured within their
  * own tile and joined into areas by distance (lib/mtbAreas.ts, `joinM`, our default), so a park's trails are one badge
  * whatever the zoom. The badge is a brown rounded square with two white peaks, and under it, in the same white outline,
- * a bar split by the area's trail length at each difficulty in the levels' colours (an unrated trail's brown, last);
+ * a bar split by the area's trail length at each difficulty in the levels' colours (an unrated trail's brown first);
  * beside it the area's length ("14 mi", "23 km" in metric). Darker and larger with the accessibility switch.
  * The badges are drawn from a GeoJSON source of their own (MTB_AREA_SOURCE_ID) over the base map's labels, which give
  * way to them, and never hide each other: where two would overlap at the zoom shown, the longer area's stays

@@ -212,13 +212,14 @@ test("the bar: each difficulty's share of the length, in whole pixels, at least 
   /** The bar's whole width: its colours and the gaps between them. */
   const across = (u: number[]) => u.reduce((a, b) => a + b, 0) + G * (u.filter((v) => v > 0).length - 1);
   assert.deepEqual(barUnits([1, 1, 1, 0, 0]), [6, 6, 6, 0, 0], "three levels: two gaps");
-  assert.deepEqual(barUnits([0, 0, 0, 0, 5]), [0, 0, 0, 0, W], "unrated only: all brown, no gap");
-  assert.deepEqual(barUnits([5, 0, 0, 0, 0]), [W, 0, 0, 0, 0]);
+  assert.deepEqual(barUnits([5, 0, 0, 0, 0]), [W, 0, 0, 0, 0], "unrated only: all brown, no gap");
+  assert.deepEqual(barUnits([0, 0, 0, 0, 5]), [0, 0, 0, 0, W], "red only");
+  assert.deepEqual(barUnits([0, 0, 0, 0, 0]), [W, 0, 0, 0, 0], "nothing measured: brown");
   const units = barUnits([700, 200, 100, 0, 0]);
   assert.equal(across(units), W);
   assert.deepEqual(units, [12, 4, 2, 0, 0]);
-  const short = barUnits([1000, 0, 1, 0, 0]);
-  assert.equal(short[2], MTB_AREA.bar.minPx, "one short black trail still shows");
+  const short = barUnits([1000, 0, 0, 1, 0]);
+  assert.equal(short[3], MTB_AREA.bar.minPx, "one short black trail still shows");
   assert.equal(short[0], W - G - MTB_AREA.bar.minPx);
   for (const metres of [[3, 5, 7, 11, 13], [1, 0, 0, 0, 1e6], [5, 5, 5, 0, 0], [1, 1, 1, 1, 0]]) {
     const u = barUnits(metres);

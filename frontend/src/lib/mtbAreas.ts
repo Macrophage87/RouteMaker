@@ -253,7 +253,7 @@ export function piecesOf(features: ReadonlyArray<unknown>): TrailPiece[] {
  */
 export function barUnits(metres: readonly number[], bar: number = MTB_AREA.bar.width, min: number = MTB_AREA.bar.minPx, gap: number = MTB_AREA.bar.gap): number[] {
   const total = metres.reduce((a, b) => a + Math.max(b, 0), 0);
-  if (total <= 0) return metres.map((_, i) => (i === metres.length - 1 ? bar : 0));
+  if (total <= 0) return metres.map((_, i) => (i === 0 ? bar : 0));
   const width = bar - gap * (metres.filter((m) => m > 0).length - 1);
   const ideal = metres.map((m) => (Math.max(m, 0) / total) * width);
   const units = ideal.map((v, i) => (metres[i] > 0 ? Math.max(min, Math.floor(v)) : 0));
