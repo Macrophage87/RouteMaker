@@ -866,8 +866,8 @@ export interface MtbAreaHit {
 }
 
 /**
- * The trail area's badge under `point`, by where it draws (lib/mtbAreas.ts mtbAreaBox: the badge, its bar and its
- * length beside it, larger with the accessibility switch), within `slop` of the press; the nearest when two are close.
+ * The trail area's badge under `point`, by where it draws (lib/mtbAreas.ts mtbAreaBox: the badge, its bar at its
+ * width and its words beside it, larger with the accessibility switch), within `slop` of the press; the nearest when two are close.
  * Null with none.
  */
 export function mtbAreaAt(
@@ -887,7 +887,7 @@ export function mtbAreaAt(
     const at = feature.geometry?.type === "Point" ? (feature.geometry.coordinates as LonLat) : null;
     if (!at || typeof p.label !== "string") continue;
     const screen = map.project(at);
-    const b = mtbAreaBox(p.label, strong);
+    const b = mtbAreaBox(p.label, strong, typeof p.bar === "number" ? p.bar : undefined);
     const dx = point.x - screen.x;
     const dy = point.y - screen.y;
     // How far the press is outside the badge's box, in pixels across or down (0 on it).

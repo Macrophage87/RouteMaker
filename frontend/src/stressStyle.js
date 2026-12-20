@@ -1851,8 +1851,10 @@ export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", 
  * Bike's thin overview line), a badge marks each trail area: the trails the tiles carry in view, measured within their
  * own tile and joined into areas by distance (lib/mtbAreas.ts, `joinM`, our default), so a park's trails are one badge
  * whatever the zoom. The badge is a brown rounded square with two white peaks, and under it, in the same white outline,
- * a bar split by the area's trail length at each difficulty in the levels' colours (an unrated trail's brown first);
- * beside it the area's length ("14 mi", "23 km" in metric). Darker and larger with the accessibility switch.
+ * a bar split by the area's trail length at each difficulty in the levels' colours (an unrated trail's brown first),
+ * wider for a longer area (Stephen, 2026-12-20: "Also make the bar wider if there's more trails. If the area is named,
+ * include that."); beside it the area's park's name, where the base map names one, over its length ("14 mi", "23 km"
+ * in metric). Darker and larger with the accessibility switch.
  * The badges are drawn from a GeoJSON source of their own (MTB_AREA_SOURCE_ID) over the base map's labels, which give
  * way to them, and never hide each other: where two would overlap at the zoom shown, the longer area's stays
  * (lib/mtbAreas.ts thinAreas); an area under `minM` is left out below `smallZoom` (our defaults). A tap on a badge
@@ -1865,9 +1867,14 @@ export const MTB_AREA = {
   px: 20,
   radius: 5,
   // The bar under the badge, in CSS px from the badge's middle: its coloured part `width` by `height`, `top` down, with
-  // a white `gap` between two levels (their colours are all dark).
-  bar: { width: 20, height: 5, top: 13, radius: 2, minPx: 2, gap: 1 },
-  text: { size: 13, strongSize: 15, haloWidth: 2, gap: 3 },
+  // a white `gap` between two levels (their colours are all dark). Its width grows with the area's length on a log
+  // scale, from `width` at `fromM` (2 mi) or less to `maxWidth` at `toM` (40 mi) or more, in even pixels so it stays
+  // centred under the badge (lib/mtbAreas.ts mtbAreaBarWidth). Our defaults, unmeasured.
+  bar: { width: 20, maxWidth: 48, fromM: 3219, toM: 64374, height: 5, top: 13, radius: 2, minPx: 2, gap: 1 },
+  // The words: the park's name wrapped at `nameChars` letters a line, at most `nameLines` lines, over the length.
+  text: { size: 13, strongSize: 15, haloWidth: 2, gap: 3, nameChars: 20, nameLines: 2 },
+  // An area is named for the smallest named park, reserve or forest the base map has that holds this share of its trails.
+  nameShare: 0.5,
   joinM: 600,
   minM: 805,
   smallZoom: 10,
@@ -1881,12 +1888,18 @@ export function mtbAreaTrailFilter(when = fadeWhen, routable = routableMtb ?? MT
   return ["all", drawnAt(when), isMtbTrail, ...off];
 }
 
-/** The badges' layout, plain or with the accessibility switch: each badge's own image (`image`) and length (`label`). */
+/**
+ * The badges' layout, plain or with the accessibility switch: each badge's own image (`image`), its words (`label`: a
+ * name's lines, then the length) and its image's half-width in CSS px (`half`: the wider of the badge and its bar), the
+ * words starting `text.gap` past it.
+ */
 export function mtbAreaLayout(strong = accessibilityOn()) {
   const scale = strong ? MTB_SIGN.strongScale : 1;
   const { bar, text } = MTB_AREA;
   const half = MTB_AREA.px / 2 + MTB_SIGN.outline;
   const size = strong ? text.strongSize : text.size;
+  // The words' offset in ems, [x, 0], from the feature's `half`: an interpolation is how an expression makes an array.
+  const ems = ["/", ["+", ["*", ["coalesce", ["get", "half"], half], scale], text.gap], size];
   return {
     "icon-image": ["get", "image"],
     // The image runs from the badge's top to the bar's foot: moved down so the badge's middle is on the trail.
@@ -1899,7 +1912,10 @@ export function mtbAreaLayout(strong = accessibilityOn()) {
     "text-font": [MTB_LABEL.font],
     "text-size": size,
     "text-anchor": "left",
-    "text-offset": [(half * scale + text.gap) / size, 0],
+    "text-offset": ["interpolate", ["linear"], ems, 0, ["literal", [0, 0]], 100, ["literal", [100, 0]]],
+    "text-justify": "left",
+    // Wide enough that MapLibre never wraps again what lib/mtbAreas.ts wrapped (mtbAreaName).
+    "text-max-width": 30,
     "text-allow-overlap": true,
     "text-ignore-placement": false,
     "text-pitch-alignment": "viewport",
