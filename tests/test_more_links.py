@@ -228,7 +228,9 @@ def test_a_name_another_place_shares_counts_only_in_its_box() -> None:
         "Belle Isle State Park"
     )
     assert more_links.link_for(None, area=VA, point=park)["system"] == "Belle Isle State Park"
-    assert more_links.link_for("Belle Isle Loop", area=VA, point=(-77.452, 37.529)) is None
+    # Richmond's Belle Isle is James River Park's, by its own outline.
+    richmond = more_links.link_for("Belle Isle Loop", area=VA, point=(-77.452, 37.529))
+    assert richmond["system"] == "James River Park"
     # The Tuscarora Trail in the national forest, not where it runs on into West Virginia; and
     # its box, which holds towns, places no unnamed trail.
     in_forest = more_links.link_for("Tuscarora Trail", area=VA, point=(-78.55, 38.95))
@@ -250,3 +252,75 @@ def test_every_virginia_box_lies_in_virginias_boxes() -> None:
             assert any(
                 vw <= w and e <= ve and vs <= s and n <= vn for vw, vs, ve, vn in virginia
             ), m.name
+
+
+# The owner, 2026-12-20: "The new areas still point to MORE, which isn't correct. Try to find a
+# land manager or some relevant map every time you add a mountain trail."
+WMP = "western-md-pittsburgh"
+
+
+def test_every_area_beyond_home_lists_its_land_managers() -> None:
+    """A new area's trails never fall back to MORE: it ships with its own list
+    (docs/OPERATIONS.md, "When the map grows to a new area")."""
+    from config.settings import KNOWN_COVERAGE_AREAS, KNOWN_JOINED_AREAS
+
+    for area in [*KNOWN_COVERAGE_AREAS, *KNOWN_JOINED_AREAS]:
+        if area != more_links.HOME:
+            assert more_links.LAND_MANAGERS.get(area), f"{area}: no trail land managers"
+
+
+def test_a_pittsburgh_or_western_maryland_trail_links_its_land_manager() -> None:
+    frick = more_links.link_for(None, area=WMP, point=(-79.91, 40.435))
+    assert frick["system"] == "Frick Park"
+    assert frick["url"].startswith("https://pittsburghparks.org/")
+    savage = more_links.link_for("Margraff White Trail", area=WMP, point=(-79.110, 39.579))
+    assert savage["system"] == "Savage River State Forest"
+    assert "dnr.maryland.gov" in savage["url"]
+    # Unplaced: no link, never MORE's guide; a park's name counts only on its own land.
+    assert more_links.link_for("Loop 3", area=WMP, point=(-80.3, 40.9)) is None
+    assert more_links.link_for("North Park Trail", area=WMP, point=(-79.0, 39.5)) is None
+    # A cluster's trails are placed by their names near it, not by its box.
+    alameda = (-79.935, 40.877)
+    assert more_links.link_for("Dirt Dealer", area=WMP, point=alameda)["system"] == "Alameda Park"
+
+
+def test_the_trail_panel_never_gives_more_in_a_joined_area(settings) -> None:
+    from config import settings as config_settings
+    from core import segment_info
+
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    settings.COVERAGE_JOINED = {WMP: config_settings._joined_area(WMP)}
+    trail = {"bike_access_reason": "mtb", "mtb_only": True, "mtb_name": "Red Trail"}
+    in_frick = {**trail, "on_lon": -79.91, "on_lat": 40.435}
+    assert segment_info.more_link(in_frick, {})["system"] == "Frick Park"
+    unplaced = {**trail, "on_lon": -80.3, "on_lat": 40.9}
+    assert segment_info.more_link(unplaced, {}) is None
+
+
+def test_a_town_beside_a_forest_is_not_its_land() -> None:
+    """Places are their OSM outlines, not boxes: a town between a forest's tracts, or a
+    private bike park inside one, gets no link."""
+    for town in (
+        (-78.228, 39.626),  # Berkeley Springs, beside the Western Maryland Rail Trail's box
+        (-79.296, 40.022),  # Seven Springs, among Forbes State Forest's tracts
+        (-79.157, 39.695),  # Grantsville, inside Savage River State Forest's box
+        (-78.596, 39.075),  # Wardensville
+    ):
+        assert more_links.link_for(None, area=WMP, point=town) is None, town
+
+
+def test_a_virginia_trail_is_placed_by_its_parks_outline() -> None:
+    """Unnamed trails in a park or the national forest get its page; towns get none."""
+    pocahontas = more_links.link_for(None, area=VA, point=(-77.58, 37.39))
+    assert pocahontas["system"] == "Pocahontas State Park"
+    forest = more_links.link_for(None, area=VA, point=(-79.2, 38.45))
+    assert forest["system"] == "George Washington National Forest"
+    for town in (
+        (-77.436, 37.540),  # Richmond
+        (-78.48, 38.03),  # Charlottesville
+        (-78.87, 38.45),  # Harrisonburg
+        (-79.07, 38.15),  # Staunton
+        (-78.19, 38.92),  # Front Royal
+        (-76.70, 37.27),  # Williamsburg
+    ):
+        assert more_links.link_for(None, area=VA, point=town) is None, town

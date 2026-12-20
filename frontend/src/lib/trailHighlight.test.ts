@@ -17,13 +17,15 @@ import {
   withTrailHighlight,
 } from "./trailHighlight.ts";
 import { trailHoverChart } from "./featureHover.ts";
-import { MTB_TICKS_LAYER_ID } from "../stressStyle.js";
+import { MTB_LINE_LAYER_IDS } from "../stressStyle.js";
+
+const MTB_BOTTOM = MTB_LINE_LAYER_IDS[0];
 import type { LonLat } from "./geo.ts";
 
 const LINE: LonLat[] = [[-77.1, 39.1], [-77.11, 39.1], [-77.12, 39.11]];
 const OTHER: LonLat[] = [[-77.2, 39.2], [-77.21, 39.2]];
 
-function stubMap(layers: string[] = [MTB_TICKS_LAYER_ID]) {
+function stubMap(layers: string[] = [MTB_BOTTOM]) {
   const sources = new Map<string, { data: unknown; setData(d: unknown): void }>();
   const order = [...layers];
   return {
@@ -81,13 +83,13 @@ test("the highlight's layers are a style MapLibre accepts, with the accessibilit
 });
 
 test("the band goes under the trail's own lines, the ends on top, and both clear when the trail is let go", () => {
-  const map = stubMap([MTB_TICKS_LAYER_ID, "mtb-trail-label"]);
+  const map = stubMap([MTB_BOTTOM, "mtb-trail-label"]);
   const detach = attachTrailHighlight(map);
   try {
     // Nothing lit, nothing added.
     assert.equal(map.data(), undefined);
     setHoverTrail(LINE);
-    assert.deepEqual(map.order, [TRAIL_HIGHLIGHT_EDGE_LAYER_ID, TRAIL_HIGHLIGHT_GLOW_LAYER_ID, MTB_TICKS_LAYER_ID, "mtb-trail-label", TRAIL_HIGHLIGHT_ENDS_LAYER_ID, TRAIL_HIGHLIGHT_LETTERS_LAYER_ID]);
+    assert.deepEqual(map.order, [TRAIL_HIGHLIGHT_EDGE_LAYER_ID, TRAIL_HIGHLIGHT_GLOW_LAYER_ID, MTB_BOTTOM, "mtb-trail-label", TRAIL_HIGHLIGHT_ENDS_LAYER_ID, TRAIL_HIGHLIGHT_LETTERS_LAYER_ID]);
     assert.equal(map.data()?.features.length, 3);
     // The panel's trail and the one under the mouse together.
     setPanelTrail(OTHER);

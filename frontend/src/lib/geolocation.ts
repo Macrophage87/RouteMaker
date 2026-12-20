@@ -7,7 +7,7 @@
  * No watchPosition and no tracking here: `locate` asks once (and once more, less
  * precisely, after a timeout). The one watcher in the app is Ride mode's
  * (lib/rideWatch.ts), started by the rider's Start ride press and cleared at
- * End ride. Nothing here stores or logs the position. The
+ * End ride. Nothing here stores or logs the position (each fix is noted in memory, lib/seenFixes.ts). The
  * point itself goes into the plan like any clicked point, so it is in the
  * address bar, the copied link and a GPX file at full precision, by design.
  * What is never in the link, a GPX file, storage or a log is the flag that a
@@ -18,6 +18,7 @@ import { pointName } from "./summary.ts";
 import { MAX_POINTS, addPoint, insideCoverage, type LonLat } from "./geo.ts";
 import { applyPlace, placeEffect, type PlaceChoice, type PlaceEffect } from "./geocode.ts";
 import { language, t } from "./i18n.ts";
+import { noteFix } from "./seenFixes.ts";
 
 /** A high-accuracy look-up, given 10 seconds, that may reuse a fix up to 30 seconds old. */
 export const LOCATE_OPTIONS = { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 } as const;
@@ -243,6 +244,7 @@ function attempt(
         settle({ ok: false, reason: "unavailable" });
         return;
       }
+      noteFix([coords.longitude, coords.latitude]);
       settle({ ok: true, fix: { point: [coords.longitude, coords.latitude], accuracyM: cleanAccuracy(coords.accuracy) } });
     };
     const failed = (error: { code: number }) => settle({ ok: false, reason: failureFor(error.code) });

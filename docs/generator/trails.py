@@ -46,8 +46,38 @@ LEVELS = [
 ]
 
 
-def trail_sample(x, y, w, colour, dash):
-    """A short trail line as the map draws it: a white edge, then the dashed line in its colour."""
+# v0.45.0: a solid line with a trail sign along it (frontend/src/stressStyle.js MTB_SIGN), by level.
+SIGNS = {"Unrated": "ring", "1 Green": "circle", "2 Blue": "square", "3 Black": "diamond", "4 Red": "double"}
+
+
+def _sign(cx, y, colour, kind):
+    """A level's trail sign as the map draws it, in a white outline."""
+    o = 'stroke="#ffffff" stroke-width="4" paint-order="stroke"'
+    d = lambda x: f'{x},{y - 8} {x + 8},{y} {x},{y + 8} {x - 8},{y}'
+    if kind == "ring":
+        return (f'<circle cx="{cx}" cy="{y}" r="5" fill="none" stroke="#ffffff" stroke-width="6.5"/>'
+                f'<circle cx="{cx}" cy="{y}" r="5" fill="none" stroke="{colour}" stroke-width="2.5"/>')
+    if kind == "circle":
+        return f'<circle cx="{cx}" cy="{y}" r="7" fill="{colour}" {o}/>'
+    if kind == "square":
+        return f'<rect x="{cx - 6.25}" y="{y - 6.25}" width="12.5" height="12.5" fill="{colour}" {o}/>'
+    if kind == "diamond":
+        return f'<polygon points="{d(cx)}" fill="{colour}" {o}/>'
+    return "".join(f'<polygon points="{d(x)}" fill="#ffffff" {o}/>' for x in (cx - 7, cx + 7)) + "".join(
+        f'<polygon points="{d(x)}" fill="{colour}"/>' for x in (cx - 7, cx + 7))
+
+
+def trail_sample(x, y, w, colour, dash, name=None):
+    """A short trail line as the map draws it: a white edge, then the line in its colour (dashed before v0.45.0;
+    solid with its trail sign since)."""
+    if common.V450 and name in SIGNS:
+        # The unrated trails are brown on the map (frontend/src/stressStyle.js MTB_TRAIL), no longer gray.
+        colour = "#7a5536" if name == "Unrated" else colour
+        return (
+            f'<line x1="{x}" y1="{y}" x2="{x + w}" y2="{y}" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/>'
+            f'<line x1="{x}" y1="{y}" x2="{x + w}" y2="{y}" stroke="{colour}" stroke-width="3.5"/>'
+            + _sign(x + w / 2, y, colour, SIGNS[name])
+        )
     return (
         f'<line x1="{x}" y1="{y}" x2="{x + w}" y2="{y}" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/>'
         f'<line x1="{x}" y1="{y}" x2="{x + w}" y2="{y}" stroke="{colour}" stroke-width="3.5" stroke-dasharray="{dash}"/>'
@@ -151,7 +181,7 @@ for i, (name, colour, dash) in enumerate(cols):
     x = X0 + i * CW
     ac.append(text(x + CW / 2 - 4, 22, name, "tb", "middle"))
     if colour:
-        ac.append(trail_sample(x + 10, 44, CW - 28, colour, dash))
+        ac.append(trail_sample(x + 10, 44, CW - 28, colour, dash, name))
     else:
         ac.append(text(x + CW / 2 - 4, 48, "or unclear access", "ts", "middle"))
 for r, (name, first, second) in enumerate(rows):
@@ -182,7 +212,7 @@ def access_narrow():
             h = max(h, 42) if colour is None else h
             mid = y + h / 2
             if colour:
-                g.append(trail_sample(12, mid, 40, colour, dash))
+                g.append(trail_sample(12, mid, 40, colour, dash, lvname))
                 g.append(text(62, mid + 5, lvname, "t"))
             else:
                 g.append(text(12, mid - 3, "Closed to bikes", "t"))
@@ -218,8 +248,9 @@ fig_access = figure(
     "E-bike, " + ("Road Bike, " if common.V180 else "") + "Mass Ride, electric assist or weekends), and no rated trail. Trails closed to bikes, or where access is "
     "unclear, are closed to every ride type.",
     X0 + 6 * CW + 10, H_ACCESS, "\n".join(ac),
-    "Each level has its own color and its own dash pattern, so color is never the only cue. A rating "
-    "comes from OpenStreetMap's mtb:scale" + c("mtbscale") + " or IMBA rating" + c("imba") + ", whichever "
+    ("Each level has its own color and its own trail sign along the line, so color is never the only cue. A rating "
+     if common.V450 else "Each level has its own color and its own dash pattern, so color is never the only cue. A rating ")
+    + "comes from OpenStreetMap's mtb:scale" + c("mtbscale") + " or IMBA rating" + c("imba") + ", whichever "
     "is harder." + c("code"),
     narrow=access_narrow(),
 )
@@ -552,11 +583,11 @@ crosswalk = table(
     ["RouteMaker level", "mtb:scale", "mtb:scale:imba", "On the map"],
     [
         ["No level", "S0", "0", "An ordinary unpaved path, not a mountain-bike trail"],
-        ["1, Green", "S1", "1", "Green, long dashes"],
-        ["2, Blue", "S2", "2", "Blue, short dashes"],
-        ["3, Black", "S3", "3", "Black, dash-dot"],
-        ["4, Red", "S4, S5 or S6", "4", "Red, dash-dot-dot"],
-        ["Not rated", "none", "none", "Earth-toned dashes" if V11 else "Gray dashes"],
+        ["1, Green", "S1", "1", "Green, circle sign" if common.V450 else "Green, long dashes"],
+        ["2, Blue", "S2", "2", "Blue, square sign" if common.V450 else "Blue, short dashes"],
+        ["3, Black", "S3", "3", "Black, diamond sign" if common.V450 else "Black, dash-dot"],
+        ["4, Red", "S4, S5 or S6", "4", "Red, double diamond sign" if common.V450 else "Red, dash-dot-dot"],
+        ["Not rated", "none", "none", "Brown, ring sign" if common.V450 else "Earth-toned dashes" if V11 else "Gray dashes"],
     ],
 )
 
@@ -707,7 +738,7 @@ easier than a mapper rated it.</li>
 scale counts as level 4.</li>
 <li><strong>A rating of 0:</strong> the trail is an easy gravel or dirt trail, not a mountain-bike
 level. If the other tag says 1 or more, that level is used.</li>
-<li><strong>Neither tag:</strong> the trail is Not rated. It is drawn in {"earth-toned" if V11 else "gray"} dashes, and its panel
+<li><strong>Neither tag:</strong> the trail is Not rated. It is drawn {"in brown with a ring sign" if common.V450 else "in earth-toned dashes" if V11 else "in gray dashes"}, and its panel
 says "Not rated: no difficulty is mapped for this trail."</li>
 <li>A paved trail is never treated as singletrack, even if it carries a rating.</li>
 </ul>

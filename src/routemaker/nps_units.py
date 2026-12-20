@@ -28,7 +28,7 @@ class NpsUnit:
     code: str  # the NPS park code ("rocr")
     name: str
     area: str  # the RouteMaker area it is in or runs through
-    place: str  # where its places are, for the map search ("Virginia")
+    place: str  # where its places are, for the map search: one place ("Virginia"), never two
 
     @property
     def page(self) -> str:
@@ -40,7 +40,7 @@ UNITS = (
     # Washington, DC to Baltimore (with the home box's Virginia, Shenandoah and Harpers Ferry).
     NpsUnit("rocr", "Rock Creek Park", DC_BALTIMORE, "Washington, DC"),
     NpsUnit("nama", "National Mall and Memorial Parks", DC_BALTIMORE, "Washington, DC"),
-    NpsUnit("gwmp", "George Washington Memorial Parkway", DC_BALTIMORE, "Virginia and Maryland"),
+    NpsUnit("gwmp", "George Washington Memorial Parkway", DC_BALTIMORE, "Virginia"),
     NpsUnit("choh", "Chesapeake & Ohio Canal National Historical Park", DC_BALTIMORE, "Maryland"),
     NpsUnit("anac", "Anacostia Park", DC_BALTIMORE, "Washington, DC"),
     NpsUnit("cahi", "Capitol Hill Parks", DC_BALTIMORE, "Washington, DC"),
@@ -68,9 +68,9 @@ UNITS = (
         "pohe",
         "Potomac Heritage National Scenic Trail",
         DC_BALTIMORE,
-        "Virginia and Maryland",
+        "Maryland",  # its towpath stretch, the C&O's
     ),
-    NpsUnit("appa", "Appalachian National Scenic Trail", DC_BALTIMORE, "Virginia and Maryland"),
+    NpsUnit("appa", "Appalachian National Scenic Trail", DC_BALTIMORE, "Virginia"),
     NpsUnit("anti", "Antietam National Battlefield", DC_BALTIMORE, "Maryland"),
     NpsUnit("bawa", "Baltimore-Washington Parkway", DC_BALTIMORE, "Maryland"),
     NpsUnit("cato", "Catoctin Mountain Park", DC_BALTIMORE, "Maryland"),

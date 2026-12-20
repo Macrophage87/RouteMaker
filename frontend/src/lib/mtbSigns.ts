@@ -1,0 +1,98 @@
+/**
+ * The mountain-bike trail signs' map images (stressStyle.js MTB_SIGN; the owner, 2026-12-20, option B: "solid line +
+ * trail signs"): a green circle, blue square, black diamond, red double diamond, and a brown ring for an unrated
+ * trail, each in a white outline. Drawn pixel by pixel (stationIcons.ts rasterise), so node --test can look at them.
+ * The legend's swatches draw the same shapes in SVG from the same numbers (mtbSignShape).
+ */
+import { MTB_SIGN, mtbSigns } from "../stressStyle.js";
+import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+
+export type MtbSignShape = "circle" | "square" | "diamond" | "double-diamond" | "ring";
+
+/**
+ * A sign's geometry in CSS pixels, about its centre: its box (outline included), and for a point what it is there:
+ * "fill" (the sign's colour), "outline" (white) or null (clear).
+ */
+export function mtbSignShape(shape: MtbSignShape): { width: number; height: number; at: (dx: number, dy: number) => "fill" | "outline" | null } {
+  const o = MTB_SIGN.outline;
+  // A diamond's outline is `o` out from each edge: in |dx| + |dy| that is o times the square root of 2.
+  const diagonal = o * Math.SQRT2;
+  switch (shape) {
+    case "circle": {
+      const r = MTB_SIGN.circle.px / 2;
+      const box = 2 * (r + o);
+      return { width: box, height: box, at: (dx, dy) => pick(Math.hypot(dx, dy), r, r + o) };
+    }
+    case "square": {
+      const h = MTB_SIGN.square.px / 2;
+      const box = 2 * (h + o);
+      return { width: box, height: box, at: (dx, dy) => pick(Math.max(Math.abs(dx), Math.abs(dy)), h, h + o) };
+    }
+    case "diamond": {
+      const r = MTB_SIGN.diamond.px / 2;
+      const box = 2 * (r + diagonal);
+      return { width: box, height: box, at: (dx, dy) => pick(Math.abs(dx) + Math.abs(dy), r, r + diagonal) };
+    }
+    case "double-diamond": {
+      const { px, gap } = MTB_SIGN["double-diamond"];
+      const r = px / 2;
+      const height = 2 * (r + diagonal);
+      const side = (dx: number, dy: number) => Math.min(Math.abs(dx - gap / 2), Math.abs(dx + gap / 2)) + Math.abs(dy);
+      return { width: gap + height, height, at: (dx, dy) => pick(side(dx, dy), r, r + diagonal) };
+    }
+    case "ring": {
+      const { px, stroke } = MTB_SIGN.ring;
+      const r = px / 2;
+      const box = 2 * (r + stroke / 2 + o);
+      return { width: box, height: box, at: (dx, dy) => pick(Math.abs(Math.hypot(dx, dy) - r), stroke / 2, stroke / 2 + o) };
+    }
+  }
+}
+
+const pick = (d: number, fill: number, outline: number) => (d <= fill ? "fill" : d <= outline ? "outline" : null);
+
+/**
+ * A sign's image at `pixelRatio`, in its colour and the white outline, `scale` times its size (the accessibility
+ * switch's larger signs, drawn in more pixels rather than scaled up on the map, so they stay sharp).
+ */
+export function mtbSignIcon(shape: MtbSignShape, colour: string, pixelRatio = 2, scale = 1): Raster {
+  const { width, height, at } = mtbSignShape(shape);
+  const density = pixelRatio * scale;
+  const w = Math.ceil(width * density);
+  const h = Math.ceil(height * density);
+  const fill = hexToRgb(colour);
+  const outline = hexToRgb(MTB_SIGN.outlineColor);
+  return rasterise(
+    w,
+    pixelRatio,
+    (x, y): Rgb | null => {
+      const part = at((x - w / 2) / density, (y - h / 2) / density);
+      return part === "fill" ? fill : part === "outline" ? outline : null;
+    },
+    h,
+  );
+}
+
+/** The parts of a MapLibre map the signs' images use. */
+export interface SignImageMap {
+  hasImage(id: string): boolean;
+  addImage(id: string, image: Omit<Raster, "pixelRatio">, options: { pixelRatio: number }): void;
+}
+
+/** The device's pixel ratio for the images, 1 to 3, as the other map icons take it. */
+export function signPixelRatio(): number {
+  return Math.min(Math.max(globalThis.devicePixelRatio || 1, 1), 3);
+}
+
+/**
+ * Add every sign's image the map has not got, plain and the accessibility switch's (lib/mapGlue.ts addStressOverlay,
+ * before the signs' layer, so a map whose style was made again gets them again with its overlay; the switch then only
+ * picks the other set, stressStyle.js mtbSignImage).
+ */
+export function addMtbSignImages(map: SignImageMap, pixelRatio: number = signPixelRatio()): void {
+  for (const sign of [...mtbSigns(false), ...mtbSigns(true)] as Array<{ id: string; shape: MtbSignShape; color: string; scale: number }>) {
+    if (map.hasImage(sign.id)) continue;
+    const { pixelRatio: ratio, ...image } = mtbSignIcon(sign.shape, sign.color, pixelRatio, sign.scale);
+    map.addImage(sign.id, image, { pixelRatio: ratio });
+  }
+}

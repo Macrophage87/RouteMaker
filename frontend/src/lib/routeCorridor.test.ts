@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MASS_AVOID, MASS_BANDS, MASS_LAYER_IDS } from "../massStyle.js";
-import { contrastRatio, setAccessibility, stressOverlayLayers } from "../stressStyle.js";
+import { contrastRatio, MTB_SIGN_LAYER_ID, setAccessibility, stressOverlayLayers } from "../stressStyle.js";
 import {
   MASS_NETWORK_DIMMED,
   ROUTE_BLUE,
@@ -185,6 +185,15 @@ test("setOverlayFade skips layers the map does not have yet", () => {
   const { map, paint } = recordingMap([]);
   setOverlayFade(map, MASS_NETWORK_DIMMED);
   assert.deepEqual(paint, {});
+});
+
+test("setOverlayFade fades the mountain-bike trail signs with their lines, by their icon's opacity, and puts them back", () => {
+  const { map, paint } = recordingMap([MTB_SIGN_LAYER_ID]);
+  const signs = LAYERS.find((l) => l.id === MTB_SIGN_LAYER_ID)!;
+  setOverlayFade(map, ROUTE_OVERLAY_FADE);
+  assert.deepEqual(paint, { [`${MTB_SIGN_LAYER_ID}.icon-opacity`]: fadedOpacity(signs.paint?.["icon-opacity"], ROUTE_OVERLAY_FADE) });
+  setOverlayFade(map, 1);
+  assert.deepEqual(paint[`${MTB_SIGN_LAYER_ID}.icon-opacity`], fadedOpacity(signs.paint?.["icon-opacity"], 1), "full strength again");
 });
 
 test("MapView adds the band between the casing and the sections, hidden until setRouteSections shows it, and fades an overlay added after the route", () => {

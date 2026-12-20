@@ -18,7 +18,7 @@ every item now on the pages read to `seen` and sets `updated` to today.
 
     python scripts/park_alerts.py towpath FIRST_MILE [LAST_MILE]
 
-prints the C&O towpath's lines between two mileposts (`park_alerts.towpath_lines`, from the trail
+prints the C&O towpath's lines between two mileposts (`park_alerts.trail_lines`, from the trail
 mile lines), ready for a closure's `lines`, and how much of the stretch they cover. Where they do
 not cover it all, draw the rest from the OpenStreetMap ways (`python scripts/ddot_advisories.py
 lines WAY ...`).
@@ -168,7 +168,7 @@ def between(trail: str, first: str, second: str, area: str, get_json=_get_json) 
 
 def towpath(first: float, last: float | None) -> int:
     last = first if last is None else last
-    lines = pa.towpath_lines(first, last)
+    lines = pa.trail_lines("choh", first, last)
     asked = max(abs(last - first) * pa.MILE_M, 100.0)
     covered = sum(pa._metres(a, b) for line in lines for a, b in zip(line, line[1:], strict=False))
     print(json.dumps(lines))

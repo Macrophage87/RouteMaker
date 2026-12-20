@@ -337,7 +337,7 @@ test("a saved file reopened on its kept points keeps their stops, vias and names
 
 test("a stop added by search keeps the place's name; a loop's last stop keeps its name in files and courses", () => {
   const app = src("../App.tsx");
-  assert.match(app, /addStopWhereShortest\(current, VIA_MARKS\.named\(\[point\[0\], point\[1\]\], name\), loop\)/);
+  assert.match(app, /addStopWhereShortest\(current, VIA_MARKS\.picked\(VIA_MARKS\.named\(\[point\[0\], point\[1\]\], name\)\), loop\)/);
   assert.match(app, /if \(choice === "via"\) VIA_MARKS\.named\(p, name\);/);
   const panel = src("../GpxPanel.tsx");
   assert.match(panel, /stopNames\(routedPoints, VIA_MARKS\.nameOf, VIA_MARKS\.isVia, loop\)/);

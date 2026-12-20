@@ -285,7 +285,8 @@ Never `source .env`; compose reads it. Never print it. Do not add `$` to a value
 Outbound hosts the app reaches at runtime (v0.7.0; all TCP 443; the full server list, with the
 CD agent's and the host's own, is kept outside this repository, with the owner):
 
-- **api:** `gbfs.capitalbikeshare.com`, `gbfs.lyft.com` (bikeshare); `api.wmata.com` (with
+- **api:** `gbfs.capitalbikeshare.com`, `gbfs.lyft.com` (bikeshare); `pittsburgh.publicbikesystem.net`
+  (POGOH docks on the map, v0.45.0); `api.wmata.com` (with
   `WMATA_API_KEY`); `graph.mapillary.com` and `*.fbcdn.net` (with `MAPILLARY_ACCESS_TOKEN`: the
   server fetches the street photo's file and serves the browser its own copy); `app.311.dc.gov`
   (with `DC311_API_KEY`); the short map links a shared place is followed through
@@ -316,7 +317,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
-  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`.
+  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
+  `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 
@@ -586,13 +588,17 @@ the numbers; do not raise a cap on your own.
 each cached tile is keyed on the oid of the live segment table, and the restore here created that
 table afresh, so home's rows could never match. Until this runs, every map view draws its tiles
 live through the api's one draw slot, and a street-level screen takes 20-30 s. It runs inside the
-worker's own cap (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api. It runs
+worker's cgroup (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api.
+`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 768M (our default,
+unmeasured; `RM_PREDRAW_WORKER_MEM`) and puts the cap back after: the first pre-draw after the
+four-area map was OOM-killed at 512M (exit 137, 2026-12-19), and a rerun at 768M peaked at 273 MiB.
+`import-result.sh --beta --swap` and the agent's pre-draw run it too. It runs
 longer than a tool call may wait, so start it detached, with its output in a private log, and poll:
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
-( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
 tail -n 3 "$RM_STATE/predraw.log"   # repeat, a minute or so apart, until a "predraw exit N" line
 docker top "$(scripts/beta/beta-compose.sh ps -q worker)" -eo pid,etime,args | grep '[p]redraw_stress_tiles' || echo "no predraw running"   # is it still drawing?
 ```
@@ -887,7 +893,7 @@ scripts/beta/beta-compose.sh stop api worker
 ls -l "$RM_DATA"/backups/pre-*.dump
 sudo scripts/beta/receive-data.sh --env-file .env restore-dump "$RM_DATA/backups/pre-update-<time>.dump"
 scripts/beta/beta-compose.sh up -d api worker
-( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
 tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
 ```
 
@@ -913,7 +919,7 @@ scripts/beta/beta-compose.sh up -d photon valhalla-standard valhalla-no-trail va
 # the trail ones (valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend) included; the [ -n ] guard keeps an empty list from restarting the stack
 routers=$(scripts/beta/beta-compose.sh --profile offroad ps --services --status running </dev/null | grep '^valhalla-')
 [ -n "$routers" ] && scripts/beta/beta-compose.sh --profile offroad restart $routers </dev/null
-( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
 tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
 ```
 
@@ -996,7 +1002,13 @@ A rebuild run on the cloud box with `--beta-bundle` brings the tiles and databas
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
 pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). Pause
-continuous deployment first, as above, and resume it after.
+continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
+time, home's or a cloud run's: the download replaces the one there, deleting files the run's
+`beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
+--exact-timestamps`; a kept stale `db/row-counts.tsv` failed verify on 2026-12-19). So install a
+bundle sent from home before downloading a cloud run, or send it again after. It refuses a folder
+that holds files but no bundle (no `MANIFEST.txt`, `SHA256SUMS`, `.cloud-run`, `.rsync-partial/` or
+its own mark `.routemaker-incoming`).
 
 1. At home: `ship-data.sh ...` as before; `--without` leaves out parts that did not change
    (`--without photon --without basemap --without elevation` for a new tile build and database). It sends only
@@ -1040,7 +1052,7 @@ continuous deployment first, as above, and resume it after.
    . "$HOME/routemaker-beta-state/vars.sh"
    cd "$RM_SRC"
    sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env db --update-data
-   ( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+   ( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
    tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
    ```
 
@@ -1098,6 +1110,8 @@ anything can run `migrate` (rollback C restores that snapshot), and the app star
    first, `scripts/beta/beta-compose.sh up -d postgis memcached`, wait until `beta-compose.sh ps` shows postgis
    healthy and memcached up (the Postgres restart takes the api's database away for a few seconds), and only then
    run this step's `up -d api worker`.
+   **v0.45.0 only:** postgis gains `init: true`, so recreate it the same way first (`up -d postgis`, wait for
+   healthy): a few seconds without the database.
 9. **Only if `git diff --stat <old sha>..<new sha> -- deploy/beta` lists the nginx template** (owner steps, because
    they use sudo): re-render it into `$RM_STATE`, see the change against the installed file, install it over the site
    file, then `sudo nginx -t && sudo nginx -s reload`, and run the `curl` check from step 9c:
