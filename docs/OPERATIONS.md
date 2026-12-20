@@ -9121,6 +9121,9 @@ Mountain Bike ride type is unchanged (slice 6): trails up to the rider's level d
 harder ones in this look. Words: "on a white edge with dark ticks", "unrated as brown dashes". Still
 from zoom 14, where the tiles carry them.
 
+**Since v0.45.0:** solid line + trail sign per level (`MTB_SIGN`, `mtb-trail-signs`): green circle,
+blue square, black diamond, red double diamond, brown ring unrated; ticks and dashes removed.
+
 **Trail names** (the owner, 2026-10-10 (15:16 UTC): "Also, for mountain bikes, try to make sure trail names are added in if they are available."). The rebuild writes `segment.mtb_name` (text, null otherwise; core
 migration 0014, state-only, after 0013) on the mountain-bike-only ways from
 `routemaker.singletrack.mtb_name`: the OSM `name`, else `mtb:name`, else `ref`, trimmed (a bare `ref` such as "12" comes last, as it could be misread as a level). It is a
