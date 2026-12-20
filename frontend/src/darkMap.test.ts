@@ -11,7 +11,7 @@ import {
   FAINT,
   MTB_HALO,
   MTB_LEVELS,
-  MTB_TICKS,
+  MTB_SIGN,
   MTB_TRAIL,
   PALETTES,
   FACILITIES,
@@ -28,7 +28,6 @@ import {
   currentTiers,
   darkMapOn,
   faintEdgeColour,
-  mtbTicksPaint,
   relativeLuminance,
   setDarkMap,
   styleKey,
@@ -243,13 +242,12 @@ test("the route's casing on the dark map: the blue and the slate have light vari
   assert.equal(casingOnMap("#1f2937", true), "#1f2937");
 });
 
-test("the mountain-bike trails on the dark map: their white edge carries them, and the ticks are light enough to show", () => {
+test("the mountain-bike trails on the dark map: their white edge carries them, and their signs' white outline shows", () => {
   assert.deepEqual(under(MTB_HALO.color), []);
   for (const { color, name } of [...MTB_LEVELS, { color: MTB_TRAIL.color, name: "unrated" }]) assert.ok(contrastRatio(color, MTB_HALO.color) >= FLOOR, name);
-  assert.deepEqual(under(DARK_MAP.ticks), []);
-  assert.ok(under(MTB_TICKS.color).length > 0, "the premise: the dark ticks vanish");
-  assert.equal(mtbTicksPaint(false, true)["line-color"], DARK_MAP.ticks);
-  assert.equal(mtbTicksPaint(false, false)["line-color"], MTB_TICKS.color);
+  // The black diamond is near black: its white outline is what shows on the dark map.
+  assert.deepEqual(under(MTB_SIGN.outlineColor), []);
+  assert.ok(MTB_SIGN.outline >= 2, "an outline wide enough to read");
 });
 
 test("the Scenic casing's dark-map teal is 3:1 on every dark surface, and no stress, rail, route or mountain-bike colour", () => {
@@ -777,6 +775,7 @@ test("switching the map dark or light while it is open repaints the protected la
     setPaintProperty: (id: string, name: string, value: unknown) => {
       (set[id] ??= {})[name] = value;
     },
+    setLayoutProperty: () => {},
   };
   const rail = FACILITIES.find((f: { facility: string }) => f.facility === "protected") as { facility: string; color: string; darkColor: string };
   const id = facilityLayers().find((l: { id: string }) => l.id.includes("protected"))!.id;

@@ -158,6 +158,7 @@ class TestTheEndpoint:
             "lat": 38.8971,
             "bus": False,
             "bike": "yes",
+            "colors": [],
         }
         assert [stop["name"] for stop in body["stops"] if stop["bus"]] == [
             "Lincoln Park",
@@ -168,6 +169,26 @@ class TestTheEndpoint:
         assert [stop["bus"] for stop in mid.json()["stops"]] == [False]
         far = client.get("/api/transit/stops", {"w": w, "s": s, "e": e, "n": n, "zoom": 8})
         assert far.json()["stops"] == []
+
+    def test_a_lines_colour_is_on_its_stations_and_cards(self, client, installed) -> None:  # noqa: F811
+        # The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those
+        # colors": the feed's route_color (the fixture's Light RailLink carries MDOT MTA's).
+        w, s, e, n = BALTIMORE
+        stops = client.get("/api/transit/stops", {"w": w, "s": s, "e": e, "n": n, "zoom": 13})
+        colours = {stop["name"]: stop["colors"] for stop in stops.json()["stops"]}
+        assert colours["Camden Yards"] == ["#007499"]
+        # MARC's fixture gives its lines none.
+        assert colours["Camden Station"] == []
+        asked = {"lon": -76.6209, "lat": 39.285, "at": "2026-09-30T08:00:00"}
+        lines = client.get("/api/transit/station-times", asked).json()["lines"]
+        assert {(t["line"], t["color"]) for t in lines} == {
+            ("Light RailLink", "#007499"),
+            ("Camden Line", None),
+        }
+        bus = {"lon": -76.9993, "lat": 38.8935, "at": "2026-09-30T08:00:00", "bus": 1}
+        assert {
+            t["color"] for t in client.get("/api/transit/station-times", bus).json()["lines"]
+        } == {None}
 
     def test_a_box_too_wide_for_its_zoom_or_inside_out_is_refused(self, client, installed) -> None:  # noqa: F811
         wide_bus = {"w": -77.2, "s": 38.8, "e": -76.8, "n": 39.0, "zoom": 15}
@@ -227,3 +248,28 @@ class TestTheEndpoint:
         limit = ratelimit.TRANSIT_STOPS
         assert limit.scope not in {ratelimit.STATION_TIMES.scope, ratelimit.TILES.scope}
         assert limit.requests >= 60
+
+
+def test_a_name_a_feed_gives_in_capitals_is_said_as_it_is_written() -> None:
+    # The owner, 2026-12-20: "Some of the new transit stations are shown way too big": PRT's T
+    # stops came in capitals, on the map and on their cards.
+    said = {
+        "SOUTH HILLS JUNCTION STATION": "South Hills Junction Station",
+        "FALLOWFIELD STATION": "Fallowfield Station",
+        "BROADWAY AVE AT BELASCO": "Broadway Ave at Belasco",
+        "MCKEES ROCKS": "McKees Rocks",
+        "6TH ST AT PNC PARK": "6th St at PNC Park",
+        "RT 66S + RT 366": "Rt 66S + Rt 366",
+        "S GLEBE RD WB @ S MEADE ST FS": "S Glebe Rd WB @ S Meade St FS",
+        "ST VINCENT'S VILLA": "St Vincent's Villa",
+        "THE MALL": "The Mall",
+        "OWINGS DASH-IN MD 2": "Owings Dash-In MD 2",
+        "BWI AIRPORT": "BWI Airport",
+        "KENSINGTON III": "Kensington III",
+        "VIVA BLDG 4": "Viva Bldg 4",
+        # A name the feed writes as names are written is left as it is.
+        "Station Square": "Station Square",
+        "Penn Station MARC": "Penn Station MARC",
+        "123": "123",
+    }
+    assert {name: transit.plain_case(name) for name in said} == said

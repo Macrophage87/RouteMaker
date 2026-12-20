@@ -16,3 +16,5 @@ a real rsync on PATH would be found
 the test's temporary directory is itself a tmpfs here
 # A local-only answer, with a reason of its own.
 an empty list outside DEBUG accepts no host at all
+# A measurement of the junction batch on a full-size priority list, run by hand: too slow for every run.
+slow: set JUNCTION_MEMORY=1 to measure
