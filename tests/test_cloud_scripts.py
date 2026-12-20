@@ -64,15 +64,29 @@ case "$2" in
   rm) if [ "$4" = --recursive ]; then rm -rf "$(map "$3")"; else rm -f "$(map "$3")"; fi ;;
   sync)
     src=$(map "$3"); dst=$(map "$4"); shift 4
-    exclude=""
-    [ "$1" = --exclude ] && exclude=$2
+    # --exclude (one pattern), and --delete: files in dst that src lacks go, but an excluded
+    # one stays, as aws does
+    exclude="" delete=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --exclude) exclude=$2; shift ;;
+        --delete) delete=1 ;;
+      esac; shift
+    done
     [ -d "$src" ] || exit 0
     mkdir -p "$dst"
     (cd "$src" && find . -type f | sed 's|^\./||') | while IFS= read -r rel; do
       # shellcheck disable=SC2254
       case "$rel" in $exclude) continue ;; esac
       mkdir -p "$(dirname "$dst/$rel")"; cp "$src/$rel" "$dst/$rel"
-    done ;;
+    done
+    if [ "$delete" = 1 ]; then
+      (cd "$dst" && find . -type f | sed 's|^\./||') | while IFS= read -r rel; do
+        # shellcheck disable=SC2254
+        case "$rel" in $exclude) continue ;; esac
+        [ -e "$src/$rel" ] || rm -f "$dst/$rel"
+      done
+    fi ;;
   cp)
     src=$(map "$3"); dst=$(map "$4"); shift 4
     recursive=0 excludes=" "
@@ -2184,6 +2198,45 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
     assert " files" not in calls and "db --update-data" not in calls and "beta-compose" not in calls
 
 
+def test_on_the_beta_the_download_keeps_nothing_from_an_earlier_bundle(fake, beta) -> None:
+    # 2026-12-19: an earlier bundle's db/row-counts.tsv, the same name and size, was kept by a
+    # plain sync, and verify failed. Home's bundle (ship-data.sh) shares the folder too.
+    beta.incoming.mkdir()
+    (beta.incoming / "MANIFEST.txt").write_text("bundle_format=1\ncreated=2026-12-14T00:00:00Z\n")
+    (beta.incoming / "db").mkdir()
+    (beta.incoming / "db" / "routemaker.dump").write_text("olddump")
+    (beta.incoming / "db" / "row-counts.tsv").write_text("an earlier bundle's")
+    (beta.incoming / "frontend").mkdir()
+    (beta.incoming / "frontend" / "index.html").write_text("home's")
+
+    done = beta.run()
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    sync = next(c for c in fake.calls().splitlines() if " s3 sync " in c)
+    assert "--delete" in sync and "--exact-timestamps" in sync
+    assert (beta.incoming / "db" / "routemaker.dump").read_text() == "dump"
+    assert not (beta.incoming / "db" / "row-counts.tsv").exists()
+    assert not (beta.incoming / "frontend" / "index.html").exists()
+    assert "created 2026-12-14T00:00:00Z" in done.stdout
+    # The folder's mark survives the delete, so a download that stops can be run again.
+    assert (beta.incoming / ".routemaker-incoming").exists()
+    (beta.incoming / "MANIFEST.txt").unlink()
+    (beta.incoming / "SHA256SUMS").unlink()
+    (beta.incoming / ".cloud-run").unlink()
+    assert beta.run().returncode == 0
+
+
+def test_on_the_beta_the_download_never_empties_a_folder_that_holds_no_bundle(fake, beta) -> None:
+    beta.incoming.mkdir()
+    (beta.incoming / "notes.txt").write_text("someone's own file")
+
+    done = beta.run()
+
+    assert done.returncode == 2 and "holds files but no bundle" in done.stderr
+    assert (beta.incoming / "notes.txt").read_text() == "someone's own file"
+    assert "s3 sync" not in fake.calls()
+
+
 def test_on_the_beta_an_unfinished_bundle_is_refused(fake, beta) -> None:
     (fake.in_bucket("beta") / "MANIFEST.txt").unlink()
 
@@ -2226,6 +2279,32 @@ def test_on_the_beta_the_swap_is_the_runbooks_new_data_update(fake, beta) -> Non
     # The settings rows follow the links even with no trail router to start.
     assert "beta-compose exec -T api ./manage.py sync_upstreams" in calls
     assert "valhalla-offroad" not in calls and "valhalla-mtb" not in calls
+
+
+def test_on_the_beta_the_swap_predraws_through_predraw_sh(fake, beta) -> None:
+    # scripts/beta/predraw.sh raises the worker's cap for the pre-draw (OOM-killed at 512M,
+    # 2026-12-19); it is told which compose wrapper and docker to use.
+    stub = fake.root / "bin" / "predraw"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "predraw.sh $RM_PREDRAW_COMPOSE $DOCKER" >>"$FAKE_DIR/calls.log"\n'
+    )
+    stub.chmod(0o755)
+    assert beta.run().returncode == 0
+
+    done = beta.run("--swap", CLOUD_PREDRAW=str(stub))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    log = beta.state / "predraw.log"
+    for _ in range(100):
+        if "predraw exit" in (log.read_text() if log.exists() else ""):
+            break
+        time.sleep(0.05)
+    assert "predraw exit 0" in log.read_text()
+    assert f"predraw.sh {fake.root / 'bin' / 'beta-compose'} {fake.root / 'bin' / 'docker'}" in (
+        fake.calls()
+    )
+    assert "exec -T worker ./manage.py predraw_stress_tiles" not in fake.calls()
 
 
 def test_on_the_beta_the_swap_starts_the_trail_routers_whose_tiles_are_there(fake, beta) -> None:

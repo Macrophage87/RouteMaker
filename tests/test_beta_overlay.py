@@ -2889,7 +2889,8 @@ def test_restore_dump_restores_into_a_fresh_database_and_swaps_it_in() -> None:
     assert "psql_on postgres -1 -c" in block  # both renames in one transaction
 
 
-PREDRAW = "scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles"
+# predraw.sh: the same exec, with the worker's cap raised for it (OOM-killed at 512M, 2026-12-19)
+PREDRAW = "scripts/beta/predraw.sh ;"
 
 
 def test_the_runbook_predraws_the_tiles_after_the_first_start_and_every_data_update() -> None:
@@ -2978,8 +2979,8 @@ def test_the_paused_rebuilds_traces_on_the_beta_are_documented_as_expected() -> 
 
 
 NOHUP_PREDRAW = (
-    "( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py"
-    ' predraw_stress_tiles ; echo "predraw exit $?"\' < /dev/null >'
+    "( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh"
+    ' ; echo "predraw exit $?"\' < /dev/null >'
     ' "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )'
 )
 PREDRAW_LIVENESS = (
