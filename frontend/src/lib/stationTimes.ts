@@ -46,6 +46,8 @@ export interface TimesRow {
   key: string;
   shown: string;
   spoken: string;
+  /** A line's colour (the feed's, as the API gives it): a chip before `shown`, as Metro's line has its 🔴. */
+  color?: string;
 }
 
 /** The lines of the systems the map shows: Metro's with the Metro toggle, MARC's with the MARC one. */
@@ -73,8 +75,11 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
   }
   const rows: TimesRow[] = [];
   for (const [key, group] of groups) {
-    const { system, line, mode } = group[0];
-    const mark = lineMark(system, line, mode);
+    const { system, line, mode, color } = group[0];
+    // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
+    // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
+    const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
+    const mark = chip && mode !== "rail" ? { mark: "", spoken: line } : lineMark(system, line, mode);
     const every = group.find((item) => item.kind === "every" && item.every_min !== null);
     let shownParts: string[];
     let spokenParts: string[];
@@ -96,9 +101,9 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
     // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
     const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
     const startsWithTo = body.startsWith("to ");
-    const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`;
+    const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
     const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
-    rows.push({ key, shown, spoken });
+    rows.push(chip ? { key, shown, spoken, color: chip } : { key, shown, spoken });
   }
   return rows;
 }
@@ -228,4 +233,35 @@ export async function requestStationTimes(
 /** For tests: forget every answer. */
 export function clearStationTimes(): void {
   cache.clear();
+}
+
+/**
+ * A station card's times (railInteraction.ts), one line per transit line: the words shown with their emoji (or a line's
+ * colour chip) are aria-hidden, and a screen reader reads the same line in words ("Red Line every 8 minutes,
+ * scheduled"). Here, with the times' code, so the first load does not carry it.
+ */
+export function fillTimes(list: HTMLElement, rows: readonly TimesRow[]): void {
+  list.replaceChildren(
+    ...rows.map((row) => {
+      const item = document.createElement("li");
+      // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
+      if (row.key.startsWith("credit")) item.className = "station-credit";
+      const shown = document.createElement("span");
+      shown.setAttribute("aria-hidden", "true");
+      shown.textContent = row.shown;
+      // A line's colour as a chip, as Metro's line has its 🔴 (the T's Red, Blue and Silver).
+      if (row.color) {
+        const chip = document.createElement("span");
+        chip.className = "station-swatch";
+        chip.style.backgroundColor = row.color;
+        shown.prepend(chip, " ");
+      }
+      const spoken = document.createElement("span");
+      spoken.className = "visually-hidden";
+      spoken.textContent = row.spoken;
+      item.append(shown, spoken);
+      return item;
+    }),
+  );
+  list.hidden = rows.length === 0;
 }

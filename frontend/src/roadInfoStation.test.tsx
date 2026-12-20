@@ -76,6 +76,26 @@ test("a bus stop nearby: the panel names it with its system, says its buses and 
   assert.match(screen.text(), /Visit fairfaxconnector\.com for more information/);
 });
 
+// The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". The panel's station, as its card.
+test("a T station nearby: the panel's times have each line's colour chip and its plain name", async () => {
+  const steel: Station = { id: "stop:r:-79.9966,40.4405", name: "Steel Plaza", point: [-79.9966, 40.4405], metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: "PRT Light Rail", colors: ["#fb1303"] };
+  clearStationTimes();
+  globalThis.fetch = (async (url: string) => {
+    const times = { service_day: "2026-12-18", source: "scheduled", lines: [{ ...line("PRT Light Rail", "light-rail", "Red Line", "South Hills Village"), color: "#FB1303" }] };
+    return String(url).includes("/station-times") ? new Response(JSON.stringify(times), { status: 200 }) : new Response("{}", { status: 503 });
+  }) as typeof fetch;
+  const screen = await render(
+    <RoadInfoDialog request={{ point: steel.point, origin: "centre" }} massRide={false} station={steel} rail={{ metro: true, marc: true }} plan={{ count: 0, loop: false }} onClose={() => {}} onPlace={() => {}} />,
+  );
+  const { act } = await import("react");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  const times = screen.get("list", "Trains");
+  assert.equal(spokenText(times), "Red Line to South Hills Village 5:42 pm, scheduled");
+  const chip = times.querySelector<HTMLElement>(".station-swatch");
+  assert.equal(chip?.style.backgroundColor.toLowerCase(), "#fb1303");
+  assert.ok(chip?.closest("[aria-hidden=true]"), "the name says it");
+});
+
 // The owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops". The panel's station, as its card.
 test("the panel's commuter station offers its Timetable: today's trains, asked for on press", async () => {
   const { screen, asked } = await panel({ metro: true, marc: true });

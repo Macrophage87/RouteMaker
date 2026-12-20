@@ -97,6 +97,27 @@ test("another system's station: named by its system, its times, and Start here p
   assert.deepEqual(placed, [{ role: "start", point: SQUARE.point, name: "Station Square" }]);
 });
 
+// The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors" (PRT's own feed's colours).
+test("a T station's card has its lines' colour chips, as Metro's, and names each line plainly: Red Line", async () => {
+  const station = stopCard({ system: "PRT Light Rail", name: "Steel Plaza", lon: -79.9966, lat: 40.4405, bus: false, colors: ["#FB1303", "#00E9FF", "#DBDBDB"] });
+  const line = (name: string, color: string | null) => ({ system: "PRT Light Rail", mode: "light-rail", line: name, station: "x", kind: "every", every_min: 10, toward: null, time: null, at: null, today: true, color });
+  const { screen } = await openCard(station, { service_day: "2026-12-18", source: "scheduled", lines: [line("Red Line", "#FB1303"), line("Silver Line", "#DBDBDB"), line("Monongahela Incline", null)] });
+  assert.match(screen.text(), /Steel Plaza\s*PRT Light Rail/);
+  const times = screen.get("list", "Trains");
+  assert.deepEqual(
+    [...times.querySelectorAll("li")].map(spokenText),
+    ["Red Line every 10 minutes, scheduled", "Silver Line every 10 minutes, scheduled", "PRT Light Rail Monongahela Incline every 10 minutes, scheduled"],
+  );
+  assert.match(times.textContent ?? "", /Red Line: every 10 min/);
+  assert.doesNotMatch(times.textContent ?? "", /PRT Light Rail Red|🚈 PRT Light Rail Silver/);
+  // A chip per coloured line in the times; the station's own row has its three lines' chips.
+  const chips = (root: Element) => [...root.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase());
+  assert.deepEqual(chips(times), ["#fb1303", "#dbdbdb"]);
+  assert.deepEqual(chips(screen.container).slice(0, 3), ["#fb1303", "#00e9ff", "#dbdbdb"]);
+  // The chips are hidden from a screen reader: the line's name says it.
+  assert.ok([...screen.container.querySelectorAll(".station-swatch")].every((chip) => chip.closest("[aria-hidden=true]")));
+});
+
 test("a bus stop's card asks for its buses and says them as buses", async () => {
   const { screen, asked } = await openCard(POLE, TIMES("Ride On", "bus", "46", "Medical Center"));
   assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.12000&lat=39.05000&bus=1"]);

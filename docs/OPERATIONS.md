@@ -2521,6 +2521,14 @@ stops, and the map shows Metro and the Penn Line as before; a file that cannot b
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
 (the buses within 30 m), and its trains otherwise.
 
+**Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
+`color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
+`scripts/build_transit_schedule.py` carries into each rail system's `colors` in the schedule (a
+line the feed gives none can take one from systems.json `colors`, with `colors_source`, the
+agency's page). The map draws such a station as a diamond of its lines' colours and its card with
+each line's chip; a bus gets none. A schedule built before v0.45.0 has none: the stations stay
+one-colour diamonds until the file is rebuilt.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.

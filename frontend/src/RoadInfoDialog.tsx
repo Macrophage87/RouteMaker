@@ -222,7 +222,11 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
       <ul className="station-times road-info-times" aria-label={station.bus ? BUSES_LABEL : TIMES_LABEL}>
         {rows.map((row) => (
           <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
-            <span aria-hidden="true">{row.shown}</span>
+            <span aria-hidden="true">
+              {row.color && <span className="station-swatch" style={{ backgroundColor: row.color }} />}
+              {row.color && " "}
+              {row.shown}
+            </span>
             <span className="visually-hidden">{row.spoken}</span>
           </li>
         ))}
