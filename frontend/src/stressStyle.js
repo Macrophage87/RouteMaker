@@ -1844,8 +1844,46 @@ export const MTB_LABEL_MIN_ZOOM = 15;
 // The street names' size and halo (the owner, 2026-10-21: "All into stret name style"); its face is already theirs (lib/mapGlyphs.ts).
 export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", haloWidth: 3.5, padding: 8, spacing: 300, maxAngle: 45 };
 
-/** Every layer of the mountain-bike trail map layer (454): its lines, the Mountain Bike ride type's zoomed-out line, its signs, then its names. */
-export const MTB_LAYER_IDS = [...MTB_LINE_LAYER_IDS, MTB_OVERVIEW_LAYER_ID, MTB_SIGN_LAYER_ID, MTB_LABEL_LAYER_ID];
+/**
+ * THE TRAIL AREAS ZOOMED OUT (the owner, 2026-12-20: "When zoomed out and mtb is shown, maybe put an icon where the
+ * trails are, so people can zoom to them."). Below MTB_MIN_ZOOM, where no trail's line or sign draws (but in Mountain
+ * Bike's thin overview line), a small badge marks where trails are: a brown rounded square (the unrated trails'
+ * colour, darker and larger with the accessibility switch) in the signs' white outline, with two white peaks
+ * (lib/mtbSigns.ts draws it). One per line (`line-center`), and MapLibre's collision with a wide `padding` (by zoom,
+ * our default) thins a park's many trails to about one badge. It sits over the base map's labels and lets them
+ * through (`icon-ignore-placement`), so badges only thin each other. A tap eases the map to `zoom`, where the trails
+ * and their signs draw (MapView, lib/mapGlue.ts zoomToMtbArea). Same trails as the signs; every one in Mountain Bike.
+ */
+export const MTB_AREA_LAYER_ID = "mtb-trail-areas";
+export const MTB_AREA = { px: 20, radius: 5, padding: ["interpolate", ["linear"], ["zoom"], MTB_MODE_MIN_ZOOM, 24, MTB_MIN_ZOOM - 1, 60], zoom: MTB_MIN_ZOOM + 1 };
+/** The badge's map image, plain or the accessibility switch's (larger, darker). */
+export const mtbAreaImageId = (strong = accessibilityOn()) => `mtb-area${strong ? "-strong" : ""}`;
+
+/** The trail areas' layer: z7-11, a badge per trail, thinned by collision. */
+export function mtbAreaLayers(sourceId = "stress", when = DEFAULT_WHEN, strong = accessibilityOn()) {
+  return [
+    {
+      id: MTB_AREA_LAYER_ID,
+      type: "symbol",
+      source: sourceId,
+      "source-layer": STRESS_TILE_LAYER,
+      minzoom: MTB_MODE_MIN_ZOOM,
+      maxzoom: MTB_MIN_ZOOM,
+      filter: stressFilters(when)[MTB_AREA_LAYER_ID],
+      layout: {
+        "symbol-placement": "line-center",
+        "icon-image": mtbAreaImageId(strong),
+        "icon-allow-overlap": false,
+        "icon-ignore-placement": true,
+        "icon-padding": MTB_AREA.padding,
+      },
+      paint: {},
+    },
+  ];
+}
+
+/** Every layer of the mountain-bike trail map layer (454): its lines, the Mountain Bike ride type's zoomed-out line, the trail areas' badges, its signs, then its names. */
+export const MTB_LAYER_IDS = [...MTB_LINE_LAYER_IDS, MTB_OVERVIEW_LAYER_ID, MTB_AREA_LAYER_ID, MTB_SIGN_LAYER_ID, MTB_LABEL_LAYER_ID];
 
 /** Whether a layer id is one of the mountain-bike trail layer's (MTB_LAYER_IDS). */
 export function isMtbLayerId(id) {
@@ -2012,6 +2050,8 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
   filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
   filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
+  // The trail areas' badges (2026-12-20): the trails the signs mark, or in Mountain Bike every one, as the overview line.
+  filters[MTB_AREA_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...(upTo !== null ? [] : off)];
   filters[MTB_TRAIL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
   filters[MTB_TRAIL_CASING_LAYER_ID] = filters[MTB_TRAIL_LAYER_ID];
   for (const { level } of MTB_LEVELS) {
@@ -2740,7 +2780,7 @@ function fadedIn(id, state = levelFilter, routable = routableMtb ?? MTB_TRAILS_R
   const mtbLevel = MTB_LEVEL_LAYER.exec(id)?.[1];
   if (mtbLevel) return state.mtb.includes(Number(mtbLevel)) || null;
   if (id === MTB_TRAIL_LAYER_ID || id === MTB_TRAIL_CASING_LAYER_ID) return state.mtb.includes(MTB_UNRATED_KEY) || null;
-  if (id === MTB_SIGN_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
+  if (id === MTB_SIGN_LAYER_ID || id === MTB_AREA_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
   if (id === TRAIL_LABEL_LAYER_ID) return state.levels.includes(1) || state.facilities.includes("path") || null;
   return undefined;
 }
@@ -2980,6 +3020,7 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     ...trailLabelLayers(sourceId, when),
     // The mountain-bike trails' signs (v0.45.0), then their names (2026-10-10), over every routable line, so a route
     // does not hide them; a name, the higher, wins a place over a sign.
+    ...mtbAreaLayers(sourceId, when),
     ...mtbSignLayers(sourceId, when),
     ...mtbLabelLayers(sourceId, when),
     // The Mass Ride map's own layers, over these, from its own tiles (core/mass_tiles.py): drawn

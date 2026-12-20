@@ -75,6 +75,7 @@ import {
   featureCardPress,
   mtbTrailAt,
   mtbTrailPressed,
+  zoomToMtbArea,
   runClick,
   ROUTE_STRESS_SOURCE_ID,
   ROUTE_LANES_SOURCE_ID,
@@ -1192,7 +1193,7 @@ export function MapView(props: Props) {
           setCursor: (cursor) => {
             canvas.style.cursor = cursor;
           },
-        }, trail !== null || climb !== null || interval !== null);
+        }, trail !== null || climb !== null || interval !== null || (free && hoverPoint !== null && zoomToMtbArea(map, hoverPoint, MOUSE_HIT_PX)));
       });
     });
     const onCanvasLeave = () => {
@@ -1373,6 +1374,17 @@ export function MapView(props: Props) {
           return;
         }
       }
+      // A trail area's badge, zoomed out (the owner, 2026-12-20: "put an icon where the trails are, so people can zoom
+      // to them"): the map eases in to where the trails draw, and the press does nothing else.
+      if (
+        onCanvas &&
+        !under.station &&
+        !(under.line && !goPress) &&
+        !anyPopupOpen() &&
+        performance.now() >= clickSuppressedUntil &&
+        zoomToMtbArea(map, event.point, touch ? TOUCH_HIT_PX : MOUSE_HIT_PX, (to) => map.easeTo({ ...to, duration: reducedMotion() ? 0 : 600 }))
+      )
+        return;
       // A mountain-bike trail's line, while one is drawn (the owner, 2026-10-19: "Basically make them
       // clickable."): the road panel for that trail, with its surface and the like and Route through this trail,
       // never also a point or (in Go) the destination. The route's own line keeps its press (a via in Plan), and
