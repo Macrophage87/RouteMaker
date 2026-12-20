@@ -397,7 +397,8 @@ Street". The color key is in Layers. A screen reader hears every level's share, 
 the totals, red for a Severe or Extreme one. <strong>Details</strong> has the rest, with the sources behind
 <strong>Data sources</strong>. The time, distance and stress bar come first, before any Bikeshare stations; Go's
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.
-Clear says "Route cleared".</li>
+Clear says "Route cleared". If the calmer-route search runs out of time or skips a long trip, it keeps
+looking after the route shows; a calmer route found comes with a <strong>Use it</strong> button.</li>
 <li><strong>Transit offer:</strong> on Novice and Nervous, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
@@ -705,9 +706,7 @@ and its GPX file.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
-opens a map of the areas (Inside the Beltway, Northern Virginia, Northwest exurbs, Baltimore and suburbs, Southern
-Maryland, Central Virginia, Shenandoah Valley, Western Maryland and West
-Virginia, Greater Pittsburgh and Southwest Florida), where you download or delete one area or all of them. With no signal, a ride finds its way back to the route
+opens a map of the six areas, where you download, update or delete one area or all of them. With no signal, a ride finds its way back to the route
 anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
 on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
@@ -715,8 +714,10 @@ of your own from place to place, at the ride type's own settings (not transit, a
 distance, or a moved stress slider or load). With no signal, the search finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
 area's streets and named places. Each is downloaded again when the map is rebuilt: with a signal, the phone checks
-in the background about twice a day (our default), and downloads only an area that changed; never on mobile data or
-with a data saver on, where the browser says so, though opening Settings still updates them. The maps hold map data only, nothing about you.</li>
+in the background about twice a day (our default), and downloads only an area that changed, on Wi-Fi or a computer.
+On mobile data, with a data saver on, or on an iPhone (which does not say how it is connected), Go and Plan say
+<strong>Map for no signal is out of date</strong> instead, with Update and its size; closing it hides it until a
+newer map comes. The maps hold map data only, nothing about you.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
@@ -1333,10 +1334,11 @@ list names all the water and restrooms near your route, and Repair, in Go's More
 stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and from the next timetable update
-names its line, such as Penn Line. Other rail stations are diamonds; close in, bus stops are rings.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type).</li>
+names its line, such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops are rings.
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). MARC and VRE cards have a <strong>Timetable</strong> of today's
+remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each.</li>
+at each, and POGOH's in Pittsburgh.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
 on.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
@@ -1414,7 +1416,7 @@ rings</strong> copies a link that opens Plan on the same rings, with a note when
 not stored or logged.</li>
 <li><strong>Repair</strong> (in Go's More) lists the nearest repair stands and bike shops.</li>
 <li>On towpaths and long trails, <strong>trail mile markers</strong> are shown on the map, in the road
-panel and in Where am I?.</li>
+panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
@@ -1845,17 +1847,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.44.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.45.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.44.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.44.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.45.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.44.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.45.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

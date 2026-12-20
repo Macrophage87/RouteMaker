@@ -2521,6 +2521,16 @@ stops, and the map shows Metro and the Penn Line as before; a file that cannot b
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
 (the buses within 30 m), and its trains otherwise.
 
+**Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
+`color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
+`scripts/build_transit_schedule.py` carries into each rail system's `colors` in the schedule (a
+line the feed gives none takes one from systems.json `colors`, `colors_source`: the agency's page,
+or "our pick", as for PRT's inclines). Every rail line has one (the owner, 2026-12-20: "Each line
+should have a color"; a new rail line goes in tests/test_transit_systems.py `FEED_LINES`). The map
+draws such a station as a diamond of its lines' colours and its card with each line's chip; a bus
+gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
+is rebuilt. No track lines.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
@@ -2660,8 +2670,36 @@ trip planned for another day is not reshaped by today's incidents (hunt M4). To 
 it is working: open a Metro station's card on the map; its Metro lines say "live" and the card ends
 "Data: WMATA". The log says `wmata live: ...` (never the key) when a reading fails.
 
-**What is not checked:** MARC, MTA and VRE real-time (docs/SOURCES.md lists the feeds found).
-Every plan says "Scheduled service; check for track work."
+**Live arrivals on a stop's card (v0.46.0).** When a station's or bus stop's card opens, the api
+reads the agency's GTFS-realtime TripUpdates for that stop (`core.live_arrivals`; each system's
+`live` in `src/core/transitdata/systems.json`; the feeds and their terms in docs/SOURCES.md) and
+the card says the next arrivals, "live"; a line with none keeps its timetable times, "scheduled".
+
+- **Keys.** Most feeds need none and are on. Two variables turn the rest on, in the api's
+  environment (the server's `.env`; the owner sets them, nobody else reads them; restart the api):
+  - `WMATA_API_KEY`: Metrobus (the same key as above).
+  - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
+    and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
+  A key is sent only in its feed's header, never in a URL, a log line or a page.
+- **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
+  30 s per api worker (while one request refreshes a feed, the others are answered from its last
+  reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
+  error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
+  3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
+  has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
+  carries its own time and the card counts the minutes when it draws them. Only the hosts and
+  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused (beta
+  egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
+- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
+  asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
+- **The schedule must be rebuilt once** (`scripts/build_transit_schedule.py`, above): from v0.46.0
+  it carries each stop's GTFS stop ids and each route's id, which the predictions are matched by.
+  A schedule built before has none, and every card stays scheduled until the rebuild.
+- **To check it is working:** open a bus stop's card in Pittsburgh or Fairfax County at a time
+  buses run; its lines say "live" and the card ends with "Data: ..." for the agency.
+
+**What is not checked:** service alerts and vehicle positions from these feeds, and the systems
+docs/SOURCES.md lists with no feed. Every plan says "Scheduled service; check for track work."
 
 ## Avoid-rated junctions: adding one (FOLLOWUP-ISECT-AVOID, OWNER-DECISIONS 307-310, 335)
 
@@ -4198,8 +4236,8 @@ Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is c
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
 setting, so the first build with it starts fresh. With it on the rebuild also builds two
-Virginia offline packs, Central Virginia and Shenandoah Valley (`core.offline_packs.JOINED_REGIONS`), beside "Everything", which stays
-the home box. `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
+Virginia's offline pack, Central Virginia and Shenandoah Valley (`core.offline_packs.REGIONS`, its parts marked
+`virginia`). `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
 area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
@@ -4254,8 +4292,9 @@ in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on
 this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
-(`pipeline.states.required_states`). Two offline packs, Western Maryland and Greater Pittsburgh;
-Western Maryland and Virginia's Shenandoah Valley pack meet at the West Virginia line.
+(`pipeline.states.required_states`). Offline packs: Greater Pittsburgh, and Western Maryland as part of
+Frederick to Cumberland (named Northwest exurbs with this area off); Western Maryland and the
+Shenandoah Valley meet at the West Virginia line.
 The plan, data sources and order of work are in the project's own files, outside this repository.
 
 As for Virginia: `COVERAGE_JOINED` is a classification checkpoint setting, so the first build
@@ -4308,6 +4347,20 @@ area goes on, add its closure sources:
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
+
+The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
+mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
+managers of the places its mountain-bike trails lie in (`tests/test_more_links.py` fails on an
+area without them):
+
+- Group the area's dirt trails by the OpenStreetMap park, forest or protected area that holds
+  them, and find each manager's own page on its trails and where bikes may go (an official trail
+  map where it has no page). Never Trailforks, MTB Project, AllTrails or another app's map.
+- Write the list as JSON (fields in the script's docstring) and run
+  `python3 scripts/build_land_managers.py <area> <list.json>`, which reads each place's outline
+  from OpenStreetMap into `src/core/geodata/land-managers-<area>.json`.
+- Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
+  docs/SOURCES.md.
 
 ## Map chunks (groundwork)
 
@@ -9097,6 +9150,9 @@ Mountain Bike ride type is unchanged (slice 6): trails up to the rider's level d
 harder ones in this look. Words: "on a white edge with dark ticks", "unrated as brown dashes". Still
 from zoom 14, where the tiles carry them.
 
+**Since v0.45.0:** solid line + trail sign per level (`MTB_SIGN`, `mtb-trail-signs`): green circle,
+blue square, black diamond, red double diamond, brown ring unrated; ticks and dashes removed.
+
 **Trail names** (the owner, 2026-10-10 (15:16 UTC): "Also, for mountain bikes, try to make sure trail names are added in if they are available."). The rebuild writes `segment.mtb_name` (text, null otherwise; core
 migration 0014, state-only, after 0013) on the mountain-bike-only ways from
 `routemaker.singletrack.mtb_name`: the OSM `name`, else `mtb:name`, else `ref`, trimmed (a bare `ref` such as "12" comes last, as it could be misread as a level). It is a
@@ -11113,11 +11169,15 @@ the signal returns, the server plans it again.
 
 The optional whole-area download beside each ride's mile-wide network (the owner, 2026-11-12:
 "Potentially split it by subregion"; "Beltway, NoVA, NW exurbs, Baltimore and suburbs, etc.").
-Six packs, `core/offline_packs.py` `REGIONS`: Inside the Beltway, Northern Virginia, Northwest
-exurbs, Baltimore and suburbs, Southern Maryland (the coverage box less the others), and
-Everything, the whole coverage box in one pack (Stephen, 2026-11-13: "Offer everything too to
-download"; the largest, so the biggest memory use on the phone in a ride with no signal). Each
-pack also takes the roads within a mile of its border.
+Since 2026-12-20 (the owner: "We might want to use larger chunks") the packs, `core/offline_packs.py`
+`REGIONS`, are those areas put together, and there is no whole-map pack: Washington and Northern
+Virginia (the Beltway and south of the Potomac), Baltimore and Southern Maryland (the home box less
+the others), Frederick to Cumberland (the northwest exurbs, and Western Maryland and West Virginia
+where served), Greater Pittsburgh and Central Virginia and Shenandoah Valley where their joined
+areas are served, and Southwest Florida where served: six at most, each about 15 to 35 MB to
+download. A ride opens one pack whole, so none is made larger. Each pack's area is its parts less
+the packs listed before it, so no two overlap; each pack also takes the roads within a mile of
+its border. Each lists the packs of earlier builds it `replaces`, for phones that kept them.
 
 Borders (v0.27.1, Stephen, 2026-11-15): the Potomac divides Virginia and West Virginia
 (Northern Virginia, which takes the Martinsburg and Charles Town panhandle) from Maryland ("so
@@ -11146,7 +11206,8 @@ open a pack that lacks the roads there, and falls back to its own mile).
   folder, then the manifest by rename, and keeps one build before it. Without packs at home
   the ship script warns; `--without packs` says so.
 - **Listed** by `GET /api/offline/packs` (each pack's name, bytes, checksum, address and
-  `area`: its outline, whether the Beltway is cut out, whether it is the whole map; the map's
+  `area`: its `shape`, polygons with any holes, and whether it is `far` off the home map, with
+  the old `outline`/`whole` fields for a phone from before 2026-12-20; `replaces`; the home
   `box`; and the ride's level prices); 503 `not_built` before the first build. 30 a minute per
   client (our default).
 - **Served** by the web server, never an api worker:
@@ -11167,15 +11228,30 @@ open a pack that lacks the roads there, and falls back to its own mile).
   areas (drawn from their outlines, so it shows with no signal), each area's Download or
   Delete, Download all and Delete all. Downloads run one at a time, the rest waiting. Each is
   checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
-  under its id; the same area's older map stays until the new one is stored. Download all is
-  the one Everything pack (the areas overlap a mile, so one file is smaller than five) and
-  removes the separate areas once it is in. While Settings is open with a signal, each kept
-  area whose checksum the list no longer gives (the map was rebuilt) is downloaded again. A
+  under its id; the same area's older map stays until the new one is stored. Download all
+  downloads every area, one after another. A kept area whose map was rebuilt says "older map"
+  and has Update (Update all for every one); Delete and Delete all also delete any bytes in
+  the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
+  Everything, ...) stays, opened for a ride by its old area, until every listed pack that
+  `replaces` it is in; then it is deleted. While Settings is open, and in the background when
+  due (about twice a day, after the app opens, comes back online or to the front, or the
+  connection changes), each kept area whose checksum the list no longer gives (the map was
+  rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
+  ethernet, or on a computer whose browser does not say (`packUpdateWay`). On mobile data, a
+  data saver, or a phone that does not say (an iPhone: Safari has no `navigator.connection`),
+  only the list is fetched, and Go and Plan's first screen says "Map for no signal is out of
+  date" with Update (its size) and Close (`RegionPackNotice.tsx`; never in a ride). Close
+  hides it until the next build id; a check that only asked is not counted, so Wi-Fi then
+  updates at once, and the list is asked again at most hourly. **After deploying
+  v0.45.0**, run `./manage.py build_offline_packs` on the build host for the live map (it
+  rebuilds a build whose packs are of the old areas), or the list gives the old packs with no
+  area until the next map swap; on beta the packs come with the next shipped map. A
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
   ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
-  rider (by the areas last listed; else the whole map; else the only one kept): unzipped when
+  rider (by the areas last listed, today's before one kept from an earlier map; else the only
+  one kept): unzipped when
   the phone loses its signal (or at the first re-plan that needs it) and held while it is the
   one that holds the rider, one at a time, so a ride with a signal never holds one in memory;
   priced with the ride's own level prices where they were fetched, else the Default ride
@@ -11260,6 +11336,13 @@ reaches the map until the owner loads the exported files. Each command's module 
    5,000 on the worker. A submit is refused when the month's spend, the batches still out and its
    estimate would pass the month cap ($100, our default, unmeasured; `--cap` for one run). A
    junction missing from an answer, or failing its checks, is asked again, three times at most.
+
+   **Interactive sessions** (spare plan usage, no API): `take --limit 200 --out slice-01.jsonl.gz`
+   hands out junctions from the end of the order (`taken.tsv`; the API skips them); rate them as
+   `docs/stress/briefs/JUNCTION-INTERACTIVE.md` says; `import --answers <file>` keeps those that
+   pass the checks as first answers and lists the rest; `release --slice slice-01.jsonl.gz` gives
+   back the ones not imported. `ledger.tsv` gets a line for each batch collected and each import;
+   `status` prints the running total by tier (API, interactive, left) and the all-time spend.
 
 6. **Export the loader's files:**
 

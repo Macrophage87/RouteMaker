@@ -315,8 +315,9 @@ write(
 write(
     light,
     "routes.txt",
-    ["route_id", "route_short_name", "route_long_name", "route_type"],
-    [["LR", "", "Light RailLink", 0]],
+    # The colour MDOT MTA's own feed gives the line (route_color, 2026-12): the map's diamonds.
+    ["route_id", "route_short_name", "route_long_name", "route_type", "route_color"],
+    [["LR", "", "Light RailLink", 0, "007499"]],
 )
 feed = Feed(light)
 LINE = ["LR_CY", "LR_CC", "LR_UC", "LR_LM", "LR_PS"]

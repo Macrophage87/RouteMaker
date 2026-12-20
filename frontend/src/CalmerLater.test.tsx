@@ -34,7 +34,7 @@ function route(later: string | null = "tok"): RouteResponse {
   } as unknown as RouteResponse;
 }
 
-function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go" | "plan" = "go") {
+function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go" | "plan" = "go", peek = false) {
   const noop = () => {};
   const actions: RouteActionsProps = {
     shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
@@ -46,7 +46,7 @@ function summary(shown: RouteResponse, onCalmer: (() => void) | null, mode: "go"
       route={shown} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.87], [-77.05, 38.72]]} federal={[]} narrow={false}
       ride={{ onStart: noop, startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
       onEnding={noop} water={null} climbs={null} actions={actions} mode={mode} preset="trailmaxxing"
-      go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null, onNoviceTransit: noop, noviceTrips: {}, onCalmer }}
+      go={{ onGroupRideNoTrails: noop, peek, full: false, options: null, onNoviceTransit: noop, noviceTrips: {}, onCalmer }}
       edited={null}
     />
   );
@@ -70,6 +70,28 @@ test("go: a calmer route found takes the ran-out note's place, and Use it takes 
   assert.ok(!screen.text().includes("ran out of time"), screen.text());
   await click(screen.button("Use it"));
   assert.equal(taken, 1);
+});
+
+test("go: the calmer route found is the first note, and at peek it stays above Start, one Use it", async () => {
+  // 43 miles for 10 as the crow flies: a detour line, which comes before the search's notes in the code.
+  const open = await card(route(), () => {});
+  const lines = [...open.container.ownerDocument.querySelectorAll(".note-lines li")].map((li) => li.textContent ?? "");
+  assert.ok(lines.length > 1, JSON.stringify(lines));
+  assert.ok(lines[0].startsWith("Calmer route found."), JSON.stringify(lines));
+  await open.unmount();
+
+  // Short enough to ride from the browser, so the sheet has its Start.
+  const shown = { ...route(), distance_m: 9200 } as RouteResponse;
+  const peek = await render(summary(shown, () => {}, "go", true));
+  assert.ok(peek.text().includes("Calmer route found."), peek.text());
+  const useIt = peek.all("button", "Use it");
+  assert.equal(useIt.length, 1, "one control");
+  const start = peek.container.ownerDocument.querySelector(".start-button");
+  assert.ok(start, "Start at peek");
+  assert.ok(useIt[0].compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING, "above Start");
+  await peek.unmount();
+  // None found: nothing at peek.
+  assert.equal((await render(summary(shown, null, "go", true))).all("button", "Use it").length, 0);
 });
 
 test("below the top, the crossing search's line shows in Plan and not on Go's sheet", async () => {
@@ -196,7 +218,7 @@ test("a trip this long: while the server looks, the note no longer says the sear
     const shown = route(later);
     return { ...shown, calm_search: { ...shown.calm_search!, limited, later } } as RouteResponse;
   };
-  const looking = "On trips this long the calmer-route search runs after the route shows.";
+  const looking = "The calmer-route search keeps going after the route shows.";
   for (const limited of ["span", "long_ride"]) {
     const text = (await card(long(limited, "tok"), null, "plan")).text();
     assert.ok(text.includes(looking), text);

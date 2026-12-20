@@ -11,7 +11,7 @@ agencies post them only as words on their own pages, with no feed and no map:
 - **NPS, C&O Canal**: the "Towpath and Park Conditions" page lists each place by its milepost
   ("Little Falls (MP 4.7)") and its state ("Open", "Closed", "Work Alert", "Detour")
   (`choh_items`). A closure that names mileposts is drawn along the towpath between them from
-  the mile lines the app already has (`towpath_lines`, from `trail-miles.json`), not as a
+  the mile lines the app already has (`trail_lines`, from `trail-miles.json`), not as a
   park-wide notice (the NPS alerts feed, `dc_closures.parse_nps`, stays park-level).
 - **Anne Arundel County Recreation and Parks** (the B&A Trail, the WB&A's county end): its
   "Closings, Cancellations, & Delays" list (`aacounty_items`).
@@ -238,7 +238,7 @@ def unseen(items: list[Item], seen: set[str]) -> list[Item]:
     return [i for i in fresh if i.trail] + [i for i in fresh if not i.trail]
 
 
-# --- The C&O by milepost (scripts/park_alerts.py towpath) -------------------------------------
+# --- The C&O and the GAP by milepost (scripts/park_alerts.py towpath) --------------------------
 
 
 def _metres(a, b) -> float:
@@ -255,38 +255,77 @@ def _between(a, b, share: float) -> tuple[float, float]:
     return (round(a[0] + (b[0] - a[0]) * share, 5), round(a[1] + (b[1] - a[1]) * share, 5))
 
 
-def towpath_lines(first_mile: float, last_mile: float, data: dict | None = None) -> list[list]:
-    """The C&O towpath's lines from one milepost to another, cut from the trail mile lines
-    (`trail-miles.json`: OpenStreetMap's ways, simplified to about 10 m, each piece with `s`, its
-    first point's distance from mile 0 in metres, set from the posted mile markers), ready for a
-    closure's `lines`. A stretch the mile lines do not cover has no line, and the caller says so:
-    on 2026-11-12 they had gaps at about miles 9.0-19.6, 22.09-22.12, 54.1-54.75 and 93.15-93.36,
-    and stopped at mile 106.05."""
+# The trails whose closures name mileposts, by closure source: the words their lines' names in
+# `trail-miles.json` hold, how far either side of a closure at one milepost is closed, and whether
+# its pieces are ordered and joined by their miles (the GAP's, cut every 5 miles; the C&O's lines
+# stay as they were, so its closures keep their keys). Any other trail with a mile line is found by
+# the way's name (`trail_lines`), 50 m either side, joined.
+MILE_TRAILS = {
+    # The C&O's posts are tenths ("Little Falls (MP 4.7)"): 50 m either side, our default.
+    "choh": ("chesapeake and ohio canal", 50.0, False),
+    # A GAP alert names one whole mile ("GAP Mile 88"): about half a mile either side, our
+    # default, unmeasured.
+    "gap": ("great allegheny passage", MILE_M / 2, True),
+}
+
+
+def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | None = None) -> list:
+    """A MILE_TRAILS trail's (or a trail named as the page names it, "W&OD Trail") lines between
+    two mileposts, cut from `trail-miles.json`. Uncovered stretches get no line. The C&O, like the
+    GAP, may now be drawn from one milepost. A trail found by the page's name gets no line when
+    the name finds more than one trail, or more than one section numbered alike (the WB&A's)."""
+    if trail in MILE_TRAILS:
+        words, one_post_m, joined = MILE_TRAILS[trail]
+    else:
+        words, one_post_m, joined = None, 50.0, True  # 50 m: our default
+    if not (words or trail.strip()):
+        return []
     if data is None:
         data = json.loads(TRAIL_MILES.read_text())
     low, high = sorted((first_mile * MILE_M, last_mile * MILE_M))
     if high - low < 1.0:
-        low, high = low - 50.0, high + 50.0  # one milepost: 50 m either side (our default)
+        low, high = low - one_post_m, high + one_post_m
     out = []
-    for trail in data.get("trails") or []:
-        if "chesapeake and ohio canal" not in str(trail.get("n", "")).lower():
+    names = set()
+    for piece in data.get("trails") or []:
+        name = str(piece.get("n", ""))
+        if not (words in name.lower() if words else _named({"name": name}, trail)):
             continue
-        along = float(trail.get("s") or 0.0)
-        points = [tuple(p) for p in trail.get("l") or []]
+        names.add(name)
+        along = float(piece.get("s") or 0.0)
+        points = [tuple(p) for p in piece.get("l") or []]
         cut: list[tuple[float, float]] = []
+        cut_at = along
         for a, b in zip(points, points[1:], strict=False):
             length = _metres(a, b)
             start, end = along, along + length
             if end > low and start < high and length > 0:
                 if not cut:
+                    cut_at = max(start, low)
                     cut.append(_between(a, b, max(0.0, (low - start) / length)))
                 point = _between(a, b, min(1.0, (high - start) / length))
                 if point != cut[-1]:
                     cut.append(point)
             along = end
         if len(cut) >= 2:
-            out.append([list(p) for p in cut])
-    out.sort(key=lambda line: -line[0][0])  # from Georgetown westward
+            out.append((cut_at, [list(p) for p in cut]))
+    if not joined:
+        return [line for _, line in sorted(out, key=lambda o: -o[1][0][0])]  # Georgetown westward
+    lines = _joined([line for _, line in sorted(out, key=lambda o: o[0])])  # from mile 0 on
+    if not words and (len(names) > 1 or len(lines) > 1):
+        return []  # which trail, or which section, the page means is not known
+    return lines
+
+
+def _joined(lines: list[list]) -> list[list]:
+    """Lines where one ends where the next begins made one (the GAP's mile line comes in pieces,
+    each with its own `s`)."""
+    out: list[list] = []
+    for line in lines:
+        if out and out[-1][-1] == line[0]:
+            out[-1] = out[-1] + line[1:]
+        else:
+            out.append(line)
     return out
 
 
@@ -427,7 +466,8 @@ __all__ = [
     "nova_item",
     "nova_links",
     "stretch_between",
-    "towpath_lines",
+    "trail_lines",
+    "MILE_TRAILS",
     "unseen",
     "updated",
     "zones",

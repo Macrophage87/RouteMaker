@@ -105,6 +105,7 @@ from . import (
     geocode,
     intervalprofile,
     intervals_near,
+    live_arrivals,
     map_match,
     micromobility,
     nearest,
@@ -5433,6 +5434,9 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
             # Where it covers, for the phone's map of the areas and its pick of the pack to
             # open for a ride: from the regions as drawn now (core.offline_packs.area_of).
             "area": offline_packs.area_of(pack["id"]),
+            # The packs of earlier builds it stands for: a phone that kept one of those
+            # downloads this in its place (core.offline_packs.Region.replaces).
+            "replaces": offline_packs.replaces(pack["id"]),
         }
         for pack in found["packs"]
     ]
@@ -5447,8 +5451,8 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
         # signal (frontend lib/offlinePlan.ts) is priced for the ride type then chosen, not the one
         # the list was asked for (v0.34.0 review: Novice was planned at Default's prices).
         "level_factors": {name: offline_network.level_factors(name) for name in presets.PRESETS},
-        # The map's box, [west, south, east, north]: the area of the pack with no outline is
-        # this box less the outlined ones.
+        # The home box, [west, south, east, north]: each pack's area is drawn in full (`area`), so
+        # only a phone from before 2026-12-20 reads it.
         "box": list(settings.COVERAGE_BBOX),
     }
 
@@ -7339,6 +7343,13 @@ class LineTimeOut(Schema):
             " agencies' terms ask for words of their own (Fairfax Connector's)."
         ),
     )
+    color: str | None = Field(
+        default=None,
+        description=(
+            "A rail line's colour, \"#FB1303\": the feed's GTFS `route_color` (or systems.json"
+            " `colors`); null where it gives none, and for a bus."
+        ),
+    )
 
 
 class LiveTrainOut(Schema):
@@ -7374,6 +7385,29 @@ class StationLiveOut(Schema):
     as_of: str = Field(description="When WMATA was read, local ISO time.")
 
 
+class LiveArrivalOut(Schema):
+    system: str = Field(description='The system, by name: "PRT", "Ride On".')
+    mode: str = Field(description='The system\'s mode: "bus", "light-rail", ...')
+    line: str = Field(description='The route, as `lines` names it: "46", "Red Line".')
+    toward: str | None = Field(
+        default=None,
+        description="The trip's last stop by the timetable; null where the feed does not say.",
+    )
+    at: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Each of the next arrivals as epoch seconds: the card counts its minutes from these"
+            " when it draws them, so a kept answer does not say old minutes."
+        ),
+    )
+    minutes: list[int] = Field(
+        description="Minutes until each arrival when answered (0: now), for an older page."
+    )
+    times: list[str] = Field(description='The same arrivals as local clock times: "5:42 pm".')
+    color: str | None = Field(default=None, description="A rail line's colour, as `lines` gives.")
+    credit: str = Field(description='The feed\'s credit: "Data: Pittsburgh Regional Transit".')
+
+
 class StationTimesOut(Schema):
     service_day: str = Field(description="The GTFS service day (before 3 am, the day before).")
     source: Literal["scheduled"] = Field(description="Where `lines` are from: the timetable.")
@@ -7381,6 +7415,14 @@ class StationTimesOut(Schema):
     live: StationLiveOut | None = Field(
         default=None,
         description="A Metro station's live values (core.transit_live.station); null where none.",
+    )
+    arrivals: list[LiveArrivalOut] = Field(
+        default_factory=list,
+        description=(
+            "Live arrivals from the agencies' GTFS-realtime (core.live_arrivals), by line and"
+            " way: a line here is said live, its `lines` entries are the fallback. Empty where"
+            " no feed, key or prediction is to hand, and with `at`."
+        ),
     )
 
 
@@ -7410,12 +7452,26 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         if params.at or params.bus
         else transit_live.station((params.lon, params.lat), wmata_live.client.snapshot())
     )
-    response["Cache-Control"] = "public, max-age=30" if live else "public, max-age=60"
+    # The agencies' live arrivals at this stop (the owner, 2026-12-20: "When pressing the bus
+    # stop, look up the live data"), read as the card opens; the timetable's where none.
+    now = when.timestamp()
+    arrivals = (
+        []
+        if params.at or params.all
+        else live_arrivals.arrivals(schedule, (params.lon, params.lat), params.bus, now)
+    )
+    # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
+    # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
+    # page from each arrival's `at`.
+    response["Cache-Control"] = (
+        "public, max-age=15" if arrivals else "public, max-age=30" if live else "public, max-age=60"
+    )
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,
         "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
+        "arrivals": [live_arrivals.as_out(a, now) for a in arrivals],
     }
 
 
@@ -7447,6 +7503,13 @@ class MapStopOut(Schema):
         description=(
             "Whether a bike boards here by the agency's rule: `no` (walk, or park the bike and"
             " ride), `unclear` (a bus agency that states no rule: taken as yes)."
+        ),
+    )
+    colors: list[str] = Field(
+        default_factory=list,
+        description=(
+            "A rail station's lines' colours, \"#FB1303\", in its system's order of lines (the"
+            " feed's GTFS `route_color`); empty for a bus stop or lines with none."
         ),
     )
 
@@ -7494,6 +7557,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "lat": round(stop.point[1], 5),
                 "bus": stop.bus,
                 "bike": stop.bike,
+                "colors": list(stop.colors),
             }
             for stop in found
         ],
@@ -7593,6 +7657,7 @@ def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> di
         "today": t.today,
         "departures": timetable,
         "credit": t.system.credit,
+        "color": t.system.color(t.route),
     }
 
 

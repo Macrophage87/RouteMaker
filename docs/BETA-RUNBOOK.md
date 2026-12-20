@@ -261,6 +261,7 @@ database initialised with the old one. The required values and what is optional:
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | **no** | Planning works signed out. Leave empty and there is no sign-in. To enable it the owner adds `https://beta.example.org/auth/callback` to the Discord application and gives you the id and secret; edit `.env`, rerun the gate (`"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env`, which must print "beta compose: ok"), then `beta-compose.sh up -d api`. From v0.7.0 sign-in is on by itself once both keys are set (the Settings line "Sign in with Discord to save routes and sync settings across devices." appears); migration 0020 adds saved settings and routes. Ride links keep anonymous rider dots in the api container's `/dev/shm` (a tmpfs, memory only), so the api needs no volume for them. |
 | `BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID` | no | The beta's database carries **no accounts** (the dump strips them, OWNER-DECISIONS 367.3), so the owner claims instance admin afresh. Set this to the owner's Discord user id only if Discord sign-in is turned on, and have the owner sign in once promptly after the api starts. Otherwise leave it empty. |
 | `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api`. Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
+| `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; docs/SOURCES.md has Swiftly's license, which the owner reviews first). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
 | `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
@@ -298,7 +299,16 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `api.tidesandcurrents.noaa.gov` (v0.36.0, tides for Ride weather, `core/tides.py`: station id
   only, no key; blocked, tides are simply left out); `maps2.dcgis.dc.gov` (v0.37.0, DC's plow
   layers for plans on ice, `core/plowed_streets.py`, fetched in the background; blocked, plans
-  price ice as if no street were plowed).
+  price ice as if no street were plowed); the transit agencies' live arrival feeds (v0.46.0,
+  `core/live_arrivals.py`, only while a stop's card is open; blocked, the card says scheduled
+  times): MARC's feed bucket at Amazon S3 (its host in systems.json `live`), `gtfs.vre.org`, `www.fairfaxcounty.gov`,
+  `realtime.arlingtontransit.com`, `passio3.com`, `gtfs.gohrt.com`, `truetime.rideprt.org`,
+  `gtfsrt.wata.cadavl.com`, `breezerider.tripsparkhost.com`, `bcta.rideralerts.com`,
+  `butlerivl.availtec.com`, `ncata.rideralerts.com`, `wcta.rideralerts.com`,
+  `mmvta.rideralerts.com`, `freedom.rideralerts.com`, `fact.rideralerts.com`,
+  `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
+  `cat.cadavl.com` (TCP 4435, not 443), and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
+  `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),
@@ -317,7 +327,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
-  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`.
+  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
+  `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 
@@ -587,13 +598,17 @@ the numbers; do not raise a cap on your own.
 each cached tile is keyed on the oid of the live segment table, and the restore here created that
 table afresh, so home's rows could never match. Until this runs, every map view draws its tiles
 live through the api's one draw slot, and a street-level screen takes 20-30 s. It runs inside the
-worker's own cap (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api. It runs
+worker's cgroup (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api.
+`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 768M (our default,
+unmeasured; `RM_PREDRAW_WORKER_MEM`) and puts the cap back after: the first pre-draw after the
+four-area map was OOM-killed at 512M (exit 137, 2026-12-19), and a rerun at 768M peaked at 273 MiB.
+`import-result.sh --beta --swap` and the agent's pre-draw run it too. It runs
 longer than a tool call may wait, so start it detached, with its output in a private log, and poll:
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
-( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
 tail -n 3 "$RM_STATE/predraw.log"   # repeat, a minute or so apart, until a "predraw exit N" line
 docker top "$(scripts/beta/beta-compose.sh ps -q worker)" -eo pid,etime,args | grep '[p]redraw_stress_tiles' || echo "no predraw running"   # is it still drawing?
 ```
@@ -888,7 +903,7 @@ scripts/beta/beta-compose.sh stop api worker
 ls -l "$RM_DATA"/backups/pre-*.dump
 sudo scripts/beta/receive-data.sh --env-file .env restore-dump "$RM_DATA/backups/pre-update-<time>.dump"
 scripts/beta/beta-compose.sh up -d api worker
-( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
 tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
 ```
 
@@ -914,7 +929,7 @@ scripts/beta/beta-compose.sh up -d photon valhalla-standard valhalla-no-trail va
 # the trail ones (valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend) included; the [ -n ] guard keeps an empty list from restarting the stack
 routers=$(scripts/beta/beta-compose.sh --profile offroad ps --services --status running </dev/null | grep '^valhalla-')
 [ -n "$routers" ] && scripts/beta/beta-compose.sh --profile offroad restart $routers </dev/null
-( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
 tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
 ```
 
@@ -997,7 +1012,13 @@ A rebuild run on the cloud box with `--beta-bundle` brings the tiles and databas
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
 pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). Pause
-continuous deployment first, as above, and resume it after.
+continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
+time, home's or a cloud run's: the download replaces the one there, deleting files the run's
+`beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
+--exact-timestamps`; a kept stale `db/row-counts.tsv` failed verify on 2026-12-19). So install a
+bundle sent from home before downloading a cloud run, or send it again after. It refuses a folder
+that holds files but no bundle (no `MANIFEST.txt`, `SHA256SUMS`, `.cloud-run`, `.rsync-partial/` or
+its own mark `.routemaker-incoming`).
 
 1. At home: `ship-data.sh ...` as before; `--without` leaves out parts that did not change
    (`--without photon --without basemap --without elevation` for a new tile build and database). It sends only
@@ -1041,7 +1062,7 @@ continuous deployment first, as above, and resume it after.
    . "$HOME/routemaker-beta-state/vars.sh"
    cd "$RM_SRC"
    sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env db --update-data
-   ( umask 077; setsid nohup sh -c 'scripts/beta/beta-compose.sh exec -T worker ./manage.py predraw_stress_tiles ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
+   ( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
    tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
    ```
 

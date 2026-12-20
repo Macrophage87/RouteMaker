@@ -13,7 +13,9 @@
  * at the line's first point that make the computed mile agree with the posts. A trail with no line gets no
  * computed mile, only its posts: a guessed mile 0 would be wrong.
  * The map draws the markers from MILE_MIN_ZOOM in, always (no switch: the owner's "Go stays one control per
- * feature"); a tap names the marker in words, and the road panel names the nearest for a trail way.
+ * feature"), and on each line a computed mark at every whole mile with no post near (Stephen, 2026-12-20: "We
+ * should be able to place the mile markers on many of the long-distance trails"); a tap names the marker in
+ * words, a computed one as "about", and the road panel names the nearest for a trail way.
  *
  * A trail is matched by name (`trailKey`: case, "&" and punctuation aside), the route's street name and the
  * road panel's title being the way's OSM name, as the file's are.
@@ -21,6 +23,7 @@
 import { FEET_PER_METRE, formatDistance, METRES_PER_MILE } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
+import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export interface TrailMarker {
   /** The OSM node, "n123". */
@@ -33,6 +36,8 @@ export interface TrailMarker {
   key: string;
   /** The figure on the post, in miles. */
   mile: number;
+  /** A whole mile measured along the trail's line (`computedMiles`), not a post. */
+  computed?: boolean;
 }
 
 export interface TrailLine {
@@ -208,60 +213,126 @@ export function milePanelRow(data: TrailMiles | null | undefined, way: string | 
 
 export const MILES_SOURCE_ID = "trail-miles";
 export const MILES_LAYER = "trail-miles";
-export const MILES_LABEL_LAYER = "trail-miles-label";
 /** The trail zooms: a marker a mile from the next means little further out. */
 export const MILE_MIN_ZOOM = 14;
 export const MILES_COLOUR = "#5b4a2f";
 export const MILES_FONT = "Noto Sans Medium";
+
+/** A computed mile with a post of its trail this near (half a mile) is left out; our default, unmeasured. */
+export const POST_NEAR_M = 0.5 * METRES_PER_MILE;
+/** Another piece of the trail starting this near a piece's end carries on from it (the GAP's pieces); our default. */
+const JOIN_M = 50;
+
+/**
+ * A mark at each whole mile along each trail line, measured from its `s`, where no post of the trail is within
+ * POST_NEAR_M. A mile is placed once where pieces join: one a following piece also reaches (its `s` at or before
+ * the mile) is left to that piece. A trail in separate sections numbered alike (the WB&A's) keeps each section's
+ * miles: a mile is dropped as a twin only when the same mile of the trail is already marked within POST_NEAR_M.
+ */
+export function computedMiles(data: TrailMiles): TrailMarker[] {
+  const out: TrailMarker[] = [];
+  for (const { trail, key, line, along, startM } of data.lines) {
+    let i = 1;
+    const end = startM + along[along.length - 1];
+    const next = data.lines.find((l) => l.key === key && l.line !== line && haversineM(l.line[0], line[line.length - 1]) <= JOIN_M);
+    for (let mile = Math.max(0, Math.ceil(startM / METRES_PER_MILE)); mile * METRES_PER_MILE <= end; mile++) {
+      if (next && next.startM <= mile * METRES_PER_MILE) break;
+      const at = mile * METRES_PER_MILE - startM;
+      while (i < along.length - 1 && along[i] < at) i++;
+      const share = along[i] > along[i - 1] ? (at - along[i - 1]) / (along[i] - along[i - 1]) : 0;
+      const point: LonLat = [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * share, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * share];
+      const near = (m: TrailMarker) => m.key === key && haversineM(point, [m.lon, m.lat]) <= POST_NEAR_M;
+      if (data.markers.some(near) || out.some((m) => m.mile === mile && near(m))) continue;
+      out.push({ id: `c${out.length}`, lon: point[0], lat: point[1], trail, key, mile, computed: true });
+    }
+  }
+  return out;
+}
 
 export function milesGeoJson(markers: readonly TrailMarker[]): object {
   return {
     type: "FeatureCollection",
     features: markers.map((m) => ({
       type: "Feature",
-      properties: { id: m.id, label: mileFigure(m.mile) },
+      properties: { id: m.id, label: mileFigure(m.mile), computed: m.computed === true },
       geometry: { type: "Point", coordinates: [m.lon, m.lat] },
     })),
   };
 }
 
-/** A small brown post with a white ring, the trail-sign colour; the label beside it and the tap card say the figure. */
+/** The signs' images: a posted mile's, solid; a computed one's, white with the brown edge. */
+export const MILE_POST_ICON = "trail-mile-post";
+export const MILE_COMPUTED_ICON = "trail-mile-computed";
+/** The sign's image before the map stretches it round the figure (CSS px), its corners and edge. */
+const SIGN_PX = 12;
+const SIGN_RADIUS_PX = 3;
+const SIGN_EDGE_PX = 1.5;
+/** The room round the figure inside the sign: top, right, bottom, left (CSS px). */
+export const SIGN_PADDING = [1, 4, 1, 4];
+
+/**
+ * A trail-post sign, a small rounded rectangle the map stretches round the figure (icon-text-fit), never a circle,
+ * so it is not taken for the route's own mile dots (lib/routeMiles.ts, white circles on a near-black ring; Stephen,
+ * 2026-12-20: "make sure it looks distinct from route miles"). A post: brown with a white edge, the figure in white;
+ * a computed mile: white with a brown edge, the figure in brown, so it does not pass for a post.
+ */
+export function mileSignIcon(computed: boolean, pixelRatio = 2): Raster & { stretchX: Array<[number, number]>; stretchY: Array<[number, number]> } {
+  const size = Math.round(SIGN_PX * pixelRatio);
+  const radius = SIGN_RADIUS_PX * pixelRatio;
+  const edge = SIGN_EDGE_PX * pixelRatio;
+  const brown = hexToRgb(MILES_COLOUR);
+  const white = hexToRgb("#ffffff");
+  const raster = rasterise(size, pixelRatio, (x, y): Rgb | null => {
+    const cx = Math.min(Math.max(x, radius), size - radius);
+    const cy = Math.min(Math.max(y, radius), size - radius);
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > radius) return null;
+    const onEdge = d > radius - edge || x < edge || y < edge || x > size - edge || y > size - edge;
+    return onEdge === computed ? brown : white;
+  });
+  const middle: Array<[number, number]> = [[radius, size - radius]];
+  return { ...raster, stretchX: middle, stretchY: middle };
+}
+
+/** Both signs' images, by id, for map.addImage. */
+export function mileSignImages(pixelRatio = 2): Array<[string, ReturnType<typeof mileSignIcon>]> {
+  return [
+    [MILE_POST_ICON, mileSignIcon(false, pixelRatio)],
+    [MILE_COMPUTED_ICON, mileSignIcon(true, pixelRatio)],
+  ];
+}
+
+/**
+ * The marks: each figure in its sign (no "MM": the sign says it), in the street names' face a little smaller. One
+ * symbol, so a sign and its figure come and go together; where signs crowd, a post wins over a computed mile. Drawn
+ * just over the route's names (TrailMilesOverlay), so placed before them, and under its mile dots and marks.
+ */
 export function milesLayer(): Record<string, unknown> {
   return {
     id: MILES_LAYER,
-    type: "circle",
-    source: MILES_SOURCE_ID,
-    minzoom: MILE_MIN_ZOOM,
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], MILE_MIN_ZOOM, 3.5, 17, 5.5],
-      "circle-color": MILES_COLOUR,
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": 1.5,
-    },
-  };
-}
-
-/** The posted figure beside the post, in text with a white halo, so it reads on any base. */
-export function milesLabelLayer(): Record<string, unknown> {
-  return {
-    id: MILES_LABEL_LAYER,
     type: "symbol",
     source: MILES_SOURCE_ID,
     minzoom: MILE_MIN_ZOOM,
     layout: {
-      "text-field": ["concat", "MM ", ["get", "label"]],
+      "text-field": ["get", "label"],
       "text-font": [MILES_FONT],
       // The street names' face, a little smaller: a number, not a name (the owner, 2026-10-21: "All into stret name style").
-      "text-size": 13,
+      "text-size": 12,
+      "icon-image": ["case", ["get", "computed"], MILE_COMPUTED_ICON, MILE_POST_ICON],
+      "icon-text-fit": "both",
+      "icon-text-fit-padding": SIGN_PADDING,
+      // Beside the line, not on it, its near edge clear of the largest route mile dot (a ride's, with the accessibility
+      // switch, a three-digit mile: 18 px with its ring), so a route mile on the same spot leaves the sign showing.
       "text-anchor": "left",
-      "text-offset": [0.7, 0],
-      "text-optional": true,
+      "text-offset": [1.9, 0],
+      "symbol-sort-key": ["case", ["get", "computed"], 1, 0],
     },
-    paint: { "text-color": MILES_COLOUR, "text-halo-color": "#ffffff", "text-halo-width": 3 },
+    paint: { "text-color": ["case", ["get", "computed"], MILES_COLOUR, "#ffffff"] },
   };
 }
 
-/** The tap card's lines: the trail and the marker, then where it is from. */
+/** The tap card's lines: the trail and the marker, then where it is from (a computed mile says "about"). */
 export function milesCard(marker: TrailMarker): string[] {
+  if (marker.computed) return [marker.trail, `About mile ${marker.mile}.`];
   return [marker.trail, `Mile marker ${mileFigure(marker.mile)}.`, "From OpenStreetMap."];
 }

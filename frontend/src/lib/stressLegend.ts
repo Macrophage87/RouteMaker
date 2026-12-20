@@ -35,8 +35,8 @@ import {
   halfStep,
   mtbTrailPaint,
   mtbTrailHaloPaint,
-  mtbTicksPaint,
-  MTB_TICKS,
+  MTB_SIGN,
+  mtbSignSize,
   mtbLevelPaint,
   legendWidths,
   MTB_UNRATED_KEY,
@@ -72,13 +72,13 @@ export const PAVED_RUN_MI = { 11: 2.5, 10: 5 };
 /**
  * OWNER-DECISIONS 452a: the mountain-bike trails draw in a look of their own that says they are not
  * used for routes (stressStyle.js, MTB_TRAIL), and the legend says so in words in a row of its own,
- * so a rider who cannot see the map knows what the brown dashed line on a ticked white edge is. The row's name and words;
+ * so a rider who cannot see the map knows what the brown line with ring signs on a white edge is. The row's name and words;
  * null once they are routable (a future mountain-bike mode, MTB_TRAILS_ROUTABLE). Gravel, Mountain Goat and
  * Mountain Bike route on them, the rated ones too since the owner's choice of 2026-10-19 ("Rated, MTB and Gravel").
  */
 export const MTB_LEGEND: { short: string; label: string } | null = MTB_TRAILS_ROUTABLE
   ? null
-  : { short: "Unrated", label: "Brown dashes. Off-road ride types." };
+  : { short: "Unrated", label: "Brown ring. Off-road ride types." };
 
 type MtbLevel = (typeof MTB_LEVELS)[number];
 
@@ -356,43 +356,75 @@ export function UnknownSurfaceSwatch({ tier, widths }: { tier: Tier; widths: { l
   );
 }
 
-/** The shared not-for-routes ticks (452a), as the map draws them, for a swatch (14 px high, centred at 7). */
-function ticks(strong: boolean): ReactElement {
-  const paint = mtbTicksPaint(strong);
-  return line(7, paint["line-color"], paint["line-width"], dashPx(MTB_TICKS.dash, paint["line-width"]));
+/** A trail sign's swatch height: the tallest sign (a diamond, outline included) at its size on the map. */
+const signHeight = (strong: boolean) => Math.ceil((MTB_SIGN.diamond.px + 2 * MTB_SIGN.outline * Math.SQRT2) * mtbSignSize(strong));
+
+/**
+ * A trail sign (stressStyle.js MTB_SIGN) as the map draws it (lib/mtbSigns.ts), in SVG, centred at (`cx`, `cy`), at
+ * its size on the map: its shape in its colour inside the white outline.
+ */
+function sign(shape: string, colour: string, cx: number, cy: number, strong: boolean): ReactElement {
+  const o = MTB_SIGN.outline;
+  const outline = { stroke: MTB_SIGN.outlineColor, strokeWidth: 2 * o, strokeLinejoin: "miter" as const, paintOrder: "stroke" };
+  const diamond = (x: number, r: number) => `${x},${-r} ${x + r},0 ${x},${r} ${x - r},0`;
+  let parts: ReactElement[];
+  if (shape === "circle") parts = [h("circle", { key: "s", r: MTB_SIGN.circle.px / 2, fill: colour, ...outline })];
+  else if (shape === "square") {
+    const side = MTB_SIGN.square.px;
+    parts = [h("rect", { key: "s", x: -side / 2, y: -side / 2, width: side, height: side, fill: colour, ...outline })];
+  } else if (shape === "diamond") parts = [h("polygon", { key: "s", points: diamond(0, MTB_SIGN.diamond.px / 2), fill: colour, ...outline })];
+  else if (shape === "double-diamond") {
+    const { px, gap } = MTB_SIGN["double-diamond"];
+    // Both outlines first, then both fills, so the second diamond's outline does not cut into the first.
+    const both = [-gap / 2, gap / 2].map((x) => diamond(x, px / 2));
+    parts = [
+      ...both.map((points, i) => h("polygon", { key: `o${i}`, points, fill: MTB_SIGN.outlineColor, ...outline })),
+      ...both.map((points, i) => h("polygon", { key: `f${i}`, points, fill: colour })),
+    ];
+  } else {
+    const { px, stroke } = MTB_SIGN.ring;
+    parts = [
+      h("circle", { key: "o", r: px / 2, fill: "none", stroke: MTB_SIGN.outlineColor, strokeWidth: stroke + 2 * o }),
+      h("circle", { key: "s", r: px / 2, fill: "none", stroke: colour, strokeWidth: stroke }),
+    ];
+  }
+  return h("g", { className: `mtb-sign mtb-sign-${shape}`, transform: `translate(${cx} ${cy}) scale(${mtbSignSize(strong)})` }, ...parts);
 }
 
 /**
- * The mountain-bike trail's swatch (452a): its dark ticks, white edge and brown dashes at the map's widths, on a strip of the
- * base map's earth colour, as the map draws them, so they read in a dark panel too.
+ * The mountain-bike trail's swatch (452a): its white edge and solid brown line at the map's widths, on a strip of the base
+ * map's earth colour, with its ring sign in the middle, as the map draws them, so they read in a dark panel too.
  */
 export function MtbTrailSwatch({ strong }: { strong: boolean }): ReactElement {
   const paint = mtbTrailPaint(strong);
-  const width = paint["line-width"];
+  const height = signHeight(strong);
+  const y = height / 2;
   return h(
     "svg",
-    { width: SVG_WIDTH, height: 14, "aria-hidden": "true", className: "mtb-trail-swatch" },
-    h("rect", { x: X1, y: 1, width: LEGEND_SWATCH_PX, height: 12, rx: 2, fill: MTB_TRAIL.legendGround }),
-    ticks(strong),
-    line(7, MTB_HALO.color, mtbTrailHaloPaint(strong)["line-width"]),
-    line(7, paint["line-color"], width, dashPx(MTB_TRAIL.dash, width)),
+    { width: SVG_WIDTH, height, "aria-hidden": "true", className: "mtb-trail-swatch" },
+    h("rect", { x: X1, y: y - 6, width: LEGEND_SWATCH_PX, height: 12, rx: 2, fill: MTB_TRAIL.legendGround }),
+    line(y, MTB_HALO.color, mtbTrailHaloPaint(strong)["line-width"]),
+    line(y, paint["line-color"], paint["line-width"]),
+    sign("ring", paint["line-color"], (X1 + X2) / 2, y, strong),
   );
 }
 
 /**
- * A mountain-bike level's swatch (456): the dark ticks, its white edge and its coloured pattern at the map's widths, on a strip of
- * the base map's earth colour, as the map draws them.
+ * A mountain-bike level's swatch (456): its white edge and solid line in its colour at the map's widths, on a strip of
+ * the base map's earth colour, with its trail sign (a circle, square, diamond or double diamond) in the middle, as the
+ * map draws them.
  */
 export function MtbLevelSwatch({ shape, strong }: { shape: MtbLevel; strong: boolean }): ReactElement {
   const paint = mtbLevelPaint(shape.level, strong);
-  const width = paint.line["line-width"];
+  const height = signHeight(strong);
+  const y = height / 2;
   return h(
     "svg",
-    { width: SVG_WIDTH, height: 14, "aria-hidden": "true", className: `mtb-level-swatch mtb-level-swatch-${shape.level}` },
-    h("rect", { x: X1, y: 1, width: LEGEND_SWATCH_PX, height: 12, rx: 2, fill: MTB_TRAIL.legendGround }),
-    ticks(strong),
-    line(7, paint.casing["line-color"], paint.casing["line-width"]),
-    line(7, shape.color, width, dashPx(shape.dash, width)),
+    { width: SVG_WIDTH, height, "aria-hidden": "true", className: `mtb-level-swatch mtb-level-swatch-${shape.level}` },
+    h("rect", { x: X1, y: y - 6, width: LEGEND_SWATCH_PX, height: 12, rx: 2, fill: MTB_TRAIL.legendGround }),
+    line(y, paint.casing["line-color"], paint.casing["line-width"]),
+    line(y, shape.color, paint.line["line-width"]),
+    sign(shape.sign, shape.color, (X1 + X2) / 2, y, strong),
   );
 }
 
@@ -792,7 +824,7 @@ export function mtbMapKeyRows(): { key: string; name: string }[] {
 /**
  * The mountain-bike trails' key on the map itself (the owner, 2026-10-19: "Mountain bike trails need to have a
  * key on the map"): while their layer is on and the map is close enough in to draw them (`drawn`), a small box
- * in the map's corner with each look (the unrated brown dashes, then each level) and its short name, and that a
+ * in the map's corner with each look (the unrated brown line, then each level, each with its sign) and its short name, and that a
  * tap on a trail tells more. Not a control: it has nothing to press. Layers keeps the long words.
  */
 export function MtbMapKey({ drawn }: { drawn: boolean }): ReactElement | null {

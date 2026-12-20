@@ -45,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.44.0"
+SERVER_VERSION = "0.45.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -97,9 +97,8 @@ TEST_TOOLS = ("plan_route", "plan_metro_loop", "open_link")
 THINK_SCHEMA = {
     "type": "boolean",
     "description": (
-        "true for a trip that can wait: look longer for a calmer route (up to 5 minutes where"
-        " every point is a name; with coordinates, 2). If the answer has retry_after_s, send"
-        " the same call again then. Default false."
+        "true for a trip that can wait: look longer for a calmer route. If the answer has"
+        " retry_after_s, send the same call again then. Default false."
     ),
 }
 # Set while plan_route runs with `think` (plan_once): the call's first plan thinks, and says how

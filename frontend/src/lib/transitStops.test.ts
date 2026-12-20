@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BUS_STOPS,
+  FADED_ICON,
+  FADED_NAME,
   RAIL_STOPS,
   STOPS_SOURCE,
   STOP_ICON,
@@ -14,9 +16,12 @@ import {
   stopLayers,
   stopFeatures,
   stopsBox,
+  stopIconId,
+  stopLabel,
   type MapStop,
 } from "./transitStops.ts";
 import { stationPlaceName, type Station } from "./railStations.ts";
+import { STATION_NAME, STATION_NAME_SIZE } from "./railLayer.ts";
 import { clearStationTimes, requestStationTimes, stationTimeRows, stationTimesUrl } from "./stationTimes.ts";
 import type { StationLineTime } from "./api.ts";
 
@@ -64,9 +69,38 @@ test("a station is a diamond: filled at its middle, empty at its corners", () =>
   assert.equal(alpha(c, c), 255);
   assert.equal(alpha(1, 1), 0);
   assert.equal(alpha(icon.width - 2, icon.height - 2), 0);
-  // Light on the dark map, dark on the light one: the middle's red channel.
-  const red = (i: typeof icon) => i.data[((i.width / 2) * i.width + i.width / 2) * 4];
-  assert.ok(red(diamondIcon(2, true)) > 200 && red(icon) < 60);
+  // No line colour: the one other-rail colour (the owner, 2026-12-20: "Pick a color for the other rail
+  // infrastructure"), the same on either map; its ring dark on the light map, light on the dark one.
+  const px = (i: typeof icon, x: number, y: number) => [...i.data.slice((y * i.width + x) * 4, (y * i.width + x) * 4 + 3)];
+  assert.deepEqual(px(icon, c, c), [0x8d, 0xb6, 0x00]);
+  assert.deepEqual(px(diamondIcon(2, true), c, c), [0x8d, 0xb6, 0x00]);
+  assert.ok(px(icon, c, 1)[0] < 60 && px(diamondIcon(2, true), c, 1)[0] > 200);
+});
+
+// The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". PRT's own feed's colours.
+const RED = "#FB1303";
+const BLUE = "#00E9FF";
+const SILVER = "#DBDBDB";
+
+test("a T station is a diamond of its lines' colours, ringed so a pale line keeps its edge on either map", () => {
+  const pixel = (icon: ReturnType<typeof diamondIcon>, x: number, y: number) => [...icon.data.slice((y * icon.width + x) * 4, (y * icon.width + x) * 4 + 3)];
+  const red = diamondIcon(2, false, [RED]);
+  const c = red.width / 2;
+  assert.deepEqual(pixel(red, c, c), [0xfb, 0x13, 0x03]);
+  // Still a diamond: empty at its corners.
+  assert.equal(red.data[(1 * red.width + 1) * 4 + 3], 0);
+  // Two lines: Red above and to the right, Blue below and to the left (from twelve o'clock, clockwise).
+  const two = diamondIcon(2, false, [RED, BLUE]);
+  assert.deepEqual(pixel(two, c + 4, c - 8), [0xfb, 0x13, 0x03]);
+  assert.deepEqual(pixel(two, c - 4, c + 8), [0x00, 0xe9, 0xff]);
+  // Silver's ring: dark on the light map, light on the dark one.
+  const ringAt = (icon: ReturnType<typeof diamondIcon>) => pixel(icon, c, 1)[0];
+  assert.ok(ringAt(diamondIcon(2, false, [SILVER])) < 60);
+  assert.ok(ringAt(diamondIcon(2, true, [SILVER])) > 200);
+  // No colour, or none valid: the plain diamond.
+  assert.equal(stopIconId([]), STOP_ICON);
+  assert.equal(stopIconId(["red"]), STOP_ICON);
+  assert.equal(stopIconId([RED, BLUE, RED]), `${STOP_ICON}:#fb1303,#00e9ff`);
 });
 
 function standIn(zoom: number, bounds: [number, number, number, number]) {
@@ -136,6 +170,24 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   assert.equal(asked[1], "/api/transit/stops?w=-80.05&s=40.4&e=-80&n=40.45&zoom=15");
 });
 
+test("a T station's lines' colours draw its diamond, made once, and its card has them; the map flipped dark redraws it", async () => {
+  const smithfield: MapStop = { ...STATION_SQUARE, name: "Smithfield", lon: -80.0001, lat: 40.4401, colors: [RED, BLUE, SILVER] };
+  const answer = { stops: [{ ...STATION_SQUARE, colors: [RED, BLUE] }, smithfield, { ...STATION_SQUARE, name: "Plain", lon: -80.01 }], truncated: false };
+  const { map, sources, images, layers } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
+  const stops = attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 2, fetchImpl: async () => new Response(JSON.stringify(answer), { status: 200 }) });
+  await settle();
+  const data = sources.get(STOPS_SOURCE)?.data as { features: Array<{ properties: { id: string; icon: string } }> };
+  const icons = data.features.map((f) => f.properties.icon);
+  assert.deepEqual(icons, [`${STOP_ICON}:#fb1303,#00e9ff`, `${STOP_ICON}:#fb1303,#00e9ff,#dbdbdb`, STOP_ICON]);
+  assert.ok(icons.every((id) => images.has(id)));
+  assert.deepEqual((layers.get(RAIL_STOPS)!.layout as Record<string, unknown>)["icon-image"], ["coalesce", ["get", "icon"], STOP_ICON]);
+  assert.deepEqual(stops.station(data.features[1].properties.id)?.colors, ["#fb1303", "#00e9ff", "#dbdbdb"]);
+  assert.equal(stops.station(data.features[2].properties.id)?.colors, undefined);
+  const updated: string[] = [];
+  setStopsFlavour({ ...map, updateImage: (id: string) => void updated.push(id), setPaintProperty: () => {} }, 2, true);
+  assert.deepEqual(updated.sort(), [STOP_ICON, icons[0], icons[1]].sort());
+});
+
 test("a refused answer (429) is asked again at the next move; a station turned off lets its stop show", async () => {
   const asked: string[] = [];
   let status = 429;
@@ -203,8 +255,9 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   };
   setStopsFlavour(flavourMap, 1, true);
   assert.deepEqual(updated.map((u) => u.id), [STOP_ICON]);
-  const middle = (u: (typeof updated)[number]) => u.data[((u.width / 2) * u.width + u.width / 2) * 4];
-  assert.ok(middle(updated[0]) > 200, "light on the dark map");
+  // The ring at the diamond's top point: light on the dark map (its middle is the other-rail colour on either).
+  const ring = (u: (typeof updated)[number]) => u.data[(1 * u.width + u.width / 2) * 4];
+  assert.ok(ring(updated[0]) > 200, "light on the dark map");
   const dark = stopLayers(true);
   const bus = dark.find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>;
   assert.equal(paint.get(`${BUS_STOPS}.circle-color`), bus["circle-color"]);
@@ -212,5 +265,62 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   assert.ok(paint.has(`${STOP_NAMES}.text-color`));
   // And back to light.
   setStopsFlavour(flavourMap, 1, false);
-  assert.ok(middle(updated[1]) < 60);
+  assert.ok(ring(updated[1]) < 60);
+});
+
+/** A layer's paint or layout value for one stop at `zoom`, as MapLibre works it out. */
+async function evaluated(layerId: string, kind: "paint" | "layout", name: string, properties: Record<string, unknown>, zoom = 16) {
+  const spec = await import("@maplibre/maplibre-gl-style-spec");
+  const layer = stopLayers(false).find((l) => l.id === layerId)! as unknown as Record<string, Record<string, unknown>>;
+  const type = layerId === BUS_STOPS ? "circle" : "symbol";
+  const style = (spec.latest as unknown as Record<string, Record<string, unknown>>)[`${kind}_${type}`][name];
+  const compiled = spec.expression.createExpression(layer[kind][name] as never, style as never);
+  assert.equal(compiled.result, "success", name);
+  return (compiled.value as { evaluate(g: object, f: object): unknown }).evaluate({ zoom }, { properties });
+}
+
+test("a station's name is drawn as Metro's: as the name is written, without a trailing Station where that is not the name", async () => {
+  // The owner, 2026-12-20: "Some of the new transit stations are shown way too big".
+  const rail = (name: string) => stopLabel({ name, bus: false });
+  assert.equal(rail("South Hills Junction Station"), "South Hills Junction");
+  assert.equal(rail("Fallowfield Station"), "Fallowfield");
+  assert.equal(rail("Broadway Ave at Belasco"), "Broadway Ave at Belasco");
+  assert.equal(rail("Union Station"), "Union Station");
+  assert.equal(rail("Baltimore Penn Station"), "Baltimore Penn Station");
+  assert.equal(rail("Duquesne Incline at Lower Station"), "Duquesne Incline at Lower Station");
+  assert.equal(stopLabel({ name: "Wilkinsburg Station", bus: true }), "Wilkinsburg Station");
+  // The map shows the label; the card keeps the whole name.
+  const junction: MapStop = { system: "PRT Light Rail", name: "South Hills Junction Station", lon: -80.0, lat: 40.41, bus: false };
+  const { stations, data } = stopFeatures([junction], []);
+  const shown = await evaluated(STOP_NAMES, "layout", "text-field", data.features[0].properties, 13);
+  assert.equal(String(shown), "South Hills Junction");
+  assert.equal(stations.get(data.features[0].properties.id)?.name, "South Hills Junction Station");
+  // Metro's size.
+  assert.equal(await evaluated(STOP_NAMES, "layout", "text-size", data.features[0].properties, 13), STATION_NAME_SIZE);
+});
+
+test("a stop a bike may not board at (the T's low platforms, a bus that takes none) is drawn faded, its name still readable", async () => {
+  // The owner, 2026-12-20: "For the PRT, only high-platform stations are allowed to be boarded. Show the others, but
+  // give them a fade."
+  const high: MapStop = { system: "PRT Light Rail", name: "Fallowfield Station", lon: -80.03, lat: 40.4, bus: false, bike: "yes" };
+  const low: MapStop = { system: "PRT Light Rail", name: "Broadway Ave at Belasco", lon: -80.02, lat: 40.41, bus: false, bike: "no" };
+  const barredBus: MapStop = { system: "Washington County Transit", name: "Public Square", lon: -77.72, lat: 39.64, bus: true, bike: "no" };
+  const unclearBus: MapStop = { system: "WinTran", name: "Old Town", lon: -78.16, lat: 39.18, bus: true, bike: "unclear" };
+  const props = stopFeatures([high, low, barredBus, unclearBus], []).data.features.map((f) => f.properties);
+  const [highP, lowP, barredP, unclearP] = props;
+  assert.equal(await evaluated(RAIL_STOPS, "paint", "icon-opacity", highP), 1);
+  assert.equal(await evaluated(RAIL_STOPS, "paint", "icon-opacity", lowP), FADED_ICON);
+  assert.equal(await evaluated(STOP_NAMES, "paint", "text-opacity", highP), 1);
+  assert.equal(await evaluated(STOP_NAMES, "paint", "text-opacity", lowP), FADED_NAME);
+  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-opacity", barredP), FADED_ICON);
+  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-stroke-opacity", barredP), FADED_ICON);
+  // A rule the agency does not state is taken as a bike on the rack: drawn as one.
+  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-opacity", unclearP), 1);
+  // Where two names crowd, the boardable one is placed first.
+  assert.ok(Number(await evaluated(STOP_NAMES, "layout", "symbol-sort-key", highP)) < Number(await evaluated(STOP_NAMES, "layout", "symbol-sort-key", lowP)));
+  // The faded name, over white, still 4.5:1 or more (the names' dark grey at that opacity).
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(STATION_NAME.color.slice(i, i + 2), 16)).map((c) => FADED_NAME * c + (1 - FADED_NAME) * 255);
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  assert.ok(1.05 / (lum + 0.05) >= 4.5);
 });

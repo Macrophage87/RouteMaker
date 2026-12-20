@@ -97,6 +97,27 @@ test("another system's station: named by its system, its times, and Start here p
   assert.deepEqual(placed, [{ role: "start", point: SQUARE.point, name: "Station Square" }]);
 });
 
+// The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors" (PRT's own feed's colours).
+test("a T station's card has its lines' colour chips, as Metro's, and names each line plainly: Red Line", async () => {
+  const station = stopCard({ system: "PRT Light Rail", name: "Steel Plaza", lon: -79.9966, lat: 40.4405, bus: false, colors: ["#FB1303", "#00E9FF", "#DBDBDB"] });
+  const line = (name: string, color: string | null) => ({ system: "PRT Light Rail", mode: "light-rail", line: name, station: "x", kind: "every", every_min: 10, toward: null, time: null, at: null, today: true, color });
+  const { screen } = await openCard(station, { service_day: "2026-12-18", source: "scheduled", lines: [line("Red Line", "#FB1303"), line("Silver Line", "#DBDBDB"), line("Monongahela Incline", null)] });
+  assert.match(screen.text(), /Steel Plaza\s*PRT Light Rail/);
+  const times = screen.get("list", "Trains");
+  assert.deepEqual(
+    [...times.querySelectorAll("li")].map(spokenText),
+    ["Red Line every 10 minutes, scheduled", "Silver Line every 10 minutes, scheduled", "PRT Light Rail Monongahela Incline every 10 minutes, scheduled"],
+  );
+  assert.match(times.textContent ?? "", /Red Line: every 10 min/);
+  assert.doesNotMatch(times.textContent ?? "", /PRT Light Rail Red|🚈 PRT Light Rail Silver/);
+  // A chip per coloured line in the times; the station's own row has its three lines' chips.
+  const chips = (root: Element) => [...root.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase());
+  assert.deepEqual(chips(times), ["#fb1303", "#dbdbdb"]);
+  assert.deepEqual(chips(screen.container).slice(0, 3), ["#fb1303", "#00e9ff", "#dbdbdb"]);
+  // The chips are hidden from a screen reader: the line's name says it.
+  assert.ok([...screen.container.querySelectorAll(".station-swatch")].every((chip) => chip.closest("[aria-hidden=true]")));
+});
+
 test("a bus stop's card asks for its buses and says them as buses", async () => {
   const { screen, asked } = await openCard(POLE, TIMES("Ride On", "bus", "46", "Medical Center"));
   assert.deepEqual(asked, ["/api/transit/station-times?lon=-77.12000&lat=39.05000&bus=1"]);
@@ -104,6 +125,91 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   // A bus stop's times are its buses, not "Trains".
   assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
   assert.equal(screen.all("list", "Trains").length, 0);
+});
+
+// The owner, 2026-12-20: "When pressing the bus stop, look up the live data" (core.live_arrivals, v0.46.0).
+const ARRIVAL = (line: string, toward: string | null, minutes: number[], credit = "Data: Ride On") => ({ system: "Ride On", mode: "bus", line, toward, minutes, times: minutes.map(() => "5:40 pm"), color: null, credit });
+
+test("a bus stop's card says its live buses marked live, keeps the timetable for a line with none, and credits the feed", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], line: "55", toward: "Germantown", credit: "Ride On GTFS (scheduled times)" }],
+    arrivals: [ARRIVAL("46", "Medical Center", [0, 12]), ARRIVAL("46", null, [7])],
+  };
+  const { screen, asked } = await openCard(POLE, answer);
+  // One request, as before: nothing new is asked for, and nothing new to press.
+  assert.equal(asked.length, 1);
+  const list = screen.get("list", "Buses");
+  assert.equal(list.querySelectorAll("button, input").length, 0);
+  const rows = [...list.querySelectorAll("li")].map(spokenText);
+  // The time the feed gives no way for is the stop's one way's (its buses all go to Medical Center here).
+  assert.deepEqual(rows, [
+    "bus 46 to Medical Center now, 7 minutes, 12 minutes, live",
+    "bus 55 to Germantown 5:42 pm, scheduled",
+    "Data: Ride On",
+    "Ride On GTFS (scheduled times)",
+  ]);
+  // Line 46's timetable row is not said twice.
+  assert.doesNotMatch(spokenText(list), /Medical Center 5:42 pm/);
+  assert.match(list.textContent ?? "", /🚌46 to Medical Center now, 7 min, 12 min · live/);
+});
+
+// An answer with no `arrivals` at all (an older server) is the bus-stop test above.
+test("a line's way with no live times keeps its timetable time, beside the way that has them", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], toward: "Silver Spring", time: "5:50 pm" }],
+    arrivals: [ARRIVAL("46", "Medical Center", [3])],
+  };
+  const { screen } = await openCard(POLE, answer);
+  const rows = [...screen.get("list", "Buses").querySelectorAll("li")].map(spokenText);
+  assert.deepEqual(rows, ["bus 46 to Medical Center 3 minutes, live", "bus 46 to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
+});
+
+test("with two ways here, a live time the feed names no way for is said apart, and the timetable stays", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], toward: "Silver Spring", time: "5:50 pm" }],
+    arrivals: [ARRIVAL("46", null, [4])],
+  };
+  const { screen } = await openCard(POLE, answer);
+  const rows = [...screen.get("list", "Buses").querySelectorAll("li")].map(spokenText);
+  assert.deepEqual(rows, ["bus 46: 4 minutes, live", "bus 46 to Medical Center 5:42 pm, to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
+});
+
+test("a live time is counted when the card is drawn, from the arrival's own time, not the minutes the server sent", async () => {
+  const nowS = Date.now() / 1000;
+  const arrival = { ...ARRIVAL("46", "Medical Center", [9, 20]), at: [nowS + 5 * 60 + 30, nowS + 16 * 60 + 30] };
+  // A bus gone two minutes since the answer was made is left out.
+  const gone = { ...ARRIVAL("46", "Medical Center", [0]), at: [nowS - 120] };
+  const { screen } = await openCard(POLE, { ...TIMES("Ride On", "bus", "46", "Medical Center"), arrivals: [gone, arrival] });
+  assert.equal(spokenText(screen.get("list", "Buses").querySelector("li")!), "bus 46 to Medical Center 5 minutes, 16 minutes, live");
+});
+
+test("live arrivals all past by the time the card is drawn leave it on the timetable", async () => {
+  const gone = { ...ARRIVAL("46", "Medical Center", [1]), at: [Date.now() / 1000 - 300] };
+  const { screen } = await openCard(POLE, { ...TIMES("Ride On", "bus", "46", "Medical Center"), arrivals: [gone] });
+  assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
+});
+
+test("live arrivals that cannot be read leave the card on the timetable", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const { screen } = await openCard(POLE, { ...scheduled, arrivals: [{ system: "Ride On", line: "46", minutes: "soon" }, { ...ARRIVAL("46", null, []) }] });
+  assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
+  assert.doesNotMatch(screen.text(), /\blive\b/);
+});
+
+test("a rail station's live arrivals keep its line's colour chip", async () => {
+  const station = stopCard({ system: "PRT Light Rail", name: "Steel Plaza", lon: -79.9966, lat: 40.4405, bus: false, colors: ["#FB1303"] });
+  const line = { system: "PRT Light Rail", mode: "light-rail", line: "Red Line", station: "x", kind: "every", every_min: 10, toward: null, time: null, at: null, today: true, color: "#FB1303" };
+  const live = { system: "PRT Light Rail", mode: "light-rail", line: "Red Line", toward: "South Hills Village", minutes: [4], times: ["5:46 pm"], color: "#FB1303", credit: "Data: Pittsburgh Regional Transit" };
+  const { screen } = await openCard(station, { service_day: "2026-12-18", source: "scheduled", lines: [line], arrivals: [live] });
+  const times = screen.get("list", "Trains");
+  assert.deepEqual([...times.querySelectorAll("li")].map(spokenText), ["Red Line to South Hills Village 4 minutes, live", "Data: Pittsburgh Regional Transit"]);
+  assert.deepEqual([...times.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase()), ["#fb1303"]);
 });
 
 test("with no timetable (503) the card shows no times and still offers its actions", async () => {
@@ -151,32 +257,30 @@ test("a stop's card says its agency's credit under the times, in small text; Met
   assert.doesNotMatch(metro.screen.text(), /WMATA GTFS/);
 });
 
-function tapMap(container: HTMLElement, asked: string[][]) {
-  const map = standInMap(container) as unknown as Record<string, unknown>;
-  map.getLayer = () => ({});
-  map.queryRenderedFeatures = (_box: unknown, options: { layers: string[] }) => (asked.push(options.layers), []);
-  return map as unknown as maplibregl.Map;
-}
-
-test("a tap near a bus stop opens its card only with a transit ride type; other rail is always tappable", async () => {
+test("a short tap on a bus stop's ring opens its card with any ride type, as a station's does", async () => {
+  // The owner, 2026-12-20: "allow a short press to see busses like with the other transit".
+  clearStationTimes();
+  globalThis.fetch = (async () => new Response(JSON.stringify(TIMES("Ride On", "bus", "46", "Medical Center")), { status: 200 })) as typeof fetch;
   const screen = await renderHtml("");
-  for (const transitRide of [false, true]) {
-    const asked: string[][] = [];
-    const rail = attachRailInteraction(tapMap(screen.container, asked), {
-      station: () => undefined,
-      stations: [],
-      pennColour: "#8a6500",
-      visibility: () => ({ metro: true, marc: true }),
-      pointCount: () => 1,
-      stopTaps: () => transitRide,
-      onStationPoint: () => {},
-    });
-    rail.stationAt({ x: 100, y: 100 });
-    const layers = asked[0];
-    assert.ok(layers.includes("transit-rail-stops"));
-    assert.equal(layers.includes("transit-bus-stops"), transitRide);
-    assert.equal(layers.includes("transit-stop-names"), transitRide);
-  }
+  const map = standInMap(screen.container) as unknown as Record<string, unknown>;
+  map.getLayer = () => ({});
+  // The ring under the tap, found only where the tap asks the bus stops' layer.
+  map.queryRenderedFeatures = (_box: unknown, options: { layers: string[] }) =>
+    options.layers.includes("transit-bus-stops") ? [{ layer: { id: "transit-bus-stops" }, properties: { kind: "station", id: POLE.id } }] : [];
+  const rail = attachRailInteraction(map as unknown as maplibregl.Map, {
+    station: (id) => (id === POLE.id ? POLE : undefined),
+    stations: [],
+    pennColour: "#8a6500",
+    visibility: () => ({ metro: true, marc: true }),
+    pointCount: () => 1,
+    onStationPoint: () => {},
+  });
+  const found = rail.stationAt({ x: 100, y: 100 });
+  assert.equal(found?.station.name, "Rockville Pike & Edson Ln");
+  rail.openCard(found!);
+  await until(() => screen.all("list", "Buses").length === 1 && screen.get("list", "Buses").childElementCount > 0);
+  assert.match(screen.text(), /Rockville Pike & Edson Ln\s*Ride On/);
+  assert.match(spokenText(screen.get("list", "Buses")), /^bus 46 to Medical Center 5:42 pm/);
 });
 
 // The owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops".

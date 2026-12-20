@@ -17,7 +17,6 @@ import type { LonLat } from "./lib/geo.ts";
 import { focusBackTarget } from "./lib/mapGlue.ts";
 import { RailCards } from "./lib/railCards.ts";
 import { stationLinksElement } from "./lib/stationLinks.ts";
-import type { TimesRow } from "./lib/stationTimes.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import { RAIL_LAYERS, STATION_MIN_ZOOM, STOP_LAYERS, railHitFrom, stationNear, type RailHit } from "./lib/railLayer.ts";
 import {
@@ -62,11 +61,6 @@ export interface RailInteractionOptions {
   endFromHere?(): boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): its nearest entrance (walkEntrance), from `from`. */
   onFoot?(): boolean;
-  /**
-   * A transit ride type is chosen: a tap on a bus stop's ring or a stop's name opens its card. Otherwise those taps go
-   * to the map (a point), so a bus stop close in does not take a tap meant for the street; other rail stays tappable.
-   */
-  stopTaps?(): boolean;
   from?(role: StationRole): LonLat | null;
   /** The map's part the panel does not cover (App's framePadding): an opened card is panned into it (lib/popupFit.ts). */
   framePadding?(): { top: number; left: number; bottom: number; right: number };
@@ -79,32 +73,16 @@ const ROLE_TEXT: Record<StationRole, string> = {
   end: "End here",
   via: "Add as stop",
 };
-/** The other rail systems' diamonds (lib/transitStops.ts RAIL_STOPS): tappable with any ride type. */
-const RAIL_STOP_LAYER = STOP_LAYERS[0];
 /** Pixels around a tap that still count as on the station. */
 const TAP_SLOP = 6;
 
-/**
- * The station's times, one line per transit line: the words shown with their emoji are aria-hidden,
- * and a screen reader reads the same line in words ("Red Line every 8 minutes, scheduled").
- */
-function fillTimes(list: HTMLElement, rows: readonly TimesRow[]) {
-  list.replaceChildren(
-    ...rows.map((row) => {
-      const item = document.createElement("li");
-      // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
-      if (row.key.startsWith("credit")) item.className = "station-credit";
-      const shown = document.createElement("span");
-      shown.setAttribute("aria-hidden", "true");
-      shown.textContent = row.shown;
-      const spoken = document.createElement("span");
-      spoken.className = "visually-hidden";
-      spoken.textContent = row.spoken;
-      item.append(shown, spoken);
-      return item;
-    }),
-  );
-  list.hidden = rows.length === 0;
+/** A line's colour chip, aria-hidden: the line's name says it. */
+function swatch(colour: string): HTMLElement {
+  const chip = document.createElement("span");
+  chip.className = "station-swatch";
+  chip.style.backgroundColor = colour;
+  chip.setAttribute("aria-hidden", "true");
+  return chip;
 }
 
 /**
@@ -118,7 +96,7 @@ const loadTimes = () => import("./lib/stationTimes.ts").then((m) => (timesModule
 /** The station's times in its list, named "Trains" (a bus stop's "Buses"). */
 function showTimes(m: TimesModule, list: HTMLElement, station: Station, options: RailInteractionOptions, times: StationTimes | null | undefined) {
   list.setAttribute("aria-label", station.bus ? m.BUSES_LABEL : m.TIMES_LABEL);
-  fillTimes(list, m.stationCardRows(times, options.visibility()));
+  m.fillTimes(list, m.stationCardRows(times, options.visibility()));
 }
 
 /** The card's Timetable button, after its times: today's trains, loaded and asked on its first press (lib/stationTimetable.ts). */
@@ -149,13 +127,8 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   const lines = visibleLines(station, options.visibility());
   const row = document.createElement("div");
   row.className = "station-lines";
-  for (const line of lines) {
-    const swatch = document.createElement("span");
-    swatch.className = "station-swatch";
-    swatch.style.backgroundColor = lineStyle(line, options.pennColour).color;
-    swatch.setAttribute("aria-hidden", "true");
-    row.append(swatch);
-  }
+  // Its lines' colours: Metro's and the Penn Line's, or another system's from its feed (the T's).
+  for (const colour of [...lines.map((line) => lineStyle(line, options.pennColour).color), ...(station.colors ?? [])]) row.append(swatch(colour));
   // Another system's stop (lib/transitStops.ts) is named by its system: "PRT Light Rail", "Ride On".
   row.append(document.createTextNode(station.system ?? linesLabel(lines)));
   root.append(row);
@@ -196,10 +169,9 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
   const hover = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "rail-popup rail-hover", offset: 12 });
   const canvas = map.getCanvas();
 
-  const layers = () =>
-    [RAIL_LAYERS.elevators, RAIL_LAYERS.badges, RAIL_LAYERS.names, RAIL_LAYERS.stations, ...(options.stopTaps?.() === true ? STOP_LAYERS : [RAIL_STOP_LAYER])].filter((id) =>
-      map.getLayer(id),
-    );
+  // The other systems' stations, bus stops and their names (lib/transitStops.ts) open their cards with a short tap, as
+  // Metro's do, with any ride type (the owner, 2026-12-20: "allow a short press to see busses like with the other transit").
+  const layers = () => [RAIL_LAYERS.elevators, RAIL_LAYERS.badges, RAIL_LAYERS.names, RAIL_LAYERS.stations, ...STOP_LAYERS].filter((id) => map.getLayer(id));
 
   /** The station (or elevator) within the tap slop of a pointer at `point`, if any. */
   function stationAt(point: { x: number; y: number }): StationFound | null {

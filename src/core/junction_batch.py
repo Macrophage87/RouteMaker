@@ -43,11 +43,14 @@ loader's files, merged with every rating already loaded, and loading them stays 
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import fcntl
 import gzip
 import json
 import math
 import os
+import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -247,8 +250,10 @@ def _move_ok(move) -> bool:
     stress, delay = move.get("stress"), move.get("delay_s")
     return (
         isinstance(stress, (int, float))
+        and not isinstance(stress, bool)
         and float(stress) in STEPS
         and isinstance(delay, (int, float))
+        and not isinstance(delay, bool)
         and math.isfinite(delay)
         and delay >= 0
     )
@@ -273,10 +278,19 @@ def check(text: str, sent: Iterable[str]) -> tuple[dict[str, dict], set[str]]:
             seen.add(junction)
             continue
         seen.add(junction)
-        moves = [row.get(m) for m in MOVES]
-        if all(_move_ok(m) for m in moves) and any(m is not None for m in moves):
+        if moves_problem(row) is None:
             good[junction] = {m: row.get(m) for m in MOVES} | {"why": str(row.get("why", ""))}
     return good, sent - set(good)
+
+
+def moves_problem(row: Mapping) -> str | None:
+    """Why one junction's answer fails its movements' checks, or None."""
+    moves = [row.get(m) for m in MOVES]
+    if not all(_move_ok(m) for m in moves):
+        return "a movement is not null or {stress: a half step 1 to 5, delay_s: seconds from 0}"
+    if all(m is None for m in moves):
+        return "no movement rated"
+    return None
 
 
 # --- Spend -------------------------------------------------------------------------------------
@@ -364,13 +378,79 @@ def read_items(folder: Path, wanted: set[str] | None = None) -> Iterator[dict]:
                 yield item
 
 
-def read_priority(folder: Path) -> list[dict]:
-    """priority.tsv's rows, in its order, or [] where there is none (a canary's folder)."""
+def read_priority(folder: Path) -> Iterator[dict]:
+    """priority.tsv's rows, in its order, streamed (none where there is no list: a canary's
+    folder). The whole list as dicts would not fit the worker (812,148 rows, ~700 MB)."""
     path = folder / "priority.tsv"
     if not path.is_file():
-        return []
+        return
     with open(path, encoding="utf-8", newline="") as rows:
-        return list(csv.DictReader(rows, delimiter="\t"))
+        yield from csv.DictReader(rows, delimiter="\t")
+
+
+def _priority_columns(folder: Path, wanted: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
+    """The `wanted` cells of each row of priority.tsv, in its order, as tuples."""
+    path = folder / "priority.tsv"
+    if not path.is_file():
+        return
+    with open(path, encoding="utf-8", newline="") as lines:
+        rows = csv.reader(lines, delimiter="\t")
+        header = next(rows, None) or []
+        at = [header.index(c) for c in wanted]
+        for row in rows:
+            if row:
+                yield tuple(row[k] if k < len(row) else "" for k in at)
+
+
+_ORDER_CACHE: dict[Path, tuple[tuple[int, int], list[tuple[str, str]]]] = {}
+
+
+def priority_order(folder: Path) -> list[tuple[str, str]] | None:
+    """(tier, junction) of each row priority.tsv sends to the raters (rate "yes"), in its
+    order, or None where there is no list. Kept for the process while the file is unchanged:
+    `run` asks for it every round, and it is ~100,000 short tuples, not the 812,148 rows."""
+    path = folder / "priority.tsv"
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    key = (stat.st_mtime_ns, stat.st_size)
+    cached = _ORDER_CACHE.get(path)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    order = [
+        (sys.intern(tier), junction)
+        for tier, junction, rate in _priority_columns(folder, ("tier", "junction", "rate"))
+        if rate == "yes"
+    ]
+    _ORDER_CACHE.clear()  # one work folder a process: never two lists held
+    _ORDER_CACHE[path] = (key, order)
+    return order
+
+
+def _first_pass_order(folder: Path, tiers: set[str]) -> list[str]:
+    """The junctions a first pass rates, in priority order: those priority.tsv sends to the
+    raters in `tiers`, or every item's where there is no list."""
+    listed = priority_order(folder)
+    if listed is None:
+        return [i["id"] for i in read_items(folder)]
+    return [junction for tier, junction in listed if tier in tiers]
+
+
+def quiet_members(folder: Path, wanted: set[str]) -> dict[str, tuple[str, str]]:
+    """{junction: (its quiet group's representative, group)} for each member of a group with a
+    representative where the member or the representative is in `wanted`. Read in two passes
+    over priority.tsv, so only those members are held, not the ~540,000 quiet junctions."""
+    reps: dict[str, str] = {}
+    for junction, group, rate in _priority_columns(folder, ("junction", "group", "rate")):
+        if group and rate == "yes":
+            reps[group] = junction
+    out: dict[str, tuple[str, str]] = {}
+    for junction, group in _priority_columns(folder, ("junction", "group")):
+        rep = reps.get(group) if group else None
+        if rep is not None and (junction in wanted or rep in wanted):
+            out[junction] = (rep, group)
+    return out
 
 
 def read_answers(folder: Path) -> dict[str, dict[str, dict]]:
@@ -445,12 +525,14 @@ def outstanding_usd(found: Mapping) -> float:
 
 
 def pending(found: Mapping, folder: Path) -> dict[str, set[str]]:
-    """{pass: the junctions in batches of that pass not yet collected}."""
+    """{pass: the junctions in this folder's batches of that pass not yet collected} (a batch
+    whose requests file is not here is another work folder's)."""
     out: dict[str, set[str]] = {p: set() for p in PASSES}
     for batch_id, batch in found["batches"].items():
-        if batch["collected"]:
+        path = folder / "requests" / f"{batch_id}.json"
+        if batch["collected"] or not path.is_file():
             continue
-        held = json.loads((folder / "requests" / f"{batch_id}.json").read_text())
+        held = json.loads(path.read_text())
         out[batch["pass"]].update(j for ids in held["requests"].values() for j in ids)
     return out
 
@@ -505,16 +587,16 @@ def candidates(
     """(model, item, earlier answers) for each junction this pass still needs, in priority
     order: a first pass for each junction `priority.tsv` rates in `tiers` (every item where
     there is no list) with no answer yet; a review or tie-break where the answers call for one.
-    Junctions in a batch not yet collected, or tried `TRIES` times, wait; with `within`, only
-    those junctions are considered (`run` asking its own junctions again)."""
-    is_open = _open(found, pending(found, folder)[pass_], pass_)
+    Junctions in a batch not yet collected, taken for interactive rating (`take`, first pass
+    only), or tried `TRIES` times, wait; with `within`, only those junctions are considered
+    (`run` asking its own junctions again)."""
+    held = pending(found, folder)[pass_]
+    if pass_ == "first":
+        held |= set(read_taken(folder))  # taken for interactive rating (`take`)
+    is_open = _open(found, held, pass_)
     tiers = set(tiers)
     if pass_ == "first":
-        rows = read_priority(folder)
-        if rows:
-            order = [r["junction"] for r in rows if r["tier"] in tiers and r["rate"] == "yes"]
-        else:
-            order = [i["id"] for i in read_items(folder)]
+        order = _first_pass_order(folder, tiers)
         order = [j for j in order if "first" not in answers.get(j, {}) and is_open(j)]
     elif pass_ == "review":
         order = [j for j, a in answers.items() if "first" in a and "review" not in a and is_open(j)]
@@ -713,6 +795,7 @@ def collect(client, folder: Path) -> Collected:
     `Caller` or a bare client."""
     caller = as_caller(client)
     found = state()
+    ensure_ledger(folder, found)
     done = Collected()
     refused: list[tuple[str, str, list[str]]] = []
 
@@ -731,7 +814,7 @@ def collect(client, folder: Path) -> Collected:
             continue
         held = json.loads((folder / "requests" / f"{batch_id}.json").read_text())
         pass_ = batch["pass"]
-        before = done.usd
+        before, accepted_before = done.usd, done.accepted
         # Read whole inside the call, so a 401 part-way is retried from the start.
         results = caller.call(lambda c, b=batch_id: list(c.messages.batches.results(b)))
         for result in results:
@@ -750,6 +833,19 @@ def collect(client, folder: Path) -> Collected:
         batch["cost_usd"] = round(done.usd - before, 4)
         found["spent_usd"] = round(float(found.get("spent_usd") or 0.0) + done.usd - before, 4)
         save(found)
+        append_ledger(
+            folder,
+            [
+                {
+                    "method": "api",
+                    "pass": pass_,
+                    "model": "+".join(sorted(set(held["models"].values()))),
+                    "junctions": done.accepted - accepted_before,
+                    "usd": done.usd - before,
+                    "note": f"batch {batch_id}",
+                }
+            ],
+        )
     if refused:
         answers = read_answers(folder)
         for pass_, model, ids in refused:
@@ -764,7 +860,7 @@ def collect(client, folder: Path) -> Collected:
                     for j in ids
                     if j in answers
                 }
-            before = done.usd
+            before, accepted_before = done.usd, done.accepted
             try:
                 message = ask_now(caller, Ask(model, pass_, items, earlier))
             except Exception:  # noqa: BLE001 - asked again at the next submit
@@ -774,6 +870,19 @@ def collect(client, folder: Path) -> Collected:
             again(pass_, _take(folder, found, done, pass_, model, "now", message, ids, False))
             found["spent_usd"] = round(float(found["spent_usd"]) + done.usd - before, 4)
             save(found)
+            append_ledger(
+                folder,
+                [
+                    {
+                        "method": "api",
+                        "pass": pass_,
+                        "model": answered_by(message, model),
+                        "junctions": done.accepted - accepted_before,
+                        "usd": done.usd - before,
+                        "note": "a declined request asked again outside the batch",
+                    }
+                ],
+            )
     return done
 
 
@@ -964,6 +1073,329 @@ def run(
     return total
 
 
+# --- The running total, and ratings made in interactive sessions -------------------------------
+#
+# The owner, 2026-12-20: "make sure a running total is kept somehow. If I have leftover usage for
+# interactive credits, I'll probably do it here." Junctions are rated two ways: the API job above
+# (its spend capped a month, `state` resets each month) and interactive Claude Code sessions on
+# spare plan usage. `ledger.tsv` keeps the total across months: one line per batch collected (and
+# per declined request asked again) and per interactive import, appended, never rewritten.
+# `take` hands out junctions for interactive work from the END of the priority order (the API
+# works from the top), recorded in `taken.tsv` so the API skips them; `import` checks the answers
+# as the API's are checked and keeps them as first answers (model "interactive"), which the review
+# and the tie-break then treat like any other.
+
+LEDGER = "ledger.tsv"
+LEDGER_COLUMNS = ("at", "method", "pass", "model", "junctions", "usd", "note")
+TAKEN = "taken.tsv"
+TAKEN_COLUMNS = ("junction", "at", "slice")
+TAKEN_LOCK = "taken.lock"
+INTERACTIVE = "interactive"
+
+
+def _cell(value) -> str:
+    return " ".join(str(value).split())  # no tab or line break inside a cell
+
+
+def _tsv_rows(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    with open(path, encoding="utf-8", newline="") as rows:
+        return list(csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def _tsv_append(path: Path, columns: tuple[str, ...], rows: Iterable[Mapping]) -> None:
+    new = not path.is_file()
+    with open(path, "a", encoding="utf-8", newline="") as out:
+        if new:
+            out.write("\t".join(columns) + "\n")
+        for row in rows:
+            out.write("\t".join(_cell(row.get(c, "")) for c in columns) + "\n")
+
+
+def _backfill(folder: Path, found: Mapping) -> list[dict]:
+    """Ledger lines for the batches of this folder collected before the ledger began (the state
+    keeps every batch; its requests file says which folder it was)."""
+    by_batch: dict[str, int] = {}
+    for passes in read_answers(folder).values():
+        for row in passes.values():
+            by_batch[row.get("batch", "")] = by_batch.get(row.get("batch", ""), 0) + 1
+    out = []
+    for batch_id, batch in found.get("batches", {}).items():
+        held = folder / "requests" / f"{batch_id}.json"
+        if not batch.get("collected") or not held.is_file():
+            continue
+        models = json.loads(held.read_text()).get("models", {}).values()
+        out.append(
+            {
+                "at": batch.get("submitted", ""),
+                "method": "api",
+                "pass": batch["pass"],
+                "model": "+".join(sorted(set(models))),
+                "junctions": by_batch.get(batch_id, 0),
+                "usd": f"{float(batch.get('cost_usd') or 0.0):.4f}",
+                "note": f"batch {batch_id}, written from the state when the ledger began "
+                "(declined requests asked again outside the batch not included)",
+            }
+        )
+    return sorted(out, key=lambda r: r["at"])
+
+
+def ensure_ledger(folder: Path, found: Mapping) -> None:
+    """Start `ledger.tsv` where there is none, with the batches already collected here."""
+    if not (folder / LEDGER).is_file():
+        _tsv_append(folder / LEDGER, LEDGER_COLUMNS, _backfill(folder, found))
+
+
+def append_ledger(folder: Path, rows: Iterable[Mapping]) -> None:
+    now = timezone.now().isoformat(timespec="seconds")
+    _tsv_append(
+        folder / LEDGER,
+        LEDGER_COLUMNS,
+        [{"at": now, **r, "usd": f"{float(r.get('usd') or 0.0):.4f}"} for r in rows],
+    )
+
+
+def read_ledger(folder: Path) -> list[dict]:
+    return _tsv_rows(folder / LEDGER)
+
+
+def read_taken(folder: Path) -> dict[str, dict]:
+    """{junction: its row of taken.tsv}: junctions out for interactive rating."""
+    return {r["junction"]: r for r in _tsv_rows(folder / TAKEN)}
+
+
+@contextlib.contextmanager
+def _taken_locked(folder: Path):
+    """Hold the work folder's lock around a read-modify-write of taken.tsv (take, import,
+    release), so two sessions do not lose each other's lines. Not reentrant."""
+    with open(folder / TAKEN_LOCK, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _write_taken(folder: Path, rows: Iterable[Mapping]) -> None:
+    path = folder / TAKEN
+    tmp = path.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    _tsv_append(tmp, TAKEN_COLUMNS, rows)
+    tmp.replace(path)
+
+
+def _open_text(path: Path, mode: str):
+    return (
+        gzip.open(path, mode, encoding="utf-8")
+        if path.suffix == ".gz"
+        else open(path, mode, encoding="utf-8")
+    )
+
+
+def slice_names(folder: Path) -> set[str]:
+    """The slice names in use: in taken.tsv, or the `batch` of an interactive answer."""
+    used = {r["slice"] for r in _tsv_rows(folder / TAKEN)}
+    for passes in read_answers(folder).values():
+        used |= {r.get("batch", "") for r in passes.values() if is_interactive(r)}
+    return used
+
+
+def take(
+    folder: Path, found: Mapping, count: int, out: Path, tiers: Iterable[str] = ("1", "2", "3")
+) -> list[str]:
+    """Hand out `count` junctions that still need a first answer, from the end of the priority
+    order (every item's order where there is no list), skipping those in a batch not yet
+    collected or already taken. Writes their records as the raters read them (`rater_view`) to
+    `out`, one JSON line each, and adds them to taken.tsv under `out`'s name (refused, with
+    ValueError, where that name is in use). No API."""
+    with _taken_locked(folder):
+        if out.name in slice_names(folder):
+            raise ValueError(f"the slice name {out.name} is in use already: name a new slice")
+        answers = read_answers(folder)
+        held = pending(found, folder)["first"] | set(read_taken(folder))
+        order = _first_pass_order(folder, set(tiers))
+        chosen = []
+        for junction in reversed(order):
+            if len(chosen) >= count:
+                break
+            if junction not in held and "first" not in answers.get(junction, {}):
+                chosen.append(junction)
+        items = {i["id"]: i for i in read_items(folder, set(chosen))}
+        chosen = [j for j in chosen if j in items]
+        if not chosen:
+            return []
+        with _open_text(out, "wt") as lines:
+            for junction in chosen:
+                lines.write(json.dumps(rater_view(items[junction]), separators=(",", ":")) + "\n")
+        now = timezone.now().isoformat(timespec="seconds")
+        _tsv_append(
+            folder / TAKEN,
+            TAKEN_COLUMNS,
+            [{"junction": j, "at": now, "slice": out.name} for j in chosen],
+        )
+        return chosen
+
+
+def release(folder: Path, slice_name: str) -> int:
+    """Give a slice's junctions not yet imported back to the API; returns how many."""
+    name = Path(slice_name).name
+    with _taken_locked(folder):
+        rows = _tsv_rows(folder / TAKEN)
+        kept = [r for r in rows if r["slice"] != name]
+        _write_taken(folder, kept)
+    return len(rows) - len(kept)
+
+
+def _answer_rows(text: str) -> tuple[list, list[tuple[str, str]]]:
+    """Each junction's answer in a file: a JSON object or array, `{"junctions": [...]}`, or JSON
+    lines of any of those. And the lines that could not be read, with why."""
+
+    def rows_of(value) -> list:
+        if isinstance(value, dict) and isinstance(value.get("junctions"), list):
+            return value["junctions"]
+        return value if isinstance(value, list) else [value]
+
+    try:
+        return rows_of(json.loads(text)), []
+    except ValueError:
+        pass
+    rows, bad = [], []
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("```"):
+            continue
+        try:
+            rows += rows_of(json.loads(line))
+        except ValueError:
+            bad.append((f"line {n}", "not JSON"))
+    return rows, bad
+
+
+@dataclass
+class Imported:
+    accepted: list[str] = field(default_factory=list)
+    rejected: list[tuple[str, str]] = field(default_factory=list)
+
+
+def import_answers(folder: Path, path: Path, found: Mapping, note: str = "") -> Imported:
+    """Keep the interactive answers in `path` that pass `check`'s checks, for junctions taken
+    (`take`) with no first answer yet and in no batch out, as first answers by model
+    "interactive"; one ledger line; the kept ones leave taken.tsv. Returns the ids kept and those
+    refused, with why. No API."""
+    if path.resolve() == (folder / "answers.jsonl").resolve():
+        raise ValueError("that is the work folder's own answers.jsonl: name the session's file")
+    text = path.read_text(encoding="utf-8")
+    with _taken_locked(folder):
+        return _import(folder, path.name, text, found, note)
+
+
+def _import(folder: Path, name: str, text: str, found: Mapping, note: str) -> Imported:
+    ensure_ledger(folder, found)
+    taken = read_taken(folder)
+    answered = read_answers(folder)
+    out_now = pending(found, folder)["first"]
+    rows, bad = _answer_rows(text)
+    done = Imported(rejected=bad)
+    counts: dict[str, int] = {}
+    for row in rows:
+        if isinstance(row, dict) and isinstance(row.get("id"), str):
+            counts[row["id"]] = counts.get(row["id"], 0) + 1
+    good: dict[str, dict] = {}
+    for k, row in enumerate(rows, 1):
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            done.rejected.append((f"answer {k}", "not an object with a string id"))
+            continue
+        junction = row["id"]
+        if counts[junction] > 1:
+            why = "answered more than once in this file"
+        elif "first" in answered.get(junction, {}) or junction in out_now:
+            why = "already answered, or in a batch out"
+        elif junction not in taken:
+            why = "not taken (no slice holds it): already imported, released, or never taken"
+        elif not isinstance(row.get("why"), str) or not row["why"].strip():
+            why = "no `why`: one plain sentence a rider can read"
+        else:
+            why = moves_problem(row)
+        if why:
+            if (junction, why) not in done.rejected:
+                done.rejected.append((junction, why))
+            continue
+        good[junction] = {m: row.get(m) for m in MOVES} | {"why": row["why"]}
+    now = timezone.now().isoformat()
+    _write(
+        folder,
+        [
+            {"id": j, "pass": "first", "model": INTERACTIVE, "method": INTERACTIVE,
+             "batch": taken[j]["slice"], "answer": a, "at": now}
+            for j, a in good.items()
+        ],
+    )  # fmt: skip
+    done.accepted = list(good)
+    if good:
+        slices = sorted({taken[j]["slice"] for j in good})
+        _write_taken(folder, [r for j, r in taken.items() if j not in good])
+        append_ledger(
+            folder,
+            [
+                {
+                    "method": INTERACTIVE,
+                    "pass": "first",
+                    "model": INTERACTIVE,
+                    "junctions": len(good),
+                    "usd": 0.0,
+                    "note": "; ".join(
+                        [f"{name} for {', '.join(slices)}"] + [note][: 1 if note else 0]
+                    ),
+                }
+            ],
+        )
+    return done
+
+
+def is_interactive(row: Mapping) -> bool:
+    return row.get("method") == INTERACTIVE or row.get("model") == INTERACTIVE
+
+
+def totals(folder: Path, found: Mapping) -> dict:
+    """The running total: by tier of priority.tsv (rows sent to the raters; a quiet group counts
+    its representative), the junctions to rate, those with a first answer by the API and by an
+    interactive session, those in a batch not yet collected or taken, and those left; and the
+    ledger's sums by method (it survives the month's reset)."""
+    answers = read_answers(folder)
+    out_now = pending(found, folder)["first"]
+    taken = set(read_taken(folder))
+    listed = priority_order(folder)
+    if listed is None:
+        listed = [("all", i["id"]) for i in read_items(folder)]
+    tiers: dict[str, dict[str, int]] = {}
+    seen = set()
+    for tier, junction in listed:
+        row = tiers.setdefault(
+            tier, {"to rate": 0, "api": 0, "interactive": 0, "out": 0, "taken": 0, "left": 0}
+        )
+        seen.add(junction)
+        row["to rate"] += 1
+        first = answers.get(junction, {}).get("first")
+        if first:
+            row["interactive" if is_interactive(first) else "api"] += 1
+            continue
+        row["left"] += 1
+        row["out"] += junction in out_now
+        row["taken"] += junction in taken
+    ledger: dict[str, dict[str, float]] = {}
+    for line in read_ledger(folder):
+        got = ledger.setdefault(line["method"], {"lines": 0, "junctions": 0, "usd": 0.0})
+        got["lines"] += 1
+        got["junctions"] += int(line["junctions"] or 0)
+        got["usd"] += float(line["usd"] or 0.0)
+    return {
+        "tiers": tiers,
+        "unlisted": sum(1 for j, a in answers.items() if "first" in a and j not in seen),
+        "ledger": ledger,
+    }
+
+
 # --- The loader's files ------------------------------------------------------------------------
 
 
@@ -1014,16 +1446,9 @@ def export(folder: Path, out: Path) -> dict[str, int]:
     from .models import JunctionRater
 
     answers = read_answers(folder)
-    # Each quiet group's members take its representative's rating (`junction_priority`).
-    members: dict[str, list[str]] = {}
-    reps: dict[str, str] = {}
-    for row in read_priority(folder):
-        if row.get("group"):
-            members.setdefault(row["group"], []).append(row["junction"])
-            if row["rate"] == "yes":
-                reps[row["group"]] = row["junction"]
-    rep_of = {m: (reps[g], g) for g, ms in members.items() if g in reps for m in ms}
     rated = {j for j, a in answers.items() if final(a)}
+    # Each quiet group's members take its representative's rating (`junction_priority`).
+    rep_of = quiet_members(folder, rated)
     new = rated | {m for m, (rep, _) in rep_of.items() if rep in rated}
     out.mkdir(parents=True, exist_ok=True)
     facts = {}

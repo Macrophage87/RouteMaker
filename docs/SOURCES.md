@@ -62,7 +62,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
   category, by `scripts/build_places.py`); and its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
-  the markers on the map, by `scripts/build_trail_miles.py`). The water file also holds bike repair stands and
+  the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
+  National Park Service's "Mount Vernon Trail Mile 0"
+  (<https://www.nps.gov/places/mount-vernon-trail-mile-0.htm>), the Montour Trail Council's
+  posts map (<https://montourtrail.org/maps-v-2/>) and gaptrail.org's "150 miles"
+  (<https://gaptrail.org/>), each read 2026-12-20). The water file also holds bike repair stands and
   bike shops (`scripts/build_water_restrooms.py`). The layer's Throne smart
   restrooms are not OSM: a hand list, `frontend/src/amenity-data/throne-restrooms.json`, each
   unit with its city, county, parks or news source URL and the date read (2026-10-11), placed
@@ -1049,6 +1053,9 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
     - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
     - USFS, Monongahela National Forest, Alerts, <https://www.fs.usda.gov/r09/monongahela/alerts> (`monnf`)
+    - PennDOT District 9, Detours, <https://www.pa.gov/agencies/penndot/regional-offices/district-9/detours> (`pdd9det`; added 2026-12-20)
+    - Ross Township news flash, <https://www.ross.pa.us/CivicAlerts.aspx> (`ross`; added 2026-12-20)
+    - Butler Freeport Community Trail Council, Notices, <https://butlerfreeporttrail.org/category/notices/> (`bfct`; added 2026-12-20)
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -1486,6 +1493,8 @@ its live values instead):
   (2026-12-18, below).
 - Credit: Data: WMATA. Shown with every live value (v0.7.0, below): a Metro station card's next
   trains, an elevator out, a rail incident, and a plan's live lines.
+- Credit: "Data: " and the agency, with a stop's live arrivals from its GTFS-realtime (v0.46.0,
+  below).
 
 ### WMATA live data (v0.7.0; Metrobus and vehicle positions v0.9.0)
 
@@ -1546,19 +1555,90 @@ its live values instead):
   `src/core/wmata_trains.py`; fixtures shaped as WMATA documents the answers in
   `tests/data/wmata/`.
 
-### MDOT MTA and VRE real-time feeds (checked 2026-10-15, not used)
+### Live arrivals on a stop's card: the agencies' GTFS-realtime (v0.46.0)
 
-Public GTFS-Realtime feeds exist, but the build environment cannot reach them and their terms are
-not yet checked, and reading Protocol Buffers needs a dependency the project does not declare. Not
-built in v0.7.0; listed so they can be added:
+The owner, 2026-12-20: "When pressing the bus stop, look up the live data". When a station's or
+bus stop's card opens, the server reads the TripUpdates feed of each system there that has one
+(systems.json `live`; `src/core/live_arrivals.py`, `src/core/gtfs_rt.py`) and the card says the
+next arrivals by line and way, "live", with the feed's credit; every other line keeps its
+timetable times, "scheduled". Predictions are matched by GTFS stop id: the static GTFS each
+system is built from (above) uses the same stop ids as its realtime feed for every feed checked
+on 2026-12-20 (PRT, HRT, GRTC, Fairfax Connector, ART, Breeze, WATA, Anne Arundel, MMVTA, FACT,
+IndiGO, CamTran, MCAT, MARC: all or nearly all stop ids matched). Each feed is read at most every
+30 s per worker, only while a card is open; nothing about the stop asked for is kept or logged.
+Found by the Mobility Database catalog (<https://mobilitydatabase.org>) and Transitland's atlas,
+then each URL checked against the agency's own page where it has one.
 
-- MARC trip updates and vehicle positions:
-  `https://mdotmta-gtfs-rt.s3.amazonaws.com/MARC+RT/marc-tu.pb` and `.../marc-vp.pb` (no key).
-- MDOT MTA service alerts, every mode: `https://feeds.mta.maryland.gov/alerts.pb`.
-- MTA Light RailLink, Metro SubwayLink and buses: real-time is published through MTA's developer
-  page (<https://www.mta.maryland.gov/developer-resources>); the URLs were not listed publicly.
-- VRE trip updates: `https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed`
-  (Mobility Database `tld-1127-tu`).
+Credit shown with the live times: "Data: " and the agency's name, as each `live.credit` says
+(Fairfax Connector's adds "Visit fairfaxconnector.com for more information", as its static
+credit does). Terms, per feed (none sets a fee for our use; none forbids showing arrivals in an
+app; where no terms are published, the agency publishes the feed openly for apps):
+
+- **Metrobus (WMATA):** `https://api.wmata.com/gtfs/bus-gtfsrt-tripupdates.pb`, key
+  `WMATA_API_KEY` in the `api_key` header. WMATA Transit Data Terms of Use,
+  <https://developer.wmata.com/license>. Metro's trains stay on WMATA's own predictions (above).
+- **MARC (MDOT MTA):** `https://mdotmta-gtfs-rt.s3.amazonaws.com/MARC%20RT/marc-tu.pb`, no key.
+  MDOT MTA developer resources, <https://www.mta.maryland.gov/developer-resources>.
+- **MDOT MTA Light RailLink, Metro SubwayLink, LocalLink, Commuter Bus, and RTA Central
+  Maryland (Swiftly):** `https://api.goswift.ly/real-time/mta-maryland-light-rail/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/mta-maryland-metro/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/mta-maryland/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/mta-maryland-commuter-bus/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/rtamaryland/gtfs-rt-trip-updates`; key `SWIFTLY_API_KEY`
+  in the `Authorization` header. Swiftly API License Agreement,
+  <https://www.goswift.ly/api-license>: display in an app is allowed, no fee may be charged for
+  the data, and it asks for end-user terms as protective as its own (section 6): the owner
+  reviews this before setting the key. Off until then.
+- **VRE:** `https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed`, no key (VRE's own feed
+  host, the same as its static GTFS). No published terms.
+- **Fairfax Connector:** `https://www.fairfaxcounty.gov/gtfsrt/trips`, no key. Fairfax County.
+- **ART (Arlington Transit):** `https://realtime.arlingtontransit.com/gtfsrt/trips`, no key.
+  ART's developer tools page,
+  <https://www.arlingtontransit.com/riding-art/rider-tools/tools-for-developers/>. Its trip ids
+  differ from the static feed's; its stop ids match.
+- **Hampton Roads Transit:** `https://gtfs.gohrt.com/gtfs-rt/TripUpdates.pb`, no key (HRT's own
+  GTFS host).
+- **Pittsburgh Regional Transit:** buses `https://truetime.rideprt.org/gtfsrt-bus/trips`, the T
+  `https://truetime.rideprt.org/gtfsrt-train/trips`, no key. PRT's Developer License Agreement,
+  linked from <https://rideprt.org/business-resources/web-developer-resources/>. The inclines
+  have no feed.
+- **Passio-hosted agencies** (their static GTFS is Passio's too): Frederick County TransIT
+  `https://passio3.com/frederick/passioTransit/gtfs/realtime/tripUpdates`, Anne Arundel Transit
+  `https://passio3.com/AnneC/passioTransit/gtfs/realtime/tripUpdates`, Towson Loop
+  `https://passio3.com/towson/passioTransit/gtfs/realtime/tripUpdates`, Charm City Circulator
+  `https://passio3.com/charmcity/passioTransit/gtfs/realtime/tripUpdates` (Baltimore's static
+  GTFS has Passio's stop ids), Harford Transit LINK
+  `https://passio3.com/harford/passioTransit/gtfs/realtime/tripUpdates`, Calvert Transit
+  `https://passio3.com/calvertmd/passioTransit/gtfs/realtime/tripUpdates`, HDPT
+  `https://passio3.com/harrisonburg/passioTransit/gtfs/realtime/tripUpdates`; no key, no
+  published terms.
+- **Availtec InfoPoint agencies** (static GTFS from the same InfoPoint host): BCTA
+  `https://bcta.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, BTA
+  `https://butlerivl.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, NCATA
+  `https://ncata.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, Westmoreland
+  Transit `https://wcta.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, MMVTA
+  `https://mmvta.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, Freedom Transit
+  `https://freedom.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, FACT
+  `https://fact.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, IndiGO
+  `https://indigobus.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, CamTran
+  `https://live.camtranbus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, MCAT
+  `https://realtimemcat.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`; no key, no
+  published terms.
+- **WATA:** `https://gtfsrt.wata.cadavl.com/ProfilGtfsRt2_0RSProducer-WATA/TripUpdate.pb`, no
+  key (the same CAD/AVL vendor as its static GTFS).
+- **Collier Area Transit:** `https://cat.cadavl.com:4435/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb`,
+  no key; port 4435 (not reachable from the build environment: unchecked).
+- **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
+  no key (the same TripSpark host as its static GTFS).
+
+No feed found (scheduled times only): Ride On (realtime only through its own app and a
+third-party aggregator), DASH (its feed is given out by request:
+<https://www.dashbus.com/tracker-data>), CUE, Loudoun County Transit, OmniRide, Annapolis
+Transit, Carroll Transit, VanGO, STS, Washington County Transit, Allegany County Transit,
+PanTran, FXBGO, WinTran, VRT, PAT, FAB, Mountain Line, LeeTran, the PRT inclines. Found but
+not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and CAT
+Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
+a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
@@ -2069,3 +2149,19 @@ boundaries; core/report_log.py).
   the PC's Virginia map (pages and boxes read 2026-12-12; `LAND_MANAGERS["virginia"]` in
   `src/routemaker/more_links.py`). A name another place shares (Belle Isle) or a long trail
   that leaves the manager's land (the Tuscarora) counts only inside its box. Links only.
+- **Western Maryland, Pittsburgh and West Virginia trail land managers** (the owner, 2026-12-20:
+  "The new areas still point to MORE, which isn't correct"): 118 places, each linked to its
+  manager's own page (state parks and forests of Pennsylvania, Maryland and West Virginia,
+  Allegheny, Beaver, Washington and Westmoreland counties, Pittsburgh Parks, the PA Game
+  Commission, WV DNR, the U.S. Forest Service, the U.S. Fish and Wildlife Service, the National
+  Park Service, towns and land trusts), read 2026-12-20. A trail is placed by the
+  OpenStreetMap outline of the place that holds it (OSM, read 2026-12-20), the smallest where
+  two do; a place's name counts only inside its outline. Unplaced trails get no link.
+  `src/core/geodata/land-managers-western-md-pittsburgh.json`, written by
+  `scripts/build_land_managers.py`. Links only.
+- **More Virginia trail land managers** (the owner, 2026-12-20, as above): 75 more places in
+  Virginia beyond the home box (Virginia State Parks, the George Washington National Forest,
+  Shenandoah National Park, NPS battlefields, Virginia DWR and Forestry, Richmond, Henrico,
+  Chesterfield, Hanover, Albemarle, Charlottesville, Harrisonburg, Williamsburg, Newport News and
+  other parks), placed by their OpenStreetMap outlines as above, read 2026-12-20;
+  `src/core/geodata/land-managers-virginia.json`. Links only.

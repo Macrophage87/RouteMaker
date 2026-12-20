@@ -1614,6 +1614,40 @@ def test_overlay_road_facts_wires_the_block_context() -> None:
     assert overlays[3].tags["cycleway:both"] == "track"
 
 
+def test_a_road_with_its_own_tracks_beside_it_takes_no_track_from_the_agency() -> None:
+    """New Jersey Avenue NW between P and Q Streets (the owner, 2026-12-20): DDOT records
+    a protected lane both ways; OSM maps it as two unnamed one-way tracks beside the road,
+    which does not say `cycleway*=separate`. The road was written a track and re-rated as a
+    road with a protected lane. Its own tracks beside it (`facility.roads_with_own_track`)
+    make it separate: the tracks are the protected lane, the road takes none."""
+    from pipeline.conflation import overlay_road_facts
+    from routemaker import facility
+
+    def line(lat):
+        return [(-77.0165 + i * 0.0002, lat) for i in range(6)]
+
+    road_tags = {"highway": "tertiary", "name": "New Jersey Avenue Northwest", "maxspeed": "20 mph"}
+    track = {"highway": "cycleway", "bicycle": "designated", "foot": "no", "oneway": "yes"}
+    ways = [
+        SimpleWay(1436863291, road_tags, line(38.9105)),
+        SimpleWay(1052356673, track, line(38.9105 + 8 / 111_195)),
+        SimpleWay(1052366302, track, line(38.9105 - 8 / 111_195)[::-1]),
+    ]
+    trails, separate_roads = facility.separate_pairs(
+        (way.osm_id, way.tags, way.coordinates) for way in ways
+    )
+    assert trails == {1052356673, 1052366302}
+    assert separate_roads == {1436863291}
+    protected = facts(bike={"ib": A.BIKE_PROTECTED, "ob": A.BIKE_PROTECTED}, way="both")
+    by_way = {1436863291: A.aggregate([("nj", protected, True)])}
+    overlays = overlay_road_facts(ways, by_way, separate_roads=separate_roads)
+    assert not any(k.startswith("cycleway") for k in overlays[1436863291].tags)
+    assert overlays[1436863291].agreements == ("bike facility: OSM maps it as a separate way",)
+    # Without the tracks the agency's lane is written onto the road, as before.
+    alone = overlay_road_facts(ways[:1], by_way)
+    assert alone[1436863291].tags["cycleway:both"] == "track"
+
+
 class SimpleWay:
     def __init__(self, osm_id, tags, coordinates) -> None:
         self.osm_id, self.tags, self.coordinates = osm_id, tags, coordinates

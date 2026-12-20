@@ -227,3 +227,15 @@ def test_the_extract_is_read_into_the_runs_tables(tmp_path):
     assert ways[1] == {"highway": "primary", "name": "Big Rd"}
     assert nodes == {2: {"highway": "traffic_signals"}}
     assert car == [(9, [2, 8], 2)]
+
+
+@db
+def test_a_whole_number_coordinate_is_read_like_any_other(segment_schemas):
+    # The 2026-12-20 run stopped on a node at a whole-number longitude or latitude: an int
+    # beside floats made a mixed list the database driver refuses.
+    schema, _ = segment_schemas
+    _segment(schema, 1, [(-100, 0), (100, 0)], 3)
+    way = ji.Way(id=1, nodes=[2], coords=[(-77, 39)], tags={"highway": "primary"})
+    other = ji.Way(id=1, nodes=[3], coords=[(LON, LAT)], tags={"highway": "primary"})
+    je.live_pieces(schema, [(2, way, (-77, 39)), (3, other, (LON, LAT))])
+    assert way.live[2]["level"] == 3.0

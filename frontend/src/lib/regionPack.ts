@@ -5,9 +5,10 @@
  * beyond the mile kept with the route (lib/offlineWayBack.ts).
  *
  * Any number of areas can be kept (Stephen, 2026-11-15: "a popout where you can download one or all, and delete one or
- * all from your phone to save space. It should tell you what's on it"). "All" is the one whole-map pack, not every area
- * (the areas overlap a mile at their borders, so the one file is smaller), and keeping it removes the separate areas.
- * A ride opens only the kept pack that covers the rider (packFor), one at a time, so a phone never holds two in memory.
+ * all from your phone to save space. It should tell you what's on it"); "all" is every area, one after another. Since
+ * 2026-12-20 the areas are larger (the owner: "We might want to use larger chunks") and there is no whole-map pack: a
+ * ride opens only the kept pack that covers the rider (packFor), whole, one at a time, so a phone never holds two in
+ * memory. A pack kept from before stays until the packs that stand for it (`replaces`) are in (keepCurrent).
  *
  * The packs are listed by GET /api/offline/packs and served as gzip JSON (core/offline_packs.py), each with the area it
  * covers. Each is kept compressed in IndexedDB (REGION_PACK_DB) under its id, checked against its checksum, and opened
@@ -17,6 +18,7 @@
 import type { LonLat } from "./geo.ts";
 import { readableGraph, type CorridorGraph } from "./offlineRouter.ts";
 import { t } from "./i18n.ts";
+import { isIos } from "./installOffer.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
 const STATUS_KEY = "routemaker.regionPacks";
@@ -34,7 +36,6 @@ export const PACK_HELP = `${t(
 export const PACK_MANAGE = t("Manage");
 export const PACK_NONE_KEPT = t("None on this phone");
 export const PACK_ON_PHONE = t("On this phone");
-export const PACK_IN_ALL = t("Part of the whole map");
 export const PACK_DOWNLOAD = t("Download");
 export const PACK_DELETE = t("Delete");
 export const downloadName = (name: string) => t("Download {name}", { name });
@@ -51,8 +52,15 @@ export const PACK_MAP_LABEL = t("Map of the areas");
 
 /** "On this phone: 31 MB" */
 export const onPhoneText = (size: string) => t("On this phone: {size}", { size });
-/** "Download all (69 MB)" */
+/** "Download all (147 MB)" */
 export const downloadAllText = (size: string) => t("Download all ({size})", { size });
+/** A kept area whose map has been rebuilt: "On this phone · older map". */
+export const PACK_OLDER_MAP = t("Older map");
+/** A kept area's newer map, now; its name and size for a screen reader ("Update Greater Pittsburgh (20 MB)"). */
+export const PACK_UPDATE = t("Update");
+export const updateName = (name: string, size: string) => t("Update {name} ({size})", { name, size });
+/** "Update all (61 MB)": every kept area's newer map. */
+export const updateAllText = (size: string) => t("Update all ({size})", { size });
 /** "Map of Nov 15, 2026" from a build id such as 20261115T125405Z; "" when it is not one. */
 export function mapDateText(buildId: string, locale?: string): string {
   const m = /^(\d{4})(\d{2})(\d{2})T/.exec(buildId);
@@ -62,35 +70,42 @@ export function mapDateText(buildId: string, locale?: string): string {
   return t("Map of {date}", { date: day });
 }
 
-/** The areas' names in the page's language, by the server's ids (core/offline_packs.py REGIONS); the server's own name for any other. */
+/**
+ * The areas' names in the page's language, by the server's own (English) name (core/offline_packs.py REGIONS); as the
+ * server names it for any other. Those of packs before 2026-12-20 too, for one kept from then.
+ */
 const AREA_NAMES: Readonly<Record<string, string>> = {
-  beltway: t("Inside the Beltway"),
-  nova: t("Northern Virginia"),
-  "nw-exurbs": t("Northwest exurbs"),
-  baltimore: t("Baltimore and suburbs"),
-  rest: t("Southern Maryland"),
-  all: t("Everything"),
-  // Virginia's, a joined area (core/offline_packs.py JOINED_REGIONS; the owner, 2026-12-08).
-  "va-central": t("Central Virginia"),
-  "va-valley": t("Shenandoah Valley"),
-  // Western Maryland and Pittsburgh's, a joined area (the owner, 2026-12-10).
-  "md-west": t("Western Maryland and West Virginia"),
-  pittsburgh: t("Greater Pittsburgh"),
+  "Washington and Northern Virginia": t("Washington and Northern Virginia"),
+  "Baltimore and Southern Maryland": t("Baltimore and Southern Maryland"),
+  "Frederick to Cumberland": t("Frederick to Cumberland"),
+  "Greater Pittsburgh": t("Greater Pittsburgh"),
+  "Central Virginia and Shenandoah Valley": t("Central Virginia and Shenandoah Valley"),
+  // Frederick to Cumberland where Western Maryland is not served.
+  "Northwest exurbs": t("Northwest exurbs"),
+  // Before 2026-12-20.
+  "Inside the Beltway": t("Inside the Beltway"),
+  "Northern Virginia": t("Northern Virginia"),
+  "Baltimore and suburbs": t("Baltimore and suburbs"),
+  "Southern Maryland": t("Southern Maryland"),
+  Everything: t("Everything"),
+  "Central Virginia": t("Central Virginia"),
+  "Shenandoah Valley": t("Shenandoah Valley"),
+  "Western Maryland and West Virginia": t("Western Maryland and West Virginia"),
 };
 
-export function areaName(id: string, serverName: string): string {
-  return AREA_NAMES[id] ?? serverName;
+export function areaName(_id: string, serverName: string): string {
+  return AREA_NAMES[serverName] ?? serverName;
 }
 
 // ---- The list ------------------------------------------------------------------------------------------------------
 
-/** Where a pack covers: its outline (null: the box less every outlined area, or the whole box), and whether the Beltway is cut out. */
+/** Where a pack covers: its polygons, each its outer ring then any holes ([lon, lat]); no two packs' areas overlap. */
 export interface PackArea {
-  outline: LonLat[] | null;
-  outsideBeltway: boolean;
-  whole: boolean;
-  /** A later map area's own pack (Southwest Florida): not part of the whole map, which is the home area. */
-  separate?: boolean;
+  shape: LonLat[][][];
+  /** Far off the home map (Southwest Florida): listed, not drawn. */
+  far: boolean;
+  /** A pack kept from before 2026-12-20, no longer listed: its area as it was, until the packs standing for it are in. */
+  old?: boolean;
 }
 
 /** One pack as GET /api/offline/packs lists it. */
@@ -101,6 +116,8 @@ export interface PackInfo {
   sha256: string;
   url: string;
   area: PackArea | null;
+  /** The packs of earlier maps it stands for (core/offline_packs.py Region.replaces). */
+  replaces: string[];
 }
 
 export interface PackList {
@@ -109,7 +126,7 @@ export interface PackList {
   levelFactor: number[];
   /** Each ride type's level prices at its starting stress (a server before v0.34.0: none). */
   levelFactors: Record<string, number[]> | null;
-  /** The map's box, [west, south, east, north]; null from a server before the areas were listed. */
+  /** The home box, [west, south, east, north]: only an area kept from before 2026-12-20 needs it. */
   box: [number, number, number, number] | null;
 }
 
@@ -128,18 +145,60 @@ export interface KeptPack {
   key: string;
 }
 
+const isPoint = (p: unknown): p is LonLat => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
+const isRing = (r: unknown): r is LonLat[] => Array.isArray(r) && r.length >= 4 && r.every(isPoint);
+
 function readArea(raw: unknown): PackArea | null {
   if (!raw || typeof raw !== "object") return null;
-  const area = raw as { outline?: unknown; outside_beltway?: unknown; whole?: unknown; separate?: unknown };
-  const outline = Array.isArray(area.outline)
-    ? (area.outline.filter((p): p is LonLat => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number")) as LonLat[])
-    : null;
-  return {
-    outline: outline && outline.length >= 4 ? outline : null,
-    outsideBeltway: area.outside_beltway === true,
-    whole: area.whole === true,
-    ...(area.separate === true ? { separate: true } : {}),
-  };
+  const area = raw as { shape?: unknown; far?: unknown };
+  if (!Array.isArray(area.shape)) return null;
+  const shape = area.shape.filter((polygon): polygon is LonLat[][] => Array.isArray(polygon) && polygon.length > 0 && polygon.every(isRing));
+  return shape.length ? { shape, far: area.far === true } : null;
+}
+
+/** An area as a phone kept it before 2026-12-20 ({outline, outside_beltway, whole, separate}), read as a shape among `all`. */
+interface OldArea {
+  outline?: unknown;
+  outsideBeltway?: unknown;
+  whole?: unknown;
+  separate?: unknown;
+}
+
+function boxRing(box: Areas["box"]): LonLat[] | null {
+  if (!box) return null;
+  const [w, s, e, n] = box;
+  return [[w, s], [e, s], [e, n], [w, n], [w, s]];
+}
+
+/** The holes of an old area are cut from it ("less"), not drawn: covers reads every ring after the first as one. */
+function fromOld(area: OldArea, all: Record<string, OldArea>, box: Areas["box"]): PackArea | null {
+  const box_ = boxRing(box);
+  const others = Object.values(all).filter((a) => a !== area && !a.separate && !a.whole && isRing(a.outline));
+  const beltway = others.find((a) => !a.outsideBeltway)?.outline as LonLat[] | undefined;
+  let polygon: LonLat[][] | null = null;
+  if (area.whole) polygon = box_ ? [box_] : null;
+  else if (isRing(area.outline)) polygon = area.outsideBeltway && beltway ? [area.outline, beltway] : [area.outline];
+  else if (box_) polygon = [box_, ...others.map((a) => a.outline as LonLat[])];
+  if (!polygon) return null;
+  // Far: a later area's box (Southwest Florida), well away from the home box.
+  const far = area.separate === true && !!box && polygon[0].every(([x, y]) => x < box[0] - 3 || x > box[2] + 3 || y < box[1] - 3 || y > box[3] + 3);
+  return { shape: [polygon], far, old: true };
+}
+
+/** The areas as kept: one kept before 2026-12-20 read into the shapes of today's. */
+function readAreas(raw: unknown): Areas | null {
+  if (!raw || typeof raw !== "object") return null;
+  const found = raw as { box?: unknown; areas?: unknown };
+  const box = Array.isArray(found.box) && found.box.length === 4 && found.box.every((n) => typeof n === "number") ? (found.box as Areas["box"]) : null;
+  if (!found.areas || typeof found.areas !== "object") return null;
+  const all = found.areas as Record<string, unknown>;
+  const areas: Record<string, PackArea> = {};
+  for (const [id, area] of Object.entries(all)) {
+    if (!area || typeof area !== "object") continue;
+    const read = "shape" in area ? readArea(area) : fromOld(area as OldArea, all as Record<string, OldArea>, box);
+    if (read) areas[id] = "shape" in area && (area as PackArea).old ? { ...read, old: true } : read;
+  }
+  return { box, areas };
 }
 
 /** The list's `level_factors`: ride type to its prices by level, each a list of numbers; null when absent or unreadable. */
@@ -170,7 +229,8 @@ export async function fetchPackList(fetcher: typeof fetch = fetch): Promise<Pack
         typeof p.url === "string" &&
         p.url.startsWith("/offline-packs/")
       ) {
-        packs.push({ id: p.id, name: p.name, bytes: p.bytes, sha256: p.sha256, url: p.url, area: readArea(p.area) });
+        const replaces = Array.isArray(p.replaces) ? p.replaces.filter((r): r is string => typeof r === "string") : [];
+        packs.push({ id: p.id, name: p.name, bytes: p.bytes, sha256: p.sha256, url: p.url, area: readArea(p.area), replaces });
       }
     }
     const box = Array.isArray(body.box) && body.box.length === 4 && body.box.every((n) => typeof n === "number") ? (body.box as [number, number, number, number]) : null;
@@ -232,13 +292,20 @@ export interface Areas {
 
 /** The areas last listed, for the map in Settings with no signal; null before any list. */
 export function storedAreas(): Areas | null {
-  return read<Areas>(AREAS_KEY);
+  return readAreas(read<unknown>(AREAS_KEY));
 }
 
+/** The listed areas, and those of packs still kept that the list no longer has (kept from an earlier map), as they were. */
 function rememberAreas(list: PackList): void {
   const areas: Record<string, PackArea> = {};
   for (const pack of list.packs) if (pack.area) areas[pack.id] = pack.area;
-  if (Object.keys(areas).length) write(AREAS_KEY, { box: list.box, areas } satisfies Areas);
+  if (!Object.keys(areas).length) return;
+  const before = storedAreas();
+  for (const k of keptPacks()) {
+    const was = before?.areas[k.id];
+    if (!areas[k.id] && was) areas[k.id] = { ...was, old: true };
+  }
+  write(AREAS_KEY, { box: list.box ?? before?.box ?? null, areas } satisfies Areas);
 }
 
 // ---- Which pack covers a place ---------------------------------------------------------------------------------------
@@ -253,35 +320,26 @@ function inRing([x, y]: LonLat, ring: readonly LonLat[]): boolean {
   return inside;
 }
 
-function inBox([x, y]: LonLat, box: Areas["box"]): boolean {
-  return !box || (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]);
-}
-
-/** Whether `id`'s area holds `here`, by the areas last listed. */
-export function covers(id: string, here: LonLat, found: Areas = read<Areas>(AREAS_KEY) ?? { box: null, areas: {} }): boolean {
-  const area = found.areas[id];
+/** Whether `id`'s area holds `here`, by the areas last listed: inside a polygon's outer ring and none of its holes. */
+export function covers(id: string, here: LonLat, found: Areas | null = storedAreas()): boolean {
+  const area = found?.areas[id];
   if (!area) return false;
-  if (area.whole) return inBox(here, found.box);
-  const beltway = Object.values(found.areas).find((a) => a.outline && !a.outsideBeltway && !a.separate)?.outline;
-  if (area.outline) return inRing(here, area.outline) && !(area.outsideBeltway && beltway && inRing(here, beltway));
-  // The map less every outlined area.
-  return inBox(here, found.box) && !Object.values(found.areas).some((a) => a.outline && inRing(here, a.outline));
+  return area.shape.some(([outer, ...holes]) => inRing(here, outer) && !holes.some((hole) => inRing(here, hole)));
 }
 
 /**
- * The kept pack a ride at `here` opens: an area that holds it, else the whole map; else, where the areas are not known
- * (kept before they were listed) or the rider is just outside every kept area, the only one kept. Null: none.
+ * The kept pack a ride at `here` opens: one whose area holds it, today's before one kept from an earlier map; else, where
+ * the areas are not known (kept before they were listed) or the rider is just outside every kept area, the only one
+ * kept. Null: none.
  */
 export function packFor(here: LonLat | null | undefined, kept: KeptPack[] = keptPacks()): string | null {
   if (!kept.length) return null;
   if (here) {
-    const areas = read<Areas>(AREAS_KEY);
+    const areas = storedAreas();
     if (areas) {
-      const parts = kept.filter((k) => !areas.areas[k.id]?.whole);
-      const holding = parts.find((k) => covers(k.id, here, areas));
+      const ordered = [...kept.filter((k) => !areas.areas[k.id]?.old), ...kept.filter((k) => areas.areas[k.id]?.old)];
+      const holding = ordered.find((k) => covers(k.id, here, areas));
       if (holding) return holding.id;
-      const whole = kept.find((k) => areas.areas[k.id]?.whole);
-      if (whole && covers(whole.id, here, areas)) return whole.id;
     }
   }
   return kept.length === 1 ? kept[0].id : null;
@@ -294,6 +352,8 @@ export interface PackStore {
   put(key: string, bytes: ArrayBuffer): Promise<void>;
   get(key: string): Promise<ArrayBuffer | null>;
   delete(key: string): Promise<void>;
+  /** Every key held, so bytes no kept pack names (left by an earlier map or a stopped app) can be deleted too. */
+  keys?(): Promise<string[]>;
 }
 
 let opened: Promise<IDBDatabase> | null = null;
@@ -330,6 +390,7 @@ export const indexedDbStore: PackStore = {
   delete: async (key) => {
     await run("readwrite", (s) => s.delete(key));
   },
+  keys: async () => (await run<IDBValidKey[]>("readonly", (s) => s.getAllKeys())).filter((k): k is string => typeof k === "string"),
 };
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
@@ -339,7 +400,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 
 // ---- Downloads: one at a time, the rest waiting ------------------------------------------------------------------
 
-/** "cancelled": deleted (or Delete all pressed) before it was in, or an area that finished after the whole map was kept. */
+/** "cancelled": deleted (or Delete all pressed) before it was in. */
 export type DownloadOutcome = "kept" | "failed" | "no-room" | "cancelled";
 
 interface Job {
@@ -369,9 +430,9 @@ export function downloads(): { active: string | null; waiting: string[] } {
 }
 
 /**
- * Download `pack`, check it against its checksum, and keep it (in place of the same area's older map); the outcome.
- * One at a time for the whole app: a pack already downloading or waiting is joined, any other waits its turn. The whole
- * map, once kept, removes the separate areas.
+ * Download `pack`, check it against its checksum, and keep it (in place of the same area's older map, and of a pack from
+ * an earlier map once every pack standing for it is in); the outcome. One at a time for the whole app: a pack already
+ * downloading or waiting is joined, any other waits its turn.
  */
 export function downloadPack(pack: PackInfo, list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<DownloadOutcome> {
   const same = jobs.find((j) => j.pack.sha256 === pack.sha256);
@@ -414,24 +475,28 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
   try {
     await store.put(pack.id, bytes);
   } catch (error) {
+    // Nothing half-written stays (a kept pack under the same key, an older map of it, stays).
+    if (!keptPacks().some((k) => k.key === pack.id)) await store.delete(pack.id).catch(() => undefined);
     return error instanceof DOMException && error.name === "QuotaExceededError" ? "no-room" : "failed";
   }
   const before = keptPacks();
-  // Deleted while it downloaded, or an area landing after the whole map was kept (which holds it): not kept.
-  const holds =
-    !pack.area?.whole && !pack.area?.separate && before.some((k) => k.id !== pack.id && (storedAreas()?.areas[k.id]?.whole ?? k.id === "all"));
-  if (job.cancelled || holds) {
+  // Deleted while it downloaded: not kept.
+  if (job.cancelled) {
     if (!before.some((k) => k.key === pack.id)) await store.delete(pack.id).catch(() => undefined);
     return "cancelled";
   }
   const kept: KeptPack = { id: pack.id, name: pack.name, buildId: list.buildId, bytes: bytes.byteLength, sha256: pack.sha256, levelFactor: list.levelFactor, ...(list.levelFactors ? { levelFactors: list.levelFactors } : {}), key: pack.id };
-  // The whole map stands for every area: the separate ones are removed once it is in.
-  // A later area's own pack (separate) is not in it, so it stays.
-  const gone = pack.area?.whole
-    ? before.filter((k) => k.id !== pack.id && !storedAreas()?.areas[k.id]?.separate)
-    : before.filter((k) => k.id === pack.id && k.key !== pack.id);
+  // The same area under another key (v0.27.0's "pack"), and each pack from an earlier map that the list no longer has
+  // once every listed pack standing for it is kept (Everything, once Washington's, Baltimore's and Frederick's are in).
+  const now = new Set([...before.map((k) => k.id), pack.id]);
+  const listed = new Set(list.packs.map((p) => p.id));
+  const replaced = (id: string) => {
+    const standing = list.packs.filter((p) => p.replaces.includes(id));
+    return !listed.has(id) && standing.length > 0 && standing.every((p) => now.has(p.id));
+  };
+  const gone = before.filter((k) => (k.id === pack.id && k.key !== pack.id) || (k.id !== pack.id && replaced(k.id)));
   writeKept([...before.filter((k) => k.id !== pack.id && !gone.includes(k)), kept]);
-  for (const k of gone) await store.delete(k.key).catch(() => undefined);
+  for (const k of gone) if (k.key !== pack.id) await store.delete(k.key).catch(() => undefined);
   return "kept";
 }
 
@@ -445,6 +510,7 @@ export async function removePack(id: string, store: PackStore = indexedDbStore):
   const gone = before.filter((k) => k.id === id);
   writeKept(before.filter((k) => k.id !== id));
   for (const k of gone) await store.delete(k.key).catch(() => undefined);
+  await sweep(store);
 }
 
 /** Remove every kept pack, and the downloads waiting. */
@@ -454,6 +520,22 @@ export async function removeAll(store: PackStore = indexedDbStore): Promise<void
   const before = keptPacks();
   writeKept([]);
   for (const k of before) await store.delete(k.key).catch(() => undefined);
+  await sweep(store);
+}
+
+/**
+ * Delete the bytes no kept pack names: a pack from an earlier map whose delete did not finish, one left by an app closed
+ * mid-way. The download under way is left to land (and be dropped then, if it was deleted).
+ */
+async function sweep(store: PackStore): Promise<void> {
+  if (!store.keys) return;
+  const keep = new Set(keptPacks().map((k) => k.key));
+  if (jobs[0]) keep.add(jobs[0].pack.id);
+  try {
+    for (const key of await store.keys()) if (!keep.has(key)) await store.delete(key).catch(() => undefined);
+  } catch {
+    // The database could not be read: what was kept is still gone from the list.
+  }
 }
 
 // ---- Opening a pack for a ride -----------------------------------------------------------------------------------
@@ -528,33 +610,75 @@ export const PACK_CHECK_DELAY_MS = 30_000;
  */
 export const PACK_RETRY_AFTER_FAIL_MS = 3_600_000;
 
-/** What the browser says of the connection (navigator.connection, where it is known). */
+/**
+ * What the browser says of the connection (navigator.connection, where it is known). Chrome and the Android app's
+ * WebView name the type ("wifi", "cellular", ...); desktop Chrome names it only on ChromeOS; Safari (the iPhone's every
+ * browser) and Firefox have no navigator.connection (MDN browser-compat-data, api/NetworkInformation.json).
+ */
 export interface ConnectionHint {
   saveData?: boolean;
   type?: string;
+  addEventListener?: (type: "change", listener: () => void) => void;
+  removeEventListener?: (type: "change", listener: () => void) => void;
+}
+
+/** The browser's connection, or null where it has none. */
+export function browserConnection(nav: Navigator | undefined = typeof navigator !== "undefined" ? navigator : undefined): ConnectionHint | null {
+  return (nav as (Navigator & { connection?: ConnectionHint }) | undefined)?.connection ?? null;
+}
+
+/** A phone or tablet (an iPhone, an iPad, Android): where an unnamed connection may be mobile data. */
+export function isPhone(nav: { userAgent?: string; platform?: string; maxTouchPoints?: number } | undefined = typeof navigator !== "undefined" ? navigator : undefined): boolean {
+  if (!nav?.userAgent) return false;
+  return isIos(nav.userAgent, nav.platform ?? "", nav.maxTouchPoints ?? 0) || /Android|Mobi/i.test(nav.userAgent);
+}
+
+/**
+ * How a rebuilt kept map is brought up to date (the owner, 2026-12-20: "We should automatically update over wifi, or
+ * at least prompt for an update if out of date"): by itself ("auto") on Wi-Fi or a cable, and on a computer whose
+ * browser does not say; else the rider is asked ("ask"): on mobile data, a data saver, or a phone that does not say
+ * (an iPhone), since a map is tens of megabytes.
+ */
+export function packUpdateWay(connection: ConnectionHint | null | undefined, phone: boolean): "auto" | "ask" {
+  if (connection?.saveData === true) return "ask";
+  if (connection?.type === "wifi" || connection?.type === "ethernet") return "auto";
+  if (connection?.type === "cellular") return "ask";
+  return phone ? "ask" : "auto";
 }
 
 /**
  * Whether to ask for the list now (the owner, 2026-12-14, after a ride's no-signal way back drew a calm path red from
- * an old map: "Then we need a way to refresh our backup"): only with a map kept, never on a data saver or a mobile data
- * connection the browser names (a whole map is tens of megabytes; Settings' Manage still updates there), and only when
- * the last check is PACK_CHECK_EVERY_MS old, or never was, or the clock went back.
+ * an old map: "Then we need a way to refresh our backup"): only with a map kept, and only when the last check is
+ * PACK_CHECK_EVERY_MS old, or never was, or the clock went back. A check that only asked the rider is not counted, so
+ * moving onto Wi-Fi updates at once.
  */
-export function packCheckDue(keptCount: number, lastCheckedMs: number | null, nowMs: number, connection?: ConnectionHint | null): boolean {
+export function packCheckDue(keptCount: number, lastCheckedMs: number | null, nowMs: number): boolean {
   if (keptCount === 0) return false;
-  if (connection?.saveData === true || connection?.type === "cellular") return false;
   if (lastCheckedMs == null || !Number.isFinite(lastCheckedMs) || lastCheckedMs > nowMs) return true;
   return nowMs - lastCheckedMs >= PACK_CHECK_EVERY_MS;
 }
 
-/** The listed packs whose kept copy is of an older map: the same area, another checksum. */
+/**
+ * The listed packs whose kept copy is of an older map: the same area with another checksum, and those standing for a
+ * kept pack the list no longer has (Washington and Northern Virginia for Inside the Beltway) that are not kept yet.
+ */
 export function stalePacks(kept: readonly KeptPack[], list: PackList): PackInfo[] {
   const out: PackInfo[] = [];
-  for (const k of kept) {
-    const fresh = list.packs.find((p) => p.id === k.id);
-    if (fresh && fresh.sha256 !== k.sha256 && !out.includes(fresh)) out.push(fresh);
-  }
+  for (const k of kept) for (const p of updatesFor(k.id, kept, list)) if (!out.includes(p)) out.push(p);
   return out;
+}
+
+/**
+ * What brings kept pack `id` up to `list`'s map: its own newer copy, or, for a pack the list no longer has, the listed
+ * packs standing for it that are not kept yet. None: it is current (or the list has nothing for it).
+ */
+export function updatesFor(id: string, kept: readonly KeptPack[], list: PackList): PackInfo[] {
+  const k = kept.find((one) => one.id === id);
+  if (!k) return [];
+  const fresh = list.packs.find((p) => p.id === k.id);
+  if (fresh) return fresh.sha256 !== k.sha256 ? [fresh] : [];
+  const keptIds = new Set(kept.map((one) => one.id));
+  return list.packs.filter((p) => p.replaces.includes(k.id) && !keptIds.has(p.id));
 }
 
 /** When a background download last failed; null: never (or storage not readable). */
@@ -574,6 +698,15 @@ export function lastPackCheck(): number | null {
   return typeof at === "number" ? at : null;
 }
 
+/** Download `stale` from `list`; the check counts as made once each is in, and a failure waits PACK_RETRY_AFTER_FAIL_MS. */
+function getStale(stale: PackInfo[], list: PackList, fetcher: typeof fetch, store: PackStore, nowMs: number): Promise<DownloadOutcome[]> {
+  return Promise.all(stale.map((pack) => downloadPack(pack, list, fetcher, store))).then((outcomes) => {
+    if (!outcomes.includes("failed")) write(CHECKED_KEY, nowMs);
+    else write(FAILED_KEY, nowMs);
+    return outcomes;
+  });
+}
+
 /**
  * Download again each kept map `list` shows rebuilt (the one kept stays until the new one is in); the packs started.
  * The check counts as made once each is in, or none was stale; a download that failed is tried at the next check.
@@ -581,11 +714,7 @@ export function lastPackCheck(): number | null {
 export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): PackInfo[] {
   const stale = stalePacks(keptPacks(), list);
   if (!stale.length) write(CHECKED_KEY, nowMs);
-  else
-    void Promise.all(stale.map((pack) => downloadPack(pack, list, fetcher, store))).then((outcomes) => {
-      if (!outcomes.includes("failed")) write(CHECKED_KEY, nowMs);
-      else write(FAILED_KEY, nowMs);
-    });
+  else void getStale(stale, list, fetcher, store, nowMs);
   return stale;
 }
 
@@ -595,25 +724,105 @@ export async function updateKeptPacks(fetcher: typeof fetch = fetch, store: Pack
   return list ? keepCurrent(list, fetcher, store, nowMs) : [];
 }
 
-/** The check, when it is due (packCheckDue); the packs it started downloading. Never throws. */
+// ---- Asking the rider, where the map is not updated by itself ----------------------------------------------------
+
+const DISMISSED_KEY = "routemaker.regionPackOfferDismissed";
+/** While the rider is asked, the list is asked for again at most this often (a newer map, or one updated elsewhere). Our default. */
+export const PACK_ASK_EVERY_MS = 3_600_000;
+
+/** The rebuilt kept maps the rider is asked to update: the list they are from and the packs to download. */
+export interface PackOffer {
+  list: PackList;
+  packs: PackInfo[];
+  bytes: number;
+}
+
+let offered: { list: PackList; at: number } | null = null;
+const offerListeners = new Set<() => void>();
+let offerShown: PackOffer | null = null;
+
+function setOffered(next: { list: PackList; at: number } | null): void {
+  offered = next;
+  offerListeners.forEach((listen) => listen());
+}
+
+/**
+ * What to ask the rider now: the kept maps the last list shows rebuilt, unless the rider closed the notice for that
+ * map's build; null for none. The same object while nothing changed (for useSyncExternalStore).
+ */
+export function packOffer(): PackOffer | null {
+  const list = offered?.list;
+  const packs = list && read<string>(DISMISSED_KEY) !== list.buildId ? stalePacks(keptPacks(), list) : [];
+  if (!list || !packs.length) return (offerShown = null);
+  const same = offerShown && offerShown.list === list && offerShown.packs.length === packs.length && offerShown.packs.every((p, i) => p === packs[i]);
+  if (!same) offerShown = { list, packs, bytes: packs.reduce((sum, p) => sum + p.bytes, 0) };
+  return offerShown;
+}
+
+/** Called when the offer may have changed (a list, a close, a download); the unsubscribe. */
+export function onPackOffer(listen: () => void): () => void {
+  offerListeners.add(listen);
+  const stop = onDownloads(listen);
+  return () => {
+    offerListeners.delete(listen);
+    stop();
+  };
+}
+
+/** The rider closed the notice: not again until the next map's build. */
+export function dismissPackOffer(): void {
+  if (offered) write(DISMISSED_KEY, offered.list.buildId);
+  offerListeners.forEach((listen) => listen());
+}
+
+/** The rider pressed Update: download the offer's packs; the outcomes. */
+export function takePackOffer(offer: PackOffer, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): Promise<DownloadOutcome[]> {
+  return getStale(offer.packs, offer.list, fetcher, store, nowMs);
+}
+
+/** Forget the offer (tests, and a list showing nothing stale). */
+export function clearPackOffer(): void {
+  setOffered(null);
+}
+
+/**
+ * The check, when it is due (packCheckDue): on Wi-Fi (packUpdateWay "auto") the rebuilt kept maps are downloaded; else
+ * the rider is asked (packOffer), the list fetched at most every PACK_ASK_EVERY_MS. The packs it started downloading.
+ * Never throws.
+ */
 export async function refreshKeptPacks(
   fetcher: typeof fetch = fetch,
   store: PackStore = indexedDbStore,
   nowMs: number = Date.now(),
-  connection: ConnectionHint | null = typeof navigator !== "undefined" ? ((navigator as Navigator & { connection?: ConnectionHint }).connection ?? null) : null,
+  connection: ConnectionHint | null = browserConnection(),
+  phone: boolean = isPhone(),
 ): Promise<PackInfo[]> {
-  if (!packCheckDue(keptPacks().length, lastPackCheck(), nowMs, connection)) return [];
-  if (packRetryWaiting(lastPackFailure(), nowMs)) return [];
-  return updateKeptPacks(fetcher, store, nowMs);
+  if (!packCheckDue(keptPacks().length, lastPackCheck(), nowMs)) return [];
+  const way = packUpdateWay(connection, phone);
+  if (way === "auto" && packRetryWaiting(lastPackFailure(), nowMs)) return [];
+  if (way === "ask" && offered && offered.at <= nowMs && nowMs - offered.at < PACK_ASK_EVERY_MS) return [];
+  const list = await fetchPackList(fetcher);
+  if (!list) return [];
+  if (way === "auto") {
+    if (offered) setOffered(null);
+    return keepCurrent(list, fetcher, store, nowMs);
+  }
+  if (!stalePacks(keptPacks(), list).length) {
+    write(CHECKED_KEY, nowMs);
+    setOffered(null);
+  } else setOffered({ list, at: nowMs });
+  return [];
 }
 
 /**
  * Keep the maps current with no control to press: checked a while after the app opens, when the phone comes back
- * online, and when the app comes back to the front, each only when due (refreshKeptPacks). The unsubscribe.
+ * online, when the app comes back to the front, and when the connection changes (onto Wi-Fi), each only when due
+ * (refreshKeptPacks). The unsubscribe.
  */
 export function watchPackUpdates(win: Window = window): () => void {
+  const connection = browserConnection(win.navigator);
   const check = () => {
-    if (win.navigator.onLine !== false) void refreshKeptPacks();
+    if (win.navigator.onLine !== false) void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator));
   };
   const shown = () => {
     if (win.document.visibilityState === "visible") check();
@@ -621,9 +830,11 @@ export function watchPackUpdates(win: Window = window): () => void {
   const timer = win.setTimeout(check, PACK_CHECK_DELAY_MS);
   win.addEventListener("online", check);
   win.document.addEventListener("visibilitychange", shown);
+  connection?.addEventListener?.("change", check);
   return () => {
     win.clearTimeout(timer);
     win.removeEventListener("online", check);
     win.document.removeEventListener("visibilitychange", shown);
+    connection?.removeEventListener?.("change", check);
   };
 }

@@ -16,4 +16,7 @@
 
 .station-timetable-button {
   margin-top: 6px;
+  /* A touch target of its own size (WCAG 2.5.5). */
+  min-height: 44px;
+  min-width: 44px;
 }
