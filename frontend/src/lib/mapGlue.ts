@@ -29,8 +29,8 @@ import {
   MTB_TRAIL_LAYER_ID,
   MTB_TRAIL_CASING_LAYER_ID,
   mtbTrailHaloPaint,
-  MTB_TICKS_LAYER_ID,
-  mtbTicksPaint,
+  MTB_SIGN_LAYER_ID,
+  mtbSignSize,
   MTB_LEVELS,
   isMtbLayerId,
   mtbLevelCasingLayerId,
@@ -58,6 +58,7 @@ import {
 } from "../stressStyle.js";
 import { HAZARD_SOURCE_ID, massLayerIds, massLayers } from "../massStyle.js";
 import { ROUTE_NAME_LAYER_ID, routeNamePaint } from "./routeNames.ts";
+import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
 
 /** The hazards' source before any are given (or on a page that is not a Mass Ride's). */
 export const EMPTY_HAZARDS = { type: "FeatureCollection", features: [] } as const;
@@ -98,6 +99,9 @@ export interface OverlayMap {
   setPaintProperty(id: string, name: string, value: unknown): void;
   /** MapLibre's; a stand-in may leave it out (the base map's path names then stay as they are). */
   getFilter?(id: string): unknown;
+  /** MapLibre's, for the mountain-bike trail signs' images (lib/mtbSigns.ts); a stand-in may leave them out. */
+  hasImage?: SignImageMap["hasImage"];
+  addImage?: SignImageMap["addImage"];
 }
 
 /**
@@ -109,7 +113,7 @@ export interface OverlayMap {
  */
 export function overlayLayerShown(id: string, visible: boolean, mass: boolean = massRideOn(), mtb: boolean = mtbTrailsOn()): boolean {
   // The mountain-bike trails are a map layer of their own (OWNER-DECISIONS 454): their switch alone, in every mode,
-  // for the shared ticks, the unrated trails' edge and dashes and each level's edge and line alike (456).
+  // for the unrated trails' edge and line, each level's edge and line and the trail signs alike (456).
   if (isMtbLayerId(id)) return mtb;
   return visible && (MASS_IDS.has(id) ? mass : !mass);
 }
@@ -151,6 +155,8 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
   const lastBase = styleLayers.map((layer) => (ROAD_LABEL_LAYER_IDS.includes(layer.id) ? undefined : layer.source)).lastIndexOf(BASEMAP_SOURCE_ID);
   const overBaseLabels = lastBase === -1 ? firstSymbol : styleLayers[lastBase + 1]?.id;
   setFadeRideTime(when);
+  // The mountain-bike trail signs' images, before their layer (stressStyle.js MTB_SIGN).
+  if (map.hasImage && map.addImage) addMtbSignImages(map as SignImageMap);
   for (const layer of stressOverlayLayers(STRESS_SOURCE_ID, when) as Array<{ id: string; layout?: object }>) {
     // The Mass Ride layers (massStyle.js) are on only in that mode, and the stress map's only out of it.
     const shown = overlayLayerShown(layer.id, visible);
@@ -239,8 +245,8 @@ export function setStressFade(map: OverlayMap | null, loaded: boolean, routeFade
   if (!map || !loaded) return;
   for (const [id, name, value] of overlayOpacities() as Array<[string, string, unknown]>) {
     if (!map.getLayer(id)) continue;
-    // setOverlayFade's layers: the lines, but for those kept at full strength under a route.
-    const under = name === "line-opacity" && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
+    // setOverlayFade's layers: the lines and the trail signs, but for those kept at full strength under a route.
+    const under = (name === "line-opacity" || id === MTB_SIGN_LAYER_ID) && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
     map.setPaintProperty(id, name, under === 1 ? value : fadedOpacity(value, under));
   }
 }
@@ -288,14 +294,9 @@ export function setStressPalette(
     map.setPaintProperty(MTB_TRAIL_LAYER_ID, "line-width", paint["line-width"]);
   }
   if (map.getLayer(MTB_TRAIL_CASING_LAYER_ID)) map.setPaintProperty(MTB_TRAIL_CASING_LAYER_ID, "line-width", mtbTrailHaloPaint()["line-width"]);
-  // The shared not-for-routes ticks (452a) sit outside the white edge, so they widen with it; light on the dark map
-  // (stressStyle.js DARK_MAP; the owner, 2026-11-01: battery audit).
-  if (map.getLayer(MTB_TICKS_LAYER_ID)) {
-    const ticks = mtbTicksPaint();
-    map.setPaintProperty(MTB_TICKS_LAYER_ID, "line-width", ticks["line-width"]);
-    map.setPaintProperty(MTB_TICKS_LAYER_ID, "line-color", ticks["line-color"]);
-  }
-  // Each level's line and white edge (456): wider with the accessibility switch; the colours and the dashes (in widths) stay.
+  // The trail signs (v0.45.0) are larger with the accessibility switch.
+  if (map.getLayer(MTB_SIGN_LAYER_ID)) map.setLayoutProperty(MTB_SIGN_LAYER_ID, "icon-size", mtbSignSize());
+  // Each level's line and white edge (456): wider with the accessibility switch; the colours stay.
   for (const { level } of MTB_LEVELS) {
     const paint = mtbLevelPaint(level);
     if (map.getLayer(mtbLevelLayerId(level))) map.setPaintProperty(mtbLevelLayerId(level), "line-width", paint.line["line-width"]);
@@ -589,13 +590,15 @@ export function fadedOpacity(base: unknown, fade: number): unknown {
 
 /**
  * Fade the overlay's road colours by `fade` under a route, or put them back (1): every line layer
- * but those `keptUnderRoute`, each from its own opacity. A layer the map does not have yet is
- * skipped; the overlay sets it again when it is added (MapView, addStress).
+ * but those `keptUnderRoute`, and the mountain-bike trail signs with their lines, each from its own opacity. A layer
+ * the map does not have yet is skipped; the overlay sets it again when it is added (MapView, addStress).
  */
 export function setOverlayFade(map: Pick<RouteSectionsMap, "getLayer" | "setPaintProperty">, fade: number): void {
   for (const layer of stressOverlayLayers(STRESS_SOURCE_ID) as Array<{ id: string; type: string; paint?: Record<string, unknown> }>) {
-    if (layer.type !== "line" || keptUnderRoute(layer.id) || !map.getLayer?.(layer.id)) continue;
-    map.setPaintProperty(layer.id, "line-opacity", fadedOpacity(layer.paint?.["line-opacity"], fade * rideFocusFade(layer.id)));
+    const sign = layer.id === MTB_SIGN_LAYER_ID;
+    if ((layer.type !== "line" && !sign) || keptUnderRoute(layer.id) || !map.getLayer?.(layer.id)) continue;
+    const name = sign ? "icon-opacity" : "line-opacity";
+    map.setPaintProperty(layer.id, name, fadedOpacity(layer.paint?.[name], fade * rideFocusFade(layer.id)));
   }
 }
 

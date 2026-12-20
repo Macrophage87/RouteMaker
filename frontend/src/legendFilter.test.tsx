@@ -14,7 +14,8 @@ import { ROUTE_OVERLAY_FADE } from "./lib/routeColours.ts";
 import {
   FADED_OPACITY,
   MTB_LABEL_LAYER_ID,
-  MTB_TICKS_LAYER_ID,
+  MTB_SIGN_LAYER_ID,
+  opacityProperty,
   MTB_UNRATED_KEY,
   TRAIL_LABEL_LAYER_ID,
   fadeOverlayLayer,
@@ -357,7 +358,7 @@ function drawsWith(filter: unknown, properties: Record<string, unknown>, zoom = 
 
 /** The opacity a layer draws a feature at, at a zoom: its line's, or a name's text (MapLibre's default 1 if it sets none). */
 function opacityAt(layer: Layer, properties: Record<string, unknown>, zoom: number): number {
-  const name = layer.type === "symbol" ? "text-opacity" : "line-opacity";
+  const name = opacityProperty(layer);
   const value = layer.paint?.[name];
   if (value === undefined) return 1;
   const propertySpec = (layer.type === "symbol" ? spec.latest.paint_symbol : spec.latest.paint_line)[name as never];
@@ -603,6 +604,24 @@ test("the map's mountain-bike corner key stays a passive key: nothing to press, 
     assert.equal(key.container.querySelectorAll("button").length, 0);
   }));
 
+test("the mountain-bike keys show each trail's sign, not dashes, and name the sign in words (v0.45.0; the owner, 2026-12-20)", () =>
+  withMtbLayer(async () => {
+    const layers = await render(<MtbTrailLegend />);
+    const key = await render(<MtbMapKey drawn />);
+    // Layers says the sign in words, so the shape is never only a picture.
+    for (const [name, sign] of [["Level 1 (green)", "circle sign"], ["Level 2 (blue)", "square sign"], ["Level 3 (black)", "diamond sign"], ["Level 4 (red)", "double diamond sign"], ["Unrated", "ring sign"]]) {
+      const row = layers.button(name).closest("li")!.textContent!;
+      assert.ok(row.includes(sign), `${name}: ${row}`);
+    }
+    // Each row's swatch and the corner key's draw the sign on a solid line, in the order of the rows.
+    for (const screen of [layers, key]) {
+      const signs = [...screen.container.querySelectorAll("svg .mtb-sign")].map((g) => g.getAttribute("class")!.replace("mtb-sign mtb-sign-", ""));
+      assert.deepEqual(signs, ["ring", "circle", "square", "diamond", "double-diamond"]);
+      assert.equal(screen.container.querySelectorAll("svg [stroke-dasharray]").length, 0, "no dashes");
+      assert.ok(!/dash/i.test(screen.text()), screen.text());
+    }
+  }));
+
 test("Layers' mountain-bike legend: each difficulty is a toggle; a tap fades it, Show all brings it back, and the stress key is left alone", () =>
   withMtbLayer(async () => {
     const screen = await render(<MtbTrailLegend />);
@@ -685,7 +704,7 @@ test("Layers' mountain-bike toggles are described by the keyboard words alone, n
     assert.ok(layers.text().includes(GO_KEY_HINT), "the hint is still on the page, as plain text");
   }));
 
-test("a faded difficulty's trails draw faded in every layer: line, white edge, ticks, name, the zoomed-out line, and the routable lines in Mountain Bike", () => {
+test("a faded difficulty's trails draw faded in every layer: line, white edge, sign, name, the zoomed-out line, and the routable lines in Mountain Bike", () => {
   const black = { mtb: true, mtb_level: 3, tier: 1, facility: "none", unpaved: true, name: "Rocky Ridge" };
   const blue = { mtb: true, mtb_level: 2, tier: 1, facility: "none", unpaved: true, name: "Easy Loop" };
   const unrated = { mtb: true, tier: 1, facility: "none", unpaved: true, name: "Old Spur" };
@@ -701,7 +720,7 @@ test("a faded difficulty's trails draw faded in every layer: line, white edge, t
         const [black0, blue0, unrated0, road0] = [black, blue, unrated, road].map((p) => drawing(p, zoom, routable));
         if (zoom === 15 || routable !== null) assert.ok(Object.keys(black0).length > 0, `level 3 draws at first (${where})`);
         if (zoom === 15) assert.ok(MTB_LABEL_LAYER_ID in black0, "its name too");
-        if (zoom === 15 && routable === null) assert.ok(MTB_TICKS_LAYER_ID in black0, "and its ticks");
+        if (zoom === 15 && routable === null) assert.ok(MTB_SIGN_LAYER_ID in black0, "and its signs");
         setMtbLevelShown(3, false);
         assertFaded(drawing(black, zoom, routable), black0, `level 3 (${where})`);
         assert.deepEqual(drawing(blue, zoom, routable), blue0, `level 2 as before (${where})`);
@@ -762,21 +781,22 @@ test("the map follows the key in place: the opacities set again, back to as they
   };
   const opacity = (id: string) => calls.filter(([i, name]) => i === id && name.endsWith("-opacity")).at(-1)?.[2];
   const layer = (id: string) => (stressOverlayLayers("stress", WHEN) as Layer[]).find((l) => l.id === id)!;
-  const plain = { stress2: layer("stress-2").paint!["line-opacity"], ticks: layer(MTB_TICKS_LAYER_ID).paint?.["line-opacity"] };
+  const plain = { stress2: layer("stress-2").paint!["line-opacity"], signs: layer(MTB_SIGN_LAYER_ID).paint?.["icon-opacity"] };
   for (const level of [1, 2, 3, 4, 5]) setLevelShown(level, false);
   for (const level of [MTB_UNRATED_KEY, 1, 2, 3, 4]) setMtbLevelShown(level, false);
   setFacilityShown("protected", false);
   setStressFade(map as never, true);
   assert.deepEqual(opacity("stress-2"), layer("stress-2").paint!["line-opacity"]);
   assert.notDeepEqual(opacity("stress-2"), plain.stress2, "faded");
-  assert.deepEqual(opacity(MTB_TICKS_LAYER_ID), layer(MTB_TICKS_LAYER_ID).paint!["line-opacity"]);
+  assert.deepEqual(opacity(MTB_SIGN_LAYER_ID), layer(MTB_SIGN_LAYER_ID).paint!["icon-opacity"]);
+  assert.ok(calls.some(([id, name]) => id === MTB_SIGN_LAYER_ID && name === "icon-opacity"), "a sign's icon, not a text");
   assert.ok(calls.some(([id, name]) => id === TRAIL_LABEL_LAYER_ID && name === "text-opacity"));
   assert.deepEqual(calls.map(([id]) => id).filter((id) => id.startsWith("route")), [], "never the route's layers");
   showAllOnMap();
   setStressFade(map as never, true);
   assert.deepEqual(opacity("stress-2"), plain.stress2, "back as it was");
-  assert.equal(plain.ticks, undefined);
-  assert.equal(opacity(MTB_TICKS_LAYER_ID), undefined, "the ticks back to MapLibre's default, as they were");
+  assert.equal(plain.signs, undefined);
+  assert.equal(opacity(MTB_SIGN_LAYER_ID), undefined, "the signs back to MapLibre's default, as they were");
 });
 
 // ---- The key's fade with the route's and the ride's (release review of v0.42.0): one place composes the three. ----

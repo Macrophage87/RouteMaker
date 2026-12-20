@@ -917,6 +917,7 @@ test("the accessibility switch repaints the Mass Ride casings in place: a pixel 
     setPaintProperty: (id: string, name: string, value: unknown) => {
       if (name === "line-width") widths[id] = value;
     },
+    setLayoutProperty: () => {},
   } as unknown as OverlayMap;
   type L = { id: string; type: string; paint: Record<string, unknown> };
   try {

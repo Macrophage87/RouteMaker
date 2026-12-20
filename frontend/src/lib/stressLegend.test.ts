@@ -51,8 +51,8 @@ import {
   mtbLevelPaint,
   mtbTrailPaint,
   mtbTrailHaloPaint,
-  mtbTicksPaint,
-  MTB_TICKS,
+  MTB_SIGN,
+  mtbSignSize,
 } from "../stressStyle.js";
 import { appSource } from "../testSupport/appSource.mjs";
 
@@ -321,7 +321,7 @@ test("the legend passes the zoom and whether the overlay is on to the zoom notes
 test("the trails' key has a row for their line, in words, at every zoom, while their layer is on, and the stress list does not repeat it (OWNER-DECISIONS 452a, 454; the owner, 2026-10-19)", () => {
   assert.deepEqual(MTB_LEGEND, {
     short: "Unrated",
-    label: "Brown dashes. Off-road ride types.",
+    label: "Brown, ring sign. Off-road ride types.",
   });
   for (const strong of [false, true]) {
     withSwitches(strong, false, () => {
@@ -371,43 +371,48 @@ test("the trails' key has a row for their line, in words, at every zoom, while t
   assert.doesNotMatch(stressZoomNotice(11, true)!, /not used|not shown/i);
 });
 
-/** The shared ticks under a mountain-bike swatch, as the map draws them (452a). */
-function assertTicks(tick: string, strong: boolean): void {
-  const paint = mtbTicksPaint(strong);
-  assert.ok(tick.includes(`stroke="${MTB_TICKS.color}"`) && tick.includes(`stroke-width="${paint["line-width"]}"`), tick);
-  assert.ok(tick.includes(`stroke-dasharray="${dashPx(MTB_TICKS.dash, paint["line-width"] as number)}"`), tick);
+/** The sign in a mountain-bike swatch (stressStyle.js MTB_SIGN), as the map draws it: its shape in its colour, the white outline, its size on the map. */
+function assertSign(html: string, shape: string, colour: string, strong: boolean): void {
+  const sign = /<g class="mtb-sign mtb-sign-([a-z-]+)" transform="([^"]*)">([\s\S]*?)<\/g>/.exec(html);
+  assert.ok(sign, html);
+  assert.equal(sign[1], shape);
+  assert.match(sign[2], new RegExp(`scale\\(${mtbSignSize(strong)}\\)$`));
+  assert.ok(sign[3].includes(`stroke="${MTB_SIGN.outlineColor}"`), "the white outline");
+  assert.ok(sign[3].includes(`stroke-width="${shape === "ring" ? MTB_SIGN.ring.stroke + 2 * MTB_SIGN.outline : 2 * MTB_SIGN.outline}"`), sign[3]);
+  assert.ok(sign[3].includes(`="${colour}"`), `in ${colour}: ${sign[3]}`);
+  const element = { circle: "circle", square: "rect", diamond: "polygon", "double-diamond": "polygon", ring: "circle" }[shape]!;
+  const count = (sign[3].match(new RegExp(`<${element} `, "g")) ?? []).length;
+  assert.equal(count, { "double-diamond": 4, ring: 2 }[shape] ?? 1, `${shape}: ${count} ${element}`);
 }
 
-test("the mountain-bike trail's swatch is the map's ticks, white edge and grey dashes, on the base map's earth colour, wider and darker with the accessibility switch", () => {
+test("the mountain-bike trail's swatch is the map's white edge, solid brown line and ring sign, on the base map's earth colour, wider and darker with the accessibility switch", () => {
   for (const strong of [false, true]) {
     const html = renderToStaticMarkup(createElement(MtbTrailSwatch, { strong }));
     const paint = mtbTrailPaint(strong);
     assert.ok(html.includes(`fill="${MTB_TRAIL.legendGround}"`), html);
     const lines = [...html.matchAll(/<line ([^>]*?)\/?>/g)].map((m) => m[1]);
-    assert.equal(lines.length, 3, "the ticks, the edge and the line: no rails");
-    const [tick, edge, line] = lines;
-    assertTicks(tick, strong);
+    assert.equal(lines.length, 2, "the edge and the line: no rails, no ticks");
+    const [edge, line] = lines;
     assert.ok(edge.includes(`stroke="${MTB_HALO.color}"`) && edge.includes(`stroke-width="${mtbTrailHaloPaint(strong)["line-width"]}"`), edge);
-    assert.ok(!edge.includes("stroke-dasharray"), "a solid edge, as the map draws it");
+    assert.ok(!html.includes("stroke-dasharray"), "solid, as the map draws it");
     assert.ok(line.includes(`stroke="${paint["line-color"]}"`), line);
     assert.ok(line.includes(`stroke-width="${paint["line-width"]}"`), line);
-    assert.ok(line.includes(`stroke-dasharray="${dashPx(MTB_TRAIL.dash, paint["line-width"])}"`), line);
+    assertSign(html, "ring", paint["line-color"], strong);
   }
 });
 
-test("a mountain-bike level's swatch is the map's casing and coloured pattern on the base map's earth colour, wider with the accessibility switch (456)", () => {
+test("a mountain-bike level's swatch is the map's white edge, solid coloured line and its sign on the base map's earth colour, wider with the accessibility switch (456)", () => {
   for (const strong of [false, true]) {
     for (const shape of MTB_LEVELS) {
       const html = renderToStaticMarkup(createElement(MtbLevelSwatch, { shape, strong }));
       const paint = mtbLevelPaint(shape.level, strong);
       assert.ok(html.includes(`fill="${MTB_TRAIL.legendGround}"`), html);
-      const [tick, casing, line] = [...html.matchAll(/<line ([^>]*?)\/?>/g)].map((m) => m[1]);
-      assertTicks(tick, strong);
+      const [casing, line] = [...html.matchAll(/<line ([^>]*?)\/?>/g)].map((m) => m[1]);
       assert.ok(casing.includes(`stroke="${MTB_HALO.color}"`) && casing.includes(`stroke-width="${paint.casing["line-width"]}"`), casing);
-      assert.ok(!casing.includes("stroke-dasharray"), "the solid white edge, as the map draws it");
+      assert.ok(!html.includes("stroke-dasharray"), "solid, as the map draws it");
       assert.ok(line.includes(`stroke="${shape.color}"`), line);
       assert.ok(line.includes(`stroke-width="${paint.line["line-width"]}"`), line);
-      assert.ok(line.includes(`stroke-dasharray="${dashPx(shape.dash, paint.line["line-width"])}"`), line);
+      assertSign(html, shape.sign, shape.color, strong);
     }
   }
 });
