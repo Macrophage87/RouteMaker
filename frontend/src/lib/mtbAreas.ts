@@ -23,15 +23,24 @@ import {
 import { METRES_PER_MILE } from "./format.ts";
 import { STRESS_SOURCE_ID } from "./mapStyle.ts";
 import { barFoot, mtbAreaBox, mtbSignShape, signPixelRatio, type Box, type SignImageMap } from "./mtbSigns.ts";
-
-export { mtbAreaBox };
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 import { metricFirst } from "./units.ts";
+
+export { mtbAreaBox };
 
 /** The Earth's circumference at the equator, in metres: one unit of Web Mercator across, there. */
 const EARTH_M = 40_075_016.686;
 /** The bar's order and the `has_` keys: green, blue, black, red, then unrated (MTB_UNRATED_KEY). */
 export const AREA_LEVEL_KEYS: readonly number[] = [...MTB_LEVELS.map((l) => l.level), MTB_UNRATED_KEY];
+
+/**
+ * The tiles below zoom 11 are simplified to one tile unit (src/core/stress_tiles.py, ST_Simplify), which cuts a winding
+ * trail's corners: its length as drawn over its true length, by the tile's zoom. Measured 2026-12-20 on the Patapsco
+ * tiles, one sample. From zoom 11 (and for a piece with no tile) the length is taken as it is.
+ */
+export const SIMPLIFIED_LENGTH_RATIO: Readonly<Record<number, number>> = { 7: 0.884, 8: 0.936, 9: 0.967, 10: 0.989 };
+/** What a piece's measured length is multiplied by for its tile's zoom: 1 over the ratio above (zoom 7's below 7). */
+export const lengthFactor = (tile: TileId | null) => (tile ? 1 / (SIMPLIFIED_LENGTH_RATIO[Math.max(tile.z, 7)] ?? 1) : 1);
 
 export type TileId = { z: number; x: number; y: number };
 /** A trail as one tile carries it: its lines in [lon, lat], its tile (null: measured whole), its level (null: unrated). */
@@ -118,6 +127,7 @@ export function trailAreas(pieces: readonly TrailPiece[], joinM: number = MTB_AR
   // Each piece's segments, in Mercator, clipped to its tile.
   const segs: number[][] = [];
   const levels: number[] = [];
+  const factors: number[] = [];
   for (const piece of coarsest(pieces)) {
     const out: number[] = [];
     const n = piece.tile ? 2 ** piece.tile.z : 0;
@@ -131,6 +141,7 @@ export function trailAreas(pieces: readonly TrailPiece[], joinM: number = MTB_AR
     if (out.length === 0) continue;
     segs.push(out);
     levels.push(levelIndex(piece.level));
+    factors.push(lengthFactor(piece.tile));
   }
   // Join by the grid: every piece in a cell with the cell's first, then each cell with its neighbours.
   const parent = segs.map((_, i) => i);
@@ -182,7 +193,7 @@ export function trailAreas(pieces: readonly TrailPiece[], joinM: number = MTB_AR
     for (let i = 0; i < s.length; i += 4) {
       const mx = (s[i] + s[i + 2]) / 2;
       const my = (s[i + 1] + s[i + 3]) / 2;
-      const m = Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) * metresPerUnit(my);
+      const m = Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) * metresPerUnit(my) * factors[piece];
       sum.metres[levels[piece]] += m;
       sum.cx += mx * m;
       sum.cy += my * m;
@@ -233,12 +244,14 @@ export function piecesOf(features: ReadonlyArray<unknown>): TrailPiece[] {
 }
 
 /**
- * The bar's coloured part in whole CSS pixels by level (AREA_LEVEL_KEYS order), summing to `width`: each level's share
- * of the length, at least `min` for any level the area has, so one short black trail still shows.
+ * The bar's coloured part in whole CSS pixels by level (AREA_LEVEL_KEYS order): each level's share of the length, at
+ * least `min` for any level the area has, so one short black trail still shows. With a `gap` between each two levels,
+ * the colours and gaps together fill `bar`.
  */
-export function barUnits(metres: readonly number[], width: number = MTB_AREA.bar.width, min: number = MTB_AREA.bar.minPx): number[] {
+export function barUnits(metres: readonly number[], bar: number = MTB_AREA.bar.width, min: number = MTB_AREA.bar.minPx, gap: number = MTB_AREA.bar.gap): number[] {
   const total = metres.reduce((a, b) => a + Math.max(b, 0), 0);
-  if (total <= 0) return metres.map((_, i) => (i === metres.length - 1 ? width : 0));
+  if (total <= 0) return metres.map((_, i) => (i === metres.length - 1 ? bar : 0));
+  const width = bar - gap * (metres.filter((m) => m > 0).length - 1);
   const ideal = metres.map((m) => (Math.max(m, 0) / total) * width);
   const units = ideal.map((v, i) => (metres[i] > 0 ? Math.max(min, Math.floor(v)) : 0));
   // Then a pixel at a time: to the level furthest under its share, or from the one furthest over it (never below `min`).
@@ -260,7 +273,10 @@ export function barUnits(metres: readonly number[], width: number = MTB_AREA.bar
 /** The badge's colours: each level's, then the unrated trails' brown (darker with the switch). */
 const barColours = (strong: boolean) => [...MTB_LEVELS.map((l) => l.color), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color];
 
-/** The badge's image: the brown badge with its peaks (mtbSigns.ts "area"), and under it the bar in `units`, in one white outline. */
+/**
+ * The badge's image: the brown badge with its peaks (mtbSigns.ts "area"), and under it the bar in `units` (barUnits,
+ * a white gap between two levels), in one white outline.
+ */
 export function mtbAreaIcon(units: readonly number[], strong: boolean, pixelRatio = 2): Raster {
   const scale = strong ? MTB_SIGN.strongScale : 1;
   const { at } = mtbSignShape("area");
@@ -273,7 +289,13 @@ export function mtbAreaIcon(units: readonly number[], strong: boolean, pixelRati
   const colours = barColours(strong).map(hexToRgb);
   const brown = colours[colours.length - 1];
   const white = hexToRgb(MTB_SIGN.outlineColor);
-  const ends = units.map((_, i) => units.slice(0, i + 1).reduce((a, b) => a + b, 0));
+  // Each level's span along the bar, left to right, a `gap` of white between two.
+  const spans: Array<[number, number, Rgb]> = [];
+  for (const [i, u] of units.entries()) {
+    if (u <= 0) continue;
+    const from = spans.length ? spans[spans.length - 1][1] + bar.gap : 0;
+    spans.push([from, from + u, colours[i]]);
+  }
   // The bar's outline: a rounded box `o` round the coloured part.
   const outer = { x: bar.width / 2 + o, top: bar.top - o, bottom: bar.top + bar.height + o, r: bar.radius };
   const inOutline = (dx: number, dy: number) => {
@@ -290,8 +312,8 @@ export function mtbAreaIcon(units: readonly number[], strong: boolean, pixelRati
       const dy = y / density - half;
       const bx = dx + bar.width / 2;
       if (dy >= bar.top && dy <= bar.top + bar.height && bx >= 0 && bx <= bar.width) {
-        const i = ends.findIndex((end) => bx < end);
-        return colours[i === -1 ? ends.length - 1 : i];
+        const span = spans.find(([, to]) => bx < to) ?? spans[spans.length - 1];
+        return span && bx >= span[0] ? span[2] : white;
       }
       const part = at(dx, dy);
       if (part) return part === "fill" ? brown : white;
@@ -370,7 +392,6 @@ export interface MtbAreaMap extends SignImageMap {
 export function syncMtbAreas(map: MtbAreaMap): { mark(): void; update(): void; stop(): void } {
   let dirty = true;
   let last = "";
-  let lastSource: unknown = null;
   let state = "";
   let used = new Set<string>();
   const ours = new Set<string>();
@@ -398,10 +419,8 @@ export function syncMtbAreas(map: MtbAreaMap): { mark(): void; update(): void; s
       ours.add(id);
     }
     const data = JSON.stringify(features);
-    // A style made again brings an empty source: set it whatever the last data was.
-    if (data !== last || source !== lastSource) {
+    if (data !== last) {
       last = data;
-      lastSource = source;
       source.setData({ type: "FeatureCollection", features });
     }
     // An image goes once neither this update's badges nor the last one's use it (the last data may still be drawing).
@@ -412,8 +431,9 @@ export function syncMtbAreas(map: MtbAreaMap): { mark(): void; update(): void; s
     }
     used = now;
   };
-  // What else changes the badges and comes with a render: the layer shown or hidden, the zoom band, the trails' filter, the switch.
-  const stateNow = () => `${map.getLayer(MTB_AREA_LAYER_ID) ? String(map.getLayoutProperty(MTB_AREA_LAYER_ID, "visibility")) : "absent"}|${JSON.stringify(mtbAreaTrailFilter())}|${accessibilityOn()}|${metricFirst()}`;
+  // What else changes the badges and comes with a render: the layer shown or hidden, the zoom band, the trails' filter,
+  // the switch. The units come with no render: MapView's subscribeUnits calls `mark`.
+  const stateNow = () => `${map.getLayer(MTB_AREA_LAYER_ID) ? String(map.getLayoutProperty(MTB_AREA_LAYER_ID, "visibility")) : "absent"}|${JSON.stringify(mtbAreaTrailFilter())}|${accessibilityOn()}`;
   const onIdle = () => {
     const s = stateNow();
     if (!dirty && s === state) return;

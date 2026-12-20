@@ -1864,8 +1864,9 @@ export const MTB_AREA_SOURCE_ID = "mtb-trail-areas";
 export const MTB_AREA = {
   px: 20,
   radius: 5,
-  // The bar under the badge, in CSS px from the badge's middle: its coloured part `width` by `height`, `top` down.
-  bar: { width: 20, height: 5, top: 13, radius: 2, minPx: 2 },
+  // The bar under the badge, in CSS px from the badge's middle: its coloured part `width` by `height`, `top` down, with
+  // a white `gap` between two levels (their colours are all dark).
+  bar: { width: 20, height: 5, top: 13, radius: 2, minPx: 2, gap: 1 },
   text: { size: 13, strongSize: 15, haloWidth: 2, gap: 3 },
   joinM: 600,
   minM: 805,
