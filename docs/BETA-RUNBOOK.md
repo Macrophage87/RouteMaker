@@ -317,7 +317,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
-  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`.
+  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
+  `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 

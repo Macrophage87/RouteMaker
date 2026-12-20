@@ -88,7 +88,7 @@ Road from November 18 to November 20.</p></div></div></div></div>
 """
 
 # A made-up closure of the C&O towpath from mile 30 to mile 31 (White's Ferry way).
-TOWPATH = pa.towpath_lines(30, 31)
+TOWPATH = pa.trail_lines("choh", 30, 31)
 CLOSURE = {
     "id": "choh-mp30-31",
     "project": "NPS, C&O Canal",
@@ -171,16 +171,28 @@ class TestCAndOCanal:
         assert [i.trail for i in items] == [False, False, True, True, False]
 
     def test_the_towpath_between_two_mileposts(self) -> None:
-        (line,) = pa.towpath_lines(30, 31)
+        (line,) = pa.trail_lines("choh", 30, 31)
         length = sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
         assert abs(length - pa.MILE_M) < 30.0
         # Mile 30 is a little west of Edwards Ferry, mile 31 a little further.
         assert -77.48 < line[0][0] < -77.45 and -77.48 < line[-1][0] < -77.45
 
     def test_one_milepost_is_a_short_stretch_round_it(self) -> None:
-        (line,) = pa.towpath_lines(4.7, 4.7)
+        (line,) = pa.trail_lines("choh", 4.7, 4.7)
         length = sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
         assert 90.0 < length < 110.0
+
+    def test_a_gap_mile_is_about_half_a_mile_either_side_from_its_pieces(self) -> None:
+        # "(GAP Mile 88)": its mile line comes in pieces, each with its own start, joined here.
+        (line,) = pa.trail_lines("gap", 88, 88)
+        length = sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
+        assert abs(length - pa.MILE_M) < 30.0
+        # Mile 87 is posted at the Sheepskin Trail's junction in Dunbar; 88 is a mile on.
+        dunbar = (-79.5960, 39.9939)
+        assert 0.4 * pa.MILE_M < pa._metres(line[0], dunbar) < 0.7 * pa.MILE_M
+        # Across a piece boundary (every 5 miles): still one line.
+        (line,) = pa.trail_lines("gap", 9, 11)
+        assert len(line) == len({tuple(p) for p in line})
 
     def test_a_piece_boundary_adds_no_empty_line_and_a_reversed_range_reads_the_same(
         self,
@@ -200,13 +212,13 @@ class TestCAndOCanal:
             ]
         }
         boundary = 1000 / pa.MILE_M
-        lines = pa.towpath_lines(boundary - 0.2, boundary, data)
+        lines = pa.trail_lines("choh", boundary - 0.2, boundary, data)
         assert len(lines) == 1 and all(len(set(map(tuple, line))) == len(line) for line in lines)
-        assert pa.towpath_lines(boundary, boundary - 0.2, data) == lines
+        assert pa.trail_lines("choh", boundary, boundary - 0.2, data) == lines
 
     def test_a_stretch_with_no_mile_line_has_no_line(self) -> None:
         data = {"trails": [{"n": "Chesapeake and Ohio Canal Trail", "s": 0, "l": [[-77, 39]]}]}
-        assert pa.towpath_lines(12, 14, data) == []
+        assert pa.trail_lines("choh", 12, 14, data) == []
 
     def test_the_script_says_how_much_it_covers(self, capsys) -> None:
         assert script.towpath(30, 31) == 0
@@ -276,7 +288,7 @@ class TestZones:
         assert wz.source_text(zone) == "Park agency trail alert, Nov 12"
 
     def test_a_ride_along_the_towpath_runs_along_it(self) -> None:
-        ridden = pa.towpath_lines(29.5, 31.5)[0]
+        ridden = pa.trail_lines("choh", 29.5, 31.5)[0]
         passages = wz.along(ridden, real(local(2026, 11, 17, 9, 0)))
         assert [p.zone.zone_id for p in passages] == ["park_alert-choh-mp30-31-0"]
 

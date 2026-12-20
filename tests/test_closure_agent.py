@@ -278,13 +278,80 @@ def test_claude_is_asked_for_the_closures_shape_with_todays_date() -> None:
 def test_the_c_and_o_is_drawn_by_its_mileposts(monkeypatch) -> None:
     calls = []
     monkeypatch.setattr(
-        agent.pa, "towpath_lines", lambda a, b: calls.append((a, b)) or [[[0, 0], [1, 1]]]
+        agent.pa, "trail_lines", lambda *args: calls.append(args) or [[[0, 0], [1, 1]]]
     )
     found = dict(TREE, way="C&O Canal Towpath", mileposts=[5.2, 4.7])
     assert PLACE(agent.BY_KEY["choh"], found, get_json=None) == [[[0, 0], [1, 1]]]
-    assert calls == [(4.7, 5.2)]
+    assert calls == [("choh", 4.7, 5.2)]
     # Elsewhere, one named place is not enough to draw anything.
     assert PLACE(agent.BY_KEY["fcpa"], dict(TREE, to_place=""), get_json=None) is None
+
+
+# The GAP's updates page, read with the agent's request on 2026-12-20 and cut to its trail alerts.
+GAP_PAGE = (CLOSURES / "gap-updates.html").read_text()
+
+
+def _gap_alert(way: str, mile: float, reason: str, structure: str = "") -> dict:
+    return dict(
+        TREE,
+        way=way,
+        from_place="",
+        to_place="",
+        mileposts=[mile, mile],
+        reason=reason,
+        structure=structure,
+    )
+
+
+def test_the_gaps_fully_obstructed_alerts_are_drawn_by_their_miles(monkeypatch) -> None:
+    """The owner, 2026-12-20: "Known closures on the GAP aren't on the map." Its alerts name a
+    mile ("(GAP Mile 88)") and towns 11 miles apart, so they are drawn from its mile line, about
+    half a mile either side of the mile (`park_alerts.MILE_TRAILS`), with no map search."""
+    monkeypatch.setattr(agent, "place", PLACE)
+    source = agent.BY_KEY["gap"]
+    text = agent.read(source, get=lambda url: GAP_PAGE)
+    for words in ("(GAP Mile 88)", "Big Savage Tunnel to Close for Winter", "(GAP Mile 137)"):
+        assert words in text
+    answer = [
+        _gap_alert("Great Allegheny Passage", 88, "landslide"),
+        _gap_alert("Borden Tunnel", 18, "tunnel rehabilitation", "tunnel"),
+        _gap_alert("Great Allegheny Passage", 137, "unstable hillside"),
+        _gap_alert("Big Savage Tunnel", 22, "closed for winter", "tunnel"),
+    ]
+    claude = Claude(answer)
+    found = agent.ask(source, text, date(2026, 12, 20), client=claude)
+    assert "<page>\nTRAIL ALERTS" in claude.asks[0]["messages"][0]["content"]
+
+    def no_search(url):
+        raise AssertionError(f"no map search for a GAP mile: {url}")
+
+    out, missed, unread = agent.drawn(source, found, no_search)
+    assert (missed, unread) == (0, 0) and len(out) == 4
+    # Each about a mile, round where the GAP passes that mile.
+    near = {
+        88: (-79.60, 40.01),  # between Dunbar and Connellsville
+        18: (-78.92, 39.69),  # the Borden Tunnel, west of Frostburg
+        137: (-79.87, 40.39),  # Duquesne to Homestead
+        22: (-78.89, 39.74),  # the Big Savage Tunnel
+    }
+    for item, mile in zip(out, (88, 18, 137, 22), strict=True):
+        (line,) = item["lines"]
+        miles = agent.osm_place.length_m(line) / agent.pa.MILE_M
+        assert 0.9 < miles < 1.1, (mile, miles)
+        middle = line[len(line) // 2]
+        assert agent.pa._metres(middle, near[mile]) < 1500, (mile, middle)
+    assert out[3]["reason"].startswith("Big Savage Tunnel closed: closed for winter")
+
+
+def test_no_area_is_two_places() -> None:
+    """The map search is "<place>, <area>": "Ohiopyle, Pennsylvania and Maryland" found nothing
+    (2026-12-20), so every GAP alert went unplaced. Each area is one place."""
+    from routemaker import nps_units
+
+    areas = {s.key: s.area for s in agent.SOURCES} | {u.code: u.place for u in nps_units.UNITS}
+    for key, area in areas.items():
+        assert " and " not in area and " to " not in area, (key, area)
+        assert area.strip() and not area.startswith("Southwest"), (key, area)
 
 
 def test_a_closed_bridge_at_one_place_is_drawn_at_that_place(monkeypatch) -> None:
@@ -1397,3 +1464,16 @@ def test_a_units_closures_end_only_when_a_whole_alerts_answer_drops_them(
     line = ran(get=units_get([], json.dumps(gone)), client=claude)
     assert "ended 1" in line and len(claude.asks) == asks, line
     assert ReviewedClosure.objects.get().ended_at is not None
+
+
+def test_the_western_pages_are_read_where_western_maryland_and_pittsburgh_are_served(
+    settings,
+) -> None:
+    from config import settings as config_settings
+
+    western = "western-md-pittsburgh"
+    pages = [agent.BY_KEY[k] for k in ("gap", "montour", "pdd9det", "ross", "bfct")]
+    settings.COVERAGE_JOINED = {}
+    assert not any(agent.served(s) for s in pages)
+    settings.COVERAGE_JOINED = {western: config_settings._joined_area(western)}
+    assert all(agent.served(s) for s in pages)
