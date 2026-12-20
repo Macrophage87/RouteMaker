@@ -114,6 +114,30 @@ R_COLOURS = {
 }
 
 
+# The owner, 2026-12-20: "The new areas still point to MORE, which isn't correct. Try to find a land
+# manager or some relevant map every time you add a mountain trail." Western Maryland, Pittsburgh
+# and West Virginia trails link to their land managers (src/core/geodata/
+# land-managers-western-md-pittsburgh.json), placed by the outline of the park or forest they lie in.
+R_WMP_TRAILS = {
+    "trails": [
+        ("""Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
+Park).</li>""",
+         """the rest of the map beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or
+Allegheny County Parks).</li>""", 1),
+        ("""In Florida, and in
+Virginia beyond the DC area, the panel links""",
+         """In Florida, and
+beyond the DC area, the panel links""", 1),
+    ],
+    "acknowledgements": [
+        ("""<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>""",
+         """<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>
+<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers</th><td>Links to trail
+descriptions</td><td>Links only</td></tr>""", 1),
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -128,4 +152,5 @@ def apply(name: str, html: str) -> str:
     html = _replace(name, html, R_POGOH)
     html = _replace(name, html, R_TIMETABLE)
     html = _replace(name, html, R_COLOURS)
+    html = _replace(name, html, R_WMP_TRAILS)
     return _replace(name, html, R_CALMER)

@@ -4319,6 +4319,20 @@ area goes on, add its closure sources:
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
 
+The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
+mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
+managers of the places its mountain-bike trails lie in (`tests/test_more_links.py` fails on an
+area without them):
+
+- Group the area's dirt trails by the OpenStreetMap park, forest or protected area that holds
+  them, and find each manager's own page on its trails and where bikes may go (an official trail
+  map where it has no page). Never Trailforks, MTB Project, AllTrails or another app's map.
+- Write the list as JSON (fields in the script's docstring) and run
+  `python3 scripts/build_land_managers.py <area> <list.json>`, which reads each place's outline
+  from OpenStreetMap into `src/core/geodata/land-managers-<area>.json`.
+- Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
+  docs/SOURCES.md.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild will prepare the map in chunks and then
