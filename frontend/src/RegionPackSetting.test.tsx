@@ -154,7 +154,7 @@ const serving = (served: Record<string, string>, gate: Promise<void> = Promise.r
   }) as unknown as typeof fetch;
 
 /** The popout as Settings holds it: what is kept read again after each change. */
-function Popout({ list, fetcher, store }: { list: PackList; fetcher: typeof fetch; store: PackStore }) {
+function Popout({ list, fetcher, store }: { list: PackList | null; fetcher: typeof fetch; store: PackStore }) {
   const [onPhone, setOnPhone] = useState(() => keptPacks());
   return <RegionPackDialog open list={list} kept={onPhone} onClose={() => undefined} onKept={() => setOnPhone(keptPacks())} fetcher={fetcher} store={store} />;
 }
@@ -271,4 +271,28 @@ test("deleting a pack kept from an earlier map, whose row goes with it, leaves t
   const focused = screen.container.ownerDocument.activeElement;
   assert.equal(focused?.tagName, "BUTTON", `the focus is on ${focused?.tagName}`);
   assert.equal(focused, screen.button(/^Download all/));
+});
+
+test("no signal: deleting an area, whose row goes with it, leaves the focus on Delete all, then on Close", async () => {
+  const store = memoryStore();
+  const today = listOf({ "dc-nova": "dc", pittsburgh: "pgh" });
+  const served = serving({ "dc-nova": "dc", pittsburgh: "pgh" });
+  for (const pack of today.packs.filter((p) => p.id === "dc-nova" || p.id === "pittsburgh"))
+    assert.equal(await downloadPack(pack, today, served, store), "kept");
+  const screen = await render(<Popout list={null} fetcher={served} store={store} />);
+  const focused = () => screen.container.ownerDocument.activeElement;
+
+  const first = screen.button("Delete Washington and Northern Virginia");
+  first.focus();
+  await click(first);
+  await settle();
+  assert.equal(screen.all("button", "Delete Washington and Northern Virginia").length, 0, "the row went with its pack");
+  assert.equal(focused(), screen.button("Delete all"));
+
+  const last = screen.button("Delete Greater Pittsburgh");
+  last.focus();
+  await click(last);
+  await settle();
+  assert.equal(screen.all("button", "Delete all").length, 0, "nothing left to delete");
+  assert.equal(focused(), screen.button("Close"));
 });

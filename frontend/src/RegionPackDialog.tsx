@@ -92,7 +92,11 @@ export function RegionPackDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!refocus.current || !dialog || dialog.contains(document.activeElement)) return;
-    dialog.querySelector<HTMLElement>(`[data-focus="${CSS.escape(refocus.current)}"]`)?.focus();
+    // Where that one is missing too (with no signal there is no Download all or Update all): Delete all, else Close.
+    const target = [refocus.current, "*all", "*close"]
+      .map((key) => dialog.querySelector<HTMLElement>(`[data-focus="${CSS.escape(key)}"]`))
+      .find((el) => el);
+    target?.focus();
     refocus.current = null;
   });
 
@@ -293,7 +297,7 @@ export function RegionPackDialog({
                 {PACK_DELETE_ALL}
               </button>
             )}
-            <button type="button" className="secondary" onClick={onClose}>
+            <button type="button" className="secondary" data-focus="*close" onClick={onClose}>
               {PACK_CLOSE}
             </button>
           </div>
