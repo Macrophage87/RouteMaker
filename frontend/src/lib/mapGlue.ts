@@ -143,7 +143,11 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
   if (!map.getSource(MASS_SOURCE_ID)) map.addSource(MASS_SOURCE_ID, massSource(origin));
   // The approved Mass Ride hazards (massStyle.js hazardLayers): empty until MapView is given them.
   if (!map.getSource(HAZARD_SOURCE_ID)) map.addSource(HAZARD_SOURCE_ID, { type: "geojson", data: EMPTY_HAZARDS });
-  const firstSymbol = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+  // Under the base map's own first label, not an overlay's: the contours (lib/topoLines.ts), added first when they
+  // are on at load, sit under the base map's roads with labels of their own, and the stress lines put under those
+  // were drawn under the roads, water and buildings (2026-12-20: no colors with topo lines on).
+  const symbols = map.getStyle().layers.filter((layer) => layer.type === "symbol");
+  const firstSymbol = (symbols.find((layer) => layer.source === BASEMAP_SOURCE_ID) ?? symbols[0])?.id;
   // Just over the base map's last layer (its top label), under whatever the app added already (a route up first).
   // Not counting the street names, which a ride lifts over the route (lib/rideLabelOrder.ts): over them the trail
   // names would go home over the route after the ride.
