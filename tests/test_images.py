@@ -750,6 +750,76 @@ def test_the_dockerignore_keeps_the_host_virtualenv_and_env_out_of_the_context()
     assert required <= ignored, f".dockerignore is missing: {sorted(required - ignored)}"
 
 
+def _dockerignore_rules() -> list[tuple[bool, re.Pattern[str]]]:
+    """(exception, regex) per .dockerignore line, as Docker reads them: `*` and
+    `?` stay inside one path segment, `**` crosses them, a later line wins."""
+    rules = []
+    for raw in (REPO / ".dockerignore").read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        exception = line.startswith("!")
+        pattern = line.lstrip("!").strip().strip("/")
+        regex = ""
+        i = 0
+        while i < len(pattern):
+            if pattern.startswith("**", i):
+                regex += ".*"
+                i += 2
+            elif pattern[i] == "*":
+                regex += "[^/]*"
+                i += 1
+            elif pattern[i] == "?":
+                regex += "[^/]"
+                i += 1
+            elif pattern[i] == "[":
+                end = pattern.index("]", i)
+                regex += pattern[i : end + 1]
+                i = end + 1
+            else:
+                regex += re.escape(pattern[i])
+                i += 1
+        rules.append((exception, re.compile(regex + "$")))
+    return rules
+
+
+def _dockerignored(path: str, rules: list[tuple[bool, re.Pattern[str]]]) -> bool:
+    """Whether the build context leaves `path` out. A pattern that matches a
+    parent directory matches everything under it, as in Docker's matcher."""
+    parts = path.split("/")
+    prefixes = ["/".join(parts[: n + 1]) for n in range(len(parts))]
+    ignored = False
+    for exception, regex in rules:
+        if any(regex.match(prefix) for prefix in prefixes):
+            ignored = not exception
+    return ignored
+
+
+@pytest.mark.parametrize("dockerfile", sorted((REPO / "docker").glob("*.Dockerfile")), ids=str)
+def test_every_copy_source_survives_the_dockerignore(dockerfile: Path) -> None:
+    """A COPY of a file the .dockerignore leaves out of the context fails the
+    build on that line, though the file is in the repository (the junction
+    brief, 0.45.0). Directories are checked file by file, as git tracks them."""
+    rules = _dockerignore_rules()
+    lost = []
+    for sources, _ in Dockerfile(dockerfile).copies():
+        for source in sources:
+            source = source.rstrip("/")
+            files = [source]
+            if (REPO / source).is_dir():
+                listed = subprocess.run(
+                    ["git", "-C", str(REPO), "ls-files", "--", source],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout.split()
+                # A tracked byproduct the context drops on purpose (.pyc, logs)
+                # is not what the COPY is for; the directory itself must arrive.
+                files = [source] + [f for f in listed if not f.endswith((".pyc", ".log"))]
+            lost += [f for f in files if _dockerignored(f, rules)]
+    assert not lost, f"{dockerfile.name} copies paths .dockerignore leaves out: {lost[:20]}"
+
+
 def test_no_pulled_image_floats() -> None:
     """The rule the list above is written to, rather than a property of how it
     happens to be spelled today. `latest` is a moving target and a bare name

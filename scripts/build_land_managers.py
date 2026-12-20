@@ -149,7 +149,8 @@ def main() -> int:
                 continue
         else:
             lon, lat = p["cluster_lonlat"]
-            w, s_, e, n = lon - CLUSTER_HALF, lat - CLUSTER_HALF, lon + CLUSTER_HALF, lat + CLUSTER_HALF
+            w, e = lon - CLUSTER_HALF, lon + CLUSTER_HALF
+            s_, n = lat - CLUSTER_HALF, lat + CLUSTER_HALF
             rings = [[[w, s_], [e, s_], [e, n], [w, n], [w, s_]]]
         rings = _clip(rings, area["boxes"])
         words = sorted({p["name"].lower(), *(w.lower() for w in p.get("words") or ())})
