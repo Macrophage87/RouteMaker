@@ -62,7 +62,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
   category, by `scripts/build_places.py`); and its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
-  the markers on the map, by `scripts/build_trail_miles.py`). The water file also holds bike repair stands and
+  the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
+  National Park Service's "Mount Vernon Trail Mile 0"
+  (<https://www.nps.gov/places/mount-vernon-trail-mile-0.htm>), the Montour Trail Council's
+  posts map (<https://montourtrail.org/maps-v-2/>) and gaptrail.org's "150 miles"
+  (<https://gaptrail.org/>), each read 2026-12-20). The water file also holds bike repair stands and
   bike shops (`scripts/build_water_restrooms.py`). The layer's Throne smart
   restrooms are not OSM: a hand list, `frontend/src/amenity-data/throne-restrooms.json`, each
   unit with its city, county, parks or news source URL and the date read (2026-10-11), placed
@@ -95,8 +99,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Publisher: Protomaps (<https://protomaps.com/>); the data in the archive is
   OpenStreetMap's (above), with Natural Earth (<https://www.naturalearthdata.com/>, public
   domain) for the low-zoom land, water and boundaries. Acknowledgements credits both.
-- Version: the daily build `20260926` (`PROTOMAPS_BUILD` in `scripts/fetch_basemap.sh`,
-  <https://build.protomaps.com/20260926.pmtiles>), cut to the region; retrieved 2026-09-26.
+- Version: the daily build `20261218` (`PROTOMAPS_BUILD` in `scripts/fetch_basemap.sh`,
+  <https://build.protomaps.com/20261218.pmtiles>), cut to the region; retrieved 2026-12-19.
   The style package is `@protomaps/basemaps` 5.7.2 (`frontend/package.json`).
 - Licence: `@protomaps/basemaps` is BSD-3-Clause (in the shipped `licenses.txt`).
 - Records: docs/DEPLOYMENT.md (`scripts/fetch_basemap.sh`); docs/OPERATIONS.md, "The
@@ -827,10 +831,33 @@ No credit: nothing from these is used.
   its undocumented map endpoints and its points values (OWNER-DECISIONS 451).
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; docs/DEVELOPMENT.md, "Bikeshare".
 
+## POGOH
+
+- Credit: `POGOH`
+- Dataset: station information, station status and vehicle types from POGOH's official GBFS 2.3
+  feed (discovery feed <https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json>, all
+  its feeds on the same host; about 60 docks with classic bikes and e-bikes, 2026-12-19). From
+  v0.45.0 its docks are drawn on the map with Capital Bikeshare's, under the same Layers switch and
+  with the same defaults (on in the bikeshare ride types), for the rider's map view only,
+  as Capital Bikeshare's are (`core.micromobility`, GET /api/bikeshare/docks: a bounded view, capped
+  counts, nothing kept), and it is asked only for a view near Pittsburgh. A dock's e-bikes are its
+  electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
+  (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
+  not 0. Not used for routing: the Bikeshare ride types plan with Capital
+  Bikeshare only. The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
+- Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
+  no logo, no wording of affiliation or endorsement.
+- Licence: CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). That is the label on the
+  Mobility Database's listing of the feed (<https://mobilitydatabase.org/feeds/gbfs/gbfs-pittsburgh>);
+  the feed itself carries no `license_url`. The owner confirmed the licence on 2026-12-19 ("It's
+  CC-BY 4.0"). Attribution required: the map's credits name "POGOH (CC BY 4.0)", linked to the
+  licence, and a dock's card says "Source: POGOH open data." Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
 ## Other bikeshare and e-bike operators (left out)
 
-Capital Bikeshare is the only service on the map and the only one routing uses
-(`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
+Capital Bikeshare is the only service routing uses; it and Pittsburgh's POGOH are the services on
+the map (`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
 programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 - Lime: its feed is internal-only; there is no public feed with terms to use.
@@ -838,7 +865,7 @@ programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 Neither is listed, fetched or shown, and the Layers sheet has no switch for either. Another
 operator is added only once its public GBFS feed and its licence or terms have been read, the owner
-has confirmed them (as for Capital Bikeshare), and a section for it is added here with its Credit,
+has confirmed them (as for Capital Bikeshare and POGOH), and a section for it is added here with its Credit,
 Dataset and Licence lines; then it is listed with `licensed` set in `core.micromobility`
 (tests/test_micromobility.py holds every licensed operator to its section here). A feed whose terms
 do not allow display stays out.
@@ -1026,6 +1053,9 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
     - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
     - USFS, Monongahela National Forest, Alerts, <https://www.fs.usda.gov/r09/monongahela/alerts> (`monnf`)
+    - PennDOT District 9, Detours, <https://www.pa.gov/agencies/penndot/regional-offices/district-9/detours> (`pdd9det`; added 2026-12-20)
+    - Ross Township news flash, <https://www.ross.pa.us/CivicAlerts.aspx> (`ross`; added 2026-12-20)
+    - Butler Freeport Community Trail Council, Notices, <https://butlerfreeporttrail.org/category/notices/> (`bfct`; added 2026-12-20)
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -2046,3 +2076,19 @@ boundaries; core/report_log.py).
   the PC's Virginia map (pages and boxes read 2026-12-12; `LAND_MANAGERS["virginia"]` in
   `src/routemaker/more_links.py`). A name another place shares (Belle Isle) or a long trail
   that leaves the manager's land (the Tuscarora) counts only inside its box. Links only.
+- **Western Maryland, Pittsburgh and West Virginia trail land managers** (the owner, 2026-12-20:
+  "The new areas still point to MORE, which isn't correct"): 118 places, each linked to its
+  manager's own page (state parks and forests of Pennsylvania, Maryland and West Virginia,
+  Allegheny, Beaver, Washington and Westmoreland counties, Pittsburgh Parks, the PA Game
+  Commission, WV DNR, the U.S. Forest Service, the U.S. Fish and Wildlife Service, the National
+  Park Service, towns and land trusts), read 2026-12-20. A trail is placed by the
+  OpenStreetMap outline of the place that holds it (OSM, read 2026-12-20), the smallest where
+  two do; a place's name counts only inside its outline. Unplaced trails get no link.
+  `src/core/geodata/land-managers-western-md-pittsburgh.json`, written by
+  `scripts/build_land_managers.py`. Links only.
+- **More Virginia trail land managers** (the owner, 2026-12-20, as above): 75 more places in
+  Virginia beyond the home box (Virginia State Parks, the George Washington National Forest,
+  Shenandoah National Park, NPS battlefields, Virginia DWR and Forestry, Richmond, Henrico,
+  Chesterfield, Hanover, Albemarle, Charlottesville, Harrisonburg, Williamsburg, Newport News and
+  other parks), placed by their OpenStreetMap outlines as above, read 2026-12-20;
+  `src/core/geodata/land-managers-virginia.json`. Links only.

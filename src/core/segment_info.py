@@ -301,8 +301,8 @@ ACCESS_WORDS = {
     "mtb": (
         False,
         "Closed: a mountain-bike trail, not used for routes except by the Mountain Bike,"
-        " Gravel and Mountain Goat ride types (drawn on a ticked white edge, by level, when the"
-        " Mountain-bike trails map layer is on)",
+        " Gravel and Mountain Goat ride types (shown with trail signs when the"
+        " Mountain-bike trails layer is on)",
     ),
     "dismount": (False, "Closed: a long walk-your-bike stretch"),
     "sac_scale": (False, "Closed: a rough hiking trail"),
@@ -1501,12 +1501,11 @@ def more_link(row: dict, router: dict) -> dict | None:
     area = point = None
     if row.get("on_lon") is not None and row.get("on_lat") is not None:
         point = (float(row["on_lon"]), float(row["on_lat"]))
-        # A joined area (Virginia) is part of the home map, but MORE's guide stops short of
-        # it: its trails link to their land managers, as another area's do.
-        # Only a joined area with land managers listed leaves MORE (Western Maryland's
-        # trails keep MORE's guide until it has its own list).
-        joined = coverage.joined_area_of(*point)
-        area = joined if joined in more_links.LAND_MANAGERS else coverage.area_of(*point)
+        # A joined area (Virginia, Western Maryland and Pittsburgh) is part of the home map,
+        # but MORE's guide stops short of it: its trails link to their land managers, as
+        # another area's do, or to nothing. The owner, 2026-12-20: "The new areas still point
+        # to MORE, which isn't correct."
+        area = coverage.joined_area_of(*point) or coverage.area_of(*point)
     return more_links.link_for(
         row.get("mtb_name"), row.get("trail_name"), router.get("name"), area=area, point=point
     )

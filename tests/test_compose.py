@@ -668,3 +668,19 @@ def test_the_android_app_link_settings_reach_the_api() -> None:
     env = COMPOSE["services"]["api"]["environment"]
     assert env["ANDROID_APP_ID"] == "${ANDROID_APP_ID:-}"
     assert env["ANDROID_CERT_SHA256"] == "${ANDROID_CERT_SHA256:-}"
+
+
+def _runs_postgres(service: dict) -> bool:
+    image = str(service.get("image", ""))
+    return "postgis/postgis" in image or "postgres:" in image
+
+
+def test_every_postgres_service_runs_under_an_init() -> None:
+    # Without an init the postmaster is PID 1 and reaps the healthcheck's orphaned pg_isready,
+    # whose exit code 2 it takes for a crashed backend: a full reset and crash recovery.
+    overlay = yaml.load((REPO / "compose.beta.yaml").read_text(), Loader=yaml.BaseLoader)
+    postgres = [name for name, service in SERVICES.items() if _runs_postgres(service)]
+    assert "postgis" in postgres
+    for name in postgres:
+        assert SERVICES[name].get("init") is True, name
+        assert overlay["services"].get(name, {}).get("init", "true") == "true", name

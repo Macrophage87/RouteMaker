@@ -3499,7 +3499,10 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     hard_stop = ctx.deadline.at - REFINE_TRACE_RESERVE_S
     if ctx.stop_at is not None:
         hard_stop = min(hard_stop, ctx.stop_at)
-    stop_at = min(routing.clock() + ctx.search_budget_s, hard_stop)
+    # Longer in the later look (`core.calmer_later`), still within the plan's own deadline; a
+    # long plan's leg (`stop_at`) has its share of the look's longer budget already.
+    scale = routing.search_scale() if ctx.stop_at is None else 1.0
+    stop_at = min(routing.clock() + ctx.search_budget_s * scale, hard_stop)
     # The Traffic-wins guard's reference, in rated metres (61, 409: `rated_exposure_m`).
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
@@ -5347,7 +5350,10 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
         if points and haversine(Point(*points[-1]), Point(lon, lat)) < LOOP_SAMPLE_M:
             continue
         points.append((lon, lat))
-    stop_at = min(routing.clock() + LOOP_BUDGET_S, ctx.deadline.at - REFINE_TRACE_RESERVE_S)
+    stop_at = min(
+        routing.clock() + LOOP_BUDGET_S * routing.search_scale(),
+        ctx.deadline.at - REFINE_TRACE_RESERVE_S,
+    )
     best: tuple[tuple, dict, Analysis, int, float] | None = None
     # The ways back that ride a private drive the router's own does not (`fit_round.
     # adds_through`), each (its vias, its exclusions, its reading): never kept, and the

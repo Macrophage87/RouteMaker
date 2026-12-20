@@ -77,6 +77,14 @@ def test_none_within_reach_and_other_structures() -> None:
     assert osm_place.structure_at(elements, "bridge", "", [HIT]) is None
 
 
+def test_a_tunnel_is_a_structure() -> None:
+    # "Big Savage Tunnel to Close for Winter" (the GAP, 2026-12-20).
+    assert "tunnel" in osm_place.STRUCTURES
+    elements = _elements(near_bridge_tags={"bridge": "no", "tunnel": "yes"})
+    assert osm_place.structure_at(elements, "tunnel", "", [HIT])
+    assert osm_place.structure_at(elements, "bridge", "", [HIT]) is None
+
+
 def test_a_named_trail_takes_its_own_bridge_and_never_passes_a_nearer_one() -> None:
     elements = _elements(second_near_at=90)  # two about as near: not clear by place alone
     assert osm_place.structure_at(elements, "bridge", "", [HIT]) is None

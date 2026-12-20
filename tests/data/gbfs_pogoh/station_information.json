@@ -1,0 +1,37 @@
+{
+ "last_updated": 1797672586,
+ "ttl": 27,
+ "version": "2.3",
+ "data": {
+  "stations": [
+   {
+    "station_id": "2",
+    "name": "Eliza Furnace Trail & Swineburne St",
+    "lat": 40.42583,
+    "lon": -79.953476,
+    "capacity": 15
+   },
+   {
+    "station_id": "3",
+    "name": "Centre Ave & Addison St",
+    "lat": 40.4445,
+    "lon": -79.978292,
+    "capacity": 0
+   },
+   {
+    "station_id": "7",
+    "name": "Liberty Ave & Gross St",
+    "lat": 40.459707,
+    "lon": -79.945209,
+    "capacity": 15
+   },
+   {
+    "station_id": "9",
+    "name": "South Side Trail & S 4th St",
+    "lat": 40.431336,
+    "lon": -79.995106,
+    "capacity": 15
+   }
+  ]
+ }
+}

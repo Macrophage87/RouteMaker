@@ -13,8 +13,12 @@ view for the map, not the data handed on as a dataset (the Capital Bikeshare Dat
 Agreement forbids hosting or distributing the data as a stand-alone dataset; docs/SOURCES.md).
 A free bike's id is never passed on, and its position is rounded to about 36 ft (11 m).
 
-The operators (`OPERATORS`): Capital Bikeshare only, shown by default and the only one routing
-uses. Lime and Veo were left out (the owner, 2026-10-15): Lime's feed is internal-only and Veo
+The operators (`OPERATORS`): Capital Bikeshare, shown by default and the only one routing uses,
+and, from v0.45.0, Pittsburgh's POGOH (CC BY 4.0, confirmed by the owner 2026-12-19), on the map
+only, with Capital Bikeshare's defaults (one Layers switch shows both). Each operator has an
+`area` and is asked only for a view that meets it, so a view of DC never contacts POGOH and one
+of Pittsburgh never contacts Capital Bikeshare.
+Lime and Veo were left out (the owner, 2026-10-15): Lime's feed is internal-only and Veo
 publishes no data terms, so neither has terms that allow display (docs/SOURCES.md). Another
 operator is added only once its licence has been read, confirmed by the owner and recorded in
 docs/SOURCES.md, with `licensed` set here (tests/test_micromobility.py holds every licensed
@@ -56,6 +60,9 @@ class Operator:
     # Docked (stations) as well as free bikes.
     docked: bool
     credit: str
+    # Where its docks are (west, south, east, north, with room to grow): a view outside it is not
+    # asked of its feed. None: anywhere.
+    area: tuple[float, float, float, float] | None = None
 
 
 OPERATORS: tuple[Operator, ...] = (
@@ -70,6 +77,26 @@ OPERATORS: tuple[Operator, ...] = (
         on_by_default=True,
         docked=True,
         credit=gbfs.CREDIT,
+        # Its docks run from Reston and Tysons to Bowie, Gaithersburg to National Harbor and
+        # Mount Vernon (about -77.40 to -76.84, 38.70 to 39.15); the box gives room for more.
+        area=(-77.6, 38.6, -76.6, 39.3),
+    ),
+    Operator(
+        id="pogoh",
+        name="POGOH",
+        initial="P",
+        colour="#00416b",
+        discovery_url="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json",
+        hosts=frozenset({"pittsburgh.publicbikesystem.net"}),
+        licensed=True,  # docs/SOURCES.md, "POGOH" (CC BY 4.0; the owner, 2026-12-19)
+        # As Capital Bikeshare's: one Layers switch shows both. False gives POGOH a switch of its
+        # own, off by default (lib/bikeshareSection.ts).
+        on_by_default=True,
+        docked=True,
+        credit="POGOH",
+        # Its 59 docks lie within -80.02 to -79.89, 40.41 to 40.48 (2026-12-19); the box gives
+        # 11 to 13 mi (18 to 21 km) of room each way for new docks (our default, unmeasured).
+        area=(-80.25, 40.25, -79.65, 40.65),
     ),
 )
 BY_ID = {o.id: o for o in OPERATORS}
@@ -126,6 +153,15 @@ def parse_bbox(text: str) -> Box:
     return west, south, east, north
 
 
+def serves(operator: Operator, box: Box) -> bool:
+    """Whether the view meets the operator's area (always, for one with none)."""
+    if operator.area is None:
+        return True
+    west, south, east, north = box
+    a_west, a_south, a_east, a_north = operator.area
+    return west <= a_east and a_west <= east and south <= a_north and a_south <= north
+
+
 def _inside(lon: float, lat: float, box: Box) -> bool:
     west, south, east, north = box
     return west <= lon <= east and south <= lat <= north
@@ -168,8 +204,8 @@ def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
                 station.name,
                 station.lon,
                 station.lat,
-                status.classic,
-                min(status.ebikes, status.bikes),
+                status.classic if status.ebikes_known else None,
+                min(status.ebikes, status.bikes) if status.ebikes_known else None,
                 status.docks,
                 False,
             )

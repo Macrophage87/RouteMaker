@@ -44,6 +44,19 @@ export class ViaMarks {
   // Plan's "Exact spot", sent as `exact_points` by the points' places now (exactIndices), so it stays right however
   // points are added, removed or put in order.
   private readonly exacts = new WeakSet<LonLat>();
+  // A pair picked this visit from a search result or on the map, never from a link, a saved or shared route, a file,
+  // a ride or the location (App.tsx): the later look may keep five minutes only for these (lib/calmerLater.ts
+  // typedPlaces; the owner, 2026-12-19). Kept through copies as a kind is.
+  private readonly picks = new WeakSet<LonLat>();
+
+  /** Whether this pair was picked this visit from a search result or on the map. */
+  isPicked = (point: LonLat): boolean => this.picks.has(point);
+
+  /** Marks a pair as picked from a search result or on the map, and gives it back. */
+  picked(point: LonLat): LonLat {
+    this.picks.add(point);
+    return point;
+  }
 
   /** Whether this pair is planned from or to exactly where it sits (Plan's "Exact spot"). */
   isExact = (point: LonLat): boolean => this.exacts.has(point);
@@ -108,9 +121,10 @@ export class ViaMarks {
     return points;
   }
 
-  // A new pair in an old one's place keeps its name and icon, and whether it is exact.
+  // A new pair in an old one's place keeps its name and icon, and whether it is exact or picked.
   private keepLabels(from: LonLat, to: LonLat): void {
     if (this.isExact(from)) this.exact(to);
+    if (this.isPicked(from)) this.picked(to);
     this.named(to, this.nameOf(from));
     this.setIcon(to, this.iconOf(from));
     this.setDetails(to, this.detailsOf(from));

@@ -2,16 +2,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { contrastRatio } from "../stressStyle.js";
-import { BikeshareSection } from "./bikeshareSection.ts";
 import { setCatalogForTest, setLanguageForTest } from "./i18n.ts";
 import {
   BIKE_ICON,
   BOLT_ICON,
   BUBBLE_EDGE,
   BUBBLE_ICON,
+  CLOSED_COLOUR,
   DOCKS_ALL_OFF,
   DOCKS_UNAVAILABLE,
   DOCKS_ZOOM_IN,
@@ -29,7 +27,9 @@ import {
   SPACE_ICON,
   closedLabel,
   dockCard,
+  dockColour,
   dockCounts,
+  dockKey,
   docksBox,
   docksGeoJson,
   docksImages,
@@ -85,8 +85,11 @@ test("the answer is checked: bad rows are dropped, names filled, counts kept nul
   assert.equal(parsed.free_bikes.length, 1);
   assert.deepEqual(
     parsed.operators.map((o) => o.id),
-    ["cabi"],
+    ["cabi", "pogoh"],
   );
+  // A dock with no operator is Capital Bikeshare's (a server from before v0.45.0); one with an operator keeps it.
+  assert.equal(parsed.docks[0].operator, "cabi");
+  assert.equal(parseDocks({ ...answer, docks: [{ ...answer.docks[0], operator: "pogoh" }] })!.docks[0].operator, "pogoh");
   assert.equal(parseDocks({ docks: [] }), null);
 });
 
@@ -114,29 +117,36 @@ test("the section's status line", () => {
   assert.equal(docksStatus(parsed, true, 14, true), "");
 });
 
-test("choices: Capital Bikeshare, the only service, on by default, kept on the device; only licensed ones are asked for", () => {
-  // Lime and Veo were left out (the owner, 2026-10-15): neither has usable terms.
+test("choices: Capital Bikeshare and POGOH on by default, kept on the device; only licensed ones are asked for", () => {
+  // Lime and Veo were left out (the owner, 2026-10-15): neither has usable terms. POGOH is CC BY 4.0 (2026-12-19).
   assert.deepEqual(
     KNOWN_OPERATORS.map((o) => o.id),
-    ["cabi"],
+    ["cabi", "pogoh"],
   );
   const kept = new Map<string, string>();
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: true });
-  saveOperatorChoices({ cabi: false }, store);
-  assert.deepEqual(JSON.parse(kept.get(OPERATORS_PREF_KEY)!), { cabi: false });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: true, pogoh: true });
+  saveOperatorChoices({ cabi: false, pogoh: false }, store);
+  assert.deepEqual(JSON.parse(kept.get(OPERATORS_PREF_KEY)!), { cabi: false, pogoh: false });
   assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), []);
+  // Switched off before POGOH came (v0.45.0): POGOH, with the same defaults, stays off with it, and on with it.
+  kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: false }));
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: false, pogoh: false });
+  kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: true }));
+  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), ["cabi", "pogoh"]);
+  // With defaults of its own (off), a service added since keeps them, whatever the others' kept choice.
+  const ownSwitch = KNOWN_OPERATORS.map((o) => (o.id === "pogoh" ? { ...o, on_by_default: false } : o));
+  assert.deepEqual(readOperatorChoices(ownSwitch, store), { cabi: true, pogoh: false });
   // A device that kept Lime or Veo switched on from before: the old choices are ignored.
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: true, lime: true, veo: true }));
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: true });
-  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), ["cabi"]);
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: true, pogoh: true });
   // A service the server says is not licensed is never asked for, even switched on.
   const other = { id: "other", name: "Other", initial: "O", colour: "#000000", licensed: false, on_by_default: false, docked: false };
   const told = mergeOperators(KNOWN_OPERATORS, [other]);
   assert.deepEqual(operatorsToAsk({ cabi: true, other: true }, told), ["cabi"]);
   assert.deepEqual(operatorsToAsk({ cabi: true, other: true }, mergeOperators(KNOWN_OPERATORS, [{ ...other, licensed: true }])), ["cabi", "other"]);
   kept.set(OPERATORS_PREF_KEY, "garbage");
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: true });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), { cabi: true, pogoh: true });
   const throwing = {
     getItem: () => {
       throw new Error("blocked");
@@ -145,37 +155,82 @@ test("choices: Capital Bikeshare, the only service, on by default, kept on the d
       throw new Error("blocked");
     },
   };
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, throwing), { cabi: true });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, throwing), { cabi: true, pogoh: true });
   assert.doesNotThrow(() => saveOperatorChoices({ cabi: true }, throwing));
 });
 
 test("choices: off by default outside the bikeshare ride types, that choice kept apart (the owner, 2026-10-17)", () => {
   const kept = new Map<string, string>();
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: false });
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, true), { cabi: true });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: false, pogoh: false });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, true), { cabi: true, pogoh: true });
   // A choice kept from before this change was made in the bikeshare ride types, and stays theirs.
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: true }));
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: false });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: false, pogoh: false });
   // Switched on outside them: kept for the other ride types only.
-  saveOperatorChoices({ cabi: true }, store, false);
-  assert.deepEqual(JSON.parse(kept.get(OTHER_RIDES_PREF_KEY)!), { cabi: true });
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: true });
-  saveOperatorChoices({ cabi: false }, store, true);
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: true });
-  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, true), { cabi: false });
+  saveOperatorChoices({ cabi: true, pogoh: true }, store, false);
+  assert.deepEqual(JSON.parse(kept.get(OTHER_RIDES_PREF_KEY)!), { cabi: true, pogoh: true });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: true, pogoh: true });
+  saveOperatorChoices({ cabi: false, pogoh: false }, store, true);
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, false), { cabi: true, pogoh: true });
+  assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, true), { cabi: false, pogoh: false });
 });
 
-test("the operators here are the server's (core.micromobility.OPERATORS), Capital Bikeshare alone licensed and on", () => {
-  const py = readFileSync(new URL("../../../src/core/micromobility.py", import.meta.url), "utf8");
-  for (const o of KNOWN_OPERATORS) {
-    const block = new RegExp(`id="${o.id}",\\s*name="${o.name}",\\s*initial="${o.initial}",\\s*colour="${o.colour}"`);
-    assert.match(py, block, o.id);
-  }
+test("the operators: both licensed and on by default, drawn as the server's docks answer names them", () => {
+  // The same names, initials and colours as tests/test_micromobility.py's test_the_endpoint_answers_the_view
+  // holds GET /api/bikeshare/docks to.
   assert.deepEqual(
-    KNOWN_OPERATORS.filter((o) => o.licensed || o.on_by_default).map((o) => o.id),
-    ["cabi"],
+    Object.fromEntries(KNOWN_OPERATORS.map((o) => [o.id, [o.name, o.initial, o.colour, o.licensed, o.on_by_default]])),
+    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true] },
   );
+  // The server's word wins over the list known here, and a service it adds is kept after them.
+  const told = [
+    { ...KNOWN_OPERATORS[1], colour: "#123456", initial: "G", on_by_default: false },
+    { id: "new", name: "New", initial: "N", colour: "#000000", licensed: true, on_by_default: false, docked: true },
+  ];
+  const merged = mergeOperators(KNOWN_OPERATORS, told);
+  assert.deepEqual(
+    merged.map((o) => [o.id, o.initial, o.colour, o.on_by_default]),
+    [
+      ["cabi", "C", "#c8102e", true],
+      ["pogoh", "G", "#123456", false],
+      ["new", "N", "#000000", false],
+    ],
+  );
+  assert.deepEqual(mergeOperators(KNOWN_OPERATORS, []), [...KNOWN_OPERATORS]);
+});
+
+test("POGOH's docks are drawn in its own navy, a white mark readable on it, and its count bubbles keep it", () => {
+  const pogoh = KNOWN_OPERATORS.find((o) => o.id === "pogoh")!;
+  assert.equal(pogoh.initial, "P");
+  assert.ok(contrastRatio(pogoh.colour, "#ffffff") >= 4.5);
+  const parsed = parseDocks({
+    availability: "live",
+    as_of: 1,
+    docks: [
+      { operator: "pogoh", id: "2", name: "Eliza Furnace Trail", lon: -79.95, lat: 40.43, classic: 7, ebikes: 3, docks: 4, closed: false },
+      { id: "2", name: "Union Station", lon: -77, lat: 38.9, classic: 1, ebikes: 0, docks: 1, closed: false },
+    ],
+    free_bikes: [],
+    operators: KNOWN_OPERATORS,
+    credit: ["POGOH"],
+  })!;
+  const geo = docksGeoJson(parsed.docks, KNOWN_OPERATORS) as { features: Array<{ properties: { id: string; o: number } }> };
+  // The same station id at two operators: two features, keyed by operator and id.
+  assert.deepEqual(
+    geo.features.map((f) => [f.properties.id, f.properties.o]),
+    [
+      ["pogoh:2", 1],
+      ["cabi:2", 0],
+    ],
+  );
+  assert.deepEqual(parsed.docks.map(dockKey), ["pogoh:2", "cabi:2"]);
+  assert.deepEqual(dockColour(KNOWN_OPERATORS), ["match", ["get", "o"], 1, pogoh.colour, "#c8102e"]);
+  const layers = docksLayers(KNOWN_OPERATORS);
+  const paint = (id: string) => layers.find((l) => l.id === id)!.paint as Record<string, unknown>;
+  assert.deepEqual(paint(DOCK_CLUSTERS)["circle-color"], dockColour(KNOWN_OPERATORS));
+  assert.deepEqual(paint(DOCK_POINTS)["circle-color"], ["case", ["get", "closed"], CLOSED_COLOUR, dockColour(KNOWN_OPERATORS)]);
+  assert.deepEqual((docksSource({}) as { clusterProperties: unknown }).clusterProperties, { o: ["max", ["get", "o"]] });
 });
 
 test("free e-bike colours and the label signs keep a white mark readable (WCAG 3:1 for graphics, 4.5:1 here)", () => {
@@ -199,7 +254,7 @@ test("the map: docks grouped below zoom 14, labelled with the three signs from 1
   assert.equal((labels.layout as Record<string, unknown>)["text-allow-overlap"], false, "colliding labels are thinned");
   assert.equal(layers.find((l) => l.id === FREE_POINTS)!.minzoom, DOCK_LABELS_ZOOM);
   const geo = docksGeoJson(parseDocks(answer)!.docks) as { features: Array<{ properties: Record<string, unknown> }> };
-  assert.deepEqual(geo.features[1].properties, { id: "s2", c: "0", e: "0", d: "1", closed: false }, "0 is shown as 0");
+  assert.deepEqual(geo.features[1].properties, { id: "cabi:s2", o: 0, c: "0", e: "0", d: "1", closed: false }, "0 is shown as 0");
   assert.equal(geo.features[3].properties.c, "?");
   const free = freeGeoJson([{ operator: "cabi", lon: 1, lat: 2 }], KNOWN_OPERATORS) as { features: Array<{ properties: Record<string, unknown> }> };
   assert.deepEqual(free.features[0].properties, { id: "0", op: "cabi", initial: "C" });
@@ -209,7 +264,7 @@ test("the signs are drawn: a white glyph on each colour", () => {
   const images = docksImages(KNOWN_OPERATORS, 2);
   assert.deepEqual(
     images.map(([id]) => id),
-    [BIKE_ICON, BOLT_ICON, SPACE_ICON, BUBBLE_ICON, "free-bike-cabi"],
+    [BIKE_ICON, BOLT_ICON, SPACE_ICON, BUBBLE_ICON, "free-bike-cabi", "free-bike-pogoh"],
   );
   for (const [id, raster] of images) {
     let white = 0;
@@ -248,23 +303,6 @@ test("each dock sits on a white bubble that holds the dot, under the dot, and is
   assert.ok(from > 0 && to < bubble.width && from < to, "the corners are kept, the middle stretches");
 });
 
-test("Layers: one service, so the section's own switch alone, with no list of one and no other service", () => {
-  const html = renderToStaticMarkup(createElement(BikeshareSection, { operators: KNOWN_OPERATORS, choices: { cabi: true }, onChange: () => {}, status: "" }));
-  assert.match(html, /<h3 id="bikeshare-heading">Bikeshare and e-bikes<\/h3>/);
-  assert.match(html, /role="switch" id="bikeshare-section-switch"[^>]*aria-checked="true"/);
-  assert.doesNotMatch(html, /type="checkbox"/);
-  assert.doesNotMatch(html, /Lime|Veo/);
-  assert.match(html, /Capital Bikeshare&#x27;s docks and e-bikes/);
-  const off = renderToStaticMarkup(createElement(BikeshareSection, { operators: KNOWN_OPERATORS, choices: { cabi: false }, onChange: () => {}, status: "" }));
-  assert.match(off, /aria-checked="false"/);
-  // A second licensed service, should the server name one: a switch each inside.
-  const two = [...KNOWN_OPERATORS, { id: "other", name: "Other", initial: "O", colour: "#000000", licensed: true, on_by_default: false, docked: false }];
-  const both = renderToStaticMarkup(createElement(BikeshareSection, { operators: two, choices: { cabi: true, other: false }, onChange: () => {}, status: "" }));
-  assert.equal((both.match(/type="checkbox"/g) ?? []).length, 2);
-  const sheets = readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8");
-  assert.match(sheets, /<BikeshareSection \{\.\.\.bikeshare\} \/>/);
-});
-
 test("App: shown whenever a licensed service is switched on, its default following the ride type", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const bikeshareRide = usesBikeshare\(preset\) \|\| preset === "bikeshare-transit";/);
@@ -273,6 +311,8 @@ test("App: shown whenever a licensed service is switched on, its default followi
   assert.match(app, /operatorsToAsk\(docksChoices, docksOperators\)/);
   assert.match(app, /const docksActive = docksAsk\.length > 0;/);
   assert.match(app, /<BikeshareDocksOverlay\s+active=\{docksActive\}/);
+  const sheets = readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8");
+  assert.match(sheets, /<BikeshareSection \{\.\.\.bikeshare\} \/>/);
 });
 
 test("a closed dock's word on the map is in the page's language where the map's font has its letters", () => {

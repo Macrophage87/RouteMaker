@@ -140,6 +140,10 @@ COPY --chown=root:root fixtures/cbd ./fixtures/cbd
 COPY --chown=root:root fixtures/mall_grounds ./fixtures/mall_grounds
 # The lean rater brief the re-rate agent gives Claude (core.rerate_agent), on the worker.
 COPY --chown=root:root docs/stress/briefs/RATER-BRIEF-LEAN.md ./docs/stress/briefs/RATER-BRIEF-LEAN.md
+# The junction brief and its regional notes the junction batch job gives Claude
+# (core.junction_batch), on the worker.
+COPY --chown=root:root docs/stress/briefs/JUNCTION-BRIEF-LEAN.md ./docs/stress/briefs/JUNCTION-BRIEF-LEAN.md
+COPY --chown=root:root docs/stress/briefs/regions ./docs/stress/briefs/regions
 # The rater runs' facts files (pipeline.rated_facts), read by the nightly check of pinned roads'
 # facts against the live map (core.rated_facts_live), on the worker.
 COPY --chown=root:root fixtures/rated-facts ./fixtures/rated-facts

@@ -449,7 +449,7 @@ test("go tap: a tap on the map in Go opens the spot's card, whose big Ride here 
   assert.doesNotMatch(tap, /goToRef/, "a tap alone never routes");
   assert.match(appFile, /onMapClick=\{onBike \|\| reviewing \? ignore : tapMap\}/);
   // Ride here is the old tap: goTo with the same name and as a pressed destination ("Destination set").
-  assert.match(appFile, /const goRouteHere = \(point: LonLat\) => void goToRef\.current\(point, goPlaceName\(namer\.name\(point\)\?\.name, point\), true\);/);
+  assert.match(appFile, /const goRouteHere = \(point: LonLat\) => void goToRef\.current\(VIA_MARKS\.picked\(point\), goPlaceName\(namer\.name\(point\)\?\.name, point\), true\);/);
   assert.match(appFile, /onRouteHere=\{mode === "go" \? goRouteHere : undefined\}/);
   // The card's Set as end is open with the location as Go's start, and routes the same way before the plan has a point.
   assert.match(appFile, /plan=\{\{ count: points\.length, loop: loopVias, startKnown: mode === "go" && goStart\.kind === "here" \}\}/);
