@@ -480,8 +480,102 @@ def test_a_look_gives_way_once_another_plan_takes_a_slot(monkeypatch) -> None:
         stop.check()
 
 
+def _pool(monkeypatch, total: int, free: int, options: int) -> None:
+    """Routing's pool as `_others_routing` reads it, with no database."""
+    monkeypatch.setattr(
+        ratelimit.CALMER_LATER_IN_FLIGHT.__class__, "total", property(lambda s: total)
+    )
+    monkeypatch.setattr(ratelimit, "deployment_free", lambda limit: free)
+    monkeypatch.setattr(ratelimit, "running", lambda limit: options)
+
+
+def test_route_options_beside_the_look_are_not_another_plan_but_a_full_pool_is(monkeypatch) -> None:
+    """Go asks for its route options as the route shows: the look waits them out rather than
+    give way to them, but where they leave no slot (beta's two) the next plan would be refused."""
+    _pool(monkeypatch, total=6, free=4, options=1)
+    assert not calmer_later._others_routing()
+    _pool(monkeypatch, total=6, free=3, options=1)
+    assert calmer_later._others_routing(), "a plan beside the look and the options"
+    _pool(monkeypatch, total=2, free=0, options=1)
+    assert calmer_later._others_routing(), "no slot left for a plan"
+
+
+def _timed_slot(monkeypatch, answers: list, options: list) -> tuple[Clock, list]:
+    """`_slot` on a clock of the test's: `answers` are take_background's in turn (None after),
+    `options` whether route options run at each try (False after)."""
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    monkeypatch.setattr(calmer_later.time, "sleep", lambda s: setattr(clock, "now", clock.now + s))
+    tries: list = []
+
+    def take(limit, client):
+        tries.append(clock.now)
+        return answers.pop(0) if answers else None
+
+    monkeypatch.setattr(ratelimit, "take_background", take)
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    monkeypatch.setattr(
+        calmer_later, "_options_running", lambda: options.pop(0) if options else False
+    )
+    return clock, tries
+
+
+def test_a_look_lets_the_route_options_start_and_waits_them_out(monkeypatch) -> None:
+    # Options running for 30 s, three times SLOT_WAIT_S, then the slot is free.
+    answers = [None] * 30 + [["slot"]]
+    clock, tries = _timed_slot(monkeypatch, answers, [True] * 30)
+    start = clock.now
+    assert calmer_later._slot(start + 120, 20.0) == ["slot"]
+    assert tries[0] == start + calmer_later.OPTIONS_GRACE_S, "the options start first"
+    assert clock.now - start > calmer_later.SLOT_WAIT_S + calmer_later.OPTIONS_GRACE_S
+
+
+def test_a_look_waits_for_route_options_only_while_it_still_fits(monkeypatch) -> None:
+    clock, tries = _timed_slot(monkeypatch, [], [True] * 1000)
+    start = clock.now
+    until = start + 120
+    assert calmer_later._slot(until, 20.0) is None
+    assert tries[-1] <= until - calmer_later.FINISH_S - 20.0
+
+
+def test_without_route_options_a_look_waits_only_slot_wait_s(monkeypatch) -> None:
+    clock, tries = _timed_slot(monkeypatch, [], [])
+    start = clock.now
+    assert calmer_later._slot(start + 120, 20.0) is None
+    assert tries[-1] - tries[0] <= calmer_later.SLOT_WAIT_S
+
+
 @db
 class TestSlots:
+    @override_settings(ROUTING_CONCURRENCY=2)
+    def test_route_options_are_never_refused_for_the_look_on_betas_pool_of_two(self) -> None:
+        assert ratelimit.NEIGHBOURS_IN_FLIGHT.outranks == ratelimit.CALMER_LATER_IN_FLIGHT.scope_id
+        look = ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
+        assert look
+        try:
+            options = ratelimit.take_background(ratelimit.NEIGHBOURS_IN_FLIGHT, 12345)
+            assert options, "the options take the other slot"
+            try:
+                assert ratelimit.running(ratelimit.NEIGHBOURS_IN_FLIGHT) == 1
+                assert calmer_later._others_routing(), "none left: the look gives way"
+            finally:
+                ratelimit.release(options)
+        finally:
+            ratelimit.release(look)
+
+    @override_settings(ROUTING_CONCURRENCY=2)
+    def test_the_look_takes_no_slot_while_route_options_run_on_betas_pool_of_two(self) -> None:
+        options = ratelimit.take_background(ratelimit.NEIGHBOURS_IN_FLIGHT, 12345)
+        assert options
+        try:
+            assert calmer_later._options_running()
+            assert (
+                ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
+                is None
+            )
+        finally:
+            ratelimit.release(options)
+
     @override_settings(ROUTING_CONCURRENCY=6)
     def test_a_look_gives_way_to_any_one_plan_on_a_pool_of_six(self) -> None:
         limit = ratelimit.CALMER_LATER_IN_FLIGHT
