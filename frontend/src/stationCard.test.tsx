@@ -172,32 +172,30 @@ test("a stop's card says its agency's credit under the times, in small text; Met
   assert.doesNotMatch(metro.screen.text(), /WMATA GTFS/);
 });
 
-function tapMap(container: HTMLElement, asked: string[][]) {
-  const map = standInMap(container) as unknown as Record<string, unknown>;
-  map.getLayer = () => ({});
-  map.queryRenderedFeatures = (_box: unknown, options: { layers: string[] }) => (asked.push(options.layers), []);
-  return map as unknown as maplibregl.Map;
-}
-
-test("a tap near a bus stop opens its card only with a transit ride type; other rail is always tappable", async () => {
+test("a short tap on a bus stop's ring opens its card with any ride type, as a station's does", async () => {
+  // The owner, 2026-12-20: "allow a short press to see busses like with the other transit".
+  clearStationTimes();
+  globalThis.fetch = (async () => new Response(JSON.stringify(TIMES("Ride On", "bus", "46", "Medical Center")), { status: 200 })) as typeof fetch;
   const screen = await renderHtml("");
-  for (const transitRide of [false, true]) {
-    const asked: string[][] = [];
-    const rail = attachRailInteraction(tapMap(screen.container, asked), {
-      station: () => undefined,
-      stations: [],
-      pennColour: "#8a6500",
-      visibility: () => ({ metro: true, marc: true }),
-      pointCount: () => 1,
-      stopTaps: () => transitRide,
-      onStationPoint: () => {},
-    });
-    rail.stationAt({ x: 100, y: 100 });
-    const layers = asked[0];
-    assert.ok(layers.includes("transit-rail-stops"));
-    assert.equal(layers.includes("transit-bus-stops"), transitRide);
-    assert.equal(layers.includes("transit-stop-names"), transitRide);
-  }
+  const map = standInMap(screen.container) as unknown as Record<string, unknown>;
+  map.getLayer = () => ({});
+  // The ring under the tap, found only where the tap asks the bus stops' layer.
+  map.queryRenderedFeatures = (_box: unknown, options: { layers: string[] }) =>
+    options.layers.includes("transit-bus-stops") ? [{ layer: { id: "transit-bus-stops" }, properties: { kind: "station", id: POLE.id } }] : [];
+  const rail = attachRailInteraction(map as unknown as maplibregl.Map, {
+    station: (id) => (id === POLE.id ? POLE : undefined),
+    stations: [],
+    pennColour: "#8a6500",
+    visibility: () => ({ metro: true, marc: true }),
+    pointCount: () => 1,
+    onStationPoint: () => {},
+  });
+  const found = rail.stationAt({ x: 100, y: 100 });
+  assert.equal(found?.station.name, "Rockville Pike & Edson Ln");
+  rail.openCard(found!);
+  await until(() => screen.all("list", "Buses").length === 1 && screen.get("list", "Buses").childElementCount > 0);
+  assert.match(screen.text(), /Rockville Pike & Edson Ln\s*Ride On/);
+  assert.match(spokenText(screen.get("list", "Buses")), /^bus 46 to Medical Center 5:42 pm/);
 });
 
 // The owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops".

@@ -248,3 +248,26 @@ class TestTheEndpoint:
         limit = ratelimit.TRANSIT_STOPS
         assert limit.scope not in {ratelimit.STATION_TIMES.scope, ratelimit.TILES.scope}
         assert limit.requests >= 60
+
+
+def test_a_name_a_feed_gives_in_capitals_is_said_as_it_is_written() -> None:
+    # The owner, 2026-12-20: "Some of the new transit stations are shown way too big": PRT's T
+    # stops came in capitals, on the map and on their cards.
+    said = {
+        "SOUTH HILLS JUNCTION STATION": "South Hills Junction Station",
+        "FALLOWFIELD STATION": "Fallowfield Station",
+        "BROADWAY AVE AT BELASCO": "Broadway Ave at Belasco",
+        "MCKEES ROCKS": "McKees Rocks",
+        "6TH ST AT PNC PARK": "6th St at PNC Park",
+        "RT 66S + RT 366": "Rt 66S + Rt 366",
+        "S GLEBE RD WB @ S MEADE ST FS": "S Glebe Rd WB @ S Meade St FS",
+        "ST VINCENT'S VILLA": "St Vincent's Villa",
+        "THE MALL": "The Mall",
+        "OWINGS DASH-IN MD 2": "Owings Dash-In MD 2",
+        "BWI AIRPORT": "BWI Airport",
+        # A name the feed writes as names are written is left as it is.
+        "Station Square": "Station Square",
+        "Penn Station MARC": "Penn Station MARC",
+        "123": "123",
+    }
+    assert {name: transit.plain_case(name) for name in said} == said
