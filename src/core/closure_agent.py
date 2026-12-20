@@ -15,9 +15,9 @@ other NPS unit in our areas by its alerts alone (`nps_alerts_all`, `routemaker.n
   gives them (`SCHEMA`). An unchanged page costs nothing; at most `CALLS_PER_DAY` asks a day. The
   page is the evidence: only what it says.
 - **Placing.** Each closure is drawn along its way between its two places from OpenStreetMap
-  (`routemaker.osm_place.between`; the C&O towpath and the GAP by their mileposts,
-  `park_alerts.trail_lines`; a closed bridge, boardwalk, underpass, ford or tunnel at one place by
-  `osm_place.spot`, v0.33.1).
+  (`routemaker.osm_place.between`; the C&O towpath, the GAP and any trail with a mile line by
+  their mileposts, `park_alerts.trail_lines`; a closed bridge, boardwalk, underpass, ford or
+  tunnel at one place by `osm_place.spot`, v0.33.1).
   What cannot be drawn is left out and counted in the run line: never guessed.
 - **Closing.** Each drawn closure is an agent closure (`core.reviewed_closures`, "Agent
   closures", the owner's rule of 2026-11-28: any alert that can be placed goes in, dated or not,
@@ -513,8 +513,9 @@ For each closure give:
   place's name alone ("Storm Dr." for "at the end of Storm Dr."), to_place is "" (also where the
   other end is named only loosely, like "the school campus"), and way is the trail's name, or the
   park's where the page names no trail. Otherwise "".
-- mileposts: for the C&O Canal towpath or the Great Allegheny Passage (GAP), the two mileposts
-  that bound it, e.g. [4.7, 5.2]; one mile as [88, 88]; otherwise [].
+- mileposts: for the C&O Canal towpath, the Great Allegheny Passage (GAP) or any trail the page
+  places by its mileposts, the two mileposts that bound it, e.g. [4.7, 5.2]; one mile as [88, 88];
+  otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
   where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
@@ -930,6 +931,11 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
     miles = [float(m) for m in found.get("mileposts") or [] if isinstance(m, int | float)]
     if source.key in pa.MILE_TRAILS and miles:
         return pa.trail_lines(source.key, min(miles), max(miles)) or None
+    if miles and way:
+        # Another trail with a mile line (trail-miles.json); else its cross streets, below.
+        lines = pa.trail_lines(way, min(miles), max(miles))
+        if lines:
+            return lines
     first = str(found.get("from_place") or "").strip()
     second = str(found.get("to_place") or "").strip()
     structure = str(found.get("structure") or "").strip()
