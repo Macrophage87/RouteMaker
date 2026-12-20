@@ -296,7 +296,7 @@ export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[],
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");
 export const DOCKS_ZOOM_IN = t("Zoom in to see bikeshare docks.");
 export const DOCKS_ALL_OFF = t("Bikeshare docks are off: switch them on to see the bikes.");
-export const DOCKS_HINT = t("Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.");
+export const DOCKS_HINT = t("Capital Bikeshare and POGOH docks and e-bikes. On in bikeshare ride types.");
 export const DOCKS_SECTION_TITLE = t("Bikeshare and e-bikes");
 
 /** The section's status line. */

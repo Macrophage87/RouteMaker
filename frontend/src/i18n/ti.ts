@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "መደበራት ብሽክለታ ሕጂ የለዉን፤ ካርታ ድሕሪ ሓንቲ ደቒቕ እንደገና ክፍትን እዩ።",
   "Zoom in to see bikeshare docks.": "መደበራት ብሽክለታ ንምርኣይ ኣቕርብ።",
   "Bikeshare docks are off: switch them on to see the bikes.": "መደበራት ብሽክለታ ጠፊኦም፦ ብሽክለታታት ንምርኣይ ኣብርሆም።",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "መደበራትን ኢ-ብሽክለታታትን Capital Bikeshare ን POGOH ን። ንናይ ሓባር ብሽክለታ ጉዕዞታት ብንቡር በሪሁ።",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in bikeshare ride types.": "መደበራትን ኢ-ብሽክለታታትን Capital Bikeshare ን POGOH ን። ንናይ ሓባር ብሽክለታ ጉዕዞታት ብንቡር በሪሁ።",
   "Bikeshare and e-bikes": "ናይ ሓባርን ኢ-ብሽክለታታትን",
   "Route through this trail": "ብዚ መንገዲ ጉዕዞ",
   "Looking up the road here": "ኣብዚ መንገዲ ይድለ ኣሎ",

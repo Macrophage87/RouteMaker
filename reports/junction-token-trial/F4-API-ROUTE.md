@@ -2,7 +2,7 @@
 
 ## Finding
 
-A one-turn Messages API job would use about **360-620 tokens per rated junction instead of ~4,700** (8-13x fewer), because it drops the Claude Code harness overhead. Run as a Message Batch it costs about **$0.65-1.00 per 1,000 junctions on Sonnet 5.5 and $1.30-2.00 on Opus 5.5** (our estimate, on assumed record sizes). Whole-state Virginia would be roughly **$230-560 in total**, which is 2-4 months of the owner's spare API credits, and it runs on the server with no PC. Nothing was built or run; every dollar figure below is an estimate.
+A one-turn Messages API job would use about **360-620 tokens per rated junction instead of ~4,700** (8-13x fewer), because it drops the Claude Code harness overhead. Run as a Message Batch it costs about **$0.65-1.00 per 1,000 junctions on Sonnet 5.5 and $1.30-2.00 on Opus 5.5** (our estimate, on assumed record sizes). Whole-state Virginia would be roughly **$230-560 in total** (our estimate), and it runs on the server with no PC. Written before the job was built (#1793); every dollar figure below is an estimate.
 
 ## 1. Design (not built)
 

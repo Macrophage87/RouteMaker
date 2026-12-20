@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "Trạm xe đạp tạm thời không có; bản đồ sẽ thử lại sau một phút.",
   "Zoom in to see bikeshare docks.": "Phóng to để xem trạm xe đạp.",
   "Bikeshare docks are off: switch them on to see the bikes.": "Trạm xe đạp đang tắt: bật lên để xem xe.",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Các trạm và xe điện Capital Bikeshare và POGOH. Bật sẵn cho các loại chuyến Xe đạp chia sẻ.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in bikeshare ride types.": "Các trạm và xe điện Capital Bikeshare và POGOH. Bật sẵn cho các loại chuyến Xe đạp chia sẻ.",
   "Bikeshare and e-bikes": "Xe đạp chia sẻ và xe điện",
   "Route through this trail": "Tuyến theo đường mòn này",
   "Looking up the road here": "Đang tìm đường ở đây",
