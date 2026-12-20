@@ -54,7 +54,7 @@ export const onPhoneText = (size: string) => t("On this phone: {size}", { size }
 /** "Download all (147 MB)" */
 export const downloadAllText = (size: string) => t("Download all ({size})", { size });
 /** A kept area whose map has been rebuilt: "On this phone · older map". */
-export const PACK_OLDER_MAP = t("older map");
+export const PACK_OLDER_MAP = t("Older map");
 /** A kept area's newer map, now; its name and size for a screen reader ("Update Greater Pittsburgh (20 MB)"). */
 export const PACK_UPDATE = t("Update");
 export const updateName = (name: string, size: string) => t("Update {name} ({size})", { name, size });

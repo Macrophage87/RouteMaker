@@ -2989,7 +2989,7 @@ export const ES: Readonly<Record<string, string>> = {
   "On this phone: {size}": "En este teléfono: {size}",
   "Download all ({size})": "Descargar todo ({size})",
   "Map of {date}": "Mapa del {date}",
-  "older map": "mapa anterior",
+  "Older map": "Mapa anterior",
   "Update": "Actualizar",
   "Update {name} ({size})": "Actualizar {name} ({size})",
   "Update all ({size})": "Actualizar todo ({size})",

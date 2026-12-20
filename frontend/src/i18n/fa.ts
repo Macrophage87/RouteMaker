@@ -2317,7 +2317,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "On this phone: {size}": "روی این گوشی: {size}",
   "Download all ({size})": "دانلود همه ({size})",
   "Map of {date}": "نقشهٔ {date}",
-  "older map": "نقشهٔ قدیمی‌تر",
+  "Older map": "نقشهٔ قدیمی‌تر",
   "Update": "به‌روزرسانی",
   "Update {name} ({size})": "به‌روزرسانی {name} ({size})",
   "Update all ({size})": "به‌روزرسانی همه ({size})",

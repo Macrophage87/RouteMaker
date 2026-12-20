@@ -219,7 +219,7 @@ export function RegionPackDialog({
                           : queue.waiting.includes(row.id)
                             ? PACK_WAITING
                             : has
-                              ? `${PACK_ON_PHONE} · ${newer.length ? PACK_OLDER_MAP : sizeText(row.bytes)}`
+                              ? newer.length ? PACK_OLDER_MAP : `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`
                               : sizeText(row.bytes)}
                     </span>
                   </span>

@@ -85,7 +85,7 @@ test("every area kept: no Download all", async () => {
 
 test("a pack kept from an earlier map is listed, unnumbered, with its Delete, until today's are in", async () => {
   const screen = await popout(LIST, [kept("all", 70 * MB, "Everything")]);
-  assert.equal(rows(screen).at(-1), "EverythingOn this phone · older mapUpdateDelete");
+  assert.equal(rows(screen).at(-1), "EverythingOlder mapUpdateDelete");
   assert.ok(screen.button("Update Everything (77 MB)"), "the three packs standing for it");
   assert.ok(screen.button("Delete Everything"));
   assert.ok(screen.button("Download Washington and Northern Virginia"));
@@ -175,7 +175,7 @@ test("a kept area of an older map says so, and Update fetches the new one now, t
   const newer = listOf({ "dc-nova": "dc of Dec 20" });
   const screen = await render(<Popout list={newer} fetcher={serving({ "dc-nova": "dc of Dec 20" }, gate)} store={store} />);
 
-  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOn this phone · older mapUpdateDelete");
+  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOlder mapUpdateDelete");
   assert.ok(screen.button("Update all (32 MB)"), "the first button updates while one is out of date");
   assert.equal(screen.all("button", /^Download all/).length, 0);
 
@@ -206,7 +206,7 @@ test("a new map whose checksum does not match is not kept: the old one stays and
   await settle();
   assert.match(screen.text(), /Could not download it\. Try again with a signal\./);
   assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 18");
-  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOn this phone · older mapUpdateDelete");
+  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOlder mapUpdateDelete");
 });
 
 test("Delete takes the bytes off the phone, with any a pack from an earlier map left behind", async () => {

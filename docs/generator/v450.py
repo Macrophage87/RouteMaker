@@ -149,9 +149,8 @@ R_PACKS = {
     "using": [
         ("""opens a map of the areas (Inside the Beltway, Northern Virginia, Northwest exurbs, Baltimore and suburbs, Southern
 Maryland, Central Virginia, Shenandoah Valley, Western Maryland and West
-Virginia, Greater Pittsburgh and Southwest Florida), where""",
-         """opens a map of the areas (Washington and Northern Virginia, Baltimore and Southern Maryland, Frederick to
-Cumberland, Greater Pittsburgh, Central Virginia and Shenandoah Valley, and Southwest Florida), where""", 1),
+Virginia, Greater Pittsburgh and Southwest Florida), where you download or delete one area or all of them.""",
+         """opens a map of the six areas, where you download, update or delete one area or all of them.""", 1),
     ],
 }
 

@@ -12750,7 +12750,7 @@ button.route-note:focus-visible {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 46vh;
+  max-height: min(240px, 46vh);
   background: var(--pack-map-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
