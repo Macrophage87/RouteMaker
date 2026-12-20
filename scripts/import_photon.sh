@@ -57,6 +57,21 @@ LANGUAGES="en"
 JAVA_HEAP="${PHOTON_IMPORT_HEAP:-1536m}"
 THREADS="${PHOTON_IMPORT_THREADS:-1}"
 
+# For scripts/cloud/: --print-boxes prints the boxes the trim keeps (one west,south,east,north
+# a line), --print-image the pinned image. The cloud box records both with the index it builds,
+# and home compares them with its own before installing it.
+case "${1:-}" in
+--print-boxes)
+	# shellcheck disable=SC2086 # one word per --bbox=
+	printf '%s\n' $BBOX_ARGS | sed 's/^--bbox=//'
+	exit 0
+	;;
+--print-image)
+	echo "$IMAGE"
+	exit 0
+	;;
+esac
+
 if [ "$#" -ne 2 ]; then
 	echo "usage: $0 DUMP INDEX_DIR" >&2
 	exit 64

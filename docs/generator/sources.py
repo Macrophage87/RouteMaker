@@ -283,6 +283,11 @@ REGISTRY: dict[str, Source] = {
                         license="Capital Bikeshare Data License Agreement",
                         url="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json",
                         also=(("license", "https://capitalbikeshare.com/data-license-agreement"),)),
+    # v0.45.0: POGOH's docks on the map (docs/SOURCES.md, "POGOH").
+    "pogoh_gbfs": Source(author="POGOH (Bike Share Pittsburgh)", title="Live station data (GBFS feed)",
+                         accessed="2026-12-19", license="CC BY 4.0",
+                         url="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json",
+                         also=(("license", "https://creativecommons.org/licenses/by/4.0/"),)),
     "wmata": Source(author="WMATA", title="Developer API and static GTFS", accessed=T,
                     license="WMATA Transit Data Terms of Use", url="https://developer.wmata.com/",
                     also=(("Bikes on Metrorail", "https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html"),

@@ -545,8 +545,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "legs: a long plan is not a long plan if it is a loop",
         RT,
-        "    long_calm = (\n        not loop\n        and not fixed\n",
-        "    long_calm = (\n        not fixed\n",
+        "    long_calm = not loop and not fixed and (own_long_calm or look_long)",
+        "    long_calm = not fixed and (own_long_calm or look_long)",
         AP,
     ),
     (

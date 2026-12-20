@@ -17,6 +17,7 @@ import {
   FREE_POINTS,
   FREE_SOURCE,
   dockCard,
+  dockKey,
   docksGeoJson,
   docksImages,
   docksLayers,
@@ -78,14 +79,14 @@ export function BikeshareDocksOverlay({
       setSource(map, FREE_SOURCE, EMPTY);
       // Under the route: its own chosen docks keep their markers on top.
       const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;
-      for (const layer of docksLayers()) if (!map.getLayer(layer.id as string)) map.addLayer(layer as never, before);
+      for (const layer of docksLayers(operators)) if (!map.getLayer(layer.id as string)) map.addLayer(layer as never, before);
       for (const id of DOCK_LAYERS) map.setLayoutProperty(id, "visibility", "visible");
 
       let latest: DocksAnswer | null = null;
       let controller: AbortController | null = null;
       let settle = 0;
       const draw = (answer: DocksAnswer | null) => {
-        (map.getSource(DOCKS_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? docksGeoJson(answer.docks) : EMPTY) as never);
+        (map.getSource(DOCKS_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? docksGeoJson(answer.docks, operators) : EMPTY) as never);
         (map.getSource(FREE_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? freeGeoJson(answer.free_bikes, operators) : EMPTY) as never);
       };
       const refresh = async () => {
@@ -136,7 +137,7 @@ export function BikeshareDocksOverlay({
       document.addEventListener("visibilitychange", onVisible);
       startPoll();
       const offDock = tapCard(map, [DOCK_POINTS, DOCK_LABELS], (id) => {
-        const dock = latest?.docks.find((d) => d.id === id);
+        const dock = latest?.docks.find((d) => dockKey(d) === id);
         return dock && latest ? dockCard(dock, latest) : null;
       });
       const offFree = tapCard(map, FREE_POINTS, (id) => {

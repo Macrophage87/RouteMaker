@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { LonLat } from "./geo.ts";
 import {
+  computedMiles,
   LINE_NEAR_M,
   MARKER_FAR_M,
   MARKER_NEAR_M,
@@ -16,8 +17,10 @@ import {
   milePanelValue,
   milesCard,
   milesGeoJson,
-  milesLabelLayer,
   milesLayer,
+  mileSignImages,
+  MILE_COMPUTED_ICON,
+  MILE_POST_ICON,
   mileWords,
   parseTrailMiles,
   projectOnLine,
@@ -122,21 +125,94 @@ test("the words: a post as it says it, a computed mile as about; the panel with 
   assert.equal(milePanelRow(data, "Unnamed road", north(2400)), null);
 });
 
-test("the map: posts from the trail zooms in, the figure beside each in text, a tap card in words", () => {
+test("the map: posts from the trail zooms in, the figure in a sign, a tap card in words", () => {
   const data = parseTrailMiles(file())!;
   const geo = milesGeoJson(data.markers) as { features: Array<{ properties: { id: string; label: string } }> };
-  assert.deepEqual(geo.features.map((f) => f.properties), [{ id: "n1", label: "1" }, { id: "n2", label: "2" }]);
+  assert.deepEqual(geo.features.map((f) => f.properties), [{ id: "n1", label: "1", computed: false }, { id: "n2", label: "2", computed: false }]);
   assert.equal(MILE_MIN_ZOOM, 14);
   assert.equal(milesLayer().id, MILES_LAYER);
   assert.equal(milesLayer().minzoom, MILE_MIN_ZOOM);
-  const label = milesLabelLayer() as { minzoom: number; layout: Record<string, unknown> };
-  assert.equal(label.minzoom, MILE_MIN_ZOOM);
-  assert.deepEqual(label.layout["text-field"], ["concat", "MM ", ["get", "label"]]);
+  // Both signs' images, each stretched along its middle round the figure: 12 px at 1x, 24 at 2x.
+  const images = mileSignImages(2);
+  assert.deepEqual(images.map(([id]) => id), [MILE_POST_ICON, MILE_COMPUTED_ICON]);
+  for (const [, image] of images) {
+    assert.equal(image.width, 24);
+    assert.deepEqual(image.stretchX, [[6, 18]]);
+    assert.equal(image.data[3], 0, "rounded: the corner is clear");
+  }
   assert.deepEqual(milesCard(data.markers[1]), ["Capital Crescent Trail", "Mile marker 2.", "From OpenStreetMap."]);
+  const [computed] = computedMiles(data);
+  assert.deepEqual(milesCard(computed), ["Capital Crescent Trail", "About mile 0."]);
+  assert.deepEqual((milesGeoJson([computed]) as { features: Array<{ properties: object }> }).features[0].properties, { id: "c0", label: "0", computed: true });
 });
 
-test("worked out on the device: the mile code fetches only its own file, never with a position", () => {
-  const source = readFileSync(new URL("./trailMiles.ts", import.meta.url), "utf8");
-  assert.equal(source.match(/fetch\(/g)?.length, 1);
-  assert.match(source, /\(u\) => fetch\(u\)/);
+test("computed miles: each whole mile along a line from its start, none beside a post, none twice at a piece's join", () => {
+  // 4 km from mile 0: miles 0, 1 and 2; the posts at 1 and 2 stand there, so only mile 0 is computed.
+  assert.deepEqual(computedMiles(parseTrailMiles(file())!).map((m) => m.mile), [0]);
+  const noPosts = parseTrailMiles({ ...file(), markers: [] })!;
+  const miles = computedMiles(noPosts);
+  assert.deepEqual(miles.map((m) => [m.mile, m.computed]), [[0, true], [1, true], [2, true]]);
+  const at = (m: (typeof miles)[number]): LonLat => [m.lon, m.lat];
+  assert.ok(Math.abs(projectOnLine(noPosts.lines[0].line, noPosts.lines[0].along, at(miles[1])).alongM - 1609.3) < 1);
+  // A line starting at 0.5 mi: its first whole mile is 1, half a mile in.
+  const late = parseTrailMiles({ ...file(), markers: [], trails: [{ n: "Late Trail", s: 805, l: [north(0), north(2000)] }] })!;
+  const [one] = computedMiles(late);
+  assert.equal(one.mile, 1);
+  assert.ok(Math.abs(north(804)[1] - one.lat) < 0.00002);
+  // Two pieces meeting at mile 1 (the GAP's 5-mile pieces): mile 1 once, on the second piece.
+  const pieces = parseTrailMiles({
+    ...file(),
+    markers: [],
+    trails: [
+      { n: "Piece Trail", s: 0, l: [north(0), north(1609.344)] },
+      { n: "Piece Trail", s: 1609, l: [north(1609.344), north(3300)] },
+    ],
+  })!;
+  const joined = computedMiles(pieces);
+  assert.deepEqual(joined.map((m) => m.mile), [0, 1, 2]);
+  assert.ok(Math.abs(joined[1].lat - north(1609.344 + 0.344)[1]) < 0.00002, "mile 1 measured on the second piece");
+  // A piece's `s` a little short of the join (the Montour's): the mile at the join is left to the next piece.
+  const short = parseTrailMiles({
+    ...file(),
+    markers: [],
+    trails: [
+      { n: "Piece Trail", s: 0, l: [north(0), north(1700)] },
+      { n: "Piece Trail", s: 1600, l: [north(1700), north(3300)] },
+    ],
+  })!;
+  const shortMiles = computedMiles(short);
+  assert.deepEqual(shortMiles.map((m) => m.mile), [0, 1]);
+  assert.ok(Math.abs(shortMiles[1].lat - north(1700 + 9.344)[1]) < 0.00002, "mile 1 on the second piece");
+  // Two separate sections of one trail, each numbered from 0 (the WB&A's): each keeps 0, 1 and 2.
+  const sections = parseTrailMiles({
+    ...file(),
+    markers: [],
+    trails: [
+      { n: "Section Trail", s: 0, l: [north(0), north(3400)] },
+      { n: "Section Trail", s: 0, l: [north(20_000), north(23_400)] },
+    ],
+  })!;
+  assert.deepEqual(computedMiles(sections).map((m) => m.mile), [0, 1, 2, 0, 1, 2]);
+  // A post of the trail within half a mile of a whole mile takes its place, whatever its figure; farther, not.
+  const near = (m: number, fig = 1) => parseTrailMiles({ ...file(), markers: [{ id: "n9", x: north(m)[0], y: north(m)[1], t: "Capital Crescent Trail", m: fig }] })!;
+  assert.deepEqual(computedMiles(near(1609 + 0.14 * 1609, 7)).map((m) => m.mile), [0, 2]);
+  assert.deepEqual(computedMiles(near(1609 + 0.45 * 1609, 7)).map((m) => m.mile), [0, 2]);
+  assert.deepEqual(computedMiles(near(1609 + 0.55 * 1609, 7)).map((m) => m.mile), [0, 1]);
+  assert.deepEqual(computedMiles(near(4000 + 1000)).map((m) => m.mile), [0, 1, 2]);
+});
+
+test("worked out on the device: the mile code fetches only its own file, never with a position", async () => {
+  const asked: unknown[][] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (...args: unknown[]) => {
+    asked.push(args);
+    return new Response(JSON.stringify(file()), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const data = await loadTrailMiles("/amenity-data/trail-miles.json");
+    assert.equal(data?.markers.length, 2);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(asked, [["/amenity-data/trail-miles.json"]], "the file's own address, nothing more");
 });

@@ -370,10 +370,10 @@ export function tiersFor(palette, strong = false, dark = false) {
  * - `topSurface`: the dark flavour's lightest surface a line can lie over (its motorway grey), the worst case;
  * - `casing`: a tier whose line and casing are both under 3:1 on it (the default palette's LTS 4 red on its dark
  *   red casing; the colour-blind-friendly palette's LTS 3 orange on navy) is cased in white instead, as Avoid is;
- * - `edge`: a faint line's edge is light instead of near black, at the same opacity (FAINT);
- * - `ticks`: the mountain-bike trails' not-for-routes ticks are light, so the ticked edge still shows.
+ * - `edge`: a faint line's edge is light instead of near black, at the same opacity (FAINT).
+ * The mountain-bike trails' white edge and their signs' white outline (MTB_SIGN) need no variant.
  */
-export const DARK_MAP = { topSurface: "#474747", casing: "#ffffff", edge: "#e7e5e4", ticks: "#a8a29e" };
+export const DARK_MAP = { topSurface: "#474747", casing: "#ffffff", edge: "#e7e5e4" };
 
 /** A tier as the dark map draws it: a white casing where neither its line nor its casing stands 3:1 off the dark map, and a light faint edge. */
 function onDarkMap(tier) {
@@ -1603,10 +1603,12 @@ export function setMassRide(on) {
  * surface-unknown, ring, gap, facility) draws one (`mtbHides`), and they have a look of their
  * own instead (`mtbTrailLayers`, MTB_TRAIL): first a thin mid-grey line of fine dots with no casing; since
  * v0.6.0 (the owner, 2026-10-12: "Mountain bike trails seem plotted but don't show up very well") a 3 px
- * line on a white edge (MTB_HALO) with short dark cross-ticks outside it (MTB_TICKS), grey dashes for an unrated
- * trail, no rails and no stress colour, under every routable layer, from MTB_MIN_ZOOM (the zoom the tiles carry
- * them from, as before). The ticks carry the meaning, not the colour: every routable line's casing and ring is
- * solid, in every palette. In the Mountain Bike ride type the trails up to the rider's level draw as routable
+ * line on a white edge (MTB_HALO), no rails and no stress colour, under every routable layer, from MTB_MIN_ZOOM (the
+ * zoom the tiles carry them from, as before). Since v0.45.0 the line is solid and small trail signs along it say
+ * what it is (MTB_SIGN, `mtb-trail-signs`): a green circle, blue square, black diamond, red double diamond, or a
+ * brown ring for an unrated trail. They replace the dashes and dark cross-ticks (the owner, 2026-12-20: "The dashes
+ * in the mtb trails look a bit clunky. Let's see if we can find some other straight markers that show easier.";
+ * option B, "solid line + trail signs"). No routable line has a sign. In the Mountain Bike ride type the trails up to the rider's level draw as routable
  * (slice 6) and only the harder ones in this look. This supersedes 290(b)'s "draw them
  * faint" (FOLLOWUP-MTB-FAINT). Since 454 the line is an optional map layer, off until the rider
  * turns it on (mtbTrailsOn, below; lib/mapGlue.ts overlayLayerShown). Not the tiles' `rough`: that is a rough surface (`is_rough`,
@@ -1665,8 +1667,8 @@ export const mtbHides = ["!=", ["get", "mtb"], true];
 export const isMtbTrail = ["==", ["get", "mtb"], true];
 
 /**
- * The unrated trails' look: a brown dashed line (until 2026-10-21 mid-grey, #5f6368; `dash`, in line widths: a dash one and a half
- * widths long, then a gap as long) on the white edge every mountain-bike trail has (MTB_HALO).
+ * The unrated trails' look: a solid brown line (until 2026-10-21 mid-grey, #5f6368; dashed until v0.45.0) on the white
+ * edge every mountain-bike trail has (MTB_HALO), with a small brown ring for its sign (MTB_SIGN).
  * Until v0.6.0 this was a 1.5 px line of fine dots with no edge, which the owner could hardly
  * see (2026-10-12: "Mountain bike trails seem plotted but don't show up very well"); it is now as
  * wide as a level's line. #5f6368 is 3.5:1 or more from every surface of the light base map (the
@@ -1683,7 +1685,6 @@ export const MTB_TRAIL = {
   strongColor: "#5e3f26",
   width: 3,
   strongWidth: 4,
-  dash: [1.5, 1.5],
   legendGround: "#e2dfda",
 };
 
@@ -1691,29 +1692,13 @@ export const MTB_TRAIL = {
  * The white edge under every mountain-bike trail's line (v0.6.0, the owner's report of 2026-10-12): `px` each
  * side of the line, `strongPx` with the accessibility switch. It lifts the line off park green, woods and the
  * contour lines. Every line colour is 4.5:1 or more against it (mtbLevels.test.ts). A white edge alone is not the
- * not-for-routes mark: LTS 4's casing is white in the default and accessible palettes.
+ * not-for-routes mark (LTS 4's casing is white in the default and accessible palettes): the signs are (MTB_SIGN).
  */
 export const MTB_HALO = { color: "#ffffff", px: 1.5, strongPx: 2 };
 
 /** The white edge's width under a line `width` px wide, plain or with the accessibility switch. */
 function mtbHaloWidth(width, strong) {
   return width + 2 * (strong ? MTB_HALO.strongPx : MTB_HALO.px);
-}
-
-/**
- * The not-for-routes mark every mountain-bike trail shares (452a: "clearly unlike any routable trail or road"):
- * short dark cross-ticks under the white edge, `px` past it a side (`strongPx` with the accessibility switch), in
- * `dash` (in the ticks' own widths: about a 2 px tick every 12 px). Every stress tier's casing is a solid line, in
- * every palette, so a ticked outer edge is a look no routable line has (mtbLevels.test.ts). One layer
- * (`mtb-trail-ticks`) under every edge: the unrated line and every level's are the same width.
- */
-export const MTB_TICKS = { color: "#1c1917", px: 2, strongPx: 2.5, dash: [0.2, 1] };
-export const MTB_TICKS_LAYER_ID = "mtb-trail-ticks";
-
-/** The ticks' paint, plain or with the accessibility switch: as wide as the white edge and `px` more a side. */
-export function mtbTicksPaint(strong = accessibilityOn(), dark = darkMapOn()) {
-  const width = strong ? MTB_LEVEL.strongWidth : MTB_LEVEL.width;
-  return { "line-color": dark ? DARK_MAP.ticks : MTB_TICKS.color, "line-width": mtbHaloWidth(width, strong) + 2 * (strong ? MTB_TICKS.strongPx : MTB_TICKS.px), "line-dasharray": MTB_TICKS.dash };
 }
 
 /** The zoom the not-for-routes line draws from: where the tiles carry the trails (STRESS_ZOOMS.quiet, held equal by a test; the plan: "MTB trails from zoom 12-13"). */
@@ -1724,7 +1709,7 @@ export const MTB_MIN_ZOOM = 12;
  * should generally show the mountain bike trails at any zoom so people can see them."). The tiles carry every
  * mountain-bike trail from the map's widest zoom, STRESS_ZOOMS.min (core/stress_tiles.py, ZOOMED_OUT_MTB; a test holds
  * MTB_MODE_MIN_ZOOM equal to it). Below MTB_MIN_ZOOM they draw in a look of their own, one thin solid line in their
- * level's colour (an unrated trail's brown) with no white edge, ticks or casing: drawn full width, Patapsco's and
+ * level's colour (an unrated trail's brown) with no white edge, sign or casing: drawn full width, Patapsco's and
  * Columbia's singletrack merged into dark blobs at z10 (the reason 375 took them out). The routable layers leave the
  * trails to it there, and from MTB_MIN_ZOOM every layer draws them as before. Every other ride type draws none of them
  * below MTB_MIN_ZOOM, as before (its filter is false).
@@ -1749,12 +1734,11 @@ export function mtbOverviewPaint(strong = accessibilityOn()) {
   };
 }
 
-/** The unrated trails' line: colour, width and dashes, plain or with the accessibility switch on. */
+/** The unrated trails' line: colour and width, solid, plain or with the accessibility switch on. */
 export function mtbTrailPaint(strong = accessibilityOn()) {
   return {
     "line-color": strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color,
     "line-width": strong ? MTB_TRAIL.strongWidth : MTB_TRAIL.width,
-    "line-dasharray": MTB_TRAIL.dash,
   };
 }
 
@@ -1764,7 +1748,7 @@ export function mtbTrailHaloPaint(strong = accessibilityOn()) {
   return { "line-color": MTB_HALO.color, "line-width": mtbHaloWidth(width, strong) };
 }
 
-/** The not-for-routes layer's id: since 456 the unrated mountain-bike trails' grey dashes; and their white edge. */
+/** The not-for-routes layer's id: since 456 the unrated mountain-bike trails' brown line; and their white edge. */
 export const MTB_TRAIL_LAYER_ID = "mtb-trail";
 export const MTB_TRAIL_CASING_LAYER_ID = "mtb-trail-casing";
 
@@ -1773,47 +1757,70 @@ export const MTB_TRAIL_CASING_LAYER_ID = "mtb-trail-casing";
  * carry a rated mountain-bike trail's difficulty as `mtb_level`, 1 to 4 (core/stress_tiles.py, from
  * `segment.mtb_level`: the higher of `mtb:scale` and `mtb:scale:imba`, S1-S3 to 1-3, S4-S6 to 4; a
  * rating of 0 is a gravel trail and no level, 456b). The mountain-bike layer draws each level in its
- * colour (the owner's starting values: green, blue, black, red), with a pattern of its own (`dash`, in
- * line widths: longer and plainer for the easier levels, more broken for the harder), so the colour is
- * never the only cue; the legend and the road panel name the level in words (`name`,
- * core/segment_info.py MTB_LEVEL_COLOURS, held equal by a test). 452a asks the not-for-routes look to be
- * "clearly unlike any routable trail or road", so every level shares one mark no stress tier has
- * (MTB_TICKS): dark cross-ticks outside a white edge, where every tier's casing and ring is solid. No pattern is the unrated trails' dashes, the unpaved
- * mark, the surface-unknown dashes, a rail's or a tier's (mtbLevels.test.ts). Each colour is 3:1 or
- * more from every surface of the light base map (mtbLevels.test.ts, as MTB_TRAIL's) and 4.5:1 or more
- * on the white edge; the green is #28702c, darker than the starting #2e7d32, which was 3.0009:1 on the
- * base map's scrub (review of slice 2). Until v0.6.0 a level was 2 px over dark cross-ticks, thinner than
- * any tier, and the owner could hardly see them (2026-10-12); a level is now 3 px (4 strong) on its
- * white edge, the ticks outside it, the gaps shorter so the colour reads.
- * An unrated mountain-bike trail keeps grey (`mtb-trail`, MTB_TRAIL; the plan's default), now dashed.
+ * colour (the owner's starting values: green, blue, black, red), as a solid line on the shared white edge, with a
+ * trail sign of its own shape along it (`sign`, MTB_SIGN: the trail-sign shapes riders know, a circle, a square, a
+ * diamond and a double diamond), so the colour is never the only cue; the legend and the road panel name the level
+ * in words (`name`, core/segment_info.py MTB_LEVEL_COLOURS, held equal by a test), and `pattern` is the sign in words.
+ * 452a asks the not-for-routes look to be "clearly unlike any routable trail or road": no routable line has a sign.
+ * Each colour is 3:1 or more from every surface of the light base map (mtbLevels.test.ts, as MTB_TRAIL's) and 4.5:1
+ * or more on the white edge; the green is #28702c, darker than the starting #2e7d32, which was 3.0009:1 on the
+ * base map's scrub (review of slice 2). Until v0.45.0 dashed over ticks.
+ * An unrated mountain-bike trail is brown (`mtb-trail`, MTB_TRAIL), with a brown ring for its sign.
  */
 export const MTB_LEVELS = [
-  { level: 1, name: "green", color: "#28702c", dash: [6, 1.5], pattern: "long dashes", scale: "S1 or IMBA 1" },
-  { level: 2, name: "blue", color: "#1565c0", dash: [3, 1.5], pattern: "short dashes", scale: "S2 or IMBA 2" },
-  { level: 3, name: "black", color: "#1c1917", dash: [4, 1.5, 1, 1.5], pattern: "dash-dot", scale: "S3 or IMBA 3" },
-  { level: 4, name: "red", color: "#c62828", dash: [4, 1.5, 1, 1.5, 1, 1.5], pattern: "dash-dot-dot", scale: "S4 or above, or IMBA 4 or above" },
+  { level: 1, name: "green", color: "#28702c", sign: "circle", pattern: "circle sign", scale: "S1 or IMBA 1" },
+  { level: 2, name: "blue", color: "#1565c0", sign: "square", pattern: "square sign", scale: "S2 or IMBA 2" },
+  { level: 3, name: "black", color: "#1c1917", sign: "diamond", pattern: "diamond sign", scale: "S3 or IMBA 3" },
+  { level: 4, name: "red", color: "#c62828", sign: "double-diamond", pattern: "double diamond sign", scale: "S4 or above, or IMBA 4 or above" },
 ];
 
 /**
  * The levels' look, shared by all four: the line's width, plain and with the accessibility switch on
- * (`strong`), in pixels (as wide as the unrated trails' line), drawn on the white edge (MTB_HALO, the
- * "casing" layer); the line's gaps show the white.
+ * (`strong`), in pixels (as wide as the unrated trails' line), drawn solid on the white edge (MTB_HALO, the
+ * "casing" layer).
  */
 export const MTB_LEVEL = { width: 3, strongWidth: 4 };
 
-/** The least gap, in line widths, any level's pattern has (452a: longer than any tier's). */
-export const MTB_LEVEL_MIN_GAP = 1.5;
+/**
+ * THE TRAIL SIGNS (v0.45.0): a sign per level (MTB_LEVELS `sign`) or a brown ring for an unrated trail, in a white outline,
+ * sizes in CSS px (lib/mtbSigns.ts draws them); `spacing` by zoom, closer zoomed in (our default, not measured).
+ */
+export const MTB_SIGN = {
+  outline: 2,
+  outlineColor: "#ffffff",
+  circle: { px: 14 },
+  square: { px: 12.5 },
+  diamond: { px: 16 },
+  "double-diamond": { px: 16, gap: 14 },
+  ring: { px: 10, stroke: 2.5 },
+  spacing: ["interpolate", ["linear"], ["zoom"], 12, 350, 16, 120],
+  padding: 8,
+  strongScale: 1.25,
+};
+export const MTB_SIGN_LAYER_ID = "mtb-trail-signs";
+/**
+ * The map image of a level's sign, or of the unrated trails' ring (`level` null); `strong`, the accessibility switch's,
+ * drawn larger (not scaled up, so it stays sharp) and with the ring in its darker brown.
+ */
+export const mtbSignImageId = (level, strong = false) => `mtb-sign-${level ?? "u"}${strong ? "-strong" : ""}`;
+/** Every sign the map draws, plain or with the switch: each level's shape and colour, then the unrated ring. */
+export function mtbSigns(strong = accessibilityOn()) {
+  const scale = mtbSignSize(strong);
+  return [
+    ...MTB_LEVELS.map((l) => ({ id: mtbSignImageId(l.level, strong), level: l.level, shape: l.sign, color: l.color, scale })),
+    { id: mtbSignImageId(null, strong), level: null, shape: "ring", color: strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, scale },
+  ];
+}
 
 /** A level's layer ids: its line and its casing. */
 export const mtbLevelLayerId = (level) => `mtb-level-${level}`;
 export const mtbLevelCasingLayerId = (level) => `mtb-level-casing-${level}`;
 
 /**
- * The mountain-bike trail layer's lines (454, 456), bottom first: the shared ticks, every white edge (the unrated
- * trails', then each level's), then every line, so no edge covers another trail's line where two meet.
+ * The mountain-bike trail layer's lines (454, 456), bottom first: every white edge (the unrated trails', then each
+ * level's), then every line, so no edge covers another trail's line where two meet.
  */
 export const MTB_LINE_LAYER_IDS = [
-  MTB_TICKS_LAYER_ID,
   MTB_TRAIL_CASING_LAYER_ID,
   ...MTB_LEVELS.map((l) => mtbLevelCasingLayerId(l.level)),
   MTB_TRAIL_LAYER_ID,
@@ -1837,8 +1844,8 @@ export const MTB_LABEL_MIN_ZOOM = 15;
 // The street names' size and halo (the owner, 2026-10-21: "All into stret name style"); its face is already theirs (lib/mapGlyphs.ts).
 export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", haloWidth: 3.5, padding: 8, spacing: 300, maxAngle: 45 };
 
-/** Every layer of the mountain-bike trail map layer (454): its lines, the Mountain Bike ride type's zoomed-out line, then its names. */
-export const MTB_LAYER_IDS = [...MTB_LINE_LAYER_IDS, MTB_OVERVIEW_LAYER_ID, MTB_LABEL_LAYER_ID];
+/** Every layer of the mountain-bike trail map layer (454): its lines, the Mountain Bike ride type's zoomed-out line, its signs, then its names. */
+export const MTB_LAYER_IDS = [...MTB_LINE_LAYER_IDS, MTB_OVERVIEW_LAYER_ID, MTB_SIGN_LAYER_ID, MTB_LABEL_LAYER_ID];
 
 /** Whether a layer id is one of the mountain-bike trail layer's (MTB_LAYER_IDS). */
 export function isMtbLayerId(id) {
@@ -1850,7 +1857,7 @@ export function mtbLevelPaint(level, strong = accessibilityOn()) {
   const shape = MTB_LEVELS.find((l) => l.level === level);
   const width = strong ? MTB_LEVEL.strongWidth : MTB_LEVEL.width;
   return {
-    line: { "line-color": shape.color, "line-width": width, "line-dasharray": shape.dash },
+    line: { "line-color": shape.color, "line-width": width },
     casing: { "line-color": MTB_HALO.color, "line-width": mtbHaloWidth(width, strong) },
   };
 }
@@ -1885,8 +1892,45 @@ export function mtbLabelLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
 }
 
 /**
- * The mountain-bike trail layer (452a, 454, 456): the shared dark ticks, every white edge (the unrated trails', then each level's), then
- * the unrated trails' grey dashes and every level's line. Over the base map's park and land fills and the contour
+ * The trail signs' layer (MTB_SIGN): along every trail the line layers draw (their filter), from MTB_MIN_ZOOM, its
+ * level's sign (the unrated ring without one). Its images are the map's (lib/mtbSigns.ts, added with the overlay).
+ */
+export function mtbSignLayers(sourceId = "stress", when = DEFAULT_WHEN, strong = accessibilityOn()) {
+  return [
+    {
+      id: MTB_SIGN_LAYER_ID,
+      type: "symbol",
+      source: sourceId,
+      "source-layer": STRESS_TILE_LAYER,
+      minzoom: MTB_MIN_ZOOM,
+      filter: stressFilters(when)[MTB_SIGN_LAYER_ID],
+      layout: {
+        "symbol-placement": "line",
+        "symbol-spacing": MTB_SIGN.spacing,
+        "icon-image": mtbSignImage(strong),
+        "icon-rotation-alignment": "viewport",
+        "icon-keep-upright": false,
+        "icon-allow-overlap": false,
+        "icon-padding": MTB_SIGN.padding,
+      },
+      paint: {},
+    },
+  ];
+}
+
+/** The signs' layer's `icon-image`: each level's sign, else the ring, in the switch's set (mtbSignImageId). */
+export function mtbSignImage(strong = accessibilityOn()) {
+  return ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, mtbSignImageId(l.level, strong)]), mtbSignImageId(null, strong)];
+}
+
+/** The signs' scale: larger with the accessibility switch (drawn so in the map's images and the legend's swatches). */
+export function mtbSignSize(strong = accessibilityOn()) {
+  return strong ? MTB_SIGN.strongScale : 1;
+}
+
+/**
+ * The mountain-bike trail layer (452a, 454, 456): every white edge (the unrated trails', then each level's), then
+ * the unrated trails' brown line and every level's line, all solid. Over the base map's park and land fills and the contour
  * lines (lib/mapGlue.ts adds the overlay under the base map's labels; lib/topoLines.ts puts the contours under its
  * roads), under every routable layer, and the route over all of it.
  */
@@ -1894,7 +1938,6 @@ export function mtbTrailLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
   const filters = stressFilters(when);
   const base = { type: "line", source: sourceId, "source-layer": STRESS_TILE_LAYER, minzoom: MTB_MIN_ZOOM };
   return [
-    { id: MTB_TICKS_LAYER_ID, ...base, filter: filters[MTB_TICKS_LAYER_ID], paint: mtbTicksPaint(strong) },
     { id: MTB_TRAIL_CASING_LAYER_ID, ...base, filter: filters[MTB_TRAIL_CASING_LAYER_ID], paint: mtbTrailHaloPaint(strong) },
     ...MTB_LEVELS.map(({ level }) => ({ id: mtbLevelCasingLayerId(level), ...base, filter: filters[mtbLevelCasingLayerId(level)], paint: mtbLevelPaint(level, strong).casing })),
     { id: MTB_TRAIL_LAYER_ID, ...base, filter: filters[MTB_TRAIL_LAYER_ID], paint: mtbTrailPaint(strong) },
@@ -1963,12 +2006,12 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // Below MTB_MIN_ZOOM the overview line draws them (MTB_OVERVIEW_LAYER_ID), so no routable layer does.
   const hidden = upTo !== null ? [["any", mtbHides, ["all", mtbWithin(upTo), [">=", ["zoom"], MTB_MIN_ZOOM]]]] : routableMtb ? [] : [mtbHides];
   // The not-for-routes lines: the mountain-bike trails, or nothing once they are routable (or, at a level,
-  // only the trails above it). The shared ticks draw every one of them; the grey dashes and their white edge
+  // only the trails above it). The signs mark every one of them; the brown line and its white edge
   // the unrated ones (no `mtb_level`), and each level's white edge and line the trails of that level (456).
   const off = upTo !== null ? [["!", mtbWithin(upTo)]] : routableMtb ? [["boolean", false]] : [];
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
   filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
-  filters[MTB_TICKS_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
+  filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
   filters[MTB_TRAIL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
   filters[MTB_TRAIL_CASING_LAYER_ID] = filters[MTB_TRAIL_LAYER_ID];
   for (const { level } of MTB_LEVELS) {
@@ -2527,7 +2570,7 @@ export function rememberHighStressLanes(on, storage = browserStorage()) {
  * - `facilities`: Paths, Protected, Painted and None (a way with no bike facility): a facility's rails and the stress
  *   lines of the ways that carry it (facilityAt), so "only Protected" is the tester's protected routes alone.
  * - `mtb`: the mountain-bike trails' difficulties (the owner, 2026-12-15: "Do this for MTB trails"; MTB_UNRATED_KEY for
- *   the unrated ones), in every layer that draws them: line, white edge, ticks, name, the zoomed-out line and, in
+ *   the unrated ones), in every layer that draws them: line, white edge, sign, name, the zoomed-out line and, in
  *   Mountain Bike, the routable lines.
  * A road or trail is faded if any group fades it, in every layer that draws it (its line, casing, gap, ring, half step,
  * surface marks and rails). Done with paint opacity (fadeOverlayLayer), never with the filters, which stay as they were.
@@ -2697,13 +2740,13 @@ function fadedIn(id, state = levelFilter, routable = routableMtb ?? MTB_TRAILS_R
   const mtbLevel = MTB_LEVEL_LAYER.exec(id)?.[1];
   if (mtbLevel) return state.mtb.includes(Number(mtbLevel)) || null;
   if (id === MTB_TRAIL_LAYER_ID || id === MTB_TRAIL_CASING_LAYER_ID) return state.mtb.includes(MTB_UNRATED_KEY) || null;
-  if (id === MTB_TICKS_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
+  if (id === MTB_SIGN_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
   if (id === TRAIL_LABEL_LAYER_ID) return state.levels.includes(1) || state.facilities.includes("path") || null;
   return undefined;
 }
 
-/** The opacity property the key fades in a layer: a line's, or a name's text. */
-const opacityProperty = (layer) => (layer.type === "symbol" ? "text-opacity" : "line-opacity");
+/** The opacity property the key fades in a layer: a line's, a sign's icon, or a name's text. */
+export const opacityProperty = (layer) => (layer.type !== "symbol" ? "line-opacity" : layer.layout?.["icon-image"] ? "icon-opacity" : "text-opacity");
 
 /** An overlay layer with what the key faded in it at FADED_OPACITY (paint opacity only); the same layer while nothing is. */
 export function fadeOverlayLayer(layer, state = levelFilter) {
@@ -2935,7 +2978,9 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     ...tierGroup(halfStepLayers(sourceId, when, tiers), true),
     // The major trails' names (2026-10-21), over every line.
     ...trailLabelLayers(sourceId, when),
-    // The mountain-bike trails' names (2026-10-10), over every routable line, so a route does not hide them.
+    // The mountain-bike trails' signs (v0.45.0), then their names (2026-10-10), over every routable line, so a route
+    // does not hide them; a name, the higher, wins a place over a sign.
+    ...mtbSignLayers(sourceId, when),
     ...mtbLabelLayers(sourceId, when),
     // The Mass Ride map's own layers, over these, from its own tiles (core/mass_tiles.py): drawn
     // only in that mode, where every layer above is hidden (lib/mapGlue.ts; OWNER-DECISIONS 417a).

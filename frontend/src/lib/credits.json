@@ -28,6 +28,10 @@
   { "text": "Photon", "html": "Photon" },
   { "text": "Capital Bikeshare", "html": "Capital Bikeshare" },
   {
+    "text": "POGOH (CC BY 4.0)",
+    "html": "POGOH (<a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>)"
+  },
+  {
     "text": "Road closures: DDOT (TOPS permits), CC BY 4.0",
     "html": "Road closures: DDOT (TOPS permits), <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>"
   },
