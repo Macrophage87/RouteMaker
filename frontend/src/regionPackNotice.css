@@ -1,8 +1,5 @@
 /* Go and Plan's "Map for no signal is out of date" (RegionPackNotice.tsx), loaded with it so the first load stays in
    its budget: the status bar's .app-update (styles.css), with Close beside Update. */
-.app-update .pack-offer-busy {
-  flex: 0 0 auto;
-}
 .app-update .pack-offer-close {
   padding: 0 10px;
 }

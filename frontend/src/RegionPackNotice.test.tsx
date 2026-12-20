@@ -76,6 +76,9 @@ test("on mobile data the rider is asked; Update downloads it and the notice goes
   assert.notEqual(screen.container.ownerDocument.activeElement, update, "the focus is not taken");
   assert.ok(screen.button("Close"));
   await click(update);
+  const busy = screen.button("Downloading…");
+  assert.equal(busy, update, "the same button stays, so the focus is not lost");
+  assert.equal(busy.getAttribute("aria-disabled"), "true");
   await settle();
   assert.equal(keptPacks()[0].sha256, SHA);
   assert.deepEqual(asked.slice(1), [url(build)]);

@@ -43,13 +43,10 @@ export function RegionPackNotice({ fetcher = fetch, store }: { fetcher?: typeof 
     <div className="app-status pack-offer-bar">
       <div className="app-update pack-offer" role="status">
         <p id={`${id}-text`}>{line}</p>
-        {state === "busy" ? (
-          <p className="pack-offer-busy">{PACK_DOWNLOADING}</p>
-        ) : (
-          <button type="button" aria-describedby={`${id}-text`} onClick={update}>
-            {updateSizeText(sizeText(offer.bytes))}
-          </button>
-        )}
+        {/* Kept while it downloads (aria-disabled, not removed), so the focus stays where the rider pressed. */}
+        <button type="button" aria-describedby={`${id}-text`} aria-disabled={state === "busy" || undefined} onClick={state === "busy" ? undefined : update}>
+          {state === "busy" ? PACK_DOWNLOADING : updateSizeText(sizeText(offer.bytes))}
+        </button>
         <button type="button" className="secondary pack-offer-close" aria-label={PACK_CLOSE} onClick={dismissPackOffer}>
           <Icon name="x" />
         </button>
