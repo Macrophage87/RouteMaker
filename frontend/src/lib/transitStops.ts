@@ -13,13 +13,15 @@
  * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
  * on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`). A station whose lines the agency's feed
  * gives colours (the owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors") is a
- * diamond of its lines' colours, one wedge each as Metro's circles, ringed dark on the light map and light on the dark.
+ * diamond of its lines' colours, one wedge each as Metro's circles, ringed dark on the light map and light on the dark;
+ * one whose lines have none is the same diamond in the one other-rail colour (OTHER_RAIL; the owner, 2026-12-20: "Pick
+ * a color for the other rail infrastructure"). No track lines are drawn ("Tracks just make things confusing").
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
 import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
-import { OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
+import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 
@@ -72,16 +74,16 @@ export function stopIconId(colours?: readonly string[]): string {
 }
 
 /**
- * A station: a diamond, dark ringed in white on the light map, light ringed in dark on the dark map. With its lines'
- * colours, one wedge each from twelve o'clock clockwise split by thin white lines, ringed as Metro's circles are (dark
- * on the light map, light on the dark one), so a pale line (the T's Silver) keeps its edge.
+ * A station: a diamond of its lines' colours, one wedge each from twelve o'clock clockwise split by thin white lines,
+ * or OTHER_RAIL where it has none, ringed as Metro's circles are (dark on the light map, light on the dark one), so a
+ * pale line (the T's Silver) keeps its edge.
  */
 export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly string[]): Raster {
   const size = Math.round(DIAMOND_PX * pixelRatio);
   const c = size / 2;
-  const lines = lineColours(colours).map(hexToRgb);
-  const fill = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
-  const ring = lines.length > 0 ? fill : hexToRgb(dark ? OUTLINE : "#ffffff");
+  const own = lineColours(colours);
+  const lines = (own.length > 0 ? own : [OTHER_RAIL]).map(hexToRgb);
+  const ring = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
   const white = hexToRgb("#ffffff");
   const wedge = (2 * Math.PI) / Math.max(1, lines.length);
   const gap = 0.5 * pixelRatio;
@@ -91,7 +93,6 @@ export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly str
     const d = Math.abs(dx) + Math.abs(dy);
     if (d > c) return null;
     if (d > c - 1.5 * pixelRatio) return ring;
-    if (lines.length === 0) return fill;
     if (lines.length === 1) return lines[0];
     for (let k = 0; k < lines.length; k += 1) {
       const theta = k * wedge;

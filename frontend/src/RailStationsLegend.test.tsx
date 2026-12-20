@@ -15,14 +15,17 @@ test("the key names the other systems' stations and bus stops by their shapes", 
   assert.ok(items.some((item) => item?.startsWith("MARC Penn Line")));
 });
 
-test("the diamond and the ring follow the theme, as the other swatches do", async () => {
+test("the diamond is split in line colours and ringed in the theme's, as the other swatches are", async () => {
   const screen = await render(<RailStationsLegend />);
   const rows = [...screen.get("list", "Rail stations legend").querySelectorAll("li")];
-  const swatch = (label: string) => rows.find((li) => li.textContent?.trim() === label)?.querySelector("path, circle");
-  for (const label of ["Other rail (diamond)", "Bus stop (ring)"]) {
-    const style = swatch(label)?.getAttribute("style") ?? "";
-    assert.match(style, /var\(--rail-ring\)/, label);
-    assert.match(style, /var\(--bg\)/, label);
-    assert.equal(swatch(label)?.getAttribute("fill"), null, label);
-  }
+  const row = (label: string) => rows.find((li) => li.textContent?.trim() === label);
+  const ring = (el: Element | undefined | null) => el?.getAttribute("style") ?? "";
+  // The owner, 2026-12-20: "Each line should have a color": a few lines' wedges (the T's), not one fallback green.
+  const paths = [...(row("Other rail (diamond)")?.querySelectorAll("path") ?? [])];
+  assert.deepEqual(paths.slice(0, -1).map((p) => p.getAttribute("fill")), ["#FB1303", "#00E9FF", "#DBDBDB"]);
+  assert.equal(paths.at(-1)?.getAttribute("fill"), "none");
+  assert.match(ring(paths.at(-1)), /var\(--rail-ring\)/);
+  const bus = row("Bus stop (ring)")?.querySelector("circle");
+  assert.match(ring(bus), /var\(--rail-ring\)/);
+  assert.match(ring(bus), /var\(--bg\)/);
 });

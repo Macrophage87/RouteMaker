@@ -905,6 +905,15 @@ def build(
                 f"{config['id']}: no trip says bikes_allowed 1, so a bike boards none of its"
                 " trips: check the feed or set bike.vehicle in systems.json"
             )
+        # The owner, 2026-12-20: "Each line should have a color": a kept rail line left without
+        # one (the feed gives none, systems.json `colors` names none) is drawn in fallback green.
+        if config["mode"] != "bus" and config["id"] not in _MAP_DRAWN:
+            bare = sorted({p["route"] for p in found} - set(colours))
+            if bare:
+                report.append(
+                    f"{config['id']}: no colour for {', '.join(bare)}: add it to systems.json"
+                    " `colors` (with `colors_source`)"
+                )
         for pattern in found:
             pattern["system"] = system
             pattern["trips"] = {str(index[sid]): deps for sid, deps in pattern["trips"].items()}

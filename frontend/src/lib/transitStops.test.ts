@@ -65,9 +65,12 @@ test("a station is a diamond: filled at its middle, empty at its corners", () =>
   assert.equal(alpha(c, c), 255);
   assert.equal(alpha(1, 1), 0);
   assert.equal(alpha(icon.width - 2, icon.height - 2), 0);
-  // Light on the dark map, dark on the light one: the middle's red channel.
-  const red = (i: typeof icon) => i.data[((i.width / 2) * i.width + i.width / 2) * 4];
-  assert.ok(red(diamondIcon(2, true)) > 200 && red(icon) < 60);
+  // No line colour: the one other-rail colour (the owner, 2026-12-20: "Pick a color for the other rail
+  // infrastructure"), the same on either map; its ring dark on the light map, light on the dark one.
+  const px = (i: typeof icon, x: number, y: number) => [...i.data.slice((y * i.width + x) * 4, (y * i.width + x) * 4 + 3)];
+  assert.deepEqual(px(icon, c, c), [0x8d, 0xb6, 0x00]);
+  assert.deepEqual(px(diamondIcon(2, true), c, c), [0x8d, 0xb6, 0x00]);
+  assert.ok(px(icon, c, 1)[0] < 60 && px(diamondIcon(2, true), c, 1)[0] > 200);
 });
 
 // The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". PRT's own feed's colours.
@@ -248,8 +251,9 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   };
   setStopsFlavour(flavourMap, 1, true);
   assert.deepEqual(updated.map((u) => u.id), [STOP_ICON]);
-  const middle = (u: (typeof updated)[number]) => u.data[((u.width / 2) * u.width + u.width / 2) * 4];
-  assert.ok(middle(updated[0]) > 200, "light on the dark map");
+  // The ring at the diamond's top point: light on the dark map (its middle is the other-rail colour on either).
+  const ring = (u: (typeof updated)[number]) => u.data[(1 * u.width + u.width / 2) * 4];
+  assert.ok(ring(updated[0]) > 200, "light on the dark map");
   const dark = stopLayers(true);
   const bus = dark.find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>;
   assert.equal(paint.get(`${BUS_STOPS}.circle-color`), bus["circle-color"]);
@@ -257,5 +261,5 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   assert.ok(paint.has(`${STOP_NAMES}.text-color`));
   // And back to light.
   setStopsFlavour(flavourMap, 1, false);
-  assert.ok(middle(updated[1]) < 60);
+  assert.ok(ring(updated[1]) < 60);
 });
