@@ -17,10 +17,12 @@ import { ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID } from "../stressStyle.js";
 import { ROUTE_NAME_LAYER_ID } from "./routeNames.ts";
 import { ROUTE_MILE_BIG_LAYER_ID, ROUTE_MILE_DOT_LAYER_ID, ROUTE_MILE_NUMBER_LAYER_ID } from "./routeMiles.ts";
 import { STOP_LABEL_LAYER } from "./stopLabels.ts";
+import { MILES_LAYER } from "./trailMiles.ts";
 
 /**
  * The ride's lifted labels, bottom first: the trails' names under the minor streets', under the major roads', under
- * the route's own (lib/routeNames.ts), so the street the route takes is named before any other; the route's mile
+ * the route's own (lib/routeNames.ts), so the street the route takes is named before any other; the trail mile signs
+ * (lib/trailMiles.ts) over the route's names, so a name never hides a sign; the route's mile
  * markers (lib/routeMiles.ts) over them all, so a street name never covers a mile's number; the stops' names
  * (lib/stopLabels.ts; Stephen 2026-12-13: "always show up on the map") on top, placed first.
  */
@@ -28,6 +30,7 @@ export const RIDE_LABEL_LAYERS: readonly string[] = [
   TRAIL_LABEL_LAYER_ID,
   ...ROAD_LABEL_LAYER_IDS.slice().reverse(),
   ROUTE_NAME_LAYER_ID,
+  MILES_LAYER,
   ROUTE_MILE_DOT_LAYER_ID,
   ROUTE_MILE_BIG_LAYER_ID,
   ROUTE_MILE_NUMBER_LAYER_ID,

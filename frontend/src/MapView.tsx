@@ -109,7 +109,7 @@ import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeature
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { setRideLabelOrder, type LabelHomes } from "./lib/rideLabelOrder.ts";
-import { RIDE_LABEL_SCALE, RIDE_SCALED_LABEL_LAYERS, scaledTextSize } from "./lib/rideLabelSize.ts";
+import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
 import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, ROUTE_TRAIL_SOURCE, routeTrailFeatures, routeTrailLayers } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
@@ -3407,15 +3407,7 @@ export function MapView(props: Props) {
     const map = mapRef.current;
     if (!map) return;
     const riding = Boolean(props.rideLabels);
-    const apply = () => {
-      for (const id of RIDE_SCALED_LABEL_LAYERS) {
-        if (!map.getLayer(id)) continue;
-        baseLabelSize.current[id] ??= map.getLayoutProperty(id, "text-size");
-        const base = baseLabelSize.current[id];
-        const want = riding ? scaledTextSize(base, RIDE_LABEL_SCALE) : base;
-        if (JSON.stringify(map.getLayoutProperty(id, "text-size")) !== JSON.stringify(want)) map.setLayoutProperty(id, "text-size", want as never);
-      }
-    };
+    const apply = () => applyRideLabelSizes(map, riding, baseLabelSize.current);
     apply();
     map.on("styledata", apply);
     return () => {

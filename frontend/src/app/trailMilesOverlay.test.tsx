@@ -1,6 +1,6 @@
 // The trail miles on the map (TrailMilesOverlay), rendered with a stand-in map: the posts and each line's computed
-// whole miles are drawn as small signs with the figure in them, over the route's line and under its mile dots, and a
-// tap's card says which is which.
+// whole miles are drawn as small signs with the figure in them, beside the line, over the route's names and under its
+// mile dots, and a tap's card says which is which.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Point, type Map as MapLibreMap } from "maplibre-gl";
@@ -8,10 +8,12 @@ import * as spec from "@maplibre/maplibre-gl-style-spec";
 import { hexIfColour } from "../testSupport/paintAt.ts";
 import { render } from "../testSupport/render.ts";
 import { TrailMilesOverlay } from "./trailMilesOverlay.ts";
-import { MILE_COMPUTED_ICON, MILE_POST_ICON, parseTrailMiles } from "../lib/trailMiles.ts";
+import { MILE_COMPUTED_ICON, MILE_POST_ICON, milesLayer, parseTrailMiles, SIGN_PADDING } from "../lib/trailMiles.ts";
 import { routeTrailLayers, ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER } from "../lib/routeTrailLayers.ts";
 import { routeNameLayer } from "../lib/routeNames.ts";
-import { routeMileLayers } from "../lib/routeMiles.ts";
+import { bigRadius, markerSizes, routeMileLayers } from "../lib/routeMiles.ts";
+import { RIDE_LABEL_SCALE, scaledTextSize } from "../lib/rideLabelSize.ts";
+import { STOP_LABEL_LAYER } from "../lib/stopLabels.ts";
 import type { LonLat } from "../lib/geo.ts";
 
 const north = (m: number): LonLat => [-77.1, 38.9 + m / 111_195];
@@ -97,8 +99,6 @@ test("each post and each other whole mile is a small sign with the figure in it,
   // A symbol (a sign stretched round the figure), not a circle as the route's mile dots are.
   assert.equal(stand.marks().type, "symbol");
   assert.equal(stand.marks().layout!["icon-text-fit"], "both");
-  // Beside the trail's line, so a route mile on the same spot leaves the sign showing.
-  assert.equal(stand.marks().layout!["text-anchor"], "left");
   assert.deepEqual(stand.drawn("n1"), { type: "symbol", sign: MILE_POST_ICON, fill: "#5b4a2f", edge: "#ffffff", text: "1", textColour: "#ffffff" }, "a post: a brown sign, the figure in white");
   assert.deepEqual(stand.drawn("c1"), { type: "symbol", sign: MILE_COMPUTED_ICON, fill: "#ffffff", edge: "#5b4a2f", text: "2", textColour: "#5b4a2f" }, "a computed mile: white with a brown edge, the figure in brown");
   stand.tap("n1");
@@ -107,7 +107,25 @@ test("each post and each other whole mile is a small sign with the figure in it,
   assert.match(stand.container.textContent ?? "", /Capital Crescent TrailAbout mile 2\.\W*$/);
 });
 
-test("on a route: the signs go over the route's line and under its names and mile dots", async () => {
+test("beside the line, a sign's near edge clears the route's biggest mile dot, in a ride and with the accessibility switch too", () => {
+  const layout = milesLayer().layout as Record<string, unknown>;
+  const [offsetEm] = layout["text-offset"] as number[];
+  for (const ride of [false, true]) {
+    for (const strong of [false, true]) {
+      const textSize = ride ? (scaledTextSize(layout["text-size"], RIDE_LABEL_SCALE) as number) : (layout["text-size"] as number);
+      // The sign starts its padding before the figure, which starts offset ems (of its own size) right of the point.
+      const nearEdge = offsetEm * textSize - SIGN_PADDING[3];
+      const size = markerSizes(ride, strong);
+      const radius = spec.createExpression(bigRadius(size.big), spec.latest.paint_circle["circle-radius"] as never);
+      if (radius.result !== "success") throw new Error(JSON.stringify(radius.value));
+      // A three-digit mile's dot, the widest, and its ring outside it.
+      const dot = (radius.value.evaluate({ zoom: 15 } as never, { type: 1, properties: { n: 100 }, geometry: [] } as never) as number) + size.ring;
+      assert.ok(nearEdge > dot, `ride ${ride}, strong ${strong}: the sign at ${nearEdge} px, the dot to ${dot} px`);
+    }
+  }
+});
+
+test("on a route: the signs go over the route's line and names, under its stops' names, mile dots and marks", async () => {
   // MapView's load, bottom first: the casing, the line and its trail layers, the route's names, its mile dots.
   const route = [
     "route-casing",
@@ -115,6 +133,7 @@ test("on a route: the signs go over the route's line and under its names and mil
     ROUTE_DRAWN_GAPS_LAYER,
     ...routeTrailLayers().map((l) => String(l.id)),
     String(routeNameLayer().id),
+    STOP_LABEL_LAYER,
     ...routeMileLayers().map((l) => l.id),
     "route-hazard",
   ];
@@ -123,7 +142,9 @@ test("on a route: the signs go over the route's line and under its names and mil
   const order = stand.order();
   const at = order.indexOf("trail-miles");
   assert.ok([ROUTE_LINE_LAYER, ROUTE_DRAWN_GAPS_LAYER, ...routeTrailLayers().map((l) => String(l.id))].every((id) => order.indexOf(id) < at), "over the route's line");
-  assert.ok([String(routeNameLayer().id), ...routeMileLayers().map((l) => l.id), "route-hazard"].every((id) => order.indexOf(id) > at), "under its names, mile dots and marks");
+  // Just over the route's names: the higher layer is placed first, so a name never hides a sign.
+  assert.equal(order[at - 1], String(routeNameLayer().id));
+  assert.ok([STOP_LABEL_LAYER, ...routeMileLayers().map((l) => l.id), "route-hazard"].every((id) => order.indexOf(id) > at), "under its stops' names, mile dots and marks");
 });
 
 test("with no route on the map, the signs go on top", async () => {

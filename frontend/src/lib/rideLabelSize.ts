@@ -31,3 +31,24 @@ export function scaledTextSize(size: unknown, k: number): unknown {
   if (size[0] === "step") return size.map((v, i) => (i >= 2 && i % 2 === 0 ? scale(v) : v));
   return size;
 }
+
+/** The parts of a MapLibre map the sizes use. */
+export interface LabelSizeMap {
+  getLayer(id: string): unknown;
+  getLayoutProperty(id: string, name: string): unknown;
+  setLayoutProperty(id: string, name: string, value: never): void;
+}
+
+/**
+ * Each of RIDE_SCALED_LABEL_LAYERS on the map at RIDE_LABEL_SCALE times its own size in a ride, at its own size
+ * otherwise. `base` keeps each layer's own size, taken the first time it is seen; a layer not on the map is skipped,
+ * and one already at the size wanted is left alone.
+ */
+export function applyRideLabelSizes(map: LabelSizeMap, riding: boolean, base: Record<string, unknown>): void {
+  for (const id of RIDE_SCALED_LABEL_LAYERS) {
+    if (!map.getLayer(id)) continue;
+    base[id] ??= map.getLayoutProperty(id, "text-size");
+    const want = riding ? scaledTextSize(base[id], RIDE_LABEL_SCALE) : base[id];
+    if (JSON.stringify(map.getLayoutProperty(id, "text-size")) !== JSON.stringify(want)) map.setLayoutProperty(id, "text-size", want as never);
+  }
+}

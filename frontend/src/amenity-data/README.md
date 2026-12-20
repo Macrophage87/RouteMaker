@@ -312,8 +312,9 @@ a computed mark at every whole mile with no post of that trail within half a mil
 (our default, unmeasured). Each is a small sign with the number in it, never a
 circle (the route's own mile dots are): a post brown with a white number, a
 computed mile white with a brown edge and number, its tap card saying "About
-mile 12.". The signs sit beside the line, over a route's line and under its mile dots
-and names, so a route mile on the same spot leaves the sign showing. What counts as a
+mile 12.". The signs sit beside the line, clear of a route mile dot on the same spot, and
+are drawn just over the route's names (placed before them, so a name never hides
+a sign) and under its mile dots. What counts as a
 marker and as a trail, how a trail's line is found and which end is mile 0 is
 in the docstring of `scripts/build_trail_miles.py`. App fetches it once the map
 reaches zoom 14, a ride starts or the road panel opens; it is precached (not a

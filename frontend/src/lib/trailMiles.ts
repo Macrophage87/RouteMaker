@@ -305,7 +305,7 @@ export function mileSignImages(pixelRatio = 2): Array<[string, ReturnType<typeof
 /**
  * The marks: each figure in its sign (no "MM": the sign says it), in the street names' face a little smaller. One
  * symbol, so a sign and its figure come and go together; where signs crowd, a post wins over a computed mile. Drawn
- * over the route's line (TrailMilesOverlay), under the route's names, mile dots and marks, which are placed first.
+ * just over the route's names (TrailMilesOverlay), so placed before them, and under its mile dots and marks.
  */
 export function milesLayer(): Record<string, unknown> {
   return {
@@ -321,11 +321,10 @@ export function milesLayer(): Record<string, unknown> {
       "icon-image": ["case", ["get", "computed"], MILE_COMPUTED_ICON, MILE_POST_ICON],
       "icon-text-fit": "both",
       "icon-text-fit-padding": SIGN_PADDING,
-      // Beside the line, not on it, so a route mile dot or number on the same spot leaves the sign showing.
+      // Beside the line, not on it, its near edge clear of the largest route mile dot (a ride's, with the accessibility
+      // switch, a three-digit mile: 18 px with its ring), so a route mile on the same spot leaves the sign showing.
       "text-anchor": "left",
-      "text-offset": [1.1, 0],
-      "text-allow-overlap": false,
-      "icon-allow-overlap": false,
+      "text-offset": [1.9, 0],
       "symbol-sort-key": ["case", ["get", "computed"], 1, 0],
     },
     paint: { "text-color": ["case", ["get", "computed"], MILES_COLOUR, "#ffffff"] },
