@@ -34,16 +34,20 @@ COMPLEX_FLAGS = ("ramp_meets_surface", "slip_or_link_leg", "divided_crosses_divi
 
 
 def _legs(item: Mapping) -> list[tuple[bool, bool, float | None, int]]:
-    """Each leg: (rideable, a car road, its hardest level, its largest count)."""
+    """Each leg: (rideable, a car road, its hardest level, its largest count). A car road's
+    level is its roads' alone: a sidewalk or crosswalk beside it (often rated 4) is not
+    traffic, and counting it put some 39,700 driveway-meets-sidewalk junctions in tier 1 (the
+    2026-12-20 list)."""
     out = []
     for leg in item.get("legs") or []:
         arms = leg.get("arms") or []
-        levels = [a["level"] for a in arms if a.get("level") is not None]
+        roads = [a for a in arms if a.get("class") in ji.ROAD_CLASSES]
+        levels = [a["level"] for a in (roads or arms) if a.get("level") is not None]
         counts = [a.get("aadt") or 0 for a in arms]
         out.append(
             (
                 any(a.get("open_to_bikes", True) for a in arms),
-                any(a.get("class") in ji.ROAD_CLASSES for a in arms),
+                bool(roads),
                 max(levels) if levels else None,
                 max(counts, default=0),
             )
@@ -74,7 +78,7 @@ def tier_of(item: Mapping) -> tuple[str, str]:
     flags = item.get("flags") or {}
     if flags.get("ramp_meets_surface") or flags.get("slip_or_link_leg"):
         return "1", "a ramp or slip lane"
-    busy = any(level is not None and level >= BUSY for _, _, level, _ in legs)
+    busy = any(car and level is not None and level >= BUSY for _, car, level, _ in legs)
     calm = any(level is not None and level <= CALM for rideable, _, level, _ in legs if rideable)
     if busy and calm:
         return "1", "a calm leg meets a busy one"

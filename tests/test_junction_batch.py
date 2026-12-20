@@ -59,6 +59,12 @@ def item(junction="j1", legs=None, **flags):
         ([[arm(1, "primary", 3.0)], [arm(2, "motorway_link", None, bikes=False)]],
          {"ramp_meets_surface": True}, "1"),
         ([[arm(1, "residential", 2.0)], [arm(2, "residential", 1.5)]], {}, "3"),
+        # A driveway across a sidewalk rated 4 is quiet: a path is not a busy road (the
+        # 2026-12-20 list put 39,682 of these in tier 1).
+        ([[arm(1, "service", 1.5)], [arm(2, "footway", 4.0)], [arm(3, "footway", 4.0)]], {}, "3"),
+        # Nor is a sidewalk drawn in the same leg as a calm road.
+        ([[arm(1, "residential", 1.5), arm(4, "footway", 4.0)], [arm(2, "residential", 1.0)]],
+         {}, "3"),
     ],
 )  # fmt: skip
 def test_tiers(legs, flags, tier):
