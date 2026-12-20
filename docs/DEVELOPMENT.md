@@ -4895,8 +4895,8 @@ exception is counted as a disagreement with its reason:
   count (review r1: a one-lane ramp took its parent's block and read as 2 to 4
   lanes); the block is the parent road, not the ramp.
 - **E. A bike facility OSM maps as its own way is never written onto the road**
-  (item 190's own exception): where the way has `cycleway*=separate`,
-  `facility.separate_pairs` found its facility's own way beside it, or **any
+  (item 190's own exception): where the way has `cycleway*=separate`, or is
+  taken to (below), `facility.separate_pairs` found its facility's own way beside it, or **any
   other way matched to one of its blocks is so mapped**
   (`agency_roads.block_context`), the agency's track is that way, and writing it
   onto the road rated the motor lanes LTS 1 (review r1: 15th Street NW; review r2:
@@ -4906,6 +4906,21 @@ exception is counted as a disagreement with its reason:
   `bicycle=no`, `bicycle=use_sidepath` or any `cycleway*=no` (review r2: Arizona
   Avenue NW, `cycleway:both=no`) - counted as a disagreement. A painted lane the
   District records is still written there.
+  *A road that does not say `separate`* (the owner, 2026-12-20, New Jersey Avenue
+  NW between P and Q Streets: its two one-way tracks are mapped as unnamed
+  `highway=cycleway` ways beside road ways with no `cycleway*` tag, so the tracks
+  read as off-road paths and DDOT's protected lane was also written onto the road)
+  is taken to say it where its own bike track runs beside it
+  (`facility.roads_with_own_track`, read by `separate_pairs` and so by this merge,
+  the track's own class, the arterial floor and the faint drawing): an unnamed
+  trail-class way that is `highway=cycleway` or `bicycle=designated`, not a
+  sidewalk and not shared with people on foot (`shared_with_walkers`), that the
+  side-street matcher (`side_streets`: 20 m, 30 degrees, 0.6 of its length) finds
+  beside the named street, and that covers at least 0.6 of the road way's own
+  length (our default, unmeasured). A sidewalk, signed for bicycles or not, never makes a road separate, so
+  Connecticut Avenue's guard stands; a shared-use path beside a suburban road stays
+  an off-road path. Like the tag it speaks for the whole way, not a side: one track
+  on one side is enough.
 - **Baltimore's speed fills only where OSM has no `maxspeed`** (OWNER-DECISIONS
   184, "Fill gaps only (Recommended)"); DC's posted speed takes precedence
   (item 151). **Baltimore's one-way and lanes are never used** (OWNER-DECISIONS

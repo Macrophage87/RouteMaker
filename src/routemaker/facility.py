@@ -21,8 +21,9 @@ So there are four classes, and "traffic-free path" is the first of them:
   `kerb`, ...), and a trail-class way that is the separately mapped facility
   beside a road: tagged as a sidewalk designated for bicycles, `is_sidepath`,
   a physical `separation*` from the road, or lying along a road that says its
-  facility is mapped `separate` (`beside_separate_road`, found by geometry at
-  the rebuild) unless the way is a trail named for itself (Rock Creek Trail
+  facility is mapped `separate`, or that has its own unnamed bike track beside
+  it and so is taken to (`roads_with_own_track`; `beside_separate_road`, found
+  by geometry at the rebuild) unless the way is a trail named for itself (Rock Creek Trail
   beside Rock Creek and Potomac Parkway). DC maps most of its protected lanes
   that last way.
 - `lane`: a painted lane (`lane`, `opposite_lane`, `buffered_lane`); a
@@ -763,7 +764,8 @@ def named_for_itself(trail_name: str | None, road_names: Iterable[str | None]) -
 def beside_separate_roads(
     ways: Iterable[tuple[int, dict[str, str], Sequence[tuple[float, float]]]],
 ) -> set[int]:
-    """The trail-class ways lying along a road that declares `cycleway*=separate`.
+    """The trail-class ways lying along a road that declares `cycleway*=separate`, or
+    that has its own bike track beside it and so is taken to (`roads_with_own_track`).
 
     `ways` is (osm id, tags, [(lon, lat), ...]). A trail-class way is beside
     such a road when at least `BESIDE_FRACTION` of its vertices are within
@@ -783,8 +785,8 @@ def separate_pairs(
 
     The second set is what the arterial floor (OWNER-DECISIONS 141) reads as
     "bike infrastructure": a road that says its facility is mapped separately
-    and has such a trail along it. A named trail along it counts there too, though
-    it stays a path in the first set.
+    (or is taken to, `roads_with_own_track`) and has such a trail along it. A named
+    trail along it counts there too, though it stays a path in the first set.
 
     `kinds`: the classes a trail-class way may have by its own tags to be asked
     (a path by default). `step_m`: when given, each trail is looked at every that
@@ -794,11 +796,14 @@ def separate_pairs(
     ways = list(ways)
     if not ways:
         return set(), set()
+    implied = roads_with_own_track(ways)
     xy = area_projection()
     cell = BESIDE_M
     grid: dict[tuple[int, int], list[tuple[tuple[float, float], tuple[float, float], int]]] = {}
     for road_id, tags, coords in ways:
-        if tags.get("highway") in TRAIL_CLASS_HIGHWAY or not declares_separate(tags):
+        if tags.get("highway") in TRAIL_CLASS_HIGHWAY or not (
+            declares_separate(tags) or road_id in implied
+        ):
             continue
         points = [xy(lon, lat) for lon, lat in coords]
         for a, b in zip(points, points[1:], strict=False):
@@ -812,7 +817,8 @@ def separate_pairs(
     road_names = {
         road_id: tags.get("name")
         for road_id, tags, _coords in ways
-        if tags.get("highway") not in TRAIL_CLASS_HIGHWAY and declares_separate(tags)
+        if tags.get("highway") not in TRAIL_CLASS_HIGHWAY
+        and (declares_separate(tags) or road_id in implied)
     }
     found: set[int] = set()
     roads: set[int] = set()
@@ -1058,6 +1064,57 @@ def side_streets(
         if metres >= SIDE_STREET_FRACTION * total:
             found[osm_id] = SideStreet(sidepath_name(street, tags), by_way[street])
     return found
+
+
+# --- A road whose bike track is mapped beside it without saying so (the owner, 2026-12-20) --
+
+# The owner, 2026-12-20, of New Jersey Avenue NW between P and Q Streets: "Why is new jersey
+# avenue mapped like this with both a protected bike lane as a sidepath and inside the road?"
+# OSM maps the avenue's two one-way protected tracks as ways of their own (highway=cycleway,
+# bicycle=designated, foot=no, no name) but the road ways carry no `cycleway*=separate`. So
+# the tracks read as off-road paths, and DDOT's protected lane was written onto the road
+# centreline as well (`agency_roads.overlay`). A road is taken to map its bike facility
+# separately, as if it said `cycleway*=separate`, where its own bike track runs beside it:
+# an unnamed trail-class way that is a bike way (`highway=cycleway` or `bicycle=designated`),
+# not a sidewalk, not shared with people on foot (`shared_with_walkers`: a shared path beside
+# a suburban road stays the off-road path it is), found alongside the named street by
+# `side_streets` (SIDE_STREET_M, SIDE_STREET_ANGLE, SIDE_STREET_FRACTION of the track's
+# length), and covering at least SIDE_STREET_FRACTION of the road way's own length (our
+# default, unmeasured: so a track reaching a few metres past a corner does not take the next
+# block's road). The tag
+# speaks for the whole way, not a side (`declares_separate` reads any `cycleway*` key), and
+# so does this: one track on one side makes the road way separate.
+
+
+def roads_with_own_track(
+    ways: Sequence[tuple[int, dict[str, str], Sequence[tuple[float, float]]]],
+) -> set[int]:
+    """The road ways that do not say `cycleway*=separate` but have their own bike track
+    mapped beside them (the comment above), by osm id."""
+    tags_by_id = {osm_id: tags for osm_id, tags, _coords in ways}
+    covered: dict[int, float] = {}
+    for osm_id, found in side_streets(ways).items():
+        tags = tags_by_id[osm_id]
+        if (
+            _is_sidewalk(tags)
+            or shared_with_walkers(tags)
+            or not (tags.get("highway") == "cycleway" or tags.get("bicycle") == "designated")
+        ):
+            continue
+        for road_id, metres in found.metres_by_way.items():
+            covered[road_id] = covered.get(road_id, 0.0) + metres
+    if not covered:
+        return set()
+    xy = area_projection()
+    implied: set[int] = set()
+    for road_id, tags, coords in ways:
+        if road_id not in covered or declares_separate(tags):
+            continue
+        points = [xy(lon, lat) for lon, lat in coords]
+        length = sum(math.dist(a, b) for a, b in zip(points, points[1:], strict=False))
+        if length > 0 and covered[road_id] >= SIDE_STREET_FRACTION * length:
+            implied.add(road_id)
+    return implied
 
 
 # --- What a side path beside a busy road crosses (the owner, 2026-11-12) --------------------

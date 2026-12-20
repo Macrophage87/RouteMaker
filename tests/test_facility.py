@@ -538,6 +538,73 @@ def test_named_for_itself(trail, roads, own):
     assert named_for_itself(trail, roads) is own
 
 
+# New Jersey Avenue NW between P and Q Streets (the owner, 2026-12-20): the road ways
+# (1436863291, ...) carry no `cycleway*=separate`, and OSM maps the two one-way protected
+# tracks beside them as ways of their own (1052356673, 1052366302).
+NJ_AVENUE_TAGS = {"highway": "tertiary", "name": "New Jersey Avenue Northwest"}
+NJ_TRACK_TAGS = {"highway": "cycleway", "bicycle": "designated", "foot": "no", "oneway": "yes"}
+
+
+def _new_jersey_avenue():
+    road = (1436863291, dict(NJ_AVENUE_TAGS), _line(-77.0165, 38.9105))
+    # About 8 m either side of the centreline, each one way.
+    east = (1052356673, dict(NJ_TRACK_TAGS), _line(-77.0165, 38.9105 + 8 / 111_195))
+    west = (1052366302, dict(NJ_TRACK_TAGS), _line(-77.0165, 38.9105 - 8 / 111_195)[::-1])
+    return road, east, west
+
+
+def test_a_road_with_its_own_unnamed_tracks_beside_it_is_taken_to_say_separate():
+    """The tracks read as protected (not off-road paths), and the road is one whose
+    facility is mapped beside it, for the agency merge and the faint drawing."""
+    from routemaker.facility import roads_with_bikeway_beside, roads_with_own_track, separate_pairs
+
+    road, east, west = _new_jersey_avenue()
+    assert roads_with_own_track([road, east, west]) == {1436863291}
+    assert separate_pairs([road, east, west]) == ({1052356673, 1052366302}, {1436863291})
+    assert roads_with_bikeway_beside([road, east, west]) == {1436863291}
+    # One track on one side is enough: the tag, and this, speak for the whole way.
+    assert separate_pairs([road, east]) == ({1052356673}, {1436863291})
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        # A sidewalk stays out, signed for bicycles or not (Connecticut Avenue's guard).
+        {"highway": "footway", "footway": "sidewalk", "bicycle": "designated"},
+        {"highway": "footway", "footway": "sidewalk"},
+        # A path shared with people on foot is the off-road path it is.
+        {"highway": "path", "bicycle": "designated", "foot": "designated"},
+        {"highway": "cycleway", "foot": "designated"},
+        # A footway a bicycle may merely use is no bike way.
+        {"highway": "footway", "bicycle": "yes"},
+        # A trail named for itself is its own.
+        {"highway": "cycleway", "bicycle": "designated", "foot": "no",
+         "name": "Metropolitan Branch Trail"},
+    ],
+)  # fmt: skip
+def test_only_an_unnamed_bike_way_beside_a_road_makes_it_separate(tags):
+    from routemaker.facility import roads_with_bikeway_beside, roads_with_own_track, separate_pairs
+
+    road = (1, dict(NJ_AVENUE_TAGS), _line(-77.0165, 38.9105))
+    beside = (2, tags, _line(-77.0165, 38.9105 + 8 / 111_195))
+    assert roads_with_own_track([road, beside]) == set()
+    assert separate_pairs([road, beside])[1] == set()
+    assert roads_with_bikeway_beside([road, beside]) == set()
+
+
+def test_a_track_must_run_along_most_of_the_road_way():
+    """A track reaching a few metres past the corner does not take the next block's road
+    way, and a road with no name is no street to run beside."""
+    from routemaker.facility import roads_with_own_track
+
+    road, east, _west = _new_jersey_avenue()
+    # The next block: 110 m on, of which the track overlaps the first 10 m.
+    onward = (2, dict(NJ_AVENUE_TAGS), _line(-77.0165 + 0.0010 - 0.000115, 38.9105, n=6))
+    assert roads_with_own_track([road, onward, east]) == {1436863291}
+    unnamed = (3, {"highway": "tertiary"}, _line(-77.0165, 38.9105))
+    assert roads_with_own_track([unnamed, east]) == set()
+
+
 def test_beside_is_within_twenty_metres():
     """F17: 15 m is the lane; 30 m is the far side of a boulevard."""
     road = (1, {"highway": "primary", "cycleway:right": "separate"}, _line(-77.03, 38.90))
