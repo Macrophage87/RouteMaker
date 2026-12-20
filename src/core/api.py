@@ -7339,6 +7339,13 @@ class LineTimeOut(Schema):
             " agencies' terms ask for words of their own (Fairfax Connector's)."
         ),
     )
+    color: str | None = Field(
+        default=None,
+        description=(
+            "A rail line's colour, \"#FB1303\": the feed's GTFS `route_color` (or systems.json"
+            " `colors`); null where it gives none, and for a bus."
+        ),
+    )
 
 
 class LiveTrainOut(Schema):
@@ -7449,6 +7456,13 @@ class MapStopOut(Schema):
             " ride), `unclear` (a bus agency that states no rule: taken as yes)."
         ),
     )
+    colors: list[str] = Field(
+        default_factory=list,
+        description=(
+            "A rail station's lines' colours, \"#FB1303\", in its system's order of lines (the"
+            " feed's GTFS `route_color`); empty for a bus stop or lines with none."
+        ),
+    )
 
 
 class TransitStopsOut(Schema):
@@ -7494,6 +7508,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "lat": round(stop.point[1], 5),
                 "bus": stop.bus,
                 "bike": stop.bike,
+                "colors": list(stop.colors),
             }
             for stop in found
         ],
@@ -7593,6 +7608,7 @@ def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> di
         "today": t.today,
         "departures": timetable,
         "credit": t.system.credit,
+        "color": t.system.color(t.route),
     }
 
 

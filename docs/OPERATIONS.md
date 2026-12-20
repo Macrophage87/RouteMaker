@@ -2521,6 +2521,16 @@ stops, and the map shows Metro and the Penn Line as before; a file that cannot b
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
 (the buses within 30 m), and its trains otherwise.
 
+**Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
+`color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
+`scripts/build_transit_schedule.py` carries into each rail system's `colors` in the schedule (a
+line the feed gives none takes one from systems.json `colors`, `colors_source`: the agency's page,
+or "our pick", as for PRT's inclines). Every rail line has one (the owner, 2026-12-20: "Each line
+should have a color"; a new rail line goes in tests/test_transit_systems.py `FEED_LINES`). The map
+draws such a station as a diamond of its lines' colours and its card with each line's chip; a bus
+gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
+is rebuilt. No track lines.
+
 **No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
 "wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
 the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
@@ -4308,6 +4318,20 @@ area goes on, add its closure sources:
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
+
+The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
+mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
+managers of the places its mountain-bike trails lie in (`tests/test_more_links.py` fails on an
+area without them):
+
+- Group the area's dirt trails by the OpenStreetMap park, forest or protected area that holds
+  them, and find each manager's own page on its trails and where bikes may go (an official trail
+  map where it has no page). Never Trailforks, MTB Project, AllTrails or another app's map.
+- Write the list as JSON (fields in the script's docstring) and run
+  `python3 scripts/build_land_managers.py <area> <list.json>`, which reads each place's outline
+  from OpenStreetMap into `src/core/geodata/land-managers-<area>.json`.
+- Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
+  docs/SOURCES.md.
 
 ## Map chunks (groundwork)
 

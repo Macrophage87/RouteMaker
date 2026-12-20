@@ -121,8 +121,6 @@ lib/rideDock.test.ts
 lib/rideEase.test.ts
 lib/rideGroup.test.ts
 lib/rideKeys.test.ts
-lib/rideLabelOrder.test.ts
-lib/rideLabelSize.test.ts
 lib/rideLinks.test.ts
 lib/ridePause.test.ts
 lib/rideReplan.test.ts
@@ -140,7 +138,6 @@ lib/routeColours.test.ts
 lib/routeCorridor.test.ts
 lib/routeDescription.test.ts
 lib/routeMiles.test.ts
-lib/routeNames.test.ts
 lib/routeNotes.test.ts
 lib/routeScheduler.test.ts
 lib/routeTrailLayers.test.ts

@@ -8,6 +8,10 @@ its defaults. Map display only: the Bikeshare ride types still plan with Capital
 v0.45.0 (the owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops"): a
 commuter rail station's card (MARC, VRE) has a Timetable button listing the rest of today's trains.
 
+v0.45.0 (the owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those
+colors"): the other rail systems' diamonds, and their cards' lines, take their lines' colours from
+the agency's feed.
+
 The acknowledgements row (R_CREDIT) is not gated on the release: it ships with the map's
 "POGOH (CC BY 4.0)" credit (frontend/src/lib/credits.json), which the map shows at once.
 """
@@ -92,6 +96,47 @@ button for the rest of today's trains.""",
     ],
 }
 
+# The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors": a
+# station's diamond and its card in its lines' colours, from the agency's feed (route_color).
+_DIAMONDS = """Other rail stations are diamonds;"""
+# Then "Each line should have a color": every rail line has one.
+_COLOURED = (
+    """Other rail stations are diamonds in their lines' colors;"""
+)
+R_COLOURS = {
+    "using": [
+        (
+            _DIAMONDS,
+            _COLOURED,
+            1,
+        )
+    ],
+}
+
+
+# The owner, 2026-12-20: "The new areas still point to MORE, which isn't correct. Try to find a land
+# manager or some relevant map every time you add a mountain trail." Western Maryland, Pittsburgh
+# and West Virginia trails link to their land managers (src/core/geodata/
+# land-managers-western-md-pittsburgh.json), placed by the outline of the park or forest they lie in.
+R_WMP_TRAILS = {
+    "trails": [
+        ("""Virginia beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or James River
+Park).</li>""",
+         """the rest of the map beyond the DC area, where MORE's guide does not reach (such as Virginia State Parks or
+Allegheny County Parks).</li>""", 1),
+        ("""In Florida, and in
+Virginia beyond the DC area, the panel links""",
+         """In Florida, and
+beyond the DC area, the panel links""", 1),
+    ],
+    "acknowledgements": [
+        ("""<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>""",
+         """<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>
+<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers</th><td>Links to trail
+descriptions</td><td>Links only</td></tr>""", 1),
+    ],
+}
+
 
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
@@ -106,4 +151,6 @@ def apply(name: str, html: str) -> str:
         return html
     html = _replace(name, html, R_POGOH)
     html = _replace(name, html, R_TIMETABLE)
+    html = _replace(name, html, R_COLOURS)
+    html = _replace(name, html, R_WMP_TRAILS)
     return _replace(name, html, R_CALMER)

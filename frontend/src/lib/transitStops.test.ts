@@ -14,6 +14,7 @@ import {
   stopLayers,
   stopFeatures,
   stopsBox,
+  stopIconId,
   type MapStop,
 } from "./transitStops.ts";
 import { stationPlaceName, type Station } from "./railStations.ts";
@@ -64,9 +65,38 @@ test("a station is a diamond: filled at its middle, empty at its corners", () =>
   assert.equal(alpha(c, c), 255);
   assert.equal(alpha(1, 1), 0);
   assert.equal(alpha(icon.width - 2, icon.height - 2), 0);
-  // Light on the dark map, dark on the light one: the middle's red channel.
-  const red = (i: typeof icon) => i.data[((i.width / 2) * i.width + i.width / 2) * 4];
-  assert.ok(red(diamondIcon(2, true)) > 200 && red(icon) < 60);
+  // No line colour: the one other-rail colour (the owner, 2026-12-20: "Pick a color for the other rail
+  // infrastructure"), the same on either map; its ring dark on the light map, light on the dark one.
+  const px = (i: typeof icon, x: number, y: number) => [...i.data.slice((y * i.width + x) * 4, (y * i.width + x) * 4 + 3)];
+  assert.deepEqual(px(icon, c, c), [0x8d, 0xb6, 0x00]);
+  assert.deepEqual(px(diamondIcon(2, true), c, c), [0x8d, 0xb6, 0x00]);
+  assert.ok(px(icon, c, 1)[0] < 60 && px(diamondIcon(2, true), c, 1)[0] > 200);
+});
+
+// The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". PRT's own feed's colours.
+const RED = "#FB1303";
+const BLUE = "#00E9FF";
+const SILVER = "#DBDBDB";
+
+test("a T station is a diamond of its lines' colours, ringed so a pale line keeps its edge on either map", () => {
+  const pixel = (icon: ReturnType<typeof diamondIcon>, x: number, y: number) => [...icon.data.slice((y * icon.width + x) * 4, (y * icon.width + x) * 4 + 3)];
+  const red = diamondIcon(2, false, [RED]);
+  const c = red.width / 2;
+  assert.deepEqual(pixel(red, c, c), [0xfb, 0x13, 0x03]);
+  // Still a diamond: empty at its corners.
+  assert.equal(red.data[(1 * red.width + 1) * 4 + 3], 0);
+  // Two lines: Red above and to the right, Blue below and to the left (from twelve o'clock, clockwise).
+  const two = diamondIcon(2, false, [RED, BLUE]);
+  assert.deepEqual(pixel(two, c + 4, c - 8), [0xfb, 0x13, 0x03]);
+  assert.deepEqual(pixel(two, c - 4, c + 8), [0x00, 0xe9, 0xff]);
+  // Silver's ring: dark on the light map, light on the dark one.
+  const ringAt = (icon: ReturnType<typeof diamondIcon>) => pixel(icon, c, 1)[0];
+  assert.ok(ringAt(diamondIcon(2, false, [SILVER])) < 60);
+  assert.ok(ringAt(diamondIcon(2, true, [SILVER])) > 200);
+  // No colour, or none valid: the plain diamond.
+  assert.equal(stopIconId([]), STOP_ICON);
+  assert.equal(stopIconId(["red"]), STOP_ICON);
+  assert.equal(stopIconId([RED, BLUE, RED]), `${STOP_ICON}:#fb1303,#00e9ff`);
 });
 
 function standIn(zoom: number, bounds: [number, number, number, number]) {
@@ -136,6 +166,24 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   assert.equal(asked[1], "/api/transit/stops?w=-80.05&s=40.4&e=-80&n=40.45&zoom=15");
 });
 
+test("a T station's lines' colours draw its diamond, made once, and its card has them; the map flipped dark redraws it", async () => {
+  const smithfield: MapStop = { ...STATION_SQUARE, name: "Smithfield", lon: -80.0001, lat: 40.4401, colors: [RED, BLUE, SILVER] };
+  const answer = { stops: [{ ...STATION_SQUARE, colors: [RED, BLUE] }, smithfield, { ...STATION_SQUARE, name: "Plain", lon: -80.01 }], truncated: false };
+  const { map, sources, images, layers } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
+  const stops = attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 2, fetchImpl: async () => new Response(JSON.stringify(answer), { status: 200 }) });
+  await settle();
+  const data = sources.get(STOPS_SOURCE)?.data as { features: Array<{ properties: { id: string; icon: string } }> };
+  const icons = data.features.map((f) => f.properties.icon);
+  assert.deepEqual(icons, [`${STOP_ICON}:#fb1303,#00e9ff`, `${STOP_ICON}:#fb1303,#00e9ff,#dbdbdb`, STOP_ICON]);
+  assert.ok(icons.every((id) => images.has(id)));
+  assert.deepEqual((layers.get(RAIL_STOPS)!.layout as Record<string, unknown>)["icon-image"], ["coalesce", ["get", "icon"], STOP_ICON]);
+  assert.deepEqual(stops.station(data.features[1].properties.id)?.colors, ["#fb1303", "#00e9ff", "#dbdbdb"]);
+  assert.equal(stops.station(data.features[2].properties.id)?.colors, undefined);
+  const updated: string[] = [];
+  setStopsFlavour({ ...map, updateImage: (id: string) => void updated.push(id), setPaintProperty: () => {} }, 2, true);
+  assert.deepEqual(updated.sort(), [STOP_ICON, icons[0], icons[1]].sort());
+});
+
 test("a refused answer (429) is asked again at the next move; a station turned off lets its stop show", async () => {
   const asked: string[] = [];
   let status = 429;
@@ -203,8 +251,9 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   };
   setStopsFlavour(flavourMap, 1, true);
   assert.deepEqual(updated.map((u) => u.id), [STOP_ICON]);
-  const middle = (u: (typeof updated)[number]) => u.data[((u.width / 2) * u.width + u.width / 2) * 4];
-  assert.ok(middle(updated[0]) > 200, "light on the dark map");
+  // The ring at the diamond's top point: light on the dark map (its middle is the other-rail colour on either).
+  const ring = (u: (typeof updated)[number]) => u.data[(1 * u.width + u.width / 2) * 4];
+  assert.ok(ring(updated[0]) > 200, "light on the dark map");
   const dark = stopLayers(true);
   const bus = dark.find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>;
   assert.equal(paint.get(`${BUS_STOPS}.circle-color`), bus["circle-color"]);
@@ -212,5 +261,5 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   assert.ok(paint.has(`${STOP_NAMES}.text-color`));
   // And back to light.
   setStopsFlavour(flavourMap, 1, false);
-  assert.ok(middle(updated[1]) < 60);
+  assert.ok(ring(updated[1]) < 60);
 });

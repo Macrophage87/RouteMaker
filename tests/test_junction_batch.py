@@ -7,7 +7,9 @@ import csv
 import gzip
 import io
 import json
+import os
 from contextlib import redirect_stdout
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -471,7 +473,6 @@ def _auth_error():
 
 
 def test_a_401_waits_for_the_token_file_to_change_then_asks_again_with_a_new_client(tmp_path):
-    import os
 
     import anthropic
 
@@ -808,3 +809,128 @@ def test_status_begins_the_ledger_where_there_is_none(tmp_path):
     call_command("junction_batch", "status", "--dir", str(folder), stdout=out)
     assert (folder / jb.LEDGER).is_file()
     assert f"left counts any tried {jb.TRIES} times" in out.getvalue()
+
+
+# --- priority.tsv read in pieces: the whole list does not fit the 512 MB worker -----------------
+
+PRIORITY_COLUMNS = (
+    "rank", "junction", "tier", "why", "rate", "group", "signature", "area", "state",
+    "busiest_level", "busiest_count", "opus", "input_tokens",
+)  # fmt: skip
+
+
+def _priority(folder, rows):
+    """priority.tsv of (junction, tier, rate, group) rows, as `junction_priority` writes it."""
+    with open(folder / "priority.tsv", "w", encoding="utf-8", newline="") as out:
+        writer = csv.writer(out, delimiter="\t")
+        writer.writerow(PRIORITY_COLUMNS)
+        for rank, (junction, tier, rate, group) in enumerate(rows, 1):
+            sig = "none|legs2|residential+residential|L1.5|lanes1|<=25|twoway||" if group else ""
+            writer.writerow([rank, junction, tier, "why", rate, group, sig, "dc-baltimore", "MD",
+                             "3.5", 2, "", 600])  # fmt: skip
+    return folder
+
+
+def test_the_priority_order_keeps_only_the_rows_sent_to_the_raters(tmp_path):
+    assert jb.priority_order(tmp_path) is None  # a canary's folder: no list
+    assert list(jb.read_priority(tmp_path)) == []
+    _priority(
+        tmp_path,
+        [("j1", "1", "yes", ""), ("j2", "2", "yes", ""), ("j3", "3", "yes", "Q00001"),
+         ("j4", "3", "", "Q00001"), ("j5", "skip", "", ""), ("j6", "3", "yes", "Q00002")],
+    )  # fmt: skip
+    assert jb.priority_order(tmp_path) == [("1", "j1"), ("2", "j2"), ("3", "j3"), ("3", "j6")]
+    assert jb._first_pass_order(tmp_path, {"1", "3"}) == ["j1", "j3", "j6"]
+    assert [r["junction"] for r in jb.read_priority(tmp_path)] == [f"j{k}" for k in range(1, 7)]
+    # A new list is read again, not the one kept from before.
+    _priority(tmp_path, [("j9", "1", "yes", ""), ("j1", "skip", "", "")])
+    assert jb.priority_order(tmp_path) == [("1", "j9")]
+
+
+def test_quiet_members_holds_only_the_groups_asked_for(tmp_path):
+    _priority(
+        tmp_path,
+        [("j1", "1", "yes", ""), ("j3", "3", "yes", "Q00001"), ("j4", "3", "", "Q00001"),
+         ("j5", "3", "", "Q00001"), ("j6", "3", "yes", "Q00002"), ("j7", "3", "", "Q00002"),
+         ("j8", "3", "", "Q00003")],
+    )  # fmt: skip
+    got = jb.quiet_members(tmp_path, {"j1", "j3"})
+    assert got == {m: ("j3", "Q00001") for m in ("j3", "j4", "j5")}
+    # A member answered on its own still points at its representative; a group with no
+    # representative has none.
+    assert jb.quiet_members(tmp_path, {"j7", "j8"}) == {"j7": ("j6", "Q00002")}
+
+
+MEASURE = """
+import json, os, resource, sys
+from pathlib import Path
+import django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.test_settings")
+django.setup()
+from core import junction_batch as jb
+
+
+def peak_mb():
+    # ru_maxrss survives fork and exec: the test's own peak would show. Linux resets the
+    # high-water mark on a write of 5 to clear_refs; elsewhere getrusage, an upper bound.
+    try:
+        with open("/proc/self/status") as status:
+            return next(int(x.split()[1]) for x in status if x.startswith("VmHWM")) / 1024
+    except OSError:
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+
+
+try:
+    with open("/proc/self/clear_refs", "w") as refs:
+        refs.write("5")
+except OSError:
+    pass
+folder = Path(sys.argv[1])
+found = {"batches": {}, "tries": {}}
+base = peak_mb()
+jb.totals(folder, found)
+for _ in range(2):
+    jb.candidates(folder, "first", found, jb.read_answers(folder), limit=500)
+print(json.dumps({"base_mb": base, "peak_mb": peak_mb()}))
+"""
+
+
+@pytest.mark.skipif(
+    not os.environ.get("JUNCTION_MEMORY"), reason="slow: set JUNCTION_MEMORY=1 to measure"
+)
+def test_status_and_a_round_fit_the_worker_on_the_full_priority_list(tmp_path):
+    """The 2026-12-20 list's shape: 812,148 rows, 101,067 sent to the raters. Before the
+    readers streamed, status and a round peaked at ~900 MB; the beta worker has 512."""
+    import random
+    import subprocess
+    import sys
+
+    rnd = random.Random(1)
+    rows, rated, groups, left = [], [], 0, 0
+    for tier, n in (("1", 91368), ("2", 2076), ("3", 542385), ("skip", 176319)):
+        for _ in range(n):
+            junction = f"j{rnd.randrange(10**8, 10**10)}"
+            rate, group = ("yes" if tier in ("1", "2") else ""), ""
+            if tier == "3":
+                if left == 0:
+                    groups, left, rate = groups + 1, max(1, int(rnd.expovariate(1 / 62.8))), "yes"
+                left -= 1
+                group = f"Q{groups:05d}"
+            rows.append((junction, tier, rate, group))
+            if rate and len(rated) < 2000:
+                rated.append(junction)
+    _priority(tmp_path, rows)
+    del rows
+    with gzip.open(tmp_path / "items.jsonl.gz", "wt") as out:
+        for junction in rated:
+            out.write(json.dumps(item(junction)) + "\n")
+    src = Path(jb.__file__).resolve().parents[1]
+    env = os.environ | {"PYTHONPATH": str(src)}
+    done = subprocess.run(
+        [sys.executable, "-c", MEASURE, str(tmp_path)], env=env, capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout.strip().splitlines()[-1])
+    print(got)
+    assert got["peak_mb"] - got["base_mb"] < 100
+    assert got["peak_mb"] < 250

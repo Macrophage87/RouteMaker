@@ -18,6 +18,8 @@ export interface Raster {
 }
 
 export const OUTLINE = "#1f2937";
+/** Rail station with no line color (our pick; the owner, 2026-12-20: "Pick a color for the other rail infrastructure"). */
+export const OTHER_RAIL = "#8db600";
 /**
  * The ring on the dark map (the owner, 2026-11-01: battery audit): the near-black ring is about 1.1:1 there, so it is
  * light, the dark theme's legend ring (styles.css --rail-ring); darkMap.test.ts holds it 3:1 on every dark surface.
