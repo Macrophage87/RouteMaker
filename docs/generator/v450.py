@@ -100,7 +100,7 @@ button for the rest of today's trains.""",
 # station's diamond and its card in its lines' colours, from the agency's feed (route_color).
 _DIAMONDS = """Other rail stations are diamonds;"""
 _COLOURED = (
-    """Other rail stations are diamonds, in their lines' colours where the agency gives them;"""
+    """Other rail stations are diamonds in their lines' colours;"""
 )
 R_COLOURS = {
     "using": [

@@ -3862,6 +3862,7 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
         system = schedule.systems[system_index]
         if system.mode == BUS or not system.colors:
             continue
+        # Not a bus system, so every stop it has is a rail stop: `at` indexes `rail`.
         for _point, at, lines in found:
             colours = tuple(dict.fromkeys(c for name, c in system.colors if name in lines))
             if colours:

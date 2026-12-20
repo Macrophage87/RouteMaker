@@ -353,6 +353,11 @@ def route_names(feed, metro: bool, long_first: bool = False, line: bool = False)
 
 
 _HEX = re.compile(r"^[0-9a-fA-F]{6}$")
+# Feeds that leave route_color unset often write white or black for every route: no line colour.
+_PLACEHOLDER = {"FFFFFF", "000000"}
+# Systems whose stations the map draws itself, in its own colours (frontend/src/rail-data: Metro's
+# lines, the Penn Line): their cards and diamonds take no feed colour, so map and card agree.
+_MAP_DRAWN = {"wmata-rail", "marc"}
 
 
 def route_colours(feed, names: dict[str, str], used: set[str], config: dict) -> dict[str, str]:
@@ -360,14 +365,16 @@ def route_colours(feed, names: dict[str, str], used: set[str], config: dict) -> 
     "#FB1303"), only the names a kept pattern runs (`used`). systems.json `colors` (name: hex,
     with `colors_source`) stands in where the feed gives a line none. A bus's route colours are
     left out: its stops are rings, and its routes many."""
-    if config["mode"] == "bus":
+    if config["mode"] == "bus" or config.get("id") in _MAP_DRAWN:
         return {}
     out: dict[str, str] = {}
     for row in _rows(feed, "routes.txt"):
         name = names.get(row["route_id"])
-        colour = (row.get("route_color") or "").strip().lstrip("#")
-        if name in used and name not in out and _HEX.match(colour):
-            out[name] = f"#{colour.upper()}"
+        colour = (row.get("route_color") or "").strip().lstrip("#").upper()
+        if name in used and name not in out and _HEX.match(colour) and colour not in _PLACEHOLDER:
+            out[name] = f"#{colour}"
+    if len(out) > 1 and len(set(out.values())) == 1:
+        out = {}  # one colour for every line is the feed's default, not the lines' own
     for name, colour in (config.get("colors") or {}).items():
         if name in used and name not in out and _HEX.match(colour.lstrip("#")):
             out[name] = f"#{colour.lstrip('#').upper()}"

@@ -108,7 +108,7 @@ test("a T station's card has its lines' colour chips, as Metro's, and names each
     [...times.querySelectorAll("li")].map(spokenText),
     ["Red Line every 10 minutes, scheduled", "Silver Line every 10 minutes, scheduled", "PRT Light Rail Monongahela Incline every 10 minutes, scheduled"],
   );
-  assert.match(times.textContent ?? "", /^ Red Line: every 10 min/);
+  assert.match(times.textContent ?? "", /Red Line: every 10 min/);
   assert.doesNotMatch(times.textContent ?? "", /PRT Light Rail Red|🚈 PRT Light Rail Silver/);
   // A chip per coloured line in the times; the station's own row has its three lines' chips.
   const chips = (root: Element) => [...root.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase());

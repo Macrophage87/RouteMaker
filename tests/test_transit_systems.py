@@ -406,3 +406,22 @@ def test_no_system_lies_wholly_outside_the_map() -> None:
 
     # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg have no stop in any area.
     assert not ids & {"hrt-tide", "valley-metro", "blacksburg-transit", "gltc"}
+
+
+def test_placeholder_and_map_drawn_colours_are_left_out(monkeypatch) -> None:
+    # A feed that leaves route_color unset writes white or black (or one colour for every line);
+    # Metro and MARC keep the map's own colours, so their cards agree with the map.
+    rows = [
+        {"route_id": "1", "route_color": "FFFFFF"},
+        {"route_id": "2", "route_color": "000000"},
+        {"route_id": "3", "route_color": "fb1303"},
+    ]
+    monkeypatch.setattr(build, "_rows", lambda feed, name: rows)
+    names = {"1": "Blue Line", "2": "Silver Line", "3": "Red Line"}
+    used = set(names.values())
+    rail = {"id": "ag-rail", "mode": "light-rail"}
+    assert build.route_colours(None, names, used, rail) == {"Red Line": "#FB1303"}
+    assert build.route_colours(None, names, used, {"id": "marc", "mode": "rail"}) == {}
+    same = [{"route_id": r, "route_color": "0039A6"} for r in ("1", "2", "3")]
+    monkeypatch.setattr(build, "_rows", lambda feed, name: same)
+    assert build.route_colours(None, names, used, rail) == {}
