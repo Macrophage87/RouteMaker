@@ -17,6 +17,7 @@
  * These are functions of a small map interface so a test can run them against a stand-in (the real map needs WebGL).
  */
 import { MAP_LABEL_FONT } from "./mapGlyphs.ts";
+import { firstBaseLabel } from "./mapStyle.ts";
 import { t } from "./i18n.ts";
 
 export const RESTRICTED_SOURCE_ID = "restricted-sites";
@@ -156,7 +157,7 @@ export function restrictedLightPaint(): Array<{ id: string; paint: Record<string
 export interface RestrictedMap {
   getSource(id: string): unknown;
   addSource(id: string, source: object): void;
-  getStyle(): { layers: ReadonlyArray<{ id: string; type: string }> };
+  getStyle(): { layers: ReadonlyArray<{ id: string; type: string; source?: string }> };
   addLayer(layer: object, beforeId?: string): void;
   hasImage(id: string): boolean;
   addImage(id: string, image: { width: number; height: number; data: Uint8Array }): void;
@@ -173,7 +174,9 @@ export function addRestrictedSites(map: RestrictedMap, url: string, dark: boolea
   if (!map.hasImage(RESTRICTED_HATCH_IMAGE_DARK)) map.addImage(RESTRICTED_HATCH_IMAGE_DARK, hatchImage(RESTRICTED_STYLE.dark.ink));
   map.addSource(RESTRICTED_SOURCE_ID, { type: "geojson", data: url });
   const layers = map.getStyle().layers;
-  const underLabels = layers.find((layer) => layer.type === "symbol" || overlayIds.has(layer.id))?.id;
+  // The base map's first label, not the contours' (lib/mapStyle.ts firstBaseLabel), which sit under its roads.
+  const label = firstBaseLabel(layers);
+  const underLabels = layers.find((layer) => layer.id === label || overlayIds.has(layer.id))?.id;
   const underOverlays = layers.find((layer) => overlayIds.has(layer.id))?.id;
   for (const layer of restrictedLayers(dark)) {
     map.addLayer(layer, layer.type === "symbol" ? underOverlays : underLabels);

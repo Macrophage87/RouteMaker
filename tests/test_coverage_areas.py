@@ -369,12 +369,15 @@ def test_virginia_adds_no_download() -> None:
     assert source.geofabrik_extracts(("dc-baltimore", "virginia")) == source.GEOFABRIK_EXTRACTS
 
 
-def test_virginia_has_its_own_packs_beside_everything(with_virginia) -> None:
+def test_virginia_has_its_pack(with_virginia) -> None:
     from core import offline_packs
 
-    ids = [r.id for r in offline_packs.regions()]
-    assert ids[: len(offline_packs.REGIONS)] == [r.id for r in offline_packs.REGIONS]
-    assert {"va-central", "va-valley"} <= set(ids)
+    found = {r.id: r for r in offline_packs.regions()}
+    assert list(found) == ["dc-nova", "baltimore-somd", "frederick-cumberland", "va-central-valley"]
+    assert found["va-central-valley"].name == "Central Virginia and Shenandoah Valley"
+    # Western Maryland is not served: the northwest exurbs are their pack alone, so named.
+    assert len(found["frederick-cumberland"].parts) == 1
+    assert found["frederick-cumberland"].name == "Northwest exurbs"
 
 
 def test_the_connector_box_for_virginia_is_the_rectangle_around_its_boxes() -> None:

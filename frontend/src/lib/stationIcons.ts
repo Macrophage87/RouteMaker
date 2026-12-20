@@ -18,6 +18,8 @@ export interface Raster {
 }
 
 export const OUTLINE = "#1f2937";
+/** Rail station with no line color (our pick; the owner, 2026-12-20: "Pick a color for the other rail infrastructure"). */
+export const OTHER_RAIL = "#8db600";
 /**
  * The ring on the dark map (the owner, 2026-11-01: battery audit): the near-black ring is about 1.1:1 there, so it is
  * light, the dark theme's legend ring (styles.css --rail-ring); darkMap.test.ts holds it 3:1 on every dark surface.
@@ -38,14 +40,15 @@ export function hexToRgb(hex: string): Rgb {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/** Fill a buffer by asking `colourAt` for each sub-sample; null is transparent. */
+/** Fill a buffer by asking `colourAt` for each sub-sample; null is transparent. `size` wide, `height` tall (square by default). */
 export function rasterise(
   size: number,
   pixelRatio: number,
   colourAt: (x: number, y: number) => Rgb | null,
+  height: number = size,
 ): Raster {
-  const data = new Uint8Array(size * size * 4);
-  for (let py = 0; py < size; py += 1) {
+  const data = new Uint8Array(size * height * 4);
+  for (let py = 0; py < height; py += 1) {
     for (let px = 0; px < size; px += 1) {
       let r = 0;
       let g = 0;
@@ -69,7 +72,7 @@ export function rasterise(
       data[i + 3] = Math.round((255 * hits) / (SAMPLES * SAMPLES));
     }
   }
-  return { width: size, height: size, data, pixelRatio };
+  return { width: size, height, data, pixelRatio };
 }
 
 /**

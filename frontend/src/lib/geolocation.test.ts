@@ -721,6 +721,10 @@ test("privacy: the location state reaches only the note, the hint and the circle
     /const \[fromHere, setFromHere\] = useState<LonLat\[\]>\(\[\]\);/,
     /const hereInPlan = here !== null && points\.includes\(here\.point\);/,
     /const linkNote = linkLocationNote\(points, fromHere, myGo\.home\?\.point \?\? null\);/,
+    // The route scheduler's copy: only whether a plan has a point from the location (typedPlaces; the owner, 2026-12-19:
+    // "Longer for typed places"), said to the server as the later look's header.
+    /const fromHereRef = useRef\(fromHere\);/,
+    /fromHereRef\.current = fromHere;/,
     // A point dragged in the list (reorderPoint): only whether it is the location, said as "Your location".
     /const name = fromHere\.includes\(current\[from\]\) \? YOUR_LOCATION : namer\.name\(current\[from\]\)\?\.name;/,
     // Go's route card (edit-route redesign): only whether the start is the location, shown as "Your location".

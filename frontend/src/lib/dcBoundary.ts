@@ -23,6 +23,7 @@ import { t } from "./i18n.ts";
 import type { LonLat } from "./geo.ts";
 import type { RouteResponse } from "./api.ts";
 import { withDarkPaint } from "./darkPaint.ts";
+import { firstBaseLabel } from "./mapStyle.ts";
 
 type Ring = number[][];
 interface DcFeature {
@@ -181,7 +182,7 @@ export const DC_MASK_LAYER_IDS: readonly string[] = DC_MASK_LAYERS.map((layer) =
 export interface DcMaskMap {
   getSource(id: string): unknown;
   addSource(id: string, source: object): void;
-  getStyle(): { layers: ReadonlyArray<{ id: string; type: string }> };
+  getStyle(): { layers: ReadonlyArray<{ id: string; type: string; source?: string }> };
   addLayer(layer: object, beforeId?: string): void;
   getLayer(id: string): unknown;
   setLayoutProperty(id: string, name: string, value: string): void;
@@ -195,7 +196,10 @@ export interface DcMaskMap {
 export function addDcMask(map: DcMaskMap, visible: boolean, overlayIds: ReadonlySet<string> = new Set()): boolean {
   if (map.getSource(DC_MASK_SOURCE_ID)) return false;
   map.addSource(DC_MASK_SOURCE_ID, { type: "geojson", data: dcMask() });
-  const before = map.getStyle().layers.find((layer) => layer.type === "symbol" || overlayIds.has(layer.id))?.id;
+  // The base map's first label, not the contours' (lib/mapStyle.ts firstBaseLabel), which sit under its roads.
+  const layers = map.getStyle().layers;
+  const label = firstBaseLabel(layers);
+  const before = layers.find((layer) => layer.id === label || overlayIds.has(layer.id))?.id;
   // Its dark-map paint while the dark map shows (lib/darkPaint.ts; the owner, 2026-11-01: battery audit).
   for (const layer of DC_MASK_LAYERS) map.addLayer(withDarkPaint({ ...layer, layout: { visibility: visible ? "visible" : "none" } }), before);
   return true;
