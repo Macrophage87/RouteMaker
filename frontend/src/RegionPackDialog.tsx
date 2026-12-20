@@ -149,10 +149,13 @@ export function RegionPackDialog({
     });
   };
   const drop = (id: string) => {
+    // A row that goes with its pack (one kept from an earlier map): the focus to the first button, never the page.
+    if (!listed.has(id)) refocus.current = "*bulk";
     void removePack(id, store).then(onKept);
     setSaid("");
   };
   const dropAll = () => {
+    refocus.current = "*bulk";
     void removeAll(store).then(onKept);
     setSaid("");
   };
@@ -267,6 +270,7 @@ export function RegionPackDialog({
               <button
                 type="button"
                 className="primary"
+                data-focus="*bulk"
                 // Marked unavailable, not disabled, so the focus stays on it once it starts.
                 aria-disabled={bulkBusy}
                 onClick={() => {
