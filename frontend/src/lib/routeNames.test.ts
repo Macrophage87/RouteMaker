@@ -2,9 +2,8 @@
 // description's named stretches cut out of the line and named along it, in the street names' style.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
-import { ROUTE_NAME_LAYER_ID, ROUTE_NAME_MIN_M, namedStretches, routeNameFeatures, routeNameLayer, routeNamePaint, sliceLine } from "./routeNames.ts";
+import { ROUTE_NAME_LAYER_ID, ROUTE_NAME_MIN_M, ROUTE_NAME_SOURCE_ID, addRouteNames, setRouteNames, namedStretches, routeNameFeatures, routeNameLayer, routeNamePaint, sliceLine } from "./routeNames.ts";
 import { RIDE_LABEL_LAYERS } from "./rideLabelOrder.ts";
 import { ROAD_LABEL, TRAIL_LABEL } from "../stressStyle.js";
 
@@ -75,14 +74,29 @@ test("the layer is in the street names' face, size and halo; the ride's size is 
 });
 
 test("in a ride the route's names go up with the street names, on top of them", () => {
-  // Over every street name; only the route's mile markers (lib/routeMiles.ts) and the stops' names (lib/stopLabels.ts) go above it.
+  // Over every street name; only the trail mile signs (lib/trailMiles.ts), the route's mile markers (lib/routeMiles.ts)
+  // and the stops' names (lib/stopLabels.ts) go above it.
   const at = RIDE_LABEL_LAYERS.indexOf(ROUTE_NAME_LAYER_ID);
-  assert.ok(RIDE_LABEL_LAYERS.slice(0, at).length === 3 && RIDE_LABEL_LAYERS.slice(at + 1).every((id) => id.startsWith("route-mile-") || id === "stop-labels"));
+  assert.ok(RIDE_LABEL_LAYERS.slice(0, at).length === 3 && RIDE_LABEL_LAYERS.slice(at + 1).every((id) => id === "trail-miles" || id.startsWith("route-mile-") || id === "stop-labels"));
 });
 
-test("MapView draws the names over the route line, under its hazard marks, and refreshes them with the route", () => {
-  const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  const at = (s: string) => mapView.indexOf(s);
-  assert.ok(at("id: ROUTE_LINE_LAYER,") < at("routeNameLayer(ROUTE_NAME_SOURCE_ID") && at("routeNameLayer(ROUTE_NAME_SOURCE_ID") < at("routeHazardLayer()"));
-  assert.match(mapView, /ROUTE_NAME_SOURCE_ID\) as GeoJSONSource \| undefined\)\?\.setData\(routeNameFeatures\(stale \? null : route\)/);
+test("the names go on the map over the layers added before them, and are refreshed with the route, none while it is stale", () => {
+  const sources = new Map<string, { data: unknown; setData(data: unknown): void }>();
+  const layers: { id: string; layout?: Record<string, unknown> }[] = [{ id: "route-line" }];
+  const map = {
+    addSource: (id: string, source: { data: unknown }) => void sources.set(id, { data: source.data, setData(data) { this.data = data; } }),
+    addLayer: (layer: object) => void layers.push(layer as { id: string }),
+    getSource: (id: string) => sources.get(id),
+  };
+  const named = route([stretch(0, 500, "R Street Northwest"), stretch(500, 1000, "Rock Creek Trail", "path")]);
+  setRouteNames(map, named, false); // before the source is added: nothing to set
+  addRouteNames(map, named, true, true);
+  assert.deepEqual(layers.map((l) => l.id), ["route-line", ROUTE_NAME_LAYER_ID]);
+  assert.deepEqual(layers[1], routeNameLayer(ROUTE_NAME_SOURCE_ID, true));
+  const names = () => (sources.get(ROUTE_NAME_SOURCE_ID)!.data as ReturnType<typeof routeNameFeatures>).features.map((f) => f.properties.name);
+  assert.deepEqual(names(), []);
+  setRouteNames(map, named, false);
+  assert.deepEqual(names(), ["R Street Northwest", "Rock Creek Trail"]);
+  setRouteNames(map, named, true);
+  assert.deepEqual(names(), []);
 });

@@ -37,6 +37,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
+import psycopg
 from django.conf import settings
 from django.db import connection
 
@@ -67,11 +68,29 @@ def get(version: str, z: int, x: int, y: int) -> bytes | None:
     return None if row is None else bytes(row[0])
 
 
-def put(version: str, z: int, x: int, y: int, body: bytes, also_keep: tuple[str, ...] = ()) -> None:
+def cached(version: str, z: int, x: int, y: int) -> bool:
+    """Whether the tile is in the cache, without reading its body back (the pre-draw's
+    check: a z7 tile over four areas is the largest there is)."""
     with connection.cursor() as cursor:
         cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM stress_tile_cache "
+            "WHERE version = %s AND z = %s AND x = %s AND y = %s)",
+            [version, z, x, y],
+        )
+        return bool(cursor.fetchone()[0])
+
+
+def put(version: str, z: int, x: int, y: int, body: bytes, also_keep: tuple[str, ...] = ()) -> None:
+    # The body goes as a binary parameter on a server-binding cursor of Django's own
+    # connection (same transaction state). Django's psycopg cursor binds on the client: it
+    # spelled the body into the INSERT's text as hex, so one put of a 20 MiB tile allocated
+    # 90 MiB in Python alone (tracemalloc, 2026-12-20, local), and libpq's copy of the query
+    # came on top; this way about the body's own size (the test holds it).
+    connection.ensure_connection()
+    with psycopg.Cursor(connection.connection) as cursor:
+        cursor.execute(
             "INSERT INTO stress_tile_cache (version, z, x, y, body, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, clock_timestamp()) "
+            "VALUES (%s, %s, %s, %s, %b, clock_timestamp()) "
             "ON CONFLICT (version, z, x, y) DO NOTHING",
             [version, z, x, y, body],
         )
@@ -293,7 +312,7 @@ def predraw(
     def draw_until_done() -> None:
         while (tile := take()) is not None:
             draw, tag, z, x, y = tile
-            if get(tag, z, x, y) is not None:
+            if cached(tag, z, x, y):
                 count("cached")
                 continue
             try:
