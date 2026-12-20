@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   STILL_PLANNING_AFTER_MS,
   announceRoute,
@@ -191,7 +190,7 @@ test("below the top, a crossing search skipped or cut short is said in one short
   assert.equal((calmSearchNote(route("time", 40)) ?? "").split(". ").length, 1);
   assert.equal(calmSearchNote(route("time", 40), true), null);
   assert.match(calmSearchNote(route("time", 100), true) ?? "", /^The calmer-route search ran out of time/, "above the top, as before");
-  assert.match(readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8"), /const calm = calmSearchNote\(route, goMode\);/);
+  // That the route sheet passes Go's mode: rendered in CalmerLater.test.tsx.
   // Ran to its end, or the hills seek: nothing (OWNER-DECISIONS 298(3)).
   for (const limited of [null, "seeking", "excludes", "points", "mass_ride"]) assert.equal(calmSearchNote(route(limited, 40)), null, String(limited));
 });

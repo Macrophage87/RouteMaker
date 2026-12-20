@@ -706,6 +706,31 @@ def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> N
     assert tried >= 4
 
 
+def test_walk_and_bikeshare_plans_still_board_where_a_bike_may_not(schedule) -> None:
+    # The owner, 2026-12-20, of the T's low platforms (faded on the map, no bike): "They can be
+    # routed with bikeshare or walk+transit though". Each stop these plans use, barred to bikes,
+    # is still used; a plan carrying a bike leaves it (the test above).
+    when = at(2026, 9, 30, 8, 0)
+    tried = 0
+    for start, end in ((LINCOLN_PARK, DOWNTOWN), (CAPITOL_HILL, DOWNTOWN)):
+        for plan_of in (
+            lambda s, a=start, b=end: transit.plan_walk_transit(s, a, b, when, Straight()),
+            lambda s, a=start, b=end: transit.plan_bikeshare(s, a, b, when, Straight(), NO_DOCKS),
+        ):
+            used = _ends(plan_of(schedule))
+            barred = transit.Schedule(
+                schedule.systems,
+                [replace(s, bike=False) if s.name in used else s for s in schedule.stops],
+                schedule.patterns,
+                schedule.services,
+                schedule.start,
+                schedule.days,
+            )
+            assert used and _ends(plan_of(barred)) == used
+            tried += 1
+    assert tried == 4
+
+
 def test_a_bus_with_no_stated_rule_takes_a_bike_and_says_its_rule(schedule) -> None:
     # The owner, 2026-12-18: "It's very rare to have transit not include bikes".
     unclear = _bus_rule(schedule, unclear=True, rule="Ask the driver about bikes.")
@@ -1269,6 +1294,45 @@ def test_a_short_turn_heads_the_way_its_route_does_and_each_departure_takes_its_
     # run times (20 min), not the midday's the request was made in (10 min).
     later = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 6))
     assert (later[0].toward, later[0].depart) == ("Delta", 16 * 60 + 20)
+
+
+def test_a_commuter_lines_timetable_is_the_rest_of_its_trains_today_each_way_by_last_stop():
+    """The owner, 2026-12-19: "Add the timetables ... for the commuter rail stops"."""
+    branch = _branch_schedule()
+    bravo = list(branch.stops[1].point)
+    found = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 0), timetable=True)
+    # Toward Delta: the short turn to Charlie, then the 16:00 (at Bravo 16:20 by the evening's
+    # run times); toward Alpha: Charlie's short turn, then Delta's train. Each its own last stop.
+    assert [t.departures for t in found] == [
+        ((14 * 60 + 5, "Charlie"), (16 * 60 + 20, "Delta")),
+        ((14 * 60 + 30, "Alpha"), (14 * 60 + 50, "Alpha")),
+    ]
+    # Later, only what is left.
+    later = transit.station_times(branch, bravo, at(2026, 9, 30, 14, 40), timetable=True)
+    assert [t.departures for t in later] == [
+        ((16 * 60 + 20, "Delta"),),
+        ((14 * 60 + 50, "Alpha"),),
+    ]
+
+
+def test_a_frequent_line_has_no_timetable_and_after_midnight_it_is_the_new_days(schedule):
+    asked = at(2026, 9, 30, 8, 0)
+    # Built only when asked for.
+    assert all(t.departures == () for t in transit.station_times(schedule, UNION_STATION, asked))
+    morning = transit.station_times(schedule, UNION_STATION, asked, timetable=True)
+    red, camden, penn = morning
+    assert red.kind == "every" and red.departures == ()
+    assert [m for m, _t in camden.departures] == [16 * 60 + 30, 17 * 60 + 10, 17 * 60 + 50]
+    assert penn.departures[0] == (8 * 60, "Baltimore Penn Station")
+    assert [m for m, _t in penn.departures] == sorted({m for m, _t in penn.departures})
+    # Before Metro opens its next trains are said, but its timetable is not a commuter line's.
+    night = transit.station_times(schedule, UNION_STATION, at(2026, 10, 1, 1, 30), timetable=True)
+    assert [(t.route, t.kind, bool(t.departures)) for t in night] == [
+        ("Red Line", "next", False),
+        ("Camden Line", "next", True),
+        ("Penn Line", "next", True),
+    ]
+    assert night[2].service_day == date(2026, 10, 1) and night[2].departures[0][0] == 6 * 60
 
 
 def test_the_planner_and_the_station_card_time_a_train_alike_across_a_band_edge() -> None:
@@ -3065,6 +3129,38 @@ class TestApi:
         far = client.get("/api/transit/station-times", {"lon": -77.5, "lat": 38.5}).json()
         assert far["lines"] == []
         assert client.get("/api/transit/station-times").status_code in (400, 422)
+
+    def test_a_stations_timetable_is_asked_for_and_only_a_commuter_lines(
+        self, client, installed
+    ) -> None:
+        lon, lat = UNION_STATION
+        asked = {"lon": lon, "lat": lat, "at": "2026-09-30T08:00:00"}
+        plain = client.get("/api/transit/station-times", asked).json()
+        assert all(line["departures"] is None for line in plain["lines"])
+        body = client.get("/api/transit/station-times", {**asked, "all": 1}).json()
+        red, camden, penn = body["lines"]
+        assert red["departures"] is None
+        assert [(d["time"], d["toward"]) for d in camden["departures"]] == [
+            ("4:30 pm", "Camden Station"),
+            ("5:10 pm", "Camden Station"),
+            ("5:50 pm", "Camden Station"),
+        ]
+        assert penn["departures"][0] == {
+            "time": "8:00 am",
+            "at": "2026-09-30T08:00:00-04:00",
+            "toward": "Baltimore Penn Station",
+        }
+        # The next train is unchanged, and a bus stop's card has no timetable.
+        assert (penn["time"], penn["at"]) == ("8:00 am", "2026-09-30T08:00:00-04:00")
+        bus = client.get("/api/transit/station-times", {**asked, "all": 1, "bus": 1}).json()
+        assert all(line["departures"] is None for line in bus["lines"])
+        # After midnight: the new day's trains, timed on that day.
+        night = client.get(
+            "/api/transit/station-times",
+            {"lon": lon, "lat": lat, "at": "2026-10-01T01:30:00", "all": 1},
+        ).json()
+        penn = next(line for line in night["lines"] if line["line"] == "Penn Line")
+        assert penn["departures"][0]["at"] == "2026-10-01T06:00:00-04:00"
 
     def test_a_stations_times_are_a_503_where_no_schedule_can_be_read(
         self, client, settings, tmp_path

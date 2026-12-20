@@ -371,6 +371,15 @@ class System:
     # The feed's own last day of service, when the file says it (scripts/build_transit_schedule):
     # a later day is not covered for this system (`load` leaves it out), never "no service".
     last_day: date | None = None
+    # A rail system's lines by name, each its colour (GTFS `route_color`, "#FB1303"), as the
+    # schedule carries them (scripts/build_transit_schedule.py `route_colours`): the map's station
+    # and its card show them (the owner, 2026-12-20: "Pittsburgh has colored lines on its light
+    # rail. Use those colors").
+    colors: tuple[tuple[str, str], ...] = ()
+
+    def color(self, route: str) -> str | None:
+        """`route`'s colour, "#RRGGBB", or None where the schedule gives it none."""
+        return next((c for name, c in self.colors if name == route), None)
 
     def vehicle_words(self, routes) -> str:
         """The vehicle a step boards: "the MARC Penn Line", "bus B10". A route the feed names after
@@ -624,6 +633,71 @@ def station_name(name: str, system: str) -> str:
     )
 
 
+# A name a feed writes all in capitals, as Pittsburgh Regional Transit's T stops ("SOUTH HILLS
+# JUNCTION STATION", "BROADWAY AVE AT BELASCO") and many bus agencies' stops, said as names are
+# written (the owner, 2026-12-20: "Some of the new transit stations are shown way too big"): a
+# street word's short form as the street signs have it, the small words small, an ordinal's ending
+# small ("6th"); two letters ("PA", "NE"), a word with no vowel ("PNC", "WCCC") and the few longer
+# acronyms named here kept in capitals.
+_NAME_LOWER = frozenset("AT OF AND TO ON IN BY FOR OR FROM NEAR OPP".split())
+_NAME_SHORT = {
+    w.upper(): w
+    for w in (
+        "St Ave Av Rd Dr Ln Ct Pl Sq Mt Ft Pk Wy Cr Rt Jr Sr Blvd Pkwy Hwy Jct Ctr Hts Rte Tpke"
+        " Cir Ter Ext Stn Bldg"
+    ).split()
+}
+_NAME_ACRONYMS = frozenset(
+    {"BWI", "CMU", "UPMC", "CCAC", "PRT", "MTA", "MARC", "WMATA", "NIH", "VRE", "USA", "YMCA"}
+    | {"NSU", "EVMC", "ICTC", "VTC", "DMV"}
+)
+_NAME_ORDINAL = frozenset({"ST", "ND", "RD", "TH"})
+_NAME_ROMAN = re.compile(r"^(?:X{0,3})(?:IX|IV|V?I{0,3})$")
+_NAME_PART = re.compile(r"[A-Z]+")
+
+
+def _name_part(text: str) -> str:
+    if text in _NAME_SHORT:
+        return _NAME_SHORT[text]
+    if (
+        text in _NAME_ACRONYMS
+        or len(text) <= 2
+        or not set(text) & set("AEIOUY")
+        or _NAME_ROMAN.match(text)
+    ):
+        return text
+    if text.startswith("MC") and len(text) > 3:
+        return "Mc" + text[2:].capitalize()
+    return text.capitalize()
+
+
+def plain_case(name: str) -> str:
+    """`name` as it is written where its feed gives it all in capitals; else as given."""
+    if not any(c.isalpha() for c in name) or any(c.islower() for c in name):
+        return name
+    out = []
+    for i, word in enumerate(name.split(" ")):
+        if i > 0 and word in _NAME_LOWER:
+            out.append(word.lower())
+            continue
+
+        def part(m: re.Match, word=word) -> str:
+            text, start = m.group(0), m.start()
+            before = word[start - 1] if start > 0 else ""
+            # "6TH", "WENDY'S": an ordinal's ending, an apostrophe's s, small; "66S" kept.
+            if before.isdigit() and text in _NAME_ORDINAL or before == "'" and len(text) == 1:
+                return text.lower()
+            if before == "-" and text in _NAME_LOWER:
+                return text.capitalize()  # "Dash-In"
+            return _name_part(text)
+
+        out.append(_NAME_PART.sub(part, word))
+    return " ".join(out)
+
+
+_COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
 def parse(doc: dict) -> Schedule:
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise Unavailable(f"the transit schedule is not schema {SCHEMA}")
@@ -643,13 +717,18 @@ def parse(doc: dict) -> Schedule:
             s["bike"].get("source", ""),
             unclear=bool(s["bike"].get("unclear")),
             last_day=date.fromisoformat(s["last_day"]) if s.get("last_day") else None,
+            colors=tuple(
+                (str(name), colour)
+                for name, colour in (s.get("colors") or {}).items()
+                if isinstance(colour, str) and _COLOUR.match(colour)
+            ),
         )
         for i, s in enumerate(doc["systems"])
     ]
     stops = [
         Stop(
             i,
-            (
+            plain_case(
                 s["name"]
                 if systems[int(s["system"])].mode == BUS
                 else station_name(s["name"], systems[int(s["system"])].name)
@@ -2651,7 +2730,8 @@ class LineTime:
     """One line's times at a station: `EVERY` (minutes between trains), `NEXT` (the next train
     one way: its destination and minute of `service_day`, the moment's own when None), or
     `NONE` (none more today that way; `today` False when none ran at all, and `toward` None for
-    both ways)."""
+    both ways). A commuter line's `NEXT` also carries `departures`: that way's trains left on
+    the same service day, the next first, each its minute and last stop (its timetable)."""
 
     stop: Stop
     system: System
@@ -2662,6 +2742,7 @@ class LineTime:
     depart: float | None = None
     today: bool = True
     service_day: date | None = None
+    departures: tuple[tuple[float, str], ...] = ()
 
 
 def _departures_at(active, pattern: Pattern, pos: int) -> list[float]:
@@ -2707,13 +2788,16 @@ def _every_min(times: list[float]) -> int | None:
     return max(1, round((seen[-1] - seen[0]) / (len(seen) - 1)))
 
 
-def station_times(schedule: Schedule, point, when: datetime, bus: bool = False) -> list[LineTime]:
+def station_times(
+    schedule: Schedule, point, when: datetime, bus: bool = False, timetable: bool = False
+) -> list[LineTime]:
     """The lines at the rail stops within `STATION_NEAR_M` of `point` (the nearest of each
     system), at `when`: in the schedule's system order, then its route order. Bus stops are left
     out, and beyond the installed window nothing is said. Between midnight and 3 am (the day
     before's service day), a way with no more trains that night gives the first one of the new
     day instead of "no more trains today". `bus`: the bus stops within `BUS_STOP_NEAR_M` instead,
-    a bus stop's card on the map's transit layer (`map_stops`)."""
+    a bus stop's card on the map's transit layer (`map_stops`). `timetable`: a commuter line's
+    `NEXT` carries its `departures` too (the card's Timetable)."""
     moment = moment_of(when)
     if not schedule.covers(moment.service_day):
         return []
@@ -2759,11 +2843,15 @@ def station_times(schedule: Schedule, point, when: datetime, bus: bool = False) 
             direction = _direction(schedule, pattern, references[pattern.route])
             routes.setdefault(pattern.route, {}).setdefault(direction, []).append((pattern, pos))
         for route, ways in routes.items():
-            out.extend(_line_times(schedule, active, moment, morning, stop, system, route, ways))
+            out.extend(
+                _line_times(schedule, active, moment, morning, stop, system, route, ways, timetable)
+            )
     return out
 
 
-def _line_times(schedule, active, moment, morning, stop, system, route, ways) -> list[LineTime]:
+def _line_times(
+    schedule, active, moment, morning, stop, system, route, ways, timetable=False
+) -> list[LineTime]:
     """One route's `LineTime`s at a stop, from its patterns there by direction; `morning` (the
     services and date of the new day, after midnight) gives a finished way its first train."""
     # direction -> (every departure today, the next ones: minute, pattern, service day or None)
@@ -2801,8 +2889,24 @@ def _line_times(schedule, active, moment, morning, stop, system, route, ways) ->
         if upcoming:
             at, pattern, day = upcoming[0]
             toward = schedule.stops[pattern.stops[-1]].name
+            departures: list[tuple[float, str]] = []
+            if timetable and system.mode not in FREQUENT_MODES:
+                # The way's timetable: one train per minute (two patterns' trips at once are one).
+                for minute, p, _day in upcoming:
+                    last = schedule.stops[p.stops[-1]].name
+                    if not departures or minute - departures[-1][0] >= 0.5:
+                        departures.append((minute, last))
             out.append(
-                LineTime(stop, system, route, NEXT, toward=toward, depart=at, service_day=day)
+                LineTime(
+                    stop,
+                    system,
+                    route,
+                    NEXT,
+                    toward=toward,
+                    depart=at,
+                    service_day=day,
+                    departures=tuple(departures),
+                )
             )
         else:
             # The destination of the way's longest pattern: where its trains went today.
@@ -3767,6 +3871,9 @@ class MapStop:
     point: tuple[float, float]
     bus: bool
     bike: str = BIKE_YES
+    # The lines' colours at a rail station, in the system's order of its lines (`System.colors`):
+    # its diamond on the map and its card's chips. Empty for a bus stop or a line with none.
+    colors: tuple[str, ...] = ()
 
 
 def map_bike(system: System, stop: Stop) -> str:
@@ -3787,21 +3894,41 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
     cached = _map_stops.get(id(schedule))
     if cached is not None and cached[0] is schedule:
         return cached[1]
+    # The lines through each rail stop, by name.
+    routes: dict[int, set[str]] = {}
+    for pattern in schedule.patterns:
+        if schedule.systems[pattern.system].colors:
+            for index in pattern.stops:
+                routes.setdefault(index, set()).add(pattern.route)
     rail: list[MapStop] = []
     buses: list[MapStop] = []
-    seen: dict[tuple[int, str], list[tuple[float, float]]] = {}
+    # (system, name) -> [(point, the stop's place in its list, the lines it gathers)]
+    seen: dict[tuple[int, str], list[tuple[tuple[float, float], int, set[str]]]] = {}
     for stop in schedule.stops:
         system = schedule.systems[stop.system]
         if system.id in MAP_LEFT_OUT:
             continue
         same = seen.setdefault((stop.system, stop.name), [])
         reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
-        if any(_distance(p, stop.point) <= reach for p in same):
+        near = next((s for s in same if _distance(s[0], stop.point) <= reach), None)
+        if near is not None:
+            # A platform of a station kept already: its lines are the station's too.
+            near[2].update(routes.get(stop.index, ()))
             continue
-        same.append(stop.point)
-        (rail if stop.rail else buses).append(
+        out_list = rail if stop.rail else buses
+        same.append((stop.point, len(out_list), set(routes.get(stop.index, ()))))
+        out_list.append(
             MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
         )
+    for (system_index, _name), found in seen.items():
+        system = schedule.systems[system_index]
+        if system.mode == BUS or not system.colors:
+            continue
+        # Not a bus system, so every stop it has is a rail stop: `at` indexes `rail`.
+        for _point, at, lines in found:
+            colours = tuple(dict.fromkeys(c for name, c in system.colors if name in lines))
+            if colours:
+                rail[at] = replace(rail[at], colors=colours)
     out = tuple(rail + buses)
     while len(_map_stops) >= MAP_STOPS_KEPT:
         del _map_stops[next(iter(_map_stops))]

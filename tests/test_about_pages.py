@@ -160,6 +160,9 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "National Park Service",
         "Photon",
         "Capital Bikeshare",
+        # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0): its row ships with the map's credit
+        # (docs/generator/v450.py R_CREDIT).
+        "POGOH",
         "TOPS",
         "Metropolitan Police",
         "DDOT project traffic advisories",
