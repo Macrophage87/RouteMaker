@@ -61,11 +61,6 @@ export interface RailInteractionOptions {
   endFromHere?(): boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): its nearest entrance (walkEntrance), from `from`. */
   onFoot?(): boolean;
-  /**
-   * A transit ride type is chosen: a tap on a bus stop's ring or a stop's name opens its card. Otherwise those taps go
-   * to the map (a point), so a bus stop close in does not take a tap meant for the street; other rail stays tappable.
-   */
-  stopTaps?(): boolean;
   from?(role: StationRole): LonLat | null;
   /** The map's part the panel does not cover (App's framePadding): an opened card is panned into it (lib/popupFit.ts). */
   framePadding?(): { top: number; left: number; bottom: number; right: number };
@@ -78,8 +73,6 @@ const ROLE_TEXT: Record<StationRole, string> = {
   end: "End here",
   via: "Add as stop",
 };
-/** The other rail systems' diamonds (lib/transitStops.ts RAIL_STOPS): tappable with any ride type. */
-const RAIL_STOP_LAYER = STOP_LAYERS[0];
 /** Pixels around a tap that still count as on the station. */
 const TAP_SLOP = 6;
 
@@ -176,10 +169,9 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
   const hover = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "rail-popup rail-hover", offset: 12 });
   const canvas = map.getCanvas();
 
-  const layers = () =>
-    [RAIL_LAYERS.elevators, RAIL_LAYERS.badges, RAIL_LAYERS.names, RAIL_LAYERS.stations, ...(options.stopTaps?.() === true ? STOP_LAYERS : [RAIL_STOP_LAYER])].filter((id) =>
-      map.getLayer(id),
-    );
+  // The other systems' stations, bus stops and their names (lib/transitStops.ts) open their cards with a short tap, as
+  // Metro's do, with any ride type (the owner, 2026-12-20: "allow a short press to see busses like with the other transit").
+  const layers = () => [RAIL_LAYERS.elevators, RAIL_LAYERS.badges, RAIL_LAYERS.names, RAIL_LAYERS.stations, ...STOP_LAYERS].filter((id) => map.getLayer(id));
 
   /** The station (or elevator) within the tap slop of a pointer at `point`, if any. */
   function stationAt(point: { x: number; y: number }): StationFound | null {

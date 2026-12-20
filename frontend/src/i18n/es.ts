@@ -1022,7 +1022,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Calmest: detours many times the straight line to avoid busy roads": "Lo más tranquilo: desvíos de muchas veces la línea recta para evitar calles con mucho tráfico",
   "Calmest: finds the least stressful route towards your target distance, within a set limit. The route summary says how much longer it is.": "Lo más tranquilo: busca la ruta de menos estrés hacia su distancia objetivo, dentro de un límite. El resumen de la ruta dice cuánto más larga es.",
   "Calmest: the least stressful route, aiming at your target distance": "Lo más tranquilo: la ruta de menos estrés, apuntando a su distancia objetivo",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Estaciones y bicis eléctricas de Capital Bikeshare y POGOH. Activadas por defecto en los tipos de recorrido de bicicleta compartida.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.": "Estaciones y bicis eléctricas de Capital Bikeshare y POGOH. Activadas por defecto en los tipos de recorrido de bicicleta compartida.",
   "Cargo with passengers": "Carga con pasajeros",
   "Cargo, lb (kg)": "Carga, lb (kg)",
   "Carrying cargo": "Con carga",

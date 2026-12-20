@@ -97,9 +97,8 @@ TEST_TOOLS = ("plan_route", "plan_metro_loop", "open_link")
 THINK_SCHEMA = {
     "type": "boolean",
     "description": (
-        "true for a trip that can wait: look longer for a calmer route (up to 5 minutes where"
-        " every point is a name; with coordinates, 2). If the answer has retry_after_s, send"
-        " the same call again then. Default false."
+        "true for a trip that can wait: look longer for a calmer route. If the answer has"
+        " retry_after_s, send the same call again then. Default false."
     ),
 }
 # Set while plan_route runs with `think` (plan_once): the call's first plan thinks, and says how

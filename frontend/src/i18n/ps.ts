@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "د بایسکل سټېشنونه اوس نشته؛ نقشه به یوه دقیقه وروسته بیا هڅه وکړي.",
   "Zoom in to see bikeshare docks.": "د بایسکل سټېشنونو لیدو لپاره نږدې کړئ.",
   "Bikeshare docks are off: switch them on to see the bikes.": "د بایسکل سټېشنونه بند دي: د بایسکلونو لیدو لپاره یې چالان کړئ.",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "د Capital Bikeshare او POGOH سټېشنونه او برېښنايي بایسکلونه. د شریک بایسکل سفرونو لپاره په ډیفالټ چالان.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.": "د Capital Bikeshare او POGOH سټېشنونه او برېښنايي بایسکلونه. د شریک بایسکل سفرونو لپاره په ډیفالټ چالان.",
   "Bikeshare and e-bikes": "شریک او برېښنايي بایسکلونه",
   "Route through this trail": "د دې لارې له لارې سفر",
   "Looking up the road here": "دلته لار لټول کېږي",

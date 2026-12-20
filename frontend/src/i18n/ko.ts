@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "자전거 대여소를 지금 쓸 수 없습니다. 1분 후 다시 시도합니다.",
   "Zoom in to see bikeshare docks.": "확대하면 자전거 대여소가 보입니다.",
   "Bikeshare docks are off: switch them on to see the bikes.": "자전거 대여소가 꺼져 있습니다: 켜면 자전거가 보입니다.",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Capital Bikeshare와 POGOH 대여소와 전기자전거. 공유자전거 라이딩에서는 기본으로 켜집니다.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.": "Capital Bikeshare와 POGOH 대여소와 전기자전거. 공유자전거 라이딩에서는 기본으로 켜집니다.",
   "Bikeshare and e-bikes": "공유자전거와 전기자전거",
   "Route through this trail": "이 길로 가는 경로",
   "Looking up the road here": "이곳 도로를 찾는 중",

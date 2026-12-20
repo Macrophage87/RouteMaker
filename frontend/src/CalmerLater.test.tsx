@@ -218,7 +218,7 @@ test("a trip this long: while the server looks, the note no longer says the sear
     const shown = route(later);
     return { ...shown, calm_search: { ...shown.calm_search!, limited, later } } as RouteResponse;
   };
-  const looking = "On trips this long the calmer-route search runs after the route shows.";
+  const looking = "The calmer-route search keeps going after the route shows.";
   for (const limited of ["span", "long_ride"]) {
     const text = (await card(long(limited, "tok"), null, "plan")).text();
     assert.ok(text.includes(looking), text);

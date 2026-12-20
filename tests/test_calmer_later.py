@@ -547,11 +547,18 @@ def test_without_route_options_a_look_waits_only_slot_wait_s(monkeypatch) -> Non
 
 @db
 class TestSlots:
+    # Each side holds its slots on a connection of its own, as on beta: an advisory lock is
+    # re-entrant on one connection, so a second take there gets the slot the first holds.
     @override_settings(ROUTING_CONCURRENCY=2)
     def test_route_options_are_never_refused_for_the_look_on_betas_pool_of_two(self) -> None:
         assert ratelimit.NEIGHBOURS_IN_FLIGHT.outranks == ratelimit.CALMER_LATER_IN_FLIGHT.scope_id
-        look = ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
-        assert look
+        look_limit = ratelimit.CALMER_LATER_IN_FLIGHT
+        look = hold_slots(
+            [
+                (look_limit.total_class, 0),
+                (ratelimit._client_class(look_limit), ratelimit.SITE_WIDE),
+            ]
+        )
         try:
             options = ratelimit.take_background(ratelimit.NEIGHBOURS_IN_FLIGHT, 12345)
             assert options, "the options take the other slot"
@@ -561,20 +568,25 @@ class TestSlots:
             finally:
                 ratelimit.release(options)
         finally:
-            ratelimit.release(look)
+            look.close()
 
     @override_settings(ROUTING_CONCURRENCY=2)
     def test_the_look_takes_no_slot_while_route_options_run_on_betas_pool_of_two(self) -> None:
-        options = ratelimit.take_background(ratelimit.NEIGHBOURS_IN_FLIGHT, 12345)
-        assert options
+        options_limit = ratelimit.NEIGHBOURS_IN_FLIGHT
+        options = hold_slots(
+            [
+                (options_limit.total_class, 1),
+                (ratelimit._client_class(options_limit), 12345),
+            ]
+        )
         try:
             assert calmer_later._options_running()
-            assert (
-                ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
-                is None
-            )
+            look = ratelimit.take_background(ratelimit.CALMER_LATER_IN_FLIGHT, ratelimit.SITE_WIDE)
+            if look is not None:
+                ratelimit.release(look)
+            assert look is None
         finally:
-            ratelimit.release(options)
+            options.close()
 
     @override_settings(ROUTING_CONCURRENCY=6)
     def test_a_look_gives_way_to_any_one_plan_on_a_pool_of_six(self) -> None:
