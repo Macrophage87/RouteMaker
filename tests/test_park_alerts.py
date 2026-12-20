@@ -255,6 +255,11 @@ class TestCAndOCanal:
         length = sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
         assert abs(length - pa.MILE_M) < 30.0
 
+    def test_a_name_that_finds_two_trails_or_two_sections_has_no_line(self) -> None:
+        # "Trail" names every trail in the file; the WB&A's two sections are both numbered from 0.
+        assert pa.trail_lines("Trail", 1, 2) == []
+        assert pa.trail_lines("Washington, Baltimore & Annapolis Trail", 1, 2) == []
+
     def test_a_stretch_with_no_mile_line_has_no_line(self) -> None:
         data = {"trails": [{"n": "Chesapeake and Ohio Canal Trail", "s": 0, "l": [[-77, 39]]}]}
         assert pa.trail_lines("choh", 12, 14, data) == []

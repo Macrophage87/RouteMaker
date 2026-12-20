@@ -308,8 +308,10 @@ a distance without crossing a road"; Stephen, 2026-10-16: "Make sure the mile
 markers are added to 311 when built"). The 311 report, "Where am I?" and the
 road panel name a trail's nearest posted marker, or its computed mile, worked
 out on the device; the map draws the markers from zoom 14 in, and on each line
-a computed mark at every whole mile with no posted marker within about 0.15 mi
-(its tap card says "About mile 12, measured along the trail."). What counts as a
+a computed mark at every whole mile with no post of that trail within half a mile
+(our default, unmeasured), drawn hollow (white with a brown ring) and labelled
+with the number only ("12", where a post reads "MM 12"); its tap card says
+"About mile 12.". What counts as a
 marker and as a trail, how a trail's line is found and which end is mile 0 is
 in the docstring of `scripts/build_trail_miles.py`. App fetches it once the map
 reaches zoom 14, a ride starts or the road panel opens; it is precached (not a
@@ -360,13 +362,7 @@ Trail Mile 0") and the Montour Trail's (relation 2273484, 10 pieces, 46.7 mi fro
 Coraopolis to Clairton, its miles following the Montour Trail Council's own posts
 every 5 miles, `MILE_ANCHORS`). 77,700 bytes (from 64,876), sha256
 `4db330cdbb5900cd12015f9ef8d67ffefa97ed6f34757616e84b8f6f7ce3a625`.
-Not added, with no published mile 0 found from the agency: the Western Maryland
-Rail Trail (two numberings on Maryland DNR's pages), the Legacy Trail (the county's
-page could not be read), the Baltimore & Annapolis Trail (the county's own page not
-found), the Panhandle, Three Rivers Heritage and Anacostia River trails. The
-Virginia Creeper and New River trails lie outside the map's areas. The Virginia
-Capital, High Bridge, Torrey C. Brown and WB&A trails already have lines from
-their OSM posts.
+Not added (no agency mile 0 found): Western Maryland Rail Trail, Legacy Trail, B&A Trail, Panhandle Trail, Three Rivers Heritage Trail, Anacostia River Trail.
 
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece
 (1.6 mi) and its Brookland piece (1.8 mi) are about 2,500 ft (760 m) apart,

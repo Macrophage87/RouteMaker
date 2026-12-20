@@ -272,8 +272,12 @@ MILE_TRAILS = {
 def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | None = None) -> list:
     """A MILE_TRAILS trail's (or a trail named as the page names it, "W&OD Trail") lines between
     two mileposts, cut from `trail-miles.json`. Uncovered stretches get no line. The C&O, like the
-    GAP, may now be drawn from one milepost."""
-    words, one_post_m, joined = MILE_TRAILS.get(trail, (None, 50.0, True))  # 50 m: our default
+    GAP, may now be drawn from one milepost. A trail found by the page's name gets no line when
+    the name finds more than one trail, or more than one section numbered alike (the WB&A's)."""
+    if trail in MILE_TRAILS:
+        words, one_post_m, joined = MILE_TRAILS[trail]
+    else:
+        words, one_post_m, joined = None, 50.0, True  # 50 m: our default
     if not (words or trail.strip()):
         return []
     if data is None:
@@ -282,10 +286,12 @@ def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | No
     if high - low < 1.0:
         low, high = low - one_post_m, high + one_post_m
     out = []
+    names = set()
     for piece in data.get("trails") or []:
         name = str(piece.get("n", ""))
         if not (words in name.lower() if words else _named({"name": name}, trail)):
             continue
+        names.add(name)
         along = float(piece.get("s") or 0.0)
         points = [tuple(p) for p in piece.get("l") or []]
         cut: list[tuple[float, float]] = []
@@ -305,7 +311,10 @@ def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | No
             out.append((cut_at, [list(p) for p in cut]))
     if not joined:
         return [line for _, line in sorted(out, key=lambda o: -o[1][0][0])]  # Georgetown westward
-    return _joined([line for _, line in sorted(out, key=lambda o: o[0])])  # from mile 0 on
+    lines = _joined([line for _, line in sorted(out, key=lambda o: o[0])])  # from mile 0 on
+    if not words and (len(names) > 1 or len(lines) > 1):
+        return []  # which trail, or which section, the page means is not known
+    return lines
 
 
 def _joined(lines: list[list]) -> list[list]:

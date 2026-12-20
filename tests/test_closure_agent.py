@@ -301,6 +301,13 @@ def test_any_trail_with_a_mile_line_is_drawn_by_its_mileposts(monkeypatch) -> No
     assert PLACE(agent.BY_KEY["gwmp"], found, get_json=None) == [[[2, 2], [3, 3]]]
 
 
+def test_a_trail_name_that_finds_two_mile_lines_is_drawn_between_its_places(monkeypatch) -> None:
+    # The WB&A's two sections are both numbered from 0: which mile 1 is not known.
+    monkeypatch.setattr(agent.osm_place, "between", lambda *args: [[2, 2], [3, 3]])
+    found = dict(TREE, way="Washington, Baltimore & Annapolis Trail", mileposts=[1, 2])
+    assert PLACE(agent.BY_KEY["gwmp"], found, get_json=None) == [[[2, 2], [3, 3]]]
+
+
 # The GAP's updates page, read with the agent's request on 2026-12-20 and cut to its trail alerts.
 GAP_PAGE = (CLOSURES / "gap-updates.html").read_text()
 

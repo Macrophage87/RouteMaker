@@ -15,7 +15,7 @@
  * The map draws the markers from MILE_MIN_ZOOM in, always (no switch: the owner's "Go stays one control per
  * feature"), and on each line a computed mark at every whole mile with no post near (Stephen, 2026-12-20: "We
  * should be able to place the mile markers on many of the long-distance trails"); a tap names the marker in
- * words, a computed one as measured, and the road panel names the nearest for a trail way.
+ * words, a computed one as "about", and the road panel names the nearest for a trail way.
  *
  * A trail is matched by name (`trailKey`: case, "&" and punctuation aside), the route's street name and the
  * road panel's title being the way's OSM name, as the file's are.
@@ -218,33 +218,31 @@ export const MILE_MIN_ZOOM = 14;
 export const MILES_COLOUR = "#5b4a2f";
 export const MILES_FONT = "Noto Sans Medium";
 
-/** A computed mile this near a post of its trail (about 0.15 mi) is left to the post; our default, unmeasured. */
-export const COMPUTED_POST_M = 0.15 * METRES_PER_MILE;
-/** ...and one this near a post with the same figure (about half a mile), so a post never gets a twin. Our default. */
-export const SAME_FIGURE_M = 0.5 * METRES_PER_MILE;
+/** A computed mile with a post of its trail this near (half a mile) is left out; our default, unmeasured. */
+export const POST_NEAR_M = 0.5 * METRES_PER_MILE;
+/** Another piece of the trail starting this near a piece's end carries on from it (the GAP's pieces); our default. */
+const JOIN_M = 50;
 
 /**
  * A mark at each whole mile along each trail line, measured from its `s`, where no post of the trail is within
- * COMPUTED_POST_M (or SAME_FIGURE_M with the same figure); a mile once per trail, so a line in pieces (the GAP's) does not double one at a join.
+ * POST_NEAR_M. A mile is placed once where pieces join: one a following piece also reaches (its `s` at or before
+ * the mile) is left to that piece. A trail in separate sections numbered alike (the WB&A's) keeps each section's
+ * miles: a mile is dropped as a twin only when the same mile of the trail is already marked within POST_NEAR_M.
  */
 export function computedMiles(data: TrailMiles): TrailMarker[] {
   const out: TrailMarker[] = [];
-  const seen = new Set<string>();
   for (const { trail, key, line, along, startM } of data.lines) {
     let i = 1;
     const end = startM + along[along.length - 1];
+    const next = data.lines.find((l) => l.key === key && l.line !== line && haversineM(l.line[0], line[line.length - 1]) <= JOIN_M);
     for (let mile = Math.max(0, Math.ceil(startM / METRES_PER_MILE)); mile * METRES_PER_MILE <= end; mile++) {
+      if (next && next.startM <= mile * METRES_PER_MILE) break;
       const at = mile * METRES_PER_MILE - startM;
       while (i < along.length - 1 && along[i] < at) i++;
       const share = along[i] > along[i - 1] ? (at - along[i - 1]) / (along[i] - along[i - 1]) : 0;
       const point: LonLat = [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * share, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * share];
-      const id = `${key}:${mile}`;
-      const nearPost = (m: TrailMarker) => {
-        const d = haversineM(point, [m.lon, m.lat]);
-        return d <= COMPUTED_POST_M || (d <= SAME_FIGURE_M && Math.round(m.mile) === mile);
-      };
-      if (seen.has(id) || data.markers.some((m) => m.key === key && nearPost(m))) continue;
-      seen.add(id);
+      const near = (m: TrailMarker) => m.key === key && haversineM(point, [m.lon, m.lat]) <= POST_NEAR_M;
+      if (data.markers.some(near) || out.some((m) => m.mile === mile && near(m))) continue;
       out.push({ id: `c${out.length}`, lon: point[0], lat: point[1], trail, key, mile, computed: true });
     }
   }
@@ -256,13 +254,16 @@ export function milesGeoJson(markers: readonly TrailMarker[]): object {
     type: "FeatureCollection",
     features: markers.map((m) => ({
       type: "Feature",
-      properties: { id: m.id, label: mileFigure(m.mile) },
+      properties: { id: m.id, label: mileFigure(m.mile), computed: m.computed === true },
       geometry: { type: "Point", coordinates: [m.lon, m.lat] },
     })),
   };
 }
 
-/** A small brown post with a white ring, the trail-sign colour; the label beside it and the tap card say the figure. */
+/**
+ * A small brown post with a white ring, the trail-sign colour; a computed mile hollow (white, a brown ring), so it
+ * does not pass for a post. The label beside it and the tap card say the figure.
+ */
 export function milesLayer(): Record<string, unknown> {
   return {
     id: MILES_LAYER,
@@ -271,14 +272,14 @@ export function milesLayer(): Record<string, unknown> {
     minzoom: MILE_MIN_ZOOM,
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], MILE_MIN_ZOOM, 3.5, 17, 5.5],
-      "circle-color": MILES_COLOUR,
-      "circle-stroke-color": "#ffffff",
+      "circle-color": ["case", ["get", "computed"], "#ffffff", MILES_COLOUR],
+      "circle-stroke-color": ["case", ["get", "computed"], MILES_COLOUR, "#ffffff"],
       "circle-stroke-width": 1.5,
     },
   };
 }
 
-/** The posted figure beside the post, in text with a white halo, so it reads on any base. */
+/** The figure beside the mark, in text with a white halo, so it reads on any base: "MM 12" at a post, "12" computed. */
 export function milesLabelLayer(): Record<string, unknown> {
   return {
     id: MILES_LABEL_LAYER,
@@ -286,7 +287,7 @@ export function milesLabelLayer(): Record<string, unknown> {
     source: MILES_SOURCE_ID,
     minzoom: MILE_MIN_ZOOM,
     layout: {
-      "text-field": ["concat", "MM ", ["get", "label"]],
+      "text-field": ["case", ["get", "computed"], ["get", "label"], ["concat", "MM ", ["get", "label"]]],
       "text-font": [MILES_FONT],
       // The street names' face, a little smaller: a number, not a name (the owner, 2026-10-21: "All into stret name style").
       "text-size": 13,
@@ -298,8 +299,8 @@ export function milesLabelLayer(): Record<string, unknown> {
   };
 }
 
-/** The tap card's lines: the trail and the marker, then where it is from (a computed mile says it was measured). */
+/** The tap card's lines: the trail and the marker, then where it is from (a computed mile says "about"). */
 export function milesCard(marker: TrailMarker): string[] {
-  if (marker.computed) return [marker.trail, `About mile ${marker.mile}, measured along the trail.`];
+  if (marker.computed) return [marker.trail, `About mile ${marker.mile}.`];
   return [marker.trail, `Mile marker ${mileFigure(marker.mile)}.`, "From OpenStreetMap."];
 }
