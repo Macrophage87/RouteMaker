@@ -137,8 +137,7 @@ class Source:
     key: str
     name: str
     page: str
-    # Where its places are, for the map search: one place Nominatim can find ("Fairfax County,
-    # Virginia"). "Pennsylvania and Maryland" finds nothing, so no place on the page is found.
+    # One place Nominatim can find ("Fairfax County, Virginia"), never two.
     area: str
     alerts_only: bool = False  # an NPS unit read by its alerts alone (`NPS_UNITS`)
     # The map area (coverage name) its places are in; None for the home area.
@@ -515,8 +514,7 @@ For each closure give:
   other end is named only loosely, like "the school campus"), and way is the trail's name, or the
   park's where the page names no trail. Otherwise "".
 - mileposts: for the C&O Canal towpath or the Great Allegheny Passage (GAP), the two mileposts
-  that bound it (e.g. [4.7, 5.2]), or the one mile the page gives twice ("GAP Mile 88":
-  [88, 88]); otherwise [].
+  that bound it, e.g. [4.7, 5.2]; one mile as [88, 88]; otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
   where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.

@@ -256,24 +256,22 @@ def _between(a, b, share: float) -> tuple[float, float]:
 
 
 # The trails whose closures name mileposts, by closure source: the words their lines' names in
-# `trail-miles.json` hold, and how far either side of a closure at one milepost is closed.
+# `trail-miles.json` hold, how far either side of a closure at one milepost is closed, and whether
+# its pieces are ordered and joined by their miles (the GAP's, cut every 5 miles; the C&O's lines
+# stay as they were, so its closures keep their keys).
 MILE_TRAILS = {
     # The C&O's posts are tenths ("Little Falls (MP 4.7)"): 50 m either side, our default.
-    "choh": ("chesapeake and ohio canal", 50.0),
+    "choh": ("chesapeake and ohio canal", 50.0, False),
     # A GAP alert names one whole mile ("GAP Mile 88"): about half a mile either side, our
     # default, unmeasured.
-    "gap": ("great allegheny passage", MILE_M / 2),
+    "gap": ("great allegheny passage", MILE_M / 2, True),
 }
 
 
 def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | None = None) -> list:
-    """A milepost trail's (`MILE_TRAILS`: the C&O towpath, the GAP) lines from one milepost to
-    another, cut from the trail mile lines (`trail-miles.json`: OpenStreetMap's ways, simplified to
-    about 10 m, each piece with `s`, its first point's distance from mile 0 in metres, set from
-    the posted mile markers), ready for a closure's `lines`. A stretch the mile lines do not cover
-    has no line, and the caller says so: on 2026-11-12 the C&O's had gaps at about miles
-    9.0-19.6, 22.09-22.12, 54.1-54.75 and 93.15-93.36, and stopped at mile 106.05."""
-    words, one_post_m = MILE_TRAILS[trail]
+    """A MILE_TRAILS trail's lines between two mileposts, cut from `trail-miles.json`. Uncovered
+    stretches get no line. The C&O, like the GAP, may now be drawn from one milepost."""
+    words, one_post_m, joined = MILE_TRAILS[trail]
     if data is None:
         data = json.loads(TRAIL_MILES.read_text())
     low, high = sorted((first_mile * MILE_M, last_mile * MILE_M))
@@ -286,20 +284,23 @@ def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | No
         along = float(piece.get("s") or 0.0)
         points = [tuple(p) for p in piece.get("l") or []]
         cut: list[tuple[float, float]] = []
+        cut_at = along
         for a, b in zip(points, points[1:], strict=False):
             length = _metres(a, b)
             start, end = along, along + length
             if end > low and start < high and length > 0:
                 if not cut:
+                    cut_at = max(start, low)
                     cut.append(_between(a, b, max(0.0, (low - start) / length)))
                 point = _between(a, b, min(1.0, (high - start) / length))
                 if point != cut[-1]:
                     cut.append(point)
             along = end
         if len(cut) >= 2:
-            out.append([list(p) for p in cut])
-    out.sort(key=lambda line: -line[0][0])  # from mile 0 (Georgetown, Cumberland) westward
-    return _joined(out)
+            out.append((cut_at, [list(p) for p in cut]))
+    if not joined:
+        return [line for _, line in sorted(out, key=lambda o: -o[1][0][0])]  # Georgetown westward
+    return _joined([line for _, line in sorted(out, key=lambda o: o[0])])  # from mile 0 on
 
 
 def _joined(lines: list[list]) -> list[list]:

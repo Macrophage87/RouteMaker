@@ -345,12 +345,9 @@ I-495, I-270) are among the markers. 25,052 bytes, sha256
 | Washington & Old Dominion Trail | 1 | 1 (0.10 at Shirlington) |
 | Capital Crescent Trail | 0 | 1 (0 at Georgetown, 7.5 mi to Bethesda) |
 
-2026-12-20: the Great Allegheny Passage's lines (30 pieces of 5 miles, each with
-its own `s`, Cumberland to Pittsburgh) and its 17 Maryland posts were added by
-hand, made with the script's own code from OSM's two GAP route relations
-(1369277, 2962355) and the posts, read from the OSM API that day, so the closure
-agent can place the GAP's alerts by mile. The next full build, with
-`RM_COVERAGE_AREAS` naming `western-md-pittsburgh`, replaces them.
+2026-12-20: GAP lines (Cumberland to Pittsburgh, 5-mile pieces) and its 17 Maryland posts
+added by hand from OSM relations 1369277 and 2962355. The next full build with
+`western-md-pittsburgh` replaces them.
 
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece
 (1.6 mi) and its Brookland piece (1.8 mi) are about 2,500 ft (760 m) apart,

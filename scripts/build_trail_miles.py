@@ -80,14 +80,10 @@ W&OD (Shirlington) and the Great Allegheny Passage (Cumberland). Other trails
 numbering is checked; their mapped posts still work. A rider's computed mile is
 said as "about mile 3.2", never as a post.
 
-A trail in ROUTE_TRAILS (the GAP, 2026-12-20) is drawn from its OSM route
-relations' ways, whatever their names (the GAP runs as the Eliza Furnace Trail
-and over the Hot Metal Bridge into Pittsburgh), not from the ways of its name.
-A trail in MILE_ANCHORS has places whose posted mile is known: its line is cut
-into pieces of at most PIECE_M (5 miles), each with its own `s`, its miles
-following the posts and those places, linear between them. Where a long trail's
-measured miles drift from its posts (the GAP's run about a mile over in
-Pennsylvania), one `s` would put a closure at "GAP Mile 88" a mile out.
+ROUTE_TRAILS trails (the GAP) are drawn from their OSM route relations,
+whatever the ways' names. MILE_ANCHORS trails are cut into PIECE_M pieces whose
+`s` follows the posts and anchors, since the GAP's measured miles run about 1.2
+over its posts in Pennsylvania.
 
 Run from the repository root with the development venv (osmium is in
 requirements-dev.txt):
@@ -95,9 +91,6 @@ requirements-dev.txt):
     RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh \\
     .venv311/bin/python scripts/build_trail_miles.py \\
         --pbf <DATA_ROOT>/extracts/source.osm.pbf
-
-(RM_COVERAGE_AREAS names the areas whose boxes are kept, as the map's; the GAP
-is in western-md-pittsburgh.)
 
 It writes frontend/src/amenity-data/trail-miles.json
 (frontend/src/amenity-data/README.md, "Trail mile markers"), and fails
@@ -157,13 +150,13 @@ MILE_ZERO = {
 # Trails drawn from their OSM route relations (see the docstring): {relation id: name}. The GAP's
 # Maryland and Pennsylvania relations.
 ROUTE_TRAILS = {1369277: "Great Allegheny Passage", 2962355: "Great Allegheny Passage"}
-# Places whose posted mile is known, besides the trail's mapped posts (the GAP has them for miles
-# 1-17, in Maryland): (lon, lat, posted mile), each within ANCHOR_NEAR_M of the line. The GAP's
-# measured miles from Cumberland ran about 1.2 over its posts in Pennsylvania (2026-12-20).
+# Known posted miles off the mapped posts: (lon, lat, mile).
 MILE_ANCHORS = {
     "great allegheny passage": (
         (-79.5960, 39.9939, 87.0),  # the Sheepskin Trail's junction, Dunbar
         (-79.8535, 40.3826, 136.0),  # the Port Perry Flyover
+        # Its end at Point State Park: "150 miles ... Cumberland, Md. to Pittsburgh" (gaptrail.org)
+        (-80.0132, 40.4419, 150.0),
     ),
 }
 ANCHOR_NEAR_M = 100.0  # our default
@@ -504,7 +497,7 @@ def calibrated(
     along = 0.0
     total = line_length(line)
     for piece in cut(line, [PIECE_M * k for k in range(1, int(total // PIECE_M) + 1)]):
-        out.append((round(posted_at(along)), piece))
+        out.append((max(0, round(posted_at(along))), piece))  # never a negative mile
         along += line_length(piece)
     return out
 
