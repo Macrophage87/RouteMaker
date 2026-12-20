@@ -200,6 +200,19 @@ class TestZoomedOut:
         bn.mark_strays(staging)
         assert found(staging, "stray_zoom") == {1: 10, 2: 0}
 
+    def test_a_connector_that_joins_nothing_drawn_is_left_out(self, segment_schemas) -> None:
+        """A mile and more of connector alone, or touching only an orphan the map hides."""
+        _, staging = segment_schemas
+        connector = bn.OVERVIEW_CONNECTOR
+        insert(staging, 1, (0, 0), (23, 0), tier=4, overview=connector)  # 2,000 m
+        insert(staging, 2, (0, 10), (23, 10), tier=3, overview=connector)
+        insert(staging, 3, (23, 10), (25, 10), bike_popular=3, overview=bn.OVERVIEW_ORPHAN)
+        insert(staging, 4, (0, 20), (23, 20), tier=4, overview=connector)  # joins a corridor
+        insert(staging, 5, (23, 20), (46, 20), bike_popular=3)
+        bn.mark_strays(staging)
+        marks = found(staging, "stray_zoom")
+        assert {way: marks[way] for way in (1, 2, 4, 5)} == {1: 11, 2: 11, 4: 0, 5: 0}
+
     def test_a_join_passes_through_a_small_piece_and_a_small_pair_is_not_joined(
         self, segment_schemas
     ) -> None:

@@ -482,17 +482,23 @@ def _box(graph: Graph) -> tuple[set[int], set[int], set[int]]:
 
 STRAY_MIN_M = 1609.344  # a mile
 
-# The zoomed-out levels' ways that join into pieces under STRAY_MIN_M.
+# The zoomed-out levels' ways that join into pieces under STRAY_MIN_M, or into pieces of
+# connectors alone (a join to nothing drawn at that zoom). An orphan, and a way already left
+# out at a nearer zoom, are not drawn there (frontend/src/stressStyle.js, `cityShown`), so
+# they join nothing.
 _STRAYS = """
 WITH drawn AS (
-    SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m
+    SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m, s.{overview} AS overview
     FROM {schema}.segment AS s
     WHERE s.map_class = 'road' AND ({where})
+        AND s.{overview} <> {orphan} AND s.{column} = 0
 ), pieces AS (
-    SELECT id, m, ST_ClusterDBSCAN(geometry, eps := %(touch)s, minpoints := 1) OVER () AS piece
+    SELECT id, m, overview,
+        ST_ClusterDBSCAN(geometry, eps := %(touch)s, minpoints := 1) OVER () AS piece
     FROM drawn
 ), short AS (
-    SELECT piece FROM pieces GROUP BY piece HAVING sum(m) < %(stray_min)s
+    SELECT piece FROM pieces GROUP BY piece
+    HAVING sum(m) < %(stray_min)s OR bool_and(overview = {connector})
 )
 UPDATE {schema}.segment AS s SET {column} = %(zoom)s
 FROM pieces AS p JOIN short USING (piece)
@@ -504,8 +510,9 @@ WHERE s.id = p.id AND s.{column} = 0
 def mark_strays(schema: str) -> dict[int, int]:
     """Set `stray_zoom` (STRAY_ZOOM_COLUMN): a way the z11 tiles draw in a piece under
     STRAY_MIN_M is left out at z11 and below (11); else one the z7-10 tiles draw in such a
-    piece is left out there (10). The owner, 2026-10-23, circling short bits at zoom 10-11:
-    "These bits too". Returns the rows at each zoom, for the log."""
+    piece is left out there (10). So is a piece of connectors alone, which joins nothing drawn
+    at that zoom. The owner, 2026-10-23, circling short bits at zoom 10-11: "These bits too".
+    Returns the rows at each zoom, for the log."""
     from django.db import connection
 
     from core import stress_tiles
@@ -521,7 +528,14 @@ def mark_strays(schema: str) -> dict[int, int]:
         for zoom, level in ((11, stress_tiles.TRAILS_NEAR), (10, stress_tiles.TRAILS)):
             where, _ = stress_tiles.zoomed_out_where(level, optional)
             cursor.execute(
-                _STRAYS.format(schema=schema, where=where, column=STRAY_ZOOM_COLUMN),
+                _STRAYS.format(
+                    schema=schema,
+                    where=where,
+                    column=STRAY_ZOOM_COLUMN,
+                    overview=OVERVIEW_COLUMN,
+                    orphan=OVERVIEW_ORPHAN,
+                    connector=OVERVIEW_CONNECTOR,
+                ),
                 {"touch": TOUCH_DEG, "stray_min": STRAY_MIN_M, "zoom": zoom},
             )
             stats[zoom] = cursor.rowcount
