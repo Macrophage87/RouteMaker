@@ -62,7 +62,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
   category, by `scripts/build_places.py`); and its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
-  the markers on the map, by `scripts/build_trail_miles.py`). The water file also holds bike repair stands and
+  the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
+  National Park Service's "Mount Vernon Trail Mile 0"
+  (<https://www.nps.gov/places/mount-vernon-trail-mile-0.htm>), the Montour Trail Council's
+  posts map (<https://montourtrail.org/maps-v-2/>) and gaptrail.org's "150 miles"
+  (<https://gaptrail.org/>), each read 2026-12-20). The water file also holds bike repair stands and
   bike shops (`scripts/build_water_restrooms.py`). The layer's Throne smart
   restrooms are not OSM: a hand list, `frontend/src/amenity-data/throne-restrooms.json`, each
   unit with its city, county, parks or news source URL and the date read (2026-10-11), placed

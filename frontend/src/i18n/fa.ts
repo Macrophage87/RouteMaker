@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "ایستگاه‌های دوچرخه الان در دسترس نیستند؛ نقشه یک دقیقه دیگر دوباره تلاش می‌کند.",
   "Zoom in to see bikeshare docks.": "برای دیدن ایستگاه‌های دوچرخه بزرگ‌نمایی کنید.",
   "Bikeshare docks are off: switch them on to see the bikes.": "ایستگاه‌های دوچرخه خاموش است: برای دیدن دوچرخه‌ها روشنش کنید.",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "ایستگاه‌ها و دوچرخه‌های برقی Capital Bikeshare و POGOH. به‌طور پیش‌فرض برای انواع سواری دوچرخه اشتراکی روشن است.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.": "ایستگاه‌ها و دوچرخه‌های برقی Capital Bikeshare و POGOH. به‌طور پیش‌فرض برای انواع سواری دوچرخه اشتراکی روشن است.",
   "Bikeshare and e-bikes": "دوچرخه‌های اشتراکی و برقی",
   "Route through this trail": "مسیر از این راه",
   "Looking up the road here": "در حال یافتن جاده اینجا",

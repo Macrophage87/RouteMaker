@@ -1213,7 +1213,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bikeshare docks are unavailable for now; the map tries again in a minute.": "Estasyon bisiklèt yo pa disponib kounye a; kat la eseye ankò nan yon minit.",
   "Zoom in to see bikeshare docks.": "Rapwoche pou wè estasyon bisiklèt yo.",
   "Bikeshare docks are off: switch them on to see the bikes.": "Estasyon bisiklèt yo fèmen: limen yo pou wè bisiklèt yo.",
-  "Capital Bikeshare and POGOH docks and e-bikes. On by default in the bikeshare ride types.": "Estasyon ak bisiklèt elektrik Capital Bikeshare ak POGOH. Limen pa defo nan tip Bisiklèt pataje yo.",
+  "Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.": "Estasyon ak bisiklèt elektrik Capital Bikeshare ak POGOH. Limen pa defo nan tip Bisiklèt pataje yo.",
   "Bikeshare and e-bikes": "Bisiklèt pataje ak elektrik",
   "Route through this trail": "Wout pa chemen sa a",
   "Looking up the road here": "Ap chèche wout isit la",

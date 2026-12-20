@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BUS_STOPS,
+  FADED_ICON,
+  FADED_NAME,
   RAIL_STOPS,
   STOPS_SOURCE,
   STOP_ICON,
@@ -15,9 +17,11 @@ import {
   stopFeatures,
   stopsBox,
   stopIconId,
+  stopLabel,
   type MapStop,
 } from "./transitStops.ts";
 import { stationPlaceName, type Station } from "./railStations.ts";
+import { STATION_NAME, STATION_NAME_SIZE } from "./railLayer.ts";
 import { clearStationTimes, requestStationTimes, stationTimeRows, stationTimesUrl } from "./stationTimes.ts";
 import type { StationLineTime } from "./api.ts";
 
@@ -262,4 +266,61 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   // And back to light.
   setStopsFlavour(flavourMap, 1, false);
   assert.ok(ring(updated[1]) < 60);
+});
+
+/** A layer's paint or layout value for one stop at `zoom`, as MapLibre works it out. */
+async function evaluated(layerId: string, kind: "paint" | "layout", name: string, properties: Record<string, unknown>, zoom = 16) {
+  const spec = await import("@maplibre/maplibre-gl-style-spec");
+  const layer = stopLayers(false).find((l) => l.id === layerId)! as unknown as Record<string, Record<string, unknown>>;
+  const type = layerId === BUS_STOPS ? "circle" : "symbol";
+  const style = (spec.latest as unknown as Record<string, Record<string, unknown>>)[`${kind}_${type}`][name];
+  const compiled = spec.expression.createExpression(layer[kind][name] as never, style as never);
+  assert.equal(compiled.result, "success", name);
+  return (compiled.value as { evaluate(g: object, f: object): unknown }).evaluate({ zoom }, { properties });
+}
+
+test("a station's name is drawn as Metro's: as the name is written, without a trailing Station where that is not the name", async () => {
+  // The owner, 2026-12-20: "Some of the new transit stations are shown way too big".
+  const rail = (name: string) => stopLabel({ name, bus: false });
+  assert.equal(rail("South Hills Junction Station"), "South Hills Junction");
+  assert.equal(rail("Fallowfield Station"), "Fallowfield");
+  assert.equal(rail("Broadway Ave at Belasco"), "Broadway Ave at Belasco");
+  assert.equal(rail("Union Station"), "Union Station");
+  assert.equal(rail("Baltimore Penn Station"), "Baltimore Penn Station");
+  assert.equal(rail("Duquesne Incline at Lower Station"), "Duquesne Incline at Lower Station");
+  assert.equal(stopLabel({ name: "Wilkinsburg Station", bus: true }), "Wilkinsburg Station");
+  // The map shows the label; the card keeps the whole name.
+  const junction: MapStop = { system: "PRT Light Rail", name: "South Hills Junction Station", lon: -80.0, lat: 40.41, bus: false };
+  const { stations, data } = stopFeatures([junction], []);
+  const shown = await evaluated(STOP_NAMES, "layout", "text-field", data.features[0].properties, 13);
+  assert.equal(String(shown), "South Hills Junction");
+  assert.equal(stations.get(data.features[0].properties.id)?.name, "South Hills Junction Station");
+  // Metro's size.
+  assert.equal(await evaluated(STOP_NAMES, "layout", "text-size", data.features[0].properties, 13), STATION_NAME_SIZE);
+});
+
+test("a stop a bike may not board at (the T's low platforms, a bus that takes none) is drawn faded, its name still readable", async () => {
+  // The owner, 2026-12-20: "For the PRT, only high-platform stations are allowed to be boarded. Show the others, but
+  // give them a fade."
+  const high: MapStop = { system: "PRT Light Rail", name: "Fallowfield Station", lon: -80.03, lat: 40.4, bus: false, bike: "yes" };
+  const low: MapStop = { system: "PRT Light Rail", name: "Broadway Ave at Belasco", lon: -80.02, lat: 40.41, bus: false, bike: "no" };
+  const barredBus: MapStop = { system: "Washington County Transit", name: "Public Square", lon: -77.72, lat: 39.64, bus: true, bike: "no" };
+  const unclearBus: MapStop = { system: "WinTran", name: "Old Town", lon: -78.16, lat: 39.18, bus: true, bike: "unclear" };
+  const props = stopFeatures([high, low, barredBus, unclearBus], []).data.features.map((f) => f.properties);
+  const [highP, lowP, barredP, unclearP] = props;
+  assert.equal(await evaluated(RAIL_STOPS, "paint", "icon-opacity", highP), 1);
+  assert.equal(await evaluated(RAIL_STOPS, "paint", "icon-opacity", lowP), FADED_ICON);
+  assert.equal(await evaluated(STOP_NAMES, "paint", "text-opacity", highP), 1);
+  assert.equal(await evaluated(STOP_NAMES, "paint", "text-opacity", lowP), FADED_NAME);
+  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-opacity", barredP), FADED_ICON);
+  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-stroke-opacity", barredP), FADED_ICON);
+  // A rule the agency does not state is taken as a bike on the rack: drawn as one.
+  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-opacity", unclearP), 1);
+  // Where two names crowd, the boardable one is placed first.
+  assert.ok(Number(await evaluated(STOP_NAMES, "layout", "symbol-sort-key", highP)) < Number(await evaluated(STOP_NAMES, "layout", "symbol-sort-key", lowP)));
+  // The faded name, over white, still 4.5:1 or more (the names' dark grey at that opacity).
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(STATION_NAME.color.slice(i, i + 2), 16)).map((c) => FADED_NAME * c + (1 - FADED_NAME) * 255);
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  assert.ok(1.05 / (lum + 0.05) >= 4.5);
 });

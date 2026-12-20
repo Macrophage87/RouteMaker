@@ -706,6 +706,31 @@ def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> N
     assert tried >= 4
 
 
+def test_walk_and_bikeshare_plans_still_board_where_a_bike_may_not(schedule) -> None:
+    # The owner, 2026-12-20, of the T's low platforms (faded on the map, no bike): "They can be
+    # routed with bikeshare or walk+transit though". Each stop these plans use, barred to bikes,
+    # is still used; a plan carrying a bike leaves it (the test above).
+    when = at(2026, 9, 30, 8, 0)
+    tried = 0
+    for start, end in ((LINCOLN_PARK, DOWNTOWN), (CAPITOL_HILL, DOWNTOWN)):
+        for plan_of in (
+            lambda s, a=start, b=end: transit.plan_walk_transit(s, a, b, when, Straight()),
+            lambda s, a=start, b=end: transit.plan_bikeshare(s, a, b, when, Straight(), NO_DOCKS),
+        ):
+            used = _ends(plan_of(schedule))
+            barred = transit.Schedule(
+                schedule.systems,
+                [replace(s, bike=False) if s.name in used else s for s in schedule.stops],
+                schedule.patterns,
+                schedule.services,
+                schedule.start,
+                schedule.days,
+            )
+            assert used and _ends(plan_of(barred)) == used
+            tried += 1
+    assert tried == 4
+
+
 def test_a_bus_with_no_stated_rule_takes_a_bike_and_says_its_rule(schedule) -> None:
     # The owner, 2026-12-18: "It's very rare to have transit not include bikes".
     unclear = _bus_rule(schedule, unclear=True, rule="Ask the driver about bikes.")
