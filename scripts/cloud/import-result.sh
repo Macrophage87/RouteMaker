@@ -56,6 +56,8 @@
 # On the beta server (--beta), for a run the box made with --beta-bundle: the beta's own
 # "New data only" update (docs/BETA-RUNBOOK.md), with S3 in place of ship-data.sh's rsync.
 #   Without --swap: downloads RUN_URL/beta/ to --incoming and runs receive-data.sh verify.
+#   The download replaces whatever bundle --incoming held (home's or an earlier run's): files
+#   beta/ does not hold are deleted, and any whose time differs is downloaded again.
 #   The box's topo lines and place search index, when it made them, are downloaded from
 #   RUN_URL/out/ to <incoming>.box-extras, checked against out/SHA256SUMS, and the index
 #   unpacked to DATA_ROOT/photon.next, as at home.
@@ -322,6 +324,7 @@ if [ "$beta" = 1 ]; then
 	sudo_receive() { $SUDO "$receive" --bundle "$incoming" --env-file "$env_file" ${sha_opt[@]+"${sha_opt[@]}"} "$@"; }
 	routers=(valhalla-standard valhalla-no-trail valhalla-ebike valhalla-weekend)
 	bx="${incoming%/}.box-extras"
+	incoming_mark=.routemaker-incoming
 	# The box's extras from RUN_URL/out/, each checked against out/SHA256SUMS.
 	beta_fetch_extras() {
 		local f wanted=()
@@ -368,11 +371,29 @@ if [ "$beta" = 1 ]; then
 		# Checked first, so a run with no beta bundle leaves whatever is in --incoming alone.
 		aws_ s3 ls "$url/beta/MANIFEST.txt" >/dev/null 2>&1 ||
 			die "$url/beta/ has no finished bundle: the box ran without --beta-bundle, its bundle failed, or its upload did not finish"
+		# The sync below deletes what this run's beta/ does not hold, so --incoming must be a
+		# bundle folder: empty, marked by an earlier download, or holding a bundle (ship-data.sh's
+		# from home, or a cloud run's). Never $HOME or / by a slip.
+		case "$incoming" in / | "$(realpath -m "$HOME")") die "--incoming may not be $incoming" ;; esac
+		if [ -d "$incoming" ] && [ -n "$(ls -A "$incoming")" ] && [ ! -e "$incoming/$incoming_mark" ] &&
+			[ ! -e "$incoming/MANIFEST.txt" ] && [ ! -e "$incoming/SHA256SUMS" ] &&
+			[ ! -e "$incoming/.cloud-run" ] && [ ! -d "$incoming/.rsync-partial" ]; then
+			die "$incoming holds files but no bundle; it is not \$RM_INCOMING? Empty it or name the right folder"
+		fi
 		mkdir -p "$incoming"
+		touch "$incoming/$incoming_mark"
 		note "downloading $url/beta/ to $incoming"
+		if [ -s "$incoming/MANIFEST.txt" ]; then
+			note "replacing the bundle there before (created $(sed -n 's/^created=//p' "$incoming/MANIFEST.txt" | tail -n1 | grep . || echo "at an unknown time")); files this run does not hold are deleted"
+		fi
 		# The old manifest and checksums first, so a download that stops is one verify refuses.
 		rm -f "$incoming/SHA256SUMS" "$incoming/MANIFEST.txt" "$incoming/.cloud-run"
-		aws_ s3 sync "$url/beta/" "$incoming/" --only-show-errors
+		# $RM_INCOMING holds one bundle at a time, whether ship-data.sh sent it from home or a
+		# cloud run: --delete removes an earlier bundle's files (an unlisted leftover is otherwise
+		# only skipped by receive-data.sh, but a stale file of the same name and size was kept by
+		# a plain sync and failed verify, 2026-12-19), and --exact-timestamps downloads any file
+		# whose time differs from the object's, newer or older. The mark is kept.
+		aws_ s3 sync "$url/beta/" "$incoming/" --delete --exact-timestamps --exclude "$incoming_mark" --only-show-errors
 		[ -s "$incoming/MANIFEST.txt" ] && [ -s "$incoming/SHA256SUMS" ] ||
 			die "$url/beta/ has no finished bundle: the box ran without --beta-bundle, or its upload did not finish"
 		receive_ verify
@@ -498,9 +519,18 @@ if [ "$beta" = 1 ]; then
 	note "drawing the stress tiles again, in the background: $beta_state/predraw.log"
 	mkdir -p "$beta_state"
 	# Not holding the deploy lock (fd 8) for the pre-draw's hour.
-	# shellcheck disable=SC2016 # $1 and $? are the inner shell's
-	( umask 077; exec 8>&-; setsid nohup sh -c '"$1" exec -T worker ./manage.py predraw_stress_tiles; echo "predraw exit $?"' \
-		sh "$bcompose" </dev/null >"$beta_state/predraw.log" 2>&1 & )
+	# scripts/beta/predraw.sh raises the worker's memory cap for the pre-draw and puts it back
+	# (the first pre-draw after the four-area map was OOM-killed at 512M, 2026-12-19); an
+	# older checkout without it runs the plain exec.
+	predraw_sh=${CLOUD_PREDRAW:-$live_dir/scripts/beta/predraw.sh}
+	if [ -x "$predraw_sh" ]; then
+		predraw_cmd=(env "RM_PREDRAW_COMPOSE=$bcompose" "DOCKER=$DOCKER" "$predraw_sh")
+	else
+		predraw_cmd=("$bcompose" exec -T worker ./manage.py predraw_stress_tiles)
+	fi
+	# shellcheck disable=SC2016 # $? is the inner shell's
+	( umask 077; exec 8>&-; setsid nohup sh -c '"$@"; echo "predraw exit $?"' \
+		sh "${predraw_cmd[@]}" </dev/null >"$beta_state/predraw.log" 2>&1 & )
 	# The api and the routers take a while to come up; the smoke test only reads.
 	tries=${CLOUD_SMOKE_TRIES:-20} smoke_rc=0
 	until "$smoke" --local; do

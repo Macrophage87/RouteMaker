@@ -121,6 +121,30 @@ class TestCache:
         assert after.status_code == 200
         assert after.content == b"" and before.content != b""
 
+    def test_a_large_tile_is_stored_without_spelling_it_into_the_query(self) -> None:
+        # The beta's first pre-draw after the four-area map was OOM-killed in the worker's 512M
+        # (2026-12-19). Django's client-side binding wrote a put's body into the INSERT as hex:
+        # 90 MiB of Python allocations for a 20 MiB tile. Bound as binary, about the body's size.
+        import tracemalloc
+
+        body = bytes(range(256)) * (4 * 1024 * 4)  # 4 MiB
+        tracemalloc.start()
+        try:
+            tile_cache.put("v", 7, 1, 2, body)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert tile_cache.get("v", 7, 1, 2) == body
+        assert peak < 2 * len(body), f"{peak / 2**20:.1f} MiB for a 4 MiB tile"
+        # A second put of the same tile changes nothing (ON CONFLICT DO NOTHING).
+        tile_cache.put("v", 7, 1, 2, b"other")
+        assert tile_cache.get("v", 7, 1, 2) == body
+
+    def test_cached_answers_without_the_body(self) -> None:
+        tile_cache.put("v", 9, 3, 4, b"tile")
+        assert tile_cache.cached("v", 9, 3, 4)
+        assert not tile_cache.cached("v", 9, 3, 5) and not tile_cache.cached("w", 9, 3, 4)
+
     def test_the_eviction_drops_stale_rows_and_the_oldest_past_the_budget(
         self, monkeypatch
     ) -> None:
