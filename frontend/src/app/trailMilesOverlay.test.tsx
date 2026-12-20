@@ -97,6 +97,8 @@ test("each post and each other whole mile is a small sign with the figure in it,
   // A symbol (a sign stretched round the figure), not a circle as the route's mile dots are.
   assert.equal(stand.marks().type, "symbol");
   assert.equal(stand.marks().layout!["icon-text-fit"], "both");
+  // Beside the trail's line, so a route mile on the same spot leaves the sign showing.
+  assert.equal(stand.marks().layout!["text-anchor"], "left");
   assert.deepEqual(stand.drawn("n1"), { type: "symbol", sign: MILE_POST_ICON, fill: "#5b4a2f", edge: "#ffffff", text: "1", textColour: "#ffffff" }, "a post: a brown sign, the figure in white");
   assert.deepEqual(stand.drawn("c1"), { type: "symbol", sign: MILE_COMPUTED_ICON, fill: "#ffffff", edge: "#5b4a2f", text: "2", textColour: "#5b4a2f" }, "a computed mile: white with a brown edge, the figure in brown");
   stand.tap("n1");

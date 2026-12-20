@@ -321,6 +321,9 @@ export function milesLayer(): Record<string, unknown> {
       "icon-image": ["case", ["get", "computed"], MILE_COMPUTED_ICON, MILE_POST_ICON],
       "icon-text-fit": "both",
       "icon-text-fit-padding": SIGN_PADDING,
+      // Beside the line, not on it, so a route mile dot or number on the same spot leaves the sign showing.
+      "text-anchor": "left",
+      "text-offset": [1.1, 0],
       "text-allow-overlap": false,
       "icon-allow-overlap": false,
       "symbol-sort-key": ["case", ["get", "computed"], 1, 0],
