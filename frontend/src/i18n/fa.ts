@@ -2674,4 +2674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "مسیر آرام‌تری پیدا شد.",
   "Use it": "استفاده کنید",
   "Calmer route shown.": "مسیر آرام‌تر نمایش داده شد.",
+  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
+  "Map for no signal is out of date": "نقشه برای بدون آنتن قدیمی است",
+  "Update ({size})": "به‌روزرسانی ({size})",
 };

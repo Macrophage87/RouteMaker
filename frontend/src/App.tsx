@@ -299,6 +299,8 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
+// Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
+const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -699,18 +701,26 @@ export function App() {
   }, []);
   // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
   // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
+  // A kept map for no signal out of date and not updated by itself (on mobile data, or an iPhone): Go and Plan ask.
+  const [packOutOfDate, setPackOutOfDate] = useState(false);
   useEffect(() => {
     let live = true;
     let stop: (() => void) | undefined;
+    let stopOffer: (() => void) | undefined;
     void import("./lib/regionPack.ts").then(
       (m) => {
-        if (live) stop = m.watchPackUpdates(window);
+        if (!live) return;
+        stop = m.watchPackUpdates(window);
+        const read = () => setPackOutOfDate(m.packOffer() !== null);
+        stopOffer = m.onPackOffer(read);
+        read();
       },
       () => {}, // not loaded (offline with no service worker): the next opening checks again
     );
     return () => {
       live = false;
       stop?.();
+      stopOffer?.();
     };
   }, []);
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
@@ -8536,6 +8546,7 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
               <h2 id="home-offer-heading" className="visually-hidden">
