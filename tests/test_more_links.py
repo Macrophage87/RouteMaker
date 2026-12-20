@@ -307,3 +307,20 @@ def test_a_town_beside_a_forest_is_not_its_land() -> None:
         (-78.596, 39.075),  # Wardensville
     ):
         assert more_links.link_for(None, area=WMP, point=town) is None, town
+
+
+def test_a_virginia_trail_is_placed_by_its_parks_outline() -> None:
+    """Unnamed trails in a park or the national forest get its page; towns get none."""
+    pocahontas = more_links.link_for(None, area=VA, point=(-77.58, 37.39))
+    assert pocahontas["system"] == "Pocahontas State Park"
+    forest = more_links.link_for(None, area=VA, point=(-79.2, 38.45))
+    assert forest["system"] == "George Washington National Forest"
+    for town in (
+        (-77.436, 37.540),  # Richmond
+        (-78.48, 38.03),  # Charlottesville
+        (-78.87, 38.45),  # Harrisonburg
+        (-79.07, 38.15),  # Staunton
+        (-78.19, 38.92),  # Front Royal
+        (-76.70, 37.27),  # Williamsburg
+    ):
+        assert more_links.link_for(None, area=VA, point=town) is None, town

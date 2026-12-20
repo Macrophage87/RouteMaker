@@ -138,8 +138,8 @@ link.</li>""", 1),
     "acknowledgements": [
         ("""<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>""",
          """<td>Links to trail descriptions, Virginia beyond the DC area</td><td>Links only</td></tr>
-<tr><th scope="row">Western Maryland, Pittsburgh and West Virginia trail land managers</th><td>Links to trail
-descriptions</td><td>Links only</td></tr>""", 1),
+<tr><th scope="row">Western Maryland, Pittsburgh, West Virginia and more Virginia trail land managers</th><td>Links
+to trail descriptions</td><td>Links only</td></tr>""", 1),
     ],
 }
 
