@@ -31,6 +31,9 @@ import {
   mtbTrailHaloPaint,
   MTB_SIGN_LAYER_ID,
   mtbSignImage,
+  MTB_AREA,
+  MTB_AREA_LAYER_ID,
+  mtbAreaImageId,
   MTB_LEVELS,
   isMtbLayerId,
   mtbLevelCasingLayerId,
@@ -58,7 +61,7 @@ import {
 } from "../stressStyle.js";
 import { HAZARD_SOURCE_ID, massLayerIds, massLayers } from "../massStyle.js";
 import { ROUTE_NAME_LAYER_ID, routeNamePaint } from "./routeNames.ts";
-import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
+import { addMtbSignImages, mtbAreaHalfSize, type SignImageMap } from "./mtbSigns.ts";
 
 /** The hazards' source before any are given (or on a page that is not a Mass Ride's). */
 export const EMPTY_HAZARDS = { type: "FeatureCollection", features: [] } as const;
@@ -162,6 +165,8 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
     const shown = overlayLayerShown(layer.id, visible);
     // The trails' names over the base map's labels, which give way to them (stressStyle.js TRAIL_LABEL, 2026-11-04),
     // and under the app's own layers.
+    // The trail areas' badges go under the base map's labels with the other layers, so the labels win a place over
+    // them (stressStyle.js MTB_AREA).
     const before = layer.id === TRAIL_LABEL_LAYER_ID ? overBaseLabels : firstSymbol;
     map.addLayer({ ...layer, layout: { ...layer.layout, visibility: shown ? "visible" : "none" } }, before);
   }
@@ -246,7 +251,7 @@ export function setStressFade(map: OverlayMap | null, loaded: boolean, routeFade
   for (const [id, name, value] of overlayOpacities() as Array<[string, string, unknown]>) {
     if (!map.getLayer(id)) continue;
     // setOverlayFade's layers: the lines and the trail signs, but for those kept at full strength under a route.
-    const under = (name === "line-opacity" || id === MTB_SIGN_LAYER_ID) && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
+    const under = (name === "line-opacity" || isMtbIcon(id)) && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
     map.setPaintProperty(id, name, under === 1 ? value : fadedOpacity(value, under));
   }
 }
@@ -296,6 +301,7 @@ export function setStressPalette(
   if (map.getLayer(MTB_TRAIL_CASING_LAYER_ID)) map.setPaintProperty(MTB_TRAIL_CASING_LAYER_ID, "line-width", mtbTrailHaloPaint()["line-width"]);
   // The trail signs (v0.45.0): the switch's set, larger and with the darker ring (lib/mtbSigns.ts adds both).
   if (map.getLayer(MTB_SIGN_LAYER_ID)) map.setLayoutProperty(MTB_SIGN_LAYER_ID, "icon-image", mtbSignImage());
+  if (map.getLayer(MTB_AREA_LAYER_ID)) map.setLayoutProperty(MTB_AREA_LAYER_ID, "icon-image", mtbAreaImageId());
   // Each level's line and white edge (456): wider with the accessibility switch; the colours stay.
   for (const { level } of MTB_LEVELS) {
     const paint = mtbLevelPaint(level);
@@ -588,6 +594,9 @@ export function fadedOpacity(base: unknown, fade: number): unknown {
   return scale(base);
 }
 
+/** The mountain-bike layers that draw an icon (the trail signs and the trail areas' badges), which fade as the lines do. */
+const isMtbIcon = (id: string) => id === MTB_SIGN_LAYER_ID || id === MTB_AREA_LAYER_ID;
+
 /**
  * Fade the overlay's road colours by `fade` under a route, or put them back (1): every line layer
  * but those `keptUnderRoute`, and the mountain-bike trail signs with their lines, each from its own opacity. A layer
@@ -595,7 +604,7 @@ export function fadedOpacity(base: unknown, fade: number): unknown {
  */
 export function setOverlayFade(map: Pick<RouteSectionsMap, "getLayer" | "setPaintProperty">, fade: number): void {
   for (const layer of stressOverlayLayers(STRESS_SOURCE_ID) as Array<{ id: string; type: string; paint?: Record<string, unknown> }>) {
-    const sign = layer.id === MTB_SIGN_LAYER_ID;
+    const sign = isMtbIcon(layer.id);
     if ((layer.type !== "line" && !sign) || keptUnderRoute(layer.id) || !map.getLayer?.(layer.id)) continue;
     const name = sign ? "icon-opacity" : "line-opacity";
     map.setPaintProperty(layer.id, name, fadedOpacity(layer.paint?.[name], fade * rideFocusFade(layer.id)));
@@ -820,7 +829,8 @@ export function mtbTrailAt(
   slop: number,
   layers: readonly string[],
 ): { point: LonLat; properties: Record<string, unknown>; way: string } | null {
-  const drawn = layers.filter((id) => map.getLayer(id));
+  // Not the trail areas' badges, which stand for a park, not a trail (zoomToMtbArea).
+  const drawn = layers.filter((id) => id !== MTB_AREA_LAYER_ID && map.getLayer(id));
   if (drawn.length === 0) return null;
   const box: [[number, number], [number, number]] = [
     [point.x - slop, point.y - slop],
@@ -838,6 +848,105 @@ export function mtbTrailAt(
   if (trail === null || road < trail.d) return null;
   const { lng, lat } = map.unproject([trail.x, trail.y]);
   return { point: [lng, lat], properties: trail.properties, way: trail.way };
+}
+
+/** A point's Web Mercator coordinates, in which MapLibre's tiles measure a line (0 to 1 across the world). */
+function mercator([lon, lat]: number[]): [number, number] {
+  const sin = Math.sin((lat * Math.PI) / 180);
+  return [(lon + 180) / 360, 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)];
+}
+
+function fromMercator([x, y]: [number, number]): [number, number] {
+  return [x * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI];
+}
+
+/**
+ * Where MapLibre puts a `line-center` symbol on a line (its symbol/get_anchors.ts getCenterAnchor): halfway along it,
+ * measured in the tile's (Mercator) units. Null for a line of fewer than two points, which draws no symbol.
+ */
+export function lineCenter(line: readonly number[][]): [number, number] | null {
+  if (line.length < 2) return null;
+  const points = line.map(mercator);
+  const lengths = points.slice(1).map((b, i) => Math.hypot(b[0] - points[i][0], b[1] - points[i][1]));
+  let left = lengths.reduce((sum, d) => sum + d, 0) / 2;
+  for (let i = 0; i < lengths.length; i += 1) {
+    if (lengths[i] >= left && lengths[i] > 0) {
+      const t = left / lengths[i];
+      const [a, b] = [points[i], points[i + 1]];
+      return fromMercator([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    left -= lengths[i];
+  }
+  return fromMercator(points[points.length - 1]);
+}
+
+/**
+ * The trail area's badge under `point`, by where it draws: its anchor (lineCenter of the feature MapLibre's query
+ * returns), within the badge's half size (stressStyle.js MTB_AREA, larger with the accessibility switch) and `slop`
+ * of the press. MapLibre's query alone answers for the badge's collision box, padded by up to 60 pixels a side, so a
+ * press well off the badge would count. The nearest when two are close. Null with none.
+ */
+export function mtbAreaAt(
+  map: Pick<TrailPressMap, "getLayer" | "queryRenderedFeatures" | "project">,
+  point: { x: number; y: number },
+  slop: number,
+  half: number = mtbAreaHalfSize(),
+): LonLat | null {
+  if (!map.getLayer(MTB_AREA_LAYER_ID)) return null;
+  const reach = half + slop;
+  const box: [[number, number], [number, number]] = [
+    [point.x - reach, point.y - reach],
+    [point.x + reach, point.y + reach],
+  ];
+  let best: { at: LonLat; d: number } | null = null;
+  for (const feature of map.queryRenderedFeatures(box, { layers: [MTB_AREA_LAYER_ID] }) as PressedFeature[]) {
+    for (const part of lineParts(feature)) {
+      const at = lineCenter(part);
+      if (!at) continue;
+      const screen = map.project(at);
+      // The badge is a square, upright on the screen (icon-rotation-alignment "viewport").
+      const d = Math.max(Math.abs(screen.x - point.x), Math.abs(screen.y - point.y));
+      if (d <= reach && (!best || d < best.d)) best = { at, d };
+    }
+  }
+  return best?.at ?? null;
+}
+
+/**
+ * A press on a trail area's badge (stressStyle.js MTB_AREA, z7-11, mtbAreaAt): the map eases to the badge, to
+ * MTB_AREA.zoom, where the trails and their signs draw. Returns whether it did (the press is then the badge's alone).
+ * Without `move`, only whether a badge is under the press (the pointer's hand).
+ */
+export function zoomToMtbArea(
+  map: Pick<TrailPressMap, "getLayer" | "queryRenderedFeatures" | "project">,
+  point: { x: number; y: number },
+  slop: number,
+  move?: (to: { center: [number, number]; zoom: number }) => void,
+): boolean {
+  const at = mtbAreaAt(map, point, slop);
+  if (!at) return false;
+  move?.({ center: at, zoom: MTB_AREA.zoom });
+  return true;
+}
+
+/**
+ * Whether a press, or the pointer, is free for a trail area's badge, as for a trail's line: not on a station, the
+ * planned route's line (but in Go, where a press on it plans nothing; the pointer's hand leaves it out always, as a
+ * trail's), a stop's or water's card feature, or one of Go's other routes to choose; no card open; not the click that
+ * ends a drag; and the badge not faded under a route (`routeFade` below 1, routeOverlayFade), where a press is the
+ * route's to edit.
+ */
+export function mtbAreaPressFree(press: {
+  station: boolean;
+  line: boolean;
+  goPress: boolean;
+  popupOpen: boolean;
+  afterDrag: boolean;
+  featureCard: boolean;
+  choiceLine: boolean;
+  routeFade: number;
+}): boolean {
+  return !press.station && !(press.line && !press.goPress) && !press.popupOpen && !press.afterDrag && !press.featureCard && !press.choiceLine && press.routeFade >= 1;
 }
 
 /** The drawn way: its feature id, else its first point (the tiles may carry no id). */

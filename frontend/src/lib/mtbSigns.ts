@@ -4,10 +4,10 @@
  * trail, each in a white outline. Drawn pixel by pixel (stationIcons.ts rasterise), so node --test can look at them.
  * The legend's swatches draw the same shapes in SVG from the same numbers (mtbSignShape).
  */
-import { MTB_SIGN, mtbSigns } from "../stressStyle.js";
+import { MTB_AREA, MTB_SIGN, MTB_TRAIL, accessibilityOn, mtbAreaImageId, mtbSigns } from "../stressStyle.js";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
-export type MtbSignShape = "circle" | "square" | "diamond" | "double-diamond" | "ring";
+export type MtbSignShape = "circle" | "square" | "diamond" | "double-diamond" | "ring" | "area";
 
 /**
  * A sign's geometry in CSS pixels, about its centre: its box (outline included), and for a point what it is there:
@@ -46,6 +46,25 @@ export function mtbSignShape(shape: MtbSignShape): { width: number; height: numb
       const box = 2 * (r + stroke / 2 + o);
       return { width: box, height: box, at: (dx, dy) => pick(Math.abs(Math.hypot(dx, dy) - r), stroke / 2, stroke / 2 + o) };
     }
+    case "area": {
+      // The trail areas' badge (stressStyle.js MTB_AREA): a rounded square, two white peaks (drawn as "outline") in it.
+      const { px, radius } = MTB_AREA;
+      const h = px / 2;
+      const box = 2 * (h + o);
+      const edge = (dx: number, dy: number) => Math.hypot(Math.max(Math.abs(dx) - h + radius, 0), Math.max(Math.abs(dy) - h + radius, 0)) - radius;
+      // A peak: its top at (x, top), its foot at h / 2 below the middle, `half` wide each side there.
+      const peak = (dx: number, dy: number, x: number, top: number, half: number) => dy <= h / 2 && dy >= top && Math.abs(dx - x) <= (half * (dy - top)) / (h / 2 - top);
+      return {
+        width: box,
+        height: box,
+        at: (dx, dy) => {
+          const d = edge(dx, dy);
+          if (d > o) return null;
+          if (d > 0) return "outline";
+          return peak(dx, dy, h * 0.2, -h * 0.55, h * 0.62) || peak(dx, dy, -h * 0.4, -h * 0.1, h * 0.45) ? "outline" : "fill";
+        },
+      };
+    }
   }
 }
 
@@ -73,6 +92,11 @@ export function mtbSignIcon(shape: MtbSignShape, colour: string, pixelRatio = 2,
   );
 }
 
+/** Half the trail areas' badge's width on the screen, its outline included, in CSS pixels: larger with the switch. */
+export function mtbAreaHalfSize(strong: boolean = accessibilityOn()): number {
+  return (mtbSignShape("area").width / 2) * (strong ? MTB_SIGN.strongScale : 1);
+}
+
 /** The parts of a MapLibre map the signs' images use. */
 export interface SignImageMap {
   hasImage(id: string): boolean;
@@ -94,5 +118,11 @@ export function addMtbSignImages(map: SignImageMap, pixelRatio: number = signPix
     if (map.hasImage(sign.id)) continue;
     const { pixelRatio: ratio, ...image } = mtbSignIcon(sign.shape, sign.color, pixelRatio, sign.scale);
     map.addImage(sign.id, image, { pixelRatio: ratio });
+  }
+  // The trail areas' badge (2026-12-20), plain and the switch's.
+  for (const strong of [false, true]) {
+    if (map.hasImage(mtbAreaImageId(strong))) continue;
+    const { pixelRatio: ratio, ...image } = mtbSignIcon("area", strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, pixelRatio, strong ? MTB_SIGN.strongScale : 1);
+    map.addImage(mtbAreaImageId(strong), image, { pixelRatio: ratio });
   }
 }
