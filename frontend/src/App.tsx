@@ -328,7 +328,7 @@ import { announceLevel, readAnnounceChoice, saysExtra, writeAnnounceChoice, type
 import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from "./lib/letteredPlaces.ts";
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
 import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
-import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goOutsideLooksAgain, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
+import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goOutsideLooksAgain, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
 // The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
 // first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
 type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
@@ -3109,6 +3109,7 @@ export function App() {
   // the location becomes Go's start, the outside notice goes, and the map opens on the rider as on Go's first look-up.
   const insideAfterOutside = (fix: { point: LonLat; accuracyM: number }): boolean => {
     if (!goOutsideLooksAgain(goStartRef.current) || pointsRef.current.length > 0 || !insideCoverage(fix.point)) return false;
+    roughTries.current = 0;
     setHere(fix);
     setGoStart(goHereStart(fix.point));
     setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
@@ -3126,6 +3127,8 @@ export function App() {
       if (document.visibilityState !== "visible" || modeRef.current !== "go" || (pointsRef.current.length > 0 && !rebalanceFollows.current())) return;
       const was = goStartRef.current;
       if (!goBackInViewLooks(was) && !goOutsideLooksAgain(was)) return;
+      // Outside, the follow tick may be looking already; one look-up at a time, so the map flies once.
+      if (goOutsideLooksAgain(was) && roughBusy.current) return;
       // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words). The follow and rough
       // look-ups wait meanwhile, so neither moves the start first.
       roughBusy.current += 1;
@@ -3192,6 +3195,11 @@ export function App() {
       const was = goStartRef.current;
       const outside = goOutsideLooksAgain(was);
       if (!outside && (was.kind !== "here" || goRough(hereRef.current?.accuracyM ?? 0))) return;
+      // Outside, at most GO_ROUGH_TRIES looks, so the GPS rests; back in view and Locate look again.
+      if (outside) {
+        if (roughTries.current >= GO_ROUGH_TRIES) return;
+        roughTries.current += 1;
+      }
       roughBusy.current += 1;
       void locate(geoEnv, undefined, undefined, true).then((result) => {
         roughBusy.current -= 1;

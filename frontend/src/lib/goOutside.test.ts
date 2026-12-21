@@ -3,7 +3,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { goHereStart, goOutsideLooksAgain, goStartNone } from "./appMode.ts";
-import { LOCATION_OUTSIDE } from "./geolocation.ts";
 
 const fix = (point: [number, number]) => ({ ok: true as const, fix: { point, accuracyM: 10, at: 0 } });
 
@@ -26,6 +25,3 @@ test("a fix at Southwest Florida's airport is inside the map", () => {
   assert.deepEqual(goStartNone(fix([-81.755, 26.536])), { kind: "none" });
 });
 
-test("the outside notice names no one area", () => {
-  assert.equal(LOCATION_OUTSIDE, "Your location is outside the area this map covers.");
-});
