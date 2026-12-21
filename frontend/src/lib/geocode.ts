@@ -222,9 +222,10 @@ export function placeRowLine(place: Pick<Place, "name" | "label" | "lon" | "lat"
 const CITIES_OUTSIDE = new Set([
   "new york", "new york city", "nyc", "manhattan", "brooklyn", "philadelphia", "philly", "harrisburg",
   "lancaster", "wilmington", "dover", "newark", "boston", "norfolk", "virginia beach",
-  "roanoke", "raleigh", "charlotte", "atlanta", "chicago", "los angeles", "san francisco", "ocean city",
+  "roanoke", "raleigh", "charlotte", "atlanta", "chicago", "los angeles", "san francisco", "ocean city", "miami", "tampa",
+  "orlando", "st petersburg", "st. petersburg",
 ]);
-const STATE_WORDS = new Set(["ny", "pa", "va", "de", "nj", "ma", "nc", "ga", "il", "ca", "md", "usa", "us", "virginia", "pennsylvania", "delaware", "massachusetts"]);
+const STATE_WORDS = new Set(["ny", "pa", "va", "de", "nj", "ma", "nc", "ga", "il", "ca", "md", "usa", "us", "virginia", "pennsylvania", "delaware", "massachusetts", "fl", "florida"]);
 
 export function namesCityOutside(query: string): boolean {
   const words = searchWords(query);

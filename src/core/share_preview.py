@@ -896,7 +896,7 @@ SITE_DESCRIPTION = (
 SITE_CARD = "/icons/share-card.png"
 SITE_CARD_ALT = (
     "The RouteMaker icon, a bicycle with a map pin in its front wheel. "
-    "Bike route planning tool around Washington, DC and Baltimore."
+    "Bike route planning tool from Pittsburgh to Richmond, and in Southwest Florida."
 )
 
 

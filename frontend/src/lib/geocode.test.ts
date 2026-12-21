@@ -980,7 +980,7 @@ test("Go's search leans to the start, rounded as the location is; none outside t
 
 test("nothing found says what to try, and the coverage when the query is a city outside it", () => {
   assert.equal(nothingFoundText("Safwey Dupnt"), "Nothing found. Check the spelling, or try a street address.");
-  for (const city of ["New York", "new york, ny", "NYC", "Philadelphia", "Philadelphia PA", "Norfolk, VA", "  norfolk  "]) {
+  for (const city of ["New York", "new york, ny", "NYC", "Philadelphia", "Philadelphia PA", "Norfolk, VA", "  norfolk  ", "Harrisburg", "Roanoke", "Tampa, FL", "Miami"]) {
     assert.ok(namesCityOutside(city), city);
     assert.equal(nothingFoundText(city), "Nothing found. Check the spelling, or try a street address. RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.");
   }
