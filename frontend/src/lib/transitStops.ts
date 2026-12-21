@@ -49,7 +49,7 @@ export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
 export const BUS_ICON_PX = 16;
-/** A stop a bike may not board at: its icon or ring, and its name, this opaque; the name still 4.5:1 or more on the light map. */
+/** A stop a bike may not board at: its icon, and its name, this opaque; the name still 4.5:1 or more on the light map. */
 export const FADED_ICON = 0.4;
 export const FADED_NAME = 0.7;
 

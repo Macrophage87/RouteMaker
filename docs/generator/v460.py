@@ -55,7 +55,7 @@ R_BUS_ICON = {
     "using": [
         (
             """close in, bus stops are rings.""",
-            """close in, bus stops are bus icons.""",
+            """close in, bus stops show a bus.""",
             1,
         )
     ],
