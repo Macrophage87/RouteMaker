@@ -1344,7 +1344,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "ብዙሓት መስመራት፦ ንነፍሲ ወከፍ ሓደ ክፋል",
   "Elevator, the way in with a bike (street zoom)": "ሊፍት፣ ብብሽክለታ መእተዊ (ቅርበት ጎደና)",
   "Stairs or escalator entrance (closer in)": "መእተዊ ደረጃ ወይ ተንቀሳቓሲ ደረጃ (ዝቐረበ)",
-  "Bus stop (ring)": "መዕረፊ ኣውቶቡስ (ቀለበት)",
+  "Bus stop": "መዕረፊ ኣውቶቡስ",
   "No bikes": "ብሽክሌታ ኣይፍቀድን",
   "Bike rule unclear": "ሕጊ ብሽክሌታ ንጹር ኣይኮነን",
   "Chosen": "ተመሪጹ",
