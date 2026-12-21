@@ -177,3 +177,49 @@ def test_an_empty_list_is_written_and_a_missing_extract_refused(segment_schemas,
             "noteless_ratings", "--schema", live, "--out", str(tmp_path),
             "--pbf", str(tmp_path / "none.pbf"),
         )  # fmt: skip
+
+
+@db
+def test_notes_a_rider_cannot_read_are_listed_by_adjustment_and_area_and_left_alone(
+    segment_schemas, tmp_path
+) -> None:
+    live, _ = segment_schemas
+    note = "Fast, no shoulder"
+    # Hidden with a note, two ways, one on the map.
+    row(50, "sweep-hidden", visibility="hidden", public_note=note)
+    row(51, "sweep-hidden", visibility="hidden", public_note=note)
+    segment(live, 50, stress_adjustment_id="sweep-hidden")
+    # Proposed with a note, not on the map.
+    row(60, "sweep-proposed", annotation_status="proposed", public_note=note, display="always")
+    # Shown, unapproved, superseded, or with no note: none of them.
+    row(70, "shown", public_note=note)
+    row(71, "unapproved", visibility="hidden", public_note=note, approved=False)
+    old = row(72, "superseded", visibility="hidden", public_note=note)
+    Override.objects.filter(pk=old.pk).update(superseded_by=row(73, "newer"))
+    row(74, "hidden-noteless", visibility="hidden")
+
+    out = io.StringIO()
+    call_command("noteless_ratings", "--schema", live, "--out", str(tmp_path), stdout=out)
+
+    with gzip.open(tmp_path / "unshown-notes.jsonl.gz", "rt") as f:
+        found = {line["adjustment_id"]: line for line in map(json.loads, f)}
+    assert set(found) == {"sweep-hidden", "sweep-proposed"}
+    hidden = found["sweep-hidden"]
+    assert hidden["why"] == ["hidden/approved"] and hidden["notes"] == [note]
+    assert hidden["ways"] == [50, 51] and len(hidden["override_rows"]) == 2
+    assert hidden["area"] == "dc-baltimore" and hidden["on_map"] is True
+    proposed = found["sweep-proposed"]
+    assert proposed["why"] == ["public/proposed"] and proposed["on_map"] is False
+    summary = json.loads((tmp_path / "noteless-ratings-summary.json").read_text())
+    assert summary["unshown_notes"] == {
+        "stretches": 2,
+        "by_why": {"hidden/approved": 1, "public/proposed": 1},
+        "by_area": {
+            "dc-baltimore": {"hidden/approved": 1},
+            "not on the map": {"public/proposed": 1},
+        },
+    }
+    assert "notes a rider cannot read: 2 stretches" in out.getvalue()
+    # Nothing changed: each row is as it was.
+    assert Override.objects.get(osm_way_id=50).value["visibility"] == "hidden"
+    assert Override.objects.get(osm_way_id=60).value["annotation_status"] == "proposed"

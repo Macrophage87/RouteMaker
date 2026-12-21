@@ -26,6 +26,14 @@ Streaming: the segment rows come through a server-side cursor in adjustment orde
 adjustment is held at a time. Writes `noteless-ratings.jsonl.gz` and `noteless-ratings-summary.json`
 (counts by area and level, ways, miles; and the approved noteless rows a rider cannot read, by
 why, which a note alone would not show). Read only.
+
+**Notes a rider cannot read** (`unshown`, `unshown-notes.jsonl.gz`): the other side. On the beta
+some of the 2026-12-18 sweep's rows read "RouteMaker's raters" with no note, and a note may well
+be there: a hidden row, or one whose category and note are still `proposed`, reaches the road
+panel as its id and nothing else (`StressAdjustment.exposed`). So this lists every approved, live
+stress row that has a `public_note` a rider cannot read, one adjustment a line (its visibility
+and annotation status, the note, its ways and rows, its area from the map's first piece of it),
+with counts by why and by area in the summary, for the owner to decide. It changes nothing.
 """
 
 from __future__ import annotations
@@ -48,6 +56,7 @@ log = logging.getLogger(__name__)
 
 ITEMS = "noteless-ratings.jsonl.gz"
 SUMMARY = "noteless-ratings-summary.json"
+UNSHOWN = "unshown-notes.jsonl.gz"
 METRES_PER_MILE = 1609.344
 
 # The segment columns read, beyond the panel's (`segment_info`'s): where the table has them.
@@ -252,6 +261,58 @@ def item(group: list[dict], tags: dict[int, dict[str, str]]) -> dict:
     }
 
 
+_UNSHOWN_NOTE = """
+    kind = 'stress' AND approved AND superseded_by_id IS NULL
+    AND coalesce(btrim(value->>'public_note'), '') <> ''
+"""
+
+
+def unshown(schema: str) -> Iterator[dict]:
+    """Each adjustment whose approved rows carry a note a rider cannot read (hidden, or its
+    category and note proposed), with its rows and where its first way lies on the map."""
+    schema = validate_schema_name(schema)
+    sql = f"""
+        SELECT o.value->>'adjustment_id' AS adjustment_id,
+               json_agg(json_build_object(
+                   'osm_way_id', o.osm_way_id, 'value', o.value, 'source', o.source
+               ) ORDER BY o.osm_way_id, o.id) AS override_rows,
+               (array_agg(p.lon ORDER BY o.osm_way_id) FILTER (WHERE p.lon IS NOT NULL))[1],
+               (array_agg(p.lat ORDER BY o.osm_way_id) FILTER (WHERE p.lat IS NOT NULL))[1]
+        FROM override AS o
+        LEFT JOIN LATERAL (
+            SELECT ST_X(ST_StartPoint(s.geometry)) AS lon, ST_Y(ST_StartPoint(s.geometry)) AS lat
+            FROM {schema}.segment AS s WHERE s.osm_way_id = o.osm_way_id
+            ORDER BY s.ordinal LIMIT 1
+        ) AS p ON true
+        WHERE {_UNSHOWN_NOTE} AND NOT ({_SHOWN})
+        GROUP BY 1 ORDER BY 1
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql)
+        for adjustment, rows, lon, lat in cursor.fetchall():
+            rows = json.loads(rows) if isinstance(rows, str) else rows
+            values = [r["value"] for r in rows]
+            whys = sorted(
+                {f"{v.get('visibility', '?')}/{v.get('annotation_status', '?')}" for v in values}
+            )
+            notes = list(dict.fromkeys(r["value"].get("public_note") for r in rows))
+            area = coverage.area_of(float(lon), float(lat)) if lon is not None else None
+            yield {
+                "adjustment_id": adjustment,
+                "why": whys,
+                "notes": notes,
+                "category": rows[0]["value"].get("category"),
+                "display": rows[0]["value"].get("display"),
+                "level": si.step_label(
+                    si.step_value(int(rows[0]["value"]["tier"]), bool(rows[0]["value"].get("half")))
+                ),
+                "on_map": lon is not None,
+                "area": area if lon is not None else None,
+                "ways": sorted({int(r["osm_way_id"]) for r in rows}),
+                "override_rows": rows,
+            }
+
+
 def unshown_counts() -> dict[str, int]:
     """Approved noteless stretches a rider cannot read about, by why: a note alone would not
     show on them (hidden, or its category and note not approved)."""
@@ -266,6 +327,28 @@ def unshown_counts() -> dict[str, int]:
             """
         )
         return {key: int(n) for key, n in cursor.fetchall()}
+
+
+def _write_unshown(out: Path, schema: str) -> dict:
+    """Writes UNSHOWN; returns its counts by why and by area."""
+    by_why: Counter[str] = Counter()
+    by_area: dict[str, Counter[str]] = {}
+    stretches = 0
+    part = out / (UNSHOWN + ".part")
+    with gzip.open(part, "wt", encoding="utf-8") as lines:
+        for line in unshown(schema):
+            lines.write(json.dumps(line, sort_keys=True, default=str) + "\n")
+            stretches += 1
+            why = " + ".join(line["why"])
+            by_why[why] += 1
+            area = line["area"] or ("outside the areas" if line["on_map"] else "not on the map")
+            by_area.setdefault(area, Counter())[why] += 1
+    part.replace(out / UNSHOWN)
+    return {
+        "stretches": stretches,
+        "by_why": dict(sorted(by_why.items())),
+        "by_area": {a: dict(sorted(c.items())) for a, c in sorted(by_area.items())},
+    }
 
 
 def export(
@@ -313,6 +396,7 @@ def export(
         "by_level": dict(sorted(by_level.items())),
         "names_from_extract": pbf is not None,
         "not_shown_noteless": unshown_counts(),
+        "unshown_notes": _write_unshown(out, schema),
     }
     (out / SUMMARY).write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
     return summary

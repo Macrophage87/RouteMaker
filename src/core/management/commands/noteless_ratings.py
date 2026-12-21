@@ -3,8 +3,10 @@
     python manage.py noteless_ratings --out <folder> [--schema live] [--pbf <source.osm.pbf>]
 
 Writes `noteless-ratings.jsonl.gz` (one adjustment a line: its level, its ways with their class,
-name and length, and the facts the road panel shows) and `noteless-ratings-summary.json` (counts
-by area and level, ways and miles) to `--out` (`core.noteless_ratings` says what it reads). The
+name and length, and the facts the road panel shows), `unshown-notes.jsonl.gz` (the approved
+rows whose note a rider cannot read: hidden, or proposed; for the owner to decide, nothing is
+changed) and `noteless-ratings-summary.json` (counts by area and level, ways and miles, and the
+unshown notes by why and area) to `--out` (`core.noteless_ratings` says what it reads). The
 cloud box runs it in its after step (`scripts/cloud/box-rebuild.sh`, `--schema live`, with the
 build's extract) and sends both home in out/. Read only, and safe to re-run.
 """
@@ -43,6 +45,13 @@ class Command(BaseCommand):
             f"noteless ratings: {summary['stretches']:,} stretches, {summary['ways']:,} ways, "
             f"{summary['miles']:,} miles written to {out / nr.ITEMS}"
         )
+        unshown = summary["unshown_notes"]
+        if unshown["stretches"]:
+            self.stdout.write(
+                f"  notes a rider cannot read: {unshown['stretches']:,} stretches ("
+                + ", ".join(f"{n:,} {why}" for why, n in unshown["by_why"].items())
+                + f"), listed in {out / nr.UNSHOWN}; nothing changed"
+            )
         hidden = summary["not_shown_noteless"]
         if hidden:
             self.stdout.write(
