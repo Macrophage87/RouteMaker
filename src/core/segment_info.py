@@ -30,6 +30,7 @@ from django.conf import settings
 from django.core.signals import request_finished, request_started
 from django.db import connection
 
+from pipeline import bus_lanes
 from pipeline.schema import TRAIL_TAGS_COLUMN, validate_schema_name
 from routemaker import (
     agency_lts,
@@ -357,6 +358,7 @@ OPTIONAL_COLUMNS = (
     "setting_sq_mi",
     "pavement_pci",
     "pavement_surveyed",
+    "ddot_bus_lane",
 )
 REQUIRED_COLUMNS = (
     "osm_way_id",
@@ -1187,6 +1189,7 @@ def riding_rows(row: dict) -> list[dict]:
                 OSM if row.get("is_trail_class") else None,
             )
         )
+    rows.extend(bus_lane_rows(row))
     rows.append(_row("Surface", surface_words(row), OSM))
     hazard = hazards.words(row.get("hazard"))
     if hazard:
@@ -1214,6 +1217,31 @@ def riding_rows(row: dict) -> list[dict]:
         rows.extend(_row(label, words, OSM) for _id, label, words in trail_rows(row))
     if row.get("walk_bike"):
         rows.append(_row("Walk your bike", "Yes: a short stretch where riding is not allowed", OSM))
+    return rows
+
+
+BUS_LANE_LABEL = "Bus lane"
+BUS_LANE_DETAIL = (
+    f"Source: DDOT's bus lanes layer ({bus_lanes.LAYER_URL}); bikes, e-bikes and scooters may "
+    f"use the District's bus lanes by DDOT's rule ({bus_lanes.RULE_URL}). DDOT's bike lane "
+    "record does not list bus lanes, so its Bike lane line can say none here. Where DDOT names "
+    "a direction, its lane is shown only on the ways carrying traffic that way. Shown for "
+    "information: it does not change the level."
+)
+
+
+def bus_lane_rows(row: dict) -> list[dict]:
+    """DDOT's bus lane on the way (`segment.ddot_bus_lane`; `pipeline.bus_lanes`), labeled by its
+    source, and OSM's reading beside it where the two disagree (the owner's rule: the rater gets
+    both). None off DDOT's bus lanes or from an older table."""
+    record = _json(row.get("ddot_bus_lane"))
+    ddot = bus_lanes.ddot_words(record if isinstance(record, dict) else None)
+    if ddot is None:
+        return []
+    rows = [_row(BUS_LANE_LABEL, ddot, bus_lanes.SOURCE)]
+    osm = bus_lanes.osm_words(record)
+    if osm:
+        rows.append(_row(BUS_LANE_LABEL, osm, OSM))
     return rows
 
 
@@ -1957,6 +1985,18 @@ def road_facts(row: dict) -> list[dict]:
                 RECORD,
                 short,
                 detail=f"Source: {long}. {FACT_USE['facility']}",
+            )
+        )
+    for line in bus_lane_rows(row):
+        facts.append(
+            fact(
+                "bus_lane" if line["source"] == bus_lanes.SOURCE else "bus_lane_osm",
+                line["label"],
+                line["value"],
+                RECORD,
+                line["source"],
+                detail=BUS_LANE_DETAIL if line["source"] == bus_lanes.SOURCE else None,
+                input_=False,
             )
         )
     for name, id_, label, value in ESTIMATED_EXTRAS:

@@ -86,6 +86,7 @@ from . import (
     bike_network,
     bikeshare_corridors,
     borders,
+    bus_lanes,
     checkpoint,
     chunks,
     conflation,
@@ -586,6 +587,9 @@ class ReferenceData:
     # `pavement.json`. Optional like `roadway.json`: without it every street keeps
     # OSM's smoothness reading, as before, and the load logs that it is absent.
     pavement_blocks: tuple[pavement.Block, ...] = ()
+    # DDOT's bus lanes (`pipeline.bus_lanes`), from `ddot-bus-lanes.json`: facts for the road
+    # panel and the raters, never a classifier input. Optional; absent, it is logged.
+    bus_lane_features: tuple[conflation.RoadFeature, ...] = ()
     # Agency bicycle stress layers (`pipeline.agency_ratings`, v0.7.0), from
     # `agency-lts.json`: each record's line and its level. Required by the weekly
     # rebuild (`RebuildContext.require_agency_lts`): v0.8.0 was built without it and
@@ -756,6 +760,7 @@ class ReferenceData:
             bridge_bicycle_legal=legality,
             road_blocks=road_blocks,
             pavement_blocks=cls.load_pavement(directory / "pavement.json"),
+            bus_lane_features=bus_lanes.load(directory / bus_lanes.FILE_NAME),
             **dict(
                 zip(
                     ("agency_lts_features", "agency_lts_ratings"),
@@ -1013,6 +1018,9 @@ class RebuildContext:
     # DDOT's PCI reading per District street it reached (`conflate_pavement`,
     # DC-PCI); `inject_tags` hands the applied band to the graph as `rm:pci`.
     pci_by_way: dict[int, pavement.Reading] = field(default_factory=dict)
+    # DDOT's bus lane record per street it reached (`pipeline.bus_lanes.match`): the road
+    # panel's and the raters' facts (`segment.ddot_bus_lane`), nothing the level reads.
+    bus_lane_by_way: dict[int, dict] = field(default_factory=dict)
     class_tags_by_way: dict[int, dict[str, str]] = field(default_factory=dict)
     # The one thing of the overlay the graph takes too: the direction of
     # traffic the District's record decided (OWNER-DECISIONS 216, "Enforce on
@@ -1298,6 +1306,7 @@ class RebuildContext:
             "aadt_raw_by_way",
             "road_facts_by_way",
             "pci_by_way",
+            "bus_lane_by_way",
             "class_tags_by_way",
             "routing_tags_by_way",
             "road_attr_sources",
@@ -3619,6 +3628,10 @@ def build_handlers(
         # DDOT's pavement survey on the same entries (DC-PCI): a report and a
         # graph tag, nothing the classifier reads.
         conflate_pavement(entries)
+        # DDOT's bus lanes: facts for the road panel and the raters, nothing more.
+        context.bus_lane_by_way = bus_lanes.match(
+            context.ways, context.require_reference().bus_lane_features
+        )
         # Recorded rather than discarded: two agencies disagreeing about one
         # road, and a count that matched nothing, are both things a reviewer
         # needs to see.
@@ -5897,6 +5910,8 @@ def build_handlers(
                         # The pavement survey for the road panel (DC-PCI), on a street
                         # the layer speaks for; shown even where OSM's reading routes.
                         **pavement.panel_columns(context.pci_by_way.get(way.osm_id)),
+                        # DDOT's bus lane record and what OSM maps there (information only).
+                        ddot_bus_lane=context.bus_lane_by_way.get(way.osm_id),
                         road_speed_mph=_smallint(getattr(stress, "speed_mph", None)),
                         road_default_speed_mph=_smallint(
                             getattr(stress, "default_speed_mph", None)
