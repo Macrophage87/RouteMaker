@@ -4010,7 +4010,14 @@ def test_a_ddot_bus_lane_reaches_the_segment_table_and_nothing_else(workspace, s
         rows = cursor.fetchall()
     stored = {way: json.loads(value) if isinstance(value, str) else value for way, value, _ in rows}
     assert stored[100] == {
-        "lanes": [{"corridor": "TEST ROAD", "extents": "A St to B St", "hours": lane["hours"]}],
+        "lanes": [
+            {
+                "corridor": "TEST ROAD",
+                "extents": "A St to B St",
+                "hours": lane["hours"],
+                "direction": None,
+            }
+        ],
         "bikes": "yes",
         "osm": "none",
     }

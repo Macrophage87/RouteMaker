@@ -1224,7 +1224,8 @@ BUS_LANE_LABEL = "Bus lane"
 BUS_LANE_DETAIL = (
     f"Source: DDOT's bus lanes layer ({bus_lanes.LAYER_URL}); bikes, e-bikes and scooters may "
     f"use the District's bus lanes by DDOT's rule ({bus_lanes.RULE_URL}). DDOT's bike lane "
-    "record does not list bus lanes, so its Bike lane line can say none here. Shown for "
+    "record does not list bus lanes, so its Bike lane line can say none here. Where DDOT names "
+    "a direction, its lane is shown only on the ways carrying traffic that way. Shown for "
     "information: it does not change the level."
 )
 

@@ -128,6 +128,7 @@ def test_a_street_along_the_record_takes_it_and_a_cross_street_does_not():
                 "corridor": "H St NW",
                 "extents": "Penn Ave NW to 13th St NW",
                 "hours": "7 am - 7 pm; Mon - Saturday",
+                "direction": None,
             }
         ],
         "bikes": "yes",
@@ -143,6 +144,7 @@ RECORD = {
             "corridor": "H St NW",
             "extents": "Penn Ave NW to 13th St NW",
             "hours": "7 am - 7 pm; Mon - Saturday",
+            "direction": None,
         }
     ],
     "bikes": "yes",
@@ -172,11 +174,10 @@ def test_the_panel_and_the_raters_get_both_records_where_they_disagree():
     assert rows == [
         {
             "label": "Bus lane",
-            "value": "Bus lane, bikes allowed: 7 am - 7 pm; Mon - Saturday "
-            "(Penn Ave NW to 13th St NW)",
+            "value": "Bikes allowed, 7 am–7 pm, Mon–Saturday, Penn Ave NW to 13th St NW",
             "source": "DDOT bus lanes",
         },
-        {"label": "Bus lane", "value": "No bus lane mapped", "source": "OpenStreetMap"},
+        {"label": "Bus lane", "value": "None mapped", "source": "OpenStreetMap"},
     ]
     # The Riding section (the raters' facts, `stress_review._facts_of`) carries both, beside
     # DDOT's bike lane record.
@@ -196,9 +197,9 @@ def test_the_rater_reads_the_source_beside_each_line():
 
     lines = [rerate_agent.fact_words(r) for r in si.bus_lane_rows(road(ddot_bus_lane=RECORD))]
     assert lines == [
-        "Bus lane: Bus lane, bikes allowed: 7 am - 7 pm; Mon - Saturday "
-        "(Penn Ave NW to 13th St NW) (DDOT bus lanes)",
-        "Bus lane: No bus lane mapped (OpenStreetMap)",
+        "Bus lane: Bikes allowed, 7 am–7 pm, Mon–Saturday, Penn Ave NW to 13th St NW "
+        "(DDOT bus lanes)",
+        "Bus lane: None mapped (OpenStreetMap)",
     ]
 
 
@@ -206,7 +207,7 @@ def test_where_osm_agrees_only_ddots_line_is_shown():
     agreed = road(ddot_bus_lane={**RECORD, "osm": "shared"})
     assert [r["source"] for r in si.bus_lane_rows(agreed)] == ["DDOT bus lanes"]
     bus_only = road(ddot_bus_lane={**RECORD, "osm": "bus"})
-    assert si.bus_lane_rows(bus_only)[1]["value"] == "Bus lane, not marked as shared with bikes"
+    assert si.bus_lane_rows(bus_only)[1]["value"] == "Not marked as shared with bikes"
 
 
 def test_no_record_and_an_older_table_show_nothing():
@@ -219,3 +220,172 @@ def test_the_record_does_not_move_the_evidence_score():
     plain = si.evidence_of(si.road_facts(road()))
     with_lane = si.evidence_of(si.road_facts(road(ddot_bus_lane=RECORD)))
     assert plain == with_lane
+
+
+# -- Direction: M St SE's lane is "Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm" ------------
+
+M_ST = {
+    "id": "bus-lane-12",
+    "corridor": "M Street SE",
+    "extents": "Half St to 10th St SE",
+    "hours": "Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm",
+    # Digitized west to east, as a record may be: the direction is in the words, not the line.
+    "coordinates": [[-77.010, 38.877], [-76.995, 38.877]],
+}
+WESTBOUND = {
+    "corridor": "M Street SE",
+    "extents": "Half St to 10th St SE",
+    "hours": "7 am - 9:30 am; 4 pm - 6:30 pm",
+    "direction": "westbound",
+}
+EAST = [(-77.008, 38.877), (-77.002, 38.877)]
+
+
+def m_street(osm_id, coordinates, **tags):
+    return way(osm_id, "M Street Southeast", coordinates, **tags)
+
+
+def test_a_westbound_only_lane_is_not_given_to_an_eastbound_one_way_piece():
+    shared = {"cycleway:right": "share_busway", "busway:right": "lane"}
+    found = bus_lanes.match(
+        [
+            m_street(20, EAST, oneway="yes", **shared),
+            # The same piece mapped against its line: still eastbound.
+            m_street(21, EAST[::-1], oneway="-1", **shared),
+            # Eastbound, and OSM maps no bus lane either: nothing to show.
+            m_street(22, EAST, oneway="yes"),
+        ],
+        [bus_lanes.feature(M_ST)],
+    )
+    assert set(found) == {20, 21}
+    assert found[20] == {
+        "lanes": [],
+        "elsewhere": ["westbound"],
+        "bikes": "yes",
+        "osm": "shared",
+    }
+    # DDOT gives no lane here; OSM's line still shows, so the disagreement is visible.
+    rows = si.bus_lane_rows(road(ddot_bus_lane=found[20]))
+    assert rows == [
+        {
+            "label": "Bus lane",
+            "value": "None this way; DDOT's lane on this street runs westbound only",
+            "source": "DDOT bus lanes",
+        },
+        {"label": "Bus lane", "value": "Shared with bikes", "source": "OpenStreetMap"},
+    ]
+
+
+def test_a_westbound_only_lane_is_given_to_a_westbound_piece():
+    westbound = [
+        m_street(30, EAST[::-1], oneway="yes"),
+        m_street(31, EAST, oneway="-1"),
+    ]
+    found = bus_lanes.match(westbound, [bus_lanes.feature(M_ST)])
+    assert found[30] == {"lanes": [WESTBOUND], "bikes": "yes", "osm": "none"}
+    assert found[31] == found[30]
+    from core import rerate_agent
+
+    lines = [rerate_agent.fact_words(r) for r in si.bus_lane_rows(road(ddot_bus_lane=found[30]))]
+    assert lines[0] == (
+        "Bus lane: Bikes allowed, westbound only, 7–9:30 am and 4–6:30 pm, "
+        "Half St to 10th St SE (DDOT bus lanes)"
+    )
+
+
+def test_a_two_way_way_says_which_direction_the_lane_runs():
+    found = bus_lanes.match([m_street(40, EAST)], [bus_lanes.feature(M_ST)])
+    assert found[40]["lanes"] == [WESTBOUND]
+    assert si.bus_lane_rows(road(ddot_bus_lane=found[40]))[0]["value"].startswith(
+        "Bikes allowed, westbound only, "
+    )
+
+
+def test_each_direction_takes_its_own_hours_and_extents():
+    sixteenth = {
+        "id": "bus-lane-7",
+        "corridor": "16th St NW",
+        "extents": "Southbound: Arkansas Ave to U St NW; Northbound: P St to U St and Irving St "
+        "to Arkansas Ave NW",
+        "hours": "Southbound: 7 am - 9:30 am; Northbound: 3:30 pm - 7 pm; Mon - Fri",
+        "coordinates": [[-77.0365, 38.915], [-77.0365, 38.935]],
+    }
+    north = [(-77.0365, 38.92), (-77.0365, 38.93)]
+    found = bus_lanes.match(
+        [
+            way(50, "16th Street Northwest", north),
+            way(51, "16th Street Northwest", north[::-1], oneway="yes"),
+        ],
+        [bus_lanes.feature(sixteenth)],
+    )
+    lanes = [(lane["direction"], lane["hours"], lane["extents"]) for lane in found[50]["lanes"]]
+    assert lanes == [
+        ("southbound", "7 am - 9:30 am; Mon - Fri", "Arkansas Ave to U St NW"),
+        ("northbound", "3:30 pm - 7 pm; Mon - Fri", sixteenth["extents"].split(": ")[-1]),
+    ]
+    assert si.bus_lane_rows(road(ddot_bus_lane=found[50]))[0]["value"] == (
+        "Bikes allowed; southbound, 7–9:30 am, Mon–Fri, Arkansas Ave to U St NW; northbound, "
+        "3:30–7 pm, Mon–Fri, P St to U St and Irving St to Arkansas Ave NW"
+    )
+    assert [lane["direction"] for lane in found[51]["lanes"]] == ["southbound"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (None, []),
+        ("7 am - 7 pm; Mon - Saturday", [(None, "7 am - 7 pm; Mon - Saturday")]),
+        (
+            "Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm",
+            [("westbound", "7 am - 9:30 am; 4 pm - 6:30 pm")],
+        ),
+        (
+            "Westbound: 7 am - 9:30 am; Eastbound: 4 pm - 6:30 pm",
+            [("westbound", "7 am - 9:30 am"), ("eastbound", "4 pm - 6:30 pm")],
+        ),
+    ],
+)
+def test_ddots_free_text_by_direction(text, expected):
+    assert bus_lanes.by_direction(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("hours", "expected"),
+    [
+        ("7 am - 9:30 am; 4 pm - 6:30 pm", "7–9:30 am and 4–6:30 pm"),
+        ("7 am - 7 pm; Mon - Saturday", "7 am–7 pm, Mon–Saturday"),
+        ("24 hours/ 7 days", "24 hours/ 7 days"),
+    ],
+)
+def test_the_hours_read_plainly(hours, expected):
+    assert bus_lanes.pretty_hours(hours) == expected
+
+
+def test_a_street_of_the_same_name_in_another_quadrant_does_not_take_the_lane():
+    found = bus_lanes.match(
+        [
+            way(60, "M Street Northwest", EAST[::-1], oneway="yes"),
+            way(61, "M Street", EAST[::-1], oneway="yes"),
+        ],
+        [bus_lanes.feature(M_ST)],
+    )
+    # No quadrant on the way's name: nothing contradicts it.
+    assert set(found) == {61}
+    assert bus_lanes.same_street("H Street Northwest", "H St NW")
+    assert not bus_lanes.same_street("H Street Northeast", "H St NW")
+
+
+def test_the_installer_writes_what_the_rebuild_loads(tmp_path, capsys):
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "install_reference_data.py"
+    spec = importlib.util.spec_from_file_location("install_reference_data_bus_lanes", script)
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    layer = tmp_path / "bus-lanes.geojson"
+    layer.write_text(json.dumps(LAYER))
+    installer.main(["--data-root", str(tmp_path), "--ddot-bus-lanes", str(layer)])
+    assert "3 bus lane records" in capsys.readouterr().out
+    loaded = bus_lanes.load(tmp_path / "reference" / bus_lanes.FILE_NAME)
+    assert [f.feature_id for f in loaded] == ["bus-lane-1", "bus-lane-2-0", "bus-lane-2-1"]
