@@ -125,26 +125,15 @@ ALLOWED_KEYS = frozenset(
         # members with no name, so an agency closure "between" two roads could not be drawn).
         # Only added to a way that has none; never changed or removed.
         "name",
-        # A trail's blaze, painted on the trail or on the managing agency's trail map (owner
-        # 2026-12-21, CREW Flint Pen Strand: "make sure the names and blaze colors are added").
-        # Our map draws a trail's name, and Ride its turn chip, in this color
-        # (pipeline.trail_routes.own_blaze). On a way only; set, never removed.
+        # A trail's blaze seen on the spot (owner 2026-12-21, CREW Flint Pen Strand). The map
+        # draws the name in it (trail_routes.own_blaze). Way only; never removed.
         "trailblazed",
         "trailblazed:colour",
     }
 )
 # The keys a linked agency page (`source` an https link) may change: who may ride or drive,
-# and a trail's missing name and its blaze from the agency that runs it.
-AGENCY_RULE_KEYS = frozenset(
-    {
-        "bicycle",
-        "motor_vehicle",
-        "motor_vehicle:conditional",
-        "name",
-        "trailblazed",
-        "trailblazed:colour",
-    }
-)
+# and a trail's missing name from the agency that runs it.
+AGENCY_RULE_KEYS = frozenset({"bicycle", "motor_vehicle", "motor_vehicle:conditional", "name"})
 NODE_HIGHWAY_VALUES = frozenset({"traffic_signals", "stop", "give_way", "crossing"})
 # A street's direction, on a way only, in OSM's plain values (owner 2026-10-26,
 # Sheridan St NW: a one-way reversed on the street before either map caught up).
@@ -153,8 +142,7 @@ ONEWAY_VALUES = frozenset({"yes", "-1", "no"})
 FOOTWAY_VALUES = frozenset({"sidewalk", "crossing"})
 # A restroom's kind, in OSM's common values (wiki Key:toilets:disposal).
 TOILET_DISPOSAL_VALUES = frozenset({"flush", "chemical", "pitlatrine"})
-# A blaze, in the plain colors our map draws (pipeline.schema.BLAZE_COLORS; the script stays
-# standard library only, so the list is repeated here).
+# The map's blaze colors (pipeline.schema.BLAZE_COLORS, repeated: this script is stdlib only).
 BLAZE_VALUES = frozenset(
     {"red", "orange", "yellow", "green", "blue", "purple", "white", "black", "brown", "pink"}
 )
@@ -266,10 +254,10 @@ def edit_problem(edit: object) -> str | None:
             return "a blaze may only be set on a way"
         if any(changes[key] is None for key in blaze_keys):
             return "a blaze may only be set, never removed"
-    if "trailblazed" in changes and changes["trailblazed"] != "yes":
-        return "trailblazed may only be set to yes"
-    if "trailblazed:colour" in changes and changes["trailblazed:colour"] not in BLAZE_VALUES:
-        return f"trailblazed:colour may only be set to one of {sorted(BLAZE_VALUES)}"
+        if changes.get("trailblazed", "yes") != "yes":
+            return "trailblazed may only be set to yes"
+        if changes.get("trailblazed:colour", "red") not in BLAZE_VALUES:
+            return f"trailblazed:colour may only be set to one of {sorted(BLAZE_VALUES)}"
     if "toilets:disposal" in changes and changes["toilets:disposal"] not in TOILET_DISPOSAL_VALUES:
         return (
             "a restroom's toilets:disposal may only be set to one of "

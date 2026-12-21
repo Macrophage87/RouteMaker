@@ -11196,7 +11196,7 @@ Python 3.11 or later, standard library only.
   `crossing`, for a walk mapped as a sidewalk that runs beside no street);
   `toilets:disposal` to `flush`, `chemical` or `pitlatrine`, for a restroom's kind seen on the spot;
   `name`, on a way only and only where it has none, for a trail the agency that runs it names or the owner knows by name;
-  `trailblazed` (`yes`) and `trailblazed:colour` (one of the map's blaze colors), on a way only and never removed, for a trail's blaze seen on the spot or on the agency's trail map;
+  `trailblazed=yes` and `trailblazed:colour` (a map blaze color), on a way, never removed, for a blaze seen on the spot;
   `highway` only on a node, to a junction control;
   `oneway` only on a way, to `yes`, `-1` or `no` (a street whose direction changed on the
   ground; in the District also add the owner's block direction, fixtures/overrides/README.md,

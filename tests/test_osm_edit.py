@@ -500,7 +500,7 @@ def test_a_trail_name_may_come_from_the_agency_that_runs_it(osm, tmp_path, capsy
     assert osm_edit.edit_problem(json.loads(edit.read_text())) is None
 
 
-def test_a_trail_blaze_may_come_from_the_agency_trail_map(osm, tmp_path, capsys):
+def test_a_trail_blaze_seen_on_the_spot(osm, tmp_path, capsys):
     # The owner, 2026-12-21, CREW Flint Pen Strand: "make sure the names and blaze colors are
     # added".
     edit = _edit(
@@ -508,9 +508,21 @@ def test_a_trail_blaze_may_come_from_the_agency_trail_map(osm, tmp_path, capsys)
         element="way",
         set={"trailblazed": "yes", "trailblazed:colour": "orange"},
         expect={"trailblazed": None, "trailblazed:colour": None},
-        source="https://crewtrust.org/wp-content/uploads/2026/01/FPS-map-2026-front-and-back.pdf",
     )
     assert osm_edit.edit_problem(json.loads(edit.read_text())) is None
+
+
+def test_a_trail_map_link_is_not_evidence_for_a_blaze(tmp_path):
+    edit = _edit(
+        tmp_path,
+        element="way",
+        set={"trailblazed:colour": "orange"},
+        expect={"trailblazed:colour": None},
+        source="https://crewtrust.org/wp-content/uploads/2026/01/FPS-map-2026-front-and-back.pdf",
+    )
+    assert "a linked agency rule may only change" in osm_edit.edit_problem(
+        json.loads(edit.read_text())
+    )
 
 
 @pytest.mark.parametrize(
