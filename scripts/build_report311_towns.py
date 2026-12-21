@@ -54,6 +54,8 @@ TOWNS: dict[str, dict[str, str]] = {
         "marco-island": "Marco Island",
         "clewiston": "Clewiston",
         "south-bay": "South Bay",
+        "punta-gorda": "Punta Gorda",
+        "sanibel": "Sanibel",
     },
     "MD": {
         "rockville": "Rockville",

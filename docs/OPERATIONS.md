@@ -4365,7 +4365,8 @@ area without them):
 
 The owner, 2026-12-21: "make sure that 311 is expanded to the relevant jurisdictions each time we
 expand the map." Before an area goes on, or an area's box grows, add the websites that take its
-road problems (`tests/test_report_log.py` fails on an area with an unlisted state or no town):
+road problems. `tests/test_report_log.py` fails on an area with an unlisted state or no town, but
+can't tell when a box has grown or overlaps an area already listed:
 
 - Find who keeps the roads: the state's road department, the counties that keep their own, and
   the cities and towns that keep their streets. Take each one's own report page, or the 311 portal

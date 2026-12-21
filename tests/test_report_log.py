@@ -163,6 +163,7 @@ class TestWhichSite:
             ("Maryland", "Baltimore", "Baltimore", "baltimore-city"),
             ("Maryland", "", "Baltimore", "baltimore-city"),
             ("Maryland", "Calvert County", "", "calvert-county-md"),
+            ("Maryland", "Saint Mary's County", "", "st-marys-county-md"),
             ("Maryland", "Wicomico County", "", "md"),
             ("Virginia", "Arlington County", "", "arlington"),
             ("Virginia", "Fairfax County", "Annandale", "va"),

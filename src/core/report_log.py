@@ -7,7 +7,7 @@ DC's Text to 311 (32311) answers every message, even a plain NEW, with only "Wel
 anything. A problem is now logged instead: from a ride's 311 button, or from the road panel's
 "Log for 311" (a right-click or a long press on the map). Each entry keeps what it is, where (the
 road's name and the GPS position), the day, an optional note, and whether the rider has reported it.
-The log's list says which 311 website takes it (frontend lib/report311Log.ts holds the sites),
+The log's list says which 311 website takes it (frontend lib/report311Sites.ts holds the sites),
 copies the report and opens the site.
 
 The day, never the time of day (Stephen, 2026-10-29: the log keeps the date, not the time of day;
@@ -89,6 +89,7 @@ COUNTIES = {
         "kent": "kent-county-md",
         "queen anne's": "queen-annes-county-md",
         "st. mary's": "st-marys-county-md",
+        "saint mary's": "st-marys-county-md",  # OpenStreetMap's spelling
         "talbot": "talbot-county-md",
         "washington": "washington-county-md",
     },
