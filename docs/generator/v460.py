@@ -10,6 +10,9 @@ people can zoom to them"; then "Given the sparsity, maybe something to indicate 
 the area too"; then "Also make the bar wider if there's more trails. If the area is named, include that"): below zoom
 12 a badge per trail area shows its park's name, its trail miles and a bar by difficulty, wider for more trail; a tap
 zooms in.
+
+v0.46.0 (the owner, 2026-12-21: "Can you add a bus icon at the bus stops instead of a circle, so it's not confused with
+intersections"): close in, a bus stop is a small bus on a tile, not a ring.
 """
 
 import common
@@ -48,6 +51,17 @@ R_MTB_AREAS = {
 }
 
 
+R_BUS_ICON = {
+    "using": [
+        (
+            """close in, bus stops are rings.""",
+            """close in, bus stops show a bus.""",
+            1,
+        )
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -58,4 +72,4 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    return _replace(name, _replace(name, html, R_LIVE), R_MTB_AREAS)
+    return _replace(name, _replace(name, _replace(name, html, R_LIVE), R_MTB_AREAS), R_BUS_ICON)
