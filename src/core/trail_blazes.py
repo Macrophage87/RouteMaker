@@ -68,7 +68,8 @@ def say_blazes(
     total_m: float | None,
 ) -> list[dict] | None:
     """`entries` (a route description, `routing.describe_route`) with each stretch whose shown
-    name (its turn's `onto`, else its `street`) is a blazed trail given `blaze`. `measured_m` (`trail_words.traced_m`) and `total_m` place the pieces as
+    name (its turn's `onto`, else its `street`) is a blazed trail given `blaze`.
+    `measured_m` (`trail_words.traced_m`) and `total_m` place the pieces as
     the description places its stretches (scaled to the router's length)."""
     if not entries or not spans or measured_m <= 0:
         return entries
