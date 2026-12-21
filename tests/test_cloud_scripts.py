@@ -111,7 +111,7 @@ case "$2" in
       done
     else
       [ -f "$src" ] || exit 1
-      mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"
+      mkdir -p "$(dirname "$dst")" 2>/dev/null; cp "$src" "$dst" 2>/dev/null || exit 1
       echo "${dst#"$FAKE_S3"/}" >>"$FAKE_DIR/s3-order.log"
     fi ;;
 esac
@@ -3155,6 +3155,83 @@ def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
     out = fake.in_bucket("out")
     assert not (out / "setting.json").exists()
     assert (out / "SHA256SUMS").exists()
+
+
+def _census_cache(fake) -> Path:
+    return fake.bucket / "bucket" / "rebuild-checkpoints" / "cache" / "census"
+
+
+def test_census_keeps_its_downloads_in_the_bucket_checksums_last(fake, home, extras_env) -> None:
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    cache = _census_cache(fake)
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=cache).returncode == 0
+    assert sorted(p.name for p in cache.iterdir()) == sorted([*CENSUS_FILES, "SHA256SUMS"])
+    order = [line for line in (fake.dir / "s3-order.log").read_text().splitlines() if "cache/" in line]
+    assert order[-1].endswith("cache/census/SHA256SUMS"), order
+    assert "8 file(s) kept in s3://bucket/rebuild-checkpoints/cache/census" in done.stdout
+    # Outside the run's folder, so prune and a new run's clearing never reach it.
+    assert "transfer" not in str(cache.relative_to(fake.bucket))
+
+
+def test_census_on_a_new_disk_takes_the_bucket_copy_and_downloads_nothing(
+    fake, home, extras_env
+) -> None:
+    cache = _census_cache(fake)
+    cache.mkdir(parents=True)
+    for name in CENSUS_FILES:
+        (cache / name).write_text(f"kept {name}")
+    sums = subprocess.run(
+        ["sha256sum", *CENSUS_FILES], cwd=cache, capture_output=True, text=True, check=True
+    ).stdout
+    # A line for a state this run does not build stays in the bucket's list.
+    other = "1" * 64 + "  fl_wac_S000_JT00_2023.csv.gz\n"
+    (cache / "SHA256SUMS").write_text(sums + other)
+
+    done, data = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "curl" not in fake.calls(), "nothing downloaded from the Census Bureau"
+    assert "tl_2020_51_tabblock20.zip fetched from s3://bucket" in done.stdout
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    assert (kept / "tl_2020_51_tabblock20.zip").read_text() == "kept tl_2020_51_tabblock20.zip"
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
+    assert (data / "reference" / "setting.json").exists()
+    assert (cache / "SHA256SUMS").read_text() == sums + other, "nothing new to send"
+
+
+def test_census_downloads_again_a_bucket_copy_that_fails_its_checksum(
+    fake, home, extras_env
+) -> None:
+    cache = _census_cache(fake)
+    cache.mkdir(parents=True)
+    (cache / "tl_2020_11_tabblock20.zip").write_text("cut short")
+    (cache / "SHA256SUMS").write_text("0" * 64 + "  tl_2020_11_tabblock20.zip\n")
+
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "the bucket's tl_2020_11_tabblock20.zip fails its checksum" in done.stdout
+    assert "/tl_2020_11_tabblock20.zip" in fake.calls().split("curl", 1)[1]
+    assert (cache / "tl_2020_11_tabblock20.zip").read_text() == "downloaded\n", "replaced"
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=cache).returncode == 0
+    assert "0" * 64 not in (cache / "SHA256SUMS").read_text()
+
+
+def test_a_bucket_the_census_cannot_reach_is_a_warning(fake, home, extras_env) -> None:
+    # A file where the folder would be: every copy to or from it fails.
+    (fake.bucket / "elsewhere").mkdir()
+    (fake.bucket / "elsewhere" / "blocked").write_text("in the way")
+
+    done, data = census_run(
+        fake, home, extras_env, CLOUD_CENSUS_S3="s3://elsewhere/blocked/census"
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: census: could not keep tl_2020_11_tabblock20.zip in the bucket" in done.stdout
+    assert (data / "reference" / "setting.json").exists(), "the local copy is used"
+    assert (fake.in_bucket("out") / "setting.json").exists()
 
 
 def test_census_is_off_by_default(fake, home, extras_env) -> None:

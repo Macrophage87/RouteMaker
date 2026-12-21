@@ -30,7 +30,9 @@
 #             warning. To try one again by hand: delete state/<job>.rc and state/<job>.tries
 #   census    only with --census: the Census blocks and LODES jobs files of the run's states
 #             (scripts/cloud/census_files.py), downloaded into ~/cloud-runs/.census (kept, each
-#             checked against its SHA256SUMS there, so a later run fetches nothing again), then
+#             checked against its SHA256SUMS there, so a later run fetches nothing again; also
+#             kept in s3://<bucket>/rebuild-checkpoints/cache/census, pulled first and topped up
+#             after, SHA256SUMS last, a failure there a warning), then
 #             scripts/install_reference_data.py --census-blocks --lodes-wac against the extract
 #             in DATA_ROOT/extracts, before the fire. Its setting.json is copied into
 #             DATA_ROOT/reference, where the rebuild reads it, and sent home in out/. A failure is
@@ -143,7 +145,7 @@
 # CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
 # CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc], CLOUD_BOX_EXTRA [box-extra.sh beside this],
 # CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [10800],
-# CLOUD_CURL [curl].
+# CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
@@ -689,14 +691,70 @@ fi
 # rebuild's fresher extract adds has no counts, and its Setting line says urban or rural alone.
 census_dir="${work%/*}/.census"
 census_out="$work/census"
+# The downloads are also kept in the bucket, for a later run on a new box or disk: under
+# rebuild-checkpoints/ (all the box's role reaches) but outside transfer/, so prune never
+# touches them. The bucket's 14-day rule on rebuild-checkpoints/ expires them unless the owner
+# narrows it to transfer/ (docs/OPERATIONS.md); an expired copy is downloaded again.
+census_bucket=${url#s3://}
+census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
 census_warn() { note "WARNING: no setting.json from this run: $*; the Setting line says urban or rural alone"; }
+census_s3_warn() { note "WARNING: census: $* ($census_s3; the run goes on)"; }
 # A kept download is used when its checksum, logged when it was fetched, still matches.
 census_have() {
 	[ -s "$census_dir/$1" ] && grep -q "  $1\$" "$census_dir/SHA256SUMS" 2>/dev/null &&
 		(cd "$census_dir" && grep "  $1\$" SHA256SUMS | sha256sum --quiet -c - >/dev/null 2>&1)
 }
+# Logs a file's checksum in the local SHA256SUMS (its old line replaced).
+census_log_sum() {
+	{ grep -v "  $1\$" "$census_dir/SHA256SUMS" 2>/dev/null || true
+		(cd "$census_dir" && sha256sum "$1"); } >"$census_dir/SHA256SUMS.part" &&
+		mv "$census_dir/SHA256SUMS.part" "$census_dir/SHA256SUMS"
+}
+# The bucket's copy of one file, when the bucket's SHA256SUMS lists it and it still matches.
+census_pull() {
+	local sum
+	sum=$(grep "  $1\$" "$census_dir/SHA256SUMS.s3" 2>/dev/null | tail -n1) && [ -n "$sum" ] || return 1
+	if ! "$AWS" s3 cp "$census_s3/$1" "$census_dir/$1.part" --only-show-errors >/dev/null 2>&1; then
+		rm -f "$census_dir/$1.part"
+		census_s3_warn "could not fetch $1 from the bucket; downloading it"
+		return 1
+	fi
+	if ! (cd "$census_dir" && echo "${sum%% *}  $1.part" | sha256sum --quiet -c - >/dev/null 2>&1); then
+		rm -f "$census_dir/$1.part"
+		census_s3_warn "the bucket's $1 fails its checksum; downloading it again"
+		return 1
+	fi
+	mv "$census_dir/$1.part" "$census_dir/$1" && census_log_sum "$1"
+}
+# Sends the run's files the bucket lacks (or holds with another checksum), then SHA256SUMS last:
+# the bucket's own lines for other files, and the local lines for the files it now holds.
+census_push() {
+	local name line pushed=0 ok=()
+	for name in "$@"; do
+		line=$(grep "  $name\$" "$census_dir/SHA256SUMS" | tail -n1)
+		if grep -qxF "$line" "$census_dir/SHA256SUMS.s3" 2>/dev/null; then
+			ok+=("$name")
+		elif "$AWS" s3 cp "$census_dir/$name" "$census_s3/$name" --only-show-errors >/dev/null 2>&1; then
+			ok+=("$name") pushed=$((pushed + 1))
+		else
+			census_s3_warn "could not keep $name in the bucket"
+		fi
+	done
+	[ "$pushed" -gt 0 ] || return 0
+	printf '%s\n' "${ok[@]}" >"$census_dir/SHA256SUMS.ok"
+	awk 'NR == FNR { ok[$1] = 1; next }
+		FILENAME ~ /\.s3$/ { if (!($2 in ok)) print; next }
+		$2 in ok' "$census_dir/SHA256SUMS.ok" "$census_dir/SHA256SUMS.s3" "$census_dir/SHA256SUMS" \
+		>"$census_dir/SHA256SUMS.push" || return 0
+	if "$AWS" s3 cp "$census_dir/SHA256SUMS.push" "$census_s3/SHA256SUMS" --only-show-errors >/dev/null 2>&1; then
+		note "census: $pushed file(s) kept in $census_s3"
+	else
+		census_s3_warn "could not send SHA256SUMS; the files sent are fetched again next time"
+	fi
+	rm -f "$census_dir/SHA256SUMS.ok" "$census_dir/SHA256SUMS.push"
+}
 census_make() {
-	local list kind file name args=()
+	local list kind file name args=() names=()
 	if [ ! -f "$data_root/extracts/source.osm.pbf" ]; then
 		census_warn "no extract under $data_root/extracts"
 		return 0
@@ -706,28 +764,37 @@ census_make() {
 		return 0
 	fi
 	mkdir -p "$census_dir"
+	rm -f "$census_dir/SHA256SUMS.s3"
+	if ! "$AWS" s3 cp "$census_s3/SHA256SUMS" "$census_dir/SHA256SUMS.s3" --only-show-errors >/dev/null 2>&1; then
+		: >"$census_dir/SHA256SUMS.s3"
+		note "census: none kept in $census_s3 yet"
+	fi
 	while read -r kind file; do
 		name=${file##*/}
 		if census_have "$name"; then
 			note "census: $name kept from an earlier run"
+		elif census_pull "$name"; then
+			note "census: $name fetched from $census_s3"
 		else
 			note "census: downloading $file"
 			if ! "${CLOUD_CURL:-curl}" -fsSL --retry 5 -o "$census_dir/$name.part" "$file"; then
 				rm -f "$census_dir/$name.part"
+				census_push ${names[@]+"${names[@]}"}
 				census_warn "could not download $file"
 				return 0
 			fi
 			mv "$census_dir/$name.part" "$census_dir/$name"
-			{ grep -v "  $name\$" "$census_dir/SHA256SUMS" 2>/dev/null || true
-				(cd "$census_dir" && sha256sum "$name"); } >"$census_dir/SHA256SUMS.part"
-			mv "$census_dir/SHA256SUMS.part" "$census_dir/SHA256SUMS"
+			census_log_sum "$name"
 		fi
+		names+=("$name")
 		note "census: $(grep "  $name\$" "$census_dir/SHA256SUMS")"
 		case "$kind" in
 			blocks) args+=(--census-blocks "/census/$name") ;;
 			wac) args+=(--lodes-wac "/census/$name") ;;
 		esac
 	done <<<"$list"
+	census_push "${names[@]}"
+	rm -f "$census_dir/SHA256SUMS.s3"
 	rm -rf "$census_out" && mkdir -p "$census_out"
 	# Its own --data-root, so nothing but setting.json reaches the box's reference folder.
 	if ! compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \

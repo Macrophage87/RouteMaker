@@ -10958,6 +10958,14 @@ build. **It is the owner's yes to the downloads**: pass it only after that yes.
   counts), the TIGER/Line 2020 blocks and the LODES jobs file (SOURCES.md, "U.S. Census
   Bureau"). Kept in `~/cloud-runs/.census` with a `SHA256SUMS` there; a later run reuses each
   file whose checksum still matches. About 2 GB for six states (our guess).
+- **Kept in the bucket too:** `s3://<bucket>/rebuild-checkpoints/cache/census/` (the owner,
+  2026-12-21: keep what a later rebuild needs on S3). A file the box lacks is taken from there
+  when the bucket's `SHA256SUMS` lists it and it matches; only what is missing or fails is
+  downloaded from the Census Bureau; new files go back up, `SHA256SUMS` last. It is under
+  `rebuild-checkpoints/` because that is all the box's role reaches, and outside `transfer/`, so
+  no run's prune touches it. **The 14-day lifecycle rule on `rebuild-checkpoints/` expires it**
+  unless the owner narrows that rule's filter to `rebuild-checkpoints/transfer/` in the console;
+  an expired copy is only downloaded again. A failure to reach it is a warning.
 - **When:** after the images step, before the fire. `install_reference_data.py --census-blocks
   --lodes-wac` counts against the extract the box was sent, and its `setting.json` is copied into
   the box's `DATA_ROOT/reference`, where the rebuild reads it. A way only the rebuild's fresher
