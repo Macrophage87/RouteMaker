@@ -10,6 +10,7 @@ one (OPERATIONS.md, "Restoring one", "Firing a rebuild by hand").
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -220,6 +221,10 @@ case "$1" in
       *"to_regclass('staging.segment')"*) echo t ;;
       *"to_regnamespace('staging') IS NULL"*)
         cat "$FAKE_DIR/staging_absent" 2>/dev/null || echo t ;;
+      # scripts/cloud/ratings-fingerprint.sql. FAKE_DIR/ratings: home's ratings now.
+      *"junction_override"*)
+        cat "$FAKE_DIR/ratings" 2>/dev/null ||
+          echo "override=2:aa junction_override=1:bb avoid_junction=0:- newest=20261010T000000Z" ;;
       *"string_agg"*) cat "$FAKE_DIR/in_flight" 2>/dev/null ;;
       *"to_regclass('live.segment')"*)
         [ ! -e "$FAKE_DIR/psql_fails" ] || { echo "psql: connection refused" >&2; exit 2; }
@@ -471,6 +476,9 @@ def test_send_uploads_a_stripped_dump_and_the_three_inputs_checksums_last(fake, 
     manifest = (sent / "MANIFEST.txt").read_text()
     assert f"commit={COMMIT}" in manifest and "backup=db.tar" in manifest
     assert re.search(r"^read_at=\d{8}T\d{6}Z$", manifest, re.M)
+    # home's ratings at launch, for the owner's go (import-result.sh --approve-beta)
+    ratings = "override=2:aa junction_override=1:bb avoid_junction=0:- newest=20261010T000000Z"
+    assert f"\nratings={ratings}\n" in manifest
     order = (fake.dir / "s3-order.log").read_text().splitlines()
     assert order[-1].endswith("in/SHA256SUMS"), "the checksums go last"
     assert sum(line.endswith("SHA256SUMS") for line in order) == 1, "and only last"
@@ -2241,6 +2249,23 @@ exit 0
 """
 
 
+def write_go(fake, **fields: str) -> None:
+    """The owner's go (import-result.sh --approve-beta) for the bundle now in the bucket."""
+    bundle = fake.in_bucket("beta")
+    digest = hashlib.sha256(
+        (bundle / "MANIFEST.txt").read_bytes() + (bundle / "SHA256SUMS").read_bytes()
+    ).hexdigest()
+    go = {
+        "run": "cloud-20261011",
+        "build": BUILD,
+        "bundle_sha256": digest,
+        "late_ratings": "no",
+        "approved_at": "20261012T080000Z",
+        **fields,
+    }
+    fake.in_bucket("beta-go.txt").write_text("".join(f"{k}={v}\n" for k, v in go.items()))
+
+
 @pytest.fixture
 def beta(fake):
     """The beta's checkout (its .env and scripts/beta/ stand-ins) and the box's beta/ folder."""
@@ -2261,7 +2286,8 @@ def beta(fake):
     (bundle / "db").mkdir()
     (bundle / "db" / "routemaker.dump").write_text("dump")
     (bundle / "SHA256SUMS").write_text("sums")
-    (bundle / "MANIFEST.txt").write_text("bundle_format=1\n")
+    (bundle / "MANIFEST.txt").write_text(f"bundle_format=1\ntiles=standard={BUILD}\n")
+    write_go(fake)
 
     class Beta:
         incoming = fake.root / "incoming"
@@ -2707,6 +2733,195 @@ def test_on_the_beta_incoming_may_not_be_inside_the_checkout(fake, beta) -> None
 
     assert done.returncode == 2 and "inside DATA_ROOT or the checkout" in done.stderr
     assert not beta.incoming.exists()
+
+
+# --- box straight to beta: the owner's go and home's later ratings (2026-12-21) --------------
+
+
+def test_on_the_beta_the_swap_refuses_without_the_owners_go(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    fake.in_bucket("beta-go.txt").unlink()
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 2 and "no owner's go for cloud-20261011" in done.stderr
+    assert f"import-result.sh --approve-beta {fake.url}" in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+def test_on_the_beta_the_swap_refuses_a_go_for_another_run(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    write_go(fake, run="cloud-20261004")
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 2 and "names run 'cloud-20261004'" in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+def test_on_the_beta_the_swap_refuses_a_go_for_another_bundle(fake, beta) -> None:
+    write_go(fake, bundle_sha256="0" * 64)
+    assert beta.run().returncode == 0
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 2 and "another bundle" in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+def test_on_the_beta_the_swap_refuses_a_go_with_no_ratings_record(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    write_go(fake, late_ratings="")
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 2 and "no ratings record" in done.stderr
+
+
+def test_on_the_beta_later_ratings_at_home_hold_the_swap_unless_accepted(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    write_go(fake, late_ratings="yes", ratings_now="override=3:cc newest=20261012T000000Z")
+
+    refused = beta.run("--swap")
+
+    assert refused.returncode == 2
+    assert "home's ratings changed after the box read them" in refused.stderr
+    assert "db --update-data" not in fake.calls()
+    done = beta.run("--accept-later-overrides", "--swap")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "db --update-data" in fake.calls()
+    assert "--accept-later-overrides" in done.stdout
+
+
+def test_on_the_beta_a_clean_go_lets_the_swap_run(fake, beta) -> None:
+    assert beta.run().returncode == 0
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"the owner's go for build {BUILD}" in done.stdout
+
+
+def test_on_the_beta_check_go_reads_the_go_and_installs_nothing(fake, beta) -> None:
+    done = beta.run("--check-go")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "receive" not in fake.calls() and not beta.incoming.exists()
+    fake.in_bucket("beta-go.txt").unlink()
+    assert beta.run("--check-go").returncode == 2
+
+
+def test_the_beta_flags_are_refused_at_home(fake, result) -> None:
+    for flag in ("--accept-later-overrides", "--check-go"):
+        done = importing(fake, result, flag, "--swap")
+        assert done.returncode == 2 and "at home: --swap RUN_URL --" in done.stderr
+    assert "import_cloud_build" not in fake.calls()
+
+
+def _approvable(fake, ratings_at_launch: str | None) -> None:
+    beta_dir = fake.in_bucket("beta")
+    beta_dir.mkdir()
+    (beta_dir / "MANIFEST.txt").write_text(f"bundle_format=1\ntiles=standard={BUILD}\n")
+    (beta_dir / "SHA256SUMS").write_text("sums\n")
+    in_dir = fake.in_bucket("in")
+    in_dir.mkdir()
+    launch = f"ratings={ratings_at_launch}\n" if ratings_at_launch else ""
+    (in_dir / "MANIFEST.txt").write_text(f"run=cloud-20261011\nread_at=20261011T070000Z\n{launch}")
+
+
+def _go(fake) -> dict[str, str]:
+    lines = fake.in_bucket("beta-go.txt").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines)
+
+
+def test_approve_beta_needs_this_build_installed_and_reviewed_at_home(fake, result) -> None:
+    _approvable(fake, None)
+
+    done = importing(fake, result, "--approve-beta")
+
+    assert done.returncode == 2 and "review it first" in done.stderr
+    assert not fake.in_bucket("beta-go.txt").exists()
+
+
+def test_approve_beta_refuses_a_bundle_of_another_build(fake, result) -> None:
+    _approvable(fake, None)
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text("tiles=standard=20261004T000000Z\n")
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--approve-beta")
+
+    assert done.returncode == 2 and f"is not build {BUILD}" in done.stderr
+    assert not fake.in_bucket("beta-go.txt").exists()
+
+
+def test_approve_beta_records_the_go_for_this_bundle(fake, result) -> None:
+    _approvable(
+        fake, "override=2:aa junction_override=1:bb avoid_junction=0:- newest=20261010T000000Z"
+    )
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--approve-beta")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    go = _go(fake)
+    beta_dir = fake.in_bucket("beta")
+    digest = hashlib.sha256(
+        (beta_dir / "MANIFEST.txt").read_bytes() + (beta_dir / "SHA256SUMS").read_bytes()
+    ).hexdigest()
+    assert go["run"] == "cloud-20261011" and go["build"] == BUILD
+    assert go["bundle_sha256"] == digest and go["late_ratings"] == "no"
+    assert "WARNING" not in done.stdout and "ship-held" in done.stdout
+    # It reads; the PC's own map is not swapped.
+    assert "--confirm" not in fake.calls()
+
+
+@pytest.mark.parametrize(
+    ("launch", "now"),
+    [
+        # a rating changed since launch (a withdrawal leaves no newer time)
+        (
+            "override=2:aa junction_override=1:bb newest=20261010T000000Z",
+            "override=2:aa junction_override=0:- newest=20261010T000000Z",
+        ),
+        # a run launched before the fingerprint: a time after read_at
+        (None, "override=3:cc junction_override=1:bb newest=20261011T090000Z"),
+    ],
+    ids=["fingerprint", "read_at"],
+)
+def test_approve_beta_marks_ratings_changed_after_the_box_read_them(
+    fake, result, launch, now
+) -> None:
+    _approvable(fake, launch)
+    assert importing(fake, result).returncode == 0
+    (fake.dir / "ratings").write_text(now + "\n")
+
+    done = importing(fake, result, "--approve-beta")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _go(fake)["late_ratings"] == "yes"
+    assert "--accept-later-overrides" in done.stdout
+
+
+def test_the_go_written_at_home_lets_the_beta_swap_run(fake, result, beta) -> None:
+    fake.in_bucket("beta-go.txt").unlink()
+    in_dir = fake.in_bucket("in")
+    in_dir.mkdir()
+    (in_dir / "MANIFEST.txt").write_text("read_at=20261011T070000Z\n")
+    assert importing(fake, result).returncode == 0
+    assert importing(fake, result, "--approve-beta").returncode == 0
+    assert beta.run().returncode == 0
+
+    done = beta.run("--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_the_pc_swap_reads_no_go(fake, result) -> None:
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stderr
+    assert "beta-go" not in fake.calls() and "junction_override" not in fake.calls()
 
 
 def test_the_box_sends_home_the_clipped_extract_the_build_read(fake, home) -> None:

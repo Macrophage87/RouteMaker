@@ -1247,12 +1247,13 @@ export const TRAIL_NAME_TILE_LAYER = "trail_names";
 // From zoom 10 (the owner, 2026-10-21: "And futher out obviously label the long ones" ... "Basically
 // anything long"): the zoomed-out tiles carry the long trails' names too (core/stress_tiles.py).
 export const TRAIL_LABEL_MIN_ZOOM = 10;
+// A trail with no blaze is named as a street is (the owner, 2026-12-21: "No blaze should get the standard black on
+// white"); a blaze colors the name (BLAZE_LABEL). Until then trail names were violet.
 export const TRAIL_LABEL = {
-  color: "#4c1d95",
-  strongColor: "#2e1065",
-  /** On the dark map, on the street names' dark halo: a light violet (the owner, 2026-11-01: battery audit). */
-  darkColor: "#c4b5fd",
-  darkStrongColor: "#f5f3ff",
+  color: ROAD_LABEL.color,
+  strongColor: ROAD_LABEL.strongColor,
+  darkColor: ROAD_LABEL.darkColor,
+  darkStrongColor: ROAD_LABEL.darkStrongColor,
   // MapLibre's own spacing, so a name finds a place between the street and station names; MapLibre's own bend, so a
   // name can follow a creek trail's curves (2026-11-04: 30 placed almost none).
   spacing: 250,
@@ -1271,7 +1272,7 @@ function trailLabelColor(strong, dark) {
  * navigation, but also keep difficulty shown", then "make the text of the trail in the blaze color". A named trail's
  * tile feature carries `blaze`, one of these words, where OpenStreetMap records its paint (core/stress_tiles.py,
  * BLAZE_PROPERTY; pipeline/trail_routes.py, way_blaze), and its name is drawn in that color; the line and the mountain-bike
- * signs stay as they are. With no blaze the name keeps its own color. Each shade is 4.5:1 or more on its halo (the
+ * signs stay as they are. With no blaze the name is a street name's (TRAIL_LABEL). Each shade is 4.5:1 or more on its halo (the
  * mountain-bike names' bar): the normal white halo, a dark one under a light blaze (white, yellow); on the dark map,
  * lighter shades on its dark halo, and a black blaze on a light one (the shades: our default). The switch widens the halo,
  * as for every name.
@@ -2029,7 +2030,7 @@ export function mtbLevelColor(strong = accessibilityOn()) {
 }
 
 /**
- * The names' text colour: the trail's blaze (BLAZE_LABEL), else the street names' grey. Not the level's colour: the
+ * The names' text colour: the trail's blaze (BLAZE_LABEL), else the street names' color. Not the level's colour: the
  * levels are green, blue, black and red like the blazes, so an unblazed blue trail's name would read as a blue blaze.
  * The line and sign still show the level.
  */

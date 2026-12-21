@@ -68,11 +68,24 @@ R_BUS_ICON = {
 _PURPLE = """zoom 10, and from zoom 15 every other path's name is purple too."""
 _BLAZE = common.next_map(
     "0.46.0",
-    "From the next map update, trail names show in their blaze color where OpenStreetMap records it.",
-    "Trail names show in their blaze color where OpenStreetMap records it.",
+    "From the next map update, trail names show in their blaze color where OpenStreetMap records it,"
+    " and directions and printed cue sheets show the blaze beside the trail's name.",
+    "Trail names show in their blaze color where OpenStreetMap records it, and directions and printed"
+    " cue sheets show the blaze beside the trail's name.",
 )
 
-R_BLAZES = {"trails": [(_PURPLE, _PURPLE + " " + _BLAZE, 1)]}
+# Trail names lost their purple (Stephen, 2026-12-21: "No blaze should get the standard black on white").
+R_BLAZES = {
+    "trails": [
+        ("named along the line in purple from", "named along the line from", 1),
+        (_PURPLE, "zoom 10, and from zoom 15 every other path too. " + _BLAZE, 1),
+    ],
+    "accessibility": [
+        (", with paths in the\nmajor-trail names' purple, and darker", ", and darker", 1),
+        ("named along the line in purple, from", "named along the line, from", 1),
+        ("every path's name is purple too.", "every path is named too.", 1),
+    ],
+}
 
 
 def _replace(name: str, html: str, table: dict) -> str:
