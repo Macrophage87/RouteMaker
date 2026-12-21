@@ -1011,7 +1011,9 @@ so if that ship used another `--report-url`, the agent's next front-end build ke
 A rebuild run on the cloud box with `--beta-bundle` brings the tiles and database by S3
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
-pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). Pause
+pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
+owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review;
+OPERATIONS.md, "Box straight to beta"). Pause
 continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
 time, home's or a cloud run's: the download replaces the one there, deleting files the run's
 `beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
