@@ -11053,7 +11053,8 @@ scripts/cloud/import-result.sh --beta "$RUN_URL"
 scripts/cloud/import-result.sh --beta --swap "$RUN_URL"
 ```
 
-`--swap` refuses unless `$RM_INCOMING` holds this run's download, and, where continuous
+`--swap` refuses unless the owner's go for this run is recorded (below), unless
+`$RM_INCOMING` holds this run's download, and, where continuous
 deployment is installed, unless it is paused with no pass running and no deploy left half
 done. Then it runs the runbook's "New data only" steps 2 to 5:
 
@@ -11087,6 +11088,33 @@ v0.7.0 bundle was built at `4f34f76d`, so it always does
 `receive-data.sh`).
 Rollback is the runbook's: rollback A for the graphs, the `pre-update` dump for the
 database.
+
+#### Box straight to beta: review at home, then the owner's go
+
+The beta can take the box's map before home's live map does. The PC only reviews:
+
+1. At home, `scripts/cloud/import-result.sh "$RUN_URL"` (no `--swap`): the install beside the
+   live map, its dry run and the stress report. Nothing served changes.
+2. The owner's go, at home: `scripts/cloud/import-result.sh --approve-beta "$RUN_URL"`. It
+   writes `$RUN_URL/beta-go.txt`: the run, build, the sha256 of `beta/`'s manifest and
+   checksums, and whether home's ratings (`override`, `junction_override`, `avoid_junction`;
+   Review's reopenings aside) changed since the box read them. It compares the fingerprint
+   send-inputs.sh wrote at launch (`in/MANIFEST.txt`, `ratings=`), or, for an older run,
+   the newest change against `read_at`. The command is the go; it asks nothing.
+3. On the beta: `auto-release.sh ship-held vX.Y.Z --map "$RUN_URL"`. It checks the go
+   before any code ships (`import-result.sh --beta --check-go`), and `--swap` checks it
+   again against the downloaded bundle.
+
+A go for another run or another bundle is refused. If home's ratings changed after the
+box read them, the beta refuses until the map is rebuilt, or takes it anyway with
+`--accept-later-overrides` (on ship-held or `import-result.sh --beta --swap`); those
+ratings then wait for the next map, as at home. Approve again just before shipping if
+ratings may have changed since. Rollback is unchanged: `auto-release.sh rollback-map`.
+
+Home's live map does not change. It catches up later: swap the same build at home
+(`--swap`, with `-- --accept-later-overrides` if ratings changed), or take the next build;
+until then its staging schema stays (a home rebuild replaces it; the next import asks
+for it to be dropped first).
 
 Once, for the owner: the beta server needs the AWS CLI and read access to the run folder
 and nothing more (on EC2, an instance role whose only S3 permissions are `s3:ListBucket`

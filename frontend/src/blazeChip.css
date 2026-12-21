@@ -1,0 +1,22 @@
+/* A trail's painted blaze beside its name in the directions (BlazeChip.tsx): an upright mark about 8 by 14 px (our default), its
+   white edge and dark rim 3:1 or more on the light card (the rim) and the dark one (the edge), whatever the paint. */
+.blaze-chip {
+  display: inline-block;
+  box-sizing: border-box;
+  width: max(8px, 0.45em);
+  height: max(14px, 0.8em);
+  margin-inline-start: 0.3em;
+  vertical-align: -0.05em;
+  border: 1px solid #ffffff;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(22, 24, 29, 0.75);
+  background: var(--blaze-light);
+}
+:root.theme-dark .blaze-chip {
+  background: var(--blaze-dark);
+}
+@media (forced-colors: active) {
+  .blaze-chip {
+    forced-color-adjust: none;
+  }
+}

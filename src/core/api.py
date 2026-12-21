@@ -2271,6 +2271,14 @@ class DescriptionEntryOut(Schema):
             ' more, `text` says "natural-surface trail" in place of "unpaved"); null elsewhere.'
         ),
     )
+    blaze: str | None = Field(
+        default=None,
+        description=(
+            "On a stretch whose `street` is a trail OpenStreetMap records a blaze for: its"
+            ' color ("red"; `segment.trail_blaze`, `core.trail_blazes`), shown beside the'
+            " name; null elsewhere, where its pieces record two, or before the rebuild."
+        ),
+    )
     text: str
     citation: str | None = Field(
         default=None,
