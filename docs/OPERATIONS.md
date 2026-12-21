@@ -10754,8 +10754,11 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours` and
-   `--photon` pass as they are ("Topo lines and place search on the box", below). The box runs the run's
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours`,
+   `--photon` and `--census` pass as they are ("Topo lines and place search on the box" and
+   "The Census setting file on the box", below); `--notes` passes with the ids from
+   `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
+   noteless ratings on the box"). The box runs the run's
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
@@ -10946,6 +10949,73 @@ Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 
 import 4, upload 18 s, about 15 min in all; 3.79 million places, a 1.2 GB index; the install on
 this host took 2 min. Not measured yet: the topo lines on the box, and either job beside a
 rebuild.
+
+### The Census setting file on the box
+
+`--census` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
+owner's yes to the downloads**) makes `setting.json`, the people, homes and jobs near each road
+for the Setting line, on the box before the fire.
+
+- **Files:** each state's TIGER/Line 2020 blocks and LODES jobs file
+  (`scripts/cloud/census_files.py`; SOURCES.md, "U.S. Census Bureau"), about 2 GB for six
+  states (our guess). Kept in `~/cloud-runs/.census` and in
+  `s3://<bucket>/rebuild-checkpoints/cache/census/`, each with a `SHA256SUMS`; a file is
+  downloaded only when neither copy matches its checksum. The bucket's copy expires with the
+  14-day rule on `rebuild-checkpoints/` unless the owner narrows that rule to `transfer/`.
+- **Warning-only:** a failure, or a short disk (3 GB more), and the map is built without it.
+- **Home:** `out/setting.json`; `import-result.sh` prints the `cp` for builds made here.
+
+### The noteless ratings list from the box
+
+Every run's after step (the owner, 2026-12-21: "There needs to be more") runs
+`manage.py noteless_ratings --schema live --out /data/rebuild/noteless`: each approved, public stress adjustment with no `public_note`, with
+the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, counts in
+`noteless-ratings-summary.json`), and each approved note a rider cannot read, hidden or
+`proposed` (`unshown-notes.jsonl.gz`; changing those is the owner's decision). All go home in
+`out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
+(`--pbf <extract>` adds the ways' names).
+
+### Notes for the noteless ratings on the box
+
+`--notes` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
+owner's yes to the spend**, month cap $20, our default) has Claude Sonnet 5.5 write one sentence
+a stretch (`note_batch run`), **signed in as the box itself** through its own federation rule,
+never the beta's token.
+
+- **When:** after the upload, so the map and the beta's bundle never wait; `launch.sh` stops the
+  box once `RUN_URL/notes/notes.done` is there (or the box powers off, or 4 hours pass).
+- **Files** in `RUN_URL/notes/`, `SHA256SUMS` after them: `noteless-notes.json` (the override
+  file), `notes-flagged.jsonl`, `notes-cost.txt` and `notes-work.tar` (the work folder, for a
+  later `note_batch collect --state-file state.json`). `import-result.sh` fetches and checks
+  them into `<stage>/notes`. **Loading `noteless-notes.json` is the owner's step**: read it,
+  dry run, `--confirm` only after he confirms that file; the notes go public on load.
+- **Warning-only and resumable:** no token, a failed writer, a failed upload are warnings. The
+  state is `~/cloud-runs/<run>/notes/state.json`, so a run carried on sends nothing twice. The
+  token (`/dev/shm`, rewritten every 10 minutes) and its refresher go however the step ends.
+- **The month's spend** is kept in `s3://<bucket>/rebuild-checkpoints/cache/notes/spend.json`,
+  and the box starts from the larger of it and home's newest `notes-cost.txt` (`launch.sh`
+  passes `--notes-spent-usd`). **Risk:** that file expires with `rebuild-checkpoints/` after 14
+  days, so a month whose only record is an expired file and no home copy starts at $0 and could
+  pass the cap once.
+- **By hand**, on a host with the database and Claude credentials: `note_batch estimate`,
+  `submit`, `collect` until no batch is running, `submit` again for the flagged, `export`. A note
+  is checked against the loader's rule (200 characters, no refused words) and 20 words.
+
+**Once, for the owner** (the steps are also in the project's shared plans folder):
+
+1. **AWS, IAM > Account settings:** turn on **Outbound web identity federation**; copy the
+   **Get Token Issuer URL**.
+2. **AWS, IAM > Roles > the box's role:** an inline policy allowing `sts:GetWebIdentityToken`
+   on `*`.
+3. **Claude Console, Workload identity, Connect workload, AWS:** that issuer; a service account;
+   a rule for subject `arn:aws:iam::<account>:role/<role>`, audience
+   `https://api.anthropic.com`, one workspace, scope `workspace:developer`. Note the rule,
+   organization and workspace ids.
+4. **Here, in `~/.bashrc`** (none secret): `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID`,
+   `CLOUD_NOTES_WORKSPACE_ID`; then `scripts/cloud/launch.sh --notes`.
+
+If the box's AWS CLI lacks `get-web-identity-token`: `sudo snap refresh aws-cli`. A failed
+exchange (401) is explained in the Console's authentication history.
 
 ### The beta server from the same run
 
