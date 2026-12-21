@@ -108,7 +108,8 @@ import { quickestOrder, requestStopOrder, type StopOrderResult } from "./lib/sto
 import { formatDistance, formatDistanceOneUnit, formatDuration, spokenDistance, unitsFirst } from "./lib/format.ts";
 import { subscribeUnits, units } from "./lib/units.ts";
 import { arrivalClock, atPace, paceFactor, paceStart, paceStep, type PaceTrack } from "./lib/arrival.ts";
-import { cueParts } from "./lib/cueShown.ts";
+import { cueParts, shortStreets } from "./lib/cueShown.ts";
+import { blazeName, withBlaze } from "./BlazeChip.tsx";
 import { jogArrowPath } from "./lib/jogArrow.ts";
 import { rideLightCorner } from "./lib/lightTimes.ts";
 import { LOCATE_MESSAGES } from "./lib/geolocation.ts";
@@ -4834,9 +4835,10 @@ export function RideMode({
                   className={i === 0 ? "cue-sheet-next" : i >= CUE_SHEET_SHOWN ? "visually-hidden" : undefined}
                   aria-current={i === 0 ? "step" : undefined}
                 >
-                  <span aria-hidden="true">{unitsFirst(row.shown)}</span>
+                  <span aria-hidden="true">{withBlaze(unitsFirst(row.shown), model.cues[row.index]?.street, model.cues[row.index]?.blaze, shortStreets)}</span>
                   <span className="visually-hidden">
                     {row.distance}: {unitsFirst(row.text)}
+                    {blazeName(model.cues[row.index]?.blaze) && ` ${blazeName(model.cues[row.index]?.blaze)}.`}
                   </span>
                 </li>
               ))}
@@ -4859,9 +4861,11 @@ export function RideMode({
               {/* The instruction large, the rest in small print, street words shortened; the whole sentence for screen readers. */}
               <p className={cueSide?.on === "head" ? "cue-text cue-text-side" : "cue-text"}>
                 <span aria-hidden="true">
-                  {cueSide?.on === "head" ? <SideWords side={cueSide.to} words={withoutFullStop(cueShown.head)} /> : withoutFullStop(cueShown.head)}
+                  {cueSide?.on === "head" ? <SideWords side={cueSide.to} words={withoutFullStop(cueShown.head)} /> : withBlaze(withoutFullStop(cueShown.head), cue.street, cue.blaze, shortStreets)}
                 </span>
                 <span className="visually-hidden">{unitsFirst(cue.card?.said ?? cue.rideText ?? cue.text)}</span>
+                {/* The blaze painted beside the trail's name (BlazeChip.tsx), named: the line above is shown only. */}
+                {cue.blaze && blazeName(cue.blaze) && <span className="visually-hidden"> {blazeName(cue.blaze)}.</span>}
                 {/* The border's colour in words: the level the raters gave this move. */}
                 {ratedCue && <span className="visually-hidden"> {ratedLevelText(ratedCue)}.</span>}
               </p>

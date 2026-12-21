@@ -381,6 +381,12 @@ export interface DescriptionEntry {
    */
   relation_name?: boolean;
   /**
+   * On a stretch whose `street` is a trail OpenStreetMap records a blaze for (core/trail_blazes.py): its color, one of
+   * the map's BLAZE_LABEL words ("red"), shown as a painted blaze beside the name (BlazeChip.tsx). Null or absent
+   * elsewhere, from an older API and in a saved route planned before it.
+   */
+  blaze?: string | null;
+  /**
    * On a stretch on a path: the busy roads it crosses straight over that no turn or junction entry says (the owner,
    * 2026-11-03: "when the trail crosses the road ... announce that"), each where along the route (scaled as the
    * entries) and the road, "the road" where it has no name; Ride says "Cross Layhill Road." Absent from an older API.
