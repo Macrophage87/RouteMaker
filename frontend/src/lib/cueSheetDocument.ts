@@ -138,17 +138,18 @@ function layoutTable(rows: readonly CueRow[], columns: readonly Column[], size: 
     // Each cell's lines, each with its own size and the depth of its baseline below the row's top.
     const cells = columns.map((c) => {
       const made = c.cell(row);
-      // A part's type is made smaller (to 8 pt at least) until its longest word fits, so a long street name is
-      // never split mid-word ("Massachusetts", not "Massachuse" / "tts").
-      const parts = (typeof made === "string" ? [{ text: made, size, font: c.font }] : made).map((part) => {
+      const given = typeof made === "string" ? [{ text: made, size, font: c.font }] : made;
+      // A blazed road's lines are wrapped short of the chip, so it always fits after the last word.
+      const fill = c.blazed && given.some((p) => p.text) ? blazeFill(row.blaze) : null;
+      const room = (size: number) => (fill ? chipGap(size) + chipWidth(size) + 1 : 0);
+      // A part's type is made smaller (to 8 pt at least) until its longest word fits (beside the chip, on a blazed
+      // road), so a long street name is never split mid-word ("Massachusetts", not "Massachuse" / "tts").
+      const parts = given.map((part) => {
         const longest = part.text.split(/\s+/).reduce((w, word) => Math.max(w, textWidth(word, part.font, 1)), 0);
-        const fit = longest > 0 ? (c.width - pad * 2) / longest : part.size;
+        const fit = longest > 0 ? (c.width - pad * 2 - room(0)) / (longest + room(1) - room(0)) : part.size;
         return { ...part, size: Math.max(Math.min(part.size, Math.floor(fit * 2) / 2), 8) };
       });
       let depth = pad;
-      // A blazed road's lines are wrapped short of the chip, so it always fits after the last word.
-      const fill = c.blazed && parts.length > 0 && parts.some((p) => p.text) ? blazeFill(row.blaze) : null;
-      const room = (size: number) => (fill ? chipGap(size) + chipWidth(size) + 1 : 0);
       const lines = parts.flatMap((part) =>
         wrapText(part.text, part.font, part.size, c.width - pad * 2 - room(part.size)).map((line) => {
           depth += part.size * 1.2;

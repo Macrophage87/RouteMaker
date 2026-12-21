@@ -381,7 +381,7 @@ export interface DescriptionEntry {
    */
   relation_name?: boolean;
   /**
-   * On a stretch whose `street` is a trail OpenStreetMap records a blaze for (core/trail_blazes.py): its color, one of
+   * On a stretch whose shown name (its turn's `onto`, else `street`) is a trail OpenStreetMap records a blaze for (core/trail_blazes.py): its color, one of
    * the map's BLAZE_LABEL words ("red"), shown as a painted blaze beside the name (BlazeChip.tsx). Null or absent
    * elsewhere, from an older API and in a saved route planned before it.
    */

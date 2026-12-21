@@ -335,3 +335,15 @@ test("a blazed trail's row paints its blaze after the road's name, on the sheet 
   const odd = sampleRoute({ description: description.map((e) => (e.blaze ? { ...e, blaze: "teal" } : e)) } as never);
   assert.equal([...latin1(cueSheetPdf(odd, "sheet")).matchAll(box)].length, 0);
 });
+
+test("a blazed trail's long one-word name is made smaller to fit beside its blaze, never split mid-word", () => {
+  // The word fits the strip's Road column at 13 pt without the blaze, not beside it.
+  for (const [kind, name] of [["strip", "Chesapeaker"]] as const) {
+    const route = sampleRoute();
+    const description = (route.description ?? []).map((e) =>
+      e.street === "17th Street Northwest" && e.kind === "stretch" ? { ...e, street: name, turn: e.turn && { ...e.turn, onto: name }, blaze: "red" } : e,
+    );
+    const shown = shownText(latin1(cueSheetPdf(sampleRoute({ description } as never), kind)));
+    assert.ok(shown.some((t) => t.trim() === name), `${kind}: ${name} whole (${shown.filter((t) => name.startsWith(t.trim()) && t.trim()).join(" / ")})`);
+  }
+});
