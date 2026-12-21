@@ -6,6 +6,7 @@
 #   scripts/cloud/import-result.sh [options] RUN_URL          install, then a dry run
 #   scripts/cloud/import-result.sh [options] --swap RUN_URL   the swap, then the routers
 #   scripts/cloud/import-result.sh --beta [options] RUN_URL   on the beta server (below)
+#   scripts/cloud/import-result.sh --approve-beta RUN_URL     at home: the owner's go for the beta
 #
 #   RUN_URL   the same s3://<bucket>/rebuild-checkpoints/transfer/<run> as the other two
 #
@@ -63,7 +64,9 @@
 #   The box's topo lines and place search index, when it made them, are downloaded from
 #   RUN_URL/out/ to <incoming>.box-extras, checked against out/SHA256SUMS, and the index
 #   unpacked to DATA_ROOT/photon.next, as at home.
-#   With --swap: refuses unless what is in --incoming was downloaded from this run, and,
+#   With --swap: refuses unless the owner's go (--approve-beta, below) names this run's bundle
+#   and says home's ratings did not change after the box read them (or --accept-later-overrides),
+#   and unless what is in --incoming was downloaded from this run, and,
 #   where continuous deployment is installed, unless it is paused with no pass running and
 #   no deploy left half done. Then receive-data.sh verify, `db --update-data --stage-only`
 #   (the bundle's live tables restored beside the served ones while the beta serves),
@@ -83,8 +86,16 @@
 #   "installed." line, when a trail router it started is not running: start that router and
 #   run smoke-test.sh --local --trails before resuming deployment.
 #
+# The owner's go for the beta (--approve-beta, at home, after the install and dry run above):
+# writes RUN_URL/beta-go.txt with the run, build, the sha256 of beta/'s MANIFEST.txt and
+# SHA256SUMS, and home's ratings now (scripts/cloud/ratings-fingerprint.sql) against the launch's
+# (in/MANIFEST.txt's ratings=, or else read_at). The command is the go; it asks nothing.
+#
 # Options:
 #   --beta                  the beta server's mode (above)
+#   --check-go              --beta: check the owner's go against RUN_URL/beta/ and stop
+#   --accept-later-overrides  --beta: swap even though home's ratings changed after the box
+#                           read them (at home it goes after --, to import_cloud_build)
 #   --incoming DIR          --beta: where the bundle is downloaded [$RM_INCOMING]
 #   --state DIR             --beta: the runbook's state directory [$RM_STATE, or
 #                           ~/routemaker-beta-state]
@@ -113,6 +124,7 @@ note() { echo "import-result: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
 stage="" profile="" swap=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
 beta=0 incoming=${RM_INCOMING:-} beta_state=${RM_STATE:-$HOME/routemaker-beta-state}
+approve=0 check_go=0 accept_late=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
@@ -123,6 +135,9 @@ while [ $# -gt 0 ]; do
 		--allow-sha-mismatch) allow_mismatch=1; shift ;;
 		--remove-tars) remove_tars=1; shift ;;
 		--beta) beta=1; shift ;;
+		--approve-beta) approve=1; shift ;;
+		--check-go) check_go=1; shift ;;
+		--accept-later-overrides) accept_late=1; shift ;;
 		--incoming) [ $# -ge 2 ] || die "$1 needs a value"; incoming=$2; shift 2 ;;
 		--state) [ $# -ge 2 ] || die "$1 needs a value"; beta_state=$2; shift 2 ;;
 		--) shift; extra=("$@"); break ;;
@@ -136,6 +151,9 @@ url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
 [[ "$run" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die "the run name '$run' must be lowercase letters, digits and hyphens"
+[ "$approve" = 0 ] || [ "$beta$swap" = 00 ] || die "--approve-beta runs at home, without --beta or --swap"
+[ "$beta" = 1 ] || [ "$check_go$accept_late" = 00 ] ||
+	die "--check-go and --accept-later-overrides are --beta's (at home: --swap RUN_URL -- --accept-later-overrides)"
 
 AWS=${CLOUD_AWS:-aws}
 DOCKER=${CLOUD_DOCKER:-docker}
@@ -327,6 +345,35 @@ if [ "$beta" = 1 ]; then
 	routers=(valhalla-standard valhalla-no-trail valhalla-ebike valhalla-weekend)
 	bx="${incoming%/}.box-extras"
 	incoming_mark=.routemaker-incoming
+	# The owner's go (--approve-beta at home): for this run, for the bundle in $1 (its
+	# MANIFEST.txt and SHA256SUMS), and home's ratings unchanged since the box read them.
+	go_check() {
+		local dir=$1 go approve_cmd="scripts/cloud/import-result.sh --approve-beta $url" late
+		go=$(mktemp)
+		aws_ s3 cp "$url/beta-go.txt" "$go" --only-show-errors >/dev/null 2>&1 || : >"$go"
+		go_text=$(cat "$go"); rm -f "$go"
+		[ -n "$go_text" ] || die "no owner's go for $run; after review, at home: $approve_cmd"
+		gv() { sed -n "s/^$1=//p" <<<"$go_text" | tail -n1; }
+		[ "$(gv run)" = "$run" ] || die "the go names run '$(gv run)', not $run; at home: $approve_cmd"
+		[ "$(gv bundle_sha256)" = "$(cat "$dir/MANIFEST.txt" "$dir/SHA256SUMS" | sha256sum | cut -d' ' -f1)" ] ||
+			die "the go is for another bundle than this run's beta/; at home: $approve_cmd"
+		late=$(gv late_ratings)
+		case "$late" in
+			no) ;;
+			yes) [ "$accept_late" = 1 ] || die "home's ratings changed after the box read them ($(gv ratings_now)); rebuild, or pass --accept-later-overrides" ;;
+			*) die "the go has no ratings record; at home: $approve_cmd" ;;
+		esac
+		note "the owner's go for build $(gv build), given $(gv approved_at)$([ "$late" = yes ] && echo "; home's later ratings wait for the next map (--accept-later-overrides)")"
+	}
+	if [ "$check_go" = 1 ]; then
+		gd=$(mktemp -d)
+		aws_ s3 cp "$url/beta/MANIFEST.txt" "$gd/MANIFEST.txt" --only-show-errors &&
+			aws_ s3 cp "$url/beta/SHA256SUMS" "$gd/SHA256SUMS" --only-show-errors ||
+			{ rm -rf "$gd"; die "$url/beta/ has no finished bundle"; }
+		go_check "$gd"
+		rm -rf "$gd"
+		exit 0
+	fi
 	# The box's extras from RUN_URL/out/, each checked against out/SHA256SUMS.
 	beta_fetch_extras() {
 		local f wanted=()
@@ -423,6 +470,7 @@ if [ "$beta" = 1 ]; then
 	fi
 	[ -s "$incoming/MANIFEST.txt" ] && [ "$(cat "$incoming/.cloud-run" 2>/dev/null)" = "$url" ] ||
 		die "$incoming does not hold this run's bundle: run this without --swap first"
+	go_check "$incoming"
 	receive_ verify
 	# The staging swap (the owner, 2026-11-02): the slow restore runs beside the served tables
 	# first, while the beta serves; the tile links and the rename then follow within seconds.
@@ -577,6 +625,47 @@ read_manifest() {
 import_cmd() {
 	compose exec -T rebuild ./manage.py import_cloud_build "$build" --overrides-read-at "$read_at" "$@" </dev/null
 }
+
+# --- the owner's go for the beta (--approve-beta) ------------------------------------------
+if [ "$approve" = 1 ]; then
+	[ -f "$stage/MANIFEST.txt" ] || die "nothing installed from $run here; review it first: scripts/cloud/import-result.sh $url"
+	read_manifest
+	[ "$(cat "$stage/installed" 2>/dev/null)" = "$build" ] ||
+		die "build $build is not installed here; review it first: scripts/cloud/import-result.sh $url"
+	gd=$(mktemp -d)
+	trap 'rm -rf "$gd"' EXIT
+	aws_ s3 cp "$url/beta/MANIFEST.txt" "$gd/MANIFEST.txt" --only-show-errors &&
+		aws_ s3 cp "$url/beta/SHA256SUMS" "$gd/SHA256SUMS" --only-show-errors ||
+		die "$url/beta/ has no finished bundle (the box ran without --beta-bundle?)"
+	tiles=$(sed -n 's/^tiles=//p' "$gd/MANIFEST.txt" | tail -n1)
+	[ -n "$tiles" ] && ! grep -qv "=$build\$" <<<"${tiles// /$'\n'}" ||
+		die "$url/beta/ is not build $build (tiles: ${tiles:-none}); not approved"
+	now=$(psql_ "$(cat "$here/ratings-fingerprint.sql")") || die "could not read home's ratings"
+	launch=""
+	if aws_ s3 cp "$url/in/MANIFEST.txt" "$gd/in.txt" --only-show-errors >/dev/null 2>&1 &&
+		[ "$(sed -n 's/^read_at=//p' "$gd/in.txt" | tail -n1)" = "$read_at" ]; then
+		launch=$(sed -n 's/^ratings=//p' "$gd/in.txt" | tail -n1)
+	fi
+	newest=${now##*newest=}
+	late=no
+	if [ -n "$launch" ] && [ "$launch" != "$now" ]; then late=yes; fi
+	if [ "$newest" != none ] && [[ "$newest" > "$read_at" ]]; then late=yes; fi
+	{
+		echo "run=$run"
+		echo "build=$build"
+		echo "bundle_sha256=$(cat "$gd/MANIFEST.txt" "$gd/SHA256SUMS" | sha256sum | cut -d' ' -f1)"
+		echo "read_at=$read_at"
+		echo "ratings_launch=${launch:-none}"
+		echo "ratings_now=$now"
+		echo "late_ratings=$late"
+		echo "approved_at=$(date -u +%Y%m%dT%H%M%SZ)"
+	} >"$gd/beta-go.txt"
+	aws_ s3 cp "$gd/beta-go.txt" "$url/beta-go.txt" --only-show-errors || die "could not write $url/beta-go.txt"
+	[ "$late" = no ] ||
+		note "WARNING: home's ratings changed after the box read them ($read_at); the beta refuses this map unless given --accept-later-overrides"
+	note "go recorded for build $build. On the beta: auto-release.sh ship-held vX.Y.Z --map $url"
+	exit 0
+fi
 
 if [ "$swap" = 1 ]; then
 	[ -f "$stage/MANIFEST.txt" ] || die "nothing installed from $run yet: run this without --swap first"

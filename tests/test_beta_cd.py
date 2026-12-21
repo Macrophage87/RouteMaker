@@ -3461,6 +3461,7 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
 
 STUB_IMPORT = """#!/bin/sh
 echo "import $*" >> "$STUB_LOG"
+case "$*" in *--check-go*) exit "${STUB_GO_RC:-0}" ;; esac
 case "$*" in *--swap*) exit "${STUB_SWAP_RC:-0}" ;; esac
 exit "${STUB_IMPORT_RC:-0}"
 """
@@ -3496,7 +3497,9 @@ def test_ship_held_deploys_the_code_then_installs_and_swaps_the_map(beta: Beta) 
     assert (
         "needs a map: lua/tags.lua" in dry.stdout and "then install and swap the map" in dry.stdout
     )
-    assert beta.head() == beta.v1 and "import" not in beta.calls()
+    # the dry run reads only the owner's go (import-result.sh --check-go, the tag's copy)
+    assert beta.head() == beta.v1 and "--swap" not in beta.calls()
+    assert f"--check-go {RUN}" in beta.calls()
     nomap = beta.agent("ship-held", "v0.2.0", **UP)
     assert nomap.returncode == 1 and "give --map RUN_URL" in beta.status()
     beta.log.unlink()
@@ -3555,6 +3558,24 @@ def test_a_trail_router_left_unstarted_is_not_called_a_failed_swap(beta: Beta) -
     assert "a trail router did not start" in beta.status()
     assert "rollback-map" not in beta.status() and "Do not roll the map back" in beta.status()
     assert (beta.cd / "PAUSED").exists()
+
+
+def test_ship_held_without_the_owners_go_changes_nothing(beta: Beta) -> None:
+    # Box straight to beta (2026-12-21): the go is checked before the code ships.
+    _map_release(beta)
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_GO_RC="2")
+    assert done.returncode == 1 and "no owner's go that fits" in beta.status()
+    assert beta.head() == beta.v1 and "--swap" not in beta.calls()
+    assert not (beta.cd / "PAUSED").exists()
+
+
+def test_ship_held_passes_accept_later_overrides_to_the_go_and_the_swap(beta: Beta) -> None:
+    _map_release(beta)
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, "--accept-later-overrides", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = beta.calls()
+    assert f"--check-go --accept-later-overrides {RUN}" in calls
+    assert f"--accept-later-overrides --swap {RUN}" in calls
 
 
 def test_a_map_that_does_not_download_never_reaches_the_swap(beta: Beta) -> None:
@@ -3617,7 +3638,7 @@ def test_ship_held_with_a_map_rolls_back_when_its_terminal_closes(beta: Beta) ->
     assert beta.head() == beta.v1 and not (beta.cd / "in-progress").exists()
     assert (beta.cd / "deployed-tag").read_text() == "v0.1.0\n"
     _order(beta.calls(), "migrate --noinput", "pg_restore", "up -d api worker")
-    assert "import" not in beta.calls()
+    assert "import --beta --state" not in beta.calls()
 
 
 def test_ship_held_code_that_fails_rolls_back_and_installs_no_map(beta: Beta) -> None:
@@ -3626,7 +3647,7 @@ def test_ship_held_code_that_fails_rolls_back_and_installs_no_map(beta: Beta) ->
     done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP)
     assert done.returncode == 1
     assert "rolled-back" in beta.status() and "no map was installed" in beta.status()
-    assert "import" not in beta.calls()
+    assert "import --beta --state" not in beta.calls()
     assert beta.head() == beta.v1 and (beta.cd / "deployed-tag").read_text() == "v0.1.0\n"
     assert (beta.cd / "PAUSED").exists() and not (beta.cd / "BROKEN").exists()
 
@@ -3636,7 +3657,7 @@ def test_ship_held_whose_rollback_fails_is_broken(beta: Beta) -> None:
     done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_GATE_FAIL=beta.v1[:12])
     assert done.returncode == 1
     assert "broken" in beta.status() and (beta.cd / "BROKEN").exists()
-    assert "import" not in beta.calls()
+    assert "import --beta --state" not in beta.calls()
     # and nothing else runs until the owner has looked
     again = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP)
     assert again.returncode == 1 and "a rollback failed earlier" in beta.status()
