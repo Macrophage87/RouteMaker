@@ -70,6 +70,7 @@ Contents:
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
 - [DC pavement condition (DC-PCI)](#dc-pavement-condition-dc-pci)
+- [DDOT bus lanes](#ddot-bus-lanes)
 - [Agency traffic signals (signals.json)](#agency-traffic-signals-signalsjson)
 - [Flashing beacons (no rebuild)](#flashing-beacons-no-rebuild)
 - [Agency stress ratings (agency-lts.json)](#agency-stress-ratings-agency-ltsjson)
@@ -7187,6 +7188,29 @@ Rock Creek deer notice shows this winter; Montgomery Parks' closures are unchang
    `MOCO_CODES`.
 3. Rebuild the file: `python scripts/build_deer_closures.py` (OSM API and the Park Units
    layer; about five minutes). A park with no path inside it is left out: nothing to ride.
+
+## DDOT bus lanes
+
+DDOT's bus lanes (docs/SOURCES.md, "DDOT Bus Lanes") are facts for the road panel and the
+raters only (`pipeline.bus_lanes`): no level, price or graph tag reads them. To install:
+
+1. On the host:
+
+   ```
+   python3 scripts/fetch_agency_layer.py --slug ddot-bus-lanes \
+       --item d6fda75b60964b36b3363f3a5858d6d5 \
+       --layer https://services.arcgis.com/neT9SoYxizqTHZPH/arcgis/rest/services/Bus_Lanes/FeatureServer/0 \
+       --order-by FID --out-dir ~/rmdata/datasets --credit "DDOT Bus Lanes (DC GIS)"
+   ```
+
+   and copy the folder to `$DATA_ROOT/reference/inputs/ddot-bus-lanes/` as for DC-PCI below.
+2. In the rebuild container: `python scripts/install_reference_data.py ...
+   --ddot-bus-lanes /data/reference/inputs/ddot-bus-lanes/ddot-bus-lanes.geojson`. It prints
+   `wrote .../ddot-bus-lanes.json: N bus lane records`.
+3. The next rebuild logs `DDOT bus lanes: N of M records matched ways, N ways reached (OSM maps
+   a shared bus-bike lane on N, a bus lane on N, none on N)`. Without the file it logs
+   `... ddot-bus-lanes.json is absent, so DDOT's bus lanes are not read`, and nothing else
+   changes. The road panel's "Bus lane" line appears once the rebuilt table is live.
 
 ## DC pavement condition (DC-PCI)
 

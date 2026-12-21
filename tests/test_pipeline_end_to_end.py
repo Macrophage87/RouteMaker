@@ -173,6 +173,7 @@ def run_pipeline(
     volume=(),
     roadway=(),
     pavement=(),
+    bus_lanes=(),
     legality=(),
     crossings=(),
     agency_lts=(),
@@ -192,6 +193,8 @@ def run_pipeline(
         crossings=crossings,
         agency_lts=agency_lts,
     )
+    if bus_lanes:
+        (reference / "ddot-bus-lanes.json").write_text(json.dumps(list(bus_lanes)))
     context = RebuildContext(
         source_pbf=source,
         work_dir=root / "work",
@@ -3980,6 +3983,49 @@ def test_a_poor_pci_reaches_the_graph_as_its_band(workspace, states, monkeypatch
     assert all("rm:pci" not in t for way_id, t in tags.items() if way_id != 100)
     report = (context.work_dir / DISCREPANCY_REPORT_DIR / PAVEMENT_REPORT_NAME).read_text()
     assert "\n100,41.5,poor,pci,2026-02-27,p-1\n" in report
+
+
+def test_a_ddot_bus_lane_reaches_the_segment_table_and_nothing_else(workspace, states) -> None:
+    """DDOT's bus lane record along the toy road's way 100 (`pipeline.bus_lanes`) is written to
+    its row's `ddot_bus_lane` for the road panel and the raters, with what OSM maps there; the
+    level and the graph are the same as without it."""
+    from pipeline.extract import read_ways
+
+    source, root = workspace
+    staging = settings.SEGMENT_SCHEMA_STAGING
+    lane = {
+        "id": "bus-lane-1",
+        "corridor": "TEST ROAD",
+        "extents": "A St to B St",
+        "hours": "7 am - 7 pm; Mon - Sat",
+        "coordinates": [[-77.02, 38.90], [-76.98, 38.90]],
+    }
+    context, _ = run_pipeline(source, root, bus_lanes=[lane], skip=NOT_SWAPPED)
+    assert set(context.bus_lane_by_way) == {100}
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT osm_way_id, ddot_bus_lane, stress_tier FROM {staging}.segment "
+            "ORDER BY osm_way_id, ordinal"
+        )
+        rows = cursor.fetchall()
+    stored = {way: json.loads(value) if isinstance(value, str) else value for way, value, _ in rows}
+    assert stored[100] == {
+        "lanes": [{"corridor": "TEST ROAD", "extents": "A St to B St", "hours": lane["hours"]}],
+        "bikes": "yes",
+        "osm": "none",
+    }
+    assert all(value is None for way, value in stored.items() if way != 100)
+    tiers = [(way, tier) for way, _, tier in rows]
+    tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(Variant.STANDARD))}
+
+    without, _ = run_pipeline(*_fresh_workspace(), skip=NOT_SWAPPED)
+    assert without.bus_lane_by_way == {}
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT osm_way_id, stress_tier FROM {staging}.segment ORDER BY osm_way_id, ordinal"
+        )
+        assert cursor.fetchall() == tiers
+    assert {w.osm_id: w.tags for w in read_ways(without.variant_pbf(Variant.STANDARD))} == tags
 
 
 def test_without_pci_blocks_the_rebuild_warns_and_tags_nothing(workspace, states, caplog) -> None:
