@@ -1273,7 +1273,8 @@ function trailLabelColor(strong, dark) {
  * BLAZE_PROPERTY; pipeline/trail_routes.py, way_blaze), and its name is drawn in that color; the line and the mountain-bike
  * signs stay as they are. With no blaze the name keeps its own color. Each shade is 4.5:1 or more on its halo (the
  * mountain-bike names' bar): the normal white halo, a dark one under a light blaze (white, yellow); on the dark map,
- * lighter shades on its dark halo, and a black blaze on a light one. The switch widens the halo, as for every name.
+ * lighter shades on its dark halo, and a black blaze on a light one (the shades: our default). The switch widens the halo,
+ * as for every name.
  */
 export const BLAZE_LABEL = {
   light: {

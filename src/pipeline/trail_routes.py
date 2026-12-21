@@ -288,7 +288,7 @@ BLAZED_ROUTES = frozenset({"hiking", "foot", "walking", "bicycle", "mtb"})
 
 _BLAZE_ALIASES = {"violet": "purple", "gold": "yellow", "grey": "", "gray": "", "silver": ""}
 
-# A hex color goes to the nearest of these (RGB distance); the greys go to none.
+# A hex color goes to the nearest of these (RGB distance; our default); the greys go to none.
 _BLAZE_REFERENCE = {
     "red": (220, 30, 30),
     "orange": (255, 140, 0),
