@@ -79,13 +79,21 @@ def test_an_unknown_word_or_no_blazes_leaves_the_description_as_it_was() -> None
 def test_the_blaze_is_the_name_shown_the_turns_onto_where_it_differs_from_the_street() -> None:
     """The directions show a turn's `onto` (Go's steps, Ride's card) and draw the chip after it,
     so the color is that name's, not the stretch's other street's."""
-    pieces = [piece(1, 400.0, "Old Road"), piece(2, 300.0, "Red Trail"), piece(3, 300.0, "Long Way")]
+    pieces = [
+        piece(1, 400.0, "Old Road"),
+        piece(2, 300.0, "Red Trail"),
+        piece(3, 300.0, "Long Way"),
+    ]
     turned = {**stretch(400, 1000, "Long Way"), "turn": {"movement": "left", "onto": "Red Trail"}}
     out = blazed({2: "red", 3: "blue"}, [stretch(0, 400, "Old Road"), turned], pieces)
     assert out[1]["blaze"] == "red"
     # Onto an unblazed name, none, even where the stretch's street is blazed.
     plain = {**stretch(400, 1000, "Red Trail"), "turn": {"movement": "left", "onto": "Long Way"}}
-    pieces = [piece(1, 400.0, "Old Road"), piece(3, 300.0, "Long Way"), piece(2, 300.0, "Red Trail")]
+    pieces = [
+        piece(1, 400.0, "Old Road"),
+        piece(3, 300.0, "Long Way"),
+        piece(2, 300.0, "Red Trail"),
+    ]
     assert "blaze" not in blazed({2: "red"}, [stretch(0, 400, "Old Road"), plain], pieces)[1]
 
 
