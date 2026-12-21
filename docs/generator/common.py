@@ -104,11 +104,12 @@ BCAST_ANY = V124
 WAHOO = V12
 VERSION = ".".join(str(p) for p in RELEASE)
 
-# The release whose map riders ride on. The map built 2026-12-14 (20261214T001441Z, from
-# release v0.40.0 at 801bc58b, areas dc-baltimore, virginia and southwest-florida) went live on the beta with the
-# Virginia map swap (#1735), so 0.40.0; 0.31.0 before (the 2026-11-30 map). Raise it (here, or with
+# The release whose map riders ride on. The map built 2026-12-18 (20261218T135804Z, from
+# release v0.44.0 at 6050dc34, areas dc-baltimore, virginia, western-md-pittsburgh and
+# southwest-florida) went live on the beta on 2026-12-20, so 0.44.0; 0.40.0 before (the 2026-12-14
+# map), 0.31.0 before that (the 2026-11-30 map). Raise it (here, or with
 # DOCS_MAP_RELEASE) once a later beta map swap is confirmed, then rebuild (docs/RELEASING.md).
-MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.40.0").split("."))
+MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.44.0").split("."))
 # Whether the beta serves Southwest Florida (on since 2026-12-08, the owner: "Yes"; before that the
 # pages said "once it opens"). DOCS_SWFL_OPEN=0 builds the pages as they were before.
 SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "1") == "1"
