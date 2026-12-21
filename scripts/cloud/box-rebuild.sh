@@ -50,7 +50,9 @@
 #             A job left `doing` by a worker that died (a spot reclaim, an OOM kill) is
 #             put back with unwedge_job, which changes nothing while the worker is alive
 #   after     the after-build files, from the new table while it is still `live`: build_climbs,
-#             build_intervals, and scripts/refresh_places.py (places, restricted sites, beaches,
+#             build_intervals, noteless_ratings (the rated stretches a rider can read about with
+#             no note of ours, with their facts; on in every run, no downloads), and
+#             scripts/refresh_places.py (places, restricted sites, beaches,
 #             the barrier snapshot) in a git worktree of the run's commit under
 #             ~/cloud-runs/<run>/places-tree, removed after. A failure here is a warning, as for
 #             beta: the run goes on without that file
@@ -63,7 +65,8 @@
 #             directory tarred, the rebuild's reports tarred (reports.tar, kept for
 #             reading; the import does not use it), the clipped OSM extract the build read
 #             (extract.tar), the elevation tiles the rebuild fetched that in/elevation.tar
-#             lacks (elevation-new.tar), the after step's files (after-build.tar),
+#             lacks (elevation-new.tar), the after step's files (after-build.tar, and
+#             noteless-ratings.jsonl.gz with noteless-ratings-summary.json),
 #             the extras' contours.pmtiles and photon.tar, --census's setting.json,
 #             MANIFEST.txt and SHA256SUMS
 #   upload    to RUN_URL/out/, SHA256SUMS last; with --beta-bundle the beta's bundle to
@@ -1027,6 +1030,31 @@ after_climbs_intervals() {
 		fi
 	done
 }
+# The rated stretches a rider can read about with no note of ours, with the facts a note would
+# rest on (manage.py noteless_ratings; the owner, 2026-12-21: the Why line "needs to be more").
+# Reads only the table and the extract: no downloads, so it is on in every run. Sent home in
+# out/ beside the graphs, not in after-build.tar, for whatever writes the notes.
+noteless="$work/noteless"
+noteless_files=(noteless-ratings.jsonl.gz noteless-ratings-summary.json)
+after_noteless() {
+	local f pbf=()
+	rm -rf "$noteless" && mkdir -p "$noteless"
+	$SUDO rm -rf "$data_root/rebuild/noteless"
+	[ ! -f "$data_root/extracts/source.osm.pbf" ] || pbf=(--pbf /data/extracts/source.osm.pbf)
+	if ! compose exec -T rebuild ./manage.py noteless_ratings --schema live \
+		--out /data/rebuild/noteless ${pbf[@]+"${pbf[@]}"} </dev/null; then
+		after_warn "noteless ratings list" "noteless_ratings failed (its message is above)"
+		return 0
+	fi
+	for f in "${noteless_files[@]}"; do
+		if ! $SUDO cat "$data_root/rebuild/noteless/$f" >"$noteless/$f"; then
+			rm -rf "$noteless" && mkdir -p "$noteless"
+			after_warn "noteless ratings list" "noteless_ratings wrote no $data_root/rebuild/noteless/$f"
+			return 0
+		fi
+	done
+	$SUDO rm -rf "$data_root/rebuild/noteless"
+}
 # refresh_places.py in a worktree of the run's commit (so ~/rm-build stays clean), in the
 # pipeline image (it has pyosmium), as this user so the worktree stays ours. Only the files it
 # changed are kept, under places/ at their path in the repository, with its report and the
@@ -1070,9 +1098,10 @@ if ! done_already after; then
 	if done_already export; then
 		after_warn "after-build files" "the export already renamed the table they are built from"
 	else
-		note "building the after-build files (climbs, intervals, places)"
+		note "building the after-build files (climbs, intervals, the noteless ratings list, places)"
 		rm -rf "$after" && mkdir -p "$after"
 		after_climbs_intervals || after_warn "climbs or intervals" "the step stopped"
+		after_noteless || after_warn "noteless ratings list" "the step stopped"
 		after_places || after_warn places "the step stopped"
 	fi
 	mark after
@@ -1176,6 +1205,15 @@ if ! done_already export; then
 	else
 		note "WARNING: could not list the new elevation tiles"
 	fi
+	# The noteless ratings list (step after), linked into out/ as the extras' files are.
+	for f in "${noteless_files[@]}"; do
+		[ -s "$noteless/$f" ] || continue
+		if ln -f "$noteless/$f" "$work/out/$f"; then
+			extras+=("$f")
+		else
+			note "WARNING: could not put $f in $work/out"
+		fi
+	done
 	# The extras' files, linked (not copied) into out/.
 	if [ "$census_on" = 1 ] && [ -s "$census_out/setting.json" ]; then
 		if ln -f "$census_out/setting.json" "$work/out/setting.json"; then

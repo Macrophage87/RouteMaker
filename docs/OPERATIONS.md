@@ -10976,6 +10976,21 @@ build. **It is the owner's yes to the downloads**: pass it only after that yes.
   `import-result.sh` prints the `cp` that puts it in this host's `DATA_ROOT/reference` for
   builds made here.
 
+### The noteless ratings list from the box
+
+The owner, 2026-12-21, of a rural road whose Why line said only "Rated from this road's own
+evidence": "There needs to be more." Every run's after step (on by default: it downloads nothing)
+runs `manage.py noteless_ratings --schema live --out /data/rebuild/noteless --pbf
+/data/extracts/source.osm.pbf` (`core.noteless_ratings` says what it reads). It lists each
+approved stress adjustment a rider may read about (public, its note approved) with no
+`public_note`, as it stands on the new map: one line an adjustment in
+`noteless-ratings.jsonl.gz` (its level, its ways with class, name and length, the panel's facts
+and what the panel says now), and `noteless-ratings-summary.json` (stretches, ways and miles by
+area and level, and the noteless rows a note alone would not show: hidden or proposed). Both go
+home in `out/`, named on `extras=` and in `SHA256SUMS`; `import-result.sh` says where they are.
+A failure is a warning. By hand, anywhere with the live table:
+`./manage.py noteless_ratings --out <folder> [--pbf <extract>]`.
+
 ### The beta server from the same run
 
 A run can also feed the beta server directly, with no `ship-data.sh` from here. Start the

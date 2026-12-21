@@ -821,6 +821,10 @@ photon_unpack "$stage"
 # reads it only from DATA_ROOT/reference, so it is left for the owner to copy in.
 [ ! -s "$stage/setting.json" ] ||
 	note "the box's Census setting file is in this build; for builds made here: sudo cp $stage/setting.json $data_root/reference/setting.json"
+# The rated stretches with no note of ours and their facts (box-rebuild.sh's after step), for
+# whatever writes the notes (OPERATIONS.md, "The noteless ratings list from the box").
+[ ! -s "$stage/noteless-ratings.jsonl.gz" ] ||
+	note "the box's list of ratings with no note: $stage/noteless-ratings.jsonl.gz (counts in noteless-ratings-summary.json)"
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then
 	review=(--review-reports-dir "cloud-reports/$build/reports")

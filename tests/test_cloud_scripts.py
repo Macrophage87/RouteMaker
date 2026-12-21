@@ -201,6 +201,12 @@ case "$1" in
         # FAKE_DIR/no_run_key: a build commit older than run keys
         [ -e "$FAKE_DIR/no_run_key" ] && { echo "usage: run_rebuild_now [--fresh]"; exit 0; }
         echo "usage: run_rebuild_now [--fresh] [--run-key KEY]" ;;
+      *"manage.py noteless_ratings"*)
+        # FAKE_DIR/noteless_fails: it fails.
+        [ -e "$FAKE_DIR/noteless_fails" ] && { echo "noteless_ratings: no table" >&2; exit 1; }
+        mkdir -p "$root/rebuild/noteless"
+        echo '{"adjustment_id": "x"}' | gzip >"$root/rebuild/noteless/noteless-ratings.jsonl.gz"
+        echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json" ;;
       *"manage.py build_climbs"* | *"manage.py build_intervals"*)
         # FAKE_DIR/<what>_fails: that builder fails.
         what=${all#*manage.py build_}; what=${what%% *}
@@ -2752,7 +2758,10 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
         "places/frontend/src/amenity-data/food.json",
         "places/src/core/geodata/barriers.json",
     ], "only the changed files, with the report and the census"
-    assert "extras=after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    assert (
+        "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json after-build.tar\n"
+        in (out / "MANIFEST.txt").read_text()
+    )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
@@ -2777,6 +2786,40 @@ def test_a_failing_after_step_is_a_warning_and_the_run_still_uploads(fake, home)
     )
     assert {f"tiles-{v}.tar" for v in VARIANTS} <= {p.name for p in out.iterdir()}
     assert (out / "SHA256SUMS").is_file() and "sudo poweroff" in fake.calls()
+
+
+def test_the_box_lists_the_noteless_ratings_and_sends_them_home(fake, home) -> None:
+    done, data = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    line = next(c for c in calls.splitlines() if "noteless_ratings" in c)
+    assert "--schema live --out /data/rebuild/noteless --pbf /data/extracts/source.osm.pbf" in line
+    assert calls.index("SELECT status FROM procrastinate_jobs") < calls.index("noteless_ratings")
+    assert calls.index("noteless_ratings") < calls.index("ALTER SCHEMA live RENAME TO staging")
+    out = fake.in_bucket("out")
+    assert (out / "noteless-ratings-summary.json").read_text() == '{"stretches": 1}\n'
+    assert (out / "noteless-ratings.jsonl.gz").is_file()
+    sums = (out / "SHA256SUMS").read_text()
+    assert " noteless-ratings.jsonl.gz\n" in sums and " noteless-ratings-summary.json\n" in sums
+    assert re.search(
+        r"^extras=.*noteless-ratings\.jsonl\.gz", (out / "MANIFEST.txt").read_text(), re.M
+    )
+    assert "noteless" not in tar_names(out / "after-build.tar")
+    assert not (data / "rebuild" / "noteless").exists(), "the box's copy is cleared"
+
+
+def test_a_failing_noteless_list_is_a_warning(fake, home) -> None:
+    (fake.dir / "noteless_fails").touch()
+
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no noteless ratings list from this run" in done.stdout
+    out = fake.in_bucket("out")
+    assert not (out / "noteless-ratings.jsonl.gz").exists()
+    assert "noteless" not in (out / "MANIFEST.txt").read_text()
+    assert (out / "SHA256SUMS").is_file() and "climbs.json" in tar_names(out / "after-build.tar")
 
 
 def test_a_resumed_run_skips_the_after_step_it_finished(fake, home) -> None:
@@ -2804,7 +2847,10 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     out = fake.in_bucket("out")
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
-    assert "extras=elevation-new.tar after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    assert (
+        "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
+        "after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+    )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
 
 
@@ -3168,7 +3214,9 @@ def test_census_keeps_its_downloads_in_the_bucket_checksums_last(fake, home, ext
     cache = _census_cache(fake)
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=cache).returncode == 0
     assert sorted(p.name for p in cache.iterdir()) == sorted([*CENSUS_FILES, "SHA256SUMS"])
-    order = [line for line in (fake.dir / "s3-order.log").read_text().splitlines() if "cache/" in line]
+    order = [
+        line for line in (fake.dir / "s3-order.log").read_text().splitlines() if "cache/" in line
+    ]
     assert order[-1].endswith("cache/census/SHA256SUMS"), order
     assert "8 file(s) kept in s3://bucket/rebuild-checkpoints/cache/census" in done.stdout
     # Outside the run's folder, so prune and a new run's clearing never reach it.
@@ -3224,9 +3272,7 @@ def test_a_bucket_the_census_cannot_reach_is_a_warning(fake, home, extras_env) -
     (fake.bucket / "elsewhere").mkdir()
     (fake.bucket / "elsewhere" / "blocked").write_text("in the way")
 
-    done, data = census_run(
-        fake, home, extras_env, CLOUD_CENSUS_S3="s3://elsewhere/blocked/census"
-    )
+    done, data = census_run(fake, home, extras_env, CLOUD_CENSUS_S3="s3://elsewhere/blocked/census")
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "WARNING: census: could not keep tl_2020_11_tabblock20.zip in the bucket" in done.stdout
