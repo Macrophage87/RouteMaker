@@ -203,6 +203,44 @@ def _name(row: dict, tags: dict[str, str]) -> str | None:
     )
 
 
+# The router's use or classification for an OSM `highway`, as Valhalla sets them, so the kind
+# said here is the panel's (`segment_info.road_kind`); the table keeps no class.
+_HIGHWAY_USES = {
+    "cycleway": "cycleway",
+    "path": "path",
+    "footway": "footway",
+    "pedestrian": "pedestrian",
+    "bridleway": "bridleway",
+    "steps": "steps",
+    "track": "track",
+    "living_street": "living_street",
+    "service": "service_road",
+}
+_HIGHWAY_CLASSES = {
+    "motorway": "motorway",
+    "trunk": "trunk",
+    "primary": "primary",
+    "secondary": "secondary",
+    "tertiary": "tertiary",
+    "unclassified": "unclassified",
+    "residential": "residential",
+}
+
+
+def road_kind(row: dict, highway: str | None) -> str:
+    """The kind of way the road panel names for `row`, from its OSM `highway` (the extract's);
+    "Road" without one, as the panel says with no router answer."""
+    router: dict[str, str] = {}
+    highway = highway or ""
+    if highway.endswith("_link"):
+        router["use"] = "ramp"
+    elif highway in _HIGHWAY_USES:
+        router["use"] = _HIGHWAY_USES[highway]
+    elif highway in _HIGHWAY_CLASSES:
+        router["classification"] = _HIGHWAY_CLASSES[highway]
+    return si.road_kind(router, row)[0]
+
+
 def item(group: list[dict], tags: dict[int, dict[str, str]]) -> dict:
     """One adjustment's line."""
     rows = group[0]["override_rows"]
@@ -251,7 +289,9 @@ def item(group: list[dict], tags: dict[int, dict[str, str]]) -> dict:
         "rule": main.get("stress_rule"),
         "area": coverage.area_of(float(main["lon"]), float(main["lat"])),
         "length_m": round(sum(w["length_m"] for w in out_ways), 1),
-        "panel_says": si.own_evidence_words(main),
+        "panel_says": si.why_words(
+            main, road_kind(main, tags.get(int(main["osm_way_id"]), {}).get("highway"))
+        ),
         "facts": facts,
         "ways": out_ways,
         # The override rows themselves, exactly, for a note-only change: a file that loads the

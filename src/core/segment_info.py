@@ -840,10 +840,14 @@ _LANE_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "s
 def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
     """What a rating row with no public note rests on, from the road's own facts, in place of
     "Rated from this road's own evidence" (the owner, 2026-12-21, of a rural road: "There
-    needs to be more, is this area sparse from census data, etc"): its setting and kind, and
-    the speed limit, count and lanes where they are records; what is missing is said as
-    missing. None where the rule is not such a row's (`_rule_words`); a path or trail keeps
-    the old words, having no traffic facts."""
+    needs to be more, is this area sparse from census data, etc"), kept short (the owner: "We
+    don't want a novel on a routing app"): its setting, lanes and kind, then the speed limit and
+    count where they are records, and what is missing as missing ("Rural minor road; no traffic
+    count or posted limit"). The people and jobs are the Setting line's. Speeds are mph with
+    km/h after, which the panel turns round for metric riders (`unitsFirstDeep`). None where
+    the rule is not such a row's (`_rule_words`); the old words on a path or trail, which has
+    no traffic facts, and where nothing at all is known (no setting, no record, the kind only
+    "Road")."""
     rule = re.sub(r"\s*\(Furth: [^)]*\)", "", str(row.get("stress_rule") or "").strip())
     if not rule.startswith(("override: stress adjustment", "named corridor:")):
         return None
@@ -852,8 +856,8 @@ def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
     if row.get("is_trail_class"):
         return OWN_EVIDENCE_WORDS
     recorded = {f["id"] for f in road_facts(row) if f["kind"] == RECORD}
+    kind = kind or road_kind({}, row)[0]
     head = []
-    near = None
     sq_mi = row.get("setting_sq_mi")
     people, jobs = row.get("setting_people"), row.get("setting_jobs")
     band = (
@@ -863,12 +867,10 @@ def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
     )
     if band:
         head.append(setting.BAND_WORDS[band])
-        near = (
-            f"{setting.about(setting.per_circle(people, float(sq_mi)))} people and "
-            f"{setting.about(setting.per_circle(jobs, float(sq_mi)))} jobs within half a mile"
-        )
     elif row.get("road_urban") is not None:
         head.append("Urban" if row["road_urban"] else "Rural")
+    if not head and kind == "Road" and not recorded & {"lanes", "speed", "traffic"}:
+        return OWN_EVIDENCE_WORDS
     if "lanes" in recorded:
         lanes = int(row["road_lanes"])
         fewer = row.get("road_lanes_fewer")
@@ -876,11 +878,9 @@ def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
             lanes += int(fewer) if fewer is not None and int(fewer) < lanes else lanes
         count = _LANE_COUNT_WORDS.get(lanes, str(lanes))
         head.append(f"{count}-lane" + (" one-way" if row.get("road_oneway") is True else ""))
-    head.append((kind or road_kind({}, row)[0]).lower())
+    head.append(kind.lower())
     head_words = " ".join(head)
     parts = [head_words[:1].upper() + head_words[1:]]
-    if near:
-        parts.append(near)
     if "speed" in recorded:
         how = "posted" if _speed_how(row) == "posted" else "limit"
         parts.append(f"{how} {mph_and_kmh(float(row['road_speed_mph']))}")
@@ -891,11 +891,9 @@ def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
         for id_, words in (("traffic", "traffic count"), ("speed", "posted limit"))
         if id_ not in recorded
     ]
-    if missing:
-        parts.append("no " + " or ".join(missing))
     text = ", ".join(parts)
-    if len(missing) == 2:
-        text += ": rated from its type and surroundings"
+    if missing:
+        text += "; no " + " or ".join(missing)
     return text
 
 

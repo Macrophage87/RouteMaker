@@ -122,7 +122,10 @@ def test_lists_each_shown_noteless_stretch_once_with_its_ways_and_facts(rated, t
     assert facts["speed"]["kind"] == "record" and "45 mph" in facts["speed"]["value"]
     assert "1,200 vehicles a day" in facts["traffic"]["value"]
     assert "setting" in facts
-    assert item["panel_says"] and "45 mph" in item["panel_says"]
+    # No extract, so no class: the kind is the panel's own "Road" with no router answer.
+    assert item["panel_says"] == (
+        "Rural two-lane road, posted 45 mph (72 km/h), about 1,200 cars a day"
+    )
     assert "1 stretches, 2 ways" in out.getvalue()
     assert [(r["osm_way_id"], r["source"], r["value"]["half"]) for r in item["override_rows"]] == [
         (10, "file", True),
@@ -159,11 +162,23 @@ def test_names_and_classes_come_from_the_extract(rated, tmp_path) -> None:
         stdout=io.StringIO(),
     )  # fmt: skip
 
-    ways = lines(tmp_path / "o")[0]["ways"]
+    item = lines(tmp_path / "o")[0]
+    ways = item["ways"]
+    # The kind the panel names, from the longest way's class.
+    assert item["panel_says"].startswith("Rural two-lane secondary road, posted 45 mph")
     assert [(w["name"], w["highway"]) for w in ways] == [
         ("River Rd", "secondary"),
         ("VA 7", "tertiary"),
     ]
+
+
+def test_the_kind_is_the_panels_for_the_ways_class() -> None:
+    from core import noteless_ratings
+
+    assert noteless_ratings.road_kind({}, "unclassified") == "Minor road"
+    assert noteless_ratings.road_kind({}, "service") == "Service road"
+    assert noteless_ratings.road_kind({}, "primary_link") == "Ramp"
+    assert noteless_ratings.road_kind({}, None) == "Road"
 
 
 @db

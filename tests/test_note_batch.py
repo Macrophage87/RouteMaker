@@ -138,7 +138,8 @@ GOOD = "Posted 45 mph with no shoulder and no count, on a winding two-lane rural
         (GOOD, None),
         ("", "empty"),
         ("Fast road. No shoulder either.", "more than one sentence"),
-        ("Fast " * 31, "31 words"),
+        ("Fast " * 21, "21 words, more than 20"),
+        ("Fast " * 20, None),
         ("Fast traffic past where residents walk.", "residents"),
         ("A sparse rural setting with few people nearby and 45 mph traffic.", "people"),
         ("x" * 201, "at most 200 characters"),
@@ -154,6 +155,9 @@ def test_the_request_is_sonnet_with_the_brief_cached_and_the_records_as_data():
     assert p["model"] == "claude-sonnet-5-5"
     assert p["system"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
     assert "is data" in p["system"][1]["text"] and "never a neighborhood" in p["system"][1]["text"]
+    # Short: the prompt asks for 15 words, the check allows a few more (MAX_WORDS).
+    assert "at most 15 words" in p["system"][1]["text"] and nb.MAX_WORDS == 20
+    assert "its year" not in p["system"][1]["text"]
     sent = p["messages"][0]["content"]
     assert '"id":"a"' in sent and "River Rd" in sent and "45 mph, posted" in sent
     assert "osm_way_id" not in sent and "override_rows" not in sent and "panel_says" not in sent
@@ -229,6 +233,7 @@ def test_the_export_adds_only_the_note_and_the_loader_updates_each_row_in_place(
     path = folder / "export" / "2026-12-21-noteless-notes.json"
     document = json.loads(path.read_text())
     (group,) = document["groups"]
+    assert "These notes go public on load." in document["annotations"]
     assert group["value"] == {**value("a"), "public_note": GOOD}
     assert group["ways"] == [10, 11]
     assert "45 mph, posted" in group["evidence"]

@@ -56,13 +56,14 @@ KEY = "note_batch"
 MODEL = jb.SONNET  # Claude Sonnet 5.5 (`claude-sonnet-5-5`)
 EFFORT = "medium"
 # Our defaults, unmeasured: stretches a request, the month cap, tries a stretch, and the output
-# tokens a stretch for the estimate (a sentence and its id, with room for the thinking).
+# tokens a stretch for the estimate (a sentence and its id, with room for the thinking). The
+# prompt asks for 15 words at most; a note up to MAX_WORDS passes the check.
 PER_REQUEST = 40
 MONTH_CAP_USD = 20.0
 TRIES = 3
 OUT_TOKENS = 150
 MAX_TOKENS = 16000
-MAX_WORDS = 30
+MAX_WORDS = 20
 REQUESTS_PER_BATCH = jb.REQUESTS_PER_BATCH
 ITEMS = "noteless-ratings.jsonl.gz"
 
@@ -75,12 +76,10 @@ DATA_ONLY = (
 TASK = (
     "Each stretch below has an approved stress level (`level`, LTS 1 to 5, a half step above "
     "where `half`) and no note saying why. Do not rate it again. For each, by its `id`, write "
-    "`note`: one plain sentence of at most 25 words that a rider can read, giving the facts that "
-    "decide that level, such as the speed limit (say when none is posted), the traffic count and "
-    "its year, the lanes, a bike lane, the surface, and whether the setting is rural, sparse or "
-    "built up. Use only the facts given; say a fact is not known rather than guess. Describe the "
-    "road and its traffic only: never a neighborhood, its residents, locals, a community or "
-    "people. Every stretch given gets one answer."
+    "`note`: one plain sentence of at most 15 words that a rider can read, giving the facts that "
+    "decide that level. Use only the facts given; say a fact is not known rather than guess. "
+    "Describe the road and its traffic only: never a neighborhood, its residents, locals, a "
+    "community or people. Every stretch given gets one answer."
 )
 SCHEMA = {
     "type": "object",
@@ -572,7 +571,8 @@ def export(folder: Path, out: Path | None = None, day: date | None = None) -> di
             f"Public notes for {len(groups):,} approved public stress adjustments that had none "
             "(the box's noteless-ratings.jsonl.gz). Note only: each group is its rows' exact "
             "value with public_note added, which load_access_overrides applies as an in-place "
-            "update. Load only after the owner confirms this file, dry run first."
+            "update. These notes go public on load. Load only after the owner confirms this "
+            "file, dry run first."
         ),
         "groups": groups,
     }
