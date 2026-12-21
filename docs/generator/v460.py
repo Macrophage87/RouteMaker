@@ -72,7 +72,18 @@ _BLAZE = common.next_map(
     "Trail names show in their blaze color where OpenStreetMap records it.",
 )
 
-R_BLAZES = {"trails": [(_PURPLE, _PURPLE + " " + _BLAZE, 1)]}
+# Trail names lost their purple (Stephen, 2026-12-21: "No blaze should get the standard black on white").
+R_BLAZES = {
+    "trails": [
+        ("named along the line in purple from", "named along the line from", 1),
+        (_PURPLE, "zoom 10, and from zoom 15 every other path too. " + _BLAZE, 1),
+    ],
+    "accessibility": [
+        (", with paths in the\nmajor-trail names' purple, and darker", ", and darker", 1),
+        ("named along the line in purple, from", "named along the line, from", 1),
+        ("every path's name is purple too.", "every path is named too.", 1),
+    ],
+}
 
 
 def _replace(name: str, html: str, table: dict) -> str:
