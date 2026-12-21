@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as spec from "@maplibre/maplibre-gl-style-spec";
-import { BLAZE_LABEL, MTB_LABEL, MTB_LEVELS, ROAD_LABEL, TRAIL_LABEL, contrastRatio, mtbLabelLayers, trailLabelLayers, trailLabelPaint } from "./stressStyle.js";
+import { BLAZE_LABEL, MTB_LABEL, ROAD_LABEL, TRAIL_LABEL, contrastRatio, mtbLabelLayers, trailLabelLayers, trailLabelPaint } from "./stressStyle.js";
 
 function evaluate(expression: unknown, property: "text-color" | "text-halo-color", properties: Record<string, unknown>): string {
   const compiled = spec.expression.createExpression(expression as never, spec.latest.paint_symbol[property] as never, `layers[0].paint.${property}` as never);
@@ -56,12 +56,14 @@ test("with no blaze, or one the map does not know, a trail's name keeps its own 
   assert.deepEqual(layer.paint, trailLabelPaint(false));
 });
 
-test("a mountain-bike trail's name is in its blaze, else its level's color; its signs and line are untouched", () => {
+test("a mountain-bike trail's name is in its blaze, else the street names' grey, never its level's color", () => {
   const [label] = mtbLabelLayers("stress", "weekday_offpeak", false) as { paint: Record<string, unknown> }[];
   const colour = (properties: Record<string, unknown>) => evaluate(label.paint["text-color"], "text-color", properties);
   const halo = (properties: Record<string, unknown>) => evaluate(label.paint["text-halo-color"], "text-halo-color", properties);
   assert.equal(colour({ mtb_level: 2, blaze: "red" }), BLAZE_LABEL.light.red);
-  assert.equal(colour({ mtb_level: 2 }), MTB_LEVELS.find((l: { level: number }) => l.level === 2).color);
+  // A blue (level 2) trail with no blaze must not read as a blue blaze.
+  assert.equal(colour({ mtb_level: 2 }), ROAD_LABEL.color);
+  assert.notEqual(colour({ mtb_level: 2 }), colour({ mtb_level: 2, blaze: "blue" }));
   assert.equal(halo({ blaze: "yellow" }), BLAZE_LABEL.darkHalo);
   assert.equal(halo({ blaze: "blue" }), MTB_LABEL.halo);
   for (const blaze of BLAZES) assert.ok(contrastRatio(colour({ blaze }), halo({ blaze })) >= 4.5, blaze);

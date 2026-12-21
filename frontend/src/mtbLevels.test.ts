@@ -26,6 +26,7 @@ import {
   MTB_MIN_ZOOM,
   MTB_TRAIL,
   MTB_TRAIL_LAYER_ID,
+  ROAD_LABEL,
   contrastRatio,
   isMtbLayerId,
   mtbLevelCasingLayerId,
@@ -33,6 +34,7 @@ import {
   mtbLabelColor,
   mtbLabelLayers,
   mtbLevelPaint,
+  mtbOverviewPaint,
   mtbSignImageId,
   mtbSignLayers,
   mtbSigns,
@@ -293,18 +295,19 @@ test("only named mountain-bike trails are labelled, rated or not, in every ride 
   assert.equal(draws(routable[MTB_LABEL_LAYER_ID], MTB_LABEL_LAYER_ID, { mtb: true, name: "X" }), false);
 });
 
-test("a name is in its line's colour, each 4.5:1 or more against the white halo, darker grey with the accessibility switch", () => {
+test("with no blaze, a name is in the street names' grey whatever its level, 4.5:1 or more on the white halo; the overview line keeps the level's colour", () => {
+  // Not the level's colour: a blue (level 2) trail's name would read as a blue blaze (blazeLabels.test.ts).
+  const expression = mtbLabelColor();
+  for (const properties of [{}, ...(MTB_LEVELS as Shape[]).map((l) => ({ mtb_level: l.level }))]) {
+    const colour = labelColour(expression, properties);
+    assert.equal(colour, ROAD_LABEL.color);
+    assert.ok(contrastRatio(colour, MTB_LABEL.halo) >= 4.5, `${contrastRatio(colour, MTB_LABEL.halo).toFixed(2)}:1`);
+  }
   for (const strong of [false, true]) {
-    const expression = mtbLabelColor(strong);
-    for (const shape of MTB_LEVELS as Shape[]) {
-      const colour = labelColour(expression, { mtb_level: shape.level });
-      assert.equal(colour, shape.color);
-      assert.ok(contrastRatio(colour, MTB_LABEL.halo) >= 4.5, `level ${shape.level} ${contrastRatio(colour, MTB_LABEL.halo).toFixed(2)}:1`);
-    }
-    const unrated = labelColour(expression, {});
-    assert.equal(unrated, strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color);
-    assert.ok(contrastRatio(unrated, MTB_LABEL.halo) >= 4.5);
+    const line = mtbOverviewPaint(strong)["line-color"];
+    for (const shape of MTB_LEVELS as Shape[]) assert.equal(labelColour(line, { mtb_level: shape.level, blaze: "red" }), shape.color);
+    assert.equal(labelColour(line, { blaze: "red" }), MTB_TRAIL.strongColor);
   }
   const [label] = mtbLabelLayers("stress", "weekday_offpeak", false) as Symbol[];
-  assert.deepEqual(label.paint["text-color"], mtbLabelColor(false));
+  assert.deepEqual(label.paint["text-color"], mtbLabelColor());
 });

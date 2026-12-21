@@ -1783,7 +1783,7 @@ export function mtbOverviewPaint(strong = accessibilityOn()) {
   const [low, high] = strong ? MTB_OVERVIEW.strongWidth : MTB_OVERVIEW.width;
   return {
     // The darker brown in both strengths: the plain one is the contour lines' (lib/topoLines.ts), which Mountain Bike turns on.
-    "line-color": mtbLabelColor(true),
+    "line-color": mtbLevelColor(true),
     "line-width": ["interpolate", ["linear"], ["zoom"], MTB_MODE_MIN_ZOOM, low, MTB_MIN_ZOOM - 1, high],
   };
 }
@@ -2023,9 +2023,18 @@ export function mtbLevelPaint(level, strong = accessibilityOn()) {
   };
 }
 
-/** The names' text colour: the trail's blaze (BLAZE_LABEL), else the level's colour, or the unrated trails' grey (darker with the accessibility switch). */
-export function mtbLabelColor(strong = accessibilityOn()) {
-  return blazeTextColor(["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, l.color]), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color]);
+/** A trail's level colour, or the unrated trails' brown (darker with the accessibility switch): the overview line's. */
+export function mtbLevelColor(strong = accessibilityOn()) {
+  return ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, l.color]), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color];
+}
+
+/**
+ * The names' text colour: the trail's blaze (BLAZE_LABEL), else the street names' grey. Not the level's colour: the
+ * levels are green, blue, black and red like the blazes, so an unblazed blue trail's name would read as a blue blaze.
+ * The line and sign still show the level.
+ */
+export function mtbLabelColor() {
+  return blazeTextColor(ROAD_LABEL.color);
 }
 
 /** The names' layer (2026-10-10): along each named mountain-bike trail, from zoom 15, thinned by collision. */
@@ -2047,7 +2056,7 @@ export function mtbLabelLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
         "text-max-angle": MTB_LABEL.maxAngle,
         "text-padding": MTB_LABEL.padding,
       },
-      paint: { "text-color": mtbLabelColor(strong), "text-halo-color": blazeHaloColor(MTB_LABEL.halo), "text-halo-width": MTB_LABEL.haloWidth },
+      paint: { "text-color": mtbLabelColor(), "text-halo-color": blazeHaloColor(MTB_LABEL.halo), "text-halo-width": MTB_LABEL.haloWidth },
     },
   ];
 }
