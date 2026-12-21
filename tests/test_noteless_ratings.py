@@ -124,6 +124,10 @@ def test_lists_each_shown_noteless_stretch_once_with_its_ways_and_facts(rated, t
     assert "setting" in facts
     assert item["panel_says"] and "45 mph" in item["panel_says"]
     assert "1 stretches, 2 ways" in out.getvalue()
+    assert [(r["osm_way_id"], r["source"], r["value"]["half"]) for r in item["override_rows"]] == [
+        (10, "file", True),
+        (11, "file", True),
+    ]
 
     summary = json.loads((tmp_path / "noteless-ratings-summary.json").read_text())
     assert summary["stretches"] == 1 and summary["ways"] == 2 and summary["pieces"] == 3

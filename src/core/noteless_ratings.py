@@ -12,7 +12,8 @@ Read from:
 
 - **The override table** (`public.override`): approved rows not superseded, kind `stress`, whose
   value is public, its note approved, and has no `public_note`. One adjustment may span ways:
-  its tier, half, floor, category and display are its rows' (they share them).
+  its tier, half, floor, category and display are its first row's; every row is carried as it
+  is (`override_rows`: way, exact value, source), for a note-only change.
 - **The segment table** (`{schema}.segment`; `--schema live` on the box before its export renames
   it): every row carrying such an adjustment with no note written, so only stretches on the map
   are listed. The facts are the panel's own (`core.segment_info.road_facts`), from the longest
@@ -105,11 +106,14 @@ def _rows(schema: str) -> Iterator[dict]:
     select = ", ".join(f"s.{c}" for c in columns)
     sql = f"""
         WITH o AS (
-            SELECT DISTINCT ON (value->>'adjustment_id') value->>'adjustment_id' AS adj, value
+            SELECT value->>'adjustment_id' AS adj,
+                   json_agg(json_build_object(
+                       'osm_way_id', osm_way_id, 'value', value, 'source', source
+                   ) ORDER BY osm_way_id, id) AS override_rows
             FROM override WHERE {_NOTELESS} AND {_SHOWN}
-            ORDER BY value->>'adjustment_id', id
+            GROUP BY 1
         )
-        SELECT {select}, o.value AS override_value,
+        SELECT {select}, o.override_rows,
                ST_Length(s.geometry::geography) AS length_m,
                ST_X(ST_StartPoint(s.geometry)) AS lon, ST_Y(ST_StartPoint(s.geometry)) AS lat
         FROM {schema}.segment AS s JOIN o ON o.adj = s.stress_adjustment_id
@@ -123,8 +127,8 @@ def _rows(schema: str) -> Iterator[dict]:
         names = [d[0] for d in cursor.description]
         for row in cursor:
             out = dict(zip(names, row, strict=True))
-            if isinstance(out["override_value"], str):
-                out["override_value"] = json.loads(out["override_value"])
+            if isinstance(out["override_rows"], str):
+                out["override_rows"] = json.loads(out["override_rows"])
             yield out
 
 
@@ -192,7 +196,8 @@ def _name(row: dict, tags: dict[str, str]) -> str | None:
 
 def item(group: list[dict], tags: dict[int, dict[str, str]]) -> dict:
     """One adjustment's line."""
-    value = group[0]["override_value"]
+    rows = group[0]["override_rows"]
+    value = rows[0]["value"]
     ways: dict[int, dict] = {}
     longest: dict[int, dict] = {}
     for row in group:
@@ -240,6 +245,10 @@ def item(group: list[dict], tags: dict[int, dict[str, str]]) -> dict:
         "panel_says": si.own_evidence_words(main),
         "facts": facts,
         "ways": out_ways,
+        # The override rows themselves, exactly, for a note-only change: a file that loads the
+        # same value with a `public_note` updates each in place (`load_access_overrides`,
+        # `update`). Their ways may differ from the map's where OSM split a way since.
+        "override_rows": rows,
     }
 
 

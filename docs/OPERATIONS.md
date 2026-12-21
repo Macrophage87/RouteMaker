@@ -10991,6 +10991,18 @@ home in `out/`, named on `extras=` and in `SHA256SUMS`; `import-result.sh` says 
 A failure is a warning. By hand, anywhere with the live table:
 `./manage.py noteless_ratings --out <folder> [--pbf <extract>]`.
 
+**Writing the notes** (`manage.py note_batch`, `core.note_batch`; where it runs is the owner's
+pick): put the box's `noteless-ratings.jsonl.gz` in a work folder on a host with the database,
+the `anthropic` package and Claude credentials (as for "Junction ratings through the API"), then
+`note_batch estimate`, `submit` (month cap $20, our default; `--cap`), `collect` until no batch
+is running, `submit` again for the flagged ones, and `export`. Claude Sonnet 5.5 writes one
+sentence a stretch from the panel's facts; each note is checked against the loader's rule (at
+most 200 characters, none of the refused words) and 30 words. `export` writes
+`export/<day>-noteless-notes.json`, the rows' exact values plus `public_note`, which
+`load_access_overrides` applies as in-place updates; stretches with a road-panel row or rows that
+differ are listed in `export-skipped.tsv`. **Loading is the owner's step**: dry run, show it,
+`--confirm` only after he confirms that file.
+
 ### The beta server from the same run
 
 A run can also feed the beta server directly, with no `ship-data.sh` from here. Start the
