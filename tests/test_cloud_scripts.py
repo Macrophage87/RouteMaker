@@ -35,6 +35,14 @@ pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash
 FAKE_AWS = r"""#!/usr/bin/env bash
 printf 'aws %s\n' "$*" >>"$FAKE_DIR/calls.log"
 [ "$1" = --profile ] && shift 2
+# box-anthropic-token.sh: STS mints a token, its count in the middle part. FAKE_DIR/sts_fails:
+# it fails, as it does with the account's outbound web identity federation off.
+if [ "$1" = sts ]; then
+  [ -e "$FAKE_DIR/sts_fails" ] && {
+    echo "An error occurred (OutboundWebIdentityFederationDisabledException)" >&2; exit 254; }
+  n=$(( $(cat "$FAKE_DIR/sts_n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$FAKE_DIR/sts_n"
+  echo "eyJhbGciOiJSUzI1NiJ9.eyJuIjo$n.c2ln"; exit 0
+fi
 map() { case "$1" in s3://*) echo "$FAKE_S3/${1#s3://}" ;; *) echo "$1" ;; esac; }
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
@@ -136,6 +144,25 @@ root=$(sed -n 's/^DATA_ROOT=//p' .env 2>/dev/null | tail -n1)
 case "$1" in
   ps) cat "$FAKE_DIR/offroad_running" 2>/dev/null; exit 0 ;;
   run)
+    # note_batch run (box-rebuild.sh --notes): records the token and the state it was given,
+    # then writes what the real one does into the folder mounted at /notes.
+    # FAKE_DIR/notes_fails: it fails.
+    case "$*" in *"note_batch run"*)
+      for a in "$@"; do case "$a" in
+        *:/notes) notes=${a%:/notes} ;;
+        *:/run/anthropic:ro) tokens=${a%:/run/anthropic:ro} ;;
+      esac; done
+      cat "$tokens/token" >"$FAKE_DIR/token_seen" 2>/dev/null
+      cat "$notes/state.json" >"$FAKE_DIR/state_seen" 2>/dev/null
+      [ -e "$FAKE_DIR/notes_fails" ] && { echo "CommandError: no credentials" >&2; exit 1; }
+      mkdir -p "$notes/export" "$notes/requests"
+      echo '{"version": 1, "groups": []}' >"$notes/export/2026-12-21-noteless-notes.json"
+      echo '{"id": "x", "why": "missing"}' >"$notes/flagged.jsonl"
+      echo '{"month": "2026-12", "spent_usd": 1.25, "batches": {}}' >"$notes/state.json"
+      echo "2026-12-21T10:00:00Z 1 stretches asked in 1 batch(es)" >"$notes/cost.txt"
+      echo '{"requests": {}}' >"$notes/requests/msgbatch_1.json"
+      exit 0 ;;
+    esac
     # install_reference_data.py --census-blocks (box-rebuild.sh --census): it writes
     # setting.json under the folder mounted at /census-out. FAKE_DIR/census_fails: it fails.
     case "$*" in *install_reference_data.py*)
@@ -206,7 +233,8 @@ case "$1" in
         [ -e "$FAKE_DIR/noteless_fails" ] && { echo "noteless_ratings: no table" >&2; exit 1; }
         mkdir -p "$root/rebuild/noteless"
         echo '{"adjustment_id": "x"}' | gzip >"$root/rebuild/noteless/noteless-ratings.jsonl.gz"
-        echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json" ;;
+        echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json"
+        echo '{"adjustment_id": "y"}' | gzip >"$root/rebuild/noteless/unshown-notes.jsonl.gz" ;;
       *"manage.py build_climbs"* | *"manage.py build_intervals"*)
         # FAKE_DIR/<what>_fails: that builder fails.
         what=${all#*manage.py build_}; what=${what%% *}
@@ -1972,7 +2000,15 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
 
 
 @pytest.mark.parametrize(
-    "script", [SEND, BOX, IMPORT, REPO / "scripts" / "cloud" / "box-extra.sh"], ids=lambda p: p.name
+    "script",
+    [
+        SEND,
+        BOX,
+        IMPORT,
+        REPO / "scripts" / "cloud" / "box-extra.sh",
+        REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
+    ],
+    ids=lambda p: p.name,
 )
 def test_each_script_parses_and_shellcheck_is_clean_when_available(script: Path) -> None:
     assert subprocess.run(["bash", "-n", str(script)]).returncode == 0
@@ -2716,13 +2752,13 @@ def tar_names(path: Path) -> list[str]:
     return sorted(n.removeprefix("./") for n in listed.stdout.split() if not n.endswith("/"))
 
 
-def box_run_with_extract(fake, home, *extra: str):
+def box_run_with_extract(fake, home, *extra: str, **env: str):
     _, home_data = home
     (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("succeeded\n")
     built_tiles(fake.root / "box" / "data")
-    return box(fake, *extra)
+    return box(fake, *extra, **env)
 
 
 def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_rename(
@@ -2759,8 +2795,8 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
         "places/src/core/geodata/barriers.json",
     ], "only the changed files, with the report and the census"
     assert (
-        "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json after-build.tar\n"
-        in (out / "MANIFEST.txt").read_text()
+        "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json unshown-notes.jsonl.gz "
+        "after-build.tar\n" in (out / "MANIFEST.txt").read_text()
     )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
@@ -2802,6 +2838,7 @@ def test_the_box_lists_the_noteless_ratings_and_sends_them_home(fake, home) -> N
     assert (out / "noteless-ratings.jsonl.gz").is_file()
     sums = (out / "SHA256SUMS").read_text()
     assert " noteless-ratings.jsonl.gz\n" in sums and " noteless-ratings-summary.json\n" in sums
+    assert " unshown-notes.jsonl.gz\n" in sums
     assert re.search(
         r"^extras=.*noteless-ratings\.jsonl\.gz", (out / "MANIFEST.txt").read_text(), re.M
     )
@@ -2849,7 +2886,7 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
     assert (
         "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
-        "after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "unshown-notes.jsonl.gz after-build.tar\n" in (out / "MANIFEST.txt").read_text()
     )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
 
@@ -3286,6 +3323,212 @@ def test_census_is_off_by_default(fake, home, extras_env) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     assert "install_reference_data.py" not in fake.calls() and "curl" not in fake.calls()
     assert not (fake.in_bucket("out") / "setting.json").exists()
+
+
+# --- the notes for the noteless ratings (--notes), signed in as the box ----------------------
+
+TOKEN_SCRIPT = REPO / "scripts" / "cloud" / "box-anthropic-token.sh"
+NOTES_IDS = ("--notes-rule", "fdrl_box", "--notes-org", "org-1", "--notes-workspace", "wrkspc_1")
+
+
+def notes_run(fake, home, *extra: str, **env: str):
+    env.setdefault("CLOUD_TOKEN_DIR", str(fake.root / "shm" / "anthropic"))
+    return box_run_with_extract(fake, home, "--notes", *NOTES_IDS, *extra, **env)
+
+
+def _notes_cache(fake) -> Path:
+    return fake.bucket / "bucket" / "rebuild-checkpoints" / "cache" / "notes"
+
+
+def test_notes_are_written_on_the_box_signed_in_as_the_box_and_sent_home(fake, home) -> None:
+    done, _ = notes_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    sts = next(line for line in calls.splitlines() if " sts " in f" {line} ")
+    assert "sts get-web-identity-token --region " in sts
+    assert "--audience https://api.anthropic.com --signing-algorithm RS256" in sts
+    writer = next(line for line in calls.splitlines() if "note_batch run" in line)
+    tokens = fake.root / "shm" / "anthropic"
+    for part in (
+        "compose run --rm --no-deps -T --user",
+        "-e ANTHROPIC_FEDERATION_RULE_ID=fdrl_box -e ANTHROPIC_ORGANIZATION_ID=org-1",
+        "-e ANTHROPIC_IDENTITY_TOKEN_FILE=/run/anthropic/token",
+        "-e ANTHROPIC_WORKSPACE_ID=wrkspc_1",
+        f"-v {tokens}:/run/anthropic:ro",
+        "worker ./manage.py note_batch run --dir /notes --state-file /notes/state.json "
+        "--own-signin --wait-s 10800",
+    ):
+        assert part in writer, part
+    assert "SERVICE_ACCOUNT" not in writer, "only the ids given"
+    # After the list it writes from, before the export renames the table.
+    assert calls.index("noteless_ratings") < calls.index("sts get-web-identity-token")
+    assert calls.index("note_batch run") < calls.index("ALTER SCHEMA live RENAME TO staging")
+    # The writer had a fresh token; none is left behind.
+    assert (fake.dir / "token_seen").read_text().startswith("eyJhbGciOiJSUzI1NiJ9.")
+    assert not (tokens / "token").exists()
+    out = fake.in_bucket("out")
+    for name in ("noteless-notes.json", "notes-flagged.jsonl", "notes-cost.txt", "notes-work.tar"):
+        assert (out / name).is_file(), name
+        assert f" {name}\n" in (out / "SHA256SUMS").read_text(), name
+        assert re.search(rf"^extras=.*{re.escape(name)}", (out / "MANIFEST.txt").read_text(), re.M)
+    assert (out / "noteless-notes.json").read_text() == '{"version": 1, "groups": []}\n'
+    work = tar_names(out / "notes-work.tar")
+    assert "state.json" in work and "requests/msgbatch_1.json" in work
+    assert "noteless-ratings.jsonl.gz" not in work, "the list is in out/ already"
+    # The month's spend, kept for the next run's cap.
+    spend = json.loads((_notes_cache(fake) / "spend.json").read_text())
+    assert spend == {"month": "2026-12", "spent_usd": 1.25}
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+
+
+def test_notes_start_from_the_spend_kept_in_the_bucket_but_keep_a_runs_own_state(
+    fake, home
+) -> None:
+    _notes_cache(fake).mkdir(parents=True)
+    (_notes_cache(fake) / "spend.json").write_text('{"month": "2026-12", "spent_usd": 7.5}')
+
+    done, _ = notes_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert json.loads((fake.dir / "state_seen").read_text())["spent_usd"] == 7.5
+
+    # Carried on after a reclaim: the run's own state (its batches out) is what it reads.
+    work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
+    (work / "notes" / "state.json").write_text('{"month": "2026-12", "batches": {"b1": {}}}')
+    for step in ("notes", "export", "upload"):
+        (work / "state" / f"{step}.done").unlink()
+    (fake.dir / "powered_off").unlink()
+    again, _ = box(fake, CLOUD_TOKEN_DIR=str(fake.root / "shm" / "anthropic"))
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert json.loads((fake.dir / "state_seen").read_text())["batches"] == {"b1": {}}
+
+
+def test_a_failing_note_writer_is_a_warning_and_the_run_still_uploads(fake, home) -> None:
+    (fake.dir / "notes_fails").touch()
+
+    done, _ = notes_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no notes from this run: note_batch run failed" in done.stdout
+    out = fake.in_bucket("out")
+    assert not (out / "noteless-notes.json").exists()
+    assert (out / "SHA256SUMS").is_file() and "sudo poweroff" in fake.calls()
+
+
+def test_no_token_from_sts_is_a_warning_and_nothing_is_asked(fake, home) -> None:
+    (fake.dir / "sts_fails").touch()
+
+    done, _ = notes_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no notes from this run: the box could not mint its Claude sign-in" in (
+        done.stdout
+    )
+    assert "OutboundWebIdentityFederationDisabledException" in done.stdout
+    assert "note_batch" not in fake.calls()
+    assert (fake.in_bucket("out") / "SHA256SUMS").is_file()
+
+
+def test_notes_need_the_rule_and_organization_ids(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    done, _ = box(fake, "--notes", "--notes-rule", "fdrl_box")
+    assert done.returncode == 2 and "--notes needs --notes-rule and --notes-org" in done.stderr
+    done, _ = box(fake, "--notes", "--notes-rule", "fdrl box", "--notes-org", "o")
+    assert done.returncode == 2 and "takes an id of letters" in done.stderr
+
+
+def test_notes_are_off_by_default(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert " sts " not in fake.calls() and "note_batch" not in fake.calls()
+    assert not (fake.in_bucket("out") / "notes-cost.txt").exists()
+
+
+# --- box-anthropic-token.sh: the box's identity token, against a stand-in aws -------------
+
+STUB_AWS = r"""#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_DIR/calls.log"
+n=$(( $(cat "$STUB_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$STUB_DIR/n"
+case "$(cat "$STUB_DIR/answer" 2>/dev/null || echo token)" in
+  token) echo "aGVhZA.Ym9keS$n.c2ln" ;;
+  none) echo None ;;
+  fail) echo "Unknown options: get-web-identity-token" >&2; exit 252 ;;
+esac
+"""
+
+
+@pytest.fixture
+def stub_aws(tmp_path):
+    path = tmp_path / "aws"
+    path.write_text(STUB_AWS)
+    path.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("AWS_REGION", "AWS_DEFAULT_REGION")}
+    env.update(CLOUD_AWS=str(path), STUB_DIR=str(tmp_path))
+    return tmp_path, env
+
+
+def token_script(env, *args):
+    return subprocess.run(
+        ["bash", str(TOKEN_SCRIPT), *args], env=env, capture_output=True, text=True, timeout=60
+    )
+
+
+def test_the_token_request_is_sts_for_anthropic_in_the_boxs_region(stub_aws) -> None:
+    root, env = stub_aws
+    folder = root / "tokens"
+
+    done = token_script({**env, "AWS_DEFAULT_REGION": "us-west-2"}, "once", str(folder))
+
+    assert done.returncode == 0, done.stderr
+    assert (root / "calls.log").read_text() == (
+        "sts get-web-identity-token --region us-west-2 --audience https://api.anthropic.com "
+        "--signing-algorithm RS256 --duration-seconds 1800 --query WebIdentityToken "
+        "--output text\n"
+    )
+    assert (folder / "token").read_text() == "aGVhZA.Ym9keS1.c2ln", "no newline: the token alone"
+    assert (folder / "token").stat().st_mode & 0o777 == 0o600
+    assert folder.stat().st_mode & 0o777 == 0o700
+    token_script({**env, "CLOUD_STS_REGION": "eu-west-1"}, "once", str(folder))
+    token_script(env, "once", str(folder))
+    regions = [line.split()[3] for line in (root / "calls.log").read_text().splitlines()]
+    assert regions == ["us-west-2", "eu-west-1", "us-east-1"]
+
+
+@pytest.mark.parametrize("answer", ["fail", "none"])
+def test_no_token_keeps_the_old_one_and_says_why(stub_aws, answer) -> None:
+    root, env = stub_aws
+    folder = root / "tokens"
+    assert token_script(env, "once", str(folder)).returncode == 0
+    (root / "answer").write_text(answer)
+
+    done = token_script(env, "once", str(folder))
+
+    assert done.returncode == 1
+    assert (folder / "token").read_text() == "aGVhZA.Ym9keS1.c2ln"
+    why = "Unknown options" if answer == "fail" else "not a token"
+    assert why in done.stdout
+
+
+def test_the_loop_rewrites_the_token_until_its_parent_ends(stub_aws) -> None:
+    root, env = stub_aws
+    folder = root / "tokens"
+    parent = subprocess.Popen(["sleep", "4"])
+    loop = subprocess.Popen(
+        ["bash", str(TOKEN_SCRIPT), "loop", str(folder), "--every", "1"]
+        + ["--while-pid", str(parent.pid)],
+        env=env, stdout=subprocess.PIPE, text=True,
+    )  # fmt: skip
+    parent.wait()  # reaped, so the loop sees it gone
+    stdout, _ = loop.communicate(timeout=60)
+
+    assert loop.returncode == 0
+    assert "has ended; stopping" in stdout
+    minted = int((root / "n").read_text())
+    assert 2 <= minted <= 5, minted
+    assert (folder / "token").read_text() == f"aGVhZA.Ym9keS{minted}.c2ln"
 
 
 def _meminfo(fake, kib: int) -> Path:

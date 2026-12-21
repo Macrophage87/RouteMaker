@@ -246,3 +246,129 @@ def test_the_command_estimates_and_refuses_a_folder_without_the_list(tmp_path):
     assert "2 stretches in 1 requests" in out.getvalue()
     with pytest.raises(CommandError, match="noteless-ratings.jsonl.gz"):
         call_command("note_batch", "status", "--dir", str(tmp_path / "none"))
+
+
+# --- run: the cloud box's one process, its state in a file ----------------------------------
+
+
+class Batches(Client):
+    """Batches whose answers are given per batch; `running` ones have not ended."""
+
+    def __init__(self, by_batch=None):
+        super().__init__()
+        self.by_batch = by_batch or {}
+        self.running: set[str] = set()
+
+    def retrieve(self, batch_id):
+        status = "in_progress" if batch_id in self.running else "ended"
+        return SimpleNamespace(processing_status=status)
+
+    def results(self, batch_id):
+        for cid, reply in self.by_batch.get(batch_id, {}).items():
+            yield SimpleNamespace(
+                custom_id=cid, result=SimpleNamespace(type="succeeded", message=reply)
+            )
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += seconds
+
+
+def test_run_asks_again_the_flagged_then_exports_with_its_state_in_a_file(tmp_path):
+    # No database marker: with --state-file the run never touches it.
+    folder = folder_with(tmp_path, [item("a"), item("b")])
+    store = folder / "state.json"
+    client = Batches(
+        {
+            "msgbatch_1": {"r00000": message([{"id": "a", "note": GOOD}])},
+            "msgbatch_2": {"r00000": message([{"id": "b", "note": GOOD}])},
+        }
+    )
+    lines = []
+
+    done = nb.run(client, folder, store=store, log=lines.append, sleep=lambda s: None)
+
+    assert len(client.created) == 2
+    assert '"id":"b"' in client.created[1][0]["params"]["messages"][0]["content"]
+    assert '"id":"a"' not in client.created[1][0]["params"]["messages"][0]["content"]
+    assert done.accepted == 2 and done.flagged == 1 and done.batches == ["msgbatch_1", "msgbatch_2"]
+    found = json.loads(store.read_text())
+    assert set(found["batches"]) == {"msgbatch_1", "msgbatch_2"} and found["spent_usd"] > 0
+    assert done.exported["groups"] == 2
+    cost = (folder / "cost.txt").read_text()
+    assert "2 notes accepted" in cost and f"spent in {found['month']}" in cost
+    assert "0 batch(es) still running" in cost
+
+
+def test_run_after_a_stop_collects_what_is_out_and_sends_nothing_twice(tmp_path):
+    folder = folder_with(tmp_path, [item("a")])
+    store = folder / "state.json"
+    client = Batches({"msgbatch_1": {"r00000": message([{"id": "a", "note": GOOD}])}})
+    nb.submit(client, folder, nb.asks(nb.candidates(folder, nb.state(store=store))), store=store)
+
+    done = nb.run(client, folder, store=store, sleep=lambda s: None)
+
+    assert len(client.created) == 1, "the stretch out in a batch is not asked again"
+    assert done.accepted == 1 and nb.read_notes(folder)["a"]["note"] == GOOD
+
+
+def test_run_stops_at_its_time_limit_and_keeps_the_batch_out_for_later(tmp_path):
+    folder = folder_with(tmp_path, [item("a")])
+    store = folder / "state.json"
+    client = Batches()
+    client.running.add("msgbatch_1")
+    clock = Clock()
+
+    done = nb.run(
+        client, folder, store=store, wait_s=900, poll_s=300, sleep=clock.sleep, clock=clock
+    )
+
+    assert done.still_running == ["msgbatch_1"] and 900 <= clock.t < 1300
+    assert json.loads(store.read_text())["batches"]["msgbatch_1"]["collected"] is False
+    assert "1 batch(es) still running" in (folder / "cost.txt").read_text()
+    assert done.exported["groups"] == 0
+
+
+def test_run_over_the_month_cap_sends_nothing_and_says_why(tmp_path):
+    folder = folder_with(tmp_path, [item("a")])
+    store = folder / "state.json"
+    found = nb.state(store=store)
+    found["spent_usd"] = nb.MONTH_CAP_USD
+    nb.save(found, store)
+    client = Batches()
+
+    nb.run(client, folder, store=store, sleep=lambda s: None)
+
+    assert client.created == []
+    assert "would pass the month cap" in (folder / "cost.txt").read_text()
+
+
+def test_the_run_command_with_its_own_signin_has_no_quiet_windows(tmp_path, monkeypatch):
+    from core import junction_batch as jb
+    from core.management.commands import junction_batch as jbc
+
+    folder = folder_with(tmp_path, [item("a")])
+    client = Batches({"msgbatch_1": {"r00000": message([{"id": "a", "note": GOOD}])}})
+    made = []
+
+    def caller(log):
+        made.append(jb.Caller(lambda: client, log=log))
+        return made[-1]
+
+    monkeypatch.setattr(jbc, "_caller", caller)
+    out = io.StringIO()
+    call_command(
+        "note_batch", "run", "--dir", str(folder), "--state-file", str(folder / "state.json"),
+        "--own-signin", "--poll-s", "1", stdout=out,
+    )  # fmt: skip
+
+    assert made[0].windows == []
+    assert "1 notes accepted" in out.getvalue() and "Load only after the owner" in out.getvalue()
+    assert (folder / "state.json").is_file()

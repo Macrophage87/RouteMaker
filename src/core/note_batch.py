@@ -27,7 +27,13 @@ state in one `BikeshareFeedCache` row (`KEY`).
   Loading the file is the owner's step, after the dry run.
 
 Files in the work folder (`--dir`): `noteless-ratings.jsonl.gz` (from the box's out/),
-`requests/<batch>.json`, `notes.jsonl` (each accepted note), `flagged.jsonl` and `export/`.
+`requests/<batch>.json`, `notes.jsonl` (each accepted note), `flagged.jsonl` and `export/`;
+`run`'s `cost.txt`; and with `--state-file` (the cloud box, `box-rebuild.sh --notes`) the state
+itself, in place of the database row.
+
+- **Run** (`run`): everything above in one process within a time limit, for the cloud box: one
+  process is one token exchange per refresh, where separate commands would each present the
+  same single-use identity token.
 """
 
 from __future__ import annotations
@@ -35,7 +41,8 @@ from __future__ import annotations
 import gzip
 import json
 import re
-from collections.abc import Iterable, Iterator, Mapping
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -241,9 +248,18 @@ def _append(path: Path, rows: Iterable[Mapping]) -> None:
 # --- State and spend -------------------------------------------------------------------------
 
 
-def state(now=None) -> dict:
-    row = BikeshareFeedCache.objects.filter(key=KEY).first()
-    found = dict(row.payload or {}) if row and isinstance(row.payload, dict) else {}
+def state(now=None, store: Path | None = None) -> dict:
+    """The batches out, the tries and the month's spend: in one `BikeshareFeedCache` row, or in
+    the JSON file `store` where given (the cloud box, whose database is the run's own)."""
+    if store is not None:
+        try:
+            found = json.loads(store.read_text(encoding="utf-8")) if store.is_file() else {}
+        except ValueError:
+            found = {}
+        found = found if isinstance(found, dict) else {}
+    else:
+        row = BikeshareFeedCache.objects.filter(key=KEY).first()
+        found = dict(row.payload or {}) if row and isinstance(row.payload, dict) else {}
     month = (now or timezone.now()).strftime("%Y-%m")
     if found.get("month") != month:
         found.update(month=month, spent_usd=0.0)
@@ -252,7 +268,12 @@ def state(now=None) -> dict:
     return found
 
 
-def save(found: dict) -> None:
+def save(found: dict, store: Path | None = None) -> None:
+    if store is not None:
+        part = store.with_name(store.name + ".part")
+        part.write_text(json.dumps(found, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        part.replace(store)
+        return
     BikeshareFeedCache.objects.update_or_create(
         key=KEY, defaults={"payload": found, "fetched_at": timezone.now()}
     )
@@ -335,10 +356,16 @@ class OverCap(Exception):
     pass
 
 
-def submit(client, folder: Path, requests: list[list[dict]], cap: float = MONTH_CAP_USD):
+def submit(
+    client,
+    folder: Path,
+    requests: list[list[dict]],
+    cap: float = MONTH_CAP_USD,
+    store: Path | None = None,
+):
     """Submit the requests as batches after checking the month cap; returns the batch ids."""
     caller = jb.as_caller(client)
-    found = state()
+    found = state(store=store)
     total = estimate(requests)
     spent = float(found.get("spent_usd") or 0.0)
     out = sum(b.get("estimate_usd", 0.0) for b in found["batches"].values() if not b["collected"])
@@ -366,7 +393,7 @@ def submit(client, folder: Path, requests: list[list[dict]], cap: float = MONTH_
             "stretches": sum(len(v) for v in part),
             "estimate_usd": round(sum(total.shares[start : start + len(part)]), 4),
         }
-        save(found)
+        save(found, store)
         made.append(batch.id)
     return made
 
@@ -419,11 +446,11 @@ def ask_now(client, items: list[dict]):
     )
 
 
-def collect(client, folder: Path) -> Collected:
+def collect(client, folder: Path, store: Path | None = None) -> Collected:
     """Read every ended batch not yet collected: keep the notes that pass, flag the rest, count
     the spend; ask a declined request again at once."""
     caller = jb.as_caller(client)
-    found = state()
+    found = state(store=store)
     done = Collected()
     refused: list[list[str]] = []
     for batch_id, batch in found["batches"].items():
@@ -452,7 +479,7 @@ def collect(client, folder: Path) -> Collected:
         batch["collected"] = True
         batch["cost_usd"] = round(done.usd - before, 4)
         found["spent_usd"] = round(float(found.get("spent_usd") or 0.0) + done.usd - before, 4)
-        save(found)
+        save(found, store)
     for ids in refused:
         before = done.usd
         try:
@@ -464,12 +491,12 @@ def collect(client, folder: Path) -> Collected:
         done.refused += 1
         _take(folder, found, done, "now", message, ids, batch_price=False)
         found["spent_usd"] = round(float(found["spent_usd"]) + done.usd - before, 4)
-        save(found)
+        save(found, store)
     return done
 
 
-def status(folder: Path) -> dict:
-    found = state()
+def status(folder: Path, store: Path | None = None) -> dict:
+    found = state(store=store)
     notes = read_notes(folder)
     items = 0
     differ = 0
@@ -556,3 +583,97 @@ def export(folder: Path, out: Path | None = None, day: date | None = None) -> di
         for adjustment, why in skipped:
             tsv.write(f"{adjustment}\t{why}\n")
     return {"file": str(path), "groups": len(groups), "skipped": len(skipped)}
+
+
+# --- One run from start to end (the cloud box) -----------------------------------------------
+
+
+@dataclass
+class Run:
+    asked: int = 0
+    batches: list[str] = field(default_factory=list)
+    accepted: int = 0
+    flagged: int = 0
+    refused: int = 0
+    usd: float = 0.0
+    still_running: list[str] = field(default_factory=list)
+    stopped: str = ""
+    exported: dict = field(default_factory=dict)
+
+    def line(self, found: Mapping, cap: float) -> str:
+        out = (
+            f"{self.asked:,} stretches asked in {len(self.batches)} batch(es); "
+            f"{self.accepted:,} notes accepted, {self.flagged:,} flagged, "
+            f"{self.refused:,} declined requests asked again; ${self.usd:.2f} this run, "
+            f"${float(found.get('spent_usd') or 0.0):.2f} spent in {found['month']} "
+            f"(cap ${cap:.2f}); {len(self.still_running)} batch(es) still running"
+        )
+        if self.exported:
+            out += f"; {self.exported['groups']:,} notes in the export"
+        if self.stopped:
+            out += f". Not submitted: {self.stopped}"
+        return out
+
+
+def run(
+    client,
+    folder: Path,
+    *,
+    cap: float = MONTH_CAP_USD,
+    limit: int | None = None,
+    per_request: int = PER_REQUEST,
+    wait_s: float = 3 * 3600,
+    poll_s: float = 300,
+    store: Path | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    log: Callable[[str], None] = lambda line: None,
+) -> Run:
+    """Submit, collect until no batch is running, submit the flagged stretches again (`TRIES`
+    rounds at most), then export, all within `wait_s`; safe to run again after a stop (what is
+    out is collected, never sent twice). Writes `<folder>/cost.txt`, the run's line."""
+    deadline = clock() + wait_s
+    done = Run()
+    caller = jb.as_caller(client)
+    for _round in range(TRIES + 1):
+        found = state(store=store)
+        made: list[str] = []
+        left = None if limit is None else limit - done.asked
+        if (folder / "requests" / "next.json").is_file():
+            done.stopped = (
+                "a submit stopped part way (requests/next.json): that batch may be out "
+                "untracked, so nothing more is sent; read it and the Console's batches"
+            )
+        elif left is None or left > 0:
+            requests = asks(candidates(folder, found, left), per_request)
+            if requests:
+                log(estimate(requests).line())
+                try:
+                    made = submit(caller, folder, requests, cap, store)
+                except OverCap as err:
+                    done.stopped = str(err)
+                else:
+                    done.batches += made
+                    done.asked += sum(len(r) for r in requests)
+                    log(f"submitted {len(made)} batch(es): {', '.join(made)}")
+        collected = 0
+        while True:
+            got = collect(caller, folder, store)
+            log(got.line())
+            done.accepted += got.accepted
+            done.flagged += got.flagged
+            done.refused += got.refused
+            done.usd += got.usd
+            collected += got.accepted + got.flagged + got.refused
+            done.still_running = got.still_running
+            if not got.still_running or clock() >= deadline:
+                break
+            sleep(max(min(poll_s, deadline - clock()), 1.0))
+        if done.still_running or done.stopped or clock() >= deadline:
+            break
+        if not made and not collected:
+            break
+    done.exported = export(folder)
+    line = done.line(state(store=store), cap)
+    (folder / "cost.txt").write_text(f"{timezone.now():%Y-%m-%dT%H:%M:%SZ} {line}\n")
+    return done

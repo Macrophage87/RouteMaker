@@ -10756,7 +10756,9 @@ What it does, with a plain line for each step:
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
    `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours`,
    `--photon` and `--census` pass as they are ("Topo lines and place search on the box" and
-   "The Census setting file on the box", below). The box runs the run's
+   "The Census setting file on the box", below); `--notes` passes with the ids from
+   `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
+   noteless ratings on the box"). The box runs the run's
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
@@ -10988,11 +10990,21 @@ approved stress adjustment a rider may read about (public, its note approved) wi
 and what the panel says now), and `noteless-ratings-summary.json` (stretches, ways and miles by
 area and level, and the noteless rows a note alone would not show: hidden or proposed). Both go
 home in `out/`, named on `extras=` and in `SHA256SUMS`; `import-result.sh` says where they are.
-A failure is a warning. By hand, anywhere with the live table:
-`./manage.py noteless_ratings --out <folder> [--pbf <extract>]`.
 
-**Writing the notes** (`manage.py note_batch`, `core.note_batch`; where it runs is the owner's
-pick): put the box's `noteless-ratings.jsonl.gz` in a work folder on a host with the database,
+**Notes a rider cannot read** (`unshown-notes.jsonl.gz`, beside them). On the beta some of the
+2026-12-18 sweep's rows read "RouteMaker's raters" with no note though a note may be there: a
+hidden row, or one whose category and note are `proposed`, reaches the panel as its id alone
+(`StressAdjustment.exposed`). The file lists every approved, live stress row with a `public_note`
+a rider cannot read, one adjustment a line (its visibility/annotation status, the note, its ways
+and rows, its area), and the summary's `unshown_notes` counts them by why and by area. **Nothing
+is changed**: making one public, or approving its note, is the owner's decision, in Review or as
+an override file he confirms.
+A failure is a warning. By hand, anywhere with the live table:
+`./manage.py noteless_ratings --out <folder>`, with `--pbf <extract>` for the ways' names.
+
+**Writing the notes** (the `note_batch` command, `core.note_batch`): on the box with `--notes`
+(the owner's pick, 2026-12-21; "Notes for the noteless ratings on the box", below), or by hand:
+put the box's `noteless-ratings.jsonl.gz` in a work folder on a host with the database,
 the `anthropic` package and Claude credentials (as for "Junction ratings through the API"), then
 `note_batch estimate`, `submit` (month cap $20, our default; `--cap`), `collect` until no batch
 is running, `submit` again for the flagged ones, and `export`. Claude Sonnet 5.5 writes one
@@ -11002,6 +11014,65 @@ most 200 characters, none of the refused words) and 30 words. `export` writes
 `load_access_overrides` applies as in-place updates; stretches with a road-panel row or rows that
 differ are listed in `export-skipped.tsv`. **Loading is the owner's step**: dry run, show it,
 `--confirm` only after he confirms that file.
+
+### Notes for the noteless ratings on the box
+
+`--notes` (to `launch.sh` or `box-rebuild.sh`; off unless asked for) has Claude write the notes
+for the noteless ratings list on the box, after the after step and before the export, **signed in
+as the box itself**: a federation rule of its own that trusts the box's instance role, never the
+beta's token (which each refresh lets be exchanged once, and which the beta's agents share).
+**It is the owner's yes to the spend** (month cap $20, our default; billed to his Claude
+organization): pass it only after that yes.
+
+- **The sign-in:** `scripts/cloud/box-anthropic-token.sh` asks AWS STS for an identity token from
+  the instance role (`aws sts get-web-identity-token --audience https://api.anthropic.com
+  --signing-algorithm RS256 --duration-seconds 1800`, the route Anthropic documents for EC2:
+  <https://platform.claude.com/docs/en/manage-claude/wif-providers/aws>), into
+  `/dev/shm/routemaker-anthropic-<uid>/token` (a tmpfs, mode 600), mounted read-only into the
+  writer, and writes a new one every 10 minutes while the step runs; the file is deleted after.
+  The SDK exchanges it for a short-lived Anthropic token (`ANTHROPIC_FEDERATION_RULE_ID`,
+  `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_WORKSPACE_ID`, `ANTHROPIC_IDENTITY_TOKEN_FILE`). A
+  token is exchanged once only (its `jti`), so the whole step is one process, `note_batch run`.
+- **The writer:** `note_batch run`, with `--state-file` and `--own-signin`, in the worker image, as the
+  ubuntu user: submit, collect every 5 minutes until no batch is running, ask the flagged ones
+  again (3 tries), export; 3 hours at most (`CLOUD_NOTES_WAIT_S`). Its state is
+  `~/cloud-runs/<run>/notes/state.json`, on the box's disk, which a reclaim keeps: a run carried
+  on collects what is out and sends nothing twice. The month's spend goes to
+  `s3://<bucket>/rebuild-checkpoints/cache/notes/spend.json` and the next run's cap starts from
+  it (the box's runs only; under the same 14-day rule as the Census cache).
+- **Home:** `out/noteless-notes.json` (the override file `export` writes), `notes-flagged.jsonl`,
+  `notes-cost.txt` (the run's line: stretches asked, notes accepted, dollars this run and in the
+  month) and `notes-work.tar` (the work folder: a batch still out when the time ran out can be
+  collected later with `note_batch collect --state-file state.json` in it), named on `extras=`
+  and in `SHA256SUMS`. **Loading `noteless-notes.json` is the owner's step**: read it, dry run,
+  `--confirm` only after he confirms that file.
+- **Failures are warnings** (no token from STS, a failed writer); the map never waits on them.
+- **Egress:** the box's security group has no inbound rules and allows all outbound, as AWS
+  makes it; if outbound is ever narrowed, allow `api.anthropic.com` and the region's STS endpoint
+  (`sts.<region>.amazonaws.com`) on 443.
+
+**Once, for the owner** (also in the plans folder, `build-on-box/notes-signin-steps.md`):
+
+1. **AWS, IAM > Account settings:** turn on **Outbound web identity federation** and copy the
+   **Get Token Issuer URL** (`https://<uuid>.tokens.sts.global.api.aws`).
+2. **AWS, IAM > Roles > the box's role** (on the box: `aws sts get-caller-identity --query Arn`
+   names it, `arn:aws:sts::<account>:assumed-role/<role>/<instance>`): add an inline policy
+   `{"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action":
+   "sts:GetWebIdentityToken", "Resource": "*"}]}`.
+3. **Claude Console, Workload identity** (<https://platform.claude.com/keys/workload-identity>),
+   **Connect workload**, **AWS**: issuer the URL from step 1 (discovery); a new service account
+   (e.g. `routemaker-box`); a rule matching subject `arn:aws:iam::<account>:role/<role>` and
+   audience `https://api.anthropic.com`, one workspace, scope `workspace:developer`, lifetime
+   3600 s. Note the rule id (`fdrl_...`), the organization id and the workspace id.
+4. **Here, in `~/.bashrc`** (none is secret): `export CLOUD_NOTES_RULE_ID=fdrl_...`,
+   `CLOUD_NOTES_ORG_ID=<uuid>`, `CLOUD_NOTES_WORKSPACE_ID=wrkspc_...`. Then
+   `scripts/cloud/launch.sh --notes` (by hand on the box: `box-rebuild.sh --notes --notes-rule
+   ... --notes-org ... --notes-workspace ...`).
+
+If the box's AWS CLI says `get-web-identity-token` is not an operation: `sudo snap refresh
+aws-cli`. A failed exchange (401) is explained on the Console's authentication history
+(<https://platform.claude.com/keys/workload-identity?tab=history>); the usual cause is an issuer
+URL that differs by a character from the token's.
 
 ### The beta server from the same run
 

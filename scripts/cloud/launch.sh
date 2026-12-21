@@ -80,6 +80,12 @@
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
 #                        homes and jobs near each road) before the build (downloads the Census
 #                        files of the build's states; only after the owner's yes)
+#   --notes              passed to box-rebuild.sh: Claude writes the noteless ratings' notes on
+#                        the box, signed in as the box (billed to the owner's organization;
+#                        only after the owner's yes). Its ids come from CLOUD_NOTES_RULE_ID,
+#                        CLOUD_NOTES_ORG_ID, and CLOUD_NOTES_WORKSPACE_ID and
+#                        CLOUD_NOTES_SERVICE_ACCOUNT_ID where set (none secret; docs/OPERATIONS.md,
+#                        "Notes for the noteless ratings on the box")
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
 #   --use-running        use a box that is already running; the launcher does not stop
 #                        it, but box-rebuild.sh still powers it off at the end
@@ -116,7 +122,7 @@ profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
-fresh=0 contours=0 photon=0 census=0
+fresh=0 contours=0 photon=0 census=0 notes=0
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -146,6 +152,7 @@ while [ $# -gt 0 ]; do
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
 		--census) census=1; shift ;;
+		--notes) notes=1; shift ;;
 		--swap) swap=1; shift ;;
 		--use-running) use_running=1; shift ;;
 		--dry-run) dry_run=1; shift ;;
@@ -169,6 +176,13 @@ run=${url##*/}
 	die "--on-demand-instance-id must look like i-0123456789abcdef0, not $ondemand_instance"
 [ -z "$ondemand_instance" ] || [ "$ondemand_instance" != "$instance" ] ||
 	die "the on-demand box and the spot box are the same instance, $instance"
+if [ "$notes" = 1 ]; then
+	[ -n "${CLOUD_NOTES_RULE_ID:-}" ] && [ -n "${CLOUD_NOTES_ORG_ID:-}" ] ||
+		die "--notes needs CLOUD_NOTES_RULE_ID and CLOUD_NOTES_ORG_ID: the box's federation rule (docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
+	for v in CLOUD_NOTES_RULE_ID CLOUD_NOTES_ORG_ID CLOUD_NOTES_WORKSPACE_ID CLOUD_NOTES_SERVICE_ACCOUNT_ID; do
+		[[ "${!v:-}" =~ ^[A-Za-z0-9_-]*$ ]] || die "$v is not an id (letters, digits, - and _): ${!v}"
+	done
+fi
 case "$box_kind" in
 	spot) [ -n "$instance" ] || die "no box: give --instance-id (or CLOUD_INSTANCE_ID)" ;;
 	on-demand)
@@ -316,6 +330,14 @@ box_args=()
 [ "$contours" = 0 ] || box_args+=(--contours)
 [ "$photon" = 0 ] || box_args+=(--photon)
 [ "$census" = 0 ] || box_args+=(--census)
+if [ "$notes" = 1 ]; then
+	box_args+=(--notes)
+	for pair in "--notes-rule:${CLOUD_NOTES_RULE_ID:-}" "--notes-org:${CLOUD_NOTES_ORG_ID:-}" \
+		"--notes-workspace:${CLOUD_NOTES_WORKSPACE_ID:-}" \
+		"--notes-service-account:${CLOUD_NOTES_SERVICE_ACCOUNT_ID:-}"; do
+		[ -z "${pair#*:}" ] || box_args+=("${pair%%:*}" "${pair#*:}")
+	done
+fi
 ubuntu_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q\n' \
 		"$url" "$1" "$repo_url" "$bucket_region" "$2"

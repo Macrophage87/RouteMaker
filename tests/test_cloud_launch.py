@@ -259,6 +259,30 @@ def test_contours_and_photon_are_passed_to_the_box(fake) -> None:
     assert "box_args=(--contours --photon --census )" in ubuntu
 
 
+def test_notes_go_to_the_box_with_the_boxs_federation_ids(fake) -> None:
+    ids = {
+        "CLOUD_NOTES_RULE_ID": "fdrl_box",
+        "CLOUD_NOTES_ORG_ID": "00000000-0000-0000-0000-000000000001",
+        "CLOUD_NOTES_WORKSPACE_ID": "wrkspc_1",
+    }
+    assert fake.run(URL, "--notes", **ids).returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert (
+        "box_args=(--notes --notes-rule fdrl_box --notes-org "
+        "00000000-0000-0000-0000-000000000001 --notes-workspace wrkspc_1 )" in ubuntu
+    ), ubuntu
+
+
+def test_notes_without_the_rule_and_organization_ids_stop_before_anything_is_sent(fake) -> None:
+    done = fake.run(URL, "--notes", CLOUD_NOTES_RULE_ID="fdrl_box")
+    assert done.returncode == 2 and "--notes needs CLOUD_NOTES_RULE_ID and CLOUD_NOTES_ORG_ID" in (
+        done.stderr
+    )
+    assert fake.calls() == [], "nothing asked of AWS, nothing sent"
+    done = fake.run(URL, "--notes", CLOUD_NOTES_RULE_ID="fdrl box", CLOUD_NOTES_ORG_ID="o")
+    assert done.returncode == 2 and "CLOUD_NOTES_RULE_ID is not an id" in done.stderr
+
+
 def test_the_box_script_sets_up_once_checks_out_the_commit_and_runs_box_rebuild(fake) -> None:
     assert fake.run(URL, "--beta", "--refire").returncode == 0
     root, ubuntu = fake.box_scripts()

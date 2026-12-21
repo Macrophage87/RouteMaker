@@ -824,7 +824,11 @@ photon_unpack "$stage"
 # The rated stretches with no note of ours and their facts (box-rebuild.sh's after step), for
 # whatever writes the notes (OPERATIONS.md, "The noteless ratings list from the box").
 [ ! -s "$stage/noteless-ratings.jsonl.gz" ] ||
-	note "the box's list of ratings with no note: $stage/noteless-ratings.jsonl.gz (counts in noteless-ratings-summary.json)"
+	note "the box's list of ratings with no note: $stage/noteless-ratings.jsonl.gz (counts in noteless-ratings-summary.json; notes a rider cannot read, hidden or proposed, in unshown-notes.jsonl.gz)"
+# The notes Claude wrote for them on the box (--notes): an override file to read, then load only
+# after the owner confirms it (OPERATIONS.md, "Notes for the noteless ratings on the box").
+[ ! -s "$stage/noteless-notes.json" ] ||
+	note "the box's notes for those ratings: $stage/noteless-notes.json ($(cat "$stage/notes-cost.txt" 2>/dev/null || echo 'no cost line')); read it; load_access_overrides takes it (dry run first), --confirm only after the owner confirms that file"
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then
 	review=(--review-reports-dir "cloud-reports/$build/reports")
