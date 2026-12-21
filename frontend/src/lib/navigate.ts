@@ -507,6 +507,8 @@ export interface Cue {
   movement: TurnMovement | null;
   /** The street the cue turns onto or is on, as the API names it; null where unnamed. */
   street: string | null;
+  /** On a turn or a change onto a stretch on a blazed trail: its blaze (the API's DescriptionEntry.blaze), shown by `street`, never said. */
+  blaze?: string;
   severity: "orange" | "red" | "avoid" | null;
   /** The raters' level for the move made at a flagged junction (3 to 5): the card's border and the ribbon's dot. */
   ratedLevel?: number;
@@ -1302,6 +1304,7 @@ export function rideModel(
           : {}),
         movement: kind === "turn" ? (entry.turn?.movement as TurnMovement) : null,
         street: entry.turn?.onto ?? entry.street ?? null,
+        ...((kind === "turn" || kind === "onto") && entry.kind === "stretch" && entry.blaze ? { blaze: entry.blaze } : {}),
         severity: entry.severity ?? entry.turn?.severity ?? null,
         ...(entry.turn?.rated_level != null ? { ratedLevel: entry.turn.rated_level } : {}),
         tier: entry.tier,

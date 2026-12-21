@@ -3350,4 +3350,15 @@ export const ES: Readonly<Record<string, string>> = {
   // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
   "Map for no signal is out of date": "El mapa para sin señal está desactualizado",
   "Update ({size})": "Actualizar ({size})",
+  // A trail's painted blaze beside its name in the directions, named for screen readers (BlazeChip.tsx).
+  "Red blaze": "Marca roja",
+  "Orange blaze": "Marca naranja",
+  "Yellow blaze": "Marca amarilla",
+  "Green blaze": "Marca verde",
+  "Blue blaze": "Marca azul",
+  "Purple blaze": "Marca morada",
+  "White blaze": "Marca blanca",
+  "Black blaze": "Marca negra",
+  "Brown blaze": "Marca marrón",
+  "Pink blaze": "Marca rosa",
 };
