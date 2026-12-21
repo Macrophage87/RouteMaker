@@ -155,6 +155,14 @@ case "$1" in
       cat "$tokens/token" >"$FAKE_DIR/token_seen" 2>/dev/null
       cat "$notes/state.json" >"$FAKE_DIR/state_seen" 2>/dev/null
       [ -e "$FAKE_DIR/notes_fails" ] && { echo "CommandError: no credentials" >&2; exit 1; }
+      # FAKE_DIR/notes_term: box-rebuild.sh (the nearest one above) is sent a TERM meanwhile.
+      if [ -e "$FAKE_DIR/notes_term" ]; then
+        p=$PPID
+        until [ "$p" -le 1 ] || tr '\0' ' ' </proc/$p/cmdline | grep -q 'box-rebuild\.sh'; do
+          p=$(ps -o ppid= -p "$p" | tr -d ' ')
+        done
+        [ "$p" -gt 1 ] && kill -TERM "$p"; exit 1
+      fi
       mkdir -p "$notes/export" "$notes/requests"
       echo '{"version": 1, "groups": []}' >"$notes/export/2026-12-21-noteless-notes.json"
       echo '{"id": "x", "why": "missing"}' >"$notes/flagged.jsonl"
@@ -1706,6 +1714,51 @@ def test_the_import_installs_restores_and_dry_runs_without_swapping(fake, result
     assert "import-result: installed." in done.stdout, "launch.sh reads this line"
 
 
+def _box_notes(fake) -> Path:
+    """RUN_URL/notes/ as box-rebuild.sh --notes leaves it."""
+    notes = fake.in_bucket("notes")
+    notes.mkdir(parents=True)
+    (notes / "noteless-notes.json").write_text('{"version": 1, "groups": []}\n')
+    (notes / "notes-cost.txt").write_text("2026-12-21T10:00:00Z $1.25 spent in 2026-12\n")
+    subprocess.run(
+        "sha256sum -- noteless-notes.json notes-cost.txt > SHA256SUMS",
+        shell=True, cwd=notes, check=True,
+    )  # fmt: skip
+    (notes / "notes.done").write_text("done\n")
+    return notes
+
+
+def test_the_import_fetches_the_boxs_notes_and_checks_them(fake, result) -> None:
+    _box_notes(fake)
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    stage = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "out" / "notes"
+    assert (stage / "noteless-notes.json").read_text() == '{"version": 1, "groups": []}\n'
+    assert not (stage / "notes.done").exists()
+    assert f"the box's notes for those ratings: {stage}/noteless-notes.json" in done.stdout
+
+
+def test_notes_that_fail_their_checksums_are_a_warning_and_not_kept(fake, result) -> None:
+    (_box_notes(fake) / "noteless-notes.json").write_text("cut short")
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: " in done.stdout and "does not match its SHA256SUMS" in done.stdout
+    assert not (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "out" / "notes").exists()
+    assert "import-result: installed." in done.stdout, "the map never waits on the notes"
+
+
+def test_a_run_with_no_notes_imports_as_before(fake, result) -> None:
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "the box's notes" not in done.stdout
+    assert not (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "out" / "notes").exists()
+
+
 def test_the_import_checks_everything_before_the_download_and_ends_passed(fake, result) -> None:
     """The owner's format: numbered checks (sudo among them), then PASSED with the log."""
     done = importing(fake, result)
@@ -3223,6 +3276,47 @@ def test_census_reuses_kept_downloads_whose_checksums_match(fake, home, extras_e
     assert (kept / "tl_2020_11_tabblock20.zip").read_text() == "kept"
 
 
+def test_census_downloads_again_a_kept_file_that_changed_since_its_checksum(
+    fake, home, extras_env
+) -> None:
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    kept.mkdir(parents=True)
+    (kept / "tl_2020_11_tabblock20.zip").write_text("whole")
+    (kept / "SHA256SUMS").write_text(
+        subprocess.run(
+            ["sha256sum", "tl_2020_11_tabblock20.zip"], cwd=kept, capture_output=True, text=True
+        ).stdout
+    )
+    (kept / "tl_2020_11_tabblock20.zip").write_text("damaged on the disk")
+
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    fetched = "\n".join(line for line in fake.calls().splitlines() if line.startswith("curl"))
+    assert "/tl_2020_11_tabblock20.zip" in fetched
+    assert (kept / "tl_2020_11_tabblock20.zip").read_text() == "downloaded\n"
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
+
+
+def test_census_matches_a_files_name_exactly_never_as_a_pattern(fake, home, extras_env) -> None:
+    # A line for a name that only matches as a pattern ("." for any letter) is not this file's.
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    kept.mkdir(parents=True)
+    (kept / "tl_2020_11_tabblock20.zip").write_text("kept")
+    (kept / "tl_2020_11_tabblock20xzip").write_text("kept")
+    sums = subprocess.run(
+        ["sha256sum", "tl_2020_11_tabblock20xzip"], cwd=kept, capture_output=True, text=True
+    ).stdout
+    (kept / "SHA256SUMS").write_text(sums)  # a line for ...20xzip, none for ...20.zip
+
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    fetched = "\n".join(line for line in fake.calls().splitlines() if line.startswith("curl"))
+    assert "/tl_2020_11_tabblock20.zip" in fetched
+    assert "tl_2020_11_tabblock20.zip kept from an earlier run" not in done.stdout
+
+
 def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
     fake, home, extras_env
 ) -> None:
@@ -3340,7 +3434,15 @@ def _notes_cache(fake) -> Path:
     return fake.bucket / "bucket" / "rebuild-checkpoints" / "cache" / "notes"
 
 
-def test_notes_are_written_on_the_box_signed_in_as_the_box_and_sent_home(fake, home) -> None:
+def _no_refresher(tokens: Path) -> bool:
+    """No box-anthropic-token.sh loop left running on the token folder."""
+    found = subprocess.run(
+        ["pgrep", "-f", f"box-anthropic-token.sh loop {tokens}"], capture_output=True, text=True
+    )
+    return found.stdout.strip() == ""
+
+
+def test_notes_are_written_on_the_box_after_the_upload_and_sent_to_notes(fake, home) -> None:
     done, _ = notes_run(fake, home)
 
     assert done.returncode == 0, done.stdout + done.stderr
@@ -3361,60 +3463,124 @@ def test_notes_are_written_on_the_box_signed_in_as_the_box_and_sent_home(fake, h
     ):
         assert part in writer, part
     assert "SERVICE_ACCOUNT" not in writer, "only the ids given"
-    # After the list it writes from, before the export renames the table.
-    assert calls.index("noteless_ratings") < calls.index("sts get-web-identity-token")
-    assert calls.index("note_batch run") < calls.index("ALTER SCHEMA live RENAME TO staging")
-    # The writer had a fresh token; none is left behind.
+    # After the map's upload: the map and the beta's bundle never wait on the notes.
+    order = (fake.dir / "s3-order.log").read_text().splitlines()
+    run_dir = "bucket/rebuild-checkpoints/transfer/cloud-20261011/"
+    assert order.index(run_dir + "out/SHA256SUMS") < order.index(run_dir + "notes/SHA256SUMS")
+    assert calls.index("ALTER SCHEMA live RENAME TO staging") < calls.index("note_batch run")
+    # notes.done last of all, whatever the step made: launch.sh waits for it.
+    notes_files = [line for line in order if "/notes/" in line and "cache/" not in line]
+    assert notes_files[-2:] == [run_dir + "notes/SHA256SUMS", run_dir + "notes/notes.done"]
+    # The writer had a fresh token; none is left behind, nor its refresher.
     assert (fake.dir / "token_seen").read_text().startswith("eyJhbGciOiJSUzI1NiJ9.")
-    assert not (tokens / "token").exists()
-    out = fake.in_bucket("out")
+    assert not (tokens / "token").exists() and _no_refresher(tokens)
+    sent = fake.in_bucket("notes")
     for name in ("noteless-notes.json", "notes-flagged.jsonl", "notes-cost.txt", "notes-work.tar"):
-        assert (out / name).is_file(), name
-        assert f" {name}\n" in (out / "SHA256SUMS").read_text(), name
-        assert re.search(rf"^extras=.*{re.escape(name)}", (out / "MANIFEST.txt").read_text(), re.M)
-    assert (out / "noteless-notes.json").read_text() == '{"version": 1, "groups": []}\n'
-    work = tar_names(out / "notes-work.tar")
+        assert (sent / name).is_file(), name
+        assert f" {name}\n" in (sent / "SHA256SUMS").read_text(), name
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=sent).returncode == 0
+    assert (sent / "noteless-notes.json").read_text() == '{"version": 1, "groups": []}\n'
+    work = tar_names(sent / "notes-work.tar")
     assert "state.json" in work and "requests/msgbatch_1.json" in work
     assert "noteless-ratings.jsonl.gz" not in work, "the list is in out/ already"
+    out = fake.in_bucket("out")
+    assert not (out / "noteless-notes.json").exists() and "notes" not in (
+        out / "MANIFEST.txt"
+    ).read_text().replace("unshown-notes", "")
     # The month's spend, kept for the next run's cap.
     spend = json.loads((_notes_cache(fake) / "spend.json").read_text())
     assert spend == {"month": "2026-12", "spent_usd": 1.25}
-    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+    assert "sudo poweroff" in calls and calls.index("note_batch run") < calls.index("sudo poweroff")
 
 
-def test_notes_start_from_the_spend_kept_in_the_bucket_but_keep_a_runs_own_state(
-    fake, home
+def _this_month() -> str:
+    return time.strftime("%Y-%m", time.gmtime())
+
+
+@pytest.mark.parametrize(
+    ("bucket", "home_usd", "seen"),
+    [(7.5, None, 7.5), (7.5, "9.25", 9.25), (12.0, "9.25", 12.0), (None, "3", 3.0)],
+)
+def test_notes_start_from_the_larger_spend_of_the_bucket_and_home(
+    fake, home, bucket, home_usd, seen
 ) -> None:
+    if bucket is not None:
+        _notes_cache(fake).mkdir(parents=True)
+        (_notes_cache(fake) / "spend.json").write_text(
+            json.dumps({"month": _this_month(), "spent_usd": bucket})
+        )
+    extra = ("--notes-spent-usd", home_usd) if home_usd else ()
+
+    done, _ = notes_run(fake, home, *extra)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert json.loads((fake.dir / "state_seen").read_text()) == {
+        "month": _this_month(),
+        "spent_usd": seen,
+    }
+
+
+def test_an_old_months_spend_is_not_this_months(fake, home) -> None:
     _notes_cache(fake).mkdir(parents=True)
-    (_notes_cache(fake) / "spend.json").write_text('{"month": "2026-12", "spent_usd": 7.5}')
+    (_notes_cache(fake) / "spend.json").write_text('{"month": "2001-01", "spent_usd": 19.0}')
 
     done, _ = notes_run(fake, home)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert json.loads((fake.dir / "state_seen").read_text())["spent_usd"] == 7.5
+    assert json.loads((fake.dir / "state_seen").read_text())["spent_usd"] == 0.0
+
+
+def test_a_runs_own_notes_state_wins_when_carried_on(fake, home) -> None:
+    done, _ = notes_run(fake, home)
+    assert done.returncode == 0, done.stdout + done.stderr
 
     # Carried on after a reclaim: the run's own state (its batches out) is what it reads.
     work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
     (work / "notes" / "state.json").write_text('{"month": "2026-12", "batches": {"b1": {}}}')
-    for step in ("notes", "export", "upload"):
+    for step in ("notes", "notes-sent"):
         (work / "state" / f"{step}.done").unlink()
     (fake.dir / "powered_off").unlink()
     again, _ = box(fake, CLOUD_TOKEN_DIR=str(fake.root / "shm" / "anthropic"))
 
     assert again.returncode == 0, again.stdout + again.stderr
     assert json.loads((fake.dir / "state_seen").read_text())["batches"] == {"b1": {}}
+    # Only the notes step ran again, nothing before it.
+    assert again.stdout.count("uploading to") == 0
 
 
-def test_a_failing_note_writer_is_a_warning_and_the_run_still_uploads(fake, home) -> None:
+def test_notes_spent_takes_dollars_only(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    done, _ = box(fake, "--notes", *NOTES_IDS, "--notes-spent-usd", "1e3")
+    assert done.returncode == 2 and "takes an amount in dollars" in done.stderr
+
+
+def test_a_failing_note_writer_is_a_warning_and_the_token_and_refresher_go(fake, home) -> None:
     (fake.dir / "notes_fails").touch()
 
     done, _ = notes_run(fake, home)
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "WARNING: no notes from this run: note_batch run failed" in done.stdout
-    out = fake.in_bucket("out")
-    assert not (out / "noteless-notes.json").exists()
-    assert (out / "SHA256SUMS").is_file() and "sudo poweroff" in fake.calls()
+    tokens = fake.root / "shm" / "anthropic"
+    assert not (tokens / "token").exists() and _no_refresher(tokens)
+    assert (fake.in_bucket("out") / "SHA256SUMS").is_file() and "sudo poweroff" in fake.calls()
+    # Still the work folder and notes.done, so launch.sh stops waiting.
+    sent = fake.in_bucket("notes")
+    assert not (sent / "noteless-notes.json").exists()
+    assert (sent / "notes.done").is_file() and (sent / "notes-work.tar").is_file()
+
+
+def test_a_script_ended_inside_the_notes_step_leaves_no_token_or_refresher(fake, home) -> None:
+    (fake.dir / "notes_term").touch()
+
+    done, _ = notes_run(fake, home)
+
+    assert done.returncode == 143, done.stdout + done.stderr
+    tokens = fake.root / "shm" / "anthropic"
+    assert (fake.dir / "token_seen").read_text(), "the token was there while the step ran"
+    assert not (tokens / "token").exists() and _no_refresher(tokens)
+    work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
+    assert not (work / "state" / "notes.done").exists(), "carried on at the next start"
 
 
 def test_no_token_from_sts_is_a_warning_and_nothing_is_asked(fake, home) -> None:
@@ -3429,6 +3595,7 @@ def test_no_token_from_sts_is_a_warning_and_nothing_is_asked(fake, home) -> None
     assert "OutboundWebIdentityFederationDisabledException" in done.stdout
     assert "note_batch" not in fake.calls()
     assert (fake.in_bucket("out") / "SHA256SUMS").is_file()
+    assert (fake.in_bucket("notes") / "notes.done").is_file()
 
 
 def test_notes_need_the_rule_and_organization_ids(fake, home) -> None:
@@ -3445,6 +3612,7 @@ def test_notes_are_off_by_default(fake, home) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     assert " sts " not in fake.calls() and "note_batch" not in fake.calls()
     assert not (fake.in_bucket("out") / "notes-cost.txt").exists()
+    assert not fake.in_bucket("notes").exists()
 
 
 # --- box-anthropic-token.sh: the box's identity token, against a stand-in aws -------------

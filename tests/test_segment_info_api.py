@@ -1377,7 +1377,9 @@ def test_a_noteless_rows_lanes_add_the_fewer_way_and_say_one_way() -> None:
     assert segment_info.why_words(row, "Main road") == (
         "Rural three-lane main road; no traffic count or posted limit"
     )
-    row = _noteless_rural_row(stress_assumed=json.dumps(["maxspeed"]), road_lanes=2, road_oneway=True)
+    row = _noteless_rural_row(
+        stress_assumed=json.dumps(["maxspeed"]), road_lanes=2, road_oneway=True
+    )
     assert segment_info.why_words(row, "Main road") == (
         "Rural two-lane one-way main road; no traffic count or posted limit"
     )

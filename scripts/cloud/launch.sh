@@ -85,7 +85,12 @@
 #                        only after the owner's yes). Its ids come from CLOUD_NOTES_RULE_ID,
 #                        CLOUD_NOTES_ORG_ID, and CLOUD_NOTES_WORKSPACE_ID and
 #                        CLOUD_NOTES_SERVICE_ACCOUNT_ID where set (none secret; docs/OPERATIONS.md,
-#                        "Notes for the noteless ratings on the box")
+#                        "Notes for the noteless ratings on the box"). This month's spend as home
+#                        last saw it (the largest in a notes-cost.txt under ~/cloud-runs) goes as
+#                        --notes-spent-usd, as the bucket's copy expires in 14 days. The box
+#                        writes the notes after its upload, so the box is stopped only once
+#                        RUN_URL/notes/notes.done is there, or the box has powered itself off,
+#                        or CLOUD_LAUNCH_NOTES_WAIT_S [4 hours] has passed (a warning)
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
 #   --use-running        use a box that is already running; the launcher does not stop
 #                        it, but box-rebuild.sh still powers it off at the end
@@ -222,6 +227,8 @@ START_POLL_S=${CLOUD_LAUNCH_START_POLL_S:-10}
 START_WAIT_S=${CLOUD_LAUNCH_START_WAIT_S:-900}
 TIMEOUT_S=${CLOUD_LAUNCH_TIMEOUT_S:-$((timeout_hours * 3600))}
 RESUME_WAIT_S=${CLOUD_LAUNCH_RESUME_WAIT_S:-600}
+# The box's notes step waits 3 hours at most for its batches (CLOUD_NOTES_WAIT_S there).
+NOTES_WAIT_S=${CLOUD_LAUNCH_NOTES_WAIT_S:-14400}
 # The command may run a little longer than the launcher waits; SSM allows 48 hours at most.
 exec_timeout=$((timeout_hours * 3600 + 3600))
 
@@ -337,6 +344,17 @@ if [ "$notes" = 1 ]; then
 		"--notes-service-account:${CLOUD_NOTES_SERVICE_ACCOUNT_ID:-}"; do
 		[ -z "${pair#*:}" ] || box_args+=("${pair%%:*}" "${pair#*:}")
 	done
+	# This month's spend as home last saw it: the largest "$X spent in <this month>" in the
+	# notes-cost.txt files import-result.sh fetched. The bucket's spend.json, under
+	# rebuild-checkpoints/, expires after 14 days; the box takes the larger of the two.
+	month=$(date -u +%Y-%m)
+	home_spent=$(find "${CLOUD_RUNS:-$HOME/cloud-runs}" -maxdepth 5 -type f -name notes-cost.txt \
+		-exec cat {} + 2>/dev/null |
+		sed -n "s/.*\\\$\([0-9][0-9]*\(\.[0-9][0-9]*\)\{0,1\}\) spent in $month\b.*/\1/p" |
+		sort -g | tail -n1) || home_spent=""
+	if [[ "$home_spent" =~ ^[0-9]{1,6}(\.[0-9]{1,4})?$ ]]; then
+		box_args+=(--notes-spent-usd "$home_spent")
+	fi
 fi
 ubuntu_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q\n' \
@@ -639,6 +657,10 @@ if [ "$dry_run" = 1 ]; then
 		--query Status --output text
 	aws_s3 ls "$url/out/SHA256SUMS"
 	echo "  (every ${POLL_S}s, for at most $timeout_hours hours)"
+	if [ "$notes" = 1 ]; then
+		aws_s3 ls "$url/notes/notes.done"
+		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box powers off)"
+	fi
 	aws_box ec2 stop-instances --instance-ids "$instance"
 	iargs=("${passed[@]}")
 	script "$IMPORT" "${iargs[@]}" "$url"
@@ -751,6 +773,32 @@ while :; do
 	sleep "$POLL_S"
 done
 note "the result is at $url/out/"
+
+# --- 5b. the notes (--notes) -------------------------------------------------------------
+# box-rebuild.sh writes them after the upload, so the box is left to finish them: until
+# RUN_URL/notes/notes.done (sent last, however the step went), the box powering itself off, or
+# NOTES_WAIT_S. The notes are a warning at most: none of these fails the run.
+if [ "$notes" = 1 ]; then
+	note "waiting for the box's notes (written after the upload; $((NOTES_WAIT_S / 60)) minutes at most)"
+	notes_deadline=$(($(date +%s) + NOTES_WAIT_S))
+	while :; do
+		if aws_s3 ls "$url/notes/notes.done" >/dev/null 2>&1; then
+			note "the notes step has ended on the box: $url/notes/"
+			break
+		fi
+		state=$(box_state 2>/dev/null) || state=""
+		case "$state" in
+			stopping | stopped | shutting-down | terminated)
+				note "WARNING: the box is $state with no notes.done; import-result.sh fetches whatever reached $url/notes/"
+				break ;;
+		esac
+		if [ "$(date +%s)" -ge "$notes_deadline" ]; then
+			note "WARNING: no notes.done after $((NOTES_WAIT_S / 60)) minutes; stopping the box anyway. Its notes step carries on where it stopped the next time box-rebuild.sh $url runs on the box (docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
+			break
+		fi
+		sleep "$POLL_S"
+	done
+fi
 
 # --- 6. home -----------------------------------------------------------------------------
 # An attached run's box is this run's, now done: stopped as a started one is.

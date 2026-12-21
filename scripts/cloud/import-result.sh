@@ -17,7 +17,9 @@
 #      download in --stage and for the graphs under DATA_ROOT/tiles; then sudo, asked for once
 #      and kept fresh. The run's output is kept in ~/cloud-runs/<run>/logs/, and its last
 #      line says PASSED or FAILED and names that log
-#   2. downloads RUN_URL/out/ to --stage and checks every file against SHA256SUMS
+#   2. downloads RUN_URL/out/ to --stage and checks every file against SHA256SUMS; and
+#      RUN_URL/notes/ (box-rebuild.sh --notes) to --stage/notes when it has its SHA256SUMS,
+#      checked the same way (a failure there a warning)
 #   3. takes a safety dump of the database into --stage, leaving out the same tables the
 #      nightly backup does (--no-safety-dump skips it); earlier runs' safety dumps over 6.5
 #      days old are deleted, like every other plain copy of the database
@@ -704,6 +706,19 @@ fi || die "a file in $stage does not match SHA256SUMS; download it again"
 checked=$build
 read_manifest
 [ "$build" = "$checked" ] || die "$url/out/ changed during the download (build $checked, now $build); run this again"
+# The notes the box wrote after its upload (box-rebuild.sh --notes), when RUN_URL/notes/ has its
+# SHA256SUMS: to <stage>/notes, every file checked. A failure is a warning: the map never waits.
+if aws_ s3 ls "$url/notes/SHA256SUMS" >/dev/null 2>&1; then
+	rm -rf "$stage/notes"
+	if mkdir -p "$stage/notes" &&
+		aws_ s3 cp "$url/notes/" "$stage/notes/" --recursive --exclude notes.done --only-show-errors &&
+		[ -s "$stage/notes/SHA256SUMS" ] && (cd "$stage/notes" && sha256sum --quiet -c SHA256SUMS); then
+		note "the box's notes are in $stage/notes"
+	else
+		rm -rf "$stage/notes"
+		note "WARNING: $url/notes/ did not download whole or does not match its SHA256SUMS; no notes from it (run this again to try once more)"
+	fi
+fi
 
 # --- 3. safety dump ----------------------------------------------------------------------
 # Like every other plain copy of the database, these leave within a week: earlier runs' safety
@@ -827,8 +842,8 @@ photon_unpack "$stage"
 	note "the box's list of ratings with no note: $stage/noteless-ratings.jsonl.gz (counts in noteless-ratings-summary.json; notes a rider cannot read, hidden or proposed, in unshown-notes.jsonl.gz)"
 # The notes Claude wrote for them on the box (--notes): an override file to read, then load only
 # after the owner confirms it (OPERATIONS.md, "Notes for the noteless ratings on the box").
-[ ! -s "$stage/noteless-notes.json" ] ||
-	note "the box's notes for those ratings: $stage/noteless-notes.json ($(cat "$stage/notes-cost.txt" 2>/dev/null || echo 'no cost line')); read it; load_access_overrides takes it (dry run first), --confirm only after the owner confirms that file"
+[ ! -s "$stage/notes/noteless-notes.json" ] ||
+	note "the box's notes for those ratings: $stage/notes/noteless-notes.json ($(cat "$stage/notes/notes-cost.txt" 2>/dev/null || echo 'no cost line')); read it; load_access_overrides takes it (dry run first), --confirm only after the owner confirms that file"
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then
 	review=(--review-reports-dir "cloud-reports/$build/reports")

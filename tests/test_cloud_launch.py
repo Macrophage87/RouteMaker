@@ -85,6 +85,14 @@ case "$1 $2" in
         echo "$when       4096 rebuild-20261016T100000Z.log.gz"
         exit 0 ;;
     esac
+    # The box's notes step's last file (--notes): there after FAKE_DIR/notes_after looks
+    # (none: at once).
+    case "$3" in
+      */notes/notes.done)
+        n=$(cat "$FAKE_DIR/notes_after" 2>/dev/null || echo 0)
+        echo $((n - 1)) >"$FAKE_DIR/notes_after"
+        [ "$n" -le 0 ]; exit ;;
+    esac
     n=$(cat "$FAKE_DIR/result_after" 2>/dev/null || echo 99)
     echo $((n - 1)) >"$FAKE_DIR/result_after"
     [ "$n" -le 0 ] ;;
@@ -271,6 +279,76 @@ def test_notes_go_to_the_box_with_the_boxs_federation_ids(fake) -> None:
         "box_args=(--notes --notes-rule fdrl_box --notes-org "
         "00000000-0000-0000-0000-000000000001 --notes-workspace wrkspc_1 )" in ubuntu
     ), ubuntu
+
+
+NOTES_IDS = {"CLOUD_NOTES_RULE_ID": "fdrl_box", "CLOUD_NOTES_ORG_ID": "org-1"}
+
+
+def test_with_notes_the_box_is_stopped_only_once_its_notes_are_done(fake) -> None:
+    (fake.dir / "notes_after").write_text("3")
+
+    done = fake.run(URL, "--notes", **NOTES_IDS)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    looks = [i for i, line in enumerate(calls) if "/notes/notes.done" in line]
+    assert len(looks) == 4, "three looks before it is there"
+    assert looks[0] > position(calls, f"s3 ls {URL}/out/SHA256SUMS")
+    assert looks[-1] < position(calls, "ec2 stop-instances") < position(calls, "import-result.sh")
+    assert "the notes step has ended on the box" in done.stdout
+
+
+def test_without_notes_nothing_waits_for_them(fake) -> None:
+    assert fake.run(URL).returncode == 0
+    assert not fake.called("/notes/")
+
+
+def test_a_box_that_powers_off_before_notes_done_ends_the_notes_wait(fake) -> None:
+    (fake.dir / "notes_after").write_text("99")
+    # The checks, the start, the main wait's two looks, then off by itself.
+    (fake.dir / "states").write_text(
+        "stopped\nstopped\npending\nrunning\nrunning\nrunning\nstopped\n"
+    )
+
+    done = fake.run(URL, "--notes", **NOTES_IDS)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the box is stopped with no notes.done" in done.stdout
+    assert fake.called("import-result.sh")
+
+
+def test_notes_that_take_too_long_are_a_warning_and_the_box_is_stopped(fake) -> None:
+    (fake.dir / "notes_after").write_text("99")
+
+    done = fake.run(URL, "--notes", CLOUD_LAUNCH_NOTES_WAIT_S="0", **NOTES_IDS)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no notes.done after 0 minutes; stopping the box anyway" in done.stdout
+    assert len(fake.called("stop-instances")) == 1 and fake.called("import-result.sh")
+
+
+def test_this_months_spend_seen_at_home_goes_to_the_box(fake) -> None:
+    month = time.strftime("%Y-%m", time.gmtime())
+    runs = fake.root / "cloud-runs"
+    for run, line in (
+        ("cloud-a", f"$0.50 this run, $4.25 spent in {month} (cap $20.00)"),
+        ("cloud-b", f"$1.00 this run, $6.75 spent in {month} (cap $20.00)"),
+        ("cloud-c", "$2.00 this run, $19.00 spent in 2001-01 (cap $20.00)"),
+    ):
+        (runs / run / "out" / "notes").mkdir(parents=True)
+        (runs / run / "out" / "notes" / "notes-cost.txt").write_text(
+            f"2026-12-01T00:00:00Z {line}\n"
+        )
+
+    assert fake.run(URL, "--notes", **NOTES_IDS).returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert "--notes-spent-usd 6.75 )" in ubuntu, ubuntu
+
+
+def test_no_spend_seen_at_home_passes_none(fake) -> None:
+    assert fake.run(URL, "--notes", **NOTES_IDS).returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert "--notes-spent-usd" not in ubuntu
 
 
 def test_notes_without_the_rule_and_organization_ids_stop_before_anything_is_sent(fake) -> None:

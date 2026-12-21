@@ -57,16 +57,6 @@
 #             the barrier snapshot) in a git worktree of the run's commit under
 #             ~/cloud-runs/<run>/places-tree, removed after. A failure here is a warning, as for
 #             beta: the run goes on without that file
-#   notes     only with --notes: Claude writes a public note for each stretch on the
-#             noteless ratings list (manage.py note_batch run, in the worker image, as this
-#             user: submit, collect until no batch is running or CLOUD_NOTES_WAIT_S [3 hours]
-#             has passed, ask the flagged ones again, export), signed in as the box itself:
-#             scripts/cloud/box-anthropic-token.sh mints the identity token from the instance
-#             role into a tmpfs folder, mounted read-only, and rewrites it every 10 minutes
-#             while the step runs. Its state is ~/cloud-runs/<run>/notes/state.json, so a run
-#             carried on after a reclaim collects what is out and sends nothing twice; the
-#             month's spend is also kept in s3://<bucket>/rebuild-checkpoints/cache/notes/
-#             spend.json for the next run's cap. A failure is a warning
 #   beta      only with --beta-bundle: the beta server's data bundle (tiles and database,
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
@@ -80,12 +70,24 @@
 #             noteless-ratings.jsonl.gz with noteless-ratings-summary.json and
 #             unshown-notes.jsonl.gz),
 #             the extras' contours.pmtiles and photon.tar, --census's setting.json,
-#             --notes's noteless-notes.json (the override file to read, then load at home),
-#             notes-flagged.jsonl, notes-cost.txt and notes-work.tar (the work folder, for a
-#             later `note_batch collect --state-file` of a batch still out),
 #             MANIFEST.txt and SHA256SUMS
 #   upload    to RUN_URL/out/, SHA256SUMS last; with --beta-bundle the beta's bundle to
 #             RUN_URL/beta/ too, SHA256SUMS and MANIFEST.txt last (import-result.sh --beta)
+#   notes     only with --notes, after the upload, so the map never waits on it: Claude writes
+#             a public note for each stretch on the noteless ratings list (manage.py note_batch
+#             run in the worker image: submit, collect until no batch is running or
+#             CLOUD_NOTES_WAIT_S [3 hours] has passed, ask the flagged ones again, export),
+#             signed in as the box itself (scripts/cloud/box-anthropic-token.sh mints the
+#             identity token from the instance role into a tmpfs folder, rewritten every 10
+#             minutes; the refresher stopped and the token deleted however the step ends).
+#             Its state is ~/cloud-runs/<run>/notes/state.json, so a run carried on after a
+#             reclaim sends nothing twice. Sent to RUN_URL/notes/: noteless-notes.json (the
+#             override file to read, then load at home), notes-flagged.jsonl, notes-cost.txt
+#             and notes-work.tar (the work folder, for a later collect), SHA256SUMS after
+#             them, then notes.done last however the step went (launch.sh waits for it). The
+#             month's spend starts from the larger of s3://<bucket>/rebuild-checkpoints/cache/
+#             notes/spend.json and --notes-spent-usd, and is kept there again. A failure is a
+#             warning
 #   prune     once this run has finished and uploaded, the database dumps of each OLDER run
 #             (its MANIFEST.txt read_at before this run's) that has itself finished (its
 #             result uploaded; a failed run keeps its inputs for --refire) are deleted, on the box
@@ -161,6 +163,10 @@
 #   --notes-org ID         the organization (its UUID)
 #   --notes-workspace ID   the workspace (wrkspc_...): needed when the rule covers more than one
 #   --notes-service-account ID  the service account (svac_...), optional
+#   --notes-spent-usd USD  this month's spend so far as home last saw it (launch.sh passes it
+#                          from the newest notes-cost.txt under ~/cloud-runs): the cap starts
+#                          from the larger of it and the bucket's spend.json, which expires
+#                          with rebuild-checkpoints/ after 14 days
 #                          None is secret. All are remembered for the run
 #   --no-stop              leave the box running at the end
 #   -h, --help
@@ -223,6 +229,12 @@ while [ $# -gt 0 ]; do
 				--notes-workspace) notes_ids+=("ANTHROPIC_WORKSPACE_ID=$2") ;;
 				*) notes_ids+=("ANTHROPIC_SERVICE_ACCOUNT_ID=$2") ;;
 			esac
+			shift 2 ;;
+		--notes-spent-usd)
+			[ $# -ge 2 ] || die "$1 needs a value"
+			[[ "$2" =~ ^[0-9]{1,6}(\.[0-9]{1,4})?$ ]] || die "$1 takes an amount in dollars like 7.25, not $2"
+			# Home's figure is this month's: the month it was given in goes with it.
+			notes_ids+=("NOTES_SPENT=$(date -u +%Y-%m) $2")
 			shift 2 ;;
 		--no-stop) stop=0; shift ;;
 		--from-boot) from_boot=1; shift ;; # internal: the @reboot line's run
@@ -353,7 +365,7 @@ if [ "$refire" = 1 ]; then
 	# A run fired before these files existed has fire.done: it counts as fired.
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
-	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
+	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
 # The extras asked for, remembered for the run like the beta bundle.
@@ -421,6 +433,8 @@ going_down() {
 # shellcheck disable=SC2329 # invoked by the trap below
 on_exit() {
 	local rc=$?
+	# The notes step's token refresher and token, whatever ended this script in that step.
+	if declare -F notes_token_drop >/dev/null; then notes_token_drop; fi
 	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on, from
 	# the step it was in (a step is marked done only once it has finished).
 	if [ "$signalled" = 1 ] && ! own_power_off_due; then return 0; fi
@@ -749,21 +763,24 @@ census_bucket=${url#s3://}
 census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
 census_warn() { note "WARNING: no setting.json from this run: $*; the Setting line says urban or rural alone"; }
 census_s3_warn() { note "WARNING: census: $* ($census_s3; the run goes on)"; }
+# The last line of checksum file $1 for file name $2 exactly (its filename field, never a pattern).
+census_sum() { awk -v n="$2" '$2 == n || $2 == "*" n { line = $0 } END { if (line != "") print line }' "$1" 2>/dev/null; }
 # A kept download is used when its checksum, logged when it was fetched, still matches.
 census_have() {
-	[ -s "$census_dir/$1" ] && grep -q "  $1\$" "$census_dir/SHA256SUMS" 2>/dev/null &&
-		(cd "$census_dir" && grep "  $1\$" SHA256SUMS | sha256sum --quiet -c - >/dev/null 2>&1)
+	local line
+	[ -s "$census_dir/$1" ] && line=$(census_sum "$census_dir/SHA256SUMS" "$1") && [ -n "$line" ] &&
+		(cd "$census_dir" && echo "$line" | sha256sum --quiet -c - >/dev/null 2>&1)
 }
 # Logs a file's checksum in the local SHA256SUMS (its old line replaced).
 census_log_sum() {
-	{ grep -v "  $1\$" "$census_dir/SHA256SUMS" 2>/dev/null || true
+	{ awk -v n="$1" '$2 != n && $2 != "*" n' "$census_dir/SHA256SUMS" 2>/dev/null || true
 		(cd "$census_dir" && sha256sum "$1"); } >"$census_dir/SHA256SUMS.part" &&
 		mv "$census_dir/SHA256SUMS.part" "$census_dir/SHA256SUMS"
 }
 # The bucket's copy of one file, when the bucket's SHA256SUMS lists it and it still matches.
 census_pull() {
 	local sum
-	sum=$(grep "  $1\$" "$census_dir/SHA256SUMS.s3" 2>/dev/null | tail -n1) && [ -n "$sum" ] || return 1
+	sum=$(census_sum "$census_dir/SHA256SUMS.s3" "$1") && [ -n "$sum" ] || return 1
 	if ! "$AWS" s3 cp "$census_s3/$1" "$census_dir/$1.part" --only-show-errors >/dev/null 2>&1; then
 		rm -f "$census_dir/$1.part"
 		census_s3_warn "could not fetch $1 from the bucket; downloading it"
@@ -781,7 +798,7 @@ census_pull() {
 census_push() {
 	local name line pushed=0 ok=()
 	for name in "$@"; do
-		line=$(grep "  $name\$" "$census_dir/SHA256SUMS" | tail -n1)
+		line=$(census_sum "$census_dir/SHA256SUMS" "$name")
 		if grep -qxF "$line" "$census_dir/SHA256SUMS.s3" 2>/dev/null; then
 			ok+=("$name")
 		elif "$AWS" s3 cp "$census_dir/$name" "$census_s3/$name" --only-show-errors >/dev/null 2>&1; then
@@ -837,7 +854,7 @@ census_make() {
 			census_log_sum "$name"
 		fi
 		names+=("$name")
-		note "census: $(grep "  $name\$" "$census_dir/SHA256SUMS")"
+		note "census: $(census_sum "$census_dir/SHA256SUMS" "$name")"
 		case "$kind" in
 			blocks) args+=(--census-blocks "/census/$name") ;;
 			wac) args+=(--lodes-wac "/census/$name") ;;
@@ -1154,89 +1171,6 @@ if ! done_already after; then
 	mark after
 fi
 
-# --- notes -------------------------------------------------------------------------------
-# A public note for each stretch on the noteless ratings list, written by Claude through Message
-# Batches (manage.py note_batch run; the owner, 2026-12-21: "Do everything you can to have it
-# built on the box"), signed in as the box itself: its own federation rule, matching the
-# instance role's ARN, never the beta's token. One process for the whole step, so each identity
-# token is exchanged once (box-anthropic-token.sh). Its state is a file in the run's folder,
-# which a reclaim keeps (the box is stopped, not ended); the month's spend goes to the bucket for
-# the next run's cap. Every failure is a warning: the map never waits on the notes.
-notes_dir="$work/notes"
-notes_wait=${CLOUD_NOTES_WAIT_S:-10800}
-token_dir=${CLOUD_TOKEN_DIR:-/dev/shm/routemaker-anthropic-$(id -u)}
-token_script=${CLOUD_TOKEN_SCRIPT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-anthropic-token.sh}
-notes_bucket=${url#s3://}
-notes_s3=${CLOUD_NOTES_S3:-s3://${notes_bucket%%/*}/rebuild-checkpoints/cache/notes}
-notes_warn() { note "WARNING: no notes from this run: $*"; }
-notes_id() { sed -n "s/^$1=//p" "$state/notes.env" 2>/dev/null | tail -n1; }
-# The month and its spend from the state, to the bucket; a failure is a warning.
-notes_keep_spend() {
-	[ -s "$notes_dir/state.json" ] || return 0
-	if python3 -I -c 'import json, sys
-s = json.load(open(sys.argv[1]))
-json.dump({"month": s.get("month"), "spent_usd": s.get("spent_usd", 0.0)}, open(sys.argv[2], "w"))' \
-		"$notes_dir/state.json" "$notes_dir/spend.json" &&
-		"$AWS" s3 cp "$notes_dir/spend.json" "$notes_s3/spend.json" --only-show-errors >/dev/null 2>&1; then
-		note "notes: the month's spend kept in $notes_s3/spend.json"
-	else
-		note "WARNING: notes: could not keep the month's spend in $notes_s3 (the next run's cap starts from what it finds)"
-	fi
-}
-notes_make() {
-	local rule org workspace account refresher rc=0 envs=()
-	if [ ! -s "$noteless/noteless-ratings.jsonl.gz" ]; then
-		notes_warn "the after step left no noteless ratings list"
-		return 0
-	fi
-	rule=$(notes_id ANTHROPIC_FEDERATION_RULE_ID) org=$(notes_id ANTHROPIC_ORGANIZATION_ID)
-	workspace=$(notes_id ANTHROPIC_WORKSPACE_ID) account=$(notes_id ANTHROPIC_SERVICE_ACCOUNT_ID)
-	if [ -z "$rule" ] || [ -z "$org" ]; then
-		notes_warn "no federation rule or organization id in $state/notes.env"
-		return 0
-	fi
-	mkdir -p "$notes_dir"
-	cp -f "$noteless/noteless-ratings.jsonl.gz" "$notes_dir/noteless-ratings.jsonl.gz"
-	# A fresh state starts from the month's spend kept in the bucket by earlier runs.
-	if [ ! -s "$notes_dir/state.json" ] &&
-		! "$AWS" s3 cp "$notes_s3/spend.json" "$notes_dir/state.json" --only-show-errors >/dev/null 2>&1; then
-		rm -f "$notes_dir/state.json"
-		note "notes: no spend kept in $notes_s3 yet; the month starts at \$0 here"
-	fi
-	if ! "$token_script" once "$token_dir"; then
-		notes_warn "the box could not mint its Claude sign-in (box-anthropic-token.sh, above; docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
-		return 0
-	fi
-	# Rewritten every 10 minutes while this script runs; never holds this script's lock.
-	"$token_script" loop "$token_dir" --while-pid "$$" 9>&- </dev/null >>"$notes_dir/token.log" 2>&1 &
-	refresher=$!
-	# HOME: this user has no home in the image, and the SDK looks there for a profile.
-	envs=(-e "ANTHROPIC_FEDERATION_RULE_ID=$rule" -e "ANTHROPIC_ORGANIZATION_ID=$org"
-		-e ANTHROPIC_IDENTITY_TOKEN_FILE=/run/anthropic/token -e HOME=/tmp)
-	[ -z "$workspace" ] || envs+=(-e "ANTHROPIC_WORKSPACE_ID=$workspace")
-	[ -z "$account" ] || envs+=(-e "ANTHROPIC_SERVICE_ACCOUNT_ID=$account")
-	note "writing the noteless ratings' notes with Claude (Message Batches; $((notes_wait / 60)) minutes at most)"
-	compose run --rm --no-deps -T --user "$(id -u):$(id -g)" "${envs[@]}" \
-		-v "$token_dir:/run/anthropic:ro" -v "$notes_dir:/notes" worker \
-		./manage.py note_batch run --dir /notes --state-file /notes/state.json --own-signin \
-		--wait-s "$notes_wait" </dev/null || rc=$?
-	kill "$refresher" 2>/dev/null || true
-	wait "$refresher" 2>/dev/null || true
-	rm -f "$token_dir/token"
-	notes_keep_spend
-	if [ "$rc" != 0 ]; then
-		notes_warn "note_batch run failed (its message is above); what it wrote is kept in $notes_dir"
-	fi
-}
-if [ -e "$state/notes-wanted" ] && ! done_already notes; then
-	if done_already export; then
-		notes_warn "the export ran before it"
-	else
-		notes_make || notes_warn "the step stopped"
-	fi
-	mark notes
-fi
-
 # --- beta --------------------------------------------------------------------------------
 # Before the export: ship-data.sh dumps the `live` schema, which the export renames. Any
 # failure is a warning and the run goes on: home's result does not wait on the beta's.
@@ -1263,8 +1197,9 @@ fi
 
 # --- export ------------------------------------------------------------------------------
 # The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
-# before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there, so
-# everything goes into out/ before it. A failed or late one is a warning.
+# before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
+# --notes, once notes/notes.done is too), so everything else goes into out/ before it. A failed
+# or late one is a warning.
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-10800}))
 	last_report=0
@@ -1344,27 +1279,6 @@ if ! done_already export; then
 			note "WARNING: could not put $f in $work/out"
 		fi
 	done
-	# --notes's files: the override file to read and load at home, the flagged notes, the cost
-	# line, and the work folder for a later collect (its state and requests; not the list,
-	# which is out/ already).
-	if [ -e "$state/notes-wanted" ] && [ -d "$notes_dir" ]; then
-		notes_export=$(find "$notes_dir/export" -maxdepth 1 -name '*-noteless-notes.json' 2>/dev/null | sort | tail -n1) || true
-		for pair in "$notes_export:noteless-notes.json" "$notes_dir/flagged.jsonl:notes-flagged.jsonl" \
-			"$notes_dir/cost.txt:notes-cost.txt"; do
-			[ -n "${pair%%:*}" ] && [ -s "${pair%%:*}" ] || continue
-			if ln -f "${pair%%:*}" "$work/out/${pair#*:}"; then
-				extras+=("${pair#*:}")
-			else
-				note "WARNING: could not put ${pair#*:} in $work/out"
-			fi
-		done
-		if tar -C "$notes_dir" --exclude ./noteless-ratings.jsonl.gz -cf "$work/out/notes-work.tar" .; then
-			extras+=(notes-work.tar)
-		else
-			rm -f "$work/out/notes-work.tar"
-			note "WARNING: could not tar $notes_dir"
-		fi
-	fi
 	# The extras' files, linked (not copied) into out/.
 	if [ "$census_on" = 1 ] && [ -s "$census_out/setting.json" ]; then
 		if ln -f "$census_out/setting.json" "$work/out/setting.json"; then
@@ -1433,6 +1347,153 @@ if ! done_already upload; then
 	fi
 	mark upload
 fi
+# --- notes -------------------------------------------------------------------------------
+# A public note for each stretch on the noteless ratings list, written by Claude through Message
+# Batches (manage.py note_batch run; the owner, 2026-12-21: "Do everything you can to have it
+# built on the box"), signed in as the box itself: its own federation rule, matching the
+# instance role's ARN, never the beta's token. After the upload, so the map and the beta's bundle
+# never wait on it; it needs no database, only the list. One process for the whole step, so each
+# identity token is exchanged once (box-anthropic-token.sh). Its state is a file in the run's
+# folder, which a reclaim keeps (the box is stopped, not ended). Every failure is a warning.
+notes_dir="$work/notes"
+notes_wait=${CLOUD_NOTES_WAIT_S:-10800}
+token_dir=${CLOUD_TOKEN_DIR:-/dev/shm/routemaker-anthropic-$(id -u)}
+token_script=${CLOUD_TOKEN_SCRIPT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-anthropic-token.sh}
+notes_bucket=${url#s3://}
+notes_s3=${CLOUD_NOTES_S3:-s3://${notes_bucket%%/*}/rebuild-checkpoints/cache/notes}
+notes_refresher=""
+notes_warn() { note "WARNING: no notes from this run: $*"; }
+notes_id() { sed -n "s/^$1=//p" "$state/notes.env" 2>/dev/null | tail -n1; }
+# The refresher stopped and the token deleted: on any return from notes_make (its RETURN trap)
+# and from on_exit, whatever ended the script inside it.
+notes_token_drop() {
+	if [ -n "$notes_refresher" ]; then
+		kill "$notes_refresher" 2>/dev/null || true
+		wait "$notes_refresher" 2>/dev/null || true
+		notes_refresher=""
+	fi
+	rm -f "$token_dir/token" "$token_dir/token.part"
+}
+# A fresh state starts from this month's larger spend: the bucket's spend.json (gone after 14
+# days with the rest of rebuild-checkpoints/) or home's (--notes-spent-usd, from launch.sh).
+notes_seed_spend() {
+	local home_spent
+	rm -f "$notes_dir/spend.s3.json" "$notes_dir/spend.home.json"
+	"$AWS" s3 cp "$notes_s3/spend.json" "$notes_dir/spend.s3.json" --only-show-errors >/dev/null 2>&1 ||
+		note "notes: no spend kept in $notes_s3"
+	home_spent=$(notes_id NOTES_SPENT)
+	[ -z "$home_spent" ] ||
+		printf '{"month": "%s", "spent_usd": %s}\n' "${home_spent% *}" "${home_spent#* }" >"$notes_dir/spend.home.json"
+	python3 -I -c 'import json, sys, time
+month = time.strftime("%Y-%m", time.gmtime())
+spent = 0.0
+for path in sys.argv[2:]:
+    try:
+        s = json.load(open(path))
+        if s.get("month") == month:
+            spent = max(spent, float(s.get("spent_usd") or 0.0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+json.dump({"month": month, "spent_usd": spent}, open(sys.argv[1], "w"))
+print(f"notes: {month} starts at ${spent:.2f} spent (the larger of the bucket'"'"'s and home'"'"'s)")' \
+		"$notes_dir/state.json" "$notes_dir/spend.s3.json" "$notes_dir/spend.home.json" ||
+		rm -f "$notes_dir/state.json"
+	rm -f "$notes_dir/spend.s3.json" "$notes_dir/spend.home.json"
+}
+# The month and its spend from the state, to the bucket; a failure is a warning.
+notes_keep_spend() {
+	[ -s "$notes_dir/state.json" ] || return 0
+	if python3 -I -c 'import json, sys
+s = json.load(open(sys.argv[1]))
+json.dump({"month": s.get("month"), "spent_usd": s.get("spent_usd", 0.0)}, open(sys.argv[2], "w"))' \
+		"$notes_dir/state.json" "$notes_dir/spend.json" &&
+		"$AWS" s3 cp "$notes_dir/spend.json" "$notes_s3/spend.json" --only-show-errors >/dev/null 2>&1; then
+		note "notes: the month's spend kept in $notes_s3/spend.json"
+	else
+		note "WARNING: notes: could not keep the month's spend in $notes_s3 (the next run's cap starts from what it finds)"
+	fi
+}
+notes_make() {
+	local rule org workspace account rc=0 envs=()
+	trap 'notes_token_drop; trap - RETURN' RETURN
+	if [ ! -s "$noteless/noteless-ratings.jsonl.gz" ]; then
+		notes_warn "the after step left no noteless ratings list"
+		return 0
+	fi
+	rule=$(notes_id ANTHROPIC_FEDERATION_RULE_ID) org=$(notes_id ANTHROPIC_ORGANIZATION_ID)
+	workspace=$(notes_id ANTHROPIC_WORKSPACE_ID) account=$(notes_id ANTHROPIC_SERVICE_ACCOUNT_ID)
+	if [ -z "$rule" ] || [ -z "$org" ]; then
+		notes_warn "no federation rule or organization id in $state/notes.env"
+		return 0
+	fi
+	mkdir -p "$notes_dir"
+	cp -f "$noteless/noteless-ratings.jsonl.gz" "$notes_dir/noteless-ratings.jsonl.gz"
+	[ -s "$notes_dir/state.json" ] || notes_seed_spend
+	if ! "$token_script" once "$token_dir"; then
+		notes_warn "the box could not mint its Claude sign-in (box-anthropic-token.sh, above; docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
+		return 0
+	fi
+	# Rewritten every 10 minutes while this script runs; never holds this script's lock.
+	"$token_script" loop "$token_dir" --while-pid "$$" 9>&- </dev/null >>"$notes_dir/token.log" 2>&1 &
+	notes_refresher=$!
+	# HOME: this user has no home in the image, and the SDK looks there for a profile.
+	envs=(-e "ANTHROPIC_FEDERATION_RULE_ID=$rule" -e "ANTHROPIC_ORGANIZATION_ID=$org"
+		-e ANTHROPIC_IDENTITY_TOKEN_FILE=/run/anthropic/token -e HOME=/tmp)
+	[ -z "$workspace" ] || envs+=(-e "ANTHROPIC_WORKSPACE_ID=$workspace")
+	[ -z "$account" ] || envs+=(-e "ANTHROPIC_SERVICE_ACCOUNT_ID=$account")
+	note "writing the noteless ratings' notes with Claude (Message Batches; $((notes_wait / 60)) minutes at most)"
+	compose run --rm --no-deps -T --user "$(id -u):$(id -g)" "${envs[@]}" \
+		-v "$token_dir:/run/anthropic:ro" -v "$notes_dir:/notes" worker \
+		./manage.py note_batch run --dir /notes --state-file /notes/state.json --own-signin \
+		--wait-s "$notes_wait" </dev/null || rc=$?
+	notes_token_drop
+	notes_keep_spend
+	if [ "$rc" != 0 ]; then
+		notes_warn "note_batch run failed (its message is above); what it wrote is kept in $notes_dir"
+	fi
+}
+# To RUN_URL/notes/: the override file, the flagged notes, the cost line and the work folder
+# (its state and requests; not the list, which is in out/), SHA256SUMS after them, and
+# notes.done last whatever the step made, so launch.sh knows the step has ended.
+notes_send() {
+	local sent="$work/notes-sent" export_file pair
+	rm -rf "$sent" && mkdir -p "$sent"
+	if [ -d "$notes_dir" ]; then
+		export_file=$(find "$notes_dir/export" -maxdepth 1 -name '*-noteless-notes.json' 2>/dev/null | sort | tail -n1) || true
+		for pair in "$export_file:noteless-notes.json" "$notes_dir/flagged.jsonl:notes-flagged.jsonl" \
+			"$notes_dir/cost.txt:notes-cost.txt"; do
+			[ -n "${pair%%:*}" ] && [ -s "${pair%%:*}" ] || continue
+			ln -f "${pair%%:*}" "$sent/${pair#*:}" || note "WARNING: could not put ${pair#*:} in $sent"
+		done
+		tar -C "$notes_dir" --exclude ./noteless-ratings.jsonl.gz -cf "$sent/notes-work.tar" . ||
+			{ rm -f "$sent/notes-work.tar"; note "WARNING: could not tar $notes_dir"; }
+	fi
+	"$AWS" s3 rm "$url/notes/" --recursive --only-show-errors >/dev/null 2>&1 || true
+	if [ -n "$(ls -A "$sent")" ]; then
+		if (cd "$sent" && find . -maxdepth 1 -type f -printf '%P\n' | sort | xargs sha256sum -- >"$work/SHA256SUMS.notes") &&
+			mv "$work/SHA256SUMS.notes" "$sent/SHA256SUMS" &&
+			"$AWS" s3 cp "$sent/" "$url/notes/" --recursive --exclude SHA256SUMS --only-show-errors &&
+			"$AWS" s3 cp "$sent/SHA256SUMS" "$url/notes/SHA256SUMS" --only-show-errors; then
+			note "notes: sent to $url/notes/"
+		else
+			note "WARNING: notes: could not send them to $url/notes/; they are in $sent on the box"
+		fi
+	fi
+	{ date -u +%Y%m%dT%H%M%SZ; cat "$notes_dir/cost.txt" 2>/dev/null || echo "no notes from this run"; } >"$work/notes.done"
+	"$AWS" s3 cp "$work/notes.done" "$url/notes/notes.done" --only-show-errors ||
+		note "WARNING: notes: could not send notes.done; launch.sh waits for the box to power off instead"
+}
+if [ -e "$state/notes-wanted" ]; then
+	if ! done_already notes; then
+		notes_make || notes_warn "the step stopped"
+		mark notes
+	fi
+	if ! done_already notes-sent; then
+		notes_send || note "WARNING: notes: sending them stopped"
+		mark notes-sent
+	fi
+fi
+
 # --- prune -------------------------------------------------------------------------------
 # Only after a run that finished: the dumps of the other runs, this run's kept. Their names:
 # db.tar (send-inputs.sh's own) and routemaker-<utc>.dump (what runs before v0.7.0 sent: the
@@ -1504,6 +1565,7 @@ fi
 
 note "done: build $(sed -n 's/^build=//p' "$work/out/MANIFEST.txt") is at $url/out/"
 note "next, at home: scripts/cloud/import-result.sh $url"
+[ ! -e "$state/notes-wanted" ] || note "the notes (--notes): $url/notes/ (import-result.sh fetches them)"
 if done_already beta; then
 	note "and on the beta server: scripts/cloud/import-result.sh --beta $url"
 elif [ "$beta_bundle" = 1 ]; then
