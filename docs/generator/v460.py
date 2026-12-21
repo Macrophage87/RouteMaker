@@ -76,8 +76,13 @@ _BLAZE = common.next_map(
 R_BLAZES = {
     "trails": [
         ("named along the line in purple from", "named along the line from", 1),
-        (_PURPLE, "zoom 10, and from zoom 15 every other path's name too. " + _BLAZE, 1),
-    ]
+        (_PURPLE, "zoom 10, and from zoom 15 every other path too. " + _BLAZE, 1),
+    ],
+    "accessibility": [
+        (", with paths in the\nmajor-trail names' purple, and darker", ", and darker", 1),
+        ("named along the line in purple, from", "named along the line, from", 1),
+        ("every path's name is purple too.", "every path is named too.", 1),
+    ],
 }
 
 
