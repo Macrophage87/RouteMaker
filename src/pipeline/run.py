@@ -1088,6 +1088,8 @@ class RebuildContext:
     national_route_ways: frozenset[int] = frozenset()
     # The name of the route relation each way is in (`pipeline.trail_routes`).
     route_names: dict[int, str] = field(default_factory=dict)
+    # The blazes of the route relations each way is in (`pipeline.trail_routes.way_blaze`).
+    route_blazes: Mapping[int, tuple[tuple[str, str], ...]] = field(default_factory=dict)
     # The East Coast Greenway and US Bicycle Route designations of each way in one
     # (`pipeline.scenic_layer.read_routes`; v0.8.0's Scenic layer, never a stress input).
     scenic_routes: dict[int, set[str]] = field(default_factory=dict)
@@ -1320,6 +1322,7 @@ class RebuildContext:
             "car_free_by_way",
             "trail_routes",
             "route_names",
+            "route_blazes",
             "scenic_routes",
             "street_rails",
             "hazard_inputs",
@@ -3397,6 +3400,7 @@ def build_handlers(
         context.mountain_bike_ways = routes.mountain_bike
         context.national_route_ways = routes.national
         context.route_names = routes.names
+        context.route_blazes = routes.blazes
         # The scenic routes (v0.8.0), for the Scenic layer and the road panel alone.
         context.scenic_routes = read.scenic_routes
         # The street-running rails (v0.10.0), for the hazard symbols and the road panel alone.
@@ -5934,6 +5938,19 @@ def build_handlers(
                         )
                         if long_trail or calm_candidate
                         else None,
+                        # The blaze its name label is drawn in (Stephen, 2026-12-21), where
+                        # the map labels one: a named path, or a mountain-bike trail.
+                        trail_blaze=trail_routes.way_blaze(
+                            way.tags,
+                            singletrack.mtb_name(way.tags)
+                            if way.osm_id in context.mtb_only
+                            else trail_routes.way_name(
+                                way.tags, context.route_names.get(way.osm_id)
+                            )
+                            if trail and (long_trail or calm_candidate)
+                            else None,
+                            context.route_blazes.get(way.osm_id, ()),
+                        ),
                         calm_run_m=0 if calm_candidate else None,
                         roadside=facility.roadside_start(
                             way.tags, way_facility, drawn_trail=trail and way_map_class == "road"

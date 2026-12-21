@@ -815,6 +815,7 @@ def test_rated_singletrack_open_but_for_its_rating_is_drawn_on_the_mtb_layer_wit
         "surface": "dirt",
         "mtb:scale": "5",
         "ref": "Loop 3",
+        "trailblazed:colour": "orange",
     }
     context, stored = run_dials_extract(tmp_path, singletrack_tags=tags)
     assert context.singletracks == context.drawn_singletracks == {SINGLETRACK_ID}
@@ -832,6 +833,14 @@ def test_rated_singletrack_open_but_for_its_rating_is_drawn_on_the_mtb_layer_wit
         rows = cursor.fetchall()
     # S5 is level 4 (S4-S6); no `name`, so its `ref` names it (2026-10-10).
     assert rows == [("road", True, 4, "none", 0, "Loop 3")]
+    # And its blaze, which the map draws the name in (Stephen, 2026-12-21).
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT trail_blaze FROM {context.staging_schema}.segment "
+            "WHERE osm_way_id = %s",
+            [SINGLETRACK_ID],
+        )
+        assert cursor.fetchall() == [("orange",)]
 
 
 def test_a_secured_compound_is_closed_reported_and_left_off_the_map_through_the_rebuild(

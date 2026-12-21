@@ -269,7 +269,8 @@ test("the names are drawn along the line on the mountain-bike layer only, from z
   assert.ok((label.layout["text-padding"] as number) >= 4 && (label.layout["symbol-spacing"] as number) >= 250);
   // Curvy singletrack bends more than a road: MapLibre's default 45, not the 30 the Mass Ride labels use.
   assert.equal(label.layout["text-max-angle"], 45);
-  assert.equal(label.paint["text-halo-color"], "#ffffff");
+  // White, but under a light blaze (blazeLabels.test.ts).
+  assert.equal((label.paint["text-halo-color"] as string[]).at(-1), "#ffffff");
   assert.ok((label.paint["text-halo-width"] as number) >= 1);
   assert.ok(isMtbLayerId(MTB_LABEL_LAYER_ID), "it follows the layer's switch");
   assert.ok(MTB_LAYER_IDS.includes(MTB_LABEL_LAYER_ID));

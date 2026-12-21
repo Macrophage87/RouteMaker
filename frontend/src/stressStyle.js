@@ -1266,11 +1266,64 @@ function trailLabelColor(strong, dark) {
   return strong ? TRAIL_LABEL.strongColor : TRAIL_LABEL.color;
 }
 
+/**
+ * THE BLAZES. Stephen, 2026-12-21: "the trails have names and blazes ... Is there an easy way to show the blaze color for
+ * navigation, but also keep difficulty shown", then "make the text of the trail in the blaze color". A named trail's
+ * tile feature carries `blaze`, one of these words, where OpenStreetMap records its paint (core/stress_tiles.py,
+ * BLAZE_PROPERTY; pipeline/trail_routes.py, way_blaze), and its name is drawn in that color; the line and the mountain-bike
+ * signs stay as they are. With no blaze the name keeps its own color. Each shade is 4.5:1 or more on its halo (the
+ * mountain-bike names' bar): the normal white halo, a dark one under a light blaze (white, yellow); on the dark map,
+ * lighter shades on its dark halo, and a black blaze on a light one. The switch widens the halo, as for every name.
+ */
+export const BLAZE_LABEL = {
+  light: {
+    red: "#c62828",
+    orange: "#c2410c",
+    yellow: "#facc15",
+    green: "#15803d",
+    blue: "#1d4ed8",
+    purple: "#7e22ce",
+    white: "#ffffff",
+    black: "#1c1917",
+    brown: "#8b4513",
+    pink: "#be185d",
+  },
+  dark: {
+    red: "#f87171",
+    orange: "#fb923c",
+    yellow: "#facc15",
+    green: "#4ade80",
+    blue: "#60a5fa",
+    purple: "#c084fc",
+    white: "#ffffff",
+    black: "#1c1917",
+    brown: "#d2a679",
+    pink: "#f472b6",
+  },
+  /** The light map's halo under a light blaze. */
+  darkHalo: "#3f3a33",
+  lightBlazes: ["white", "yellow"],
+  /** The dark map's halo under a black blaze. */
+  lightHalo: "#d6d3d1",
+};
+
+/** A name's color: its blaze's shade (BLAZE_LABEL), else `fallback`, the name's own color or expression. */
+export function blazeTextColor(fallback, dark = false) {
+  const shades = dark ? BLAZE_LABEL.dark : BLAZE_LABEL.light;
+  return ["match", ["get", "blaze"], ...Object.entries(shades).flat(), fallback];
+}
+
+/** A name's halo: `halo`, the dark one under a light blaze on the light map, the light one under black on the dark. */
+export function blazeHaloColor(halo, dark = false) {
+  if (dark) return ["match", ["get", "blaze"], "black", BLAZE_LABEL.lightHalo, halo];
+  return ["match", ["get", "blaze"], BLAZE_LABEL.lightBlazes, BLAZE_LABEL.darkHalo, halo];
+}
+
 /** The trail names' paint, plain or with the accessibility switch on, on the street names' halo for the map. */
 export function trailLabelPaint(strong = accessibilityOn(), dark = darkMapOn()) {
   return {
-    "text-color": trailLabelColor(strong, dark),
-    "text-halo-color": dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo,
+    "text-color": blazeTextColor(trailLabelColor(strong, dark), dark),
+    "text-halo-color": blazeHaloColor(dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo, dark),
     "text-halo-width": strong ? ROAD_LABEL.strongHaloWidth : ROAD_LABEL.haloWidth,
     "text-halo-blur": ROAD_LABEL.haloBlur,
   };
@@ -1969,9 +2022,9 @@ export function mtbLevelPaint(level, strong = accessibilityOn()) {
   };
 }
 
-/** The names' text colour: the level's colour, or the unrated trails' grey (darker with the accessibility switch). */
+/** The names' text colour: the trail's blaze (BLAZE_LABEL), else the level's colour, or the unrated trails' grey (darker with the accessibility switch). */
 export function mtbLabelColor(strong = accessibilityOn()) {
-  return ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, l.color]), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color];
+  return blazeTextColor(["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, l.color]), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color]);
 }
 
 /** The names' layer (2026-10-10): along each named mountain-bike trail, from zoom 15, thinned by collision. */
@@ -1993,7 +2046,7 @@ export function mtbLabelLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
         "text-max-angle": MTB_LABEL.maxAngle,
         "text-padding": MTB_LABEL.padding,
       },
-      paint: { "text-color": mtbLabelColor(strong), "text-halo-color": MTB_LABEL.halo, "text-halo-width": MTB_LABEL.haloWidth },
+      paint: { "text-color": mtbLabelColor(strong), "text-halo-color": blazeHaloColor(MTB_LABEL.halo), "text-halo-width": MTB_LABEL.haloWidth },
     },
   ];
 }

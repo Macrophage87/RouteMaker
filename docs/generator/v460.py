@@ -13,6 +13,9 @@ zooms in.
 
 v0.46.0 (the owner, 2026-12-21: "Can you add a bus icon at the bus stops instead of a circle, so it's not confused with
 intersections"): close in, a bus stop is a small bus on a tile, not a ring.
+
+v0.46.0 (Stephen, 2026-12-21: "make the text of the trail in the blaze color"): a trail's name is drawn in its blaze
+color where OpenStreetMap records one (frontend/src/stressStyle.js BLAZE_LABEL), from the next map update.
 """
 
 import common
@@ -62,6 +65,16 @@ R_BUS_ICON = {
 }
 
 
+_PURPLE = """zoom 10, and from zoom 15 every other path's name is purple too."""
+_BLAZE = common.next_map(
+    "0.46.0",
+    "From the next map update, trail names show in their blaze color where OpenStreetMap records it.",
+    "Trail names show in their blaze color where OpenStreetMap records it.",
+)
+
+R_BLAZES = {"trails": [(_PURPLE, _PURPLE + " " + _BLAZE, 1)]}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -72,4 +85,6 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    return _replace(name, _replace(name, _replace(name, html, R_LIVE), R_MTB_AREAS), R_BUS_ICON)
+    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES):
+        html = _replace(name, html, table)
+    return html

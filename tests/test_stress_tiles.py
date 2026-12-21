@@ -1275,7 +1275,7 @@ class TestCarFree:
 
     def test_the_etag_names_the_column(self, client, roads) -> None:
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxivsuzhbjtlg-v" in etag
+        assert "+pcfarmwoxivsuzhybjtlg-v" in etag
 
     def test_one_tile_serves_every_ride_time(self, client, roads) -> None:
         """No ride time in the address or the ETag: the pre-draw draws each
@@ -1591,7 +1591,7 @@ class TestLongTrails:
     def test_the_etag_names_the_columns(self, client, segment_schemas) -> None:
         live, _ = segment_schemas
         insert_trail(live, True, 3, None)
-        assert "+pcfarmwoxivsuzhbjtlg-v" in client.get(url(*tile_of(*CENTRE, 10)))["ETag"]
+        assert "+pcfarmwoxivsuzhybjtlg-v" in client.get(url(*tile_of(*CENTRE, 10)))["ETag"]
 
     def test_the_overview_index_still_serves_the_long_trails_query(self, live) -> None:
         optional = frozenset({"facility", "car_free_when", *stress_tiles.LONG_TRAIL_COLUMNS})
@@ -1749,7 +1749,7 @@ class TestEveryStreetFromZ12:
     def test_the_etag_names_the_column_and_the_format_is_bumped(self, client, ride) -> None:
         insert_ride(ride, run_mi=1.0)
         etag = client.get(url(*tile_of(*CENTRE, 12)))["ETag"]
-        assert "+pkcfarmwoxivsuzhbjtlg-v17" in etag, etag
+        assert "+pkcfarmwoxivsuzhybjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.CALM_RUN_COLUMN] == "k"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert len(etag) < 64
@@ -1814,7 +1814,7 @@ class TestRoadside:
     def test_the_etag_names_the_column(self, client, beside) -> None:
         self.put(beside, True)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxievsuzhbjtlg-v17" in etag, etag
+        assert "+pcfarmwoxievsuzhybjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.ROADSIDE_COLUMN] == "e"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
 
@@ -1960,7 +1960,7 @@ class TestMtbLevel:
     def test_the_etag_names_the_column(self, client, levelled) -> None:
         self.put(levelled, 3400, 2, 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwdoxivsuzhbjtlg-v17" in etag, etag
+        assert "+pcfarmwdoxivsuzhybjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_LEVEL_COLUMN] == "d"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["mtb_level"] == "mtb_level"
@@ -2018,10 +2018,21 @@ class TestMtbName:
         names = sorted(str(f.properties.get("name")) for f in layer.features)
         assert names == ["None", "Rosaryville Trail"], names
 
+    def test_a_named_trail_carries_its_blaze_and_an_unnamed_one_none(self, client, named) -> None:
+        self.put(named, 3604, "Rosaryville Trail", 0)
+        self.put(named, 3605, None, 1)
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {named}.segment SET trail_blaze = 'yellow'")
+        layer = decode(client.get(url(*tile_of(*CENTRE, 14))).content)["stress"]
+        blazes = sorted(
+            (str(f.properties.get("name")), str(f.properties.get("blaze"))) for f in layer.features
+        )
+        assert blazes == [("None", "None"), ("Rosaryville Trail", "yellow")], blazes
+
     def test_the_etag_names_the_column(self, client, named) -> None:
         self.put(named, 3602, "Fairland Loop", 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwnoxivsuzhbjtlg-v17" in etag, etag
+        assert "+pcfarmwnoxivsuzhybjtlg-v17" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_NAME_COLUMN] == "n"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["name"] == "mtb_name"
@@ -2206,6 +2217,21 @@ class TestTrailName:
             f.properties.get("car_free_only") for f in lines
         ]
 
+    def test_a_name_carries_its_blaze(self, client, segment_schemas) -> None:
+        """Stephen, 2026-12-21: "make the text of the trail in the blaze color". The blaze rides
+        beside the name in the names' layer, and not on the stress layer's lines."""
+        live, _ = segment_schemas
+        self.insert_split_trail(live, tiers=(1, 2))
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {live}.segment SET trail_blaze = 'red'")
+        layers = decode(client.get(url(*tile_of(*CENTRE, 12))).content)
+        names = layers[stress_tiles.TRAIL_NAME_LAYER].features
+        assert [f.properties for f in names] == [
+            {"trail_name": "Sligo Creek Trail", "blaze": "red"}
+        ]
+        assert all("blaze" not in f.properties for f in layers["stress"].features)
+        assert stress_tiles.ETAG_LETTERS[stress_tiles.TRAIL_BLAZE_COLUMN] == "y"
+
     def test_a_mountain_bike_trail_is_not_in_the_names_layer(self, client, segment_schemas) -> None:
         live, _ = segment_schemas
         insert_trail(live, False, 3, 10.0)
@@ -2307,12 +2333,12 @@ class TestMassCapacity:
         live, _ = segment_schemas
         self.insert_roads(live, [99])
         before = client.get(url(*tile_of(*CENTRE, 14)))
-        assert "+pcfarmwoxivsuzhbjtlg-v" in before["ETag"]
+        assert "+pcfarmwoxivsuzhybjtlg-v" in before["ETag"]
         with connection.cursor() as cursor:
             cursor.execute(f"ALTER TABLE {live}.segment DROP COLUMN mass_usable_width_m")
         after = client.get(url(*tile_of(*CENTRE, 14)))
         assert self.rpms(client, 14) == [-1]
-        assert "+pcfarmoxivsuzhbjtlg-v" in after["ETag"]
+        assert "+pcfarmoxivsuzhybjtlg-v" in after["ETag"]
 
     def test_the_etag_letter_and_the_property_come_from_the_column(self) -> None:
         # `w` for width: `r` is the rough surface's (`is_rough`), one letter a column.
@@ -2577,7 +2603,7 @@ class TestPopularCorridors:
         live, _ = segment_schemas
         self.put(live, popular=1)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxivsuzhbjtlg-v17" in etag, etag
+        assert "+pcfarmwoxivsuzhybjtlg-v17" in etag, etag
         assert len(etag) < 64
 
     @pytest.mark.parametrize("calm", [False, True])
