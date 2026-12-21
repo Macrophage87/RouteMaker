@@ -13906,6 +13906,8 @@ ATTRIBUTION = (
     # DDOT's Pavement Condition Index (DC-PCI): District streets' smoothness reading.
     # District data terms (CC0 1.0 or CC BY 4.0, credited), owner-confirmed 2026-10-16.
     "DDOT Pavement Condition Index (DC GIS)",
+    # DDOT's bus lanes (#1822): shown in the road panel and to raters, never priced.
+    "DDOT Bus Lanes (DC GIS)",
     "Open Baltimore",
     # Alexandria's posted speeds where OSM has none (PLAN.md item 183), CC0 from the
     # city's OpenData portal; credited as every source is (OWNER-DECISIONS 301).
