@@ -162,7 +162,8 @@ class TestWhichSite:
             ("Maryland", "Baltimore County", "Towson", "baltimore-county"),
             ("Maryland", "Baltimore", "Baltimore", "baltimore-city"),
             ("Maryland", "", "Baltimore", "baltimore-city"),
-            ("Maryland", "Calvert County", "", "md"),
+            ("Maryland", "Calvert County", "", "calvert-county-md"),
+            ("Maryland", "Wicomico County", "", "md"),
             ("Virginia", "Arlington County", "", "arlington"),
             ("Virginia", "Fairfax County", "Annandale", "va"),
             ("Virginia", "City of Fairfax", "Fairfax", "fairfax-city"),
@@ -170,7 +171,14 @@ class TestWhichSite:
             ("Virginia", "Falls Church", "", "falls-church"),
             ("Virginia", "Loudoun County", "Leesburg", "va"),
             ("Virginia", "Manassas Park", "", "manassas-park"),
-            ("Pennsylvania", "Adams County", "", None),
+            ("Virginia", "Henrico County", "", "henrico"),
+            ("Pennsylvania", "Allegheny County", "Plum", "allegheny-county"),
+            ("Pennsylvania", "Somerset County", "", "pa"),
+            ("West Virginia", "Mineral County", "", "wv"),
+            ("Florida", "Lee County", "", "lee-county"),
+            ("Florida", "DeSoto County", "", "fl"),
+            ("Florida", "", "Naples", "fl"),
+            ("Ohio", "Columbiana County", "", None),
         ],
     )
     def test_photon_s_names(self, state, county, city, expected) -> None:
@@ -193,14 +201,66 @@ class TestWhichSite:
         monkeypatch.setattr(geocode, "area", lambda lat, lon, lang: None)
         assert report_log.where(38.9851, -77.0957, lang="en") is None
 
-    def test_every_site_id_is_one_the_page_knows(self) -> None:
+    @pytest.mark.parametrize(
+        ("lat", "lon", "expected"),
+        [
+            (37.5407, -77.4360, "richmond"),
+            (39.4143, -77.4105, "frederick-city-md"),
+            (38.9012, -77.2653, "vienna"),
+            (40.4406, -79.9959, "pittsburgh"),
+            (39.6295, -79.9559, "morgantown"),
+            (26.1420, -81.7948, "naples"),
+            # Tysons has Vienna mailing addresses, and North Naples has Naples ones.
+            (38.9187, -77.2311, None),
+            (26.2540, -81.7600, None),
+        ],
+    )
+    def test_a_town_by_its_own_outline(self, lat, lon, expected) -> None:
+        assert report_log.town(lon, lat) == expected
+
+    def test_a_town_comes_before_its_county_without_photon(self, monkeypatch) -> None:
+        def no_photon(*_args, **_kwargs):
+            raise AssertionError("a town needs no lookup")
+
+        monkeypatch.setattr(geocode, "area", no_photon)
+        assert report_log.where(39.6295, -79.9559, lang="en") == "morgantown"
+
+    def test_the_page_has_the_same_sites(self) -> None:
+        import re
         from pathlib import Path
 
         page = (
-            Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "report311Log.ts"
+            Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "report311Sites.ts"
         ).read_text()
-        for site in report_log.JURISDICTION_IDS - {"none"}:
-            assert f'"{site}"' in page or f"{site}:" in page, site
+        ids = re.findall(r'^  "?([a-z-]+)"?: \{ name:', page, re.M)
+        assert len(ids) == len(set(ids))
+        assert set(ids) == report_log.JURISDICTION_IDS - {"none"}
+
+
+def test_every_map_area_has_its_311_websites() -> None:
+    """The owner, 2026-12-21: "make sure that 311 is expanded to the relevant jurisdictions each
+    time we expand the map" (docs/OPERATIONS.md, "When the map grows to a new area")."""
+    import json
+
+    from config.settings import JOINED_AREAS_DIR, KNOWN_COVERAGE_AREAS, KNOWN_JOINED_AREAS
+
+    areas = {
+        name: (report_log.AREA_STATES.get(name, ()), [box])
+        for name, box in KNOWN_COVERAGE_AREAS.items()
+    }
+    for name in KNOWN_JOINED_AREAS:
+        found = json.loads((JOINED_AREAS_DIR / f"{name}.json").read_text())
+        areas[name] = (found["states"], found["boxes"])
+    for name, (states, boxes) in areas.items():
+        assert states, f"{name}: list its states in report_log.AREA_STATES"
+        for state in states:
+            assert state in report_log.STATE_NAMES.values(), f"{name}: {state} has no 311"
+            assert state == "DC" or state in report_log.STATE_FALLBACK, f"{name}: {state}"
+        assert any(
+            west <= (w + e) / 2 <= east and south <= (s + n) / 2 <= north
+            for _, (w, s, e, n), _ in report_log._towns()
+            for west, south, east, north in boxes
+        ), f"{name}: no town of its own (scripts/build_report311_towns.py)"
 
 
 def where(client, lat: float, lon: float):

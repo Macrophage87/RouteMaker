@@ -4363,6 +4363,19 @@ area without them):
 - Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
   docs/SOURCES.md.
 
+The owner, 2026-12-21: "make sure that 311 is expanded to the relevant jurisdictions each time we
+expand the map." Before an area goes on, or an area's box grows, add the websites that take its
+road problems (`tests/test_report_log.py` fails on an area with an unlisted state or no town):
+
+- Find who keeps the roads: the state's road department, the counties that keep their own, and
+  the cities and towns that keep their streets. Take each one's own report page, or the 311 portal
+  its site links; where it takes none online, the page with the number to call.
+- Add each to `JURISDICTIONS` in `frontend/src/lib/report311Sites.ts`, under the same id as the
+  server's: a state in `STATE_FALLBACK` and `STATE_NAMES`, a county in `COUNTIES`
+  (`src/core/report_log.py`), a city or town in `TOWNS` in `scripts/build_report311_towns.py`,
+  which writes its outline.
+- An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild will prepare the map in chunks and then

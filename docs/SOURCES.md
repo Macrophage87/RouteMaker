@@ -809,6 +809,13 @@ No credit: nothing from these is used.
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
+- Dataset: **2023 cartographic boundary files, 1:500,000**: places for Florida, Maryland, Virginia
+  and West Virginia (`cb_2023_<12, 24, 51, 54>_place_500k`), county subdivisions for Pennsylvania
+  (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
+  for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
+  `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
+  <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
+  `frontend/src/lib/report311Sites.ts`.
 - Dataset: **TIGER/Line 2020 blocks** (`TABBLOCK20`, one file per state:
   `tl_2020_<state FIPS>_tabblock20.zip` from <https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/>),
   read for each block's 2020 Census people (`POP20`), homes (`HOUSING20`) and internal point,
