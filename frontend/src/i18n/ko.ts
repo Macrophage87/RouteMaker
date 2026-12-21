@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "위치를 찾는 데 너무 오래 걸렸습니다. 다시 시도하거나 장소를 검색하세요.",
   "This browser cannot share your location. Search for a place instead.": "이 브라우저는 위치를 공유할 수 없습니다. 대신 장소를 검색하세요.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "위치는 보안(HTTPS) 페이지에서만 사용할 수 있습니다. 대신 장소를 검색하세요.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "내 위치가 이 지도 범위 밖입니다 (DC 지역에서 볼티모어까지).",
+  "Your location is outside the area this map covers.": "내 위치가 이 지도 범위 밖입니다.",
   "A route can have at most {max} points.": "경로에는 최대 {max}개 지점을 넣을 수 있습니다.",
   "about {radius}": "약 {radius}",
   "That is rough; search for the exact place if you can.": "대략적인 위치입니다. 가능하면 정확한 장소를 검색하세요.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "키보드나 화면 낭독기를 사용하려면 접근성 모드를 켜세요(페이지의 첫 번째 버튼 또는 설정).",
   "running pace": "달리기 페이스",
   "screen-reader detail": "화면 낭독기 상세도",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "그 지점은 이 지도 범위 밖입니다 (DC 지역에서 볼티모어까지).",
+  "That point is outside the area this map covers.": "그 지점은 이 지도 범위 밖입니다.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "등고선 켬.",
   "Topo lines off.": "등고선 끔.",

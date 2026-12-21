@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Определение местоположения заняло слишком долго. Попробуйте снова или найдите место поиском.",
   "This browser cannot share your location. Search for a place instead.": "Этот браузер не может передать местоположение. Найдите место поиском.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Местоположение доступно только на защищённой (HTTPS) странице. Найдите место поиском.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Вы вне области этой карты (от округа Колумбия до Балтимора).",
+  "Your location is outside the area this map covers.": "Вы вне области этой карты.",
   "A route can have at most {max} points.": "В маршруте может быть не больше {max} точек.",
   "about {radius}": "около {radius}",
   "That is rough; search for the exact place if you can.": "Это приблизительно; если можете, найдите точное место поиском.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Для работы с клавиатурой или экранным диктором включите режим доступности (первая кнопка на странице или в Настройках).",
   "running pace": "темпе бега",
   "screen-reader detail": "подробностях для экранного диктора",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Эта точка вне области этой карты (от округа Колумбия до Балтимора).",
+  "That point is outside the area this map covers.": "Эта точка вне области этой карты.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Горизонтали включены.",
   "Topo lines off.": "Горизонтали выключены.",

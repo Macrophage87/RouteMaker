@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Achar sua localização demorou demais. Tente de novo, ou busque um lugar.",
   "This browser cannot share your location. Search for a place instead.": "Este navegador não consegue compartilhar sua localização. Busque um lugar.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Sua localização só pode ser usada numa página segura (HTTPS). Busque um lugar.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Sua localização está fora da área que este mapa cobre (a região de DC até Baltimore).",
+  "Your location is outside the area this map covers.": "Sua localização está fora da área que este mapa cobre.",
   "A route can have at most {max} points.": "Uma rota pode ter no máximo {max} pontos.",
   "about {radius}": "cerca de {radius}",
   "That is rough; search for the exact place if you can.": "Isso é impreciso; busque o lugar exato se puder.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Para usar teclado ou leitor de tela, ative o modo de acessibilidade (o primeiro botão da página, ou em Configurações).",
   "running pace": "o ritmo de corrida",
   "screen-reader detail": "o detalhe para leitor de tela",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Esse ponto está fora da área que este mapa cobre (a região de DC até Baltimore).",
+  "That point is outside the area this map covers.": "Esse ponto está fora da área que este mapa cobre.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Curvas de nível ativadas.",
   "Topo lines off.": "Curvas de nível desativadas.",

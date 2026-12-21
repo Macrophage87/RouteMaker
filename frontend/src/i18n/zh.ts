@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "定位时间太长。请重试，或搜索一个地点。",
   "This browser cannot share your location. Search for a place instead.": "此浏览器无法共享你的位置。请改为搜索一个地点。",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "只能在安全的（HTTPS）页面使用你的位置。请改为搜索一个地点。",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "你的位置超出了此地图的范围（从DC地区到巴尔的摩）。",
+  "Your location is outside the area this map covers.": "你的位置超出了此地图的范围。",
   "A route can have at most {max} points.": "一条路线最多可有{max}个点。",
   "about {radius}": "约{radius}",
   "That is rough; search for the exact place if you can.": "这只是大概位置；如果可以，请搜索准确地点。",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "如需使用键盘或读屏软件，请开启无障碍模式（页面上的第一个按钮，或在设置中）。",
   "running pace": "跑步配速",
   "screen-reader detail": "读屏详细程度",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "那个点超出了此地图的范围（从DC地区到巴尔的摩）。",
+  "That point is outside the area this map covers.": "那个点超出了此地图的范围。",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "已开启等高线。",
   "Topo lines off.": "已关闭等高线。",

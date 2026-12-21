@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Mencari lokasi Anda terlalu lama. Coba lagi, atau cari tempat.",
   "This browser cannot share your location. Search for a place instead.": "Browser ini tidak bisa membagikan lokasi Anda. Cari tempat saja.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Lokasi Anda hanya bisa dipakai di halaman aman (HTTPS). Cari tempat saja.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Lokasi Anda di luar area yang dicakup peta ini (wilayah DC sampai Baltimore).",
+  "Your location is outside the area this map covers.": "Lokasi Anda di luar area yang dicakup peta ini.",
   "A route can have at most {max} points.": "Rute paling banyak boleh punya {max} titik.",
   "about {radius}": "sekitar {radius}",
   "That is rough; search for the exact place if you can.": "Itu kasar; cari tempat persisnya jika bisa.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Untuk penggunaan keyboard atau pembaca layar, aktifkan mode aksesibilitas (tombol pertama di halaman, atau di Pengaturan).",
   "running pace": "kecepatan lari",
   "screen-reader detail": "detail pembaca layar",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Titik itu di luar area yang dicakup peta ini (wilayah DC sampai Baltimore).",
+  "That point is outside the area this map covers.": "Titik itu di luar area yang dicakup peta ini.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Garis kontur aktif.",
   "Topo lines off.": "Garis kontur nonaktif.",

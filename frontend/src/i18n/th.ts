@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "การหาตำแหน่งของคุณใช้เวลานานเกินไป ลองอีกครั้ง หรือค้นหาสถานที่",
   "This browser cannot share your location. Search for a place instead.": "เบราว์เซอร์นี้แชร์ตำแหน่งของคุณไม่ได้ ค้นหาสถานที่แทน",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "ใช้ตำแหน่งของคุณได้เฉพาะในหน้าที่ปลอดภัย (HTTPS) ค้นหาสถานที่แทน",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "ตำแหน่งของคุณอยู่นอกพื้นที่ของแผนที่นี้ (ภูมิภาค DC ถึงบัลติมอร์)",
+  "Your location is outside the area this map covers.": "ตำแหน่งของคุณอยู่นอกพื้นที่ของแผนที่นี้",
   "A route can have at most {max} points.": "เส้นทางหนึ่งมีได้ไม่เกิน {max} จุด",
   "about {radius}": "ประมาณ {radius}",
   "That is rough; search for the exact place if you can.": "นั่นเป็นตำแหน่งคร่าวๆ ถ้าทำได้ให้ค้นหาสถานที่ที่แน่นอน",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "หากใช้คีย์บอร์ดหรือโปรแกรมอ่านหน้าจอ ให้เปิดโหมดการช่วยการเข้าถึง (ปุ่มแรกของหน้า หรือในตั้งค่า)",
   "running pace": "ความเร็ววิ่ง",
   "screen-reader detail": "รายละเอียดของโปรแกรมอ่านหน้าจอ",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "จุดนั้นอยู่นอกพื้นที่ของแผนที่นี้ (ภูมิภาค DC ถึงบัลติมอร์)",
+  "That point is outside the area this map covers.": "จุดนั้นอยู่นอกพื้นที่ของแผนที่นี้",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "เปิดเส้นชั้นความสูงแล้ว",
   "Topo lines off.": "ปิดเส้นชั้นความสูงแล้ว",

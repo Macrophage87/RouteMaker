@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "現在地の取得に時間がかかりすぎました。もう一度試すか、場所を検索してください。",
   "This browser cannot share your location. Search for a place instead.": "このブラウザは位置情報を共有できません。代わりに場所を検索してください。",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "位置情報は安全な（HTTPS）ページでのみ使えます。代わりに場所を検索してください。",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "現在地はこの地図の範囲外です（DC周辺からボルチモアまで）。",
+  "Your location is outside the area this map covers.": "現在地はこの地図の範囲外です。",
   "A route can have at most {max} points.": "ルートの地点は最大{max}か所です。",
   "about {radius}": "約{radius}",
   "That is rough; search for the exact place if you can.": "おおよその位置です。できれば正確な場所を検索してください。",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "キーボードやスクリーンリーダーで使うには、アクセシビリティモードをオンにしてください（ページの最初のボタン、または設定から）。",
   "running pace": "ランニングペース",
   "screen-reader detail": "スクリーンリーダーの詳しさ",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "その地点はこの地図の範囲外です（DC周辺からボルチモアまで）。",
+  "That point is outside the area this map covers.": "その地点はこの地図の範囲外です。",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "等高線をオンにしました。",
   "Topo lines off.": "等高線をオフにしました。",

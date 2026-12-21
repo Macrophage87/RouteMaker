@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Trouver votre position a pris trop de temps. Réessayez, ou cherchez un lieu.",
   "This browser cannot share your location. Search for a place instead.": "Ce navigateur ne peut pas partager votre position. Cherchez plutôt un lieu.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Votre position n'est utilisable que sur une page sécurisée (HTTPS). Cherchez plutôt un lieu.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Votre position est hors de la zone couverte par la carte (la région de DC jusqu'à Baltimore).",
+  "Your location is outside the area this map covers.": "Votre position est hors de la zone couverte par la carte.",
   "A route can have at most {max} points.": "Un itinéraire peut avoir au plus {max} points.",
   "about {radius}": "environ {radius}",
   "That is rough; search for the exact place if you can.": "C'est approximatif ; cherchez le lieu exact si vous pouvez.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Pour utiliser un clavier ou un lecteur d'écran, activez le mode accessibilité (le premier bouton de la page, ou dans Réglages).",
   "running pace": "l'allure de course",
   "screen-reader detail": "l'option Détail pour lecteur d'écran",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Ce point est hors de la zone couverte par la carte (la région de DC jusqu'à Baltimore).",
+  "That point is outside the area this map covers.": "Ce point est hors de la zone couverte par la carte.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Courbes de niveau activées.",
   "Topo lines off.": "Courbes de niveau désactivées.",
