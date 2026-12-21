@@ -500,6 +500,48 @@ def test_a_trail_name_may_come_from_the_agency_that_runs_it(osm, tmp_path, capsy
     assert osm_edit.edit_problem(json.loads(edit.read_text())) is None
 
 
+def test_a_trail_blaze_seen_on_the_spot(osm, tmp_path, capsys):
+    # The owner, 2026-12-21, CREW Flint Pen Strand: "make sure the names and blaze colors are
+    # added".
+    edit = _edit(
+        tmp_path,
+        element="way",
+        set={"trailblazed": "yes", "trailblazed:colour": "orange"},
+        expect={"trailblazed": None, "trailblazed:colour": None},
+    )
+    assert osm_edit.edit_problem(json.loads(edit.read_text())) is None
+
+
+def test_a_trail_map_link_is_not_evidence_for_a_blaze(tmp_path):
+    edit = _edit(
+        tmp_path,
+        element="way",
+        set={"trailblazed:colour": "orange"},
+        expect={"trailblazed:colour": None},
+        source="https://crewtrust.org/wp-content/uploads/2026/01/FPS-map-2026-front-and-back.pdf",
+    )
+    assert "a linked agency rule may only change" in osm_edit.edit_problem(
+        json.loads(edit.read_text())
+    )
+
+
+@pytest.mark.parametrize(
+    ("element", "changes", "words"),
+    [
+        ("way", {"trailblazed:colour": "teal"}, "trailblazed:colour may only be set to one of"),
+        ("way", {"trailblazed:colour": "Red"}, "trailblazed:colour may only be set to one of"),
+        ("way", {"trailblazed": "no"}, "trailblazed may only be set to yes"),
+        ("way", {"trailblazed:colour": None}, "never removed"),
+        ("node", {"trailblazed:colour": "red"}, "only be set on a way"),
+    ],
+)
+def test_blazes_the_tool_will_not_send(tmp_path, element, changes, words):
+    edit = _edit(
+        tmp_path, element=element, set=changes, expect={key: None for key in changes}
+    )
+    assert words in osm_edit.edit_problem(json.loads(edit.read_text()))
+
+
 def test_not_signed_in(osm, tmp_path, capsys):
     (tmp_path / "state" / "osm-dev.token").unlink()
     assert osm_edit.main(["upload", str(_edit(tmp_path)), "--approved"]) == 1
