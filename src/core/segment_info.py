@@ -704,7 +704,7 @@ def _rule_words(rule: str) -> str:
         # The county's 5 is very high stress, our 4.5 (`agency_lts.READ_AS`).
         return f"Montgomery County rates it LTS 5, {COUNTY_FIVE_WORDS}"
     if rule.startswith("override: stress adjustment") or rule.startswith("named corridor:"):
-        return "Rated from this road's own evidence"
+        return OWN_EVIDENCE_WORDS
     if "curated lane at" in rule:
         return "Owner-rated: a bike lane on a road this busy is LTS 4"
     if rule.startswith(BESIDE_BUSY_ROAD_RULE):
@@ -833,7 +833,83 @@ def override_note(row: dict) -> str | None:
     return str(note)
 
 
-def stress_rows(row: dict) -> list[dict]:
+OWN_EVIDENCE_WORDS = "Rated from this road's own evidence"
+_LANE_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight"}
+
+
+def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
+    """What a rating row with no public note rests on, from the road's own facts, in place of
+    "Rated from this road's own evidence" (the owner, 2026-12-21, of a rural road: "There
+    needs to be more, is this area sparse from census data, etc"): its setting and kind, and
+    the speed limit, count and lanes where they are records; what is missing is said as
+    missing. None where the rule is not such a row's (`_rule_words`); a path or trail keeps
+    the old words, having no traffic facts."""
+    rule = re.sub(r"\s*\(Furth: [^)]*\)", "", str(row.get("stress_rule") or "").strip())
+    if not rule.startswith(("override: stress adjustment", "named corridor:")):
+        return None
+    if _rule_words(rule) != OWN_EVIDENCE_WORDS:
+        return None  # Montgomery County's 5 keeps its own words.
+    if row.get("is_trail_class"):
+        return OWN_EVIDENCE_WORDS
+    recorded = {f["id"] for f in road_facts(row) if f["kind"] == RECORD}
+    head = []
+    near = None
+    sq_mi = row.get("setting_sq_mi")
+    people, jobs = row.get("setting_people"), row.get("setting_jobs")
+    band = (
+        setting.band(people, jobs, float(sq_mi))
+        if sq_mi and people is not None and jobs is not None
+        else None
+    )
+    if band:
+        head.append(setting.BAND_WORDS[band])
+        near = (
+            f"{setting.about(setting.per_circle(people, float(sq_mi)))} people and "
+            f"{setting.about(setting.per_circle(jobs, float(sq_mi)))} jobs within half a mile"
+        )
+    elif row.get("road_urban") is not None:
+        head.append("Urban" if row["road_urban"] else "Rural")
+    if "lanes" in recorded:
+        lanes = int(row["road_lanes"])
+        fewer = row.get("road_lanes_fewer")
+        if row.get("road_oneway") is not True:
+            lanes += int(fewer) if fewer is not None and int(fewer) < lanes else lanes
+        count = _LANE_COUNT_WORDS.get(lanes, str(lanes))
+        head.append(f"{count}-lane" + (" one-way" if row.get("road_oneway") is True else ""))
+    head.append((kind or road_kind({}, row)[0]).lower())
+    head_words = " ".join(head)
+    parts = [head_words[:1].upper() + head_words[1:]]
+    if near:
+        parts.append(near)
+    if "speed" in recorded:
+        how = "posted" if _speed_how(row) == "posted" else "limit"
+        parts.append(f"{how} {mph_and_kmh(float(row['road_speed_mph']))}")
+    if "traffic" in recorded:
+        parts.append(f"{setting.about(float(row['volume_aadt']))} cars a day")
+    missing = [
+        words
+        for id_, words in (("traffic", "traffic count"), ("speed", "posted limit"))
+        if id_ not in recorded
+    ]
+    if missing:
+        parts.append("no " + " or ".join(missing))
+    text = ", ".join(parts)
+    if len(missing) == 2:
+        text += ": rated from its type and surroundings"
+    return text
+
+
+def why_words(row: dict, kind: str | None = None) -> str:
+    """The Why line: the row's approved public note, else what a noteless rating row rests
+    on (`own_evidence_words`), else the rule's words."""
+    return (
+        override_note(row)
+        or own_evidence_words(row, kind)
+        or rule_words(str(row.get("stress_rule") or ""))
+    )
+
+
+def stress_rows(row: dict, kind: str | None = None) -> list[dict]:
     tier = int(row["stress_tier"])
     half = row.get("stress_half") is True
     adjusted = row.get("stress_adjustment_id") is not None or str(
@@ -842,7 +918,7 @@ def stress_rows(row: dict) -> list[dict]:
     source = override_source(row) if adjusted else CLASSIFIER
     whose = agency_lts.adjustment_source(row.get("stress_adjustment_id")) if adjusted else None
     county = whose == "moco"
-    why = override_note(row) or rule_words(row["stress_rule"])
+    why = why_words(row, kind)
     rows = [
         _row("Level", LAST_RESORT_LEVEL if is_last_resort(row) else tier_text(tier, half), source),
         _row("Why", why, source),
@@ -1598,7 +1674,11 @@ def _summary_rows(row: dict, router: dict, open_: bool | None) -> list[dict]:
     def add(id_: str, label: str, value: str) -> None:
         rows.append({"id": id_, "label": label, "value": value})
 
-    why = override_note(row) or why_short(str(row.get("stress_rule") or ""))
+    why = (
+        override_note(row)
+        or own_evidence_words(row, road_kind(router, row)[0])
+        or why_short(str(row.get("stress_rule") or ""))
+    )
     if why:
         add("why", "Why", why)
     if not path:
@@ -2172,7 +2252,9 @@ def _road_details(facts: list[dict], row: dict) -> str:
     return " and ".join(p for p in (head, traffic) if p)
 
 
-def narrative(row: dict, facts: list[dict], evidence: dict | None) -> str | None:
+def narrative(
+    row: dict, facts: list[dict], evidence: dict | None, kind: str | None = None
+) -> str | None:
     """Why the road has its level, in plain words; None on a mountain-bike trail."""
     if is_mtb_trail(row):
         return None
@@ -2184,10 +2266,10 @@ def narrative(row: dict, facts: list[dict], evidence: dict | None) -> str | None
         # A rating row's own public note, on any level, Avoid included (the review of 24a31628).
         reason = note.rstrip(".")
     elif tier == 5:
-        words = rule_words(rule)
+        words = why_words(row, kind)
         reason = words if words.lower().startswith("avoid") else f"Avoid: {words}"
     elif row.get("stress_adjustment_id") is not None:
-        reason = rule_words(rule)
+        reason = why_words(row, kind)
     elif rule.startswith("trail-class way") and not rule.startswith(BESIDE_BUSY_ROAD_RULE):
         reason = "A path away from traffic: no cars to share it with"
     elif rule.startswith("mixed traffic") and details:
@@ -2196,7 +2278,7 @@ def narrative(row: dict, facts: list[dict], evidence: dict | None) -> str | None
         reason = "A painted bike lane beside " + details
     else:
         # Every other rule, and a road whose facts are too thin to say more: the rule's words.
-        reason = rule_words(rule)
+        reason = why_words(row, kind)
     text = reason[:1].upper() + reason[1:] + "."
     if evidence and evidence["strength"] == "thin":
         text += (
@@ -2258,7 +2340,7 @@ def describe(row: dict, router: dict) -> dict:
                 *scenic_rows(row),
             ],
         },
-        {"id": "stress", "heading": "Traffic stress", "rows": stress_rows(row)},
+        {"id": "stress", "heading": "Traffic stress", "rows": stress_rows(row, kind)},
         {"id": "traffic", "heading": "Traffic", "rows": traffic_rows(row)},
         {"id": "riding", "heading": "Riding", "rows": riding_rows(row)},
         {"id": "access", "heading": "Bike access", "rows": access},
@@ -2292,7 +2374,7 @@ def describe(row: dict, router: dict) -> dict:
         "evidence": evidence,
         # The plain sentence where the narrative does not already say it.
         "plain": None if narrative_says_details(row, facts) else plain_sentence(facts),
-        "narrative": narrative(row, facts, evidence),
+        "narrative": narrative(row, facts, evidence, kind),
         "sections": sections,
         "more": more_link(row, router),
         # A mountain-bike trail the layer draws: the panel asks for its elevation profile

@@ -1304,15 +1304,87 @@ def test_a_route_only_note_is_the_road_panels_why_line_and_narrative() -> None:
     assert segment_info.narrative(row, [], None) == row["stress_adjustment_note"]
 
 
-def test_a_row_with_no_note_or_no_display_says_the_rules_words() -> None:
+def test_a_row_with_no_note_or_no_display_says_what_the_rating_rests_on() -> None:
     # Only a public, approved row's note and display are written to the segment (a hidden row
-    # has neither); with none, the rule's words.
+    # has neither); with none, what the rating rests on (`own_evidence_words`).
     row = _adjusted_row("east-anacostia-suitland-parkway")
     rows = {r["label"]: r for r in segment_info.stress_rows(row)}
-    assert rows["Why"]["value"] == "Rated from this road's own evidence"
+    assert rows["Why"]["value"] == (
+        "Road, no traffic count or posted limit: rated from its type and surroundings"
+    )
     row["stress_adjustment_note"] = "Freeway-grade highway with fast through traffic."
     row["stress_adjustment_display"] = None
     assert segment_info.override_note(row) is None
+
+
+def _noteless_rural_row(**columns) -> dict:
+    """Triumph Road's shape (the owner, 2026-12-21): a raters' LTS 2 on a rural road with no
+    count, no posted speed and no lanes mapped, and no public note."""
+    return {
+        **_adjusted_row("wider-map-sweep-way", tier=2),
+        "stress_adjustment_direction": "down",
+        "stress_assumed": json.dumps(["maxspeed", "lanes"]),
+        "road_urban": False,
+        **columns,
+    }
+
+
+def test_a_noteless_rural_row_says_rural_and_what_is_missing() -> None:
+    """The owner, 2026-12-21: "Some rural parts just have 'rated from this road's own
+    evidence'. There needs to be more, is this area sparse from census data, etc"."""
+    row = _noteless_rural_row()
+    words = (
+        "Rural minor road, no traffic count or posted limit: rated from its type and surroundings"
+    )
+    rows = {r["label"]: r for r in segment_info.stress_rows(row, "Minor road")}
+    assert rows["Why"]["value"] == words
+    router = {"classification": "unclassified"}
+    summary = {r["id"]: r for r in segment_info._summary_rows(row, router, None)}
+    assert summary["why"]["value"] == words
+    assert segment_info.narrative(row, [], None, "Minor road") == words + "."
+
+
+def test_a_noteless_row_says_the_census_people_and_jobs_near_it() -> None:
+    row = _noteless_rural_row(setting_sq_mi=0.785, setting_people=40, setting_jobs=5)
+    assert segment_info.why_words(row, "Minor road") == (
+        "Rural minor road, about 40 people and under 10 jobs within half a mile, no traffic"
+        " count or posted limit: rated from its type and surroundings"
+    )
+
+
+def test_a_noteless_row_says_its_recorded_speed_count_and_lanes() -> None:
+    row = _noteless_rural_row(
+        stress_assumed=json.dumps([]),
+        road_speed_mph=45,
+        volume_aadt=3712,
+        volume_source="penndot",
+        road_lanes=1,
+    )
+    assert segment_info.why_words(row, "Secondary road") == (
+        "Rural two-lane secondary road, posted 45 mph (72 km/h), about 3,700 cars a day"
+    )
+    # One of the two missing: just that one, and no "rated from" tail.
+    row = _noteless_rural_row(stress_assumed=json.dumps(["lanes"]), road_speed_mph=35)
+    assert segment_info.why_words(row, "Minor road") == (
+        "Rural minor road, posted 35 mph (56 km/h), no traffic count"
+    )
+
+
+def test_a_public_note_still_wins_over_the_roads_facts() -> None:
+    row = _noteless_rural_row(
+        stress_adjustment_note="Quiet farm road with long sightlines.",
+        stress_adjustment_display="map",
+    )
+    rows = {r["label"]: r for r in segment_info.stress_rows(row, "Minor road")}
+    assert rows["Why"]["value"] == "Quiet farm road with long sightlines."
+    summary = {r["id"]: r for r in segment_info._summary_rows(row, {}, None)}
+    assert summary["why"]["value"] == "Quiet farm road with long sightlines."
+    assert segment_info.narrative(row, [], None) == "Quiet farm road with long sightlines."
+
+
+def test_montgomery_countys_five_keeps_its_own_words() -> None:
+    row = _noteless_rural_row(stress_rule="override: stress adjustment moco-lts5-airpark-road")
+    assert segment_info.own_evidence_words(row) is None
 
 
 def test_an_avoid_roads_alley_mark_is_not_its_kind() -> None:
@@ -1332,7 +1404,7 @@ def test_a_raters_row_reads_as_the_raters_not_an_owner_override() -> None:
         for r in segment_info.stress_rows(_adjusted_row("east-anacostia-suitland-parkway"))
     }
     assert rows["Level"]["source"] == segment_info.RATERS == "RouteMaker's raters"
-    assert rows["Why"]["value"] == "Rated from this road's own evidence"
+    assert rows["Why"]["value"].endswith("rated from its type and surroundings")
     assert rows["Raters' reason"]["value"] == "Other"
     assert "Before the raters' rating" in rows
 
