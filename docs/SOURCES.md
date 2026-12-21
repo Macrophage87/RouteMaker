@@ -819,7 +819,9 @@ No credit: nothing from these is used.
   road panel's Setting line (remote, rural, suburban, urban, dense core) with the people and
   jobs near the road; the owner, 2026-11-13. A label only, never a stress input. Checked
   reachable 2026-11-13 (`tl_2020_11_tabblock20.zip`, 4,694,165 bytes; `dc_wac_S000_JT00_2023.csv.gz`,
-  113,247 bytes); the full set is not yet downloaded, so no sizes or sha256 yet.
+  113,247 bytes); the full set is not yet downloaded, so no sizes or sha256 yet. A cloud run with
+  `--census` downloads each state's pair and logs its sha256 (OPERATIONS.md, "The Census setting
+  file on the box").
 
 ## Photon
 

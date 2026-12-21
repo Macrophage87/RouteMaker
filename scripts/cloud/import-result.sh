@@ -817,6 +817,10 @@ if [ -f "$stage/after-build.tar" ]; then
 fi
 photon_unpack "$stage"
 [ ! -s "$stage/contours.pmtiles" ] || note "the box's topo lines wait in $stage/contours.pmtiles; --swap serves them"
+# The box's Census setting file (--census): already in this build's table; a build made here
+# reads it only from DATA_ROOT/reference, so it is left for the owner to copy in.
+[ ! -s "$stage/setting.json" ] ||
+	note "the box's Census setting file is in this build; for builds made here: sudo cp $stage/setting.json $data_root/reference/setting.json"
 review=()
 if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then
 	review=(--review-reports-dir "cloud-reports/$build/reports")

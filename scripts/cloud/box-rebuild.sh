@@ -28,6 +28,13 @@
 #             ~/cloud-runs/<run>/extras/. A job a reboot stopped, or one that failed, is
 #             started again when the run carries on (three starts at most); a failure is a
 #             warning. To try one again by hand: delete state/<job>.rc and state/<job>.tries
+#   census    only with --census: the Census blocks and LODES jobs files of the run's states
+#             (scripts/cloud/census_files.py), downloaded into ~/cloud-runs/.census (kept, each
+#             checked against its SHA256SUMS there, so a later run fetches nothing again), then
+#             scripts/install_reference_data.py --census-blocks --lodes-wac against the extract
+#             in DATA_ROOT/extracts, before the fire. Its setting.json is copied into
+#             DATA_ROOT/reference, where the rebuild reads it, and sent home in out/. A failure is
+#             a warning: the map is built without it (the Setting line says urban or rural alone)
 #   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
@@ -55,7 +62,8 @@
 #             reading; the import does not use it), the clipped OSM extract the build read
 #             (extract.tar), the elevation tiles the rebuild fetched that in/elevation.tar
 #             lacks (elevation-new.tar), the after step's files (after-build.tar),
-#             the extras' contours.pmtiles and photon.tar, MANIFEST.txt and SHA256SUMS
+#             the extras' contours.pmtiles and photon.tar, --census's setting.json,
+#             MANIFEST.txt and SHA256SUMS
 #   upload    to RUN_URL/out/, SHA256SUMS last; with --beta-bundle the beta's bundle to
 #             RUN_URL/beta/ too, SHA256SUMS and MANIFEST.txt last (import-result.sh --beta)
 #   prune     once this run has finished and uploaded, the database dumps of each OLDER run
@@ -122,6 +130,9 @@
 #                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
 #                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
 #                          Both are remembered for the run; PostGIS's cap drops by theirs
+#   --census               also make setting.json (step census; about 2 GB of downloads the
+#                          first time); only after the owner's yes to those downloads.
+#                          Remembered for the run
 #   --no-stop              leave the box running at the end
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
@@ -131,13 +142,15 @@
 # CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
 # CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
 # CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc], CLOUD_BOX_EXTRA [box-extra.sh beside this],
-# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_EXTRAS_WAIT_S [10800].
+# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [10800],
+# CLOUD_CURL [curl].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/script-format.sh"
 die() { sf_fail_open; echo "box-rebuild: $*" >&2; exit 2; }
 box_extra=${CLOUD_BOX_EXTRA:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-extra.sh}
+census_files=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/census_files.py
 note() { echo "box-rebuild: $(date -u +%H:%M:%SZ) $*"; }
 
 orig_args=("$@")
@@ -149,7 +162,7 @@ data_root=/srv/routemaker/data
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0
-fresh=0 contours=0 photon=0
+fresh=0 contours=0 photon=0 census=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--build-dir) [ $# -ge 2 ] || die "$1 needs a value"; build_dir=$2; shift 2 ;;
@@ -166,6 +179,7 @@ while [ $# -gt 0 ]; do
 		--beta-bundle) beta_bundle=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
+		--census) census=1; shift ;;
 		--no-stop) stop=0; shift ;;
 		--from-boot) from_boot=1; shift ;; # internal: the @reboot line's run
 		-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -302,7 +316,8 @@ if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/be
 wanted=()
 [ "$contours" = 0 ] || touch "$state/contours-wanted"
 [ "$photon" = 0 ] || touch "$state/photon-wanted"
-for x in contours photon; do
+[ "$census" = 0 ] || touch "$state/census-wanted"
+for x in contours photon census; do
 	if [ -e "$state/$x-wanted" ]; then wanted+=("$x"); fi
 done
 # The AWS CLI wants a region; on the box it is the box's own, from the instance metadata.
@@ -418,8 +433,10 @@ fi
 # Each extra's scratch on top (our guesses from the PC's runs: contours 16 GB for four areas;
 # Photon the 5.1 GB dump, the 5 GB trimmed file and the index). Decided once per run: `go` or
 # `skipped` in the state. A short disk skips the extra, never the run.
-extra_label() { case "$1" in contours) echo "the topo lines (--contours)" ;; photon) echo "the place search index (--photon)" ;; esac; }
-extra_gb() { case "$1" in contours) echo "${CLOUD_CONTOURS_GB:-16}" ;; photon) echo "${CLOUD_PHOTON_GB:-25}" ;; esac; }
+extra_label() { case "$1" in contours) echo "the topo lines (--contours)" ;; photon) echo "the place search index (--photon)" ;; census) echo "the Census setting file (--census)" ;; esac; }
+# The Census files: our guess, about 2 GB for six states (Florida's and Pennsylvania's block
+# zips are 353 and 409 MB, 2026-12-21) and the output.
+extra_gb() { case "$1" in contours) echo "${CLOUD_CONTOURS_GB:-16}" ;; photon) echo "${CLOUD_PHOTON_GB:-25}" ;; census) echo "${CLOUD_CENSUS_GB:-3}" ;; esac; }
 on=()
 for x in ${wanted[@]+"${wanted[@]}"}; do
 	sf_test "room for $(extra_label "$x"), about $(extra_gb "$x") GB more"
@@ -441,6 +458,12 @@ for x in ${wanted[@]+"${wanted[@]}"}; do
 		sf_skip "WARNING: $((free / 1073741824)) GB free and the run needs about $((need / 1073741824)); skipped, the map is built without it"
 	fi
 done
+# The Census step is no background job: it runs in its turn, before the fire.
+census_on=0 jobs_on=()
+for x in ${on[@]+"${on[@]}"}; do
+	if [ "$x" = census ]; then census_on=1; else jobs_on+=("$x"); fi
+done
+on=(${jobs_on[@]+"${jobs_on[@]}"})
 
 # --- fetch -------------------------------------------------------------------------------
 # A run carried on after send-inputs.sh sent other inputs to the same folder would build
@@ -658,6 +681,84 @@ job_start() {
 }
 if ! done_already export; then
 	for x in ${on[@]+"${on[@]}"}; do job_start "$x"; done
+fi
+
+# --- census ------------------------------------------------------------------------------
+# People, homes and jobs within half a mile of each way (routemaker.setting), made before the
+# fire so the rebuild reads them. Counted against the extract the box was sent: a way the
+# rebuild's fresher extract adds has no counts, and its Setting line says urban or rural alone.
+census_dir="${work%/*}/.census"
+census_out="$work/census"
+census_warn() { note "WARNING: no setting.json from this run: $*; the Setting line says urban or rural alone"; }
+# A kept download is used when its checksum, logged when it was fetched, still matches.
+census_have() {
+	[ -s "$census_dir/$1" ] && grep -q "  $1\$" "$census_dir/SHA256SUMS" 2>/dev/null &&
+		(cd "$census_dir" && grep "  $1\$" SHA256SUMS | sha256sum --quiet -c - >/dev/null 2>&1)
+}
+census_make() {
+	local list kind file name args=()
+	if [ ! -f "$data_root/extracts/source.osm.pbf" ]; then
+		census_warn "no extract under $data_root/extracts"
+		return 0
+	fi
+	if ! list=$(python3 -I "$census_files" "$areas"); then
+		census_warn "could not name the Census files for $areas"
+		return 0
+	fi
+	mkdir -p "$census_dir"
+	while read -r kind file; do
+		name=${file##*/}
+		if census_have "$name"; then
+			note "census: $name kept from an earlier run"
+		else
+			note "census: downloading $file"
+			if ! "${CLOUD_CURL:-curl}" -fsSL --retry 5 -o "$census_dir/$name.part" "$file"; then
+				rm -f "$census_dir/$name.part"
+				census_warn "could not download $file"
+				return 0
+			fi
+			mv "$census_dir/$name.part" "$census_dir/$name"
+			{ grep -v "  $name\$" "$census_dir/SHA256SUMS" 2>/dev/null || true
+				(cd "$census_dir" && sha256sum "$name"); } >"$census_dir/SHA256SUMS.part"
+			mv "$census_dir/SHA256SUMS.part" "$census_dir/SHA256SUMS"
+		fi
+		note "census: $(grep "  $name\$" "$census_dir/SHA256SUMS")"
+		case "$kind" in
+			blocks) args+=(--census-blocks "/census/$name") ;;
+			wac) args+=(--lodes-wac "/census/$name") ;;
+		esac
+	done <<<"$list"
+	rm -rf "$census_out" && mkdir -p "$census_out"
+	# Its own --data-root, so nothing but setting.json reaches the box's reference folder.
+	if ! compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \
+		-v "$census_dir:/census:ro" -v "$census_out:/census-out" \
+		--entrypoint python3 rebuild scripts/install_reference_data.py --data-root /census-out \
+		--extract /data/extracts/source.osm.pbf "${args[@]}" </dev/null >"$census_out/install.log" 2>&1; then
+		census_warn "install_reference_data.py failed; the end of $census_out/install.log:"
+		tail -n 20 "$census_out/install.log" || true
+		return 0
+	fi
+	if [ ! -s "$census_out/reference/setting.json" ]; then
+		census_warn "install_reference_data.py wrote no setting.json"
+		return 0
+	fi
+	mv "$census_out/reference/setting.json" "$census_out/setting.json"
+	note "census: $(grep -o 'around [0-9]* ways' "$census_out/install.log" || echo 'setting.json made')"
+}
+if [ "$census_on" = 1 ] && ! done_already census; then
+	if done_already fire; then
+		census_warn "the rebuild was fired before it"
+	else
+		note "making the Census setting file (people, homes and jobs near each road)"
+		census_make || census_warn "the step stopped"
+	fi
+	mark census
+fi
+# Put where the rebuild reads it, again on every start before the fire (step data unpacks the
+# reference folder afresh).
+if [ "$census_on" = 1 ] && [ -s "$census_out/setting.json" ] && ! done_already fire; then
+	$SUDO cp "$census_out/setting.json" "$data_root/reference/setting.json" ||
+		census_warn "could not copy it into $data_root/reference"
 fi
 
 # --- restore -----------------------------------------------------------------------------
@@ -1009,6 +1110,13 @@ if ! done_already export; then
 		note "WARNING: could not list the new elevation tiles"
 	fi
 	# The extras' files, linked (not copied) into out/.
+	if [ "$census_on" = 1 ] && [ -s "$census_out/setting.json" ]; then
+		if ln -f "$census_out/setting.json" "$work/out/setting.json"; then
+			extras+=(setting.json)
+		else
+			note "WARNING: could not put setting.json in $work/out"
+		fi
+	fi
 	photon_lines=()
 	for x in ${on[@]+"${on[@]}"}; do
 		[ "$(job_state "$x")" = "done" ] || continue

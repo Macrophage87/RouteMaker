@@ -10754,8 +10754,9 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours` and
-   `--photon` pass as they are ("Topo lines and place search on the box", below). The box runs the run's
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours`,
+   `--photon` and `--census` pass as they are ("Topo lines and place search on the box" and
+   "The Census setting file on the box", below). The box runs the run's
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
@@ -10946,6 +10947,26 @@ Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 
 import 4, upload 18 s, about 15 min in all; 3.79 million places, a 1.2 GB index; the install on
 this host took 2 min. Not measured yet: the topo lines on the box, and either job beside a
 rebuild.
+
+### The Census setting file on the box
+
+`--census` (to `launch.sh` or `box-rebuild.sh`; off unless asked for) makes `setting.json`, the
+people, homes and jobs near each road for the road panel's Setting line, on the box before the
+build. **It is the owner's yes to the downloads**: pass it only after that yes.
+
+- **Files:** for each state of the run's areas (`scripts/cloud/census_files.py`; the District
+  counts), the TIGER/Line 2020 blocks and the LODES jobs file (SOURCES.md, "U.S. Census
+  Bureau"). Kept in `~/cloud-runs/.census` with a `SHA256SUMS` there; a later run reuses each
+  file whose checksum still matches. About 2 GB for six states (our guess).
+- **When:** after the images step, before the fire. `install_reference_data.py --census-blocks
+  --lodes-wac` counts against the extract the box was sent, and its `setting.json` is copied into
+  the box's `DATA_ROOT/reference`, where the rebuild reads it. A way only the rebuild's fresher
+  extract has gets no counts (its line says urban or rural alone).
+- **Failures are warnings**, as for the extras; so is a short disk (3 GB more, our default,
+  unmeasured). The map is built without it.
+- **Home:** `out/setting.json`, named on `extras=`. It is already in the build's table.
+  `import-result.sh` prints the `cp` that puts it in this host's `DATA_ROOT/reference` for
+  builds made here.
 
 ### The beta server from the same run
 

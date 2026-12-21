@@ -16,6 +16,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -135,6 +136,15 @@ root=$(sed -n 's/^DATA_ROOT=//p' .env 2>/dev/null | tail -n1)
 case "$1" in
   ps) cat "$FAKE_DIR/offroad_running" 2>/dev/null; exit 0 ;;
   run)
+    # install_reference_data.py --census-blocks (box-rebuild.sh --census): it writes
+    # setting.json under the folder mounted at /census-out. FAKE_DIR/census_fails: it fails.
+    case "$*" in *install_reference_data.py*)
+      for a in "$@"; do case "$a" in *:/census-out) out=${a%:/census-out} ;; esac; done
+      [ -e "$FAKE_DIR/census_fails" ] && { echo "SystemExit: no blocks in the box" >&2; exit 1; }
+      mkdir -p "$out/reference" && echo '{"1": [10, 4, 3, 0.8]}' >"$out/reference/setting.json"
+      echo "wrote /census-out/reference/setting.json: people, homes and jobs around 1 ways"
+      exit 0 ;;
+    esac
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
     while [ $# -gt 0 ]; do
@@ -3060,6 +3070,101 @@ def test_a_short_disk_skips_the_extras_and_still_builds(fake, home, extras_env) 
     assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "36864M"
 
 
+# --- the Census setting file (--census) ----------------------------------------------------
+
+CENSUS_FILES = [
+    "tl_2020_11_tabblock20.zip",
+    "dc_wac_S000_JT00_2023.csv.gz",
+    "tl_2020_24_tabblock20.zip",
+    "md_wac_S000_JT00_2023.csv.gz",
+    "tl_2020_51_tabblock20.zip",
+    "va_wac_S000_JT00_2023.csv.gz",
+    "tl_2020_54_tabblock20.zip",
+    "wv_wac_S000_JT00_2023.csv.gz",
+]
+
+
+def census_run(fake, home, extras_env, **env: str):
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    return box_run(fake, home, "--census", **extras_env, **env)
+
+
+def test_census_makes_setting_json_before_the_fire_and_sends_it_home(
+    fake, home, extras_env
+) -> None:
+    done, data = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 2 of 2: room for the Census setting file (--census), about 3 GB more ... PASS" in (
+        done.stdout
+    )
+    calls = fake.calls()
+    # Each state of the run's areas (dc-baltimore: DC, MD, VA, WV), blocks and jobs.
+    for name in CENSUS_FILES:
+        assert f"/{name}" in calls, name
+    install = next(line for line in calls.splitlines() if "install_reference_data.py" in line)
+    assert "--extract /data/extracts/source.osm.pbf" in install
+    assert "--census-blocks /census/tl_2020_51_tabblock20.zip" in install
+    assert "--lodes-wac /census/wv_wac_S000_JT00_2023.csv.gz" in install
+    assert "/reference" not in install.split("--data-root")[1].split()[0], "never the box's own"
+    # Made before the rebuild reads the reference folder, and put where it reads it.
+    assert calls.index("install_reference_data.py") < calls.index("run_rebuild_now --fresh")
+    assert '"1": [10, 4, 3, 0.8]' in (data / "reference" / "setting.json").read_text()
+    out = fake.in_bucket("out")
+    assert (out / "setting.json").exists()
+    assert re.search(r"^extras=.*setting\.json", (out / "MANIFEST.txt").read_text(), re.M)
+    assert " setting.json\n" in (out / "SHA256SUMS").read_text()
+    # The downloads are kept with their checksums, for the next run.
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
+    assert len((kept / "SHA256SUMS").read_text().splitlines()) == len(CENSUS_FILES)
+
+
+def test_census_reuses_kept_downloads_whose_checksums_match(fake, home, extras_env) -> None:
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    kept.mkdir(parents=True)
+    (kept / "tl_2020_11_tabblock20.zip").write_text("kept")
+    (kept / "dc_wac_S000_JT00_2023.csv.gz").write_text("cut short")
+    sums = subprocess.run(
+        ["sha256sum", "tl_2020_11_tabblock20.zip"], cwd=kept, capture_output=True, text=True
+    ).stdout
+    (kept / "SHA256SUMS").write_text(sums + "0" * 64 + "  dc_wac_S000_JT00_2023.csv.gz\n")
+
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    fetched = "\n".join(line for line in fake.calls().splitlines() if line.startswith("curl"))
+    assert "/tl_2020_11_tabblock20.zip" not in fetched
+    assert "/dc_wac_S000_JT00_2023.csv.gz" in fetched, "a file that fails its checksum is fetched"
+    assert (kept / "tl_2020_11_tabblock20.zip").read_text() == "kept"
+
+
+def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
+    fake, home, extras_env
+) -> None:
+    (fake.dir / "census_fails").touch()
+
+    done, data = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no setting.json from this run" in done.stdout
+    assert "no blocks in the box" in done.stdout, "the end of its log"
+    assert "run_rebuild_now --fresh" in fake.calls()
+    assert not (data / "reference" / "setting.json").exists()
+    out = fake.in_bucket("out")
+    assert not (out / "setting.json").exists()
+    assert (out / "SHA256SUMS").exists()
+
+
+def test_census_is_off_by_default(fake, home, extras_env) -> None:
+    done, data = box_run(fake, home, **extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "install_reference_data.py" not in fake.calls() and "curl" not in fake.calls()
+    assert not (fake.in_bucket("out") / "setting.json").exists()
+
+
 def _meminfo(fake, kib: int) -> Path:
     path = fake.root / "meminfo"
     path.write_text(f"MemTotal:       {kib} kB\n")
@@ -3449,3 +3554,22 @@ def test_a_second_swap_keeps_the_first_swaps_old_files(fake, beta, result) -> No
     assert old.read_text() == "old index"
     assert "the box's topo lines are served already" in done.stdout
     assert not (fake.root / "incoming.box-extras").exists(), "the beta's copy goes after the swap"
+
+
+def test_census_files_names_each_state_of_the_areas_once() -> None:
+    listed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(REPO / "scripts/cloud/census_files.py"),
+            "southwest-florida,western-md-pittsburgh,dc-baltimore",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    names = [line.rsplit("/", 1)[1] for line in listed]
+    assert names[:2] == ["tl_2020_12_tabblock20.zip", "fl_wac_S000_JT00_2023.csv.gz"]
+    assert "tl_2020_42_tabblock20.zip" in names and "tl_2020_11_tabblock20.zip" in names
+    assert len(names) == len(set(names)) == 12, "FL, MD, PA, WV, DC, VA: each once"
+    assert all(line.split()[0] in ("blocks", "wac") for line in listed)
