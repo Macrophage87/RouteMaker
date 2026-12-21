@@ -256,6 +256,45 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Records: the download's README; `fixtures/pavement/overrides.json` for the owner's
   corrections; the rebuild's `dc-pavement-pci.csv` report.
 
+## DDOT Bus Lanes
+
+- Credit: `DDOT Bus Lanes (DC GIS)`
+- Dataset: **Bus Lanes** ("Bus lanes in the District as of Dec 30, 2025"), ArcGIS item
+  `d6fda75b60964b36b3363f3a5858d6d5`, feature layer
+  <https://services.arcgis.com/neT9SoYxizqTHZPH/arcgis/rest/services/Bus_Lanes/FeatureServer/0>
+  (layer name `Existing_Bus_Lanes_20230216`), in the City of Washington, DC's ArcGIS
+  organization (DC GIS), owned by a dc.gov account, public. It is the layer DDOT's bus
+  priority page draws (<https://buspriority.ddot.dc.gov/pages/buslanes>, through the web map
+  `37906ceb0a374268b14436ca2f664b63` and the "Active Bus Lanes" dashboard
+  `c26fc86cddf84796a9f3c93acbab73d7`). Not on opendata.dc.gov or maps2.dcgis.dc.gov (searched
+  2026-12-21). 12 polylines, read 2026-12-21, with three fields of their own: `Corridor`,
+  `Extents` and `Hours` (some hours name a direction, "Southbound: ..."). No side of the street
+  and no bike field. H St NW: Penn Ave NW to 13th St NW, 7 am - 7 pm Mon - Sat; 13th St to 4th
+  St NW and 2nd St NW to North Capitol St, 7 - 9:30 am and 4 - 6:30 pm Mon - Fri.
+  Direction is only in the free text: a `Hours` (or `Extents`) segment starting "Westbound
+  only:" or "Southbound:" holds only for the ways carrying traffic that way.
+- Bikes: DDOT's own rule on the bus priority page, verified 2026-12-21 in the JSON of the hub
+  page it renders (ArcGIS Hub page item `62d2488047b24affb11602cf0333f922`, "Bus Lanes", slug
+  `buslanes`, of the bus priority site `63a719bc933b4c119a2d48784de6f821`):
+  <https://www.arcgis.com/sharing/rest/content/items/62d2488047b24affb11602cf0333f922/data?f=json>.
+  Its text, verbatim: "Authorized vehicles include the following: Public transit buses, tour
+  buses, school buses, and streetcars; Bikes, e-bikes, and scooters; Maintenance vehicles (DC
+  or WMATA vehicles that are actively making repairs); Emergency vehicles (while responding to
+  an emergency); and Accessible transportation service vehicles [...]". Every record is stored
+  as bikes allowed on that rule, credited to DDOT's page. The same page's hours table gives some
+  directions the layer leaves out (H St NW Penn Ave to 13th St "Eastbound", I St NW
+  "Westbound", Columbia Rd NW "Eastbound"); the rebuild reads the layer only.
+- Use: facts for the road panel and the raters only (`pipeline.bus_lanes`,
+  `segment.ddot_bus_lane`, `core.segment_info` "Bus lane"), labeled "DDOT bus lanes", with
+  OSM's reading beside it where the two disagree (the owner, 2026-12-21). Never a level, a
+  price or a graph tag. Fetched with `scripts/fetch_agency_layer.py --slug ddot-bus-lanes` and
+  installed with `scripts/install_reference_data.py --ddot-bus-lanes`; not yet downloaded for a
+  rebuild, so no size or sha256 yet.
+- Publisher: District Department of Transportation, DC GIS.
+- License: No license stated on the layer; used under the District's open data terms, pending
+  confirmation. The item's `licenseInfo` and `accessInformation` are empty (read 2026-12-21).
+  **For the owner to confirm.**
+
 ## VDOT traffic volume
 
 - Credit: `VDOT`
