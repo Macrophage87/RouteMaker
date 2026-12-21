@@ -1344,7 +1344,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "عدة خطوط: شريحة لكل خط",
   "Elevator, the way in with a bike (street zoom)": "مصعد، مدخل بالدراجة (تقريب الشوارع)",
   "Stairs or escalator entrance (closer in)": "مدخل بدرج أو سلم متحرك (تقريب أقرب)",
-  "Bus stop (ring)": "موقف حافلات (حلقة)",
+  "Bus stop": "موقف حافلات",
   "No bikes": "ممنوع الدراجات",
   "Bike rule unclear": "قاعدة الدراجات غير واضحة",
   "Chosen": "محدد",
