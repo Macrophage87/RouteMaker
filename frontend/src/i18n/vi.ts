@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Tìm vị trí của bạn mất quá lâu. Thử lại, hoặc tìm một địa điểm.",
   "This browser cannot share your location. Search for a place instead.": "Trình duyệt này không chia sẻ được vị trí. Hãy tìm một địa điểm.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Chỉ dùng được vị trí trên trang bảo mật (HTTPS). Hãy tìm một địa điểm.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Vị trí của bạn nằm ngoài vùng bản đồ này (vùng DC đến Baltimore).",
+  "Your location is outside the area this map covers.": "Vị trí của bạn nằm ngoài vùng bản đồ này.",
   "A route can have at most {max} points.": "Một lộ trình có tối đa {max} điểm.",
   "about {radius}": "khoảng {radius}",
   "That is rough; search for the exact place if you can.": "Như vậy chưa chính xác; hãy tìm đúng địa điểm nếu được.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Để dùng bàn phím hoặc trình đọc màn hình, hãy bật chế độ trợ năng (nút đầu tiên trên trang, hoặc trong Cài đặt).",
   "running pace": "tốc độ chạy",
   "screen-reader detail": "chi tiết cho trình đọc màn hình",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Điểm đó nằm ngoài vùng bản đồ này (vùng DC đến Baltimore).",
+  "That point is outside the area this map covers.": "Điểm đó nằm ngoài vùng bản đồ này.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Đã bật đường đồng mức.",
   "Topo lines off.": "Đã tắt đường đồng mức.",

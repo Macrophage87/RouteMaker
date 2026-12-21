@@ -317,8 +317,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Current location not available; type a start.": "Su ubicación actual no está disponible; escriba un inicio.",
   "Location unknown: press Locate, or move the map.": "Ubicación desconocida: presione Ubicarme o mueva el mapa.",
   "Your location is already being found; try again in a moment.": "Ya se está buscando su ubicación; inténtelo de nuevo en un momento.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).":
-    "Su ubicación está fuera del área que cubre este mapa (la región de DC hasta Baltimore).",
+  "Your location is outside the area this map covers.":
+    "Su ubicación está fuera del área que cubre este mapa.",
   "That is rough; search for the exact place if you can.": "Es aproximada; busque el lugar exacto si puede.",
   "A new route is already being found; try again in a moment.": "Ya se está buscando una ruta nueva; inténtelo de nuevo en un momento.",
   "This link includes your Home as a point on the route.": "Este enlace incluye su casa como un punto de la ruta.",
@@ -2535,7 +2535,7 @@ export const ES: Readonly<Record<string, string>> = {
   // ---- Accessibility mode's confirmation and help, the (i) names, and Go's outside-the-area notice (2026-11-04 review) ----
   "running pace": "ritmo de carrera",
   "screen-reader detail": "detalle del lector de pantalla",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Ese punto está fuera del área que cubre este mapa (la región de DC hasta Baltimore).",
+  "That point is outside the area this map covers.": "Ese punto está fuera del área que cubre este mapa.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Cutting it close. Departs in {count}, {source}; time to spare {spare}.": "Va justo. Sale en {count}, {source}; tiempo de sobra {spare}.",
   "Topo lines on.": "Curvas de nivel activadas.",

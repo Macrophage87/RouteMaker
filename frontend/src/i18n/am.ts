@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "አካባቢዎን ማግኘት በጣም ረጅም ጊዜ ወሰደ። እንደገና ይሞክሩ፣ ወይም ቦታ ይፈልጉ።",
   "This browser cannot share your location. Search for a place instead.": "ይህ አሳሽ አካባቢዎን ማጋራት አይችልም። በምትኩ ቦታ ይፈልጉ።",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "አካባቢዎ በደህንነቱ የተጠበቀ (HTTPS) ገጽ ላይ ብቻ ነው መጠቀም የሚቻለው። በምትኩ ቦታ ይፈልጉ።",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "አካባቢዎ ይህ ካርታ ከሚሸፍነው ክልል ውጭ ነው (ከDC ክልል እስከ ባልቲሞር)።",
+  "Your location is outside the area this map covers.": "አካባቢዎ ይህ ካርታ ከሚሸፍነው ክልል ውጭ ነው።",
   "A route can have at most {max} points.": "አንድ መንገድ ቢበዛ {max} ነጥቦች ሊኖሩት ይችላል።",
   "about {radius}": "{radius} ገደማ",
   "That is rough; search for the exact place if you can.": "ይህ ግምታዊ ነው፤ ከቻሉ ትክክለኛውን ቦታ ይፈልጉ።",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "ለቁልፍ ሰሌዳ ወይም ለስክሪን አንባቢ አጠቃቀም የተደራሽነት ሁነታን ያብሩ (በገጹ ላይ የመጀመሪያው አዝራር፣ ወይም በቅንብሮች ውስጥ)።",
   "running pace": "የሩጫ ፍጥነት",
   "screen-reader detail": "የስክሪን አንባቢ ዝርዝር",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "ያ ነጥብ ይህ ካርታ ከሚሸፍነው ክልል ውጭ ነው (ከDC ክልል እስከ ባልቲሞር)።",
+  "That point is outside the area this map covers.": "ያ ነጥብ ይህ ካርታ ከሚሸፍነው ክልል ውጭ ነው።",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "የከፍታ መስመሮች በርተዋል።",
   "Topo lines off.": "የከፍታ መስመሮች ጠፍተዋል።",

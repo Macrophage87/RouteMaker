@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "आपका स्थान ढूँढने में बहुत देर लगी। फिर कोशिश करें, या कोई जगह खोजें।",
   "This browser cannot share your location. Search for a place instead.": "यह ब्राउज़र आपका स्थान साझा नहीं कर सकता। इसकी जगह कोई जगह खोजें।",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "आपका स्थान सिर्फ़ सुरक्षित (HTTPS) पेज पर इस्तेमाल हो सकता है। इसकी जगह कोई जगह खोजें।",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "आपका स्थान इस नक्शे के इलाके से बाहर है (DC क्षेत्र से बाल्टीमोर तक)।",
+  "Your location is outside the area this map covers.": "आपका स्थान इस नक्शे के इलाके से बाहर है।",
   "A route can have at most {max} points.": "एक रास्ते में ज़्यादा से ज़्यादा {max} बिंदु हो सकते हैं।",
   "about {radius}": "लगभग {radius}",
   "That is rough; search for the exact place if you can.": "यह मोटा अनुमान है; हो सके तो सटीक जगह खोजें।",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "कीबोर्ड या स्क्रीन रीडर से इस्तेमाल के लिए सुलभता मोड चालू करें (पेज का पहला बटन, या सेटिंग्ज़ में)।",
   "running pace": "दौड़ की गति",
   "screen-reader detail": "स्क्रीन रीडर के विवरण",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "वह बिंदु इस नक्शे के इलाके से बाहर है (DC क्षेत्र से बाल्टीमोर तक)।",
+  "That point is outside the area this map covers.": "वह बिंदु इस नक्शे के इलाके से बाहर है।",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "समोच्च रेखाएँ चालू।",
   "Topo lines off.": "समोच्च रेखाएँ बंद।",

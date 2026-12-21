@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "استغرق تحديد موقعك وقتًا طويلًا. حاول مجددًا، أو ابحث عن مكان.",
   "This browser cannot share your location. Search for a place instead.": "هذا المتصفح لا يستطيع مشاركة موقعك. ابحث عن مكان بدلًا من ذلك.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "لا يمكن استخدام موقعك إلا على صفحة آمنة (HTTPS). ابحث عن مكان بدلًا من ذلك.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "موقعك خارج نطاق هذه الخريطة (منطقة واشنطن العاصمة حتى بالتيمور).",
+  "Your location is outside the area this map covers.": "موقعك خارج نطاق هذه الخريطة.",
   "A route can have at most {max} points.": "يمكن أن يحوي المسار {max} نقطة على الأكثر.",
   "about {radius}": "نحو {radius}",
   "That is rough; search for the exact place if you can.": "هذا تقريبي؛ ابحث عن المكان الدقيق إن أمكن.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "لاستخدام لوحة المفاتيح أو قارئ الشاشة، شغّل وضع إمكانية الوصول (أول زر في الصفحة، أو في الإعدادات).",
   "running pace": "سرعة الجري",
   "screen-reader detail": "تفاصيل قارئ الشاشة",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "تلك النقطة خارج نطاق هذه الخريطة (منطقة واشنطن العاصمة حتى بالتيمور).",
+  "That point is outside the area this map covers.": "تلك النقطة خارج نطاق هذه الخريطة.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "خطوط الكنتور مفعّلة.",
   "Topo lines off.": "خطوط الكنتور متوقفة.",

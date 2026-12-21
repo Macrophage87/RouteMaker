@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "ستاسو د ځای موندل ډېر وخت ونیو. بیا هڅه وکړئ، یا یو ځای ولټوئ.",
   "This browser cannot share your location. Search for a place instead.": "دا براوزر ستاسو ځای نه شي شریکولی. پر ځای یې یو ځای ولټوئ.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "ستاسو ځای یوازې په خوندي (HTTPS) پاڼه کارېدلی شي. پر ځای یې یو ځای ولټوئ.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "ستاسو ځای د دې نقشې له سیمې بهر دی (د DC سیمه تر بالتیمور).",
+  "Your location is outside the area this map covers.": "ستاسو ځای د دې نقشې له سیمې بهر دی.",
   "A route can have at most {max} points.": "یوه لار تر ټولو ډېر {max} ټکي لرلی شي.",
   "about {radius}": "شاوخوا {radius}",
   "That is rough; search for the exact place if you can.": "دا نږدې دی؛ که کولی شئ دقیق ځای ولټوئ.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "د کیبورډ یا سکرین لوستونکي د کارولو لپاره، د لاسرسي حالت چالان کړئ (د پاڼې لومړۍ تڼۍ، یا په تنظیماتو کې).",
   "running pace": "منډې سرعت",
   "screen-reader detail": "سکرین لوستونکي جزئیاتو",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "هغه ټکی د دې نقشې له سیمې بهر دی (د DC سیمه تر بالتیمور).",
+  "That point is outside the area this map covers.": "هغه ټکی د دې نقشې له سیمې بهر دی.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "د ارتفاع کرښې روښانه شوې.",
   "Topo lines off.": "د ارتفاع کرښې بندې شوې.",

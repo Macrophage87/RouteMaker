@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "یافتن مکان شما خیلی طول کشید. دوباره امتحان کنید، یا یک مکان جستجو کنید.",
   "This browser cannot share your location. Search for a place instead.": "این مرورگر نمی‌تواند مکان شما را به اشتراک بگذارد. به‌جای آن یک مکان جستجو کنید.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "مکان شما فقط در صفحه امن (HTTPS) قابل استفاده است. به‌جای آن یک مکان جستجو کنید.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "مکان شما بیرون از محدوده این نقشه است (منطقه واشنگتن دی‌سی تا بالتیمور).",
+  "Your location is outside the area this map covers.": "مکان شما بیرون از محدوده این نقشه است.",
   "A route can have at most {max} points.": "یک مسیر حداکثر {max} نقطه می‌تواند داشته باشد.",
   "about {radius}": "حدود {radius}",
   "That is rough; search for the exact place if you can.": "این تقریبی است؛ اگر می‌توانید جای دقیق را جستجو کنید.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "برای استفاده با صفحه‌کلید یا صفحه‌خوان، حالت دسترس‌پذیری را روشن کنید (اولین دکمه صفحه، یا در تنظیمات).",
   "running pace": "سرعت دویدن",
   "screen-reader detail": "جزئیات صفحه‌خوان",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "آن نقطه بیرون از محدوده این نقشه است (منطقه واشنگتن دی‌سی تا بالتیمور).",
+  "That point is outside the area this map covers.": "آن نقطه بیرون از محدوده این نقشه است.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "خطوط تراز روشن شد.",
   "Topo lines off.": "خطوط تراز خاموش شد.",

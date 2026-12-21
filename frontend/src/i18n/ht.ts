@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Sa te pran twòp tan pou jwenn kote ou ye. Eseye ankò, oswa chèche yon kote.",
   "This browser cannot share your location. Search for a place instead.": "Navigatè sa a pa ka pataje kote ou ye. Chèche yon kote pito.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Kote ou ye ka sèvi sèlman sou yon paj ki an sekirite (HTTPS). Chèche yon kote pito.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Kote ou ye andeyò zòn kat sa a kouvri (rejyon DC rive Baltimore).",
+  "Your location is outside the area this map covers.": "Kote ou ye andeyò zòn kat sa a kouvri.",
   "A route can have at most {max} points.": "Yon wout ka gen pi plis {max} pwen.",
   "about {radius}": "anviwon {radius}",
   "That is rough; search for the exact place if you can.": "Sa pa egzak; chèche kote egzak la si ou kapab.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Pou itilize klavye oswa lektè ekran, limen mòd aksesibilite (premye bouton sou paj la, oswa nan Paramèt).",
   "running pace": "vitès kous",
   "screen-reader detail": "detay pou lektè ekran",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Pwen sa a andeyò zòn kat sa a kouvri (rejyon DC rive Baltimore).",
+  "That point is outside the area this map covers.": "Pwen sa a andeyò zòn kat sa a kouvri.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Liy topo limen.",
   "Topo lines off.": "Liy topo etenn.",

@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "অবস্থান খুঁজতে খুব বেশি সময় লাগল। আবার চেষ্টা করুন, বা কোনো জায়গা খুঁজুন।",
   "This browser cannot share your location. Search for a place instead.": "এই ব্রাউজার আপনার অবস্থান শেয়ার করতে পারে না। বদলে কোনো জায়গা খুঁজুন।",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "আপনার অবস্থান শুধু নিরাপদ (HTTPS) পৃষ্ঠায় ব্যবহার করা যায়। বদলে কোনো জায়গা খুঁজুন।",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "আপনার অবস্থান এই মানচিত্রের এলাকার বাইরে (DC এলাকা থেকে বাল্টিমোর)।",
+  "Your location is outside the area this map covers.": "আপনার অবস্থান এই মানচিত্রের এলাকার বাইরে।",
   "A route can have at most {max} points.": "একটি রাস্তায় সর্বোচ্চ {max}টি বিন্দু থাকতে পারে।",
   "about {radius}": "প্রায় {radius}",
   "That is rough; search for the exact place if you can.": "এটি মোটামুটি; পারলে সঠিক জায়গা খুঁজুন।",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "কিবোর্ড বা স্ক্রিন রিডারে ব্যবহারের জন্য অ্যাক্সেসিবিলিটি মোড চালু করুন (পাতার প্রথম বোতাম, বা সেটিংসে)।",
   "running pace": "দৌড়ের গতি",
   "screen-reader detail": "স্ক্রিন রিডারের বিবরণ",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "ওই বিন্দু এই মানচিত্রের এলাকার বাইরে (DC এলাকা থেকে বাল্টিমোর)।",
+  "That point is outside the area this map covers.": "ওই বিন্দু এই মানচিত্রের এলাকার বাইরে।",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "উচ্চতা রেখা চালু।",
   "Topo lines off.": "উচ্চতা রেখা বন্ধ।",

@@ -663,7 +663,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding your location took too long. Try again, or search for a place.": "Konumunuzu bulmak çok uzun sürdü. Tekrar deneyin veya bir yer arayın.",
   "This browser cannot share your location. Search for a place instead.": "Bu tarayıcı konumunuzu paylaşamıyor. Bunun yerine bir yer arayın.",
   "Your location can only be used on a secure (HTTPS) page. Search for a place instead.": "Konumunuz yalnızca güvenli (HTTPS) bir sayfada kullanılabilir. Bunun yerine bir yer arayın.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).": "Konumunuz bu haritanın kapsadığı alanın dışında (DC bölgesinden Baltimore'a).",
+  "Your location is outside the area this map covers.": "Konumunuz bu haritanın kapsadığı alanın dışında.",
   "A route can have at most {max} points.": "Bir rotada en fazla {max} nokta olabilir.",
   "about {radius}": "yaklaşık {radius}",
   "That is rough; search for the exact place if you can.": "Bu kaba bir konum; yapabilirseniz tam yeri arayın.",
@@ -2004,7 +2004,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Klavye veya ekran okuyucu kullanımı için erişilebilirlik modunu açın (sayfadaki ilk düğme ya da Ayarlar'da).",
   "running pace": "koşu temposu",
   "screen-reader detail": "ekran okuyucu ayrıntısı",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "O nokta bu haritanın kapsadığı alanın dışında (DC bölgesinden Baltimore'a).",
+  "That point is outside the area this map covers.": "O nokta bu haritanın kapsadığı alanın dışında.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Topo lines on.": "Eş yükselti eğrileri açık.",
   "Topo lines off.": "Eş yükselti eğrileri kapalı.",
