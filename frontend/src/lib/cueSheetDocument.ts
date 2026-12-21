@@ -10,6 +10,7 @@ import { CREATOR } from "./gpx.ts";
 import { exportName } from "./gpxText.ts";
 import { TaggedPdf, textWidth, wrapText, type PdfFont, type StructElement } from "./pdf.ts";
 import { metricFirst } from "./units.ts";
+import { BLAZE_LABEL } from "../stressStyle.js";
 
 type SheetRoute = Pick<RouteResponse, "preset" | "distance_m" | "duration_s" | "climb_m" | "descent_m" | "geometry" | "attribution"> &
   Partial<RouteResponse>;
@@ -25,7 +26,21 @@ interface Column {
   width: number;
   cell: (row: CueRow) => string | Part[];
   font: PdfFont;
+  /** The road's column: a blazed trail's painted blaze after its name's last word (Ride's BlazeChip on paper). */
+  blazed?: boolean;
 }
+
+/**
+ * A trail's painted blaze on paper (Stephen, 2026-12-21: "Add colored blazes for directions"): an upright mark in the
+ * light map's shade of it (stressStyle.js BLAZE_LABEL, as Ride's chip on the light card) with a dark rim, so a white or
+ * yellow blaze shows on white paper; sized to the type as the chip is (blazeChip.css). Nothing for a word not known.
+ */
+const BLAZE_RIM = "#16181d";
+const blazeFill = (blaze: string | undefined): string | null =>
+  blaze && Object.hasOwn(BLAZE_LABEL.light, blaze) ? BLAZE_LABEL.light[blaze as keyof typeof BLAZE_LABEL.light] : null;
+const chipWidth = (size: number) => size * 0.45;
+const chipHeight = (size: number) => size * 0.8;
+const chipGap = (size: number) => size * 0.3;
 
 /** Wrapped lines with a space kept at each break, so the text layer reads "about 10 min", not "about10 min". */
 function spaced(lines: readonly string[]): string[] {
@@ -101,10 +116,18 @@ interface CellLine {
   depth: number;
 }
 
+/** A painted blaze in a cell: its fill, its left edge from the cell's text start, and the line it ends. */
+interface CellChip {
+  fill: string;
+  dx: number;
+  depth: number;
+  size: number;
+}
+
 /** A table measured before it is set: each row's cells as lines, its height, and the header's. */
 interface TableLayout {
   columns: readonly Column[];
-  rows: { cells: CellLine[][]; height: number }[];
+  rows: { cells: CellLine[][]; chips: (CellChip | null)[]; height: number }[];
   headHeight: number;
   headSize: number;
   pad: number;
@@ -123,16 +146,25 @@ function layoutTable(rows: readonly CueRow[], columns: readonly Column[], size: 
         return { ...part, size: Math.max(Math.min(part.size, Math.floor(fit * 2) / 2), 8) };
       });
       let depth = pad;
+      // A blazed road's lines are wrapped short of the chip, so it always fits after the last word.
+      const fill = c.blazed && parts.length > 0 && parts.some((p) => p.text) ? blazeFill(row.blaze) : null;
+      const room = (size: number) => (fill ? chipGap(size) + chipWidth(size) + 1 : 0);
       const lines = parts.flatMap((part) =>
-        wrapText(part.text, part.font, part.size, c.width - pad * 2).map((line) => {
+        wrapText(part.text, part.font, part.size, c.width - pad * 2 - room(part.size)).map((line) => {
           depth += part.size * 1.2;
           return { line, size: part.size, font: part.font, depth };
         }),
       );
       const text = spaced(lines.map((l) => l.line));
-      return lines.map((l, j) => ({ ...l, line: text[j] }));
+      const last = lines[lines.length - 1];
+      const chip = fill && last ? { fill, dx: textWidth(last.line.trimEnd(), last.font, last.size) + chipGap(last.size), depth: last.depth, size: last.size } : null;
+      return { lines: lines.map((l, j) => ({ ...l, line: text[j] })), chip };
     });
-    return { cells, height: Math.max(...cells.map((l) => l[l.length - 1]?.depth ?? 0)) + pad };
+    return {
+      cells: cells.map((c) => c.lines),
+      chips: cells.map((c) => c.chip),
+      height: Math.max(...cells.map((c) => c.lines[c.lines.length - 1]?.depth ?? 0)) + pad,
+    };
   });
   return { columns, rows: laid, headHeight: headSize * 1.2 + pad * 2, headSize, pad };
 }
@@ -173,6 +205,9 @@ function drawTable(flow: Flow, t: TableLayout): void {
       for (const part of row.cells[i]) {
         if (part.line) pdf.text(flow.page, td, x + pad, flow.y - part.depth + part.size * 0.25, part.size, part.font, part.line);
       }
+      const chip = row.chips[i];
+      // Sat on the name's baseline, a touch below it as on the card (blazeChip.css); drawn, not read (the words say the road).
+      if (chip) pdf.box(flow.page, x + pad + chip.dx, flow.y - chip.depth + chip.size * 0.2, chipWidth(chip.size), chipHeight(chip.size), chip.fill, BLAZE_RIM, 0.75);
       x += c.width;
     });
     flow.y -= row.height;
@@ -216,7 +251,7 @@ export function cueSheetDocument(route: SheetRoute, kind: CueSheetKind, vias: re
       [
         { head: markerHead(), width: 96, cell: rowDistance, font: "bold" },
         { head: "Turn", width: 64, cell: (r) => r.turn, font: "bold" },
-        { head: "Road", width: 164, cell: (r) => r.road, font: "regular" },
+        { head: "Road", width: 164, cell: (r) => r.road, font: "regular", blazed: true },
         { head: "Notes", width: LETTER.width - 108 - 96 - 64 - 164, cell: (r) => r.notes, font: "regular" },
       ],
       10,
@@ -249,7 +284,7 @@ export function cueSheetDocument(route: SheetRoute, kind: CueSheetKind, vias: re
         font: "bold",
       },
       { head: "Turn", width: 50, cell: stripTurn, font: "bold" },
-      { head: "Road", width: STRIP.width - 24 - 54 - 50, cell: (r) => (r.own ? r.road : abbreviateStreet(r.road)), font: "regular" },
+      { head: "Road", width: STRIP.width - 24 - 54 - 50, cell: (r) => (r.own ? r.road : abbreviateStreet(r.road)), font: "regular", blazed: true },
     ],
     13,
     8,

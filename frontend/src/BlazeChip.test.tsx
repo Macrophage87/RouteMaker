@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
 import { RouteDescription } from "./RouteDescription.tsx";
-import { RideMode } from "./RideMode.tsx";
+import { RideMode, SideWords } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -76,6 +76,45 @@ test("Directions: a blazed trail's step shows its painted blaze after the name, 
 test("Directions: a blaze word the app does not know shows nothing", async () => {
   const screen = await render(<RouteDescription route={route([stretch(0, 2150, "Odd Trail", "left", "teal")])} fold />);
   assert.equal(screen.container.querySelector(".blaze-chip"), null);
+});
+
+test("Full detail: the whole sentence shows the painted blaze after a blazed trail's name, named; none elsewhere", async () => {
+  localStorage.setItem("routemaker.description.open", "1"); // the list opened, as a rider leaves it
+  const screen = await render(<RouteDescription route={STEPS} />);
+  const steps = [...screen.container.querySelectorAll(".description-stretch")] as HTMLElement[];
+  assert.equal(steps.length, 4);
+  assert.ok(!steps.some((li) => li.classList.contains("description-brief")), "the full sentences");
+  const chips = steps.map((li) => li.querySelector<HTMLElement>(".blaze-chip"));
+  assert.equal(chips[0], null);
+  assert.equal(chips[3], null);
+  const red = screen.get("img", "Red blaze");
+  assert.equal(red, chips[1]);
+  assert.equal(red.style.getPropertyValue("--blaze-light"), BLAZE_LABEL.light.red);
+  // Straight after the name, the sentence's words unchanged around it.
+  assert.equal(red.previousSibling?.textContent, "Left onto Red Trail");
+  assert.equal(red.nextSibling?.textContent, ".");
+  assert.equal(screen.get("img", "White blaze"), chips[2]);
+  assert.equal(steps[1].textContent, "Left onto Red Trail.");
+});
+
+test("Full detail: a turn onto another name than the stretch's street gets the chip after the name shown", async () => {
+  const turned = { ...stretch(0, 2150, "Long Way", "left", "red"), turn: { movement: "left", onto: "Red Trail", control: null, severity: null }, text: "Left onto Red Trail." };
+  localStorage.setItem("routemaker.description.open", "1"); // the list opened, as a rider leaves it
+  const screen = await render(<RouteDescription route={route([turned])} />);
+  assert.equal(screen.get("img", "Red blaze").previousSibling?.textContent, "Left onto Red Trail");
+});
+
+test("Ride's side-words line paints the blaze after the trail's name it shows, beside the side arrow", async () => {
+  const screen = await render(<SideWords side="right" words="Left onto Rock Creek Trl" street="Rock Creek Trail" blaze="green" />);
+  const chip = screen.get("img", "Green blaze");
+  assert.equal(chip.previousSibling?.textContent, "Left onto Rock Creek Trl");
+  assert.equal(chip.style.getPropertyValue("--blaze-dark"), BLAZE_LABEL.dark.green);
+  assert.ok(screen.container.querySelector("svg.cue-side-arrow-right"), "the arrow kept");
+  // No blaze, or words that do not name the trail: no chip.
+  const plain = await render(<SideWords side="left" words="On your left" street="Rock Creek Trail" blaze="green" />);
+  assert.equal(plain.container.querySelector(".blaze-chip"), null);
+  const none = await render(<SideWords side="left" words="Left onto Rock Creek Trl" street="Rock Creek Trail" />);
+  assert.equal(none.container.querySelector(".blaze-chip"), null);
 });
 
 async function rideCard(blaze?: string) {

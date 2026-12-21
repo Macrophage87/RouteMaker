@@ -67,15 +67,18 @@ def say_blazes(
     measured_m: float,
     total_m: float | None,
 ) -> list[dict] | None:
-    """`entries` (a route description, `routing.describe_route`) with each stretch on a blazed
-    trail given `blaze`. `measured_m` (`trail_words.traced_m`) and `total_m` place the pieces as
+    """`entries` (a route description, `routing.describe_route`) with each stretch whose shown
+    name (its turn's `onto`, else its `street`) is a blazed trail given `blaze`. `measured_m` (`trail_words.traced_m`) and `total_m` place the pieces as
     the description places its stretches (scaled to the router's length)."""
     if not entries or not spans or measured_m <= 0:
         return entries
     scale = (total_m / measured_m) if total_m else 1.0
     out = []
     for entry in entries:
-        street = entry.get("street")
+        # The name the directions show for the stretch: the turn's "onto" where it has one (Go's
+        # steps, Ride's card), else its street; the chip is drawn after that name, so its color is
+        # that name's.
+        street = (entry.get("turn") or {}).get("onto") or entry.get("street")
         if entry.get("kind") == "stretch" and isinstance(street, str) and street.strip():
             blaze = stretch_blaze(
                 float(entry["from_m"]), float(entry["to_m"]), street, spans, scale

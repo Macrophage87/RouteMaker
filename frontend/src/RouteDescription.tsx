@@ -207,7 +207,8 @@ export function RouteDescription({
             <RouteHazardSwatch size={14} />
           </span>
         )}
-        {entry.text}
+        {/* Full detail too: a blazed trail's painted blaze right after its name in the sentence (BlazeChip.tsx). */}
+        {entry.kind === "stretch" ? withBlaze(entry.text, entry.turn?.onto ?? entry.street, entry.blaze) : entry.text}
         {/* A closure's source and until when, in small print (v0.8.2: "Citations in small text, not read out"). */}
         {entry.citation && <small className="description-citation">{entry.citation}</small>}
         {crossings.length > 0 ? (

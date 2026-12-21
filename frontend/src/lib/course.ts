@@ -320,6 +320,8 @@ export interface RouteCue {
   stop?: number;
   /** A route note's kind and words (lib/routeNotes.ts), on a "note" cue. */
   note?: { kind: NoteKind; text: string };
+  /** Ride's blaze for `street` (a turn or change onto a blazed trail, BlazeChip.tsx): painted beside it on the PDF cue sheet. */
+  blaze?: string;
 }
 
 /**
@@ -353,6 +355,7 @@ export function routeCues(route: CompiledRoute, vias: readonly number[] = [], na
       ...(cue.kind === "turn" && cue.cross ? { crossRoad: crossedRoad(cue.cross) } : {}),
       ...(cue.kind === "stop" && cue.stop != null ? { stop: cue.stop } : {}),
       ...(cue.note ? { note: cue.note } : {}),
+      ...(cue.blaze ? { blaze: cue.blaze } : {}),
     });
   }
   return all;

@@ -303,3 +303,35 @@ test("a crossing between two turns is a Cross row with its road and the turn aft
     assert.equal(rows.find((r) => r.arrow.kind === "turn" && (r.arrow as { moves: string[] }).moves[0] === "uturn")?.turn, "U-turn", kind);
   }
 });
+
+test("a blazed trail's row paints its blaze after the road's name, on the sheet and the strip; an unblazed row has none", () => {
+  // Stephen, 2026-12-21: "Add colored blazes for directions". The turn onto 17th Street made a red-blazed trail.
+  const route = sampleRoute();
+  const description = (route.description ?? []).map((e) => (e.street === "17th Street Northwest" && e.kind === "stretch" ? { ...e, blaze: "red" } : e));
+  const blazed = sampleRoute({ description } as never);
+  const rows = cueRows(blazed, "sheet");
+  assert.deepEqual(rows.filter((r) => r.blaze).map((r) => [r.turn, r.road, r.blaze]), [["Left", "17th Street Northwest", "red"]]);
+  // Red's light shade (#c62828) filled, the dark rim stroked: one box, after the name on its line, in the Road column.
+  const box = /\/Artifact BMC q ([\d.]+) ([\d.]+) ([\d.]+) rg ([\d.]+ [\d.]+ [\d.]+) RG [\d.]+ w ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re B Q EMC/g;
+  for (const kind of ["sheet", "strip"] as const) {
+    const file = latin1(cueSheetPdf(blazed, kind));
+    const boxes = [...file.matchAll(box)];
+    assert.equal(boxes.length, 1, `${kind}: one blaze`);
+    const [, r, g, b, , x, , w, h] = boxes[0].map(Number);
+    assert.deepEqual([r, g, b], [0.78, 0.16, 0.16]);
+    assert.equal(boxes[0][4], "0.09 0.09 0.11");
+    assert.ok(w > 3 && h > w, `${kind}: an upright mark (${w} by ${h})`);
+    // Right of where the road's words start (the Road column) and inside the page.
+    const roadX = kind === "sheet" ? 54 + 96 + 64 : 12 + 54 + 50;
+    assert.ok(x > roadX + 20 && x + w < (kind === "sheet" ? 612 : 216), `${kind}: after the name (${x})`);
+    // The words are as before.
+    assert.ok(shownText(file).some((t) => /17th (Street Northwest|St NW)/.test(t)));
+  }
+  // No blaze, no box; the same bytes as the route always gave.
+  for (const kind of ["sheet", "strip"] as const) {
+    assert.equal([...latin1(cueSheetPdf(route, kind)).matchAll(box)].length, 0);
+  }
+  // A blaze word the app does not know paints nothing.
+  const odd = sampleRoute({ description: description.map((e) => (e.blaze ? { ...e, blaze: "teal" } : e)) } as never);
+  assert.equal([...latin1(cueSheetPdf(odd, "sheet")).matchAll(box)].length, 0);
+});
