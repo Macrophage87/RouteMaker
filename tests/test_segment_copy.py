@@ -23,11 +23,11 @@ from routemaker.stress import Stress, StressAdjustment, StressResult
 pytestmark = pytest.mark.django_db(transaction=True)
 
 # The INSERT the writer used before COPY, with one placeholder for each column added since
-# (`walkers`, `road_lanes_fewer`, `volume_check`, `ddot_bus_lane`, last).
+# (`walkers`, `road_lanes_fewer`, `volume_check`, `ddot_bus_lane`, `trail_blaze`, last).
 LEGACY_TEMPLATE = (
     "(%s,%s,ST_GeomFromText(%s,4326),%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,"
     "%s::text[],%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,"
-    "%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)"
+    "%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)"
 )
 
 
@@ -187,6 +187,7 @@ def fixture_rows(count: int = 300, seed: int = 20261210):
             ddot_bus_lane=rng.choice(
                 [None, {"lanes": [{"hours": rng.choice(AWKWARD)}], "bikes": "yes", "osm": "none"}]
             ),
+            trail_blaze=rng.choice([None, "red", "white"]),
         )
 
 

@@ -118,6 +118,7 @@ from pipeline.schema import (
     SIDEPATH_NAME_COLUMN,
     STRAY_ZOOM_COLUMN,
     STRESS_HALF_COLUMN,
+    TRAIL_BLAZE_COLUMN,
     TRAIL_BRIDGE_COLUMN,
     TRAIL_LINK_COLUMN,
     TRAIL_NAME_COLUMN,
@@ -547,6 +548,14 @@ LONG_TRAIL_COLUMNS = (TRAIL_ROUTE_COLUMN, TRAIL_RUN_COLUMN, TRAIL_BRIDGE_COLUMN)
 # `bike_popular`.
 POPULAR_NAMED_MIN_CLASS = 3
 
+# THE BLAZES (Stephen, 2026-12-21: "make the text of the trail in the blaze color"). A named
+# trail's blaze color (TRAIL_BLAZE_COLUMN, `pipeline.trail_routes.way_blaze`) rides beside its
+# name and nowhere else, as `blaze`, a short word ("red"), so it splits no feature that a name does
+# not: in TRAIL_NAME_LAYER beside `trail_name`, and in the stress layer beside a mountain-bike
+# trail's `name`. The map draws the name in it (frontend/src/stressStyle.js, BLAZE_LABEL).
+BLAZE_PROPERTY = "blaze"
+MTB_BLAZE_RULE = f"CASE WHEN s.{MTB_NAME_COLUMN} IS NOT NULL THEN s.{TRAIL_BLAZE_COLUMN} END"
+
 
 def trail_name_rule(has_facility: bool, has_popular: bool = False) -> str:
     corridor = (
@@ -799,6 +808,9 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         carried["trail_name"] = trail_name_rule(has_facility, named)
     if CALM_RUN_COLUMN in optional:
         carried["calm"] = CALM_STREET_RULE
+    has_blaze = TRAIL_BLAZE_COLUMN in optional
+    if has_blaze and MTB_NAME_COLUMN in optional:
+        carried[BLAZE_PROPERTY] = MTB_BLAZE_RULE
     carried["sidewalk"] = sidewalk_rule(optional)
     if TRAIL_TAGS_COLUMN in optional and MTB_LEVEL_COLUMN in optional:
         for name, key in MTB_SCALE_PROPERTIES.items():
@@ -853,6 +865,8 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         if "mtb" in carried:
             named.append(f"({carried['mtb']}) IS NOT TRUE")
         name_columns = {"trail_name": carried["trail_name"]}
+        if has_blaze:
+            name_columns[BLAZE_PROPERTY] = f"s.{TRAIL_BLAZE_COLUMN}"
         if "car_free_only" in carried:
             name_columns["car_free_only"] = carried["car_free_only"]
         names = _NAMES.format(
@@ -953,6 +967,7 @@ def live_state() -> tuple[int | None, frozenset[str], int]:
                     TRAIL_TAGS_COLUMN,
                     SIDEPATH_NAME_COLUMN,
                     TRAIL_LINK_COLUMN,
+                    TRAIL_BLAZE_COLUMN,
                 ],
                 _table(),
             ],
@@ -1006,6 +1021,8 @@ ETAG_LETTERS = {
     SIDEPATH_NAME_COLUMN: "u",
     # `j` for a trail link's join (TRAIL_LINK_COLUMN): `l` and `t` are the trail run's and route's.
     TRAIL_LINK_COLUMN: "j",
+    # `y` for a blaze's color (TRAIL_BLAZE_COLUMN): `b` and `c` are the bridge's and car-free's.
+    TRAIL_BLAZE_COLUMN: "y",
 }
 
 
@@ -1017,14 +1034,14 @@ def etag_for(oid: int, optional: frozenset[str] = frozenset(), generation: int =
     # optional columns are in it because a column added to the live table in
     # place (the facility, by hand) changes the tiles but not the table's oid.
     # Each column by a letter of its own, so the tag fits the cache's 64-character
-    # key with all of them (a `+` and one letter each, twenty-three in all: `W/"stress-` and a
-    # ten-digit oid, `+` and twenty-three letters, `-v17"`, 49 characters), in the order of the
+    # key with all of them (a `+` and one letter each, twenty-five in all: `W/"stress-` and a
+    # ten-digit oid, `+` and twenty-five letters, `-v17"`, 51 characters), in the order of the
     # column names.
     carried = "".join(ETAG_LETTERS[column] for column in sorted(optional))
     # And the table's edit generation (`core.stress_edits`), once it has had one: an edit
     # updates rows in place, which changes the tiles and not the oid, so without it a
     # browser's revalidation would be answered 304 for the old tile. `-e` and up to six
-    # digits makes the longest tag 57 characters, inside the cache's 64.
+    # digits makes the longest tag 59 characters, inside the cache's 64.
     edited = f"-e{generation}" if generation else ""
     return f'W/"stress-{oid}{"+" + carried if carried else ""}{edited}-v{FORMAT_VERSION}"'
 

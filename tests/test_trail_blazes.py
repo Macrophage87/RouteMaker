@@ -1,0 +1,121 @@
+"""A named trail's blaze color, which the map draws its name in (Stephen, 2026-12-21).
+
+`pipeline.trail_routes.way_blaze`: the way's own tags, else its route relations', brought to the
+fixed palette (`pipeline.schema.BLAZE_COLORS`), and none where the relations disagree.
+"""
+
+from __future__ import annotations
+
+import osmium
+import pytest
+
+from pipeline import trail_routes
+from pipeline.extract import close_writer
+from pipeline.schema import BLAZE_COLORS
+
+
+@pytest.mark.parametrize(
+    ("value", "color"),
+    [
+        ("red", "red"),
+        ("Red", "red"),
+        (" blue ", "blue"),
+        ("dark_green", "green"),
+        ("light blue", "blue"),
+        ("violet", "purple"),
+        ("#ff0000", "red"),
+        ("#F00", "red"),
+        ("#1e90ff", "blue"),
+        ("#ffffff", "white"),
+        ("#ffd700", "yellow"),
+        ("#808080", None),
+        ("grey", None),
+        ("red;blue", None),
+        ("#12345", None),
+        ("#gggggg", None),
+        ("teal", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_a_color_is_brought_to_the_palette(value, color) -> None:
+    assert trail_routes.blaze_color(value) == color
+
+
+def test_every_named_color_is_in_the_palette() -> None:
+    for color in BLAZE_COLORS:
+        assert trail_routes.blaze_color(color) == color
+
+
+def test_osmc_symbol_gives_its_way_color() -> None:
+    assert trail_routes.osmc_blaze("red:white:red_bar") == "red"
+    assert trail_routes.osmc_blaze("yellow:white:yellow_lower") == "yellow"
+    assert trail_routes.osmc_blaze(":white:blue_bar") is None
+    assert trail_routes.relation_blaze({"osmc:symbol": "blue:white", "colour": "red"}) == "blue"
+    assert trail_routes.relation_blaze({"colour": "#ff8c00"}) == "orange"
+    assert trail_routes.relation_blaze({"name": "Trail"}) is None
+
+
+def test_a_ways_own_blaze_wins() -> None:
+    relations = [("Ridge Trail", "red")]
+    tags = {"highway": "path", "name": "Ridge Trail", "trailblazed:colour": "blue"}
+    assert trail_routes.way_blaze(tags, "Ridge Trail", relations) == "blue"
+    tags = {"highway": "path", "osmc:symbol": "yellow:white:yellow_bar"}
+    assert trail_routes.way_blaze(tags, "Ridge Trail", relations) == "yellow"
+    assert trail_routes.way_blaze({"highway": "path", "colour": "white"}, "Ridge Trail") == "white"
+
+
+def test_a_cycleways_colour_is_its_paint_not_a_blaze() -> None:
+    tags = {"highway": "cycleway", "colour": "green"}
+    assert trail_routes.way_blaze(tags, "Metropolitan Branch Trail") is None
+
+
+def test_an_unlabeled_way_has_no_blaze() -> None:
+    tags = {"highway": "path", "trailblazed:colour": "red"}
+    assert trail_routes.way_blaze(tags, None, [("Ridge Trail", "red")]) is None
+
+
+def test_the_relation_of_the_trails_own_name_settles_it() -> None:
+    relations = [("Ridge Trail (north)", "red"), ("Park Loop", "blue")]
+    assert trail_routes.way_blaze({"highway": "path"}, "Ridge Trail", relations) == "red"
+    # Named so but recording no color: none, not the other relation's.
+    relations = [("Ridge Trail", ""), ("Park Loop", "blue")]
+    assert trail_routes.way_blaze({"highway": "path"}, "Ridge Trail", relations) is None
+
+
+def test_relations_that_agree_give_their_color_and_disagreeing_ones_none() -> None:
+    agree = [("Park Loop", "orange"), ("Long Walk", "orange"), ("Bike Route", "")]
+    assert trail_routes.way_blaze({"highway": "path"}, "Connector", agree) == "orange"
+    disagree = [("Park Loop", "orange"), ("Long Walk", "white")]
+    assert trail_routes.way_blaze({"highway": "path"}, "Connector", disagree) is None
+    assert trail_routes.way_blaze({"highway": "path"}, "Connector", []) is None
+
+
+def test_the_extracts_route_relations_give_each_way_its_blazes(tmp_path) -> None:
+    path = tmp_path / "blazes.osm.pbf"
+    writer = osmium.SimpleWriter(str(path))
+    try:
+        for node_id in (1, 2):
+            writer.add_node(
+                osmium.osm.mutable.Node(id=node_id, location=(-77 + node_id / 100, 38.9), version=1)
+            )
+        for way_id in (1, 2, 3):
+            writer.add_way(osmium.osm.mutable.Way(id=way_id, nodes=[1, 2], version=1))
+        relations = [
+            ({"type": "route", "route": "hiking", "name": "Red", "osmc:symbol": "red:white"}, 1),
+            ({"type": "route", "route": "mtb", "name": "Loop", "colour": "#0000ff"}, 2),
+            ({"type": "route", "route": "foot;bicycle", "name": "Plain"}, 2),
+            ({"type": "route", "route": "road", "name": "Highway", "colour": "red"}, 3),
+        ]
+        for relation_id, (tags, way_id) in enumerate(relations, start=1):
+            writer.add_relation(
+                osmium.osm.mutable.Relation(
+                    id=relation_id, members=[("w", way_id, "")], tags=tags, version=1
+                )
+            )
+    finally:
+        close_writer(writer)
+    blazes = trail_routes.read_routes(path).blazes
+    assert blazes[1] == (("Red", "red"),)
+    assert sorted(blazes[2]) == [("Loop", "blue"), ("Plain", "")]
+    assert 3 not in blazes, "a road route is no trail"
