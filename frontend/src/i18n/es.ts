@@ -317,8 +317,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Current location not available; type a start.": "Su ubicación actual no está disponible; escriba un inicio.",
   "Location unknown: press Locate, or move the map.": "Ubicación desconocida: presione Ubicarme o mueva el mapa.",
   "Your location is already being found; try again in a moment.": "Ya se está buscando su ubicación; inténtelo de nuevo en un momento.",
-  "Your location is outside the area this map covers (the DC region to Baltimore).":
-    "Su ubicación está fuera del área que cubre este mapa (la región de DC hasta Baltimore).",
+  "Your location is outside the area this map covers.":
+    "Su ubicación está fuera del área que cubre este mapa.",
   "That is rough; search for the exact place if you can.": "Es aproximada; busque el lugar exacto si puede.",
   "A new route is already being found; try again in a moment.": "Ya se está buscando una ruta nueva; inténtelo de nuevo en un momento.",
   "This link includes your Home as a point on the route.": "Este enlace incluye su casa como un punto de la ruta.",
@@ -765,7 +765,7 @@ export const ES: Readonly<Record<string, string>> = {
   Tips: "Consejos",
   Help: "Ayuda",
   "Reverses the points: the end becomes the start.": "Invierte los puntos: el final pasa a ser el inicio.",
-  "Bike routes for the DC region and Baltimore. No sign-in needed.": "Rutas en bicicleta para la región de DC y Baltimore. No hace falta iniciar sesión.",
+  "Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.": "Rutas en bicicleta de Pittsburgh a Richmond, y en el suroeste de Florida. No hace falta iniciar sesión.",
   "Planning the route": "Planeando la ruta",
   Link: "Enlace",
   "Bikeshare plan": "Plan de bicicleta compartida",
@@ -1566,7 +1566,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Location off. Type a start, or allow location in iPhone Settings.": "Ubicación desactivada. Escriba un inicio o permita la ubicación en la Configuración del iPhone.",
   "Roam needs your location. Allow location in site settings.": "Roam necesita su ubicación. Permita la ubicación en la configuración del sitio.",
   "Roam needs your location. Allow location in iPhone Settings.": "Roam necesita su ubicación. Permita la ubicación en la Configuración del iPhone.",
-  "Outside the map (DC to Baltimore)": "Fuera del mapa (de DC a Baltimore)",
+  "Outside the map": "Fuera del mapa",
   "Offline: showing your last route.": "Sin conexión: se muestra su última ruta.",
   "Traffic stress along the route": "Estrés de tráfico a lo largo de la ruta",
   "{short}: {percent}%": "{short}: {percent}%",
@@ -1670,7 +1670,7 @@ export const ES: Readonly<Record<string, string>> = {
   "about {radius}": "unos {radius}",
   ", plus Your location.": ", más Su ubicación.",
   "Nothing found. Check the spelling, or try a street address.": "No se encontró nada. Revise la ortografía o pruebe con una dirección.",
-  "RouteMaker covers DC to Baltimore.": "RouteMaker cubre de DC a Baltimore.",
+  "RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.": "RouteMaker cubre de Pittsburgh a Richmond, y el suroeste de Florida.",
   "{distance} away in a straight line": "a {distance} en línea recta",
   "1 place found.": "1 lugar encontrado.",
   "{count} places found.": "{count} lugares encontrados.",
@@ -2535,7 +2535,7 @@ export const ES: Readonly<Record<string, string>> = {
   // ---- Accessibility mode's confirmation and help, the (i) names, and Go's outside-the-area notice (2026-11-04 review) ----
   "running pace": "ritmo de carrera",
   "screen-reader detail": "detalle del lector de pantalla",
-  "That point is outside the area this map covers (the DC region to Baltimore).": "Ese punto está fuera del área que cubre este mapa (la región de DC hasta Baltimore).",
+  "That point is outside the area this map covers.": "Ese punto está fuera del área que cubre este mapa.",
   // ---- Ride's departure timer and weather alerts, Share live, and Go and Ride's named phrases (the 2026-11-04 review) ----
   "Cutting it close. Departs in {count}, {source}; time to spare {spare}.": "Va justo. Sale en {count}, {source}; tiempo de sobra {spare}.",
   "Topo lines on.": "Curvas de nivel activadas.",

@@ -65,7 +65,7 @@ from . import ratelimit, share_preview, shared_routes
 
 BRAND = share_preview.BRAND
 INDEX_TITLE = "Featured routes"
-INDEX_INTRO = "Rides we like around Washington, DC and Baltimore, each with its exact route."
+INDEX_INTRO = "Rides we like, each with its exact route."
 NONE_YET = "No featured routes yet."
 OUT_OF_SEASON = "Out of season"
 WITHDRAWN = "This post was withdrawn."
