@@ -11442,7 +11442,8 @@ reaches the map until the owner loads the exported files. Each command's module 
    It writes `priority.tsv` and prints the counts by tier and by area and state, and an estimate
    of each tier's first pass in dollars. Tiers: skip (every rideable leg 4 or more, paths only,
    or rated with unchanged facts), 1 (a calm leg meets a busy one, or a ramp or slip lane), 2 (any
-   other busy leg), 3 (quiet: one representative a group of alike junctions is rated).
+   other busy leg), 3 (quiet: one representative a group of alike junctions, traffic
+   count included, is rated).
 
 3. **Move the folder to the worker**, which has the Claude credentials and mounts only the
    backups folder: copy it to `<DATA_ROOT>/backups/junction-batch/` on the beta (only

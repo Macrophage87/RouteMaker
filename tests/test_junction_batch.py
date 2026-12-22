@@ -80,6 +80,14 @@ def test_quiet_junctions_alike_share_a_signature_and_unlike_ones_do_not():
     assert jp.signature(item("j1", quiet)) != jp.signature(item("j3", other))
 
 
+def test_quiet_junctions_with_unlike_traffic_do_not_share_a_signature():
+    def sig(count):
+        return jp.signature(item(legs=[[arm(1, aadt=count)], [arm(2)]]))
+
+    assert len({sig(None), sig(800), sig(2_000), sig(21_000)}) == 4
+    assert sig(1_200) == sig(2_900)
+
+
 def test_the_busiest_road_comes_first_within_a_tier():
     busy = item("j1", [[arm(1, "primary", 3.5, aadt=30000)], [arm(2)]])
     less = item("j2", [[arm(1, "primary", 3.5, aadt=9000)], [arm(2)]])
