@@ -8,6 +8,7 @@
     python manage.py junction_batch export   --dir <folder> [--out <folder>/export]
     python manage.py junction_batch compare  --dir <folder> --pilot junction-pilot-stress-delay.csv
     python manage.py junction_batch take     --dir <folder> --limit N --out <slice> [--tier 3]
+                                              [--from-top]
     python manage.py junction_batch import   --dir <folder> --answers <file> [--note TEXT]
     python manage.py junction_batch release  --dir <folder> --slice <slice>
 
@@ -23,9 +24,10 @@ files merged with every rating already loaded; loading them is the owner's step
 (`load_junction_raters`, dry first). Run by hand, never on a schedule.
 
 `take`, `import` and `release` are for rating in interactive sessions (no API): `take` hands out
-junctions from the end of the priority order and the API skips them; `import` keeps the answers
-that pass the checks; `release` gives a slice's junctions not imported back. `status` prints the
-running total from `ledger.tsv` and the answers, by tier and by way of rating.
+junctions from the end of the priority order (`--from-top`: from its top) and the API skips
+them; `import` keeps the answers that pass the checks; `release` gives a slice's junctions not
+imported back. `status` prints the running total from `ledger.tsv` and the answers, by tier and
+by way of rating.
 """
 
 from __future__ import annotations
@@ -102,6 +104,11 @@ class Command(BaseCommand):
             "--out",
             help="export: the folder to write (default <dir>/export); take: the slice file",
         )
+        parser.add_argument(
+            "--from-top",
+            action="store_true",
+            help="take: from the top of the priority order, not its end",
+        )
         parser.add_argument("--pilot", help="compare: the pilot's stress-delay CSV")
         parser.add_argument("--answers", help="import: the interactive session's answers")
         parser.add_argument("--slice", help="release: the slice file's name")
@@ -157,7 +164,7 @@ class Command(BaseCommand):
             f"{options['pass_']} pass: {total.junctions:,} junctions in {total.requests:,} "
             f"requests ({models}); about {total.input_tokens:,} input and "
             f"{total.output_tokens:,} output tokens, ${total.usd:.2f} at batch prices "
-            "(measured on the 2026-12-19 canary)"
+            "(measured on the 5.5 models, 2026-12-19 canary)"
         )
         if options["count"] and requests:
             caller = _caller(self._log)
@@ -197,13 +204,19 @@ class Command(BaseCommand):
                 raise CommandError(f"{out.parent} is not a folder: make it, or name another")
             try:
                 chosen = jb.take(
-                    folder, jb.state(), options["limit"], out, options["tier"] or ("1", "2", "3")
+                    folder,
+                    jb.state(),
+                    options["limit"],
+                    out,
+                    options["tier"] or ("1", "2", "3"),
+                    from_top=options["from_top"],
                 )
             except ValueError as why:
                 raise CommandError(str(why)) from why
+            where = "top" if options["from_top"] else "end"
             self.stdout.write(
-                f"Took {len(chosen):,} junctions into {out} (from the end of the priority order; "
-                f"recorded in {jb.TAKEN}, so the API skips them). Rate them as "
+                f"Took {len(chosen):,} junctions into {out} (from the {where} of the priority "
+                f"order; recorded in {jb.TAKEN}, so the API skips them). Rate them as "
                 "docs/stress/briefs/JUNCTION-INTERACTIVE.md says, then `import --answers`."
             )
         elif action == "import":

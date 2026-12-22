@@ -7,7 +7,7 @@ DC's Text to 311 (32311) answers every message, even a plain NEW, with only "Wel
 anything. A problem is now logged instead: from a ride's 311 button, or from the road panel's
 "Log for 311" (a right-click or a long press on the map). Each entry keeps what it is, where (the
 road's name and the GPS position), the day, an optional note, and whether the rider has reported it.
-The log's list says which 311 website takes it (frontend lib/report311Log.ts holds the sites),
+The log's list says which 311 website takes it (frontend lib/report311Sites.ts holds the sites),
 copies the report and opens the site.
 
 The day, never the time of day (Stephen, 2026-10-29: the log keeps the date, not the time of day;
@@ -25,8 +25,9 @@ Two pieces live here:
   entries another device logged. Signed out, the log stays on the device.
 - `where`: which jurisdiction's 311 takes a point (POST /api/report311/where, the point in the
   body, never the URL): DC from its own boundary (core/geodata/dc-boundary.geojson, the one the
-  map draws), elsewhere the county or independent city from the self-hosted Photon's answer for
-  the point (OpenStreetMap's administrative boundaries). The point is not kept, and the answer is
+  map draws), a town with a website of its own from its outline (`town`), elsewhere the county or
+  independent city from the self-hosted Photon's answer for the point (OpenStreetMap's
+  administrative boundaries). The point is not kept, and the answer is
   only an id.
 """
 
@@ -60,11 +61,14 @@ FIELDS = frozenset(
 KINDS = ("pothole", "tree", "bikeLane", "obstruction", "streetlight", "other")
 
 DC_BOUNDARY = Path(__file__).resolve().parent / "geodata" / "dc-boundary.geojson"
+# The towns and newer cities with a 311 website of their own (scripts/build_report311_towns.py).
+TOWNS = Path(__file__).resolve().parent / "geodata" / "report311-towns.geojson"
 
-# The jurisdictions whose 311 sites the log names (frontend lib/report311Log.ts JURISDICTIONS has
-# the same ids, with each site's address and source). Maryland's counties and Baltimore City take
-# reports for their own roads; Virginia's counties other than Arlington have their roads kept by
-# VDOT, so those are VDOT's ("va"), and Virginia's cities keep their own.
+# The jurisdictions whose 311 sites the log names (frontend lib/report311Sites.ts JURISDICTIONS has
+# the same ids, with each site's address and source). A new map area adds its own, here and there
+# (docs/OPERATIONS.md, "When the map grows to a new area"). Maryland's counties and Baltimore City
+# take reports for their own roads; Virginia's counties other than Arlington and Henrico have their
+# roads kept by VDOT, so those are VDOT's ("va"), and Virginia's cities keep their own.
 COUNTIES = {
     "MD": {
         "montgomery": "moco",
@@ -76,12 +80,37 @@ COUNTIES = {
         "carroll": "carroll",
         "harford": "harford",
         "charles": "charles",
+        "allegany": "allegany-county-md",
+        "calvert": "calvert-county-md",
+        "caroline": "caroline-county-md",
+        "cecil": "cecil-county-md",
+        "dorchester": "dorchester-county-md",
+        "garrett": "garrett-county-md",
+        "kent": "kent-county-md",
+        "queen anne's": "queen-annes-county-md",
+        "st. mary's": "st-marys-county-md",
+        "saint mary's": "st-marys-county-md",  # OpenStreetMap's spelling
+        "talbot": "talbot-county-md",
+        "washington": "washington-county-md",
     },
     "VA": {
         "arlington": "arlington",
         "fairfax": "va",
         "loudoun": "va",
         "prince william": "va",
+        "henrico": "henrico",
+    },
+    # Only the counties that keep roads and take reports: elsewhere the state's.
+    "PA": {"allegheny": "allegheny-county"},
+    "FL": {
+        "charlotte": "charlotte-county",
+        "collier": "collier-county",
+        "glades": "glades-county",
+        "hendry": "hendry-county",
+        "lee": "lee-county",
+        "manatee": "manatee-county",
+        "miami-dade": "miami-dade",
+        "sarasota": "sarasota-county",
     },
 }
 # Independent cities (county-equivalents): Photon names them as the county ("Alexandria",
@@ -98,11 +127,24 @@ CITIES = {
 }
 # Elsewhere in a state: its own road department's page (a numbered state road, or a county not
 # listed above).
-STATE_FALLBACK = {"MD": "md", "VA": "va"}
-STATE_NAMES = {"district of columbia": "DC", "maryland": "MD", "virginia": "VA"}
+STATE_FALLBACK = {"MD": "md", "VA": "va", "PA": "pa", "WV": "wv", "FL": "fl"}
+STATE_NAMES = {
+    "district of columbia": "DC",
+    "maryland": "MD",
+    "virginia": "VA",
+    "pennsylvania": "PA",
+    "west virginia": "WV",
+    "florida": "FL",
+}
+# The states of each area with no config/areas file; a joined area's file lists its own.
+AREA_STATES = {
+    "dc-baltimore": ("DC", "MD", "VA", "WV"),
+    "southwest-florida": ("FL",),
+}
+TOWN_IDS = frozenset(f["properties"]["id"] for f in json.loads(TOWNS.read_text())["features"])
 # "none": looked up, and in no jurisdiction the log names (the page then says so).
 JURISDICTION_IDS = frozenset(
-    {"dc", "none", *STATE_FALLBACK.values()}
+    {"dc", "none", *STATE_FALLBACK.values(), *TOWN_IDS}
     | {j for state in COUNTIES.values() for j in state.values()}
     | {j for state in CITIES.values() for j in state.values()}
 )
@@ -327,6 +369,29 @@ def in_dc(lon: float, lat: float) -> bool:
     return sum(_in_ring(lon, lat, ring) for ring in _dc_rings()) % 2 == 1
 
 
+@cache
+def _towns() -> list[tuple[str, tuple[float, float, float, float], list]]:
+    """Each town's (id, box (west, south, east, north), rings)."""
+    out = []
+    for feature in json.loads(TOWNS.read_text())["features"]:
+        rings = [ring for polygon in feature["geometry"]["coordinates"] for ring in polygon]
+        lons = [point[0] for ring in rings for point in ring]
+        lats = [point[1] for ring in rings for point in ring]
+        box = (min(lons), min(lats), max(lons), max(lats))
+        out.append((feature["properties"]["id"], box, rings))
+    return out
+
+
+def town(lon: float, lat: float) -> str | None:
+    """The town with a 311 website of its own that a point lies in, by its outline. Not Photon's
+    city, which can be a mailing address's and reach past the town line."""
+    for found, (west, south, east, north), rings in _towns():
+        if west <= lon <= east and south <= lat <= north:
+            if sum(_in_ring(lon, lat, ring) for ring in rings) % 2 == 1:
+                return found
+    return None
+
+
 def _plain(name: str) -> str:
     name = name.casefold().replace("’", "'").strip()
     name = re.sub(r"^city of ", "", name)
@@ -343,27 +408,31 @@ def jurisdiction(state: str, county: str, city: str) -> str | None:
         return None
     county_name = county.casefold().replace("’", "'").strip()
     if county_name.endswith(" county"):
-        found = COUNTIES[code].get(county_name.removesuffix(" county").strip())
+        found = COUNTIES.get(code, {}).get(county_name.removesuffix(" county").strip())
         if found:
             return found
     elif county_name:
         # A county-equivalent with no "County": an independent city.
-        found = CITIES[code].get(_plain(county_name))
+        found = CITIES.get(code, {}).get(_plain(county_name))
         if found:
             return found
     elif city:
-        found = CITIES[code].get(_plain(city))
+        found = CITIES.get(code, {}).get(_plain(city))
         if found:
             return found
     return STATE_FALLBACK[code]
 
 
 def where(lat: float, lon: float, *, lang: str) -> str | None:
-    """Which 311 takes a point: "dc" inside DC, else from Photon's names for it.
+    """Which 311 takes a point: "dc" inside DC, a town inside its outline, else from
+    Photon's names for it.
 
     Raises geocode.Unavailable when Photon did not answer (the page asks again later)."""
     if in_dc(lon, lat):
         return "dc"
+    found = town(lon, lat)
+    if found:
+        return found
     names = geocode.area(lat, lon, lang=lang)
     if names is None:
         return None

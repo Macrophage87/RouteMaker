@@ -125,6 +125,9 @@ WAY_KEYS = {
     "the protected bike lane on {street}",
     "the bike lane on {street}",
     "{way} beside {road}",
+    "Unnamed Trail",
+    "Unnamed Path",
+    "Unnamed Road",
 }
 
 

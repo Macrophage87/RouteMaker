@@ -473,6 +473,26 @@ MTB_LEVEL_COLUMN = "mtb_level"
 # `name`. A column of its own, not `trail_name`: that one chains the long trails' runs,
 # which a mountain-bike way must never join (OWNER-DECISIONS 378).
 MTB_NAME_COLUMN = "mtb_name"
+# The blaze color of a named trail (`pipeline.trail_routes.way_blaze`; Stephen, 2026-12-21:
+# "the trails have names and blazes"): one of BLAZE_COLORS, from the way's own
+# `trailblazed:colour`, `osmc:symbol` or `colour`, else its route relation's. Written only where
+# the map labels a name (`trail_name` on a path, `mtb_name`) and on a way with no name, so a blaze
+# with neither column set is an unnamed way's (`routemaker.unnamed`: "Unnamed Trail"); null where
+# OSM records none or the relations disagree. Carried in a stress tile as `blaze` beside the name,
+# which the map colors.
+TRAIL_BLAZE_COLUMN = "trail_blaze"
+BLAZE_COLORS = (
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue",
+    "purple",
+    "white",
+    "black",
+    "brown",
+    "pink",
+)
 # And a few of its own OSM tags (surface, smoothness, width, trail_visibility,
 # mtb:scale:uphill, sac_scale; `routemaker.trail_facts.facts`), which the road panel says
 # in words when a trail is tapped (the owner, 2026-10-19). Not carried in a tile.
@@ -858,6 +878,17 @@ CREATE TABLE {schema}.segment (
     -- table is created whole on every rebuild, and every reader checks for the columns.
     road_lanes_fewer smallint,
     volume_check    text,
+    -- DDOT's bus lane record for the way (`pipeline.bus_lanes.match`): each record's corridor,
+    -- extents and hours (`lanes`), whether bikes may use it (`bikes`) and what OSM maps there
+    -- (`osm`: shared, bus or none). The road panel and the raters read it
+    -- (`core.segment_info`, "Bus lane"); information only, never a level or a price. Null off
+    -- DDOT's bus lanes. No migration: the table is created whole on every rebuild, and every
+    -- reader checks for the column.
+    ddot_bus_lane   jsonb,
+    -- A trail's blaze color (TRAIL_BLAZE_COLUMN; BLAZE_COLORS), for its label and directions.
+    -- Null elsewhere. No migration: the table is created whole on every rebuild, and the tiles
+    -- carry it only where the live table has it.
+    trail_blaze     text,
     -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN;
     -- `pipeline.bike_network`). Display only.
     overview        smallint    NOT NULL DEFAULT 0 CHECK (overview BETWEEN 0 AND 4),

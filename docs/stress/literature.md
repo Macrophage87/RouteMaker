@@ -222,9 +222,12 @@ Manuscript. With no signal, the wait for a gap comes from the crossed road's cou
 arrivals, a peak hour of 8.3% of the day) and the gap a rider needs (Table 3).
 - **Taken:** the gap-wait formula, given to the raters as `gap_wait_s`
   (`src/routemaker/gap_wait.py`), with the "most adults" gap; a divided road is two crossings.
+  Also Table 5's blind entry (a path abutting the road, the rider looking back for turning cars:
+  at least xLTS 2), flagged for the raters as `blind_entry` (`src/routemaker/junction_items.py`).
 - **Differs:** raters weigh it; `delay_s` stays theirs. We add 3 s to stop and start and assume
   11 ft [3.4 m] lanes (our defaults, unmeasured). Our crossing levels stay harsher than its volume
-  table on purpose (riders stuck at stop signs).
+  table on purpose (riders stuck at stop signs). "Abutting" is a setback under 2.5 m from the
+  road's edge (our default, unmeasured).
 
 ## Other design guides and studies
 

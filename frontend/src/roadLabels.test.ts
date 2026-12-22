@@ -195,14 +195,18 @@ test("trail names: along each major trail from zoom 10 (\"label the long ones\")
   assert.equal(layer.layout?.["text-max-angle"], 45);
 });
 
-test("trail names: dark purple on the street names' white halo, darker with the switch, and not the street names' grey", () => {
+test("trail names with no blaze: the street names' color on their white halo, darker with the switch", () => {
   for (const strong of [false, true]) {
     const paint = trailLabelPaint(strong);
-    assert.equal(paint["text-halo-color"], ROAD_LABEL.halo);
+    // A name's own colour and halo, where it has no blaze (blazeLabels.test.ts holds the blazes').
+    const colour = (paint["text-color"] as string[]).at(-1) as string;
+    const halo = (paint["text-halo-color"] as string[]).at(-1) as string;
+    assert.equal(halo, ROAD_LABEL.halo);
     assert.equal(paint["text-halo-width"], roadLabelPaint(strong)["text-halo-width"]);
-    const ratio = contrastRatio(paint["text-color"], paint["text-halo-color"]);
+    const ratio = contrastRatio(colour, halo);
     assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} ${ratio.toFixed(2)}:1`);
-    assert.notEqual(paint["text-color"], strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
+    // The owner, 2026-12-21: "No blaze should get the standard black on white".
+    assert.equal(colour, strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
   }
 });
 

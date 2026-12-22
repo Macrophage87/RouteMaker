@@ -20,6 +20,7 @@ import {
   courseName,
   courseParts,
   partsLine,
+  routeCues,
   thin,
 } from "./course.ts";
 import { TCX_CUE_TYPES, TCX_NS, escapeXml, writeTcx } from "./tcx.ts";
@@ -65,6 +66,22 @@ test("cues are Ride's, in order, the start first and the finish last, each pinne
   // Elevations are the route profile's, as the GPX export writes them.
   assert.equal(course.records[0].ele, 20);
   assert.ok(Math.abs((course.records[150].ele ?? 0) - 35) < 0.5);
+});
+
+test("a turn onto a blazed trail with no name is named, and is trimmed before a turn onto a real name", () => {
+  const route = sampleRoute();
+  const description = (route.description ?? []).map((e) =>
+    e.street === "17th Street Northwest" && e.kind === "stretch"
+      ? { ...e, street: "Unnamed Trail", turn: e.turn && { ...e.turn, onto: "Unnamed Trail" }, blaze: "blue" }
+      : e,
+  );
+  const blazed = sampleRoute({ description } as never);
+  const cue = compileCourse(blazed, GENERIC, "fit").cues[1];
+  assert.deepEqual([cue.type, cue.name, cue.text], ["left", "Unnamed Trl", "Left onto Unnamed Trail."]);
+  assert.deepEqual([routeCues(blazed)[1].priority, routeCues(route)[1].priority], [3, 4]);
+  // The printed cue sheet names it and paints its blaze.
+  const painted = cueRows(blazed, "sheet").filter((r) => r.blaze);
+  assert.deepEqual(painted.map((r) => [r.turn, r.road, r.blaze]), [["Left", "Unnamed Trail", "blue"]]);
 });
 
 test("a via point is no cue, as in Ride", () => {

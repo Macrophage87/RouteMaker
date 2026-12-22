@@ -715,6 +715,8 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         # 417 of them already fingerprinted by the 2026-12-10 file, which it retires
         + 14  # Baltimore separated-lane re-rate (loaded 2026-12-13): 232 ways, 218 of them
         # already fingerprinted by earlier files
+        + 603  # DC note-fact re-rate (loaded 2026-12-20): 1,034 ways, 431 of them already
+        # fingerprinted by earlier files
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 

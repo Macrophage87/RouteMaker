@@ -46,6 +46,8 @@ export { FEDERAL_EDGE_M, federalAreaAt, type FederalArea } from "./federalLand.t
 export const UNNAMED_ROAD = "unnamed road";
 export const UNTRACED_STREET = "this part of the route";
 export const UNNAMED_PATH = "path";
+/** The name a blazed road with none is shown by (src/routemaker/unnamed.py). */
+export const UNNAMED_ROAD_SHOWN = "Unnamed Road";
 /** What an older API (before v0.7.0) called a path with no name: a saved route may still say it. */
 export const UNNAMED_PATH_BEFORE = "unnamed path";
 
@@ -131,7 +133,7 @@ export function pointAlong(line: readonly LonLat[], metres: number): LonLat | nu
  */
 function parkwayByArea(entry: DescriptionEntry, route: Pick<RouteResponse, "geometry" | "distance_m">, data: FederalData | null): Parkway | null {
   if (!data || entry.facility === "path" || entry.street === UNNAMED_PATH || entry.street === UNNAMED_PATH_BEFORE) return null;
-  const unnamed = !entry.street || entry.street === UNNAMED_ROAD || entry.street === UNTRACED_STREET;
+  const unnamed = !entry.street || [UNNAMED_ROAD, UNNAMED_ROAD_SHOWN, UNTRACED_STREET].includes(entry.street);
   if (!unnamed && !PARKWAY_WORD.test(entry.street!)) return null;
   const line = route.geometry?.coordinates ?? [];
   if (line.length < 2 || !(entry.to_m > entry.from_m)) return null;

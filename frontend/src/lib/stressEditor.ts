@@ -55,7 +55,7 @@ export interface EditorStep {
   words: string;
 }
 
-export type CurrentSource = "classifier" | "file" | "admin" | "panel";
+export type CurrentSource = "classifier" | "file" | "admin" | "panel" | "agent";
 
 export interface EditorCurrent {
   step: number;
@@ -277,6 +277,8 @@ export function currentText(current: EditorCurrent, steps: readonly EditorStep[]
       return `Now ${level}${floor}, from a reviewed override.`;
     case "admin":
       return `Now ${level}${floor}, from an override typed in the admin.`;
+    case "agent":
+      return `Now ${level}, from the re-rate agent${current.when ? ` on ${shortDate(current.when)}` : ""}.`;
     case "panel": {
       const who =
         current.by === "you" ? "your change" : current.by === "another admin" ? "another admin's change" : "a change made here";

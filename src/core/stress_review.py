@@ -1927,7 +1927,10 @@ def rule(
             )
         elif decision == Decision.ACCEPT:
             with transaction.atomic():
-                made.append(_record(actor, item, decision, None, text, now, None, None))
+                ruling = _record(actor, item, decision, None, text, now, None, None)
+                if queue == Queue.FACTS_CHANGED:
+                    _accept_facts(ruling)
+                made.append(ruling)
         elif decision == Decision.REJECT and is_closure(item):
             with transaction.atomic():
                 access = _reopen(actor, way, text or default_reason(now), now)
@@ -1943,6 +1946,32 @@ def rule(
     order = {w: n for n, w in enumerate(ways)}
     made.sort(key=lambda r: order[r.osm_way_id])
     return made, refused
+
+
+def _accept_facts(ruling: ReviewRuling) -> None:
+    """An Accept of a changed-facts road keeps its level for the facts the live map holds now:
+    stored on its pinned row (`Override.facts`), which a map update ships, so the beta's nightly
+    check and re-rate agent do not take the road up again until they move once more (review of
+    the 2026-12-22 change that applies agreed re-rates). The row's old facts go on the ruling
+    for Undo."""
+    row = (
+        Override.objects.filter(
+            kind=Override.Kind.STRESS,
+            osm_way_id=ruling.osm_way_id,
+            approved=True,
+            superseded_by__isnull=True,
+        )
+        .order_by("-id")
+        .first()
+    )
+    if row is None:
+        return
+    facts = stress_edits.facts_at_edit(stress_edits.live_schema(), [ruling.osm_way_id])
+    if ruling.osm_way_id not in facts:
+        return
+    ruling.facts_before = {"override": row.pk, "facts": row.facts}
+    ruling.save(update_fields=["facts_before"])
+    Override.objects.filter(pk=row.pk).update(facts=facts[ruling.osm_way_id])
 
 
 def _with_stretches(
@@ -2052,6 +2081,10 @@ def undo(actor, ruling_id: int, *, now: datetime | None = None) -> tuple[ReviewR
                 approved=False, approved_at=None, approved_by=None, approved_by_user_id=None
             )
         for one in together:
+            if one.facts_before is not None:
+                Override.objects.filter(pk=one.facts_before.get("override")).update(
+                    facts=one.facts_before.get("facts")
+                )
             one.undone_at = now
             one.undone_by = actor
             one.save(update_fields=["undone_at", "undone_by"])

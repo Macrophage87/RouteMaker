@@ -29,6 +29,7 @@ import { hazardLines } from "./lib/massHazards.ts";
 import { RouteHazardSwatch } from "./lib/routeHazards.ts";
 import { useHighStressLanes } from "./useStressStyle.ts";
 import { stepLine, tierKey } from "./lib/stepLine.ts";
+import { withBlaze } from "./BlazeChip.tsx";
 import { segmentClass, segmentStyle, stressSegments } from "./lib/stressBar.ts";
 import { ROUTE_FOLDS, ROUTE_FOLD_GROUP, copyText, selectionCopy, stepsCount } from "./lib/sidebar.ts";
 import { Fold } from "./lib/sidebarParts.ts";
@@ -178,7 +179,8 @@ export function RouteDescription({
       return (
         <li key={i} className="description-stretch description-brief" {...serverTextAttributes()}>
           {line.tier !== null && <TierChip tier={line.tier} />}
-          <span className="step-words">{line.words}</span>
+          {/* A blazed trail's painted blaze right after its name (BlazeChip.tsx), named for screen readers. */}
+          <span className="step-words">{withBlaze(line.words, entry.turn?.onto ?? entry.street, entry.blaze)}</span>
           <span className="step-distance"> · {line.distance}</span>
           {line.warn && <span className="step-warn"> · {line.warn}</span>}
           {crossings.length > 0 && (
@@ -205,7 +207,8 @@ export function RouteDescription({
             <RouteHazardSwatch size={14} />
           </span>
         )}
-        {entry.text}
+        {/* Full detail too: a blazed trail's painted blaze right after its name in the sentence (BlazeChip.tsx). */}
+        {entry.kind === "stretch" ? withBlaze(entry.text, entry.turn?.onto ?? entry.street, entry.blaze) : entry.text}
         {/* A closure's source and until when, in small print (v0.8.2: "Citations in small text, not read out"). */}
         {entry.citation && <small className="description-citation">{entry.citation}</small>}
         {crossings.length > 0 ? (

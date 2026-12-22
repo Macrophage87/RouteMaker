@@ -412,7 +412,7 @@ test("messages are plain, US English, and never name a disability", () => {
     assert.ok(text.endsWith("."));
     assert.doesNotMatch(text, /blind|disab|handicap|impair|colour|neighbour/i);
   }
-  assert.equal(LOCATION_OUTSIDE, "Your location is outside the area this map covers (the DC region to Baltimore).");
+  assert.equal(LOCATION_OUTSIDE, "Your location is outside the area this map covers.");
 });
 
 test("the accuracy is a friendly figure, US units first", () => {

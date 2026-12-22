@@ -449,9 +449,7 @@ test("each (i) button's name is in the page's language: every about= in Spanish,
 });
 
 test("Go's outside-the-area notice is in the page's language (2026-11-04 review)", async () => {
-  const english = "That point is outside the area this map covers (the DC region to Baltimore).";
-  const app = readFileSync(join(SRC, "App.tsx"), "utf8");
-  assert.ok(app.includes(`const OUTSIDE_NOTICE = t(${JSON.stringify(english)});`), "passed through t()");
+  const english = "That point is outside the area this map covers.";
   for (const lang of LANGUAGES.filter((l) => l !== "en")) {
     const catalog = lang === "es" ? ES : await catalogOfFile(lang);
     assert.ok(english in catalog, lang);

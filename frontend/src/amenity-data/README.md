@@ -138,6 +138,20 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
+Latest refresh (2026-12-21, `scripts/refresh_places.py --cities`, from the 2026-12-18 extract of
+build 20261218T135804Z: DC-Baltimore, Virginia, western Maryland to Pittsburgh and Southwest
+Florida). The dated figures below each section are their first builds.
+
+| File | Entries | Bytes | sha256 |
+|---|---|---|---|
+| water-restrooms.json | 4,647 | 305,780 | `71c866f0aee77a3ac10b828310b3085d57ddfe47968e1c2fd8fa54451d06589c` |
+| food.json | 26,852 | 3,867,732 | `cd63288cab149e67a82881623277475f053d1fd5fc25d672e4424364e8ccefc9` |
+| places.json | 4,827 | 481,945 | `669c727ed56aa527e0f5341107017321c4ddd7bb03a23162fff5f582f24aaac2` |
+| trail-miles.json | 178 markers | 81,744 | `80c97f98c6b8d3ee0ebb08e478a87614389ac0123ffd71e92a976751dc00b60b` |
+| bike-parking.json | 7,956 | 422,081 | `02246659148e4270106d74e1ba77216580d276f34578e2efab1d5a98707cea91` |
+
+food.json is over `build_food.py`'s 3,000,000-byte warning (3,286,946 before this refresh).
+
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands
 and shops: 2,442 points, 162,605 bytes, sha256
