@@ -299,15 +299,51 @@ def corridor_options(asked: bool) -> Iterator[None]:
         _corridor_options.reset(token)
 
 
-def corridor_options_wanted(points: list, loop: bool, fixed: bool, long_slot: bool) -> bool:
+# The long slot the request holds (`api._route_answered`), given back before the stage; None: none.
+_long_slot: contextvars.ContextVar[dict | None] = contextvars.ContextVar("long_slot", default=None)
+
+
+@contextmanager
+def long_slot_held(release: Callable[[], None]) -> Iterator[None]:
+    """Plans made inside hold the long slot: `release` runs once, at `release_long_slot` or here."""
+    held = {"release": release, "thread": threading.get_ident()}
+    token = _long_slot.set(held)
+    try:
+        yield
+    finally:
+        _long_slot.reset(token)
+        _give_back(held)
+
+
+def _give_back(held: dict) -> None:
+    give, held["release"] = held["release"], None
+    if give is not None:
+        give()
+
+
+def _long_slot_ours() -> bool:
+    """Whether this thread can give the long slot back (an advisory lock is its connection's)."""
+    held = _long_slot.get()
+    return held is None or held["thread"] == threading.get_ident()
+
+
+def release_long_slot() -> None:
+    """Give the request's long slot back now, where this thread holds it; at most once."""
+    held = _long_slot.get()
+    if held is not None and _long_slot_ours():
+        _give_back(held)
+
+
+def corridor_options_wanted(points: list, loop: bool, fixed: bool) -> bool:
     """Whether a plan answers its other corridors: asked and not yet run, past
-    `alternates_span_ok`, not a loop, a line followed, the later look, or a long-slot plan."""
+    `alternates_span_ok`, not a loop, a line followed or the later look, and its long slot
+    (if any) on this thread to give back first."""
     asked = _corridor_options.get()
     return bool(
         asked is not None
         and not asked.get("done")
         and getattr(_follow_up.get(), "against", None) is None
-        and not long_slot
+        and _long_slot_ours()
         and len(points) == 2
         and not loop
         and not fixed
@@ -343,6 +379,8 @@ def _corridor_stage(trip: dict, ctx, started: float, deadline: Deadline):
 
     if not _claim_corridor_options():
         return deadline, []
+    # Ordinary low-priority work from here, as the later look: another long plan may start.
+    release_long_slot()
     now = clock()
     end = started + min(CORRIDOR_OPTIONS_END_S, _long_calm_cap_s.get() or math.inf)
     until = min(end, now + CORRIDOR_OPTIONS_S)
@@ -13552,7 +13590,7 @@ def _plan(
     found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
     others = refine.other_corridors(trip, refine_context) if found_calmer else []
     staged = False
-    if not others and corridor_options_wanted(points, loop, fixed, long_ride or long_calm):
+    if not others and corridor_options_wanted(points, loop, fixed):
         # The connector's `alternatives` on a long trip (Stephen, 2026-12-22: "Have the MCP
         # server present options too"), in a budget of their own. `_answer` reads `deadline`.
         deadline, others = _corridor_stage(trip, refine_context, started, deadline)

@@ -3,9 +3,11 @@ looking after showing route")."""
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import json
 import os
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +17,7 @@ from test_route_api import (  # noqa: F401 - fixtures
     hold_slots,
     router,
     segments,
+    spanning,
     standard_router,
 )
 
@@ -1139,35 +1142,44 @@ def test_a_looks_other_corridors_are_kept_with_the_route_found(
 def test_corridor_options_are_asked_once_on_a_long_trip_and_never_in_a_look() -> None:
     # "Have the MCP server present options too": past the router's alternatives only.
     long, near = [US, FREDERICK], [US, [-77.05, 38.92]]
-    assert not routing.corridor_options_wanted(long, loop=False, fixed=False, long_slot=False)
+    assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
     with routing.corridor_options(True):
-        assert routing.corridor_options_wanted(long, loop=False, fixed=False, long_slot=False)
-        assert not routing.corridor_options_wanted(near, loop=False, fixed=False, long_slot=False)
-        assert not routing.corridor_options_wanted(
-            [US, FREDERICK, US], loop=True, fixed=False, long_slot=False
-        )
-        assert not routing.corridor_options_wanted(long, loop=False, fixed=True, long_slot=False)
-        # "Longer trips get lower priority during busy times": a plan holding the one long
-        # slot never holds it longer for its corridors.
-        assert not routing.corridor_options_wanted(long, loop=False, fixed=False, long_slot=True)
+        assert routing.corridor_options_wanted(long, loop=False, fixed=False)
+        assert not routing.corridor_options_wanted(near, loop=False, fixed=False)
+        assert not routing.corridor_options_wanted([US, FREDERICK, US], loop=True, fixed=False)
+        assert not routing.corridor_options_wanted(long, loop=False, fixed=True)
+        # A long-slot plan too, where it can give the slot back first (its own thread).
+        with routing.long_slot_held(lambda: None):
+            assert routing.corridor_options_wanted(long, loop=False, fixed=False)
+            elsewhere: list = []
+            thread = threading.Thread(
+                target=contextvars.copy_context().run,
+                args=(
+                    lambda: elsewhere.append(routing.corridor_options_wanted(long, False, False)),
+                ),
+            )
+            thread.start()
+            thread.join()
+            assert elsewhere == [False]
         with routing.following_up(calmer_later.FollowUp()):
             # The plan answered at once, followed up: asked as any.
-            assert routing.corridor_options_wanted(long, loop=False, fixed=False, long_slot=False)
+            assert routing.corridor_options_wanted(long, loop=False, fixed=False)
         with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
             # The look finds its own.
-            assert not routing.corridor_options_wanted(
-                long, loop=False, fixed=False, long_slot=False
-            )
+            assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
         routing._corridor_options.get()["done"] = True
-        assert not routing.corridor_options_wanted(long, loop=False, fixed=False, long_slot=False)
+        assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
     with routing.corridor_options(False):
-        assert not routing.corridor_options_wanted(long, loop=False, fixed=False, long_slot=False)
+        assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
 
 
-def _stage(monkeypatch, started: float, plan_ends: float, cap_s=None, info=None, raises=None):
+def _stage(
+    monkeypatch, started: float, plan_ends: float, cap_s=None, info=None, raises=None, log=None
+):
     """`_corridor_stage` at clock 1000 for a request that arrived at `started`, its plan's
     deadline at `plan_ends`, under the connector's cap `cap_s`: the deadline it reads by, what
-    it found, the router calls it counted failed, and the asks' call."""
+    it found, the router calls it counted failed, and the asks' call. `log`: a list, and the
+    stage runs holding a long slot whose release and asks it records there in order."""
     from core import timing
 
     monkeypatch.setattr(routing, "clock", Clock(1000.0))
@@ -1175,6 +1187,8 @@ def _stage(monkeypatch, started: float, plan_ends: float, cap_s=None, info=None,
 
     def corridor_first(trip, ctx, busy=None, stop_at=None):
         asked.append({"busy": busy, "stop_at": stop_at})
+        if log is not None:
+            log.append("asked")
         if raises is not None:
             raise raises
         ctx.corridors.append(({"legs": []}, None))
@@ -1192,11 +1206,12 @@ def _stage(monkeypatch, started: float, plan_ends: float, cap_s=None, info=None,
             with routing.corridor_options(True):
                 ctx = SimpleNamespace(corridors=[])
                 deadline = routing.Deadline(plan_ends, 30.0)
-                if cap_s is None:
+                with contextlib.ExitStack() as stack:
+                    if cap_s is not None:
+                        stack.enter_context(routing.long_calm_capped(cap_s))
+                    if log is not None:
+                        stack.enter_context(routing.long_slot_held(lambda: log.append("released")))
                     stage, found = routing._corridor_stage({"legs": []}, ctx, started, deadline)
-                else:
-                    with routing.long_calm_capped(cap_s):
-                        stage, found = routing._corridor_stage({"legs": []}, ctx, started, deadline)
                 return stage, found, recorder.failures
         finally:
             timing.stop(token)
@@ -1257,6 +1272,59 @@ def test_corridor_options_cut_short_are_not_kept(monkeypatch) -> None:
     assert found == [] and failures == 1
 
 
+def test_a_long_slot_is_given_back_before_the_corridors_are_asked(monkeypatch) -> None:
+    # "Why can't Trailmaxxing get them?": the main route done, the stage is ordinary low-priority
+    # work, and another long plan may take the slot meanwhile.
+    log: list = []
+    _stage_, found, _failures, _asked = _stage(monkeypatch, 970.0, 1000.0, log=log)
+    assert log == ["released", "asked"] and found
+    # Given back once on every path: no time left, cut short, or the plan cancelled.
+    log = []
+    _stage_, found, _failures, asked = _stage(monkeypatch, 920.0, 990.0, log=log)
+    assert log == ["released"] and found == [] and asked == []
+    log = []
+    _stage(monkeypatch, 970.0, 1000.0, raises=routing.DeadlineExceeded("late"), log=log)
+    assert log == ["released", "asked"]
+    log = []
+    with pytest.raises(routing.PlanCancelled):
+        _stage(monkeypatch, 970.0, 1000.0, raises=routing.PlanCancelled(), log=log)
+    assert log == ["released", "asked"]
+
+
+def test_the_long_slot_is_given_back_exactly_once() -> None:
+    def run(body) -> list:
+        released: list = []
+        with contextlib.suppress(RuntimeError, routing.PlanCancelled):
+            with routing.long_slot_held(lambda: released.append(1)):
+                body()
+        return released
+
+    def twice() -> None:
+        routing.release_long_slot()
+        routing.release_long_slot()
+
+    def fails() -> None:
+        routing.release_long_slot()
+        raise RuntimeError("after")
+
+    def cancelled() -> None:
+        raise routing.PlanCancelled()
+
+    for body in (lambda: None, twice, fails, cancelled):
+        assert contextvars.copy_context().run(run, body) == [1]
+    # Another thread's connection cannot give it back: it waits for the request's.
+    released: list = []
+    with routing.long_slot_held(lambda: released.append(1)):
+        thread = threading.Thread(
+            target=contextvars.copy_context().run, args=(routing.release_long_slot,)
+        )
+        thread.start()
+        thread.join()
+        assert released == []
+    assert released == [1]
+    routing.release_long_slot()  # none held: nothing to give back
+
+
 def test_corridor_options_give_way_to_route_options(monkeypatch) -> None:
     monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
     monkeypatch.setattr(calmer_later, "_options_running", lambda: True)
@@ -1266,8 +1334,6 @@ def test_corridor_options_give_way_to_route_options(monkeypatch) -> None:
 
 
 def test_only_the_rides_own_plan_runs_the_corridor_stage(monkeypatch) -> None:
-    import threading
-
     # Its siblings on the pool share the request's context: they never claim it.
     seen: list = []
 
@@ -1354,3 +1420,68 @@ def test_a_long_trips_corridor_options_come_as_named_candidates(
     (corridor,) = answered.json()["candidates"]
     assert set(corridor["corridor"]) == {"name"} and corridor["rank"] == 2
     assert len(asked) == 1 and asked[0] is not None
+
+
+def _long_slot_free_elsewhere() -> bool:
+    """Whether another worker's connection could take the long slot now (`hold_slots`'s)."""
+    import psycopg2
+    from django.db import connection
+
+    limit = ratelimit.LONG_ROUTING_IN_FLIGHT
+    pair = [ratelimit._LOCK_CLASS_TOTAL + limit.scope_id, 0]
+    settings = connection.settings_dict
+    other = psycopg2.connect(
+        dbname=settings["NAME"],
+        user=settings["USER"],
+        password=settings["PASSWORD"],
+        host=settings["HOST"],
+        port=settings["PORT"],
+    )
+    try:
+        other.autocommit = True
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", pair)
+            return bool(cursor.fetchone()[0])
+    finally:
+        other.close()
+
+
+@db
+def test_a_long_trailmaxxing_trip_gets_its_corridors_off_the_long_slot(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+) -> None:
+    # Stephen, 2026-12-22: "Why can't Trailmaxxing get them?"
+    import copy
+
+    from core import trailseek
+
+    router(standard_router())
+    free: list = []
+
+    def corridor_first(trip, ctx, busy=None, stop_at=None):
+        free.append(_long_slot_free_elsewhere())
+        shape = routing.decode_polyline6(trip["legs"][0]["shape"])
+        via = shape[len(shape) // 2][:2]
+        ctx.corridors.append((copy.deepcopy(trip), trailseek.MidCorridor(via, 5_000.0, 20_000.0)))
+        return trip, {"corridors": 1, "asked": 1, "chosen": None, "limited": None}
+
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    monkeypatch.setattr(calmer_later, "_options_running", lambda: False)
+    taken: list = []
+    real = ratelimit.acquire
+    monkeypatch.setattr(
+        ratelimit, "acquire", lambda r, limit, **k: (taken.append(limit), real(r, limit, **k))[1]
+    )
+    body = {"points": spanning(60), "preset": "trailmaxxing", "stress": 100, "corridors": True}
+    assert routing.long_calm_for(body["preset"], body["points"], 100, long_ride=False)
+    answered = plan_asking(client, {**body, "candidates": False})
+    assert answered.status_code == 200, answered.json()
+    assert ratelimit.LONG_ROUTING_IN_FLIGHT in taken
+    # The slot was given back as the stage began: another long plan could have taken it.
+    assert free == [True]
+    corridors = [c for c in answered.json()["candidates"] or [] if c.get("corridor")]
+    assert len(corridors) == 1
