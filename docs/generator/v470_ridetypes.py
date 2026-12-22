@@ -1152,7 +1152,8 @@ minute and how long the group holds each crossing.</p>""", 1),
          "<li>Privacy: what you write is shown publicly once a reviewer approves it, beside the road on the map, and it"
          " may be posted in a public poll on RouteMaker's Discord. Your name and account are never shown. The report is"
          " kept by road: the spot you clicked is checked to be within 98 ft [30 m] of\nthe road, then dropped. Each"
-         " rider can have at most 20 open reports, and one per road piece (our defaults).</li>", 1),
+         " rider can have at most 20 open reports, and one per road piece (our defaults). More: the"
+         ' <a href="/privacy">privacy page</a>.</li>', 1),
     ],
 }
 

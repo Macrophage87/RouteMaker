@@ -734,6 +734,12 @@ class AuditLogEntry(models.Model):
             return str(self.actor)
         if self.actor_user_id is not None:
             return f"deleted user {self.actor_user_id}"
+        # A rider's own contribution, unlinked when they deleted their account
+        # (core.account_deletion.CONTRIBUTIONS): a person, not the machine.
+        from .account_deletion import BY_DELETED
+
+        if self.detail.endswith(BY_DELETED):
+            return "deleted user"
         return "no actor (worker or host operator)"
 
 

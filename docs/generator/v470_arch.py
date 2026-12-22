@@ -262,7 +262,7 @@ live feeds read every few minutes.</li>
 <li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes, or 5 while it looks for a
 calmer route between typed places, and never written to
 disk unless you save or share it. Sign-in keeps no password or token. Live ride sharing is end-to-end encrypted
-(<a href="#apps">how</a>).</li>
+(<a href="#apps">how</a>). More: the <a href="/privacy">privacy page</a>.</li>
 </ul>
 """
 

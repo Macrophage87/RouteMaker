@@ -879,6 +879,39 @@ def _routing(html: str) -> str:
     return html
 
 
+# The Cues item, one long paragraph, as sub-bullets by topic (the simplicity review, 2026-12-22): the
+# same sentences, split where each topic starts.
+CUES_START = "<li><strong>Cues.</strong> "
+CUES_END = "You choose screen\nreader, App voice, both or neither.</li>"
+CUES_GROUPS = [
+    ("Turning off a busy road", "When riding, a left or bear left off a road rated LTS 3"),
+    ("Stops and the end", "Cues say the turn and the street, and a few things more."),
+    ("Bike lanes and paths", "A painted or protected bike lane that ends"),
+    ("Long stretches and U-turns", "At <strong>Full</strong>, just\npast a turn onto a stretch"),
+    ("Crossings", "Where you turn just past a busy road crossed straight over"),
+    ("Turns close together", "Along a trail, a turn of more than 45 degrees"),
+    ("Trail names", "A stretch of a long trail (longer than 0.25 mi"),
+    ("Short hops", "A hop of under 50 ft [15 m] between two turns"),
+]
+
+
+def _cues(html: str) -> str:
+    assert html.count(CUES_START) == 1
+    i = html.index(CUES_START)
+    j = html.index(CUES_END, i)
+    body = html[i + len(CUES_START):j]
+    cuts = [body.index(start) for _, start in CUES_GROUPS]
+    assert cuts == sorted(cuts), cuts
+    lead = body[: cuts[0]].strip()
+    items = []
+    for k, (name, _) in enumerate(CUES_GROUPS):
+        end = cuts[k + 1] if k + 1 < len(CUES_GROUPS) else len(body)
+        items.append(f"<li><strong>{name}.</strong> {body[cuts[k]:end].strip()}</li>")
+    new = (CUES_START + lead + " You choose screen reader, App voice, both or neither.\n<ul>\n"
+           + "\n".join(items) + "\n</ul></li>")
+    return html[:i] + new + html[j + len(CUES_END):]
+
+
 # page name -> [(old, new, count)], applied in order after v470 (the routing page's are in `_routing`).
 PATCHES: dict[str, list[tuple[str, str, int]]] = {
     "routing": [
@@ -895,6 +928,7 @@ def apply(name: str, html: str) -> str:
         return html
     if name == "routing":
         html = _routing(html)
+        html = _cues(html)
     for old, new, n in PATCHES.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
