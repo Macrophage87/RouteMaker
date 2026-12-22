@@ -172,15 +172,6 @@ case "$1" in
       echo '{"requests": {}}' >"$notes/requests/msgbatch_1.json"
       exit 0 ;;
     esac
-    # install_reference_data.py --census-blocks (box-rebuild.sh --census): it writes
-    # setting.json under the folder mounted at /census-out. FAKE_DIR/census_fails: it fails.
-    case "$*" in *install_reference_data.py*)
-      for a in "$@"; do case "$a" in *:/census-out) out=${a%:/census-out} ;; esac; done
-      [ -e "$FAKE_DIR/census_fails" ] && { echo "SystemExit: no blocks in the box" >&2; exit 1; }
-      mkdir -p "$out/reference" && echo '{"1": [10, 4, 3, 0.8]}' >"$out/reference/setting.json"
-      echo "wrote /census-out/reference/setting.json: people, homes and jobs around 1 ways"
-      exit 0 ;;
-    esac
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
     while [ $# -gt 0 ]; do
@@ -258,6 +249,15 @@ case "$1" in
         # FAKE_DIR/new_tiles: elevation tiles the rebuild fetches for a new area.
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
+        # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
+        # override, the folder mounted at /census is recorded and setting.json written to the
+        # work folder. FAKE_DIR/census_fails: a state's file missing, so none is written.
+        if grep -q '_CENSUS_DIR: /census$' compose.override.yaml 2>/dev/null; then
+          census=$(sed -n 's|^ *- "\(.*\):/census:ro"$|\1|p' compose.override.yaml)
+          ls "$census" >"$FAKE_DIR/census_seen"
+          [ -e "$FAKE_DIR/census_fails" ] ||
+            echo '{"1": [10, 4, 3, 0.8]}' >"$root/rebuild/setting.json"
+        fi
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
       *unwedge_job*) echo "requeued" ;;
       *pg_restore*) cat >/dev/null; exit "$(cat "$FAKE_DIR/restore_rc" 2>/dev/null || echo 0)" ;;
@@ -3441,9 +3441,11 @@ def census_run(fake, home, extras_env, **env: str):
     return box_run(fake, home, "--census", **extras_env, **env)
 
 
-def test_census_makes_setting_json_before_the_fire_and_sends_it_home(
+def test_census_fetches_every_states_files_for_the_rebuild_to_count_its_own_roads(
     fake, home, extras_env
 ) -> None:
+    import yaml
+
     done, data = census_run(fake, home, extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
@@ -3454,22 +3456,40 @@ def test_census_makes_setting_json_before_the_fire_and_sends_it_home(
     # Each state of the run's areas (dc-baltimore: DC, MD, VA, WV), blocks and jobs.
     for name in CENSUS_FILES:
         assert f"/{name}" in calls, name
-    install = next(line for line in calls.splitlines() if "install_reference_data.py" in line)
-    assert "--extract /data/extracts/source.osm.pbf" in install
-    assert "--census-blocks /census/tl_2020_51_tabblock20.zip" in install
-    assert "--lodes-wac /census/wv_wac_S000_JT00_2023.csv.gz" in install
-    assert "/reference" not in install.split("--data-root")[1].split()[0], "never the box's own"
-    # Made before the rebuild reads the reference folder, and put where it reads it.
-    assert calls.index("install_reference_data.py") < calls.index("run_rebuild_now --fresh")
-    assert '"1": [10, 4, 3, 0.8]' in (data / "reference" / "setting.json").read_text()
+    # Counted by the rebuild from its own ways (pipeline.census_setting), never against the
+    # extract the PC sent, which held the home box alone.
+    assert "install_reference_data.py" not in calls
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
+    rebuild = override["services"]["rebuild"]
+    assert rebuild["environment"] == {"REBUILD_CENSUS_DIR": "/census"}
+    assert rebuild["volumes"] == [f"{kept}:/census:ro"], "read-only"
+    assert sorted((fake.dir / "census_seen").read_text().split()) == sorted(
+        [*CENSUS_FILES, "SHA256SUMS"]
+    ), "every file there when the rebuild was fired"
+    assert not (data / "reference" / "setting.json").exists(), "the reference folder untouched"
+    # The rebuild's own file goes home.
     out = fake.in_bucket("out")
-    assert (out / "setting.json").exists()
+    assert (out / "setting.json").read_text() == '{"1": [10, 4, 3, 0.8]}\n'
     assert re.search(r"^extras=.*setting\.json", (out / "MANIFEST.txt").read_text(), re.M)
     assert " setting.json\n" in (out / "SHA256SUMS").read_text()
     # The downloads are kept with their checksums, for the next run.
-    kept = fake.root / "home" / "cloud-runs" / ".census"
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
     assert len((kept / "SHA256SUMS").read_text().splitlines()) == len(CENSUS_FILES)
+
+
+def test_census_never_sends_home_an_earlier_runs_setting_file(fake, home, extras_env) -> None:
+    # Left in the box's work folder by an earlier run; this run's rebuild writes none.
+    stale = fake.root / "box" / "data" / "rebuild" / "setting.json"
+    stale.parent.mkdir(parents=True, exist_ok=True)
+    stale.write_text('{"9": [1, 1, 1, 1]}')
+    (fake.dir / "census_fails").touch()
+
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not stale.exists()
+    assert not (fake.in_bucket("out") / "setting.json").exists()
 
 
 def test_census_reuses_kept_downloads_whose_checksums_match(fake, home, extras_env) -> None:
@@ -3532,7 +3552,7 @@ def test_census_matches_a_files_name_exactly_never_as_a_pattern(fake, home, extr
     assert "tl_2020_11_tabblock20.zip kept from an earlier run" not in done.stdout
 
 
-def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
+def test_a_rebuild_that_made_no_setting_file_is_a_warning_and_the_map_is_built(
     fake, home, extras_env
 ) -> None:
     (fake.dir / "census_fails").touch()
@@ -3540,13 +3560,22 @@ def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
     done, data = census_run(fake, home, extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "WARNING: no setting.json from this run" in done.stdout
-    assert "no blocks in the box" in done.stdout, "the end of its log"
+    assert "WARNING: no setting.json from this run: the rebuild wrote no" in done.stdout
+    assert "census setting' lines say why" in done.stdout
     assert "run_rebuild_now --fresh" in fake.calls()
-    assert not (data / "reference" / "setting.json").exists()
     out = fake.in_bucket("out")
     assert not (out / "setting.json").exists()
     assert (out / "SHA256SUMS").exists()
+
+
+def test_a_census_download_that_fails_is_a_warning_and_the_map_is_built(
+    fake, home, extras_env
+) -> None:
+    done, _ = census_run(fake, home, {**extras_env, "CLOUD_CURL": "false"})
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no setting.json from this run: could not download" in done.stdout
+    assert "run_rebuild_now --fresh" in fake.calls()
 
 
 def _census_cache(fake) -> Path:
@@ -3591,7 +3620,7 @@ def test_census_on_a_new_disk_takes_the_bucket_copy_and_downloads_nothing(
     kept = fake.root / "home" / "cloud-runs" / ".census"
     assert (kept / "tl_2020_51_tabblock20.zip").read_text() == "kept tl_2020_51_tabblock20.zip"
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
-    assert (data / "reference" / "setting.json").exists()
+    assert (fake.in_bucket("out") / "setting.json").exists()
     assert (cache / "SHA256SUMS").read_text() == sums + other, "nothing new to send"
 
 
@@ -3622,16 +3651,20 @@ def test_a_bucket_the_census_cannot_reach_is_a_warning(fake, home, extras_env) -
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "WARNING: census: could not keep tl_2020_11_tabblock20.zip in the bucket" in done.stdout
-    assert (data / "reference" / "setting.json").exists(), "the local copy is used"
-    assert (fake.in_bucket("out") / "setting.json").exists()
+    assert (fake.in_bucket("out") / "setting.json").exists(), "the local copy is used"
 
 
 def test_census_is_off_by_default(fake, home, extras_env) -> None:
+    import yaml
+
     done, data = box_run(fake, home, **extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "install_reference_data.py" not in fake.calls() and "curl" not in fake.calls()
     assert not (fake.in_bucket("out") / "setting.json").exists()
+    override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
+    assert "environment" not in override["services"]["rebuild"]
+    assert "volumes" not in override["services"]["rebuild"]
 
 
 # --- the notes for the noteless ratings (--notes), signed in as the box ----------------------
