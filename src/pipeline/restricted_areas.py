@@ -136,6 +136,8 @@ import osmium
 from routemaker.classes import TRAIL_CLASS_HIGHWAY
 from routemaker.facility import ACCESS_CLOSES, NO_PUBLIC_ACCESS, _length_m
 
+from . import node_index
+
 logger = logging.getLogger(__name__)
 
 Ring = list[tuple[float, float]]
@@ -487,7 +489,9 @@ def restricted_areas(pbf: str | Path) -> dict[str, list[Area]]:
     """Every military, secured, cemetery, parking, park, works, golf and campus area in
     an extract, by kind."""
     handler = _Areas()
-    handler.apply_file(str(pbf), locations=True)
+    # The node index in a file beside the extract, not in memory (`node_index`).
+    with node_index.beside(pbf) as idx:
+        handler.apply_file(str(pbf), locations=True, idx=idx)
     dropped = unassembled_military(handler.military_relations, handler.areas[MILITARY])
     if dropped:
         # osmium assembles no area from a multipolygon with a ring that does not
