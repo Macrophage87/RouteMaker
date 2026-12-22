@@ -67,6 +67,7 @@ import itertools
 import json
 import logging
 import math
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -273,6 +274,97 @@ def following_up(follow_up) -> Iterator[None]:
         yield
     finally:
         _follow_up.reset(token)
+
+
+# The connector's `alternatives` on a long trip (Stephen, 2026-12-22): {"done": bool} while asked.
+_corridor_options: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "corridor_options", default=None
+)
+# Claims `done` once a request, against a sibling plan on the pool that shares the dict.
+_corridor_claim = threading.Lock()
+# The stage's time after the plan, and its latest end from arrival. Our defaults, unmeasured.
+CORRIDOR_OPTIONS_S = 20.0
+CORRIDOR_OPTIONS_END_S = 75.0
+# The share of the stage the router calls take. Our default, unmeasured.
+CORRIDOR_OPTIONS_ASK_SHARE = 0.6
+
+
+@contextmanager
+def corridor_options(asked: bool) -> Iterator[None]:
+    """Plans made inside answer a long trip's other corridors where `asked` (`_corridor_stage`)."""
+    token = _corridor_options.set({"done": False} if asked else None)
+    try:
+        yield
+    finally:
+        _corridor_options.reset(token)
+
+
+def corridor_options_wanted(points: list, loop: bool, fixed: bool, long_slot: bool) -> bool:
+    """Whether a plan answers its other corridors: asked and not yet run, past
+    `alternates_span_ok`, not a loop, a line followed, the later look, or a long-slot plan."""
+    asked = _corridor_options.get()
+    return bool(
+        asked is not None
+        and not asked.get("done")
+        and getattr(_follow_up.get(), "against", None) is None
+        and not long_slot
+        and len(points) == 2
+        and not loop
+        and not fixed
+        and not alternates_span_ok(points)
+    )
+
+
+def _claim_corridor_options() -> bool:
+    """Whether this plan is the one to run the stage: True once a request."""
+    asked = _corridor_options.get()
+    if asked is None:
+        return False
+    with _corridor_claim:
+        if asked["done"]:
+            return False
+        asked["done"] = True
+        return True
+
+
+def _corridors_busy() -> bool:
+    """Whether another plan or Go's route options want the router: the stage gives way."""
+    from . import calmer_later
+
+    return calmer_later._others_routing() or calmer_later._options_running()
+
+
+def _corridor_stage(trip: dict, ctx, started: float, deadline: Deadline):
+    """The plan's other corridors (`refine.corridor_first`, `refine.other_corridors`) and the
+    deadline to read them by: `CORRIDOR_OPTIONS_S` from now, never past `CORRIDOR_OPTIONS_END_S`
+    from arrival or the connector's cap (`long_calm_capped`). An answer whose stage gave way or
+    ran out of time is not kept in the answer cache (`_skipped_for_time`)."""
+    from . import refine
+
+    if not _claim_corridor_options():
+        return deadline, []
+    now = clock()
+    end = started + min(CORRIDOR_OPTIONS_END_S, _long_calm_cap_s.get() or math.inf)
+    until = min(end, now + CORRIDOR_OPTIONS_S)
+    if until <= now:
+        _skipped_for_time()
+        return deadline, []
+    stage = Deadline(min(end, max(deadline.at, until)), deadline.per_call_s)
+    # The segment table's reads may run to the stage's end too (`plan_cursor`).
+    _plan_ends.set(max(_plan_ends.get() or 0.0, stage.at))
+    ask_until = now + (until - now) * CORRIDOR_OPTIONS_ASK_SHARE
+    ctx.corridors = []
+    try:
+        _kept, info = refine.corridor_first(trip, ctx, _corridors_busy, stop_at=ask_until)
+    except PlanCancelled:
+        raise
+    except DeadlineExceeded:
+        _skipped_for_time()
+        return stage, []
+    logger.info("corridor options: %s", info)
+    if info.get("limited") in ("busy", "time"):
+        _skipped_for_time()
+    return stage, refine.other_corridors(trip, ctx)
 
 
 def search_scale() -> float:
@@ -9501,7 +9593,11 @@ def _weekend_plan(
     on_pool = parallel.inside()
     slot: dict = {}
     try:
-        body = _plan_alone(points, preset_name, long_ride, started, dials, quick, candidates, slot)
+        # Only the ride's own plan answers its other corridors (`_corridor_stage`).
+        with corridor_options(False):
+            body = _plan_alone(
+                points, preset_name, long_ride, started, dials, quick, candidates, slot
+            )
         return _WeekendPlan(body, slot.get("ranking"), recorder.failures)
     except PlanCancelled:
         raise
@@ -9867,7 +9963,9 @@ def _fast_candidate(
     on_pool = parallel.inside()
     try:
         at = dataclasses.replace(dials, stress=position)
-        body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
+        # Only the ride's own plan answers its other corridors (`_corridor_stage`).
+        with corridor_options(False):
+            body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
         return _FastCandidate(body, None, recorder.failures, recorder.total_s())
     except PlanCancelled:
         raise
@@ -13452,8 +13550,17 @@ def _plan(
     # if they exist"). Only in the look (`refine.corridor_first`), and only where it found a
     # calmer route.
     found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
-    for found, name in refine.other_corridors(trip, refine_context) if found_calmer else ():
+    others = refine.other_corridors(trip, refine_context) if found_calmer else []
+    staged = False
+    if not others and corridor_options_wanted(points, loop, fixed, long_ride or long_calm):
+        # The connector's `alternatives` on a long trip (Stephen, 2026-12-22: "Have the MCP
+        # server present options too"), in a budget of their own. `_answer` reads `deadline`.
+        deadline, others = _corridor_stage(trip, refine_context, started, deadline)
+        staged = True
+    for found, name in others:
         if deadline.at - clock() < ALTERNATE_MIN_S:
+            if staged:
+                _skipped_for_time()
             break
         try:
             refine.analyse(found, refine_context, deadline)

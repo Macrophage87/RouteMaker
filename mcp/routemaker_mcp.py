@@ -5908,6 +5908,7 @@ ALTERNATIVES = {
         " compare, revise, read with route_segments or save. An alternative's draft keeps"
         " its own line when revised (a new pace, another ride type) until its points change"
         " or a road is avoided: then it plans through its points."
+        " Past 19 mi (30 km): other named corridors instead."
     ),
 }
 
@@ -9237,7 +9238,8 @@ class Server:
                 **{
                     k: v
                     for k, v in plan.sent.items()
-                    if k not in ("points", "confirm_long", "candidates") and v is not None
+                    if k not in ("points", "confirm_long", "candidates", "corridors")
+                    and v is not None
                 },
                 "stress": self._dials(plan)["stress"],
                 "hills": self._dials(plan)["hills"],
@@ -10126,7 +10128,10 @@ class Server:
         trim = bool(args.get("trim_spurs", draft.trim_spurs))
         first = alternatives = None
         if args.get("alternatives"):
-            first = self._plan(call, points, vias, preset, {**options, "candidates": True}, limit)
+            # Both: the site decides whether a long trip's other corridors apply (Stephen,
+            # 2026-12-22: "Have the MCP server present options too").
+            asked = {**options, "candidates": True, "corridors": True}
+            first = self._plan(call, points, vias, preset, asked, limit)
             alternatives = self._alternatives(first, options, limit)
         revised, notes = self._plan_and_fix(
             call, points, vias, preset, options, limit, rounds, trim, first=first
@@ -10228,7 +10233,10 @@ class Server:
                 {row["point_given"]: k for k, row in enumerate(ordered["order"])},
             )
         elif args.get("alternatives"):
-            first = self._plan(call, points, vias, preset, {**options, "candidates": True}, limit)
+            # Both: the site decides whether a long trip's other corridors apply (Stephen,
+            # 2026-12-22: "Have the MCP server present options too").
+            asked = {**options, "candidates": True, "corridors": True}
+            first = self._plan(call, points, vias, preset, asked, limit)
             alternatives = self._alternatives(first, options, limit)
         thinking = THINK.set(think)
         try:
@@ -10302,7 +10310,7 @@ class Server:
     def _alternatives_said(alternatives: list[dict], replanned: bool) -> dict:
         out: dict = {"routes": alternatives}
         if not alternatives:
-            out["note"] = "the site found no other route that rides differently at another stress"
+            out["note"] = "no other route found"
         elif replanned:
             out["note"] = (
                 "extra miles and minutes are against the first plan; this draft was planned"

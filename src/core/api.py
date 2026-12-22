@@ -829,6 +829,10 @@ class RouteIn(Schema):
             " speed-5). The route itself is planned as with true."
         ),
     )
+    corridors: StrictBool = Field(
+        default=False,
+        description="Connector only: a long trip's other named corridors as `candidates`.",
+    )
     via_points: list[StrictInt] = Field(
         default_factory=list,
         max_length=MAX_POINTS,
@@ -4323,8 +4327,8 @@ class CandidateOut(RouteBody):
     corridor: CorridorOut | None = Field(
         default=None,
         description=(
-            "Another calm corridor the later look found, named for its way through the middle;"
-            " null on other routes."
+            "Another calm corridor through the middle, named for its way there; null on other"
+            " routes."
         ),
     )
 
@@ -5640,6 +5644,7 @@ def route_neighbours(request, body: RouteIn):
                 "stress": notch,
                 "quick": False,
                 "candidates": False,
+                "corridors": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
                 **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
@@ -7892,7 +7897,7 @@ def _planned(
         else None
     )
     try:
-        with routing.following_up(original):
+        with routing.following_up(original), routing.corridor_options(body.corridors):
             answered = routing.plan_onward(
                 body.points,
                 body.preset,
