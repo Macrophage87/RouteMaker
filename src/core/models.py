@@ -2951,6 +2951,20 @@ class NetworkPostFigure(models.Model):
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
     kind = models.CharField(max_length=4, choices=Kind.choices, blank=True, default="")
+    # Optional: one of the post's data files drawn live, as `view` says (network_posts.clean_view),
+    # with the picture as the fallback and the Image choice.
+    data_file = models.CharField(
+        "Data file",
+        max_length=80,
+        blank=True,
+        default="",
+        help_text='One of the post\'s files to draw live, as "areas.geojson"; needs a view.',
+    )
+    view = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="How to draw the data file (docs/OPERATIONS.md).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2959,6 +2973,17 @@ class NetworkPostFigure(models.Model):
 
     def __str__(self) -> str:
         return self.alt_text
+
+    def clean(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        from .network_posts import clean_view
+
+        self.data_file = (self.data_file or "").strip()
+        view, problem = clean_view(self.view, self.data_file)
+        if problem:
+            raise ValidationError({"view": problem})
+        self.view = view
 
 
 class NetworkPostFile(models.Model):
