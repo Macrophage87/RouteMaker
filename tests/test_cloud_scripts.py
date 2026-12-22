@@ -762,6 +762,33 @@ def test_an_upload_s3_no_longer_has_is_begun_again(fake, home) -> None:
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
 
 
+def test_a_half_written_part_record_is_sent_again(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    with open(stage(fake) / ".uploads" / "db.tar", "a") as state:
+        state.write('part 3 "etag-3" q1w2e3\n')  # a power cut mid-line
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert parts_sent(fake).count(f"bucket/{fake.url.split('/', 3)[3]}/in/db.tar 3") == 1
+    assert oct((stage(fake) / ".uploads").stat().st_mode & 0o777) == "0o700"
+
+
+def test_a_stage_of_another_commit_is_not_carried_on(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    (fake.dir / "head").write_text("b" * 40 + "\n")
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 2
+    assert "was dumped at another commit or for other areas" in again.stderr
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
+
+
 def test_send_with_sudo_refused_reads_and_sends_nothing(fake, home) -> None:
     (fake.dir / "sudo_refused").touch()
 

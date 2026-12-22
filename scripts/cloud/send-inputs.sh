@@ -265,8 +265,9 @@ if [ -s "$stage/SHA256SUMS" ] || [ -e "$stage/MANIFEST.txt" ] || compgen -G "$st
 fi
 if [ "$reuse" = 1 ]; then
 	read_at=$(sed -n 's/^read_at=//p' "$stage/MANIFEST.txt" | tail -n1)
-	commit=$(sed -n 's/^commit=//p' "$stage/MANIFEST.txt" | tail -n1)
-	note "keeping the stage dumped at $read_at (it matches its SHA256SUMS); the box builds its commit $commit"
+	grep -qx "commit=$commit" "$stage/MANIFEST.txt" && grep -qx "areas=$areas" "$stage/MANIFEST.txt" ||
+		die "the stage in $stage was dumped at another commit or for other areas; check that commit out to carry the run on, or name a new run"
+	note "keeping the stage dumped at $read_at (it matches its SHA256SUMS): no new dump"
 fi
 if [ "$reuse" = 0 ]; then
 	mkdir -p "$stage"
@@ -332,8 +333,8 @@ PART_BYTES=${CLOUD_SEND_PART_BYTES:-16777216}
 [[ "$PART_BYTES" =~ ^[1-9][0-9]*$ ]] || die "CLOUD_SEND_PART_BYTES must be a whole number"
 bucket=${url#s3://}; bucket=${bucket%%/*}
 key=${url#s3://"$bucket"/}/in
-uploads=$stage/.uploads
-mkdir -p "$uploads"
+uploads=$stage/.uploads # pieces of the dump: private
+mkdir -p "$uploads" && chmod 700 "$uploads"
 there() { # name size sha256: the bucket holds this very file
 	[ "$(aws_ s3api head-object --bucket "$bucket" --key "$key/$1" \
 		--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null)" = "$2	$3" ]
@@ -376,14 +377,19 @@ part_put() { # name id n file sha
 	[ "$rc" = 0 ] && [ -n "$etag" ] || return 1
 	echo "part $3 $etag $5" >>"$uploads/$1"
 }
+refused=0 # S3 refused the finish (a part it holds is not the one recorded): begin again
 finish() { # name id
 	local rc=0
 	s3api_ complete-multipart-upload --bucket "$bucket" --key "$key/$1" --upload-id "$2" \
 		--multipart-upload "file://$uploads/$1.json" >/dev/null || rc=$?
 	[ "$rc" != 3 ] || gone=1
-	[ "$rc" = 0 ] || [ "$rc" = 3 ]
+	! grep -qE 'InvalidPart|BadDigest|EntityTooSmall' "$uploads/err" || refused=1
+	[ "$rc" = 0 ] || [ "$gone" = 1 ] || [ "$refused" = 1 ]
 }
-sent_parts() { awk '$1 == "part" && NF == 4' "$1" | sort -k2,2n -u; } # whole lines only
+sent_parts() { # whole records only (a power cut can leave half a line)
+	awk '$1 == "part" && NF == 4 && $2 ~ /^[0-9]+$/ && $3 ~ /^".+"$/ && length($4) == 44 && $4 ~ /^[A-Za-z0-9+\/]+=$/' "$1" |
+		sort -k2,2n -u
+}
 mpu() { # name size sha256: a multipart upload, carried on from $uploads/<name>
 	local name=$1 size=$2 sum=$3 st=$uploads/$1 part=$PART_BYTES id="" new=0 n count
 	while [ $(((size + part - 1) / part)) -gt 10000 ]; do part=$((part * 2)); done # S3's limit
@@ -420,6 +426,12 @@ mpu() { # name size sha256: a multipart upload, carried on from $uploads/<name>
 			printf "%s{\"PartNumber\":%s,\"ETag\":\"%s\",\"ChecksumSHA256\":\"%s\"}", (NR > 1 ? "," : "{\"Parts\":["), $2, $3, $4}
 			END {print "]}"}' >"$uploads/$name.json"
 		retried "finishing $name" finish "$name" "$id" || return 1
+		if [ "$refused" = 1 ]; then
+			aws_ s3api abort-multipart-upload --bucket "$bucket" --key "$key/$name" --upload-id "$id" || true
+			rm -f "$st"
+			note "$name: S3 refused its parts; run again to send it from the start"
+			return 1
+		fi
 	fi
 	if there "$name" "$size" "$sum"; then rm -f "$st" "$uploads/$name.json"; return 0; fi
 	[ "$gone" = 1 ] && [ "$new" = 0 ] || return 1
