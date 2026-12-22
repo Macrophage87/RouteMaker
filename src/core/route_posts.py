@@ -590,11 +590,12 @@ def write_draft(author, fields: dict, route: dict):
 # ---- Words ----
 
 
-def _paragraphs(text: str) -> str:
-    """Plain text as paragraphs: a blank line starts a new one, a single line break stays."""
+def _paragraphs(text: str, line=escape) -> str:
+    """Plain text as paragraphs: a blank line starts a new one, a single line break stays; each
+    line as HTML by `line` (escaped by default)."""
     blocks = [b.strip() for b in re.split(r"\n\s*\n", (text or "").replace("\r\n", "\n"))]
     return "".join(
-        "<p>" + "<br>".join(escape(line) for line in b.split("\n")) + "</p>" for b in blocks if b
+        "<p>" + "<br>".join(line(x) for x in b.split("\n")) + "</p>" for b in blocks if b
     )
 
 
