@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
                 blank=True,
                 default="",
                 help_text=(
-                    'One of the post\'s files to draw live, as "areas.geojson"; needs a view.'
+                    'One of the post\'s files to draw on the map, as "areas.geojson"; needs a view.'
                 ),
                 max_length=80,
                 verbose_name="Data file",

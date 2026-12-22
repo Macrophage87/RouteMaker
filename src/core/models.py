@@ -2958,7 +2958,7 @@ class NetworkPostFigure(models.Model):
         max_length=80,
         blank=True,
         default="",
-        help_text='One of the post\'s files to draw live, as "areas.geojson"; needs a view.',
+        help_text='One of the post\'s files to draw on the map, as "areas.geojson"; needs a view.',
     )
     view = models.JSONField(
         null=True,
