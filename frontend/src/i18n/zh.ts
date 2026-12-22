@@ -1527,6 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "正在加载景点…",
   "Planning a {ride} route…": "正在计算{ride}路线…",
   "The planner is busy; trying again in {time}.": "规划器繁忙；{time}后重试。",
+  "Busy; long trips wait their turn.": "繁忙中；长途路线需排队等候。",
   "Choose a station": "选择车站",
   "Clear the plan": "清除计划",
   "Route planner": "路线规划器",

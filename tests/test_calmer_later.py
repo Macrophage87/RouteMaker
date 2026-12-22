@@ -1544,3 +1544,55 @@ def test_a_long_plan_keeps_its_slot_while_a_sibling_plan_follows(
     assert answered.status_code == 200, answered.json()
     assert during == [False] and free == [] and not _corridors_of(answered)
     assert _long_slot_free_elsewhere()
+
+
+# --- A far trip thinks longer while the server is idle (Stephen, 2026-12-22) -------------------
+
+
+def test_a_far_trip_gets_a_look_though_its_search_ran_whole(held_threads) -> None:
+    answered, original = answered_as(None)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True, typed=True)
+    token = offered["calm_search"]["later"]
+    assert token and calmer_later.read(token) == {"state": "looking"}
+    until = held_threads[0].args[-4]
+    assert until == pytest.approx(routing.clock() + calmer_later.KEEP_TYPED_S, abs=1)
+
+
+def test_a_far_trip_from_the_location_keeps_two_minutes(held_threads) -> None:
+    answered, original = answered_as(None)
+    calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    until = held_threads[0].args[-4]
+    assert until == pytest.approx(routing.clock() + calmer_later.KEEP_S, abs=1)
+
+
+@pytest.mark.parametrize(("limited", "loop"), [(None, True), ("seeking", False)])
+def test_no_far_look_for_a_loop_or_a_search_that_could_not_run(limited, loop, held_threads) -> None:
+    answered, original = answered_as(limited)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), loop=loop, far=True)
+    assert offered is answered and held_threads == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("points", "far"), [([US, FREDERICK], True), (None, False)])
+def test_the_plan_says_whether_its_trip_is_far(client, monkeypatch, points, far) -> None:
+    from django.http import JsonResponse
+
+    planned: list = []
+
+    def plan(request, body, response, long_ride, long_calm=False, far=False):
+        planned.append(far)
+        return JsonResponse({"error": "stop"}, status=422)
+
+    monkeypatch.setattr(ratelimit, "routing_crowded", lambda request=None: False)
+    monkeypatch.setattr(api, "_plan", plan)
+    asked = {**good_body(), **({"points": points} if points else {})}
+    client.post("/api/route", data=json.dumps(asked), content_type="application/json")
+    assert planned == [far]
+    offered: list = []
+    monkeypatch.setattr(
+        calmer_later, "offer", lambda answered, *a, **k: (offered.append(k["far"]), answered)[1]
+    )
+    monkeypatch.setattr(routing, "plan_onward", lambda *a, **k: {"variant": "standard"})
+    body = api.RouteIn(**asked)
+    api._planned(body, routing.Dials(), None, False, False, later=True, far=far)
+    assert offered == [far]

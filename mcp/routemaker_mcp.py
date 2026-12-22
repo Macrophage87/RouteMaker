@@ -27,6 +27,7 @@ import base64
 import bisect
 import contextvars
 import dataclasses
+import hashlib
 import itertools
 import json
 import math
@@ -177,6 +178,13 @@ COVERAGE_AREAS = (
 # 50 s, or LONG_CALM_RIDE_BUDGET_S, 90 s, at Trailmaxxing's top) after a wait for its one long
 # slot.
 ROUTE_TIMEOUT_S = 120
+# A long trip told to wait its turn (the site's 503 `long_queued`): the assistant is asked to send
+# it again after this, longer than the site's own Retry-After, so agents resend less; and how long
+# a body's first wait is remembered, for the site's `X-Queued-S` (it plans a long trip that has
+# waited long enough however busy, core/api.py LONG_QUEUE_AGED_S, 90 s), no longer than the page
+# waits (QUEUE_PATIENCE_S, 180 s). Our defaults, unmeasured.
+QUEUE_RETRY_S = 15
+QUEUE_KEEP_S = 180.0
 
 # How long one tools/call waits, in all its lookups, for the site's busy answers (429, or a 503
 # "busy") to clear before it gives up with `Busy`: an assistant that sends three calls at once
@@ -272,19 +280,26 @@ class Thinking(ToolError):
         )
 
 
+def long_queued() -> Busy:
+    """What a long trip told to wait its turn (the site's 503 `long_queued`) says: busy at once,
+    sent again after QUEUE_RETRY_S. Both connectors' (this `Api`, and the site's InProcessApi)."""
+    return Busy("The route planner", QUEUE_RETRY_S, "; long trips wait their turn")
+
+
 class NoCalmer(Exception):
     """The later look (`think`) found no calmer route: the call answers THOUGHT["none"] and
     makes no new draft."""
 
 
 class Busy(ToolError):
-    """The site was busy with the rider's other calls for longer than a lookup waits: nothing is
-    wrong with the request. `retry_after_s`: when to send it again."""
+    """The site was busy with the rider's other calls for longer than a lookup waits, or a long
+    trip waits its turn behind shorter ones (`why`): nothing is wrong with the request.
+    `retry_after_s`: when to send it again."""
 
-    def __init__(self, what: str, retry_after_s: int):
+    def __init__(self, what: str, retry_after_s: int, why: str = " with this rider's other calls"):
         self.retry_after_s = max(1, int(retry_after_s))
         super().__init__(
-            f"{what} is busy with this rider's other calls (retry_after_s: {self.retry_after_s});"
+            f"{what} is busy{why} (retry_after_s: {self.retry_after_s});"
             f" send the same call again in {self.retry_after_s} s. Nothing is wrong with the"
             " request."
         )
@@ -669,18 +684,31 @@ class Api:
 
     def route(self, body: dict, headers: dict | None = None) -> dict:
         """POST /api/route, waiting out one busy answer (a 429, or a 503 that is not a long
-        ride that ran out of time) for its Retry-After, up to 30 s. `headers`: think_header
-        where the plan thinks."""
-        asked = headers
+        ride that ran out of time) for its Retry-After, up to 30 s; a long trip told to wait
+        its turn (`long_queued`) is `Busy` at once, after QUEUE_RETRY_S, and its resends say
+        how long it has waited (`X-Queued-S`). `headers`: think_header where the plan thinks."""
+        now = time.monotonic()
+        # Kept by a digest of the body (no ride in memory), pruned as it is read.
+        waiting = {k: v for k, v in getattr(self, "_queued", {}).items() if now - v < QUEUE_KEEP_S}
+        self._queued = waiting
+        key = hashlib.sha256(_body_key(body).encode()).hexdigest()
+        asked = dict(headers or {})
+        if key in waiting:
+            asked["X-Queued-S"] = str(int(now - waiting[key]))
         for attempt in range(2):
             status, payload, headers = self._request(
-                "POST", "/api/route", body, headers=asked, timeout=ROUTE_TIMEOUT_S
+                "POST", "/api/route", body, headers=asked or None, timeout=ROUTE_TIMEOUT_S
             )
             if status == 200 and isinstance(payload, dict):
+                waiting.pop(key, None)
                 return payload
             message = (payload or {}).get("error") if isinstance(payload, dict) else None
             code = (payload or {}).get("code") if isinstance(payload, dict) else None
             busy = status == 429 or (status == 503 and code != "long_ride_timed_out")
+            # A long trip waiting its turn is said at once: no worker sleeps on it.
+            if busy and code == "long_queued":
+                waiting.setdefault(key, now)
+                raise long_queued()
             if busy and attempt == 0:
                 try:
                     wait = float(headers.get("Retry-After", "5"))

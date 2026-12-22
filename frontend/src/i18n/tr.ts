@@ -1527,6 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "Görülecek yerler yükleniyor…",
   "Planning a {ride} route…": "{ride} rotası hesaplanıyor…",
   "The planner is busy; trying again in {time}.": "Planlayıcı meşgul; {time} sonra tekrar deneniyor.",
+  "Busy; long trips wait their turn.": "Yoğun; uzun yolculuklar sırasını bekliyor.",
   "Choose a station": "Bir istasyon seçin",
   "Clear the plan": "Planı temizle",
   "Route planner": "Rota planlayıcı",

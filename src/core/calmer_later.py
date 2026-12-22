@@ -3,7 +3,9 @@ route").
 
 A plan whose calm search ran out of time (`calm_search.limited` "time"), or did not run on a trip
 this long ("span", "long_ride"; the owner, 2026-12-19: "But longer rides are where people want a
-calmer search"), is answered at once, as before. Where Go asked for it (the `X-Calmer-Later: 1`
+calmer search"), or is a trip past `refine.LONG_CALM_SPAN_M` (Stephen, 2026-12-22: "on a longer
+distance taking time to think would make more sense"), is answered at once, as before.
+Where Go asked for it (the `X-Calmer-Later: 1`
 header on its full plan), the same plan is then made again on a thread of the same worker, at
 the lowest priority and with a longer budget (`BUDGET_S`; the calm search's and the loop's own
 budgets grow with it, `routing.search_scale`). A trip this long is searched leg by leg in it, as
@@ -325,10 +327,12 @@ def offer(
     typed: bool = False,
     long_trip: bool = False,
     think: bool = False,
+    far: bool = False,
 ) -> dict:
     """`answered`, with `calm_search.later` naming a look started for it, where its calm search
     ran out of time in the plan's budget (`own_s`) or did not run on a trip this long (not a
-    `loop`), and there is time for one; else `answered` as it is. `plan(started=...)` makes the
+    `loop`), or on any `far` trip (past `refine.LONG_CALM_SPAN_M`, not a loop), and there is time
+    for one; else `answered` as it is. `plan(started=...)` makes the
     plan again (`routing.plan_onward` with the request's points and dials). `typed`: no point is
     the rider's location, so the look may keep KEEP_TYPED_S (`keep_s`), and search up to
     TYPED_BUDGET_S on a `long_trip` (a long ride or long calm plan) or for the connector's
@@ -336,7 +340,9 @@ def offer(
     search = answered.get("calm_search") or {}
     limited = search.get("limited")
     long = limited in LONG and not loop
-    if not ENABLED or not (limited == "time" or long) or routing.cancel_seen():
+    # A far trip thinks longer while the server is idle (Stephen, 2026-12-22); the look yields.
+    far = far and not loop and limited is None
+    if not ENABLED or not (limited == "time" or long or far) or routing.cancel_seen():
         return answered
     if _store() is None:
         # Go's asks would reach other workers, which never see this one's memory.
