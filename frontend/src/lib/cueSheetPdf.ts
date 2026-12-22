@@ -50,6 +50,8 @@ export interface CueRow {
   then: string;
   /** A route note's row: `road` holds the rider's own words, never abbreviated as a street's name is. */
   own?: boolean;
+  /** The road's blaze where it is a blazed trail (Ride's cue's, BlazeChip.tsx): painted after the road's name. */
+  blaze?: string;
 }
 
 const TURN_WORDS: Record<CourseCueType, string> = {
@@ -93,6 +95,8 @@ function rowOf(cue: RouteCue): CueRow {
     notes: plainTurn || cue.type === "start" || cue.type === "stop" ? "" : cue.text,
     arrow: arrowOf(cue, hazard),
     then: (cue.then ?? []).map((t) => `then ${THEN_WORDS[t.movement]}${t.street ? ` onto ${abbreviateStreet(t.street)}` : ""}`).join(", "),
+    // Only where the road shown is the street the blaze is for (not a crossed road).
+    ...(cue.blaze && !crossTurn && cue.street ? { blaze: cue.blaze } : {}),
   };
 }
 

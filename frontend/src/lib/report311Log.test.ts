@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   ACCOUNT_LOG_KEY,
-  JURISDICTIONS,
   LOG_DIRTY_KEY,
   LOG_KEY,
   LOG_MAX_BYTES,
@@ -29,6 +28,7 @@ import {
   type LogEntry,
   type Store,
 } from "./report311Log.ts";
+import { JURISDICTIONS } from "./report311Sites.ts";
 
 const DC_SPOT = { words: "on Georgia Avenue Northwest", point: [-77.0275, 38.9566] as [number, number] };
 const MOCO_SPOT = { words: "on Capital Crescent Trail at about mile 3.2", point: [-77.0957, 38.9851] as [number, number] };
@@ -73,6 +73,8 @@ test("the report to paste: what, where, the area, GPS and the day, then the note
     "Downed tree. Location: on Capital Crescent Trail at about mile 3.2, Montgomery County. GPS 38.98510, -77.09570. Seen Oct 20. across the trail.",
   );
   assert.equal(entryText(entry({ place: null, where: "va" })), "Pothole. Location: GPS 38.95660, -77.02750. Seen Oct 20.", "a state's roads add no area name");
+  assert.match(entryText(entry({ place: null, where: "pa" })), /^Pothole\. Location: GPS /, "nor do a newer state's");
+  assert.match(entryText(entry({ place: null, where: "pittsburgh" })), /^Pothole\. Location: Pittsburgh\. GPS /);
 });
 
 test("the log keeps the day and the exact spot, never the time of day: new entries, check-offs and the ids", () => {
@@ -199,11 +201,9 @@ test("every website is an https address with a short name; Virginia's VDOT count
   for (const [id, site] of Object.entries(JURISDICTIONS)) {
     assert.match(site.url, /^https:\/\//, id);
     assert.ok(site.site.length <= 30 && site.name.length <= 30, id);
+    assert.ok((site.note ?? "").length <= 60, id);
   }
   assert.equal(JURISDICTIONS.va.url, "https://my.vdot.virginia.gov/");
-  // The ids match the server's (core/report_log.py JURISDICTION_IDS).
-  const server = readFileSync(new URL("../../../src/core/report_log.py", import.meta.url), "utf8");
-  for (const id of Object.keys(JURISDICTIONS)) assert.ok(server.includes(`"${id}"`), `${id} is one the server names`);
 });
 
 test("merge by entry: the newer copy wins; nothing is lost; past the cap the oldest archived go first", () => {

@@ -110,6 +110,7 @@ from pipeline.extract import close_writer
 from pipeline.rebuild import RebuildFailed, Stage, run_rebuild
 from pipeline.run import RebuildContext, build_handlers
 from pipeline.variants import Variant
+from routemaker import unnamed
 from routemaker.agency_lts import FORMULA_USED
 from routemaker.stress import classify
 
@@ -173,6 +174,7 @@ def run_pipeline(
     volume=(),
     roadway=(),
     pavement=(),
+    bus_lanes=(),
     legality=(),
     crossings=(),
     agency_lts=(),
@@ -192,6 +194,8 @@ def run_pipeline(
         crossings=crossings,
         agency_lts=agency_lts,
     )
+    if bus_lanes:
+        (reference / "ddot-bus-lanes.json").write_text(json.dumps(list(bus_lanes)))
     context = RebuildContext(
         source_pbf=source,
         work_dir=root / "work",
@@ -812,6 +816,7 @@ def test_rated_singletrack_open_but_for_its_rating_is_drawn_on_the_mtb_layer_wit
         "surface": "dirt",
         "mtb:scale": "5",
         "ref": "Loop 3",
+        "trailblazed:colour": "orange",
     }
     context, stored = run_dials_extract(tmp_path, singletrack_tags=tags)
     assert context.singletracks == context.drawn_singletracks == {SINGLETRACK_ID}
@@ -829,6 +834,42 @@ def test_rated_singletrack_open_but_for_its_rating_is_drawn_on_the_mtb_layer_wit
         rows = cursor.fetchall()
     # S5 is level 4 (S4-S6); no `name`, so its `ref` names it (2026-10-10).
     assert rows == [("road", True, 4, "none", 0, "Loop 3")]
+    # And its blaze, which the map draws the name in (Stephen, 2026-12-21).
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT trail_blaze FROM {context.staging_schema}.segment "
+            "WHERE osm_way_id = %s",
+            [SINGLETRACK_ID],
+        )
+        assert cursor.fetchall() == [("orange",)]
+
+
+@pytest.mark.parametrize(
+    ("tags", "name"),
+    [
+        # The mountain-bike class, as those paths are in a preserve (tests/test_trailaccess.py).
+        ({"highway": "path", "bicycle": "yes", "mtb:scale": "2"}, "Unnamed Trail"),
+        ({"highway": "track"}, "Unnamed Trail"),
+        ({"highway": "path", "bicycle": "yes"}, "Unnamed Path"),
+    ],
+)
+def test_a_blazed_way_with_no_name_keeps_its_blaze_and_is_stored_with_no_name(
+    tmp_path, segment_schemas, states, tags, name
+) -> None:
+    """Stephen, 2026-12-22, the blue-blazed shortcuts at CREW Flint Pen Strand: the rebuild writes
+    the blaze and leaves the name empty; "Unnamed Trail" is made up only when shown
+    (`routemaker.unnamed`)."""
+    tags = {**tags, "trailblazed": "yes", "trailblazed:colour": "blue"}
+    context, _ = run_dials_extract(tmp_path, singletrack_tags=tags)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT trail_name, mtb_name, trail_blaze, {unnamed.UNNAMED_NAME_SQL} "
+            f"FROM {context.staging_schema}.segment s WHERE osm_way_id = %s",
+            [SINGLETRACK_ID],
+        )
+        [(trail_name, mtb_name, blaze, shown)] = cursor.fetchall()
+    assert (trail_name, mtb_name, blaze) == (None, None, "blue")
+    assert shown == name
 
 
 def test_a_secured_compound_is_closed_reported_and_left_off_the_map_through_the_rebuild(
@@ -3980,6 +4021,56 @@ def test_a_poor_pci_reaches_the_graph_as_its_band(workspace, states, monkeypatch
     assert all("rm:pci" not in t for way_id, t in tags.items() if way_id != 100)
     report = (context.work_dir / DISCREPANCY_REPORT_DIR / PAVEMENT_REPORT_NAME).read_text()
     assert "\n100,41.5,poor,pci,2026-02-27,p-1\n" in report
+
+
+def test_a_ddot_bus_lane_reaches_the_segment_table_and_nothing_else(workspace, states) -> None:
+    """DDOT's bus lane record along the toy road's way 100 (`pipeline.bus_lanes`) is written to
+    its row's `ddot_bus_lane` for the road panel and the raters, with what OSM maps there; the
+    level and the graph are the same as without it."""
+    from pipeline.extract import read_ways
+
+    source, root = workspace
+    staging = settings.SEGMENT_SCHEMA_STAGING
+    lane = {
+        "id": "bus-lane-1",
+        "corridor": "TEST ROAD",
+        "extents": "A St to B St",
+        "hours": "7 am - 7 pm; Mon - Sat",
+        "coordinates": [[-77.02, 38.90], [-76.98, 38.90]],
+    }
+    context, _ = run_pipeline(source, root, bus_lanes=[lane], skip=NOT_SWAPPED)
+    assert set(context.bus_lane_by_way) == {100}
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT osm_way_id, ddot_bus_lane, stress_tier FROM {staging}.segment "
+            "ORDER BY osm_way_id, ordinal"
+        )
+        rows = cursor.fetchall()
+    stored = {way: json.loads(value) if isinstance(value, str) else value for way, value, _ in rows}
+    assert stored[100] == {
+        "lanes": [
+            {
+                "corridor": "TEST ROAD",
+                "extents": "A St to B St",
+                "hours": lane["hours"],
+                "direction": None,
+            }
+        ],
+        "bikes": "yes",
+        "osm": "none",
+    }
+    assert all(value is None for way, value in stored.items() if way != 100)
+    tiers = [(way, tier) for way, _, tier in rows]
+    tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(Variant.STANDARD))}
+
+    without, _ = run_pipeline(*_fresh_workspace(), skip=NOT_SWAPPED)
+    assert without.bus_lane_by_way == {}
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT osm_way_id, stress_tier FROM {staging}.segment ORDER BY osm_way_id, ordinal"
+        )
+        assert cursor.fetchall() == tiers
+    assert {w.osm_id: w.tags for w in read_ways(without.variant_pbf(Variant.STANDARD))} == tags
 
 
 def test_without_pci_blocks_the_rebuild_warns_and_tags_nothing(workspace, states, caplog) -> None:

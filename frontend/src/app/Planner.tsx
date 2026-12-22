@@ -214,7 +214,7 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
         {t("Reverses the points: the end becomes the start.")}
       </span>
       <div id={tipsId} className="tips-body more-tips" hidden={!tips}>
-        <p className="hint">{t("Bike routes for the DC region and Baltimore. No sign-in needed.")}</p>
+        <p className="hint">{t("Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.")}</p>
         {/* The start-up how-to before any point; with points, how to change them (the correctness review's N5). */}
         {/* One short line each, the phone's gestures on a phone (P8: it was one 524-character paragraph). */}
         <HintLines lines={points.length > 0 ? editingTips(accessMode, touch) : emptyPlanHint(preset, loopVias, accessMode, touch)} />

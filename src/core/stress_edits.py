@@ -8,7 +8,8 @@ An instance admin's change applies at once. `apply` does all of this in ONE tran
 
 1. locks the way, and refuses with `Stale` when the live row is not what the editor
    opened with (`expected`);
-2. writes the approved `Override` row (`source="panel"`), with the facts the live map holds
+2. writes the approved `Override` row (`source="panel"`, or `"agent"` for the re-rate agent's
+   agreed drafts, `core.rerate_agent.apply_agreed`), with the facts the live map holds
    for the road now (`Override.facts`, which the nightly facts check compares), and marks the
    row it replaces
    *superseded* - never unapproved, because `load_access_overrides` re-approves an
@@ -556,6 +557,8 @@ def editor_state(actor, way_id: int, now: datetime | None = None) -> dict:
             source=(
                 "panel"
                 if live.source == Override.Source.PANEL
+                else "agent"
+                if live.source == Override.Source.AGENT
                 else "file"
                 if live.source == Override.Source.FILE
                 else "admin"
@@ -707,12 +710,16 @@ def apply(
     now: datetime | None = None,
     evidence: str = EVIDENCE,
     batch: bool = False,
+    source: str = Override.Source.PANEL,
+    adjustment_id: str | None = None,
 ) -> EditResult:
     """Make the change, at once. Raises EditRefused (Invalid, NotFound or Stale).
 
     `evidence` is the override row's: where the change was made (Review's rulings say so).
     `batch` is Review's: the ways are the roads an admin chose from a list, up to
-    `MAX_BATCH_WAYS`, not a named stretch, and are still one edit with one undo."""
+    `MAX_BATCH_WAYS`, not a named stretch, and are still one edit with one undo.
+    `source` and `adjustment_id` are the re-rate agent's (`rerate_agent.apply_agreed`, with no
+    actor): its rows say they are the agent's, and carry its draft's id."""
     way_ids = sorted(set(int(w) for w in way_ids))
     most = MAX_BATCH_WAYS if batch else MAX_WAYS
     if not way_ids or len(way_ids) > most:
@@ -761,7 +768,7 @@ def apply(
             # One new row a way, inert until the old one is out of the way (one live row a
             # way). A stretch's rows share the first row's adjustment id: one adjustment.
             created: list[Override] = []
-            adjustment_id = ""
+            adjustment_id = adjustment_id or ""
             for way in way_ids:
                 new = Override.objects.create(
                     kind=Override.Kind.STRESS,
@@ -770,7 +777,7 @@ def apply(
                     reason=spec.reason.strip(),
                     evidence=evidence,
                     approved=False,
-                    source=Override.Source.PANEL,
+                    source=source,
                     created_by=actor,
                     created_by_user_id=getattr(actor, "pk", None),
                 )

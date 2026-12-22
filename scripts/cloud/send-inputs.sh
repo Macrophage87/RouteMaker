@@ -21,8 +21,9 @@
 #                           traffic counts)
 #   elevation.tar           DATA_ROOT/elevation (saves the box the 3DEP download)
 #   extracts.tar            DATA_ROOT/extracts (the box applies the same six-day rule to it)
-#   MANIFEST.txt            run, commit, backup=db.tar, read_at=<the UTC time the dump began>
-#                           and areas=<RM_COVERAGE_AREAS, the map's areas>
+#   MANIFEST.txt            run, commit, backup=db.tar, read_at=<the UTC time the dump began>,
+#                           areas=<RM_COVERAGE_AREAS, the map's areas> and ratings=<the home
+#                           ratings' fingerprint, for import-result.sh --approve-beta>
 #   SHA256SUMS              one line per file, sent LAST: a folder without it is unfinished,
 #                           and box-rebuild.sh refuses it
 #
@@ -248,6 +249,9 @@ rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SH
 # and none of them belongs in the cloud. The rebuild reads none of them either (it reads the
 # approved overrides and the segment tables). Taken before the dump starts, so an override
 # approved while it runs counts as later than the copy (import_cloud_build lists those).
+# The ratings' fingerprint first, for the same reason: import-result.sh --approve-beta compares it.
+ratings=$(live_sql "$(cat "$here/ratings-fingerprint.sql")") ||
+	{ note "WARNING: could not read the ratings' fingerprint; the beta's go will compare times only"; ratings=""; }
 read_at=$(date -u +%Y%m%dT%H%M%SZ)
 backup=db.tar
 note "dumping the database without identities (scripts/beta/ship-data.sh's db part), commit $commit"
@@ -273,6 +277,7 @@ done
 	echo "backup=$(basename "$backup")"
 	echo "read_at=$read_at"
 	echo "areas=$areas"
+	[ -z "$ratings" ] || echo "ratings=$ratings"
 	echo "created=$(date -u +%Y%m%dT%H%M%SZ)"
 } >"$stage/MANIFEST.txt"
 (cd "$stage" && sha256sum -- "$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt >SHA256SUMS)

@@ -383,7 +383,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "atoms: names ignored when joining pieces",
         D,
-        "            and atom.names == previous.names",
+        "            and _same_names(atom.names, previous.names)",
         "            and True",
         PURE,
     ),
@@ -497,15 +497,15 @@ MUTANTS += [
     (
         "overview: the street it begins on is listed again",
         D,
-        "        if m.label and m.label != own and m.label not in (s for s, _m in streets):",
-        "        if m.label and m.label not in (s for s, _m in streets):",
+        "        if label and label != own and label not in (s for s, _m in streets):",
+        "        if label and label not in (s for s, _m in streets):",
         PURE,
     ),
     (
         "overview: other streets listed twice",
         D,
-        "        if m.label and m.label != own and m.label not in (s for s, _m in streets):",
-        "        if m.label and m.label != own:",
+        "        if label and label != own and label not in (s for s, _m in streets):",
+        "        if label and label != own:",
         PURE,
     ),
     (
