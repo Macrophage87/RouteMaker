@@ -556,6 +556,68 @@ REGISTRY: dict[str, Source] = {
 }
 
 
+# v0.47.0 audit: arch (architecture.html, assistants.html). Each link opened on 2026-12-22.
+_ARCH_T = "2026-12-22"
+REGISTRY.update({
+    "noaa_coops": Source(author="NOAA Center for Operational Oceanographic Products and Services",
+                         title="CO-OPS Data Retrieval API", license=PD, accessed=_ARCH_T,
+                         url="https://api.tidesandcurrents.noaa.gov/api/prod/"),
+    "rfc5869": Source(author="Krawczyk and Eronen",
+                      title="HMAC-based Extract-and-Expand Key Derivation Function (HKDF)", id="RFC 5869",
+                      year="2010", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc5869"),
+    "nist_gcm": Source(author="Dworkin",
+                       title="Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC",
+                       id="NIST SP 800-38D", year="2007", publisher="National Institute of Standards and Technology",
+                       url="https://csrc.nist.gov/pubs/sp/800/38/d/final"),
+    "webcrypto": Source(author="W3C", title="Web Cryptography API Level 2", version="Working Draft", year="2026",
+                        url="https://www.w3.org/TR/WebCryptoAPI/"),
+    "rfc3986": Source(author="Berners-Lee, Fielding and Masinter",
+                      title="Uniform Resource Identifier (URI): Generic Syntax", id="RFC 3986, section 3.5",
+                      year="2005", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc3986#section-3.5"),
+    "age_spec": Source(author="C2SP", title="age: file encryption format", version="v1", accessed=_ARCH_T,
+                       url="https://github.com/C2SP/C2SP/blob/main/age.md"),
+    "rfc7748": Source(author="Langley, Hamburg and Turner", title="Elliptic Curves for Security", id="RFC 7748",
+                      year="2016", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc7748"),
+    "rfc2104": Source(author="Krawczyk, Bellare and Canetti", title="HMAC: Keyed-Hashing for Message Authentication",
+                      id="RFC 2104", year="1997", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc2104"),
+    "oidc_core": Source(author="Sakimura, Bradley, Jones, de Medeiros and Mortimore",
+                        title="OpenID Connect Core 1.0 incorporating errata set 2", year="2023",
+                        publisher="OpenID Foundation", url="https://openid.net/specs/openid-connect-core-1_0.html"),
+    "discord_oauth2": Source(author="Discord", title="OAuth2: scopes", publisher="Discord Developer Documentation",
+                             accessed=_ARCH_T, url="https://docs.discord.com/developers/topics/oauth2"),
+    "oauth21_draft": Source(author="Parecki, Hardt and Lodderstedt", title="The OAuth 2.1 Authorization Framework",
+                            version="Internet-Draft draft-ietf-oauth-v2-1-18, work in progress", year="2026",
+                            publisher="IETF", url="https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"),
+    "rfc7591_dt": Source(author="Richer, Jones, Bradley, Machulak and Hunt",
+                         title="OAuth 2.0 Dynamic Client Registration Protocol", id="RFC 7591", year="2015",
+                         publisher="IETF", url="https://datatracker.ietf.org/doc/html/rfc7591"),
+    "rfc7636": Source(author="Sakimura, Bradley and Agarwal", title="Proof Key for Code Exchange by OAuth Public Clients",
+                      id="RFC 7636", year="2015", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc7636"),
+    "rfc8414": Source(author="Jones, Sakimura and Bradley", title="OAuth 2.0 Authorization Server Metadata",
+                      id="RFC 8414", year="2018", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc8414"),
+    "rfc9728": Source(author="Jones, Hunt and Parecki", title="OAuth 2.0 Protected Resource Metadata", id="RFC 9728",
+                      year="2025", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc9728"),
+    "mcp_transports": Source(title="Model Context Protocol specification: Transports", version="2025-06-18",
+                             accessed=_ARCH_T,
+                             url="https://modelcontextprotocol.io/specification/2025-06-18/basic/transports"),
+    "mcp_apps": Source(title="MCP Apps", accessed=_ARCH_T, url="https://modelcontextprotocol.io/docs/extensions/apps"),
+    "claude_connectors": Source(author="Anthropic", title="Get started with custom connectors using remote MCP",
+                                publisher="Claude Help Center", accessed=_ARCH_T,
+                                url="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp"),
+    "furth2016": Source(author="Furth, Mekuria and Nixon", title="Network Connectivity for Low-Stress Bicycling",
+                        version="Transportation Research Record 2587(1), 41-49", year="2016",
+                        url="https://doi.org/10.3141/2587-06"),
+    "census_acs5": Source(author="U.S. Census Bureau", title="American Community Survey 5-Year Data (2009-2024)",
+                          version="2020-2024 estimates; tables B01003, B08301, B25044 and B19013", license=PD,
+                          accessed=_ARCH_T, url="https://www.census.gov/data/developers/data-sets/acs-5year.html"),
+    "rm_closure_agent": _rm("The closure agent's pages (src/core/closure_agent.py)", "src/core/closure_agent.py"),
+    "rm_ride_seal": _rm("Ride encryption (frontend/src/lib/rideSeal.ts)", "frontend/src/lib/rideSeal.ts"),
+    "rm_routing_budgets": _rm("Plan time budgets (src/core/routing.py)", "src/core/routing.py"),
+    "rm_scorecard": _rm("Route scorecard (docs/SCORECARD.md)", "docs/SCORECARD.md"),
+    "rm_gap_list": _rm("Gaps in the calm network (src/pipeline/gap_list.py)", "src/pipeline/gap_list.py"),
+})
+# end v0.47.0 audit: arch
+
 def _link(url: str, label: str) -> str:
     return f'<a href="{url}">{label}</a>'
 
