@@ -44,7 +44,7 @@ ARCH_NEW_SOURCES = [
     "rfc7748", "rfc2104", "oidc_core", "discord_oauth2", "wmata", "cabi_gbfs",
     ("md_wzdx", "vdot_wzdx", "wzdx_spec"), "mdclosures", ("mpd", "alertdc", "nps_alerts"), "ddot_projects",
     "purpleline", "fcpa_alerts", "tops", ("protrack", "dcwater", "wssc"), "rm_closure_agent", "rm_ride_seal",
-    "rm_routing_budgets", "rm_scorecard",
+    "rm_routing", "rm_scorecard",
 ]
 A = {k if isinstance(k, str) else k[0]: n for n, k in enumerate(ARCH_NEW_SOURCES, 21)}
 
@@ -335,7 +335,7 @@ ARCH_REQUEST_BOX = f"""<details class="more"><summary>More: Planning a route</su
 <div class="more-body">
 
 <p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot slow
-everyone else {_c(A["rm_routing_budgets"])}.</p>
+everyone else {_c(A["rm_routing"])}.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Planning limits">
 <table>
 <caption>Planning limits</caption>

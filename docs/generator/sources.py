@@ -522,7 +522,7 @@ REGISTRY: dict[str, Source] = {
                            "src/core/calmer_later.py"),
     # v0.47.0 audit: routing
     "rm_routing": _rm("Route planning and the calm search (src/core/routing.py)", "src/core/routing.py",
-                      (("refine.py", "src/core/refine.py"), ("calmer_later.py", "src/core/calmer_later.py"))),
+                      (("refine.py", "src/core/refine.py"),)),
     "rm_closure_agent": _rm("Closure agent and its pages (src/core/closure_agent.py)", "src/core/closure_agent.py"),
     "rm_ice": _rm("Ice and snow prices (src/routemaker/ice_spots.py)", "src/routemaker/ice_spots.py",
                   (("plowed.py", "src/routemaker/plowed.py"), ("winterRoute.ts", "frontend/src/lib/winterRoute.ts"))),
@@ -556,10 +556,6 @@ REGISTRY: dict[str, Source] = {
     # v0.47.0 audit: other (how-it-works, accessibility, acknowledgements, welcome, android-beta);
     # each outside link opened 2026-12-22.
     "rm_rerate_agent": _rm("The nightly re-rate agent (src/core/rerate_agent.py)", "src/core/rerate_agent.py"),
-    "rm_closure_agent": _rm("The hourly closure agent (src/core/closure_agent.py)", "src/core/closure_agent.py",
-                            (("work zone feeds, src/core/workzones.py", "src/core/workzones.py"),)),
-    "rm_ride_seal": _rm("Sealing a shared ride (frontend/src/lib/rideSeal.ts)", "frontend/src/lib/rideSeal.ts",
-                        (("the 2-minute relay, src/core/ride_presence.py", "src/core/ride_presence.py"),)),
     "rm_suggestions": _rm("Suggestions from anyone (src/core/signed_out_suggestions.py)",
                           "src/core/signed_out_suggestions.py"),
     "rm_a11y_check": _rm("The browser accessibility check (scripts/a11y/check.mjs)", "scripts/a11y/check.mjs",
@@ -592,18 +588,9 @@ REGISTRY: dict[str, Source] = {
 # v0.47.0 audit: arch (architecture.html, assistants.html). Each link opened on 2026-12-22.
 _ARCH_T = "2026-12-22"
 REGISTRY.update({
-    "noaa_coops": Source(author="NOAA Center for Operational Oceanographic Products and Services",
-                         title="CO-OPS Data Retrieval API", license=PD, accessed=_ARCH_T,
-                         url="https://api.tidesandcurrents.noaa.gov/api/prod/"),
     "rfc5869": Source(author="Krawczyk and Eronen",
                       title="HMAC-based Extract-and-Expand Key Derivation Function (HKDF)", id="RFC 5869",
                       year="2010", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc5869"),
-    "nist_gcm": Source(author="Dworkin",
-                       title="Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC",
-                       id="NIST SP 800-38D", year="2007", publisher="National Institute of Standards and Technology",
-                       url="https://csrc.nist.gov/pubs/sp/800/38/d/final"),
-    "webcrypto": Source(author="W3C", title="Web Cryptography API Level 2", version="Working Draft", year="2026",
-                        url="https://www.w3.org/TR/WebCryptoAPI/"),
     "rfc3986": Source(author="Berners-Lee, Fielding and Masinter",
                       title="Uniform Resource Identifier (URI): Generic Syntax", id="RFC 3986, section 3.5",
                       year="2005", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc3986#section-3.5"),
@@ -643,10 +630,6 @@ REGISTRY.update({
     "census_acs5": Source(author="U.S. Census Bureau", title="American Community Survey 5-Year Data (2009-2024)",
                           version="2020-2024 estimates; tables B01003, B08301, B25044 and B19013", license=PD,
                           accessed=_ARCH_T, url="https://www.census.gov/data/developers/data-sets/acs-5year.html"),
-    "rm_closure_agent": _rm("The closure agent's pages (src/core/closure_agent.py)", "src/core/closure_agent.py"),
-    "rm_ride_seal": _rm("Ride encryption (frontend/src/lib/rideSeal.ts)", "frontend/src/lib/rideSeal.ts"),
-    "rm_routing_budgets": _rm("Plan time budgets (src/core/routing.py)", "src/core/routing.py"),
-    "rm_scorecard": _rm("Route scorecard (docs/SCORECARD.md)", "docs/SCORECARD.md"),
     "rm_gap_list": _rm("Gaps in the calm network (src/pipeline/gap_list.py)", "src/pipeline/gap_list.py"),
 })
 # end v0.47.0 audit: arch
