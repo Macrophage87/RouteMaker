@@ -4362,7 +4362,7 @@ less the ones before it, so none overlap. As for the other joined areas, rerun
 `install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
 contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
 Not yet built: the DelDOT and WVDOH road adapters, MD SHA counts over the new boxes, closure
-sources and 311 sites for the new places (plans/virginia-rest/RESEARCH.md). North Carolina,
+sources and the rest of their 311 sites (plans/virginia-rest/RESEARCH.md). North Carolina,
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 

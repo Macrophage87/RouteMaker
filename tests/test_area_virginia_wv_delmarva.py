@@ -95,7 +95,24 @@ def test_no_outline_overlaps_another_or_the_home_box() -> None:
         assert a.is_valid
         assert not a.intersects(box(*HOME).buffer(-1e-9))
         for b in outlines[i + 1 :]:
-            assert a.intersection(b).area == 0
+            # Shared edges are rounded to 6 decimals, so allow rounding dust (1e-7 sq deg is
+            # about 1,000 m2 summed along hundreds of km of edge).
+            assert a.intersection(b).area < 1e-7
+
+
+@pytest.mark.parametrize(
+    "name,neighbour",
+    [
+        ("virginia-rest", "virginia"),
+        ("west-virginia", "western-md-pittsburgh"),
+        ("west-virginia", "virginia-rest"),
+        ("maryland-delaware", "virginia-rest"),
+    ],
+)
+def test_each_new_outline_shares_its_edge_with_its_neighbour(name, neighbour) -> None:
+    """No sliver between neighbours: a node in a gap would be clipped out of both."""
+    shared = outline_of(name).boundary.intersection(outline_of(neighbour).boundary)
+    assert shared.length > 0.1, (name, neighbour, shared.length)
 
 
 @pytest.mark.parametrize("name", ["virginia-rest", "west-virginia", "maryland-delaware"])
