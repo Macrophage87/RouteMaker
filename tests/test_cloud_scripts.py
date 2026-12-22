@@ -248,6 +248,8 @@ case "$1" in
         printf '%s\n' "$all" >>"$FAKE_DIR/fired.log"
         # FAKE_DIR/new_tiles: elevation tiles the rebuild fetches for a new area.
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
+        # The graphs the rebuild writes (built_tiles), put back after the restore cleared tiles/.
+        [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" && cp -r "$root/../built-tiles/." "$root/tiles/"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
         # override, the folder mounted at /census is recorded and setting.json written to the
@@ -769,10 +771,13 @@ def box(fake, *extra: str, **env: str):
 
 
 def built_tiles(data: Path) -> None:
-    for variant in VARIANTS:
-        build = data / "tiles" / variant / BUILD
-        build.mkdir(parents=True, exist_ok=True)
-        (build / "tiles.tar").write_text(variant)
+    """The graphs the rebuild writes: on the box now, and again when the fake rebuild is fired
+    (the restore clears the earlier runs' graphs before it)."""
+    for root in (data / "tiles", data.parent / "built-tiles"):
+        for variant in VARIANTS:
+            build = root / variant / BUILD
+            build.mkdir(parents=True, exist_ok=True)
+            (build / "tiles.tar").write_text(variant)
 
 
 def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -> None:
@@ -1421,6 +1426,65 @@ def test_a_finished_run_deletes_older_runs_dumps_and_keeps_its_own(fake, home) -
     assert not (old_box.parent / "out").exists() and not (old_box.parent / "beta").exists()
     assert (fake.in_bucket("in") / "db.tar").exists()
     assert (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in" / "db.tar").exists()
+
+
+def test_an_older_finished_runs_bulk_goes_before_the_build_and_its_dump_after(fake, home) -> None:
+    """Build memory 2026-12-22 (disk): an older finished run's result, beta bundle and inputs'
+    tars on the box (all in S3) go before this run's build writes its own, so the disk is not
+    fullest with two runs on it; its dump stays until this run has finished, and a run that
+    fails keeps it."""
+    transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer"
+    old_s3 = transfer / "cloud-20261001" / "in"
+    old_s3.mkdir(parents=True)
+    (old_s3 / "db.tar").write_text("old")
+    (old_s3 / "MANIFEST.txt").write_text("read_at=20261001T070000Z\n")
+    (old_s3.parent / "out").mkdir()
+    (old_s3.parent / "out" / "SHA256SUMS").write_text("x\n")
+    old_box = fake.root / "home" / "cloud-runs" / "cloud-20261001"
+    (old_box / "in").mkdir(parents=True)
+    for name in ("db.tar", "reference.tar"):
+        (old_box / "in" / name).write_text("old")
+    (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261001T070000Z\n")
+    for part in ("out", "beta", "extras"):
+        (old_box / part).mkdir()
+        (old_box / part / "tiles-standard.tar").write_text("old")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+
+    done, _ = box(fake, "--no-stop")
+
+    assert done.returncode == 1
+    assert sorted(p.name for p in (old_box / "in").iterdir()) == ["MANIFEST.txt", "db.tar"]
+    assert not any((old_box / part).exists() for part in ("out", "beta", "extras"))
+    assert (old_s3 / "db.tar").exists(), "the dumps wait for a finished run"
+    out = done.stdout
+    assert out.index("deleting an older finished run's files") < out.index("firing the rebuild")
+
+
+def test_the_restore_clears_earlier_runs_graphs_but_a_refire_keeps_this_runs(fake, home) -> None:
+    """Build memory 2026-12-22 (disk): the box serves nothing and a new run fires --fresh, so
+    the last run's graphs (17.5 GB on 2026-12-18) go with its database at the restore; a
+    --refire, which resumes this run's finished graphs, never clears them."""
+    data = fake.root / "box" / "data"
+    old = data / "tiles" / "standard" / "20261001T070000Z"
+    old.mkdir(parents=True)
+    (old / "tiles.tar").write_text("old")
+    (data / "tiles" / "standard" / "previous").symlink_to(old.name)
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(data)
+
+    assert box(fake, "--no-stop")[0].returncode == 1
+    assert not old.exists() and not (data / "tiles" / "standard" / "previous").is_symlink()
+    mine = data / "tiles" / "standard" / BUILD / "tiles.tar"
+    assert mine.is_file(), "the graphs this run's rebuild wrote"
+
+    (fake.dir / "job_status").write_text("succeeded\n")
+    (data.parent / "built-tiles").rename(data.parent / "built-tiles-not-again")
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert mine.is_file(), "a refire resumes the graphs this run finished"
 
 
 def test_a_newer_runs_dump_and_a_waiting_runs_inputs_are_never_pruned(fake, home) -> None:
