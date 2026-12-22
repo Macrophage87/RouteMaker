@@ -41,7 +41,12 @@ the owner approves the category and note) and an optional rider-facing
 sharing an adjustment id must agree on everything but the way. A stress row
 already approved with the same tier and different adjustment fields is
 updated in place (`update`, audited as a change); a different tier is a
-conflict. `load_overrides` is the same command under the name that says so.
+conflict. A walkers-only row (`"tier": 1, "at_least": true` and `walkers`, no half step:
+`pipeline.overrides.walkers_only`) on a way that already has an approved stress row is
+neither: the file's `walkers` are added to that row's value and nothing else of it changes,
+its level, half step, adjustment, reason and evidence included (`walkers`, audited as a
+change); on a way with no row it loads as the floor row it is. `load_overrides` is the same
+command under the name that says so.
 
 An instance admin's change in the road panel (`core.stress_edits`) replaces the way's
 approved stress row by *superseding* it - marking it, not unapproving it, because this
@@ -363,12 +368,16 @@ def plan(
     `present` - a matching approved row exists, nothing to do; `update` - a
     stress row approved with the same tier and other adjustment fields, which
     the file's replace (the tier is the decision; the fields explain it);
+    `walkers` - a walkers-only row (`pipeline.overrides.walkers_only`) on a way with one
+    approved stress row: the row's value with the file's `walkers` added, nothing else
+    changed (the existing row in place; `present` once it carries them);
     `superseded` - a matching row that a later road-panel edit replaced
     (`core.stress_edits`): reported and left alone, so reloading an old file can never
     undo an edit. A stress row that disagrees with a live road-panel row is refused,
     naming the edit, as two disagreeing approved rows are.
     """
     from core.models import Override
+    from pipeline.overrides import walkers_only
 
     steps = []
     retired = retired or {}
@@ -392,6 +401,22 @@ def plan(
             gone = next((o for o in replaced if o.value == row["value"]), None)
             if gone is not None:
                 steps.append(("superseded", row, gone))
+                continue
+            approved = [o for o in same_way if o.approved]
+            if (
+                walkers_only(row["value"])
+                and approved
+                and not any(o.source == "panel" for o in approved)
+            ):
+                # Walkers only: added to the way's own row, whose level, half step,
+                # adjustment, reason and evidence all stay as they are. (A way changed in
+                # the road panel is refused below, as for any other row. A way has at most
+                # one approved live stress row: `override_one_live_stress_row_per_way`.)
+                merged = {**approved[0].value, "walkers": row["value"]["walkers"]}
+                if merged == approved[0].value:
+                    steps.append(("present", row, approved[0]))
+                else:
+                    steps.append(("walkers", {**row, "value": merged}, approved[0]))
                 continue
             panel = next((o for o in same_way if o.approved and o.source == "panel"), None)
             if panel is not None:
@@ -539,6 +564,26 @@ class Command(BaseCommand):
                 if action in ("present", "superseded", "retired"):
                     continue
                 now = timezone.now()
+                if action == "walkers":
+                    # The way's own row keeps its reason and evidence (they are its
+                    # level's); the walkers' reason is kept in the audit entry.
+                    before = existing.value
+                    existing.value = row["value"]
+                    existing.save(update_fields=["value"])
+                    record(
+                        actor,
+                        "change",
+                        "override",
+                        existing.pk,
+                        AuditLogEntry.Outcome.ALLOWED,
+                        detail=(
+                            f"value (walkers only); way {row['osm_way_id']} "
+                            f"{json.dumps(before)} -> {json.dumps(row['value'])}; the level "
+                            f"unchanged; walkers: {row['reason']}; evidence: "
+                            f"{row['evidence']}; {source}"
+                        ),
+                    )
+                    continue
                 if action == "update":
                     before = existing.value
                     existing.value = row["value"]

@@ -1476,3 +1476,190 @@ def test_a_way_in_two_groups_is_refused() -> None:
     two = {**one, "value": {**value, "adjustment_id": "b-stretch"}}
     with pytest.raises(CommandError, match="appears twice"):
         parse_file(json.dumps({"version": 1, "groups": [one, two]}), "f")
+
+
+WALKERS_FILE = REPO / "fixtures" / "overrides" / "2026-12-13-baltimore-shared-paths-walkers.json"
+WALKERS_ONLY = {
+    "tier": 1,
+    "at_least": True,
+    "walkers": "steady",
+    "adjustment_id": "walkers-here",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "display": "map",
+}
+# Existing rows of the kinds a re-rate writes: set levels with and without a half step, a
+# floor, and a floor on a half step.
+EXISTING = [
+    {**ADJUSTMENT, "tier": 1, "half": True, "adjustment_id": "rated-15"},
+    {**ADJUSTMENT, "tier": 2, "half": True, "adjustment_id": "rated-25"},
+    {**ADJUSTMENT, "tier": 3, "adjustment_id": "rated-3"},
+    {**ADJUSTMENT, "tier": 2, "at_least": True, "adjustment_id": "rated-floor-2"},
+    {**ADJUSTMENT, "tier": 1, "adjustment_id": "rated-1"},
+]
+
+
+def _applied(values: list[dict], computed) -> tuple[int, float, str | None]:
+    """(tier, step, walkers) after applying `values` in order to a way the classifier rated
+    `computed`."""
+    from pipeline import writers
+    from pipeline.overrides import Override as Row
+    from pipeline.overrides import _step_now, apply_stress
+
+    by_way = {1: computed}
+    apply_stress(by_way, [Row("stress", 1, v) for v in values])
+    return int(by_way[1].tier), _step_now(by_way[1]), writers._walkers(by_way[1])
+
+
+@pytest.mark.django_db
+class TestWalkersOnlyRows:
+    """A walkers-only row (`"tier": 1, "at_least": true` with `walkers`) adds its walkers to
+    the way's approved stress row and keeps that row's level, half step and everything else;
+    before, the loader replaced a tier-1 row's value (dropping its half step) and refused the
+    whole file on a way rated at any other tier."""
+
+    def row(self, value: dict, way: int = 100) -> dict:
+        return {
+            "kind": "stress",
+            "osm_way_id": way,
+            "value": value,
+            "reason": "w",
+            "evidence": "we",
+        }
+
+    def existing(self, value: dict, way: int = 100, **fields):
+        from core.models import Override
+
+        return Override.objects.create(
+            kind="stress",
+            osm_way_id=way,
+            value=value,
+            reason="rated",
+            evidence="facts",
+            approved=True,
+            **fields,
+        )
+
+    @pytest.mark.parametrize("before", EXISTING)
+    def test_it_adds_walkers_to_the_existing_row_and_changes_nothing_else(
+        self, admin, tmp_path, before
+    ) -> None:
+        from core.models import AuditLogEntry, Override
+
+        old = self.existing(before)
+        path = write_rows(tmp_path, [self.row(WALKERS_ONLY)])
+        assert "walkers: way 100 " in load(path, "--actor", str(admin.discord_user_id))
+        assert Override.objects.get().value == before, "a dry run writes nothing"
+        load(path, "--actor", str(admin.discord_user_id), "--confirm")
+        (after,) = Override.objects.all()
+        assert (after.pk, after.value) == (old.pk, {**before, "walkers": "steady"})
+        assert (after.reason, after.evidence, after.approved) == ("rated", "facts", True)
+        change = AuditLogEntry.objects.get(action="change")
+        assert "walkers only" in change.detail and "walkers: w" in change.detail
+        assert "walkers:" not in load(path, "--actor", str(admin.discord_user_id)), "then present"
+        assert "present: way 100" in load(path, "--actor", str(admin.discord_user_id))
+
+    def test_a_way_with_no_row_gets_the_floor_row(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        load(write_rows(tmp_path, [self.row(WALKERS_ONLY)]), "--actor", "881001", "--confirm")
+        assert Override.objects.get().value == WALKERS_ONLY
+
+    def test_a_new_load_replaces_only_the_walkers(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[1], "walkers": "few"})
+        load(write_rows(tmp_path, [self.row(WALKERS_ONLY)]), "--actor", "881001", "--confirm")
+        assert Override.objects.get().value == {**EXISTING[1], "walkers": "steady"}
+
+    def test_a_way_changed_in_the_road_panel_is_refused_as_before(self, admin, tmp_path) -> None:
+        from django.utils import timezone
+
+        self.existing(EXISTING[2], source="panel", approved_at=timezone.now())
+        with pytest.raises(CommandError, match="road panel"):
+            load(write_rows(tmp_path, [self.row(WALKERS_ONLY)]), "--actor", "881001")
+
+    def test_a_half_step_floor_of_1_is_not_walkers_only(self) -> None:
+        from pipeline.overrides import walkers_only
+
+        assert walkers_only(WALKERS_ONLY)
+        assert not walkers_only({**WALKERS_ONLY, "half": True})
+        assert not walkers_only({**WALKERS_ONLY, "tier": 2})
+        assert not walkers_only({k: v for k, v in WALKERS_ONLY.items() if k != "at_least"})
+        assert not walkers_only({k: v for k, v in WALKERS_ONLY.items() if k != "walkers"})
+
+
+@pytest.mark.django_db
+class TestTheBaltimoreWalkersFile:
+    """The 2026-12-13 Baltimore shared-paths file (the owner's pick "Next rebuild"; redone
+    2026-12-22 so it adds walkers to the ways' rows): 114 walkers-only rows. Loaded over any
+    existing row, every way keeps its level and half step and gains the file's walkers."""
+
+    def rows(self) -> list[dict]:
+        from pipeline.overrides import file_rows
+
+        return file_rows(json.loads(WALKERS_FILE.read_text()))
+
+    def test_it_is_114_walkers_only_rows_and_pending(self) -> None:
+        from pipeline.overrides import walkers_only
+        from routemaker import override_manifest
+
+        rows = self.rows()
+        assert len({r["osm_way_id"] for r in rows}) == len(rows) == 114
+        assert all(walkers_only(r["value"]) for r in rows)
+        loads = collections.Counter(r["value"]["walkers"] for r in rows)
+        assert loads == {"crowded": 32, "steady": 78, "few": 4}
+        entries = {e.file: e for e in override_manifest.read(REPO / "fixtures" / "overrides")}
+        assert entries[WALKERS_FILE.name].state == "pending"
+        assert WALKERS_FILE.name not in {
+            e.file for e in override_manifest.live(REPO / "fixtures" / "overrides")
+        }
+
+    def test_over_existing_rows_every_way_keeps_its_level_and_gains_walkers(self, admin) -> None:
+        from core.models import Override
+        from routemaker.stress import Stress, StressResult
+
+        rows = self.rows()
+        before = {}
+        for index, row in enumerate(rows):
+            value = EXISTING[index % len(EXISTING)]
+            before[row["osm_way_id"]] = value
+            Override.objects.create(
+                kind="stress",
+                osm_way_id=row["osm_way_id"],
+                value=value,
+                reason="rated",
+                evidence="facts",
+                approved=True,
+            )
+        out = load("-", "--actor", "881001", "--confirm", stdin=WALKERS_FILE.read_text())
+        assert out.count("\nwalkers: way ") + out.startswith("walkers: way ") == 114
+        assert "create:" not in out and "update:" not in out
+        after = {o.osm_way_id: o for o in Override.objects.all()}
+        assert len(after) == 114
+        walkers = {r["osm_way_id"]: r["value"]["walkers"] for r in rows}
+        for way, value in before.items():
+            assert after[way].value == {**value, "walkers": walkers[way]}
+            assert (after[way].reason, after[way].evidence) == ("rated", "facts")
+            for computed in (
+                StressResult(Stress.LTS1, "path"),
+                StressResult(Stress.LTS2, "side path beside a busy road"),
+                StressResult(Stress.LTS3, "road"),
+            ):
+                old_tier, old_step, old_walkers = _applied([value], computed)
+                tier, step, now = _applied([after[way].value], computed)
+                assert (tier, step) == (old_tier, old_step), way
+                assert old_walkers is None and now == walkers[way], way
+
+    def test_with_no_rows_every_way_keeps_its_own_level_and_gains_walkers(self, admin) -> None:
+        from core.models import Override
+        from routemaker.stress import Stress, StressResult
+
+        out = load("-", "--actor", "881001", "--confirm", stdin=WALKERS_FILE.read_text())
+        assert out.count("create: way ") == 114
+        for row in Override.objects.all():
+            for computed in (StressResult(Stress.LTS1, "path"), StressResult(Stress.LTS2, "x")):
+                tier, step, now = _applied([row.value], computed)
+                assert (tier, step) == (int(computed.tier), float(int(computed.tier)))
+                assert now == row.value["walkers"]
