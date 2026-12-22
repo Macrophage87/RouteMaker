@@ -382,14 +382,15 @@ test("street and trail names on the dark map: light text on the Protomaps dark f
     const paint = roadLabelPaint(strong, true);
     assert.equal(paint["text-halo-color"], ROAD_LABEL.darkHalo);
     const [, , pathColour, street] = paint["text-color"] as [string, unknown, string, string];
-    for (const colour of [street, pathColour, trailLabelPaint(strong, true)["text-color"] as string]) {
+    // A trail name's own colour, where it has no blaze (blazeLabels.test.ts holds the blazes').
+    for (const colour of [street, pathColour, (trailLabelPaint(strong, true)["text-color"] as string[]).at(-1) as string]) {
       const ratio = contrastRatio(colour, ROAD_LABEL.darkHalo);
       assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} ${colour} ${ratio.toFixed(2)}:1 on the dark halo`);
     }
-    assert.equal(trailLabelPaint(strong, true)["text-halo-color"], ROAD_LABEL.darkHalo);
+    assert.equal((trailLabelPaint(strong, true)["text-halo-color"] as string[]).at(-1), ROAD_LABEL.darkHalo);
     // The light map's are as they were.
     assert.equal(roadLabelPaint(strong, false)["text-halo-color"], "#ffffff");
-    assert.equal(trailLabelPaint(strong, false)["text-halo-color"], "#ffffff");
+    assert.equal((trailLabelPaint(strong, false)["text-halo-color"] as string[]).at(-1), "#ffffff");
   }
   // The dark flavour's layers carry it, so the switch in place sets it (and the palette's repaint keeps it).
   const named = (flavour: "light" | "dark") => (basemapLayers(flavour, false) as Array<{ id: string; paint?: Record<string, unknown> }>).filter((l) => ROAD_LABEL_LAYER_IDS.includes(l.id));

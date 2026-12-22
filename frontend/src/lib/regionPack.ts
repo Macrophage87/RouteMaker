@@ -18,6 +18,7 @@
 import type { LonLat } from "./geo.ts";
 import { readableGraph, type CorridorGraph } from "./offlineRouter.ts";
 import { t } from "./i18n.ts";
+import { isIos } from "./installOffer.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
 const STATUS_KEY = "routemaker.regionPacks";
@@ -609,21 +610,50 @@ export const PACK_CHECK_DELAY_MS = 30_000;
  */
 export const PACK_RETRY_AFTER_FAIL_MS = 3_600_000;
 
-/** What the browser says of the connection (navigator.connection, where it is known). */
+/**
+ * What the browser says of the connection (navigator.connection, where it is known). Chrome and the Android app's
+ * WebView name the type ("wifi", "cellular", ...); desktop Chrome names it only on ChromeOS; Safari (the iPhone's every
+ * browser) and Firefox have no navigator.connection (MDN browser-compat-data, api/NetworkInformation.json).
+ */
 export interface ConnectionHint {
   saveData?: boolean;
   type?: string;
+  addEventListener?: (type: "change", listener: () => void) => void;
+  removeEventListener?: (type: "change", listener: () => void) => void;
+}
+
+/** The browser's connection, or null where it has none. */
+export function browserConnection(nav: Navigator | undefined = typeof navigator !== "undefined" ? navigator : undefined): ConnectionHint | null {
+  return (nav as (Navigator & { connection?: ConnectionHint }) | undefined)?.connection ?? null;
+}
+
+/** A phone or tablet (an iPhone, an iPad, Android): where an unnamed connection may be mobile data. */
+export function isPhone(nav: { userAgent?: string; platform?: string; maxTouchPoints?: number } | undefined = typeof navigator !== "undefined" ? navigator : undefined): boolean {
+  if (!nav?.userAgent) return false;
+  return isIos(nav.userAgent, nav.platform ?? "", nav.maxTouchPoints ?? 0) || /Android|Mobi/i.test(nav.userAgent);
+}
+
+/**
+ * How a rebuilt kept map is brought up to date (the owner, 2026-12-20: "We should automatically update over wifi, or
+ * at least prompt for an update if out of date"): by itself ("auto") on Wi-Fi or a cable, and on a computer whose
+ * browser does not say; else the rider is asked ("ask"): on mobile data, a data saver, or a phone that does not say
+ * (an iPhone), since a map is tens of megabytes.
+ */
+export function packUpdateWay(connection: ConnectionHint | null | undefined, phone: boolean): "auto" | "ask" {
+  if (connection?.saveData === true) return "ask";
+  if (connection?.type === "wifi" || connection?.type === "ethernet") return "auto";
+  if (connection?.type === "cellular") return "ask";
+  return phone ? "ask" : "auto";
 }
 
 /**
  * Whether to ask for the list now (the owner, 2026-12-14, after a ride's no-signal way back drew a calm path red from
- * an old map: "Then we need a way to refresh our backup"): only with a map kept, never on a data saver or a mobile data
- * connection the browser names (a whole map is tens of megabytes; Settings' Manage still updates there), and only when
- * the last check is PACK_CHECK_EVERY_MS old, or never was, or the clock went back.
+ * an old map: "Then we need a way to refresh our backup"): only with a map kept, and only when the last check is
+ * PACK_CHECK_EVERY_MS old, or never was, or the clock went back. A check that only asked the rider is not counted, so
+ * moving onto Wi-Fi updates at once.
  */
-export function packCheckDue(keptCount: number, lastCheckedMs: number | null, nowMs: number, connection?: ConnectionHint | null): boolean {
+export function packCheckDue(keptCount: number, lastCheckedMs: number | null, nowMs: number): boolean {
   if (keptCount === 0) return false;
-  if (connection?.saveData === true || connection?.type === "cellular") return false;
   if (lastCheckedMs == null || !Number.isFinite(lastCheckedMs) || lastCheckedMs > nowMs) return true;
   return nowMs - lastCheckedMs >= PACK_CHECK_EVERY_MS;
 }
@@ -668,6 +698,15 @@ export function lastPackCheck(): number | null {
   return typeof at === "number" ? at : null;
 }
 
+/** Download `stale` from `list`; the check counts as made once each is in, and a failure waits PACK_RETRY_AFTER_FAIL_MS. */
+function getStale(stale: PackInfo[], list: PackList, fetcher: typeof fetch, store: PackStore, nowMs: number): Promise<DownloadOutcome[]> {
+  return Promise.all(stale.map((pack) => downloadPack(pack, list, fetcher, store))).then((outcomes) => {
+    if (!outcomes.includes("failed")) write(CHECKED_KEY, nowMs);
+    else write(FAILED_KEY, nowMs);
+    return outcomes;
+  });
+}
+
 /**
  * Download again each kept map `list` shows rebuilt (the one kept stays until the new one is in); the packs started.
  * The check counts as made once each is in, or none was stale; a download that failed is tried at the next check.
@@ -675,11 +714,7 @@ export function lastPackCheck(): number | null {
 export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): PackInfo[] {
   const stale = stalePacks(keptPacks(), list);
   if (!stale.length) write(CHECKED_KEY, nowMs);
-  else
-    void Promise.all(stale.map((pack) => downloadPack(pack, list, fetcher, store))).then((outcomes) => {
-      if (!outcomes.includes("failed")) write(CHECKED_KEY, nowMs);
-      else write(FAILED_KEY, nowMs);
-    });
+  else void getStale(stale, list, fetcher, store, nowMs);
   return stale;
 }
 
@@ -689,25 +724,105 @@ export async function updateKeptPacks(fetcher: typeof fetch = fetch, store: Pack
   return list ? keepCurrent(list, fetcher, store, nowMs) : [];
 }
 
-/** The check, when it is due (packCheckDue); the packs it started downloading. Never throws. */
+// ---- Asking the rider, where the map is not updated by itself ----------------------------------------------------
+
+const DISMISSED_KEY = "routemaker.regionPackOfferDismissed";
+/** While the rider is asked, the list is asked for again at most this often (a newer map, or one updated elsewhere). Our default. */
+export const PACK_ASK_EVERY_MS = 3_600_000;
+
+/** The rebuilt kept maps the rider is asked to update: the list they are from and the packs to download. */
+export interface PackOffer {
+  list: PackList;
+  packs: PackInfo[];
+  bytes: number;
+}
+
+let offered: { list: PackList; at: number } | null = null;
+const offerListeners = new Set<() => void>();
+let offerShown: PackOffer | null = null;
+
+function setOffered(next: { list: PackList; at: number } | null): void {
+  offered = next;
+  offerListeners.forEach((listen) => listen());
+}
+
+/**
+ * What to ask the rider now: the kept maps the last list shows rebuilt, unless the rider closed the notice for that
+ * map's build; null for none. The same object while nothing changed (for useSyncExternalStore).
+ */
+export function packOffer(): PackOffer | null {
+  const list = offered?.list;
+  const packs = list && read<string>(DISMISSED_KEY) !== list.buildId ? stalePacks(keptPacks(), list) : [];
+  if (!list || !packs.length) return (offerShown = null);
+  const same = offerShown && offerShown.list === list && offerShown.packs.length === packs.length && offerShown.packs.every((p, i) => p === packs[i]);
+  if (!same) offerShown = { list, packs, bytes: packs.reduce((sum, p) => sum + p.bytes, 0) };
+  return offerShown;
+}
+
+/** Called when the offer may have changed (a list, a close, a download); the unsubscribe. */
+export function onPackOffer(listen: () => void): () => void {
+  offerListeners.add(listen);
+  const stop = onDownloads(listen);
+  return () => {
+    offerListeners.delete(listen);
+    stop();
+  };
+}
+
+/** The rider closed the notice: not again until the next map's build. */
+export function dismissPackOffer(): void {
+  if (offered) write(DISMISSED_KEY, offered.list.buildId);
+  offerListeners.forEach((listen) => listen());
+}
+
+/** The rider pressed Update: download the offer's packs; the outcomes. */
+export function takePackOffer(offer: PackOffer, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): Promise<DownloadOutcome[]> {
+  return getStale(offer.packs, offer.list, fetcher, store, nowMs);
+}
+
+/** Forget the offer (tests, and a list showing nothing stale). */
+export function clearPackOffer(): void {
+  setOffered(null);
+}
+
+/**
+ * The check, when it is due (packCheckDue): on Wi-Fi (packUpdateWay "auto") the rebuilt kept maps are downloaded; else
+ * the rider is asked (packOffer), the list fetched at most every PACK_ASK_EVERY_MS. The packs it started downloading.
+ * Never throws.
+ */
 export async function refreshKeptPacks(
   fetcher: typeof fetch = fetch,
   store: PackStore = indexedDbStore,
   nowMs: number = Date.now(),
-  connection: ConnectionHint | null = typeof navigator !== "undefined" ? ((navigator as Navigator & { connection?: ConnectionHint }).connection ?? null) : null,
+  connection: ConnectionHint | null = browserConnection(),
+  phone: boolean = isPhone(),
 ): Promise<PackInfo[]> {
-  if (!packCheckDue(keptPacks().length, lastPackCheck(), nowMs, connection)) return [];
-  if (packRetryWaiting(lastPackFailure(), nowMs)) return [];
-  return updateKeptPacks(fetcher, store, nowMs);
+  if (!packCheckDue(keptPacks().length, lastPackCheck(), nowMs)) return [];
+  const way = packUpdateWay(connection, phone);
+  if (way === "auto" && packRetryWaiting(lastPackFailure(), nowMs)) return [];
+  if (way === "ask" && offered && offered.at <= nowMs && nowMs - offered.at < PACK_ASK_EVERY_MS) return [];
+  const list = await fetchPackList(fetcher);
+  if (!list) return [];
+  if (way === "auto") {
+    if (offered) setOffered(null);
+    return keepCurrent(list, fetcher, store, nowMs);
+  }
+  if (!stalePacks(keptPacks(), list).length) {
+    write(CHECKED_KEY, nowMs);
+    setOffered(null);
+  } else setOffered({ list, at: nowMs });
+  return [];
 }
 
 /**
  * Keep the maps current with no control to press: checked a while after the app opens, when the phone comes back
- * online, and when the app comes back to the front, each only when due (refreshKeptPacks). The unsubscribe.
+ * online, when the app comes back to the front, and when the connection changes (onto Wi-Fi), each only when due
+ * (refreshKeptPacks). The unsubscribe.
  */
 export function watchPackUpdates(win: Window = window): () => void {
+  const connection = browserConnection(win.navigator);
   const check = () => {
-    if (win.navigator.onLine !== false) void refreshKeptPacks();
+    if (win.navigator.onLine !== false) void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator));
   };
   const shown = () => {
     if (win.document.visibilityState === "visible") check();
@@ -715,9 +830,11 @@ export function watchPackUpdates(win: Window = window): () => void {
   const timer = win.setTimeout(check, PACK_CHECK_DELAY_MS);
   win.addEventListener("online", check);
   win.document.addEventListener("visibilitychange", shown);
+  connection?.addEventListener?.("change", check);
   return () => {
     win.clearTimeout(timer);
     win.removeEventListener("online", check);
     win.document.removeEventListener("visibilitychange", shown);
+    connection?.removeEventListener?.("change", check);
   };
 }

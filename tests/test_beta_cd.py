@@ -3461,6 +3461,7 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
 
 STUB_IMPORT = """#!/bin/sh
 echo "import $*" >> "$STUB_LOG"
+case "$*" in *--check-go*) exit "${STUB_GO_RC:-0}" ;; esac
 case "$*" in *--swap*) exit "${STUB_SWAP_RC:-0}" ;; esac
 exit "${STUB_IMPORT_RC:-0}"
 """
@@ -3496,7 +3497,9 @@ def test_ship_held_deploys_the_code_then_installs_and_swaps_the_map(beta: Beta) 
     assert (
         "needs a map: lua/tags.lua" in dry.stdout and "then install and swap the map" in dry.stdout
     )
-    assert beta.head() == beta.v1 and "import" not in beta.calls()
+    # the dry run reads only the owner's go (import-result.sh --check-go, the tag's copy)
+    assert beta.head() == beta.v1 and "--swap" not in beta.calls()
+    assert f"--check-go {RUN}" in beta.calls()
     nomap = beta.agent("ship-held", "v0.2.0", **UP)
     assert nomap.returncode == 1 and "give --map RUN_URL" in beta.status()
     beta.log.unlink()
@@ -3555,6 +3558,24 @@ def test_a_trail_router_left_unstarted_is_not_called_a_failed_swap(beta: Beta) -
     assert "a trail router did not start" in beta.status()
     assert "rollback-map" not in beta.status() and "Do not roll the map back" in beta.status()
     assert (beta.cd / "PAUSED").exists()
+
+
+def test_ship_held_without_the_owners_go_changes_nothing(beta: Beta) -> None:
+    # Box straight to beta (2026-12-21): the go is checked before the code ships.
+    _map_release(beta)
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_GO_RC="2")
+    assert done.returncode == 1 and "no owner's go that fits" in beta.status()
+    assert beta.head() == beta.v1 and "--swap" not in beta.calls()
+    assert not (beta.cd / "PAUSED").exists()
+
+
+def test_ship_held_passes_accept_later_overrides_to_the_go_and_the_swap(beta: Beta) -> None:
+    _map_release(beta)
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, "--accept-later-overrides", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = beta.calls()
+    assert f"--check-go --accept-later-overrides {RUN}" in calls
+    assert f"--accept-later-overrides --swap {RUN}" in calls
 
 
 def test_a_map_that_does_not_download_never_reaches_the_swap(beta: Beta) -> None:
@@ -3617,7 +3638,7 @@ def test_ship_held_with_a_map_rolls_back_when_its_terminal_closes(beta: Beta) ->
     assert beta.head() == beta.v1 and not (beta.cd / "in-progress").exists()
     assert (beta.cd / "deployed-tag").read_text() == "v0.1.0\n"
     _order(beta.calls(), "migrate --noinput", "pg_restore", "up -d api worker")
-    assert "import" not in beta.calls()
+    assert "import --beta --state" not in beta.calls()
 
 
 def test_ship_held_code_that_fails_rolls_back_and_installs_no_map(beta: Beta) -> None:
@@ -3626,7 +3647,7 @@ def test_ship_held_code_that_fails_rolls_back_and_installs_no_map(beta: Beta) ->
     done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP)
     assert done.returncode == 1
     assert "rolled-back" in beta.status() and "no map was installed" in beta.status()
-    assert "import" not in beta.calls()
+    assert "import --beta --state" not in beta.calls()
     assert beta.head() == beta.v1 and (beta.cd / "deployed-tag").read_text() == "v0.1.0\n"
     assert (beta.cd / "PAUSED").exists() and not (beta.cd / "BROKEN").exists()
 
@@ -3636,7 +3657,7 @@ def test_ship_held_whose_rollback_fails_is_broken(beta: Beta) -> None:
     done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_GATE_FAIL=beta.v1[:12])
     assert done.returncode == 1
     assert "broken" in beta.status() and (beta.cd / "BROKEN").exists()
-    assert "import" not in beta.calls()
+    assert "import --beta --state" not in beta.calls()
     # and nothing else runs until the owner has looked
     again = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP)
     assert again.returncode == 1 and "a rollback failed earlier" in beta.status()
@@ -3836,3 +3857,145 @@ def test_a_genuine_image_built_from_another_commit_is_held(beta: Beta) -> None:
     assert "held: v0.2.0" in beta.status(), done.stdout
     assert "from this commit" in beta.status()
     assert "docker pull" not in beta.calls() and "up -d" not in beta.calls()
+
+
+# --- a map release: its notes in the changelog, its data on GitHub (the owner, 2026-12-22) ---
+
+MAP_BUILD = "20261218T135804Z"
+STUB_DATA_RELEASE = """#!/bin/sh
+echo "$@" >> "$STUB_DATA_RELEASE"
+"""
+
+
+def _map_live(beta: Beta, build: str = MAP_BUILD) -> None:
+    (beta.data / "tiles" / "standard" / build).mkdir(parents=True, exist_ok=True)
+    link = beta.data / "tiles" / "standard" / "current"
+    if link.is_symlink():
+        link.unlink()
+    link.symlink_to(build)
+
+
+def _map_notes_release(beta: Beta, notes: bool = True) -> dict[str, str]:
+    """v0.2.0 deployed with the stub bot (and the map's notes); an older map already posted."""
+    _alert_stub(beta)
+    _changelog_channel(beta)
+    (beta.state / "alerts").mkdir(exist_ok=True)
+    (beta.state / "alerts" / "map-posted").write_text("20261130T173941Z\n")
+    files = {
+        "scripts/discord_reports.py": STUB_REPORTS,
+        "scripts/beta/data-release.sh": STUB_DATA_RELEASE,
+    }
+    if notes:
+        files[f"docs/releases/maps/{MAP_BUILD}.md"] = "- The map reaches Pittsburgh\n"
+    beta.release("v0.2.0", files)
+    env = {
+        "STUB_REPORTS": str(beta.tmp / "reports.log"),
+        "STUB_ALERTS": str(beta.tmp / "alerts.log"),
+        "STUB_DATA_RELEASE": str(beta.tmp / "data-release.log"),
+    }
+    done = beta.agent("run", **DEPLOY, **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    return env
+
+
+def _map_posts(beta: Beta) -> list[str]:
+    return [line for line in _reports(beta) if " map-changelog " in line]
+
+
+def test_the_first_pass_records_the_live_map_without_posting(beta: Beta) -> None:
+    _changelog_channel(beta)
+    _map_live(beta)
+    beta.release("v0.2.0", {"scripts/discord_reports.py": STUB_REPORTS})
+    done = beta.agent("run", **DEPLOY, STUB_REPORTS=str(beta.tmp / "reports.log"))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.state / "alerts" / "map-posted").read_text() == f"{MAP_BUILD}\n"
+    assert _map_posts(beta) == []
+
+
+def test_a_new_maps_notes_are_posted_once_dated_the_day_it_went_live(beta: Beta) -> None:
+    env = _map_notes_release(beta)
+    assert _map_posts(beta) == []  # no map change yet: the older map is served
+    _map_live(beta)
+    link = beta.data / "tiles" / "standard" / "current"
+    os.utime(link, (1766253600, 1766253600), follow_symlinks=False)  # 2025-12-20 13:00 ET
+    beta.agent("run", **env)
+    notes = beta.src / "docs" / "releases" / "maps" / f"{MAP_BUILD}.md"
+    assert _map_posts(beta) == [
+        f"--dir {beta.state / 'discord'} map-changelog {MAP_BUILD} {notes} --live-date 2025-12-20"
+    ]
+    assert (beta.state / "alerts" / "map-posted").read_text().splitlines()[-1] == MAP_BUILD
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1
+    assert not (beta.tmp / "data-release.log").exists()  # no token: no data release
+
+
+def test_a_map_without_its_notes_is_reported_not_posted(beta: Beta) -> None:
+    env = _map_notes_release(beta, notes=False)
+    _map_live(beta)
+    beta.agent("run", **env)
+    assert _map_posts(beta) == []
+    assert any(line.startswith(f"send|map-notes|{MAP_BUILD}|") for line in _alerts(beta))
+
+
+def _wait_for(path: Path) -> str:
+    for _ in range(100):
+        if path.exists() and path.read_text():
+            return path.read_text()
+        time.sleep(0.05)
+    raise AssertionError(f"{path} never written")
+
+
+def test_with_a_token_the_data_release_goes_first_and_the_post_links_it(beta: Beta) -> None:
+    env = _map_notes_release(beta)
+    (beta.state / "github").mkdir()
+    (beta.state / "github" / "data-release-token").write_text("github_pat_x\n")
+    _map_live(beta)
+    beta.agent("run", **env)
+    dr = beta.state / "data-release"
+    started = _wait_for(beta.tmp / "data-release.log")
+    assert started == f"{MAP_BUILD} {dr / 'notes.md'} v0.2.0\n"
+    assert (dr / "notes.md").read_text() == "- The map reaches Pittsburgh\n"
+    assert _map_posts(beta) == []  # the post waits for the data release
+    url = "https://github.com/Macrophage87/RouteMaker/releases/tag/data-2026-12-18"
+    (dr / "released").write_text(f"{MAP_BUILD} {url}\n")
+    beta.agent("run", **env)
+    (post,) = _map_posts(beta)
+    assert post.endswith(f"--data {url}")
+    assert (beta.tmp / "data-release.log").read_text() == started  # started once
+
+
+def test_a_failed_data_release_is_reported_and_tried_again_a_day_later(beta: Beta) -> None:
+    env = _map_notes_release(beta)
+    (beta.state / "github").mkdir()
+    (beta.state / "github" / "data-release-token").write_text("github_pat_x\n")
+    _map_live(beta)
+    dr = beta.state / "data-release"
+    dr.mkdir()
+    (dr / "failed").write_text(f"{MAP_BUILD} {int(time.time()) - 3600}\n")
+    beta.agent("run", **env)
+    assert any(line.startswith(f"send|data-release|{MAP_BUILD}|") for line in _alerts(beta))
+    time.sleep(0.3)
+    assert not (beta.tmp / "data-release.log").exists()  # an hour ago: not yet
+    (dr / "failed").write_text(f"{MAP_BUILD} {int(time.time()) - 90000}\n")
+    beta.agent("run", **env)
+    _wait_for(beta.tmp / "data-release.log")
+    assert _map_posts(beta) == []
+
+
+def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta: Beta) -> None:
+    _alert_stub(beta)
+    _changelog_channel(beta)
+    (beta.data / "tiles" / "standard" / "20261130T173941Z").mkdir(parents=True)
+    _map_live(beta)
+    notes = {f"docs/releases/maps/{MAP_BUILD}.md": "- The map reaches Pittsburgh\n"}
+    beta.release("v0.2.0", {"scripts/discord_reports.py": STUB_REPORTS, **notes})
+    env = {"STUB_REPORTS": str(beta.tmp / "reports.log"), "STUB_ALERTS": str(beta.tmp / "a.log")}
+    done = beta.agent("run", **DEPLOY, **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    posted = (beta.state / "alerts" / "map-posted").read_text().splitlines()
+    assert posted == ["20261130T173941Z", MAP_BUILD]
+    assert len(_map_posts(beta)) == 1
+    # A rollback to the older map: posted already, so no alert about its notes.
+    _map_live(beta, "20261130T173941Z")
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1 and not any("map-notes" in a for a in _alerts(beta))

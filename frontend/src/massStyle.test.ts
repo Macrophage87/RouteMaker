@@ -23,7 +23,7 @@ import {
   massBandsAt,
   massLayers,
 } from "./massStyle.js";
-import { isMtbLayerId, setMassRide, stressFilters, stressOverlayLayers } from "./stressStyle.js";
+import { MTB_AREA_SOURCE_ID, isMtbLayerId, setMassRide, stressFilters, stressOverlayLayers } from "./stressStyle.js";
 import { VISIONS, deltaE2000, simulate } from "./testSupport/colourVision.ts";
 import { contrastRatio } from "./stressStyle.js";
 import { paintAt } from "./testSupport/paintAt.ts";
@@ -247,6 +247,8 @@ test("out of the Mass Ride mode, and on a table without the column, the stress l
       mass: { type: "vector", tiles: ["https://example.test/mass/{z}/{x}/{y}.pbf"] },
       // The approved rider-marked hazards (part 3): a GeoJSON source of their own.
       [HAZARD_SOURCE_ID]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      // The trail areas' badges (lib/mtbAreas.ts).
+      [MTB_AREA_SOURCE_ID]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     },
     layers: stressOverlayLayers("stress", "weekday_rush"),
   };

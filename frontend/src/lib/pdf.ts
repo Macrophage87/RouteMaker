@@ -223,6 +223,17 @@ export class TaggedPdf {
     this.pages[page].ops.push(`/Artifact BMC ${path} EMC`);
   }
 
+  /**
+   * A small filled box with a rim (a trail's painted blaze beside its name, cueSheetDocument.ts), always an Artifact:
+   * (x, y) its bottom left; `fill` and `rim` as "#rrggbb".
+   */
+  box(page: number, x: number, y: number, width: number, height: number, fill: string, rim: string, rimWidth = 0.5): void {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => num(parseInt(hex.slice(i, i + 2), 16) / 255)).join(" ");
+    // Save, fill colour, stroke colour, line width, the rectangle, fill and stroke, restore.
+    const path = ["q", rgb(fill), "rg", rgb(rim), "RG", num(rimWidth), "w", num(x), num(y), num(width), num(height), "re", "B", "Q"].join(" ");
+    this.pages[page].ops.push(`/Artifact BMC ${path} EMC`);
+  }
+
   /** The file. */
   bytes(): Uint8Array<ArrayBuffer> {
     const text = this.serialize();

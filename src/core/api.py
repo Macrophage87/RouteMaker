@@ -105,6 +105,7 @@ from . import (
     geocode,
     intervalprofile,
     intervals_near,
+    live_arrivals,
     map_match,
     micromobility,
     nearest,
@@ -2268,6 +2269,14 @@ class DescriptionEntryOut(Schema):
             "On a stretch, not on Mountain Bike: its metres on a mountain-bike trail (rated or"
             " unrated; `trail_levels`), where half of it or 0.1 mi is (with half or"
             ' more, `text` says "natural-surface trail" in place of "unpaved"); null elsewhere.'
+        ),
+    )
+    blaze: str | None = Field(
+        default=None,
+        description=(
+            "On a stretch whose `street` is a trail OpenStreetMap records a blaze for: its"
+            ' color ("red"; `segment.trail_blaze`, `core.trail_blazes`), shown beside the'
+            " name; null elsewhere, where its pieces record two, or before the rebuild."
         ),
     )
     text: str
@@ -7384,6 +7393,29 @@ class StationLiveOut(Schema):
     as_of: str = Field(description="When WMATA was read, local ISO time.")
 
 
+class LiveArrivalOut(Schema):
+    system: str = Field(description='The system, by name: "PRT", "Ride On".')
+    mode: str = Field(description='The system\'s mode: "bus", "light-rail", ...')
+    line: str = Field(description='The route, as `lines` names it: "46", "Red Line".')
+    toward: str | None = Field(
+        default=None,
+        description="The trip's last stop by the timetable; null where the feed does not say.",
+    )
+    at: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Each of the next arrivals as epoch seconds: the card counts its minutes from these"
+            " when it draws them, so a kept answer does not say old minutes."
+        ),
+    )
+    minutes: list[int] = Field(
+        description="Minutes until each arrival when answered (0: now), for an older page."
+    )
+    times: list[str] = Field(description='The same arrivals as local clock times: "5:42 pm".')
+    color: str | None = Field(default=None, description="A rail line's colour, as `lines` gives.")
+    credit: str = Field(description='The feed\'s credit: "Data: Pittsburgh Regional Transit".')
+
+
 class StationTimesOut(Schema):
     service_day: str = Field(description="The GTFS service day (before 3 am, the day before).")
     source: Literal["scheduled"] = Field(description="Where `lines` are from: the timetable.")
@@ -7391,6 +7423,14 @@ class StationTimesOut(Schema):
     live: StationLiveOut | None = Field(
         default=None,
         description="A Metro station's live values (core.transit_live.station); null where none.",
+    )
+    arrivals: list[LiveArrivalOut] = Field(
+        default_factory=list,
+        description=(
+            "Live arrivals from the agencies' GTFS-realtime (core.live_arrivals), by line and"
+            " way: a line here is said live, its `lines` entries are the fallback. Empty where"
+            " no feed, key or prediction is to hand, and with `at`."
+        ),
     )
 
 
@@ -7420,12 +7460,26 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         if params.at or params.bus
         else transit_live.station((params.lon, params.lat), wmata_live.client.snapshot())
     )
-    response["Cache-Control"] = "public, max-age=30" if live else "public, max-age=60"
+    # The agencies' live arrivals at this stop (the owner, 2026-12-20: "When pressing the bus
+    # stop, look up the live data"), read as the card opens; the timetable's where none.
+    now = when.timestamp()
+    arrivals = (
+        []
+        if params.at or params.all
+        else live_arrivals.arrivals(schedule, (params.lon, params.lat), params.bus, now)
+    )
+    # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
+    # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
+    # page from each arrival's `at`.
+    response["Cache-Control"] = (
+        "public, max-age=15" if arrivals else "public, max-age=30" if live else "public, max-age=60"
+    )
     return {
         "service_day": moment.service_day.isoformat(),
         "source": transit.SCHEDULED,
         "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
+        "arrivals": [live_arrivals.as_out(a, now) for a in arrivals],
     }
 
 
@@ -8913,7 +8967,8 @@ class MoreLinkOut(Schema):
 class SegmentInfoOut(Schema):
     found: bool = Field(description="Whether a road or path is within reach of the spot.")
     title: str = Field(
-        description="The way's name, 'Unnamed road' or 'Unnamed path', or 'No road here'."
+        description="The way's name, 'Unnamed Trail', 'Unnamed Path' or 'Unnamed Road', or"
+        " 'No road here'."
     )
     tier: int | None = Field(default=None, description="Traffic stress, 1-4, or 5 for Avoid.")
     step: float | None = Field(
@@ -11627,7 +11682,9 @@ class JunctionFactsIn(Schema):
 
 
 class JunctionRoadOut(Schema):
-    name: str = Field(description="The road's name, or 'Unnamed road' / 'Unnamed path'.")
+    name: str = Field(
+        description="The road's name, or 'Unnamed Trail', 'Unnamed Path' or 'Unnamed Road'."
+    )
     level: str = Field(description="Its riding level in words: 'LTS 3'.")
     step: float = Field(description="Its riding level, 1 to 5 in half steps.")
     path: bool = Field(description="A path or trail: no traffic to rate, so no facts.")
@@ -12235,7 +12292,7 @@ class CategoryOut(Schema):
 class CurrentOut(Schema):
     step: float = Field(description="The road's level now, half steps included.")
     words: str
-    source: Literal["classifier", "file", "admin", "panel"]
+    source: Literal["classifier", "file", "admin", "panel", "agent"]
     at_least: bool
     category: str | None = None
     public_note: str | None = None
