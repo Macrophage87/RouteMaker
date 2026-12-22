@@ -1747,12 +1747,18 @@ def test_the_restore_clears_earlier_runs_graphs_but_a_refire_keeps_this_runs(fak
     old.mkdir(parents=True)
     (old / "tiles.tar").write_text("old")
     (data / "tiles" / "standard" / "previous").symlink_to(old.name)
+    schedule = data / "tiles" / "transit" / "transit-schedule.json"
+    packs = data / "tiles" / "offline-packs" / "manifest.json"
+    for kept in (schedule, packs):
+        kept.parent.mkdir(parents=True)
+        kept.write_text("{}")
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("failed\n")
     built_tiles(data)
 
     assert box(fake, "--no-stop")[0].returncode == 1
     assert not old.exists() and not (data / "tiles" / "standard" / "previous").is_symlink()
+    assert schedule.is_file() and packs.is_file(), "the beta step stages these from tiles/"
     mine = data / "tiles" / "standard" / BUILD / "tiles.tar"
     assert mine.is_file(), "the graphs this run's rebuild wrote"
 

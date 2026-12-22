@@ -108,18 +108,11 @@ class TagSets:
     """Hands every way whose extract tag changes are the same, in the same order, one
     shared read-only dict (`SharedTags`), and every equal key or value one string.
 
-    `run.inject_tags` builds a `way_tags` mapping per variant for millions of ways,
-    and nearly all of them carry one of a few thousand combinations
-    (`rm:trail_class=no`, `rm:stress_tier=2`, a facility...). As a fresh dict per
-    way, with fresh `rm:` key strings, each variant's mapping was about half a
-    kilobyte a way in the rebuild, again in the pickled copy sent to a writer, and
-    again in each writer process that unpickled it. Shared, pickle's memo writes
-    each combination once and the writer reads it back once.
-
-    The extract is the same: `write_extract` only reads a way's changes, applying
-    them over the source's tags in their own order, and order is part of the key
-    here, so a way gets back exactly the pairs, in the order, it was built with
-    (tests/test_extract_writer_equivalence.py compares the files' SHA-256)."""
+    Nearly all of the millions of ways `run.inject_tags` maps per variant carry one of a
+    few thousand combinations; shared, each is held once, and pickle's memo sends it to a
+    writer once. Order is part of the key, so a way gets back exactly the pairs, in the
+    order, it was built with, and the extract is unchanged
+    (tests/test_extract_writer_equivalence.py)."""
 
     def __init__(self) -> None:
         self._sets: dict[tuple[tuple[str, str], ...], SharedTags] = {}
@@ -172,7 +165,8 @@ class WayTagTable:
         return default
 
     def items(self):
-        """(way id, tags) for every way, in id order, as the dict's `items` gave them."""
+        """(way id, tags) for every way, in way id order (the dict it replaced gave them in
+        insertion order)."""
         tags, index = self._tags, self._index
         return ((way_id, tags[index[at]]) for at, way_id in enumerate(self._ids))
 

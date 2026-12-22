@@ -376,6 +376,64 @@ def test_run_apart_runs_here_when_turned_off(monkeypatch) -> None:
     assert forked.run_apart(os.getpid) == os.getpid()
 
 
+def test_the_override_files_read_in_a_child_give_the_in_process_answer(
+    monkeypatch, tmp_path
+) -> None:
+    """The two override-file reads the rebuild runs apart (`overrides._file_fingerprints`
+    for load_approved, `rated_facts.load` + `follow_rematch` for the facts-changed report),
+    on a small folder: forked, they hand back what they read in process."""
+    import json
+    from types import SimpleNamespace
+
+    from pipeline import overrides, rated_facts, rematch
+
+    def fp(east: float) -> dict:
+        coords = [[-76.6 + east, 39.3], [-76.6 + east, 39.301]]
+        return rematch.fingerprint_of({"highway": "primary", "name": "Harford Road"}, coords)
+
+    facts = {"highway": "secondary", "speed_mph": 35, "lanes": 2, "count": 9500}
+    files = {
+        "a.json": {
+            "rows": [
+                {
+                    "kind": "stress",
+                    "osm_way_id": 1,
+                    "fingerprint": fp(0),
+                    "evidence": "e",
+                    "facts": facts,
+                },
+                {"kind": "access", "osm_way_id": 2, "fingerprint": fp(0.001)},
+            ],
+        },
+        "b.json": {
+            "groups": [{"kind": "stress", "evidence": "e", "facts": facts, "ways": [3, 4]}],
+            "superseded": [{"kind": "stress", "osm_way_id": 5, "fingerprint": fp(0.002)}],
+        },
+    }
+    for name, document in files.items():
+        (tmp_path / name).write_text(
+            json.dumps({"version": 1, "decided": "2026-11-09", **document})
+        )
+    monkeypatch.setattr(rematch, "OVERRIDES_DIR", tmp_path)
+    monkeypatch.setattr(rated_facts, "OVERRIDES_DIR", tmp_path)
+    keys = {("stress", 1), ("access", 2), ("stress", 5), ("stress", 9)}
+    moved = [SimpleNamespace(kind="stress", old_way_id=3, new_way_ids=(7, 8))]
+
+    def facts_read():
+        return rated_facts.follow_rematch(rated_facts.load(), moved)
+
+    # The child first, so nothing it reads was cached here before it forked.
+    monkeypatch.setattr(forked, "RUN_APART", True)
+    assert forked.can_fork()
+    apart = overrides._file_fingerprints(keys), forked.run_apart(facts_read)
+    monkeypatch.setattr(forked, "RUN_APART", False)
+    here = overrides._file_fingerprints(keys), facts_read()
+
+    assert apart == here
+    assert sorted(apart[0]) == [("access", 2), ("stress", 1), ("stress", 5)]
+    assert sorted(apart[1]) == [1, 3, 4, 7, 8]
+
+
 def _fails(start: int, stop: int) -> None:
     raise ValueError(f"slice {start}-{stop}")
 

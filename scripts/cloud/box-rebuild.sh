@@ -964,8 +964,12 @@ if ! done_already restore; then
 	# have resumed them. Left, the last run's set (17.5 GB on 2026-12-18) stayed through this
 	# whole run as `current` and then `previous`. Never after this run has fired: a --refire
 	# resumes the graphs it finished. prepare_data_root.sh puts tiles/<variant>/current back.
+	# Only the graph folders: tiles/transit/ and tiles/offline-packs/ are what the beta step
+	# (ship-data.sh) stages the schedule and the region packs from.
 	if [ ! -e "$state/fired-before" ] && ! done_already fire; then
-		$SUDO rm -rf "${data_root:?}/tiles"
+		for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+			$SUDO rm -rf "${data_root:?}/tiles/$variant"
+		done
 	fi
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
 	compose up -d --wait postgis

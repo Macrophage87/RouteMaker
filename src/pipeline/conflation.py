@@ -135,43 +135,19 @@ class WayView:
     `view.has`, `view.get`), and `view.number(position)` the entry's own number in the
     list it was made from.
 
-    Measured on the rebuild box (12-18 build; the build-memory brief, 2026-12-22), four
-    forked workers took conflate_volume from 11.8 GB to 26.7 GB of anon memory,
-    classify_stress from 13.0 to 25.2 GB and write_segments from 17.8 to 26.0 GB (the
-    scenic layers' 13 s). Fork shares the parent's pages, but a child reading a Python
-    object writes its reference count, and so copies the page the object is on. A way's
-    line is a list of shared (lon, lat) tuples of float objects built as the extract was
-    read, strewn across nearly every page of the heap among the ways' node ids and tags,
-    so the children measuring every way between them copied about all of it. A lookup of
-    a way's id in a set or dict built from the ways' own ids copies its page too (CPython
-    increfs the stored key it compares an equal one with), and so does reading the name
-    it hands back. `gc.freeze` (`pipeline.forked`) keeps the collector off those pages; it
-    cannot keep the reference counts off them.
+    Forked workers reading the extract's ways copied nearly the whole heap: a child
+    reading a Python object writes its reference count, copying its page, and the ways'
+    lines, ids and names are strewn across every page. So when the slices will be forked
+    (`forked.will_fork`), the parent first packs what the children read into flat arrays
+    (ids, skip flags, set membership, coordinates as doubles, mapping values as indexes
+    into their distinct values), and each child builds the entries in its own memory. A
+    view made `by_place` orders them in bands of latitude, so each slice is a stretch of
+    the map and each agency line is prepared by about one child; a caller puts the
+    answers back in way order by `number`.
 
-    So when the slices will be forked (`forked.will_fork`), the parent packs what the
-    children read into flat arrays first, holding no Python object per way: the ids
-    (`array('q')`), the skip flags (a true third item: a trail, whose coordinates no
-    matcher reads and which are not kept) and each set's membership (`bytearray`), the
-    lines' coordinates (`array('d')`, doubles, which hold a float exactly) and, for a
-    mapping, each way's value as an index into one fresh copy of its distinct values. A
-    child builds each entry from them, in its own memory, as it measures it, and reads
-    nothing of the extract's ways at all. About 16 bytes a point and 20 a way, held while
-    the children run.
-
-    And a child keeps every agency line it has prepared (`_PreparedFeature`), in memory of
-    its own. With the ways in OSM id order every slice reaches across the whole region and
-    every child prepared nearly every line, so a view made `by_place` lays the entries out
-    in bands of latitude (`PACK_BAND_DEG`), west to east within a band, by each line's
-    first point: a slice is then a stretch of the map and each agency line is prepared by
-    about one child (a dense layer's spike 10.4 -> 3.4 kB a way, measured on a synthetic
-    heap). A caller puts the answers back in way order by `number` before it reads them.
-
-    The answers are the same values - the same floats, the same ids, equal names -
-    measured by the same code, so the result is the serial one bit for bit
+    The values are the same, so the result is the serial one bit for bit
     (`tests/test_conflation_parallel.py`). Without a fork, or for entries that cannot be
-    packed (a way id that is not a 64-bit integer, a coordinate that is not a number in a
-    pair, a value that cannot be hashed), the view reads the entries and the lookups as
-    they are, in their own order: the code path the serial tests run.
+    packed, the view reads the entries as they are: the code path the serial tests run.
     """
 
     __slots__ = ("_entries", "_flags", "_values", "flat", "ids", "numbers", "skip", "starts")

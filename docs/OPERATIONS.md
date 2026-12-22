@@ -10600,8 +10600,11 @@ the defaults, so build those here.
    run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
    does not fill run by run: that bulk, but not the dump, goes as soon as the new run has fetched
    its inputs (step prune-early), not after its upload, and the restore deletes the earlier runs'
-   graphs under `DATA_ROOT/tiles` with their database (the box serves nothing; build memory,
-   2026-12-22). Before it fetches, a run checks the box has room (four times its
+   graph folders under `DATA_ROOT/tiles` with their database (the box serves nothing; build
+   memory, 2026-12-22; `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages
+   from, stay). So a run that fails after its fetch has already deleted the older finished runs'
+   `out/`, `beta/` and input tars from the box; they remain in S3 until its 14-day lifecycle rule
+   expires them. Before it fetches, a run checks the box has room (four times its
    inputs; a numbered FAIL line says how much is missing). A failed run deletes no dump. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
