@@ -194,6 +194,9 @@ class Override(models.Model):
         # An instance admin's ruling in Review that reopened a closed road (core.stress_review):
         # told apart by this value, never by its words, so the import can list it as one.
         REVIEW = "review", "Review mode (reopened)"
+        # A re-rate draft the skeptic agreed with, applied by the worker (core.rerate_agent;
+        # the owner, 2026-12-22: "Let's have it change when that's the case, but be logged").
+        AGENT = "agent", "Re-rate agent"
 
     # Where the row came from. A row a file loaded and a row an instance admin
     # wrote in the road panel are told apart because the loader must never undo
@@ -2494,7 +2497,8 @@ class ReviewItem(models.Model):
 class ReviewRuling(models.Model):
     """An instance admin's ruling on one road of the Review queue (core.stress_review).
 
-    Accept records the decision only. Reject and Change LTS write what the road panel writes:
+    Accept records the decision (in "Facts changed since rated" it also stores the live facts on
+    the road's pinned row, `facts_before`). Reject and Change LTS write what the road panel writes:
     a stress change is the editor's own approved override, live edit and `StressEdit` (`edit`),
     so it outranks an agency and the formula and is re-applied by the swap; reopening a closed
     road is an approved access override (`access_override`), applied at the next rebuild.
@@ -2531,6 +2535,10 @@ class ReviewRuling(models.Model):
     # The lead way of the stretch the ruling was made on (`ReviewItem.stretch`): every way of it
     # was ruled together, and Undo undoes them together. Null on a way ruled alone.
     stretch = models.BigIntegerField(null=True, blank=True)
+    # An Accept in "Facts changed since rated" stores the live facts on the road's pinned row
+    # (`Override.facts`), which a map update ships, so the beta's nightly check does not list the
+    # road again; this is what the row held before, for Undo (`stress_review.rule`).
+    facts_before = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = "review_ruling"
@@ -3162,9 +3170,10 @@ class RerateDraft(models.Model):
     """A road the re-rate agent rated again (core.rerate_agent; the owner, 2026-12-03, brainstorm
     item 11): its facts changed since it was rated, or riders answered a survey on it.
 
-    A draft, never a rating in force: `manage.py rerate_drafts --export` writes the agreed ones
-    as an override file, which is loaded and built like any other. Nothing personal: the road,
-    what the rater was asked, the two answers and what they cost.
+    An agreed draft is applied to the live map by the worker, as a logged stress edit
+    (`rerate_agent.apply_agreed`; the owner, 2026-12-22), and `manage.py rerate_drafts --export`
+    writes the applied ones as an override file so the next rebuild has them. Nothing personal:
+    the road, what the rater was asked, the two answers and what they cost.
     """
 
     class Source(models.TextChoices):
@@ -3174,8 +3183,11 @@ class RerateDraft(models.Model):
     class Status(models.TextChoices):
         AGREED = "agreed", "Rater and skeptic agree"
         DISPUTED = "disputed", "The skeptic disagrees"
+        APPLIED = "applied", "Applied to the map"
         EXPORTED = "exported", "Written to an override file"
         SUPERSEDED = "superseded", "A newer draft answers the road"
+        # A person's or a rebuild's later level on the road won (`rerate_agent.apply_agreed`).
+        REPLACED = "replaced", "A later decision replaced it"
 
     # What was answered: `f:<way>:<the Review item's inputs>` or `s:<spot>:<newest day>:<answers>`.
     key = models.CharField(max_length=120, unique=True)
@@ -3198,6 +3210,13 @@ class RerateDraft(models.Model):
     cost_usd = models.FloatField(default=0)
     created = models.DateTimeField(default=timezone.now, db_index=True)
     exported_at = models.DateTimeField(null=True, blank=True)
+    # When the worker applied it and the stress edit it made (an id, not a key: a map update on
+    # the beta empties stress_edit). `was`: each way's pinned row value when the draft was made
+    # ({"<way>": value or null}), so applying it can tell a later decision on any of its ways,
+    # and the export retires what it replaced.
+    applied_at = models.DateTimeField(null=True, blank=True)
+    applied_edit = models.BigIntegerField(null=True, blank=True)
+    was = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "rerate_draft"

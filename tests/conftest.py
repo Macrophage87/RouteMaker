@@ -382,6 +382,23 @@ def _no_live_data_keys(settings):
     (tests/test_wmata_live.py, tests/test_street_photo.py)."""
     settings.WMATA_API_KEY = ""
     settings.MAPILLARY_ACCESS_TOKEN = ""
+    settings.SWIFTLY_API_KEY = ""
+
+
+@pytest.fixture(autouse=True)
+def _no_live_arrival_feeds(monkeypatch):
+    """No test reads an agency's GTFS-realtime feed (core.live_arrivals, v0.46.0): a card's
+    feeds answer nothing, so its times are the timetable's. tests/test_live_arrivals.py installs
+    its own feeds."""
+    try:
+        from core import live_arrivals
+    except Exception:  # noqa: BLE001 - modules that never load Django
+        return
+
+    def refused(url, headers, timeout):
+        raise live_arrivals.Unavailable("no feeds in tests")
+
+    monkeypatch.setattr(live_arrivals, "client", live_arrivals.Feeds(fetch=refused))
 
 
 @pytest.fixture(autouse=True)

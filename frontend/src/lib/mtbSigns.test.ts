@@ -58,6 +58,7 @@ test("the overlay adds every sign's image once: the four levels' and the ring, p
   addMtbSignImages(map, 2);
   addMtbSignImages(map, 2);
   const ids = (strong: boolean) => [...MTB_LEVELS.map((l) => mtbSignImageId(l.level, strong)), mtbSignImageId(null, strong)];
+  // The trail areas' badges have an image each, made with their bars (lib/mtbAreas.ts).
   assert.deepEqual([...images.keys()], [...ids(false), ...ids(true)]);
   for (const image of images.values()) assert.equal(image.ratio, 2);
   // The switch's signs are drawn larger in more pixels at the same ratio, not scaled up on the map, so they stay sharp.
