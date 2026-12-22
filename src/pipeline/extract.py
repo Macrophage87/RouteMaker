@@ -25,7 +25,7 @@ import osmium
 
 from routemaker import gated
 
-from . import stage_timing
+from . import node_index, stage_timing
 from .offline_places import OfflinePlace, place_kind
 
 logger = logging.getLogger(__name__)
@@ -348,11 +348,6 @@ class Riders:
     node_handlers: Sequence = ()
 
 
-# The one-pass read's node index: pyosmium's default for `apply_file(locations=True)`, the
-# one the restricted-area and street-rail reads already build over the same extract.
-ONE_PASS_INDEX = "flex_mem"
-
-
 # What the file's header says of an extract sorted as the one-pass read needs: every node
 # before every way. `osmium extract`, `osmium sort` and `osmium cat` of a sorted file write
 # it; `osmium merge` and a writer that does not set it do not.
@@ -365,7 +360,7 @@ def sorted_for_one_pass(path) -> bool:
         return reader.header().get("sorting") == SORTED
 
 
-def _rider_chain(riders: Riders, collector=None, tagged=None) -> tuple[list, int]:
+def _rider_chain(riders: Riders, idx: str, collector=None, tagged=None) -> tuple[list, int]:
     """The handlers of the pass the riders take, and the entities it reads: osmium's node
     index first, then (in the one-pass read) the way collector, the riders that see
     everything, the way filter and the way riders, the node filter, the tagged-node reader
@@ -374,7 +369,7 @@ def _rider_chain(riders: Riders, collector=None, tagged=None) -> tuple[list, int
         raise ValueError("way handlers ride along only behind the keys they read")
     if any(hasattr(h, "area") for h in (*riders.handlers, *riders.way_handlers)):
         raise ValueError("an area reader needs osmium's area assembly, which this pass has not")
-    locations = osmium.NodeLocationsForWays(osmium.index.create_map(ONE_PASS_INDEX))
+    locations = osmium.NodeLocationsForWays(osmium.index.create_map(idx))
     locations.ignore_errors()
     chain: list = [locations]
     if collector is not None:
@@ -409,8 +404,13 @@ def _read_in_one_pass(path, keep, button_nodes, closed_gates, places, riders: Ri
     file's header must say so (`SORTED`); where it does not, the ways are read in two
     passes, as without riders, and the riders in a pass of their own (the review of
     #1613, 2026-12-10)."""
+    with node_index.beside(path) as idx:
+        return _read_in_one_pass_with(path, keep, button_nodes, closed_gates, places, riders, idx)
+
+
+def _read_in_one_pass_with(path, keep, button_nodes, closed_gates, places, riders, idx):
     if not sorted_for_one_pass(path):
-        chain, entities = _rider_chain(riders)
+        chain, entities = _rider_chain(riders, idx)
         logger.warning(
             "%s does not say its nodes come before its ways (no sorting=%s in its header): "
             "the ways read in two passes and the other readers in a third",
@@ -420,12 +420,15 @@ def _read_in_one_pass(path, keep, button_nodes, closed_gates, places, riders: Ri
         ways = _read_in_two_passes(path, keep, button_nodes, closed_gates, places)
         with osmium.io.Reader(str(path), entities) as reader:
             osmium.apply(reader, *chain)
+        del chain
         return ways
     collector = WayCollector(keep, located=True)
     tagged = NodeTags(places=places is not None)
-    chain, entities = _rider_chain(riders, collector, tagged)
+    chain, entities = _rider_chain(riders, idx, collector, tagged)
     with osmium.io.Reader(str(path), entities) as reader:
         osmium.apply(reader, *chain)
+    # The index (its file) is let go here, before `node_index.beside` removes it.
+    del chain
     if collector.unlocated:
         # On an `osmium extract -s smart` clip every kept way is complete, so this is 0;
         # more says the file is not what the rebuild expects.
