@@ -36,6 +36,12 @@ import v440  # noqa: E402
 import v450  # noqa: E402
 import v460  # noqa: E402
 import v470  # noqa: E402
+import v470_using  # noqa: E402
+import v470_routing  # noqa: E402
+import v470_stress_trails  # noqa: E402
+import v470_ridetypes  # noqa: E402
+import v470_arch  # noqa: E402
+import v470_other  # noqa: E402
 import v130fix  # noqa: E402
 import v131fix  # noqa: E402
 import v132fix  # noqa: E402
@@ -51,7 +57,8 @@ PAGES = [
 # Each release's later changes, applied over the page module's html, oldest first.
 LAYERS = [
     livemap, sharefix, bcastfix, v130fix, v131fix, v132fix, v140fix, nextfix, upcoming,
-    v152fix, v153fix, v330, v340, v350, v360, v370, v380, v390, v400, v410, v420, v421, v430, v440, v450, v460, v470, mapnow,
+    v152fix, v153fix, v330, v340, v350, v360, v370, v380, v390, v400, v410, v420, v421, v430, v440, v450, v460, v470,
+    v470_using, v470_routing, v470_stress_trails, v470_ridetypes, v470_arch, v470_other, mapnow,
 ]  # fmt: skip
 DEFAULT_OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "public" / "about"
 

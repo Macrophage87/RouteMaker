@@ -9,8 +9,9 @@ comes from:
   app uses location only while on screen when asked, or during a ride, never with
   background-location permission (mobile/README.md, "Privacy"; mobile/test/config.test.mjs); a
   route request carries points in its body, and the logs keep no query (docs/DEVELOPMENT.md,
-  "Logs and the rider's position"); the last location, rounded, stays on the device so the map
-  opens there (frontend/src/lib/openingView.ts).
+  "Logs and the rider's position"); answers are held in memory 2 minutes (core.route_cache), 5
+  for a calmer look whose points are all typed places (core.calmer_later.KEEP_TYPED_S); the last
+  location, rounded, stays on the device so the map opens there (frontend/src/lib/openingView.ts).
 - Group and Mass Ride: core.ride_presence (sealed values only, memory only; dots, alerts and a
   leader's path 2 minutes, nothing longer)
   and frontend/src/RideGroup.tsx (only while sharing and the page is in front, near the route);
@@ -19,25 +20,41 @@ comes from:
 - Discord sign-in: core.discord_oauth (identify scope, no token kept) and core.models.User (the
   Discord id and dates only); the bot's role cache: core.membership.
 - What an account keeps: core.models MyGo, AccountSettings (frontend/src/lib/accountSettings.ts,
-  weight included), Report311Log, SavedRoute and SavedRouteVersion, and
-  ConnectorGrant and ConnectorDraft (core.connector).
+  weight included), Report311Log, SavedRoute and SavedRouteVersion (an opened GPX file's text as
+  it came, frontend/src/lib/gpxImport.ts), SurveyTally (two counts only; the answered spots are
+  frontend/src/lib/surveySpots.ts SURVEY_DONE_KEY, on the device), and ConnectorGrant and
+  ConnectorDraft (core.connector).
 - Shared links: core.shared_routes (keeping, no weight, owner only) and core.share_preview (Home
   left out of the preview).
 - Suggestions: core.suggestions (the tap snapped onto the road), core.junction_suggestions (the
   junction), core.mass_hazards (the spot dropped, the account for the admin only),
-  core.suggestion_post (the Discord poll names nobody), core.winter_reports (a spot, a day and
+  core.suggestion_post (the Discord poll names nobody), approved hazards public on the Mass Ride
+  map without the reporter (core.mass_hazards.approved_layer), the audit log's rows for a
+  rider's own contributions unlinked on deletion (core.account_deletion.CONTRIBUTIONS),
+  core.survey_spots and core.rerate_agent (answers with no account; one answer per spot per day by
+  SurveyAnswerCode, a one-way code under the day's SurveyDaySalt, both pruned once their day is
+  over, at each answer and nightly, so within 2 days; an agreed re-rate applied
+  by `apply_agreed`), core.winter_reports (a spot, a day and
   a level; no account, no time; a per-row digest of the page's random token),
-  core.signed_out_suggestions (a salted
-  daily hash, 24 hours); 311: core.report_log (core.dc311's server send is off: the site has no
-  DC311_API_KEY, so the policy names none; the owner, 2026-10-29). Recent places:
+  core.signed_out_suggestions (a salted daily hash, kept 24 hours and pruned at each send and
+  nightly, so within 2 days); 311: core.report_log (core.dc311's server send is off: the site
+  has no DC311_API_KEY, so the policy names none). Recent places:
   frontend/src/lib/recentPlaces.ts (RECENT_PLACES_DAYS).
 - What the browser and the server contact: the Content-Security-Policy (Caddyfile, `connect-src
-  'self'`), core.street_photo, core.gbfs, core.wmata_live, core.closure_sources,
-  core.weather (points rounded to 0.01 degree, answers 2 minutes in memory).
+  'self'`), core.street_photo, core.gbfs, core.wmata_live, core.closure_sources (agencies' feeds
+  and the OSM API), core.weather (points rounded to 0.01 degree, answers 2 minutes in memory),
+  core.feedback (a post to the project's Discord), the connector's who_lives_along
+  (mcp/routemaker_mcp.py tracts_along, ACS_MAX_POINTS to TIGERweb); spoken directions are the
+  browser's speechSynthesis (frontend/src/lib/rideOutput.ts), which may use an online voice.
+- Device storage: frontend/src/lib/rideResume.ts and rideStats.ts (a ride's totals and the
+  streets ridden, each with a point on the route line, never a fix), corridor.ts
+  (CORRIDOR_KEEP_MS).
 - Daily usage totals: core.usage (a day, a tool's name and a count; nothing else).
-- Logs, limits and backups: docker/api-entrypoint.sh (the access log's format), core.ratelimit,
+- Logs, limits and backups: docker/api-entrypoint.sh and config.access_log (the access log's
+  format; tile paths logged as `/tiles/<kind>/:zxy`), core.ratelimit,
   config.procrastinate (BACKUP_KEEP, BACKUP_MAX_AGE, BACKUP_EXCLUDED_TABLES, perform_backup's
   encryption); sessions: core.revocation and core.auth_views (Sign out, Sign out everywhere).
+- Discord roles: core.membership (PURGE_NEVER_SIGNED_IN_AFTER, 30 days).
 - Garmin: core.garmin (the encrypted token, offered only with core.garmin.COURSES_WIRED),
   core.garmin_views (connect, Disconnect, Garmin's deregistration notice), core.garmin_courses
   (the course sent, and GarminLink.courses, which course each saved route was sent as). Garmin's
@@ -82,25 +99,23 @@ USAGE_TOTALS = (
 OTHER_COMPANIES = (
     "Other companies get data only where this page says so: Discord (sign-in, feedback posts and "
     "server roles), Google or Apple if you sign in with them, Garmin or Wahoo if you connect them, "
-    "an AI assistant app you connect, Anthropic (survey answers, with no account, to "
-    "re-rate roads), and your "
-    "browser’s or phone’s speech service when you use Speak."
+    "an AI assistant app you connect, Anthropic (survey answers, with no account), and your "
+    "browser’s or phone’s speech and voice services."
 )
 IN_THE_US = "RouteMaker is run from the United States, and your data is stored and handled there."
 # Unless the deployment sets PRIVACY_HOSTING (the hosting provider's name).
 HOSTING = (
     "The site's owner runs the server and its database, at home or with a hosting company, which "
-    "stores the data only to run the site. " + OTHER_COMPANIES
+    "stores the data only to run the site."
 )
 HOSTING_LEAD = "The server and its database run at "
-HOSTING_TAIL = ", which stores the data only to run the site. " + OTHER_COMPANIES
+HOSTING_TAIL = ", which stores the data only to run the site."
 GARMIN_NO_AI = "Nothing from Garmin is sold, shared, given to AI services, or used to train AI."
 WAHOO_NO_AI = "Nothing from Wahoo is sold, shared, given to AI services, or used to train AI."
 WHERE_YOU_ARE = (
-    "Your location is used on your phone or computer to plan and guide your ride. The server "
-    "keeps no record of where you are, only places you choose to save or share (Home, favorite "
-    "places, saved and shared routes, a 311 problem’s spot) and, while you share on a Group or "
-    "Mass Ride, your encrypted dot for 2 minutes and an encrypted alert for 2 minutes."
+    "Your location is used on your device to plan and guide your ride. The server keeps no "
+    "record of where you are, only places you choose to save or share and, while you share a "
+    "Group or Mass Ride, your encrypted dot and alerts for 2 minutes."
 )
 
 
@@ -120,7 +135,26 @@ def _details(summary: str, items: list[str]) -> str:
 # The encryption in full (Stephen 2026-10-29: "Put the full technical specification in the expand,
 # since nothing is secret except the key"). The code is frontend/src/lib/rideSeal.ts (rides) and
 # config.procrastinate perform_backup (backups); test_privacy_policy checks the numbers against it.
-RIDE_CRYPTO_SUMMARY = "How the encryption works (technical details)"
+RIDE_CRYPTO_SUMMARY = "How sharing and its encryption work (technical details)"
+# Group and Mass Ride: how a ride works, in the technical box with the cryptography.
+RIDE_DETAILS = [
+    "A ride post's Group or Mass Ride link carries its key too, so anyone who can read the post "
+    "can see the dots and alerts of that ride. The server keeps that key with the post, and the "
+    "post keeps it when its route changes; a post changed between Group Ride and Mass Ride gets a "
+    "new one.",
+    "Share ride and Share live make you the ride leader, shown as a dot from the start of your "
+    "ride. On a shared ride, you and anyone who chooses to be shown are shown on or off the route, "
+    "so riders who get separated can find each other. When the ride ends, so does your dot, and "
+    "the next ride asks again (a ride leader is shown again when they ride on).",
+    "Your dot is sent again as soon as you move on from Home or from a spot you stayed in. The "
+    "leader's route and path go about every 2 minutes, and only those with the link see them.",
+    "Speak, the microphone at the top of Send alert, uses your browser's speech recognition: the "
+    "browser's maker (Google for Chrome, Apple for Safari) turns the recording into text. In the "
+    "Android app, the phone's own speech input (Google's on most phones) does. The words stay in "
+    "the box until you tap Send. The microphone in Go's Where to? box works the same way: what "
+    "you say is turned into text there and searched like typed words.",
+]
+
 RIDE_CRYPTO = [
     "The ride's key: 16 random bytes from the browser's cryptographic random source "
     "(crypto.getRandomValues), or, for a ride post's link, from the server's (Python's secrets "
@@ -154,7 +188,8 @@ RIDE_CRYPTO = [
     "or the leader's live path, except on a ride whose key it made or was given and keeps: a "
     "ride post's Group or Mass Ride link, and a ride link an AI assistant app planned or opened "
     "(kept with that app's draft). A Share ride or Share live link is also a shared route: its "
-    "planned line is kept on the server like any shared link (see Shared links).",
+    "planned line is kept on the server like any shared link (see Shared links). Roam's Share "
+    "live is not: with no planned route, it keeps none.",
     "Nightly database backups are encrypted with age to the owner's X25519 public key; the "
     "matching private key is kept on the owner's computer, not on the server, so the server can "
     "write a nightly backup but never read one. A copy of each encrypted backup is also kept on "
@@ -173,7 +208,7 @@ SUMMARY = (
             "You can use RouteMaker without an account.",
             WHERE_YOU_ARE,
             "Signing in with Discord, Google or Apple keeps an account number from that service, "
-            "not your name or e-mail, and what you choose to save.",
+            "not your name or email, and what you choose to save.",
         ]
     )
     + (
@@ -186,8 +221,8 @@ SECTIONS: list[tuple[str, str]] = [
     (
         "Your location",
         _p(
-            "RouteMaker uses your location only when you ask: Use my location, Ride mode, and "
-            "sharing your dot on a Group or Mass Ride."
+            "RouteMaker uses your location only when you ask: Use my location, Ride mode "
+            "(turn-by-turn directions), and sharing your dot on a Group or Mass Ride."
         )
         + _p(
             "In the Android app, location is used while the app is on screen when you ask for "
@@ -196,15 +231,26 @@ SECTIONS: list[tuple[str, str]] = [
             "location all the time."
         )
         + _p(
-            "Your positions stay on your device. One is sent to the server only as part of "
-            "something you use: planning or re-planning a route from where you are, naming "
-            "a place, finding the nearest water, restroom, food, repair or bikeshare docks, "
-            "a Detour search, checking the weather along your route or, in Roam, where you are "
-            "(every 5 minutes), finding which 311 website covers a problem you log, and Group or "
-            "Mass Ride sharing. The server answers "
-            "and does not store it, except places you choose to save or share and ride sharing "
-            "(below). A route planned from where you are is kept in the server’s memory for "
-            "2 minutes at most, so asking for it again is quick, and is then forgotten."
+            "Your positions stay on your device. One goes to the server only as part of "
+            "something you use, and the server answers without storing it:"
+        )
+        + _ul(
+            [
+                "planning or re-planning a route from where you are;",
+                "naming a place, or finding the nearest water, restroom, food, repair or "
+                "bikeshare docks;",
+                "a Detour search (a way round something ahead);",
+                "the weather along your route;",
+                "in Roam (riding with no set route), where you are, every 5 minutes;",
+                "finding which 311 website covers a problem you log;",
+                "Group or Mass Ride sharing (below).",
+            ]
+        )
+        + _p(
+            "A route planned from where you are is kept in the server’s memory for 2 minutes at "
+            "most, so asking again is quick. A route between places you typed or picked, none of "
+            "them your location, may be kept up to 5 minutes while RouteMaker looks for a calmer "
+            "one. Then it is forgotten."
         )
         + _p(
             "A route’s link holds its points, so a route planned from your location carries "
@@ -224,40 +270,22 @@ SECTIONS: list[tuple[str, str]] = [
                 "An alert you send keeps your spot, encrypted, for 2 minutes, or until you clear "
                 "it.",
                 "Every ride link carries a key: Share ride, Share live (in Roam too) and every "
-                "Group or Mass Ride link. Your phone encrypts your dot, your alerts and the "
-                "leader’s path before sending them, with the key only the link carries (in the "
-                "part after #, which browsers never send to a server). The server holds them "
-                "only as scrambled text it cannot read, unless the server keeps that ride's key: "
-                "a ride post's ride, or a ride an AI assistant app you connected planned or was "
-                "given a link to. It still sees when a phone on the ride sends or asks, as it "
-                "does for any page.",
-                "A ride post's Group or Mass Ride link carries its key too, so anyone who can "
-                "read the post can see the dots and alerts of that ride. The server keeps that "
-                "key with the post, and the post keeps it when its route changes; a post changed "
-                "between Group Ride and Mass Ride gets a new one.",
-                "Share ride and Share live make you the ride leader, shown as a dot from the start "
-                "of your ride. While you ride a shared ride, you and anyone on it who chooses to "
-                "be shown are shown on or off the route, so riders who get separated can find "
-                "each other. When the ride ends, so does your dot, and the next ride asks again "
-                "(a ride leader is shown again when they ride on).",
-                "Your dot is not sent while you are within 500 ft (150 m) of the Home you saved, "
-                "or once you have stayed in one spot for over an hour; it is sent again as soon "
-                "as you move on.",
-                "As leader, your phone also sends the route you are riding and the path you have "
-                "ridden (without its first 650 ft (200 m), as rides often "
-                "start at home) about every 2 minutes; the server keeps each only in memory and "
-                "drops it after 2 minutes. Only those with your link see it. The link itself, "
-                "like any shared route, shows where the route starts.",
-                "Speak, at the top of Send alert, uses your browser's speech recognition: the "
-                "browser's maker (Google for Chrome, Apple for Safari) turns the recording into "
-                "text; in the Android app, the phone's own speech input (Google's on most "
-                "phones) does, and it, not RouteMaker, has the microphone. The words go only "
-                "into the box until you tap Send.",
-                "The microphone in Go's Where to? box works the same way: the place, letter or "
-                "name you say is turned into text there and searched like typed words.",
+                "Group or Mass Ride link. The key is in the part of the link after #, which "
+                "browsers never send to a server.",
+                "Your phone encrypts your dot, your alerts and the leader’s path with that key "
+                "before sending them. The server holds them only as scrambled text it cannot "
+                "read. It still sees when a phone on the ride sends or asks, as for any page.",
+                "The server can read a ride only when it keeps that ride’s key: a ride post’s "
+                "ride, or a ride that an AI assistant app you connected planned or opened.",
+                "Your dot is not sent within 500 ft (150 m) of the Home you saved, or after an "
+                "hour in one spot.",
+                "As leader, your phone also sends your route and the path you have ridden, less "
+                "its first 650 ft (200 m). The server keeps each in memory for 2 minutes.",
+                "Speaking a message or a search uses your browser's or phone's speech "
+                "recognition (Google's or Apple's), not RouteMaker's.",
             ]
         )
-        + _details(RIDE_CRYPTO_SUMMARY, RIDE_CRYPTO),
+        + _details(RIDE_CRYPTO_SUMMARY, RIDE_DETAILS + RIDE_CRYPTO),
     ),
     (
         "If you sign in",
@@ -266,47 +294,52 @@ SECTIONS: list[tuple[str, str]] = [
                 "RouteMaker asks Discord only for your identity.",
                 "It keeps your Discord account number and when your account was made; each "
                 "sign-in records when it was last used.",
-                "Not your name, e-mail, picture or servers.",
+                "Not your name, email, picture or servers.",
                 "Discord’s sign-in tokens are thrown away, not kept.",
             ]
         )
         + _p(
             "If the site’s owner connects a Discord server, its bot keeps which of that "
-            "server’s roles you have, as numbers, to decide what you may do on the site."
+            "server’s roles each member has, as numbers, to decide what they may do on the site. "
+            "For members who have never signed in, this is deleted after 30 days."
         )
         + _p(
             "If you sign in with Google or Apple, or link them to your account, RouteMaker asks "
             "only for an account number. It keeps that number scrambled with a secret key, so it "
             "matches your next sign-in and can't be looked up anywhere else, and when it was "
-            "linked. Not your name, e-mail or picture, and no Google or Apple token. Unlinking "
-            "deletes it."
+            "linked."
         )
+        + _p("It keeps no Google or Apple name, email, picture or token. Unlinking deletes it.")
         + _p("With your account, RouteMaker keeps what you save, private to you:")
         + _ul(
             [
                 "Saved routes: the line, its start, end and stops, ride type and settings, name "
                 "and date, your tags, whether it is archived, when you last opened it, and "
                 "earlier versions. When My routes is full, a new save deletes the route archived "
-                "longest ago. They are checked against new road closures so My routes can warn "
-                "you.",
+                "longest ago.",
+                "Saved routes are checked against new road closures, so My routes can warn you.",
+                "A route from a GPX file you opened also keeps the file as it came, with any "
+                "times, heart rate or other data in it.",
                 "Settings: favorite ride types, ride type and dials, map layers, and your rider "
                 "and bike weight.",
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
                 "Your 311 log (below).",
-                "Survey spots you have answered: only which spots, and whether you said you were "
-                "there that day (for your count). Not which day, and not your ride.",
-                "The assistant apps you connected, with the routes each one drafted and you have "
-                "not saved, for a week.",
+                "Your survey count: two numbers, the spots you answered and those you answered "
+                "Today. Not which spots: that list stays on your device.",
+                "The AI assistant apps you connected, with the routes each one planned that you "
+                "have not saved (drafts), for a week.",
             ]
         )
         + _p(
             "Your weight is optional. It is used only to estimate speed and effort on your "
-            "routes, never to judge your health, and you can clear it at any time in Settings. "
-            "Only your weight’s total, rounded to whole kilograms, goes with a route "
-            "request; it is never in a link, a shared route or a log. Signed out, all of these "
-            "stay on your device instead."
+            "routes, never to judge your health, and you can clear it at any time in Settings."
+        )
+        + _p(
+            "Only your weight’s total, rounded to whole kilograms, goes with a route request; it "
+            "is never in a link, a shared route or a log. Signed out, all of these stay on your "
+            "device instead."
         ),
     ),
     (
@@ -319,7 +352,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "RouteMaker keeps only Garmin’s sign-in token for your account, encrypted, "
                 "your Garmin account number, which Garmin course each saved route was sent as (so "
                 "sending it again updates that course), and when you connected and last sent a "
-                "course. It uses them only to send the courses you choose.",
+                "course.",
+                "It uses them only to send the courses you choose.",
                 "Other than your account number, it never reads your activities, health data or "
                 "anything else from Garmin.",
                 GARMIN_NO_AI,
@@ -338,21 +372,43 @@ SECTIONS: list[tuple[str, str]] = [
         + _ul(
             [
                 "Send to Wahoo then adds the route to your Wahoo app directly, with its turn "
-                "cues, and the app sends it to your ELEMNT.",
+                "cues, and the app sends it to your Wahoo bike computer.",
                 "RouteMaker keeps only Wahoo’s sign-in token for your account, encrypted, your "
                 "Wahoo account number, which Wahoo routes it sent (so sending a saved route again "
                 "updates it, and deleting your account removes them), and when you connected and "
-                "last sent a route. It uses them only to send the routes you choose.",
+                "last sent a route.",
+                "It uses them only to send the routes you choose.",
                 "Other than your account number, it never reads your rides, workouts, plans or "
                 "anything else from Wahoo.",
                 WAHOO_NO_AI,
                 "Settings shows whether you are connected. Disconnect there at any time: "
                 "RouteMaker deletes the token and withdraws its access at Wahoo. The routes "
-                "already sent stay in your Wahoo app. Deleting your account does the same and "
-                "also deletes from Wahoo up to 100 routes RouteMaker sent through that "
-                "connection; any it could not reach stay in your Wahoo app, to delete there.",
+                "already sent stay in your Wahoo app.",
+                "Deleting your account does the same, and also deletes from Wahoo up to 100 routes "
+                "RouteMaker sent through that connection; any it could not reach stay in your "
+                "Wahoo app, to delete there.",
                 "That connection is all RouteMaker keeps from Wahoo, so there is nothing else to "
                 "see, correct or export. To fix it, disconnect and connect again.",
+            ]
+        ),
+    ),
+    (
+        "If you connect an AI assistant app",
+        _ul(
+            [
+                "The routes it plans go to that app and its maker, under their own privacy policy.",
+                "It can plan routes, add them to My routes, and read your saved routes when you "
+                "ask it to plan from one (an app connected before it could do this cannot, until "
+                "you connect it again).",
+                "If you allow it when you connect, it can also tag, archive and restore your saved "
+                "routes, and when My routes is full, a route it saves replaces your "
+                "longest-archived one. Otherwise it cannot change or delete them.",
+                "When you ask about light and weather for a ride, it uses the same weather check "
+                "as Ride.",
+                "Each route it plans gets a link that opens it, and a GPX download link if asked; "
+                "anyone with a link can open it. Both work for a week.",
+                "Disconnecting the app in Settings, or signing out everywhere, deletes its unsaved "
+                "routes at once, and their links stop working.",
             ]
         ),
     ),
@@ -363,7 +419,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "Share keeps the route under a random link. Anyone with the link can open it.",
                 "Shared signed in, the link records your account, so only you can turn it off. "
                 "Shared signed out, it records nothing of you.",
-                "Your weight is taken out.",
+                "Your weight is taken out. A route from a GPX file you opened keeps the file as "
+                "it came, with any times, heart rate or other data in it, and anyone with the "
+                "link can download it.",
                 "When a route starts, ends or stops at your Home, the preview a chat app shows "
                 "leaves out the part near it.",
                 "A link is kept a year after it was last opened, unless, signed in, you choose "
@@ -377,78 +435,99 @@ SECTIONS: list[tuple[str, str]] = [
         _ul(
             [
                 "A suggestion for a road or junction, or a Mass Ride hazard, keeps the road, your "
-                "level and your reason. A road suggestion also keeps the point on the road nearest "
-                "where you tapped; a junction suggestion keeps the junction; a Mass Ride hazard "
-                "keeps no spot. Signed in, your account is kept with it for the site’s admin only.",
+                "level and your reason. Signed in, your account is kept with it for the site’s "
+                "admin only.",
+                "A road suggestion also keeps the point on the road nearest where you tapped; a "
+                "junction suggestion keeps the junction; a Mass Ride hazard keeps no spot.",
+                "Once approved, a Mass Ride hazard is shown to everyone on the Mass Ride map, with "
+                "its level, its road and your reason, never who sent it.",
                 "The admin may post a suggestion as a poll on Discord. The poll names nobody.",
                 "Signed out, a suggestion keeps no account. To limit sends, your device is counted "
-                "by a one-way code made from your internet address and the day, deleted after 24 "
-                "hours. E-mail addresses and phone numbers are taken out of what you type.",
+                "by a one-way code made from your internet address and the day, deleted within 2 "
+                "days. Email addresses and phone numbers are taken out of what you type.",
                 "Sent from the end of a ride (a road that felt different from its rating, or a "
                 "road you found closed), a suggestion keeps the road and the day, never the time "
                 "or your path, and no account. Your device's count for the day keeps the road only "
-                "as a one-way code, deleted after 24 hours.",
-                "A survey spot’s answers keep the spot, the day, your answers and the time of day "
-                "only as a range you pick, such as AM rush (never the time), and no account. "
-                "They help rate the road: each night an AI rater (Anthropic's Claude) reads a "
-                "spot's recent answers, with no account, to re-rate it, and its answer is kept as "
-                "a draft. Where you are the only rider to answer a spot, your "
-                "answers could be matched to your done list by the spot alone.",
-                "A snow or ice report sent from a ride keeps the spot (to about 3 ft, 1 m), the "
-                "day (never the time) and the level you picked, and no account, signed in or not. "
-                "The app sends a random mark it makes each time it opens, so that two reports of "
-                "one spot from one phone count once; the server keeps only a scrambled form of "
-                "it, different on every report, that cannot link your reports to each other or "
-                "to you. "
-                "For a week the report is shown on the map to every rider, to about 36 ft (11 m), "
-                "with its "
-                "level and its age in days. It makes routes near it cost more, less each day, and "
-                "a report from today or yesterday makes a route through it planned for ice. After "
-                "that, for two years, a spot reported on several days counts a little as a place "
-                "that ices. A report that the spot is clear marks it cleared and takes it off the "
-                "map. Reports are deleted after two years. Opening the report menu sends your spot "
-                "once, to see whether there is a report to clear; it is not kept.",
+                "as a one-way code, deleted within 2 days.",
+                "A survey spot is a road riders are asked to check. An answer keeps the spot, the "
+                "day, your answers and a time range such as AM rush, never the time or your "
+                "account. A one-way code of your account and the spot, deleted within 2 days, "
+                "stops a second answer the same day.",
+                "Each night an AI rater (Anthropic's Claude) reads a spot's recent answers, with "
+                "no account, and may re-rate the road. Where a second check agrees, the new "
+                "rating goes on the map.",
+                "A snow or ice report keeps the spot (to about 3 ft, 1 m), the day (never the "
+                "time) and the level you picked, and no account, signed in or not.",
+                "For a week, every rider sees a report on the map, to about 36 ft (11 m). Reports "
+                "are deleted after two years.",
+                "Opening the report menu sends your spot once, to see whether there is a report "
+                "to clear; it is not kept.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
                 "position, the day (not the time) and your note. It stays on your device, and with "
                 "your account when signed in. RouteMaker shows which city or county 311 website "
-                "takes it; you "
-                "send it yourself.",
+                "takes it; you send it yourself.",
                 "Ride posts (Featured routes) are the site owner’s own write-ups of rides. Their "
                 "photos show where they were taken. If you are in one and want it removed or "
                 "blurred, contact the owner and it will be.",
-                "Send feedback (Settings, About) passes what you type to the site’s owner on "
-                "Discord, with the app’s version, your browser’s name, the ride type, the language "
-                "and whether you were in Go or Plan. Never where you are. This site keeps none of "
-                "it; Discord keeps the post.",
+                "Send feedback (Settings, About) posts what you type to the project’s Discord "
+                "server, with the app’s version, your browser’s name, the ride type, the language "
+                "and whether you were in Go or Plan. Never where you are.",
+                "This site keeps none of your feedback; Discord keeps the post, and those who can "
+                "read that channel see it.",
             ]
+        )
+        + _details(
+            "Snow and ice reports (technical details)",
+            [
+                "A report shows with its level and its age in days. Routes near it cost more, "
+                "less each day; a report from today or yesterday plans a route through it for "
+                "ice.",
+                "For two years, a spot reported on several days counts a little as a place that "
+                "ices; then the reports are deleted. A report that the spot is clear marks it "
+                "cleared and takes it off the map.",
+                "The app sends a random mark it makes each time it opens, so that two reports "
+                "of one spot from one phone on one day count once.",
+                "The server keeps only a one-way digest of that mark and the report's own "
+                "random key, different on every report, so it cannot link your reports to each "
+                "other or to you. The mark itself is never kept.",
+            ],
         ),
     ),
     (
         "Who else is contacted",
         _p(
             "Your browser and the app talk only to this site: the map, place search and routing "
-            "run on the site’s own servers. The exceptions are Discord’s, Google’s or "
-            "Apple’s pages when you sign in, Garmin’s or Wahoo’s pages when you connect them, "
-            "links you choose to open, such as a street photo on Mapillary or a 311 website, and "
-            "a course file you hand to Garmin Connect."
+            "run on the site’s own servers."
+        )
+        + _p(
+            "The exceptions: Discord’s, Google’s or Apple’s pages when you sign in, Garmin’s or "
+            "Wahoo’s pages when you connect them, links you choose to open (such as a street "
+            "photo on Mapillary or a 311 website), and a course file you hand to Garmin Connect."
+        )
+        + _p(
+            "Spoken directions use your browser’s or phone’s own voice. Some voices run online "
+            "at the browser’s or phone’s maker (Google’s voices in Chrome, for one), so the "
+            "words of each direction may go there."
         )
         + _p("The site’s server contacts, with nothing about you:")
         + _ul(
             [
                 "Mapillary, for a street photo: a small box around a point on the road, never "
                 "your position.",
-                "WMATA, for live trains, buses and elevator outages.",
+                "WMATA and other transit agencies’ live feeds, for trains, buses and elevator "
+                "outages.",
                 "The National Weather Service and Open-Meteo, for weather alerts, rain and the "
-                "hourly forecast (heat, cold, wind, storms) along your route: points on it "
-                "rounded to about 0.7 mi (1.1 km), never your exact "
-                "position. The answers are kept 2 minutes, by the rounded point only.",
+                "hourly forecast along your route: points on it rounded to about 0.7 mi (1.1 km), "
+                "never your exact position. Answers are kept 2 minutes, by the rounded point.",
                 "NOAA, for tide times where your route runs by tidal water: asked by tide "
-                "station only, never a place. To find the nearest station, the server reads "
-                "points along your route every 0.25 mi (400 m), to about 36 ft (11 m); it "
-                "keeps and logs none of them.",
+                "station only. To find the station, the server reads points along your route "
+                "every 0.25 mi (400 m); it keeps and logs none of them.",
                 "The bikeshare operator’s public feeds, for docks and bikes.",
-                "The National Park Service and DC’s road-closure notices, for closures.",
-                "Discord, to finish your sign-in and for the bot.",
+                "Road, park and transit agencies’ closure notices, and OpenStreetMap, for "
+                "closures and roadworks.",
+                "The Census Bureau, when an AI assistant app asks who lives along a route: up to "
+                "20 points along that route.",
+                "Discord, to finish your sign-in, for the bot, and for feedback you send.",
                 "Google or Apple, to finish a sign-in with them.",
             ]
         )
@@ -465,45 +544,48 @@ SECTIONS: list[tuple[str, str]] = [
             "Where you connect Wahoo, the server also contacts Wahoo, with your Wahoo sign-in "
             "token and a route you choose to send: its course file with turn cues, its name, "
             "start, distance, climb and descent."
-        )
-        + _p(
-            "If you connect an AI assistant app, the routes it plans go to that app and its "
-            "maker, under their own privacy policy. It can plan routes and add them to My routes, "
-            "and read your saved routes when you ask it to plan from one (an app you connected "
-            "before it could do this cannot, until you connect it again). If you allow it when "
-            "you connect, it can also tag, archive and restore your saved routes, and when My "
-            "routes is full, a route it saves replaces your longest-archived one; otherwise it "
-            "cannot change or delete them. When you ask about light and weather for a ride, it "
-            "uses the same weather check as Ride. Each route it plans gets a link that opens it, "
-            "and a GPX download link if asked, which anyone with the link can open. Both work "
-            "for a week. Disconnecting the app in Settings, or signing out everywhere, deletes its "
-            "unsaved routes at once, and their links stop working."
         ),
     ),
     (
         "Cookies and your device",
         _p(
             "Two cookies, both needed for the site to work: one keeps you signed in, one protects "
-            "forms. No advertising or tracking cookies. RouteMaker does not track you across "
-            "websites, sell your data or share it for advertising, so there is nothing for Do Not "
-            "Track or Global Privacy Control to switch off."
-            " A sign-in ends after 30 days unused, or after 90 days. Sign out ends it on the "
-            "server at once; Sign out everywhere, beside it "
-            "in Settings, Account, ends every sign-in to your account on every device, and "
-            "disconnects your AI assistant apps."
+            "forms. No advertising or tracking cookies."
         )
         + _p(
-            "Your browser or the app keeps your settings, Home, your last location (to about 0.6 "
-            "mi, 1 km, so the map opens there), weight, offline routes and 311 log "
-            "until you clear its storage, and the last few places you picked in search for 30 "
-            "days after each was last picked. While you are signed in it also keeps a copy of "
-            "your account's Home, Work and favorites, for searching with no signal, removed "
-            "when you sign out. A ride in progress (its planned route, not where you "
-            "rode) is kept so it can resume, with the link and key of a ride you follow, until End "
-            "ride or Not now; after 12 hours it is no longer offered, and it is removed the next "
-            "time the app opens. The Android app "
-            "also keeps the site address. It has no analytics or crash reporting, and its data "
-            "is left out of phone backups."
+            "RouteMaker does not track you across websites, sell your data or share it for "
+            "advertising, so there is nothing for Do Not Track or Global Privacy Control to "
+            "switch off."
+        )
+        + _p(
+            "A sign-in ends after 30 days unused, or after 90 days. Sign out ends it on the "
+            "server at once. Sign out everywhere (Settings, Account) ends every sign-in to your "
+            "account on every device, and disconnects your AI assistant apps."
+        )
+        + _p("Your browser or the app keeps, until you clear its storage:")
+        + _ul(
+            [
+                "your settings, Home, weight, offline routes, 311 log and which survey spots you "
+                "answered;",
+                "your last location, to about 0.7 mi (1.1 km), so the map opens there; it is never "
+                "sent;",
+                "the last few places you picked in search, for 30 days after each was last picked;",
+                "while you are signed in, a copy of your account's Home, Work and favorites, for "
+                "searching with no signal, removed when you sign out;",
+                "a ride in progress, so it can resume: its planned route and its totals so far "
+                "(distance, time, climb and the streets ridden), never your GPS track, with the "
+                "link and key of a ride you follow;",
+                "the map along your last ride’s route, for riding with no signal, for 24 hours;",
+                "in the Android app, the site address.",
+            ]
+        )
+        + _p(
+            "A ride in progress is kept until End ride or Not now; after 12 hours it is no longer "
+            "offered, and it is removed the next time the app opens."
+        )
+        + _p(
+            "The Android app has no analytics or crash reporting, and its data is left out of "
+            "phone backups."
         ),
     ),
     (
@@ -513,7 +595,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "The access logs keep the time, the page asked for without its query, the result, "
                 "its size, how long it took and the browser’s name.",
                 "No internet address, and no request body, so no route points or positions.",
-                "Map tile requests show which area was viewed.",
+                "Map tile requests are logged without which part of the map was viewed.",
                 "The app’s own logs are capped in size, so old lines are overwritten.",
                 "When a request fails, an error log may keep more of it, including the internet "
                 "address, until the size-capped log writes over it.",
@@ -530,18 +612,22 @@ SECTIONS: list[tuple[str, str]] = [
         _ul(
             [
                 "What you save with your account: until you delete it, or the account.",
-                "Group and Mass Ride positions, alerts and a leader's path: 2 minutes. Nothing "
-                "about a ride is kept longer.",
+                "Group and Mass Ride positions, alerts and a leader's path: 2 minutes. No "
+                "position or alert is kept longer.",
                 "Shared links: as above.",
+                "Survey answers: kept, as the map's evidence. They hold no account. The one-way "
+                "code that stops a second answer the same day: within 2 days.",
+                "Snow and ice reports: two years.",
                 "Daily totals of how often each tool is used: kept. They hold no route, place, "
                 "account or time of day.",
                 "Database backups: one a night, encrypted, the last seven kept, so deleted data "
                 "leaves them within a week, or, if backups fail for longer, with the next one "
-                "that succeeds. Copies taken just before RouteMaker is updated are not encrypted, "
-                "and are kept on the server for less than a week. Sign-ins, request limits, the "
-                "Discord role list and Garmin and Wahoo connections are left out of them.",
+                "that succeeds.",
+                "Copies taken just before RouteMaker is updated are not encrypted, and are kept "
+                "on the server for less than a week. Sign-ins, request limits, the Discord role "
+                "list and Garmin and Wahoo connections are left out of backups.",
                 "Suggestions already decided stay as the map’s history, with nothing linking "
-                "them to you once your account is deleted.",
+                "them to you once your account is deleted, in the audit log too.",
                 "A note that an account was deleted, and when, under an account number, so a "
                 "deleted account cannot be mistaken for a new one.",
             ]
@@ -574,22 +660,26 @@ SECTIONS: list[tuple[str, str]] = [
         "Your rights",
         _p(
             "You can ask for a copy of what RouteMaker holds about you, in a reusable format, ask "
-            "for it to be corrected or deleted, or ask that it stop or limit using it. Write to "
-            "the contact below; you get an answer within 30 days, and asking never changes how "
-            "RouteMaker treats you. If you disagree with the answer, reply asking for another "
-            "look, and you get a second answer within 45 days. In the EU or UK you may also "
-            "complain to your data protection authority."
-        ),
+            "for it to be corrected or deleted, or ask that it stop or limit using it."
+        )
+        + _p(
+            "Write to the contact below; you get an answer within 30 days, and asking never "
+            "changes how RouteMaker treats you. If you disagree with the answer, reply asking for "
+            "another look, and you get a second answer within 45 days."
+        )
+        + _p("In the EU or UK you may also complain to your data protection authority."),
     ),
     (
         "Children",
         _p(
             "RouteMaker is not meant for children under 13, and does not knowingly collect their "
             "data. If you believe a child has given RouteMaker data, contact the owner and it will "
-            "be deleted. Where the app mentions kids or children (such as how comfortable a "
-            "road is for children, or a cargo bike carrying them), it is meant for parents, "
-            "guardians and other caretakers planning rides for the children in their care, "
-            "not for the children themselves."
+            "be deleted."
+        )
+        + _p(
+            "Where the app mentions kids or children (such as how comfortable a road is for "
+            "children), it is meant for parents, guardians and other caretakers planning rides "
+            "for the children in their care, not for the children themselves."
         ),
     ),
     (
@@ -635,8 +725,8 @@ def hosting() -> str:
     the owner-run wording; then that it is all in the United States."""
     value = (getattr(settings, "PRIVACY_HOSTING", "") or "").strip()
     if not value:
-        return _p(HOSTING) + _p(IN_THE_US)
-    return _p(f"{HOSTING_LEAD}{value}{HOSTING_TAIL}") + _p(IN_THE_US)
+        return _p(HOSTING) + _p(OTHER_COMPANIES) + _p(IN_THE_US)
+    return _p(f"{HOSTING_LEAD}{value}{HOSTING_TAIL}") + _p(OTHER_COMPANIES) + _p(IN_THE_US)
 
 
 # The sections whose text is the deployment's, made at request time.

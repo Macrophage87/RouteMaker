@@ -10231,9 +10231,10 @@ def account_settings_save(request):
 # --- Survey spots (core.survey_spots; the owner, 2026-11-25) --------------------------------
 #
 # Stretches whose rating was a low-confidence call, for riders to check on the spot. The layer
-# and the connector read them signed out; a signed-in rider's answered spots are left out. An
-# answer needs an account (it is what hides the spot and makes the count); the answer row itself
-# keeps no account (core.models.SurveyAnswer).
+# and the connector read them signed out, the same list for everyone: the page leaves out the
+# spots answered on that device. An answer needs an account (it makes the count, the account's
+# only survey row, core.models.SurveyTally); the answer row itself keeps no account
+# (core.models.SurveyAnswer).
 
 
 class SurveyBoxIn(Schema):
@@ -10254,19 +10255,13 @@ class SurveyNearIn(Schema):
         return self
 
 
-def _survey_hide(request) -> frozenset[str]:
-    return survey_spots.done_ids(getattr(request, "user", None))
-
-
 @api.get("/survey/spots", summary="The survey spots in a map view")
 @decorate_view(ratelimit.rate_limited(ratelimit.SURVEY_SPOTS), same_site_only, errors_as_json)
 def survey_spots_in_view(request, params: Query[SurveyBoxIn]):
     if params.east <= params.west or params.north <= params.south:
         return _stress_error(400, "the view's west must be less than east, south less than north")
     try:
-        found = survey_spots.in_box(
-            params.west, params.south, params.east, params.north, _survey_hide(request)
-        )
+        found = survey_spots.in_box(params.west, params.south, params.east, params.north)
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     return _private(JsonResponse({"spots": found}))
@@ -10276,7 +10271,7 @@ def survey_spots_in_view(request, params: Query[SurveyBoxIn]):
 @decorate_view(ratelimit.rate_limited(ratelimit.SURVEY_SPOTS), same_site_only, errors_as_json)
 def survey_spots_near(request, params: Query[SurveyNearIn]):
     try:
-        found = survey_spots.near(params.lon, params.lat, params.miles, _survey_hide(request))
+        found = survey_spots.near(params.lon, params.lat, params.miles)
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     return _private(JsonResponse({"spots": found}))
@@ -10293,7 +10288,7 @@ def survey_spot_questions(request, spot_id: str):
         return _stress_error(503, "this server has no survey spots")
 
 
-@api.get("/me/survey", summary="The spots the signed-in rider has answered, and their count")
+@api.get("/me/survey", summary="The signed-in rider's survey count")
 @decorate_view(
     signed_in_only, same_site_editor, ratelimit.rate_limited(ratelimit.ME), errors_as_json
 )
@@ -10325,7 +10320,7 @@ def survey_answer(request):
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     if problem:
-        status = 409 if problem.startswith("you have already") else 400
+        status = 409 if problem == survey_spots.ANSWERED_TODAY else 400
         return _stress_error(status, problem, field="answers")
     return _private(JsonResponse(out))
 

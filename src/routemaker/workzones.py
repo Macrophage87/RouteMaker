@@ -1339,6 +1339,9 @@ class PlanZones:
     # The ride's map area has no closure source of its own (`core.workzones.SOURCE_AREAS`):
     # the route says closures are not checked there (review 2026-12-02, R5).
     unsourced: bool = False
+    # Its area's closures come only from the closure agent's pages (`core.workzones.pages_only`):
+    # the route says what is read there.
+    pages_only: bool = False
     excluded: list[Zone] = field(default_factory=list)
     # Closures that could not be excluded (near a point placed, or past the router's
     # limits): they are warned of as unknown-access closures are.

@@ -9,12 +9,13 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from django.apps import apps
 from django.test import Client
 from test_accounts import addr, send, signed_in
 from test_segment_info_api import insert
 
 from core import survey_spots
-from core.models import SurveyAnswer, SurveyDone
+from core.models import SurveyAnswer, SurveyAnswerCode, SurveyDaySalt, SurveyTally, User
 
 db = pytest.mark.django_db
 
@@ -93,35 +94,89 @@ class TestAnswers:
         client.cookies["csrftoken"] = token
         r = answer(client, token, when="today")
         assert r.status_code == 401, "signed_in_only, not only the CSRF check, refuses it"
-        assert not SurveyAnswer.objects.exists() and not SurveyDone.objects.exists()
+        assert not SurveyAnswer.objects.exists() and not SurveyTally.objects.exists()
 
-    def test_an_answer_is_kept_without_the_account_and_hides_the_spot(self, spots) -> None:
+    def test_an_answer_is_kept_without_the_account(self, spots) -> None:
         client, user, csrf = signed_in()
         r = answer(client, csrf, when="today", time="pm_rush", traffic="steady")
-        assert r.status_code == 200 and r.json() == {"done": ["s101"], "count": 1}
+        assert r.status_code == 200
+        assert r.json() == {"answered": 1, "count": 1, "done": []}
         row = SurveyAnswer.objects.get()
         assert row.answers == {"when": "today", "time": "pm_rush", "traffic": "steady"}
         assert not hasattr(row, "user_id"), "an answer keeps no account"
         assert isinstance(row.pk, uuid.UUID), "a random key: no matching by id order"
+        # Everyone gets the same list: the page leaves out the spots answered on that device.
         got = client.get("/api/survey/spots", BOX, **addr()).json()["spots"]
-        assert [s["id"] for s in got] == ["s202"], "answered spots no longer show for them"
-        other, _u, _c = signed_in()
-        got = other.get("/api/survey/spots", BOX, **addr()).json()["spots"]
-        assert len(got) == 2, "but still show for everyone else"
+        assert [s["id"] for s in got] == ["s101", "s202"]
+
+    def test_no_row_keeps_an_account_with_a_spot(self, spots) -> None:
+        client, user, csrf = signed_in()
+        answer(client, csrf, when="today", traffic="steady")
+        answer(client, csrf, spot="s202", when="month", bike_lane="painted")
+        # Every table that points at an account: none holds a spot id beside it.
+        for model in apps.get_app_config("core").get_models():
+            to_user = [
+                f.name
+                for f in model._meta.concrete_fields
+                if f.is_relation and f.related_model is User
+            ]
+            if not to_user:
+                continue
+            for row in model.objects.values():
+                text = str(row)
+                assert "s101" not in text and "s202" not in text, model.__name__
+        assert SurveyTally.objects.filter(user=user).values("answered", "counted").get() == {
+            "answered": 2,
+            "counted": 1,
+        }
 
     def test_only_today_counts(self, spots) -> None:
         client, user, csrf = signed_in()
         answer(client, csrf, when="month", traffic="quiet")
         r = answer(client, csrf, spot="s202", when="today", bike_lane="painted")
-        assert r.json() == {"done": ["s101", "s202"], "count": 1}
+        assert r.json() == {"answered": 2, "count": 1, "done": []}
         assert client.get("/api/me/survey", **addr()).json()["count"] == 1
 
-    def test_a_spot_is_answered_once(self, spots) -> None:
+    def test_one_answer_per_spot_per_day(self, spots) -> None:
         client, user, csrf = signed_in()
-        answer(client, csrf, when="today", traffic="quiet")
+        assert answer(client, csrf, when="today", traffic="quiet").status_code == 200
         r = answer(client, csrf, when="today", traffic="heavy")
         assert r.status_code == 409
-        assert SurveyAnswer.objects.count() == 1 and SurveyDone.objects.count() == 1
+        assert SurveyAnswer.objects.count() == 1
+        assert SurveyTally.objects.values("answered", "counted").get() == {
+            "answered": 1,
+            "counted": 1,
+        }
+        # Another spot, and another rider at the same spot, are answered as usual.
+        assert answer(client, csrf, spot="s202", when="today").status_code == 200
+        other, _u, other_csrf = signed_in()
+        assert answer(other, other_csrf, when="today").status_code == 200
+
+    def test_the_day_s_code_names_no_account_or_spot(self, spots) -> None:
+        client, user, csrf = signed_in()
+        answer(client, csrf, when="today", traffic="quiet")
+        (row,) = SurveyAnswerCode.objects.values()
+        assert set(row) == {"code", "day"}, "a one-way code and its day, nothing else"
+        assert "s101" not in row["code"] and str(user.pk) != row["code"]
+        assert len(row["code"]) == 64
+
+    def test_codes_and_salts_go_once_their_day_is_over(self, spots) -> None:
+        from datetime import timedelta
+
+        from core import report_log
+
+        client, user, csrf = signed_in()
+        answer(client, csrf, when="today", traffic="quiet")
+        today = report_log.today()
+        yesterday = today - timedelta(days=1)
+        SurveyAnswerCode.objects.update(day=yesterday)
+        SurveyDaySalt.objects.update(day=yesterday)
+        assert survey_spots.prune(today) == 1
+        assert not SurveyAnswerCode.objects.exists() and not SurveyDaySalt.objects.exists()
+        # A new day, a new salt: the same rider may answer the spot again.
+        assert answer(client, csrf, when="today", traffic="heavy").status_code == 200
+        assert SurveyTally.objects.get().answered == 2
+        assert SurveyDaySalt.objects.get().day == today
 
     @pytest.mark.parametrize(
         "answers",
@@ -136,7 +191,7 @@ class TestAnswers:
         client, user, csrf = signed_in()
         r = send(client, "post", "/api/survey/answer", {"spot": "s101", "answers": answers}, csrf)
         assert r.status_code == 400
-        assert not SurveyAnswer.objects.exists() and not SurveyDone.objects.exists()
+        assert not SurveyAnswer.objects.exists() and not SurveyTally.objects.exists()
 
     def test_an_unknown_spot_is_refused(self, spots) -> None:
         client, user, csrf = signed_in()
@@ -146,11 +201,11 @@ class TestAnswers:
         client, user, _csrf = signed_in()
         assert answer(client, None, when="today").status_code == 403
 
-    def test_the_done_list_goes_with_the_account(self, spots) -> None:
+    def test_the_count_goes_with_the_account(self, spots) -> None:
         client, user, csrf = signed_in()
         answer(client, csrf, when="today")
         user.delete()
-        assert not SurveyDone.objects.exists()
+        assert not SurveyTally.objects.exists()
         assert SurveyAnswer.objects.count() == 1, "the answer itself stays: it names no one"
 
 
@@ -164,3 +219,32 @@ def test_a_host_without_spots_says_so(client, monkeypatch) -> None:
     assert client.get("/api/survey/spots", BOX, **addr()).status_code == 503
     near = {"lat": 38.9, "lon": -77.0, "miles": 1}
     assert client.get("/api/survey/near", near, **addr()).status_code == 503
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_kept_done_lists_become_counts() -> None:
+    """The migration keeps each account's count and drops which spots it answered."""
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    def migrate(target):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(target or executor.loader.graph.leaf_nodes("core"))
+
+    _client, user, _csrf = signed_in()
+    try:
+        migrate([("core", "0083_network_figure_views")])
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO survey_done (user_id, spot_id, counted) VALUES (%s, %s, %s)",
+                [(user.pk, "s101", True), (user.pk, "s202", False), (user.pk, "s303", True)],
+            )
+        migrate(None)
+        row = SurveyTally.objects.get(user=user)
+        assert (row.answered, row.counted) == (2 + 1, 2)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT to_regclass('survey_done')")
+            assert cursor.fetchone() == (None,), "the per-spot rows are gone"
+    finally:
+        migrate(None)

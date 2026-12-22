@@ -834,6 +834,7 @@ if [ "$installed" = 0 ] && [ "$safety" = 1 ]; then
 		--exclude-table-data='*.django_session' --exclude-table-data='*.rate_limit_window' \
 		--exclude-table-data='*.stress_tile_cache' --exclude-table-data='*.bikeshare_feed_cache' \
 		--exclude-table-data='*.signed_out_send' --exclude-table-data='*.garmin_link' \
+		--exclude-table-data='*.survey_answer_code' --exclude-table-data='*.survey_day_salt' \
 		--exclude-table-data='*.wahoo_link' \
 		</dev/null >"$dump")
 fi
