@@ -261,3 +261,72 @@ def test_wv_layers_install_and_load(tmp_path) -> None:
 
 def test_both_are_state_layers_held_to_state_roads() -> None:
     assert {A.DELDOT_AGENCY, A.WVDOH_AGENCY} <= A.STATE_ROAD_AGENCIES
+
+
+# Morgantown (western-md-pittsburgh, served and rated without WVDOH) and a line running from
+# Davis (also served) west into Randolph County (the west-virginia area).
+MORGANTOWN = [[-79.9600, 39.6300], [-79.9600, 39.6350]]
+DAVIS_WEST = [[-79.4400, 39.0500], [-79.6000, 39.0500]]
+
+
+def test_wv_rows_stay_off_ground_already_served(tmp_path) -> None:
+    """A WVDOH box reaches western-md-pittsburgh's Morgantown and Davis: the install keeps a
+    record near Charleston, drops one in Morgantown, and keeps only the west-virginia part of
+    one crossing out of Davis, for road facts and counts alike."""
+    module = script()
+    assert module.clip_to_own_ground("wvdoh", US119_NB) == [US119_NB]
+    assert module.clip_to_own_ground("wvdoh", MORGANTOWN) == []
+    (piece,) = module.clip_to_own_ground("wvdoh", DAVIS_WEST)
+    assert piece[-1] == DAVIS_WEST[-1] and -79.6 < piece[0][0] < -79.44
+    # Agencies with no area of their own are installed wherever their files reach.
+    assert module.clip_to_own_ground("vdot", MORGANTOWN) == [MORGANTOWN]
+    speed = write(
+        tmp_path / "wvdoh-speed-1.geojson",
+        [
+            feature(1, US119_NB, **wv(SPEED_LIMIT_MPH=55)),
+            feature(2, MORGANTOWN, **wv("06100730000", SPEED_LIMIT_MPH=25)),
+        ],
+    )
+    run = install(tmp_path, "--wvdoh", speed)
+    reference = tmp_path / "data" / "reference"
+    assert (reference / "roadway.json").exists(), run.stderr
+    ids = {block.feature_id for block in ReferenceData.load_road_blocks(reference / "roadway.json")}
+    assert ids == {"wvdoh-1-1-0"}
+    counts = tmp_path / "wvdoh-aadt-1.geojson"
+    write(
+        counts,
+        [
+            feature(1, CR_00, **wv("02000640000", AADT=5000, AADT_YEAR="2024")),
+            feature(2, MORGANTOWN, **wv("06100730000", AADT=9000, AADT_YEAR="2024")),
+        ],
+    )
+    rows = module.volume_rows(counts, "wvdoh", None, "AADT")
+    assert [row["aadt"] for row in rows] == [5000]
+
+
+def test_a_maryland_section_in_two_box_files_is_installed_once(tmp_path) -> None:
+    """MDOT SHA is fetched per box (home and Eastern Shore): a section in both files is one
+    count line, and the home file's rows are what they were before the shore was fetched."""
+    module = script()
+    section = {"AADT": 12000, "AADT_2023": 11000, "LOC_ERROR": None}
+    kent = [[-76.10, 38.97], [-75.95, 38.97]]
+    annapolis = [[-76.49, 38.98], [-76.48, 38.98]]
+    # Two parts of one section under one object id, in one file, stay two lines.
+    home = write(
+        tmp_path / "mdot-sha-aadt.geojson",
+        [
+            feature(7, kent, **section),
+            feature(8, annapolis, **section),
+            feature(8, kent, **section),
+        ],
+    )
+    shore = write(tmp_path / "mdot-sha-aadt-shore.geojson", [feature(7, kent, **section)])
+    alone = module.volume_rows(tmp_path / "mdot-sha-aadt.geojson", "mdot-sha", 2024, "AADT")
+    seen: set = set()
+    first = module.volume_rows(tmp_path / "mdot-sha-aadt.geojson", "mdot-sha", 2024, "AADT", seen)
+    second = module.volume_rows(
+        tmp_path / "mdot-sha-aadt-shore.geojson", "mdot-sha", 2024, "AADT", seen
+    )
+    assert first == alone and len(first) == 3
+    assert second == []
+    assert home and shore

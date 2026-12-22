@@ -4373,36 +4373,53 @@ Each area's state road layers are fetched once per box (the owner's go per downl
   `--vdot-speed` and `--vdot-lanes`. Its speed layer holds VDOT's roads only: the independent
   cities (Norfolk, Virginia Beach, Roanoke, Lynchburg) keep OSM's speeds.
 - **DelDOT** (FirstMap; `routemaker.agency_roads.parse_deldot`, `deldot_count`; docs/SOURCES.md,
-  "DelDOT road inventory"), over `maryland-delaware.json`'s first box:
+  "DelDOT road inventory"), over `maryland-delaware.json`'s first box, into `~/rmdata/datasets/deldot`:
 
       F=https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation
       python3 scripts/fetch_agency_layer.py --slug deldot-speed --layer $F/DE_Roadways_Main/MapServer/15 \
-          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot-YYYYMMDD --credit DelDOT
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot --credit DelDOT
       python3 scripts/fetch_agency_layer.py --slug deldot-lanes --layer $F/DE_Roadways_Main/MapServer/20 \
-          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot-YYYYMMDD --credit DelDOT
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot --credit DelDOT
       python3 scripts/fetch_agency_layer.py --slug deldot-aadt --layer $F/DE_Assets/MapServer/10 \
-          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot-YYYYMMDD --credit DelDOT
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot --credit DelDOT
 
-  installed as `--deldot .../deldot-speed.geojson --deldot .../deldot-lanes.geojson` and
-  `--volume /data/reference/inputs/deldot/deldot-aadt.geojson --volume-source deldot
-  --aadt-property CURRENT_AADT` (the files copied under the inputs folder as for MDOT SHA's counts). Only
-  limits sourced "Posted Signage" or "Resolution" are read: the layer holds the Code's defaults too.
+  Only limits sourced "Posted Signage" or "Resolution" are read: the layer holds the Code's
+  defaults too.
 - **WVDOH** (`Publication_LRS`; `parse_wvdoh`, `wvdoh_count`; docs/SOURCES.md, "WVDOH road
-  inventory"), over each box of `west-virginia.json`, current records only:
+  inventory"), over each box of `west-virginia.json`, current records only, into
+  `~/rmdata/datasets/wvdoh`:
 
       W=https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer
       python3 scripts/fetch_agency_layer.py --slug wvdoh-speed-1 --layer $W/63 --where "RH_TO_DATE IS NULL" \
-          --bbox=-82.67,37.18,-79.4,39.72 --out-dir ~/rmdata/datasets/wvdoh-YYYYMMDD --credit WVDOH
+          --bbox=-82.67,37.18,-79.4,39.72 --out-dir ~/rmdata/datasets/wvdoh --credit WVDOH
 
   and the same for `wvdoh-lanes-1` (`$W/74`), `wvdoh-surface-1` (`$W/70`) and `wvdoh-aadt-1`
-  (`$W/2`), then `-2` of each with `--bbox=-80.89,39.72,-80.52,40.66`; installed as `--wvdoh`
-  (speed, lanes, surface) and `--volume /data/reference/inputs/wvdoh/wvdoh-aadt-1.geojson --volume-source
-  wvdoh --aadt-property AADT` (and `-2`). Not fetched over `western-md-pittsburgh`'s West Virginia counties, whose
-  roads were rated without it (an owner's call before that changes).
-- **MDOT SHA counts** over the Eastern Shore: the `mdot-sha-aadt` fetch under "Maryland traffic
-  counts" with `--slug mdot-sha-aadt-shore --bbox=-76.6,37.88,-75.03,39.86`, installed as one more
-  `--volume /data/reference/inputs/mdot-sha-aadt-shore/mdot-sha-aadt-shore.geojson
-  --volume-source mdot-sha --volume-year 2024 --aadt-property AADT`.
+  (`$W/2`), then `-2` of each with `--bbox=-80.89,39.72,-80.52,40.66`. Those boxes reach
+  `western-md-pittsburgh`'s West Virginia counties (Morgantown, Davis), whose roads were rated
+  without WVDOH: the install keeps DelDOT's and WVDOH's rows only inside their own area's
+  outline (`install_reference_data.AGENCY_AREAS`), so nothing lands on ground already served.
+- **MDOT SHA counts** over the Eastern Shore and southern St. Mary's: the `mdot-sha-aadt` fetch
+  under "Maryland traffic counts", twice, so neither box reaches the home box:
+  `--slug mdot-sha-aadt-shore --bbox=-76.02,37.88,-75.03,39.86` and
+  `--slug mdot-sha-aadt-stmarys --bbox=-76.6,37.88,-76.02,38.2`, with
+  `--out-dir ~/rmdata/datasets/mdot-sha-aadt-new`. A section in two files is installed once
+  (by its object id).
+
+Copy each folder under the inputs folder, as for MDOT SHA's counts:
+
+    for d in deldot wvdoh mdot-sha-aadt-new; do
+      sudo mkdir -p "$DATA_ROOT/reference/inputs/$d" && sudo cp -r ~/rmdata/datasets/$d/* "$DATA_ROOT/reference/inputs/$d/" \
+        && sudo chown -R 10001:10001 "$DATA_ROOT/reference/inputs/$d" && sudo chmod -R a+rX "$DATA_ROOT/reference/inputs/$d"
+    done
+
+and install them with the layers already in use:
+
+    --deldot /data/reference/inputs/deldot/deldot-speed/deldot-speed.geojson --deldot /data/reference/inputs/deldot/deldot-lanes/deldot-lanes.geojson
+    --wvdoh /data/reference/inputs/wvdoh/wvdoh-speed-1/wvdoh-speed-1.geojson   (and lanes, surface; -1 and -2)
+    --volume /data/reference/inputs/deldot/deldot-aadt/deldot-aadt.geojson --volume-source deldot --aadt-property CURRENT_AADT
+    --volume /data/reference/inputs/wvdoh/wvdoh-aadt-1/wvdoh-aadt-1.geojson --volume-source wvdoh --aadt-property AADT   (and -2)
+    --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-shore/mdot-sha-aadt-shore.geojson --volume-source mdot-sha --volume-year 2024 --aadt-property AADT
+    --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-stmarys/mdot-sha-aadt-stmarys.geojson --volume-source mdot-sha --volume-year 2024 --aadt-property AADT
 
 DelDOT's and WVDOH's lanes and speeds are held to the state road classes, as VDOT's are
 (`agency_roads.STATE_ROAD_AGENCIES`), though both inventory county and subdivision streets too.
