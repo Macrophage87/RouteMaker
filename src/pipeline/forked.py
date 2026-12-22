@@ -17,7 +17,7 @@ heap among everything else, so a task that reads the extract's own objects copie
 the pages of everything it reads: measured on the rebuild box, four conflation workers
 reading the ways' lines added 15 GB to an 11.8 GB process (memory lens, 2026-12-22). A
 task that reads much should read a packed copy made before the fork, with no Python
-object per item (`pipeline.conflation._WayView`, and `will_fork` to make it only when it
+object per item (`pipeline.conflation.WayView`, and `will_fork` to make it only when it
 will be read). The cyclic collector is frozen across the fork (`gc.freeze`) so a child's
 collection does not walk, and so copy, the whole inherited heap.
 
@@ -170,7 +170,7 @@ def run_apart(task: Callable[[], T], deadline: float | None = None) -> T:
 def will_fork(count: int, workers: int, min_items: int | None = None) -> bool:
     """Whether `map_slices` with these arguments measures the slices in forked children
     rather than in one call here, so a caller can pack what the children read first
-    (`pipeline.conflation._WayView`) only when they will read it."""
+    (`pipeline.conflation.WayView`) only when they will read it."""
     if min_items is None:
         min_items = MIN_PARALLEL_ITEMS
     return worker_cap(workers) > 1 and count >= max(min_items, 2) and not _in_child and can_fork()
