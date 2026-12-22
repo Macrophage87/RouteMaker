@@ -197,9 +197,8 @@ Virginia, Greater Pittsburgh and Southwest Florida), where you download or delet
         ("""in the background about twice a day (our default), and downloads only an area that changed; never on mobile data or
 with a data saver on, where the browser says so, though opening Settings still updates them.""",
          """in the background about twice a day (our default), and downloads only an area that changed, on Wi-Fi or a computer.
-On mobile data, with a data saver on, or on an iPhone (which does not say how it is connected), Go and Plan say
-<strong>Map for no signal is out of date</strong> instead, with Update and its size; closing it hides it until a
-newer map comes.""", 1),
+On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
+instead, with Update; Close hides it until a newer map.""", 1),
     ],
 }
 

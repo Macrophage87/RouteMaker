@@ -3183,7 +3183,7 @@ class RerateDraft(models.Model):
     class Status(models.TextChoices):
         AGREED = "agreed", "Rater and skeptic agree"
         DISPUTED = "disputed", "The skeptic disagrees"
-        APPLIED = "applied", "Applied to the live map"
+        APPLIED = "applied", "Applied to the map"
         EXPORTED = "exported", "Written to an override file"
         SUPERSEDED = "superseded", "A newer draft answers the road"
         # A person's or a rebuild's later level on the road won (`rerate_agent.apply_agreed`).

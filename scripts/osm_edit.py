@@ -125,7 +125,7 @@ ALLOWED_KEYS = frozenset(
         # members with no name, so an agency closure "between" two roads could not be drawn).
         # Only added to a way that has none; never changed or removed.
         "name",
-        # A trail's blaze seen on the spot (owner 2026-12-21, CREW Flint Pen Strand). The map
+        # A trail's blaze seen on the spot (the owner's rule, v0.46.0). The map
         # draws the name in it (trail_routes.own_blaze). Way only; never removed.
         "trailblazed",
         "trailblazed:colour",

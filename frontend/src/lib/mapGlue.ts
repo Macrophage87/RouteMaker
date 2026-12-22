@@ -319,7 +319,7 @@ export function setStressPalette(
   if (map.getLayer(MTB_OVERVIEW_LAYER_ID)) {
     for (const [name, value] of Object.entries(mtbOverviewPaint())) map.setPaintProperty(MTB_OVERVIEW_LAYER_ID, name, value);
   }
-  // The trail names (2026-10-10): an unrated trail's grey follows its line's with the accessibility switch.
+  // The trail names (2026-10-10): an unblazed name's grey darkens with the accessibility switch, as a street name's.
   if (map.getLayer(MTB_LABEL_LAYER_ID)) {
     map.setPaintProperty(MTB_LABEL_LAYER_ID, "text-color", mtbLabelColor());
   }

@@ -51,7 +51,7 @@ class Migration(migrations.Migration):
                 choices=[
                     ("agreed", "Rater and skeptic agree"),
                     ("disputed", "The skeptic disagrees"),
-                    ("applied", "Applied to the live map"),
+                    ("applied", "Applied to the map"),
                     ("exported", "Written to an override file"),
                     ("superseded", "A newer draft answers the road"),
                     ("replaced", "A later decision replaced it"),

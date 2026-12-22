@@ -1292,11 +1292,10 @@ def riding_rows(row: dict) -> list[dict]:
 
 BUS_LANE_LABEL = "Bus lane"
 BUS_LANE_DETAIL = (
-    f"Source: DDOT's bus lanes layer ({bus_lanes.LAYER_URL}); bikes, e-bikes and scooters may "
-    f"use the District's bus lanes by DDOT's rule ({bus_lanes.RULE_URL}). DDOT's bike lane "
-    "record does not list bus lanes, so its Bike lane line can say none here. Where DDOT names "
-    "a direction, its lane is shown only on the ways carrying traffic that way. Shown for "
-    "information: it does not change the level."
+    f"Source: DDOT's bus lanes layer ({bus_lanes.LAYER_URL}). Bikes, e-bikes and scooters may "
+    f"use DC bus lanes ({bus_lanes.RULE_URL}). DDOT's bike lane record leaves bus lanes out, so "
+    "Bike lane can say none. A one-direction lane shows only on ways going that way. "
+    "Information only: the level is unchanged."
 )
 
 

@@ -2030,12 +2030,12 @@ export function mtbLevelColor(strong = accessibilityOn()) {
 }
 
 /**
- * The names' text colour: the trail's blaze (BLAZE_LABEL), else the street names' color. Not the level's colour: the
- * levels are green, blue, black and red like the blazes, so an unblazed blue trail's name would read as a blue blaze.
- * The line and sign still show the level.
+ * The names' text colour: the trail's blaze (BLAZE_LABEL), else the street names' color (darker with the accessibility
+ * switch, as theirs). Not the level's colour: the levels are green, blue, black and red like the blazes, so an unblazed
+ * blue trail's name would read as a blue blaze. The line and sign still show the level.
  */
-export function mtbLabelColor() {
-  return blazeTextColor(ROAD_LABEL.color);
+export function mtbLabelColor(strong = accessibilityOn()) {
+  return blazeTextColor(strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
 }
 
 /** The names' layer (2026-10-10): along each named mountain-bike trail, from zoom 15, thinned by collision. */
@@ -2057,7 +2057,7 @@ export function mtbLabelLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
         "text-max-angle": MTB_LABEL.maxAngle,
         "text-padding": MTB_LABEL.padding,
       },
-      paint: { "text-color": mtbLabelColor(), "text-halo-color": blazeHaloColor(MTB_LABEL.halo), "text-halo-width": MTB_LABEL.haloWidth },
+      paint: { "text-color": mtbLabelColor(strong), "text-halo-color": blazeHaloColor(MTB_LABEL.halo), "text-halo-width": MTB_LABEL.haloWidth },
     },
   ];
 }

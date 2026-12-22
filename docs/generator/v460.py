@@ -24,6 +24,8 @@ v0.46.0 (Stephen, 2026-12-22, of re-rates a second rater agrees with: "Let's hav
 be logged"): the server applies them to the map that night (core/rerate_agent.py apply_agreed).
 """
 
+import re
+
 import common
 
 _CARD = """Tap one for its times and whether bikes may board (bus stops: with a transit ride type)."""
@@ -33,8 +35,12 @@ R_LIVE = {
     "using": [
         (
             _CARD,
-            """Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Where the
-agency publishes live arrivals, the card shows them, marked live; other times are scheduled.""",
+            """Tap one for its times and whether bikes may board (bus stops: with a transit ride type). """
+            + common.next_map(
+                "0.46.0",
+                "From the next map update, live arrivals show where the agency publishes them, marked live.",
+                "Live arrivals show where the agency publishes them, marked live.",
+            ),
             1,
         )
     ],
@@ -47,13 +53,28 @@ agency publishes live arrivals, the card shows them, marked live; other times ar
             1,
         )
     ],
+    # The live feeds are a new use of each agency's data (docs/releases/README.md: Acknowledgements).
+    "acknowledgements": [
+        (
+            """<td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables</td>""",
+            """<td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals</td>""",
+            1,
+        ),
+        ("""<td>VRE timetables</td>""", """<td>VRE timetables and live arrivals</td>""", 1),
+        (
+            """and incline timetables and bike rules; each plan names its agency</td>""",
+            """and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
+agency</td>""",
+            1,
+        ),
+    ],
 }
 
 R_MTB_AREAS = {
     "trails": [
         (
             """Trails show from zoom 12. In the Mountain Bike""",
-            """Trails show from zoom 12; farther out, a badge shows each trail area's length, a bar colored by difficulty and its park's name where the map has one: tap it to zoom in. In the Mountain Bike""",
+            """Trails show from zoom 12; farther out, each trail area has a badge (park name, miles, a bar by difficulty): tap it to zoom in. In the Mountain Bike""",
             1,
         )
     ],
@@ -74,11 +95,11 @@ R_BUS_ICON = {
 _PURPLE = """zoom 10, and from zoom 15 every other path's name is purple too."""
 _BLAZE = common.next_map(
     "0.46.0",
-    "From the next map update, trail names show in their blaze color where OpenStreetMap records it,"
-    " and directions and printed cue sheets show the blaze beside the trail's name."
+    "From the next map update, trail names show in their blaze color, and directions and cue sheets"
+    " show the blaze beside the name."
     " Unnamed blazed ways show as Unnamed Trail, Path or Road.",
-    "Trail names show in their blaze color where OpenStreetMap records it, and directions and printed"
-    " cue sheets show the blaze beside the trail's name."
+    "Trail names show in their blaze color, and directions and cue sheets show the blaze beside the"
+    " name."
     " Unnamed blazed ways show as Unnamed Trail, Path or Road.",
 )
 
@@ -112,12 +133,59 @@ R_RERATE = {
     "stress": [
         (
             """<p>Changes show at a later map update.</p>""",
-            """<p>Re-rated roads change overnight; routes catch up at the next map update. Other changes show at a
-    later map update.</p>""",
+            """<p>Re-rated roads change on the map overnight, and in routes with the map's following update. Other
+    changes show at a later map update.</p>""",
             1,
         )
     ],
 }
+
+
+# Census places and Pennsylvania's county subdivisions place the 311 log's towns (#1832; docs/SOURCES.md).
+R_311_TOWNS = {
+    "acknowledgements": [
+        (
+            """where signals take the cities' shorter waits</td>""",
+            """where signals take the cities' shorter waits. Places and Pennsylvania's county subdivisions, 2023: the towns
+whose own 311 website takes a problem you log</td>""",
+            1,
+        )
+    ],
+}
+
+
+# DDOT's bus lanes in the road panel (#1822): a segment column, so from the next map update.
+# Furth et al. (2026) also gives the raters' blind-entry flag (docs/stress/literature.md).
+R_BUS_LANES = {
+    "using": [
+        (
+            """; it does not change the level either.""",
+            """; it does not change the level either."""
+            + common.next_map(
+                "0.46.0",
+                " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.",
+                " DDOT's bus lanes show too, and that bikes may use them; information only.",
+            ),
+            1,
+        )
+    ],
+    "acknowledgements": [
+        (
+            """The wait for a gap our junction raters are given</td>""",
+            """The wait for a gap, and blind entry at side path crossings, for our junction raters</td>""",
+            1,
+        )
+    ],
+}
+
+
+def _cite_live(html: str) -> str:
+    """The live arrivals row cites GTFS as the WMATA row above it does (the same source number)."""
+    m = re.search(r'<th scope="row">WMATA (<span class="cite">.*?</span>)</th>', html)
+    assert m, "WMATA row's cite"
+    old = "Transit agencies' live arrivals (GTFS-realtime)</th>"
+    assert html.count(old) == 1
+    return html.replace(old, "Transit agencies' live arrivals (GTFS-realtime) " + m.group(1) + "</th>")
 
 
 def _replace(name: str, html: str, table: dict) -> str:
@@ -130,6 +198,8 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES, R_POST_LINKS, R_RERATE):
+    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES, R_POST_LINKS, R_RERATE, R_311_TOWNS, R_BUS_LANES):
         html = _replace(name, html, table)
+    if name == "architecture":
+        html = _cite_live(html)
     return html

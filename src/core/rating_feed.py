@@ -44,7 +44,9 @@ def entry(draft, before: list[float], site: str = "", point: tuple | None = None
     """One change's lines: the road and its levels, why, and the spot on the map."""
     new = _level(float(draft.level))
     levels = f"{' and '.join(map(_level, before))} → {new}" if before else new
-    lines = [f"**{draft.name or 'Unnamed road'}**: {levels}", draft.why]
+    # One paragraph: `post` counts the entries a message took by their blank-line joins.
+    why = " ".join(str(draft.why or "").split())
+    lines = [f"**{draft.name or 'Unnamed Road'}**: {levels}", why]
     if site and point:
         d = closure_feed.LINK_DECIMALS
         lines.append(f"Map: <{site}/#at={point[0]:.{d}f},{point[1]:.{d}f}>")

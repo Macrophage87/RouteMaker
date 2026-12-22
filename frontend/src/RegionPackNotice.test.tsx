@@ -23,9 +23,12 @@ const listing = (build: string) => ({
 
 let build = "20261220T125405Z";
 const asked: string[] = [];
+// A test that looks at the button mid-download holds the pack here until it lets it go.
+let held: Promise<void> = Promise.resolve();
 const server = (async (u: string) => {
   asked.push(u);
   if (u.startsWith("/api/offline/packs")) return new Response(JSON.stringify(listing(build)), { headers: { "Content-Type": "application/json" } });
+  if (u.startsWith("/offline-packs/")) await held;
   return u.startsWith("/offline-packs/") ? new Response(fresh) : new Response("", { status: 404 });
 }) as unknown as typeof fetch;
 
@@ -47,6 +50,7 @@ beforeEach(() => {
   localStorage.clear();
   clearPackOffer();
   asked.length = 0;
+  held = Promise.resolve();
   build = "20261220T125405Z";
   // Washington kept from an earlier map: another checksum than the list's.
   localStorage.setItem(
@@ -75,10 +79,13 @@ test("on mobile data the rider is asked; Update downloads it and the notice goes
   const update = screen.button("Update (32 MB)");
   assert.notEqual(screen.container.ownerDocument.activeElement, update, "the focus is not taken");
   assert.ok(screen.button("Close"));
+  let release!: () => void;
+  held = new Promise((r) => (release = r));
   await click(update);
   const busy = screen.button("Downloading…");
   assert.equal(busy, update, "the same button stays, so the focus is not lost");
   assert.equal(busy.getAttribute("aria-disabled"), "true");
+  release();
   await settle();
   assert.equal(keptPacks()[0].sha256, SHA);
   assert.deepEqual(asked.slice(1), [url(build)]);

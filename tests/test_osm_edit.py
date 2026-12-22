@@ -536,9 +536,7 @@ def test_a_trail_map_link_is_not_evidence_for_a_blaze(tmp_path):
     ],
 )
 def test_blazes_the_tool_will_not_send(tmp_path, element, changes, words):
-    edit = _edit(
-        tmp_path, element=element, set=changes, expect={key: None for key in changes}
-    )
+    edit = _edit(tmp_path, element=element, set=changes, expect={key: None for key in changes})
     assert words in osm_edit.edit_problem(json.loads(edit.read_text()))
 
 
