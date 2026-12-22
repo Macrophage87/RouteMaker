@@ -7076,8 +7076,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   ruled on, and every survey spot with a new answer. Review's lists and rulings live on the
   home host only (never shipped); the beta's queue is filled each night by the check below
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
-  A level set at home reaches the beta with its facts on the override row, so it is not listed
-  again; an Accept made in home's Review does not, so the beta may re-rate that road. A road whose OpenStreetMap way was edited
+  A level set or Accepted in home's Review stores the live facts on the road's override row,
+  which reaches the beta with the map update, so the road is not listed again until they move.
+  A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
@@ -7156,15 +7157,15 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   wholly covers; an older draft on more ways (a survey spot's) keeps the ways the newer one
   does not answer.
 - **Applied that night (2026-12-22).** The owner: "Let's have it change when that's the case,
-  but be logged". After rating, the run applies every agreed draft to the live map
-  (`apply_agreed`), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), oldest first, as a
+  but be logged". Each run applies the agreed drafts (`apply_agreed`; before rating, and again
+  after it while time is left), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), as a
   stress edit with no person: the override row's source is `agent`, and the edit is in the
-  admin's **Stress edits** history and the audit log like a road panel change (undo as there).
-  The map, route colors and ranking have it at once; the router's costs after the next rebuild.
-  A draft waits when the road's facts moved since it was rated (the facts check's margins), and is `replaced` when the road's level was changed since. The
-  run line ends "applied N to the map; held M (why)"; Monday's week line counts them, and
-  `manage.py rerate_drafts --applied` lists each (way, old -> new, edit). Drafts already agreed
-  are applied the same way, also while the agent is off.
+  admin's **Stress edits** history and the audit log. The map, route colors and ranking have it
+  at once; the router's costs after the next rebuild. A draft waits while the road's facts have
+  moved since it was rated, and is `replaced` when any of its ways holds another level than when
+  it was rated. To reverse one, set the level in the road panel (the 30-minute undo is past by
+  morning). The run line ends "applied N to the map" and, when any were held, "; held M (why)";
+  `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
@@ -7172,23 +7173,16 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
 - **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
   level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
 - **Keeping them through a map update.** A beta map update replaces the override table and the
-  edit history with home's (scripts/beta/receive-data.sh), so home must have the drafts. Before
-  each rebuild, on the beta:
+  edit history with home's (scripts/beta/receive-data.sh), so before each rebuild, on the beta:
 
       docker compose exec -T api python manage.py rerate_drafts --export > rerate.json
 
-  writes the applied drafts not yet exported as an override file (groups form, each row the one
-  the beta holds, with the facts it was rated from, and the row it replaced retired). Check it
-  in under `fixtures/overrides/` with its manifest entry, load it on the home host (dry run
-  first) and rebuild, as for any override file; then `rerate_drafts --mark - < rerate.json` on
-  the beta marks that file's drafts exported (a draft applied since stays for the next file).
-  The owner's rule (2026-12-03, "Reviewer agrees, it ships"): no go for each file, so the file
-  is entered `live` in the manifest. A safety net for a missed export: each night, a change a
-  map update dropped is applied again where the road still holds the level the agent replaced;
-  where it holds another (a later decision at home or in the panel), that level stays and the
-  draft is `replaced`, logged. `rerate_drafts --apply` does it at once, after the update. A
-  disputed draft waits for him (a changed-facts road stays in Review's "Facts changed since
-  rated" queue).
+  Check the file in under `fixtures/overrides/` (entered `live` in the manifest: "Reviewer
+  agrees, it ships", 2026-12-03), load it at home (dry run first) and rebuild; then
+  `rerate_drafts --mark - < rerate.json` on the beta marks its drafts exported. If an export is
+  missed, the next night applies a dropped change again where the road still holds the level the
+  agent replaced; a road holding another level keeps it, and the draft is `replaced`. A disputed
+  draft waits for the owner in Review.
 
 ## Deer-management closures (v0.12.3)
 

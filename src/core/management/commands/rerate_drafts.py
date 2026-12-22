@@ -2,11 +2,10 @@
 
 With no option: the week's line and the drafts of the last seven days, one a line. With
 `--applied`: every draft the worker applied to the map, one a line (way, name, old -> new
-level, the stress edit, when). With `--apply`: apply the agreed drafts now, as the nightly run
-does (`rerate_agent.apply_agreed`; after a beta map update, to bring back what it dropped). With
-`--export`: the applied drafts not yet exported, as an override file on standard output
-(`fixtures/overrides/`, groups form), to be checked in with its manifest entry and loaded
-at home like any other file (dry run first), so the next rebuild has them. With `--mark -` and
+level, the stress edit, when). With `--export`: the applied drafts not yet exported, as an
+override file on standard output (`fixtures/overrides/`, groups form), to be checked in with its
+manifest entry and loaded at home like any other file (dry run first), so the next rebuild has
+them. With `--mark -` and
 that file on standard input, once it is loaded: the drafts it holds are marked exported, so the
 next export leaves them out (only those: a draft applied since stays for the next one).
 
@@ -31,12 +30,11 @@ from core.models import RerateDraft
 
 
 class Command(BaseCommand):
-    help = "List the re-rate agent's drafts, apply the agreed ones, or export the applied ones."
+    help = "List the re-rate agent's drafts, or export the applied ones."
 
     def add_arguments(self, parser) -> None:
         parser.add_argument("--export", action="store_true", help="Write the applied drafts.")
         parser.add_argument("--applied", action="store_true", help="List the applied drafts.")
-        parser.add_argument("--apply", action="store_true", help="Apply the agreed drafts now.")
         parser.add_argument(
             "--mark", default="", help="An exported file ('-' for standard input): mark its drafts."
         )
@@ -69,9 +67,6 @@ class Command(BaseCommand):
             ]
             RerateDraft.objects.filter(pk__in=older).update(status=RerateDraft.Status.SUPERSEDED)
             self.stdout.write(f"marked {marked} of {len(ids)} drafts exported")
-            return
-        if options["apply"]:
-            self.stdout.write(rerate_agent.apply_agreed())
             return
         if options["applied"]:
             for d in RerateDraft.objects.filter(applied_at__isnull=False).order_by("applied_at"):

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from django.core.management import call_command
 from django.utils import timezone
-from test_stress_edits import live_row, make_segment
+from test_stress_edits import live_row, make_segment, make_user
 
 from core import rerate_agent as agent
 from core import survey_spots
@@ -360,9 +360,10 @@ def test_a_paths_facility_is_not_stored(segment_schemas) -> None:
 
 
 @db
-def test_a_new_draft_supersedes_only_the_ways_it_answers(changed) -> None:
+def test_a_new_draft_supersedes_only_the_ways_it_answers(changed, monkeypatch) -> None:
     """A survey draft on ways a..n is not wholly answered by a later draft on way a: it keeps
     b..n; a draft wholly covered by the new one is superseded."""
+    monkeypatch.setattr(agent, "APPLY_PER_NIGHT", 0)  # drafts only, here
     common = {"source": "survey", "level": "2", "why": "w", "status": RerateDraft.Status.AGREED}
     wider = RerateDraft.objects.create(
         key="wide",
@@ -484,7 +485,7 @@ def test_an_agreed_draft_changes_the_map_and_is_logged(changed) -> None:
     draft.refresh_from_db()
     assert draft.status == RerateDraft.Status.APPLIED
     assert draft.applied_at == NOW
-    assert draft.replaced == {str(WAY): PINNED}
+    assert draft.was == {str(WAY): PINNED}
     row = live_override()
     assert row.source == Override.Source.AGENT
     assert row.value["tier"] == 3 and row.value["public_note"] == RATED["why"]
@@ -617,4 +618,99 @@ def test_a_draft_of_several_ways_is_one_edit(changed) -> None:
     draft.refresh_from_db()
     assert StressEdit.objects.get(pk=draft.applied_edit).osm_way_ids == [WAY, 7002]
     assert [live_row(changed, w)["stress_tier"] for w in (WAY, 7002)] == [3, 3]
-    assert draft.replaced == {str(WAY): PINNED, "7002": None}
+    assert draft.was == {str(WAY): PINNED, "7002": None}
+
+
+@db
+def test_a_change_someone_undid_is_not_applied_again(changed) -> None:
+    from core import stress_edits
+
+    draft = agreed(changed)
+    agent.apply_agreed(changed, NOW)
+    draft.refresh_from_db()
+    stress_edits.undo(make_user(), draft.applied_edit, now=NOW + timedelta(minutes=1))
+    assert live_row(changed, WAY)["stress_tier"] == 3 and live_override().source == "file"
+    line = agent.apply_agreed(changed, NOW)
+    assert line == "applied 0 to the map; held 1 (1 undone)"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.REPLACED
+    assert live_override().source == "file"
+
+
+@db
+def test_a_file_row_on_another_of_its_ways_wins(changed) -> None:
+    make_segment(changed, 7002, 2, road_speed_mph=35, road_lanes=1, facility="none")
+    draft = agreed(
+        changed,
+        ways=[WAY, 7002],
+        source=RerateDraft.Source.SURVEY,
+        was={str(WAY): PINNED, "7002": None},
+    )
+    # Home loaded a file row on the second way since the draft was made (no person's edit).
+    Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=7002,
+        value={**PINNED, "tier": 4, "adjustment_id": "owner-2026-12-20"},
+        reason="r",
+        evidence="e",
+        approved=True,
+    )
+    line = agent.apply_agreed(changed, NOW)
+    assert line == "applied 0 to the map; held 1 (1 level changed since)"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.REPLACED
+    assert live_override(7002).value["tier"] == 4
+
+
+@db
+def test_a_draft_applied_before_a_crash_is_marked_applied(changed) -> None:
+    draft = agreed(changed)
+    agent.apply_agreed(changed, NOW)
+    # The run died after the edit committed, before the draft was saved.
+    RerateDraft.objects.filter(pk=draft.pk).update(
+        status=RerateDraft.Status.AGREED, applied_at=None, applied_edit=None
+    )
+    assert agent.apply_agreed(changed, NOW) == "applied 1 to the map"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.APPLIED
+    assert StressEdit.objects.filter(pk=draft.applied_edit).exists()
+
+
+@db
+def test_marking_a_file_supersedes_older_applied_drafts_on_its_ways(changed, tmp_path) -> None:
+    applied = {"status": RerateDraft.Status.APPLIED, "applied_at": NOW, "why": "w"}
+    older = RerateDraft.objects.create(
+        key="o", source="facts_changed", osm_way_id=7002, ways=[7002], level="2", **applied
+    )
+    newer = RerateDraft.objects.create(
+        key="n", source="facts_changed", osm_way_id=7002, ways=[7002], level="3", **applied
+    )
+    out = io.StringIO()
+    call_command("rerate_drafts", "--export", "--decided", "2026-12-03", stdout=out)
+    assert len(json.loads(out.getvalue())["groups"]) == 1
+    path = tmp_path / "rerate.json"
+    path.write_text(out.getvalue())
+    call_command("rerate_drafts", "--mark", str(path), stdout=io.StringIO())
+    older.refresh_from_db()
+    newer.refresh_from_db()
+    assert newer.status == RerateDraft.Status.EXPORTED
+    assert older.status == RerateDraft.Status.SUPERSEDED
+
+
+@db
+def test_an_accept_keeps_the_road_from_the_beta_until_its_facts_move(changed) -> None:
+    from core import stress_review
+
+    admin = make_user()
+    made, refused = stress_review.rule(admin, ReviewItem.Queue.FACTS_CHANGED, [WAY], "accept")
+    assert made and not refused
+    row = live_override()
+    assert row.facts and row.facts["speed_mph"] == 35
+    assert made[0].facts_before == {"override": row.pk, "facts": None}
+    # The beta's nightly check reads the row's facts (shipped with it), not the ruling (home's
+    # only): the road is not listed as changed.
+    from core import rated_facts_live
+
+    assert WAY not in rated_facts_live.changed(changed)[0]
+    stress_review.undo(admin, made[0].pk)
+    assert live_override().facts is None

@@ -97,8 +97,8 @@ R_RERATE = {
     "stress": [
         (
             """<p>Changes show at a later map update.</p>""",
-            """<p>A re-rated road shows its new level the night a second rater agrees; routes fully use it after the
-    next map update. Other changes show at a later map update.</p>""",
+            """<p>Re-rated roads change overnight; routes catch up at the next map update. Other changes show at a
+    later map update.</p>""",
             1,
         )
     ],

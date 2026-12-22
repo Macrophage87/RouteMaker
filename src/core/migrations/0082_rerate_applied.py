@@ -21,8 +21,13 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="reratedraft",
-            name="replaced",
+            name="was",
             field=models.JSONField(blank=True, default=dict),
+        ),
+        migrations.AddField(
+            model_name="reviewruling",
+            name="facts_before",
+            field=models.JSONField(blank=True, null=True),
         ),
         migrations.AlterField(
             model_name="override",
