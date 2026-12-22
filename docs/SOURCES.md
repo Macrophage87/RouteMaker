@@ -410,6 +410,51 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - License: the services say only "PennDOT Open Data"; no terms text found. Treated as VDOT's
   are: used and cited, the raw record kept private, a link only in the public data release.
 
+## DelDOT road inventory (Maryland and Delaware)
+
+- Credit: DelDOT, added to the map's credits (`frontend/src/lib/credits.json`) and the
+  Acknowledgements page with the area's first map; not used before then.
+- Publisher: Delaware Department of Transportation, on the State's FirstMap ArcGIS Server,
+  `https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation/`. No ArcGIS
+  Online item (`accessInformation` "DelDOT"); the layers carry no domains (values read
+  2026-12-22).
+- Layers read by the rebuild (`scripts/install_reference_data.py --deldot`, `--volume
+  --volume-source deldot`; `routemaker.agency_roads.parse_deldot`, `deldot_count`):
+  `DE_Roadways_Main/MapServer/15` "SPEED LIMIT" (`SPEED_LIMIT` only where `VALUE_TEXT` is
+  "Posted Signage" or "Resolution": "Delaware Code" rows are the statutory default and
+  "Unknown" ones unsourced), `DE_Roadways_Main/MapServer/20` "ROADWAY LANE SHOULDER MEDIAN"
+  (`THRU_LANES` by `DIVIDED_STATUS`; a divided record is one carriageway's where the other
+  direction, `ROAD` ending `-R` for `-F`, is recorded within 200 m, both ways otherwise; one-way
+  records are left to OSM; `SURFACE_TYPE`), and `DE_Assets/MapServer/10` "TRAFFIC COUNTS LAST 10
+  YEARS" (`CURRENT_AADT`, both directions, dated by `YEAR_LAST_COUNTED`, the count it is grown
+  from). Speed and lanes win over OSM's on the state road classes only
+  (`agency_roads.STATE_ROAD_HIGHWAYS`). Not read: shoulders, median, DelDOT's own bicycle LTS
+  (`DE_Bicycle_Network_Model`, comparison only).
+- License: none named; the Delaware Open Data Portal terms
+  (<https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/>) are "as is", with no
+  license or attribution rule. Treated as VDOT's are: used and cited, the raw record kept
+  private, a link only in the public data release. The owner to confirm.
+
+## WVDOH road inventory (West Virginia)
+
+- Credit: WVDOH, added to the map's credits (`frontend/src/lib/credits.json`) and the
+  Acknowledgements page with the area's first map; not used before then.
+- Publisher: West Virginia Division of Highways, its linear referencing system ("the County
+  based referencing LRS for the entire state of WV ... all state and nonstate routes ... updated
+  twice annually"),
+  `https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer`.
+- Layers read by the rebuild (`--wvdoh`, `--volume --volume-source wvdoh`;
+  `routemaker.agency_roads.parse_wvdoh`, `wvdoh_count`), each fetched with `RH_TO_DATE IS NULL`
+  (the layers keep every event's history) and read only where `LocError` is "NO ERROR": 63
+  "Speed Limit" (`SPEED_LIMIT_MPH`), 74 "Through Lanes" (`NUM_THROUGH_LANES`; a `ROUTE_ID`
+  ending NB, SB, EB or WB is one carriageway's), 70 "Surface Type" (`SURFACE_TYPE`, by the
+  layer's own domain) and 2 "AADT" (`AADT`, `AADT_YEAR`; a carriageway's count is its
+  direction's, added to the other carriageway's beside it, as PennDOT's). Speed and lanes win
+  over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
+- License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
+  information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,
+  a link only in the public data release. The owner to confirm.
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map

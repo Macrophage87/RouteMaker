@@ -4361,8 +4361,52 @@ Turned on together, by name, only with a map built from them:
 less the ones before it, so none overlap. As for the other joined areas, rerun
 `install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
 contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
-Not yet built: the DelDOT and WVDOH road adapters, MD SHA counts over the new boxes, closure
-sources and the rest of their 311 sites (plans/virginia-rest/RESEARCH.md). North Carolina,
+Not yet built: closure sources and the rest of their 311 sites (plans/virginia-rest/RESEARCH.md).
+
+Each area's state road layers are fetched once per box (the owner's go per download), with a new
+`--out-dir`, and installed with the other street layers in one run of `install_reference_data.py`
+(it rewrites `roadway.json` and `volume.json`, so every layer and count in use is given again):
+
+- **VDOT**, `virginia-rest.json`'s four boxes, as for Virginia above: `vdot-speed-3` to `-6` and
+  `vdot-lanes-3` to `-6` with `--bbox=-83.7,36.52,-75.22,37.1`, `--bbox=-83.7,37.1,-78.76,38.2`,
+  `--bbox=-79.91,38.2,-79.49,38.62` and `--bbox=-76.02,37.1,-75.22,38.05`, installed as more
+  `--vdot-speed` and `--vdot-lanes`. Its speed layer holds VDOT's roads only: the independent
+  cities (Norfolk, Virginia Beach, Roanoke, Lynchburg) keep OSM's speeds.
+- **DelDOT** (FirstMap; `routemaker.agency_roads.parse_deldot`, `deldot_count`; docs/SOURCES.md,
+  "DelDOT road inventory"), over `maryland-delaware.json`'s first box:
+
+      F=https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation
+      python3 scripts/fetch_agency_layer.py --slug deldot-speed --layer $F/DE_Roadways_Main/MapServer/15 \
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot-YYYYMMDD --credit DelDOT
+      python3 scripts/fetch_agency_layer.py --slug deldot-lanes --layer $F/DE_Roadways_Main/MapServer/20 \
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot-YYYYMMDD --credit DelDOT
+      python3 scripts/fetch_agency_layer.py --slug deldot-aadt --layer $F/DE_Assets/MapServer/10 \
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot-YYYYMMDD --credit DelDOT
+
+  installed as `--deldot .../deldot-speed.geojson --deldot .../deldot-lanes.geojson` and
+  `--volume /data/reference/inputs/deldot/deldot-aadt.geojson --volume-source deldot
+  --aadt-property CURRENT_AADT` (the files copied under the inputs folder as for MDOT SHA's counts). Only
+  limits sourced "Posted Signage" or "Resolution" are read: the layer holds the Code's defaults too.
+- **WVDOH** (`Publication_LRS`; `parse_wvdoh`, `wvdoh_count`; docs/SOURCES.md, "WVDOH road
+  inventory"), over each box of `west-virginia.json`, current records only:
+
+      W=https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer
+      python3 scripts/fetch_agency_layer.py --slug wvdoh-speed-1 --layer $W/63 --where "RH_TO_DATE IS NULL" \
+          --bbox=-82.67,37.18,-79.4,39.72 --out-dir ~/rmdata/datasets/wvdoh-YYYYMMDD --credit WVDOH
+
+  and the same for `wvdoh-lanes-1` (`$W/74`), `wvdoh-surface-1` (`$W/70`) and `wvdoh-aadt-1`
+  (`$W/2`), then `-2` of each with `--bbox=-80.89,39.72,-80.52,40.66`; installed as `--wvdoh`
+  (speed, lanes, surface) and `--volume /data/reference/inputs/wvdoh/wvdoh-aadt-1.geojson --volume-source
+  wvdoh --aadt-property AADT` (and `-2`). Not fetched over `western-md-pittsburgh`'s West Virginia counties, whose
+  roads were rated without it (an owner's call before that changes).
+- **MDOT SHA counts** over the Eastern Shore: the `mdot-sha-aadt` fetch under "Maryland traffic
+  counts" with `--slug mdot-sha-aadt-shore --bbox=-76.6,37.88,-75.03,39.86`, installed as one more
+  `--volume /data/reference/inputs/mdot-sha-aadt-shore/mdot-sha-aadt-shore.geojson
+  --volume-source mdot-sha --volume-year 2024 --aadt-property AADT`.
+
+DelDOT's and WVDOH's lanes and speeds are held to the state road classes, as VDOT's are
+(`agency_roads.STATE_ROAD_AGENCIES`), though both inventory county and subdivision streets too.
+Spot-check a few divided roads' lanes against OSM before the first build. North Carolina,
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 
