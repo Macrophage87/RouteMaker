@@ -155,11 +155,12 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 # a point in an area it does not serve yet, so the connector only keeps out points in none.
 # Virginia (config.settings.KNOWN_JOINED_AREAS) by the rectangle around its boxes
 # (src/config/areas/virginia.json; a test holds the two equal).
-VIRGINIA_ENVELOPE = (-83.7, 36.52, -75.22, 39.72)
+VIRGINIA_ENVELOPE = (-79.49, 37.1, -76.02, 39.72)
 # Western Maryland and Pittsburgh's, the same way (src/config/areas/western-md-pittsburgh.json).
 WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 38.2, -78.05, 41.18)
-# West Virginia's, and Maryland and Delaware's (src/config/areas/west-virginia.json,
-# maryland-delaware.json), the same way.
+# The rest of Virginia's, West Virginia's, and Maryland and Delaware's (src/config/areas/
+# virginia-rest.json, west-virginia.json, maryland-delaware.json), the same way.
+VIRGINIA_REST_ENVELOPE = (-83.7, 36.52, -75.22, 38.62)
 WEST_VIRGINIA_ENVELOPE = (-82.67, 37.18, -79.4, 40.66)
 MARYLAND_DELAWARE_ENVELOPE = (-76.6, 37.88, -75.03, 39.86)
 COVERAGE_AREAS = (
@@ -167,6 +168,7 @@ COVERAGE_AREAS = (
     (-82.75, 25.65, -80.70, 27.45),
     VIRGINIA_ENVELOPE,
     WESTERN_MD_PITTSBURGH_ENVELOPE,
+    VIRGINIA_REST_ENVELOPE,
     WEST_VIRGINIA_ENVELOPE,
     MARYLAND_DELAWARE_ENVELOPE,
 )

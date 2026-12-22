@@ -111,6 +111,8 @@ AREA_STATES: dict[str, tuple[str, ...]] = {
     # Western Maryland and greater Pittsburgh: Maryland's and West Virginia's extracts are the
     # home area's already; Pennsylvania's is the one it adds.
     "western-md-pittsburgh": ("MD", "PA", "WV"),
+    # The rest of Virginia (2026-12-22): the home area's extract already.
+    "virginia-rest": ("VA",),
     # The rest of West Virginia (2026-12-22): the home area's extract already.
     "west-virginia": ("WV",),
     # Delaware and the rest of Maryland (2026-12-22): Delaware's is the extract it adds.

@@ -57,10 +57,7 @@ def test_the_areas_come_from_the_flag_then_the_environment(monkeypatch: pytest.M
     assert mod.area_names() == ["dc-baltimore", "virginia", "southwest-florida"]
     assert mod.area_names("southwest-florida") == ["southwest-florida"]
     boxes = mod.boxes(mod.area_names())
-    virginia_file = REPO / "src" / "config" / "areas" / "virginia.json"
-    virginia = json.loads(virginia_file.read_text())["boxes"]
-    assert boxes[0] == mod.BBOX and boxes[-1] == mod.SOUTHWEST_FLORIDA_BBOX
-    assert len(boxes) == 2 + len(virginia)
+    assert boxes[0] == mod.BBOX and boxes[-1] == mod.SOUTHWEST_FLORIDA_BBOX and len(boxes) == 4
     with pytest.raises(SystemExit):
         mod.boxes(["atlantis"])
 

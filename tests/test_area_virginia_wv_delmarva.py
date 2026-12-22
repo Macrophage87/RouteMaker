@@ -1,4 +1,4 @@
-"""The 2026-12-22 extent: all of Virginia, the rest of West Virginia and the whole Delmarva
+"""The 2026-12-22 extent: the rest of Virginia, the rest of West Virginia and the whole Delmarva
 (the owner: "the rest of Virginia, including the parts of the map that would share a square with
 West Virginia and the Delmarva peninsula", "All of the delmarva peninsula", and of all of West
 Virginia "Let's do that then")."""
@@ -19,10 +19,18 @@ from routemaker import coverage, state_law
 ROOT = Path(__file__).resolve().parents[1]
 AREAS = ROOT / "src/config/areas"
 HOME = (-78.05, 38.2, -76.02, 39.72)
-JOINED = ("virginia", "western-md-pittsburgh", "west-virginia", "maryland-delaware")
+JOINED = (
+    "virginia",
+    "western-md-pittsburgh",
+    "virginia-rest",
+    "west-virginia",
+    "maryland-delaware",
+)
+# Served today (beta, 2026-12-22): none of the new ground may be served until its map is built.
+SERVED_TODAY = ("virginia", "western-md-pittsburgh")
 
 INSIDE = {
-    "virginia": {
+    "virginia-rest": {
         "Norfolk": (-76.2859, 36.8508),
         "Virginia Beach": (-75.978, 36.853),
         "Roanoke": (-79.9414, 37.2710),
@@ -90,7 +98,7 @@ def test_no_outline_overlaps_another_or_the_home_box() -> None:
             assert a.intersection(b).area == 0
 
 
-@pytest.mark.parametrize("name", ["virginia", "west-virginia", "maryland-delaware"])
+@pytest.mark.parametrize("name", ["virginia-rest", "west-virginia", "maryland-delaware"])
 def test_every_box_holds_outline(name) -> None:
     outline = outline_of(name)
     for b in area_file(name)["boxes"]:
@@ -107,6 +115,7 @@ def test_the_connector_boxes_are_the_rectangles_around_the_areas_boxes() -> None
         sys.modules.pop("mcp_vwd_copy", None)
     for name, attr in (
         ("virginia", "VIRGINIA_ENVELOPE"),
+        ("virginia-rest", "VIRGINIA_REST_ENVELOPE"),
         ("west-virginia", "WEST_VIRGINIA_ENVELOPE"),
         ("maryland-delaware", "MARYLAND_DELAWARE_ENVELOPE"),
     ):
@@ -126,12 +135,33 @@ def test_delaware_adds_its_extract_and_its_law() -> None:
     assert law.statutory_other_mph == (50.0, 55.0)
 
 
-@pytest.fixture
-def with_all(settings):
+def _joined(settings, names):
     from config import settings as config_settings
 
-    settings.COVERAGE_JOINED = {name: config_settings._joined_area(name) for name in JOINED}
+    settings.COVERAGE_JOINED = {name: config_settings._joined_area(name) for name in names}
     return settings
+
+
+@pytest.fixture
+def with_all(settings):
+    return _joined(settings, JOINED)
+
+
+def test_today_s_areas_serve_none_of_the_new_ground(settings) -> None:
+    """Virginia is served already: the new ground waits for a map built from it."""
+    _joined(settings, SERVED_TODAY)
+    for places in INSIDE.values():
+        for label, place in places.items():
+            # Inside a served area's box already (its outline keeps their roads out): Preston
+            # County WV in western-md-pittsburgh's, St. Mary's tip in Virginia's.
+            if label not in ("Kingwood", "Point Lookout"):
+                assert coverage.area_of(*place) is None, label
+
+
+def test_with_the_new_areas_every_new_place_is_served(with_all) -> None:
+    for places in INSIDE.values():
+        for label, place in places.items():
+            assert coverage.area_of(*place) == coverage.HOME, label
 
 
 def _covering(lon: float, lat: float) -> list[str]:
@@ -169,12 +199,11 @@ def test_each_new_place_is_in_one_pack(with_all) -> None:
 
 
 def test_without_the_new_areas_their_packs_are_not_built(settings) -> None:
-    from config import settings as config_settings
     from core import offline_packs
 
-    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+    _joined(settings, ("virginia",))
     found = {r.id: r for r in offline_packs.regions()}
-    assert "west-virginia" not in found
-    # Delmarva is built for Virginia's Eastern Shore alone; St. Mary's tip is not in Baltimore's.
-    assert "delmarva" in found and len(found["delmarva"].parts) == 1
+    for pack in ("west-virginia", "va-southwest", "delmarva", "hampton-roads"):
+        assert pack not in found, pack
+    # St. Mary's tip is not in Baltimore's pack until Maryland and Delaware's area is served.
     assert len(found["baltimore-somd"].parts) == 1

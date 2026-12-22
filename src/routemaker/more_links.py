@@ -456,6 +456,15 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
     # where its trails allow bikes), placed by name. More as their mountain-bike trails are
     # found on the map; West Virginia State Parks', Delaware State Parks' and the Monongahela
     # National Forest's pages refused this reader and are left out until read.
+    "virginia-rest": (
+        LandManager(
+            "New River Trail State Park",
+            "Virginia State Parks",
+            _VSP + "new-river-trail",
+            ("new river trail",),
+            (),
+        ),
+    ),
     "west-virginia": (
         LandManager(
             "New River Gorge",

@@ -242,6 +242,7 @@ _ST_MARYS_TIP = (
 )  # fmt: skip
 
 VIRGINIA = "virginia"
+VIRGINIA_REST = "virginia-rest"
 WESTERN_MD_PITTSBURGH = "western-md-pittsburgh"
 WEST_VIRGINIA = "west-virginia"
 MARYLAND_DELAWARE = "maryland-delaware"
@@ -293,16 +294,18 @@ REGIONS: tuple[Region, ...] = (
         replaces=("va-central", "va-valley"),
     ),
     Region(id="west-virginia", name="West Virginia", parts=(Part(_WEST_VIRGINIA, WEST_VIRGINIA),)),
-    Region(id="va-southwest", name="Southwest Virginia", parts=(Part(_VA_SOUTHWEST, VIRGINIA),)),
+    Region(
+        id="va-southwest", name="Southwest Virginia", parts=(Part(_VA_SOUTHWEST, VIRGINIA_REST),)
+    ),
     Region(
         id="delmarva",
         name="Delmarva",
-        parts=(Part(_DELMARVA, MARYLAND_DELAWARE), Part(_DELMARVA, VIRGINIA)),
+        parts=(Part(_DELMARVA, MARYLAND_DELAWARE), Part(_DELMARVA, VIRGINIA_REST)),
     ),
     Region(
         id="hampton-roads",
         name="Hampton Roads and Southside",
-        parts=(Part(_HAMPTON_ROADS, VIRGINIA),),
+        parts=(Part(_HAMPTON_ROADS, VIRGINIA_REST),),
     ),
 )
 
