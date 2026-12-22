@@ -943,6 +943,8 @@ def test_attach_only_waits_for_the_run_on_the_box_then_stops_it_and_installs(fak
     # Only the check that box-rebuild.sh runs (review round 2, S4): no rebuild is sent.
     (check,) = fake.called("send-command")
     assert "RouteMaker attach check" in check and "box-rebuild.lock" in check
+    # read from /proc/locks: taking the lock, even for a moment, could stop a starting rebuild
+    assert "/proc/locks" in check and "flock" not in check
     assert "rm-root.sh" not in check
     calls = fake.calls()
     assert position(calls, "stop-instances") < position(calls, "import-result.sh")

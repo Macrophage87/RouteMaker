@@ -28,7 +28,8 @@
 # IDLE_NO_JOB_MIN, IDLE_AFTER_JOB_MIN (5 to 1440), IDLE_STOP_OFF=1 (never stop).
 # Environment (for tests): CLOUD_IDLE_ROOT [/, where install writes], CLOUD_IDLE_CONF,
 # CLOUD_IDLE_WATCH_FILE, CLOUD_IDLE_STATE, CLOUD_IDLE_RUNS, CLOUD_IDLE_LOG, CLOUD_IDLE_NOW,
-# CLOUD_AWS, CLOUD_PGREP, CLOUD_WHO, CLOUD_FLOCK, CLOUD_POWEROFF [poweroff], CLOUD_SYSTEMCTL.
+# CLOUD_AWS, CLOUD_PGREP, CLOUD_WHO, CLOUD_LOCKS [/proc/locks], CLOUD_POWEROFF [poweroff],
+# CLOUD_SYSTEMCTL.
 set -uo pipefail
 
 name=routemaker-idle-stop
@@ -77,7 +78,7 @@ log=${CLOUD_IDLE_LOG:-/var/log/$name.log}
 AWS=${CLOUD_AWS:-aws}
 PGREP=${CLOUD_PGREP:-pgrep}
 WHO=${CLOUD_WHO:-who}
-FLOCK=${CLOUD_FLOCK:-flock}
+LOCKS=${CLOUD_LOCKS:-/proc/locks}
 POWEROFF=${CLOUD_POWEROFF:-poweroff}
 now=${CLOUD_IDLE_NOW:-$(date +%s)}
 
@@ -100,11 +101,16 @@ mkdir -p "$state" || exit 1
 last=$(cat "$state/last-busy" 2>/dev/null)
 [[ "$last" =~ ^[0-9]+$ ]] || { last=$now; echo "$now" >"$state/last-busy"; }
 
-# busy KIND WHY: remembered, and the check ends. KIND job: a job has run since the boot.
+# busy KIND WHY: remembered, and the check ends. KIND job: a job has run since the boot;
+# unknown: it cannot tell, said once a boot in the log, since the box then never stops.
 busy() {
 	echo "$now" >"$state/last-busy"
 	[ "$1" != job ] || touch "$state/job-seen"
 	echo "busy: $2" >"$state/reason"
+	if [ "$1" = unknown ] && [ ! -e "$state/warned" ]; then
+		touch "$state/warned"
+		echo "$name: $(date -u +%Y-%m-%dT%H:%M:%SZ) WARNING: $2; the box counts as busy and does not stop itself" >>"$log" 2>/dev/null
+	fi
 	exit 0
 }
 # A process whose command line matches: 0 yes, 1 no, else it cannot be told.
@@ -115,11 +121,13 @@ running() {
 }
 
 running 'box-rebuild\.sh|box-extra\.sh' && busy job "box-rebuild.sh or box-extra.sh is running"
+# Read from the kernel's list, never by taking a lock (that could make a starting
+# box-rebuild.sh think another copy runs).
+held=$(cat "$LOCKS" 2>/dev/null) || busy unknown "cannot read $LOCKS"
 for lock in "$runs/.box-rebuild.lock" "$runs"/*/state/*.lock; do
 	[ -e "$lock" ] || continue
-	rc=0
-	$FLOCK -n "$lock" true 2>/dev/null || rc=$?
-	case "$rc" in 0) ;; 1) busy job "$lock is held" ;; *) busy unknown "cannot test $lock ($rc)" ;; esac
+	inode=$(stat -c %i "$lock" 2>/dev/null) || busy unknown "cannot stat $lock"
+	[[ "$held" != *":$inode "* ]] || busy job "$lock is held"
 done
 running 'ssm-document-worker' && busy job "an SSM command is running"
 running 'ssm-session-worker' && busy session "a Session Manager session is open"

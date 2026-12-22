@@ -432,12 +432,12 @@ chmod 0644 "$marker"
 # with the launch template's shutdown behaviour) when the command's time is up.
 shutdown -P "+$deadman_min" "RouteMaker launch: the command's time is up" ||
 	echo "launch: WARNING: could not schedule the power-off"
-# The idle stop, before anything that could fail: a box whose job never starts stops itself.
-g=$(mktemp /tmp/routemaker-idle.XXXXXX)
-echo "$idle_b64" | base64 -d | gzip -dc >"$g"
-CLOUD_IDLE_ROOT=$idle_root bash "$g" install "$watch" "$bucket_region" >/dev/null 2>&1 ||
+# The idle stop, first: a box whose job never starts stops itself. A failure is a warning.
+if ! (g=$(mktemp /tmp/routemaker-idle.XXXXXX) && trap 'rm -f "$g"' EXIT &&
+	echo "$idle_b64" | base64 -d | gzip -dc >"$g" &&
+	CLOUD_IDLE_ROOT=$idle_root bash "$g" install "$watch" "$bucket_region" >/dev/null 2>&1); then
 	echo "launch: WARNING: could not install the idle stop (box-idle-stop.sh)"
-rm -f "$g"
+fi
 if ! command -v aws >/dev/null 2>&1; then
 	echo "launch: installing the AWS CLI (one-time setup)"
 	snap install aws-cli --classic
@@ -511,11 +511,13 @@ ssm_online() {
 		--filters "Key=InstanceIds,Values=$instance" \
 		--query 'InstanceInformationList[0].PingStatus' --output text 2>/dev/null)" = Online ]
 }
-# --attach: whether box-rebuild.sh runs on the box, asked over SSM: it holds its lock
-# (~ubuntu/cloud-runs/.box-rebuild.lock) for as long as it runs. 0 running, 1 not, 2 no answer.
+# Whether box-rebuild.sh runs on the box, asked over SSM: it holds its lock
+# (~ubuntu/cloud-runs/.box-rebuild.lock) for as long as it runs. Read from /proc/locks, never
+# by taking the lock (a `flock -n` here could make a starting box-rebuild.sh think another
+# copy runs). 0 running, 1 not, 2 no answer.
 box_rebuild_running() { # comment
 	local id out tries=0
-	local check='l=/home/ubuntu/cloud-runs/.box-rebuild.lock; if [ -e $l ] && ! flock -n $l true; then echo box-rebuild-running; else echo box-rebuild-idle; fi'
+	local check='l=/home/ubuntu/cloud-runs/.box-rebuild.lock; if i=$(stat -c %i $l 2>/dev/null) && grep -q \":$i \" /proc/locks; then echo box-rebuild-running; else echo box-rebuild-idle; fi'
 	id=$(aws_box ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
 		--comment "RouteMaker $1 $run" --parameters "{\"commands\":[\"$check\"]}" \
 		--query Command.CommandId --output text 2>/dev/null) || return 2

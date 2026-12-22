@@ -11044,7 +11044,7 @@ with no job since the boot, or 30 minutes after its job ended (our default, unme
 The box counts as busy, and never stops, while `box-rebuild.sh` or `box-extra.sh` runs or
 holds a lock, an SSM command runs, a Session Manager session is open or anyone is logged in,
 an `aws s3` copy runs, or a file landed in a run's `in/` within the limit. When it cannot
-tell (a check fails), it counts as busy. Why it stopped is one line in
+tell (a check fails), it counts as busy and says so once in its log. Why it stopped is one line in
 `/var/log/routemaker-idle-stop.log` and the journal (`journalctl -u routemaker-idle-stop`).
 Every launch installs it; it survives a reboot. Other limits, or none, in
 `/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to 1440),

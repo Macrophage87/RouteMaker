@@ -4472,10 +4472,6 @@ grep -Eq -- "$1" "$FAKE_DIR/procs"
 FAKE_WHO = r"""#!/usr/bin/env bash
 cat "$FAKE_DIR/who" 2>/dev/null; true
 """
-# flock -n FILE true: held when FAKE_DIR/held names the file
-FAKE_FLOCK = r"""#!/usr/bin/env bash
-! grep -qxF -- "$2" "$FAKE_DIR/held" 2>/dev/null
-"""
 # aws s3 ls --recursive WATCH/: FAKE_DIR/listing, or exit FAKE_DIR/aws_rc
 FAKE_IDLE_AWS = r"""#!/usr/bin/env bash
 echo "aws $*" >>"$FAKE_DIR/calls.log"
@@ -4491,7 +4487,6 @@ def idle(tmp_path):
     for name, body in (
         ("pgrep", FAKE_PGREP),
         ("who", FAKE_WHO),
-        ("flock", FAKE_FLOCK),
         ("aws", FAKE_IDLE_AWS),
         ("poweroff", '#!/usr/bin/env bash\necho poweroff >>"$FAKE_DIR/calls.log"\n'),
         ("systemctl", '#!/usr/bin/env bash\necho "systemctl $*" >>"$FAKE_DIR/calls.log"\n'),
@@ -4500,6 +4495,7 @@ def idle(tmp_path):
         (bin_dir / name).chmod(0o755)
     state = tmp_path / "idle-fake"
     state.mkdir()
+    (state / "locks").write_text("1: POSIX  ADVISORY  WRITE 99 fe:00:1 0 EOF\n")
     runs = tmp_path / "cloud-runs"
     (runs / "cloud-x" / "state").mkdir(parents=True)
     watch = tmp_path / "idle-stop.watch"
@@ -4517,7 +4513,8 @@ def idle(tmp_path):
         "CLOUD_AWS": str(bin_dir / "aws"),
         "CLOUD_PGREP": str(bin_dir / "pgrep"),
         "CLOUD_WHO": str(bin_dir / "who"),
-        "CLOUD_FLOCK": str(bin_dir / "flock"),
+        # the kernel's list of held locks (/proc/locks)
+        "CLOUD_LOCKS": str(state / "locks"),
         "CLOUD_POWEROFF": str(bin_dir / "poweroff"),
         "CLOUD_SYSTEMCTL": str(bin_dir / "systemctl"),
     }
@@ -4578,31 +4575,39 @@ def test_idle_stop_never_stops_while_something_runs(idle, procs) -> None:
 
 
 def test_idle_stop_never_stops_while_a_lock_is_held_or_someone_is_logged_in(idle) -> None:
-    lock = idle.root / "cloud-runs" / ".box-rebuild.lock"
-    lock.touch()
-    (idle.dir / "held").write_text(f"{lock}\n")
-    idle.check(0)
-    assert idle.check(120).returncode == 0 and not idle.stopped()
-    assert ".box-rebuild.lock is held" in idle.reason()
+    for lock in (
+        idle.root / "cloud-runs" / ".box-rebuild.lock",
+        idle.root / "cloud-runs" / "cloud-x" / "state" / "contours.lock",
+    ):
+        lock.touch()
+        inode = lock.stat().st_ino
+        (idle.dir / "locks").write_text(f"2: FLOCK  ADVISORY  WRITE 4242 fe:00:{inode} 0 EOF\n")
+        idle.check(0)
+        assert idle.check(120).returncode == 0 and not idle.stopped()
+        assert f"{lock.name} is held" in idle.reason()
 
-    (idle.dir / "held").write_text("")
+    (idle.dir / "locks").write_text("")
     (idle.dir / "who").write_text("ubuntu   pts/0  2026-12-22 12:00\n")
     assert idle.check(600).returncode == 0 and not idle.stopped()
     assert "logged in" in idle.reason()
 
 
-@pytest.mark.parametrize("unknown", ["pgrep_broken", "aws_rc", "no_watch"])
+@pytest.mark.parametrize("unknown", ["pgrep_broken", "aws_rc", "no_watch", "no_locks"])
 def test_idle_stop_never_stops_when_it_cannot_tell(idle, unknown) -> None:
     if unknown == "aws_rc":
         (idle.dir / "aws_rc").write_text("255")
     elif unknown == "no_watch":
         (idle.root / "idle-stop.watch").unlink()
+    elif unknown == "no_locks":
+        (idle.dir / "locks").unlink()
     else:
         (idle.dir / unknown).touch()
     idle.check(0)
-    assert idle.check(600).returncode == 0
+    assert idle.check(600).returncode == 0 and idle.check(700).returncode == 0
     assert not idle.stopped()
     assert "cannot" in idle.reason() or "no WATCH" in idle.reason()
+    (warning,) = (idle.root / "idle-stop.log").read_text().splitlines()
+    assert "WARNING" in warning and "does not stop itself" in warning, "said once a boot"
 
 
 def test_idle_stop_waits_for_inputs_arriving_in_s3(idle) -> None:
