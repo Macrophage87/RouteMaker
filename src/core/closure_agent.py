@@ -145,15 +145,14 @@ class Source:
     map_area: str | None = None
 
 
-# The pages whose places lie wholly outside their area's boxes as built. Virginia's (Richmond
-# and the northern Shenandoah): the New River Trail, Roanoke County, Cumberland Gap, the Blue
-# Ridge Parkway, Booker T. Washington, Appomattox and Fort Monroe; western Maryland and
-# Pittsburgh's: the Allegheny Portage Railroad, east of its western box; Southwest Florida's: De
+# The pages whose places lie wholly outside their area's boxes as built: western Maryland and
+# Pittsburgh's Allegheny Portage Railroad, east of its western box, and Southwest Florida's De
 # Soto, north of its box. Not read, so no ask is spent on them, until an area's boxes take them
-# in (tests/test_closure_agent.py holds each one's place outside them).
-BEYOND_BOXES = frozenset(
-    {"newriver", "rococo", "cuga", "blri", "bowa", "apco", "fomr", "alpo", "deso"}
-)
+# in (tests/test_closure_agent.py holds each one's place outside them). Virginia's southern ones
+# (the New River Trail, Roanoke County, Cumberland Gap, the Blue Ridge Parkway, Booker T.
+# Washington, Appomattox, Fort Monroe) are in `virginia-rest` from 2026-12-22, read once it is
+# served.
+BEYOND_BOXES = frozenset({"alpo", "deso"})
 
 
 def served(source: Source) -> bool:
@@ -339,7 +338,7 @@ SOURCES = (
         "Virginia State Parks, New River Trail",
         "https://www.dcr.virginia.gov/state-parks/new-river-trail",
         "Virginia",
-        map_area="virginia",
+        map_area="virginia-rest",
     ),
     Source(
         "cville",
@@ -353,7 +352,7 @@ SOURCES = (
         "Roanoke County",
         "https://www.roanokecountyva.gov/CivicAlerts.aspx?CID=18",
         "Roanoke County, Virginia",
-        map_area="virginia",
+        map_area="virginia-rest",
     ),
     Source(
         "henrico",
@@ -466,6 +465,127 @@ SOURCES = (
         "https://butlerfreeporttrail.org/category/notices/",
         "Butler County, Pennsylvania",
         map_area="western-md-pittsburgh",
+    ),
+    # Blackwater refuge's Wildlife Drive, in the home box (found missing 2026-12-22).
+    Source(
+        "blackw",
+        "USFWS, Blackwater National Wildlife Refuge",
+        "https://www.fws.gov/refuge/blackwater",
+        "Dorchester County, Maryland",
+    ),
+    # The rest of Virginia, West Virginia and the Delmarva (the owner, 2026-12-22): read once
+    # the map serves them. Each page read as plain text that day. Left out, refused this
+    # container by a bot screen: Roanoke city, Roanoke Valley Greenways, Lynchburg, Blacksburg,
+    # Chesapeake, Wilmington, Delaware State Parks, WV State Parks, WV DNR, DelDOT's pages.
+    *(
+        Source(key, name, page, place, map_area=area)
+        for key, name, page, place, area in (
+            (
+                "chinco",
+                "USFWS, Chincoteague National Wildlife Refuge",
+                "https://www.fws.gov/refuge/chincoteague",
+                "Chincoteague, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "backbay",
+                "USFWS, Back Bay National Wildlife Refuge",
+                "https://www.fws.gov/refuge/back-bay",
+                "Virginia Beach, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "dismal",
+                "USFWS, Great Dismal Swamp National Wildlife Refuge",
+                "https://www.fws.gov/refuge/great-dismal-swamp",
+                "Suffolk, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "esva",
+                "USFWS, Eastern Shore of Virginia National Wildlife Refuge",
+                "https://www.fws.gov/refuge/eastern-shore-virginia",
+                "Northampton County, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "vbpw",
+                "Virginia Beach Public Works",
+                "https://pw.virginiabeach.gov/",
+                "Virginia Beach, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "norfolk",
+                "City of Norfolk",
+                "https://www.norfolk.gov/CivicAlerts.aspx",
+                "Norfolk, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "suffolk",
+                "City of Suffolk",
+                "https://www.suffolkva.us/CivicAlerts.aspx",
+                "Suffolk, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "danville",
+                "City of Danville",
+                "https://www.danville-va.gov/CivicAlerts.aspx",
+                "Danville, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "bristol",
+                "City of Bristol, Virginia",
+                "https://www.bristolva.org/CivicAlerts.aspx",
+                "Bristol, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "montva",
+                "Montgomery County, Virginia",
+                "https://www.montva.com/CivicAlerts.aspx",
+                "Montgomery County, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "cburg",
+                "Town of Christiansburg",
+                "https://www.christiansburg.org/CivicAlerts.aspx",
+                "Christiansburg, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "primehk",
+                "USFWS, Prime Hook National Wildlife Refuge",
+                "https://www.fws.gov/refuge/prime-hook",
+                "Sussex County, Delaware",
+                "maryland-delaware",
+            ),
+            (
+                "bombay",
+                "USFWS, Bombay Hook National Wildlife Refuge",
+                "https://www.fws.gov/refuge/bombay-hook",
+                "Kent County, Delaware",
+                "maryland-delaware",
+            ),
+            (
+                "asisp",
+                "Maryland DNR, Assateague State Park",
+                "https://dnr.maryland.gov/publiclands/Pages/eastern/assateague.aspx",
+                "Worcester County, Maryland",
+                "maryland-delaware",
+            ),
+            (
+                "newarkde",
+                "City of Newark, Delaware",
+                "https://newarkde.gov/CivicAlerts.aspx",
+                "Newark, Delaware",
+                "maryland-delaware",
+            ),
+        )
     ),
 )
 # Every other NPS unit in the areas we cover or are building (`routemaker.nps_units`, v0.44.0):

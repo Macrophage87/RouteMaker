@@ -982,6 +982,10 @@ do not allow display stays out.
   - Virginia: VDOT's WZDx v4 feed through SmarterRoads,
     `https://data.511-atis-ttrip-prod.iteriscloud.com/smarterRoads/workzone/workZoneJSON/current/workZone.json`,
     with the owner's key as `token` (`SMARTERROADS_TOKEN`, on the worker only). Off without it.
+  - Delaware: <https://wzdx.e-dot.com/del_dot_feed_wzdx_v4.1.geojson>, DelDOT's WZDx v4.1 published
+    by HaulHub, CC0 (its `feed_info.license`, read 2026-12-22), no key; read only once
+    `maryland-delaware` is served (`core.workzones.FEED_AREAS`). Nearly every zone gives
+    `vehicle_impact` "unknown", read as "lane closures not stated".
   The field names are WZDx v4.2's (<https://github.com/usdot-jpo-ode/wzdx>, read 2026-10-11). The
   proxy this was built behind reached neither feed, so the parser has been run on hand-made
   fixtures (`tests/data/workzones`) only; docs/OPERATIONS.md, "Work zones", has the first check.
@@ -1153,6 +1157,24 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - PennDOT District 9, Detours, <https://www.pa.gov/agencies/penndot/regional-offices/district-9/detours> (`pdd9det`; added 2026-12-20)
     - Ross Township news flash, <https://www.ross.pa.us/CivicAlerts.aspx> (`ross`; added 2026-12-20)
     - Butler Freeport Community Trail Council, Notices, <https://butlerfreeporttrail.org/category/notices/> (`bfct`; added 2026-12-20)
+  - Added 2026-12-22 (the owner: the rest of Virginia, all of West Virginia, "All of the delmarva
+    peninsula"), each read as plain text that day:
+    - Home area: USFWS, Blackwater National Wildlife Refuge, <https://www.fws.gov/refuge/blackwater> (`blackw`)
+    - The rest of Virginia (`virginia-rest`, not read until served; `newriver` and `rococo` moved here):
+      USFWS refuges Chincoteague, Back Bay, Great Dismal Swamp and Eastern Shore of Virginia,
+      <https://www.fws.gov/refuge/chincoteague> and the like (`chinco`, `backbay`, `dismal`, `esva`);
+      Virginia Beach Public Works, <https://pw.virginiabeach.gov/> (`vbpw`); news flash pages of
+      Norfolk, Suffolk, Danville, Bristol, Montgomery County and Christiansburg,
+      `https://<site>/CivicAlerts.aspx` (`norfolk`, `suffolk`, `danville`, `bristol`, `montva`, `cburg`)
+    - Delaware and Maryland's Eastern Shore (`maryland-delaware`, not read until served): USFWS Prime
+      Hook and Bombay Hook (`primehk`, `bombay`); Maryland DNR, Assateague State Park,
+      <https://dnr.maryland.gov/publiclands/Pages/eastern/assateague.aspx> (`asisp`); City of Newark
+      news flash, <https://newarkde.gov/CivicAlerts.aspx> (`newarkde`)
+    - NPS units read by their alerts once served: Assateague Island, First State (`maryland-delaware`);
+      New River Gorge, Gauley River, Bluestone (`west-virginia`); Appomattox, Booker T. Washington, Fort
+      Monroe, Blue Ridge Parkway and Cumberland Gap now `virginia-rest`.
+    - Left out, refused by bot screens: Roanoke city, Roanoke Valley Greenways, Lynchburg,
+      Blacksburg, Chesapeake, Wilmington, Delaware State Parks, WV State Parks, WV DNR, DelDOT's pages.
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of

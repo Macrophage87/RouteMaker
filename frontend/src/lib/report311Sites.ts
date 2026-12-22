@@ -147,6 +147,14 @@ export const JURISDICTIONS = {
   "newark-de": { name: "Newark", site: "Request Tracker", url: "https://newarkde.gov/RequestTracker.aspx", note: null },
   "salisbury-md": { name: "Salisbury", site: "Report an Issue", url: "https://survey123.arcgis.com/share/d1d30fe8cad84e9ea30095882a3a050b", note: null },
   "ocean-city-md": { name: "Ocean City", site: "Report a Problem", url: "https://tocgis.maps.arcgis.com/apps/instant/reporter/index.html?appid=a8873c42aca449228d9c4a622b09db4b", note: null },
+  // The rest of Virginia, West Virginia and the Delmarva, second pass (read 2026-12-22)
+  "roanoke-city": { name: "Roanoke", site: "Customer Service", url: "https://www.roanokeva.gov/1180", note: BY_PHONE },
+  "huntington-wv": { name: "Huntington", site: "Huntington WV 311", url: "https://www.cityofhuntington.com/huntington-wv-311", note: null },
+  wheeling: { name: "Wheeling", site: "Wheeling 311", url: "https://www.wheelingwv.gov/311", note: null },
+  parkersburg: { name: "Parkersburg", site: "PKB Connect", url: "https://www.parkersburgwv.gov/contact/pkb_connect.php", note: null },
+  beckley: { name: "Beckley", site: "Public Works", url: "https://beckley.gov/public-works/", note: BY_PHONE },
+  "dover-de": { name: "Dover", site: "Streets", url: "https://www.cityofdover.gov/streets", note: BY_PHONE },
+  "somerset-county-md": { name: "Somerset County", site: "Citizen Request Center", url: "https://www.somersetmd.us/citizen_request_center/index.php", note: null },
   // Florida
   fl: { name: "Florida state roads", site: "FDOT", url: "https://www.fdot.gov/info/ects/general-inquiry", note: "District 1; Monroe 6; Broward, Palm Beach 4." },
   "sarasota-county": { name: "Sarasota County", site: "Sarasota County 311", url: "https://sarasotacountyfl.qscend.com/311/request/add", note: null },

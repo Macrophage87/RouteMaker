@@ -88,6 +88,7 @@ COUNTIES = {
         "garrett": "garrett-county-md",
         "kent": "kent-county-md",
         "queen anne's": "queen-annes-county-md",
+        "somerset": "somerset-county-md",
         "st. mary's": "st-marys-county-md",
         "saint mary's": "st-marys-county-md",  # OpenStreetMap's spelling
         "talbot": "talbot-county-md",

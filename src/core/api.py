@@ -3268,6 +3268,7 @@ class WorkZoneOut(Schema):
     source: Literal[
         "md",
         "va",
+        "de",
         "dc",
         "mpd",
         "alertdc",
@@ -3303,6 +3304,7 @@ class ClosureOut(Schema):
     source: Literal[
         "md",
         "va",
+        "de",
         "dc",
         "mpd",
         "alertdc",
