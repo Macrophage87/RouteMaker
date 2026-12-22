@@ -9,6 +9,8 @@ Corridor first (core/refine.py corridor_first; Stephen, 2026-12-22): on a trip o
 [30 km] the later look first tries a few calm corridors through the trip's middle, and only while
 the planner is free ("longer trips get lower priority during busy times"). Where more than one
 works, Plan lists the others to choose from ("Possibly show the different corridors if they exist").
+Such a trip always gets the later look, and under load waits its turn behind short plans (503
+long_queued; Stephen, 2026-12-22: "Lower priority is only if there's competing load").
 
 v0.47.0 (Stephen, 2026-12-22: "Can these images be made interactive as well, with the option to keep and see the
 static image?"): a Network and advocacy figure can be drawn live from one of the post's data files, with an Image /
@@ -36,7 +38,9 @@ R_CORRIDOR_FIRST = {
             "found is offered with one button.",
             "found is offered with one button. On a trip over about 19 mi [30 km] it first tries a"
             " few calm corridors, such as long trails, and stops while others are planning. Plan"
-            " lists any other corridor that works to choose from.",
+            " lists any other corridor that works to choose from. Such a trip always gets this"
+            " look while the planner is free; when it is busy, the trip waits its turn behind"
+            " shorter ones.",
             1,
         )
     ],

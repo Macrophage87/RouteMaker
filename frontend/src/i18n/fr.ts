@@ -1527,6 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "Chargement des lieux à voir…",
   "Planning a {ride} route…": "Calcul d'un itinéraire {ride}…",
   "The planner is busy; trying again in {time}.": "Le calculateur est occupé ; nouvel essai dans {time}.",
+  "Busy; planning your long trip shortly.": "Occupé ; votre long trajet sera calculé sous peu.",
   "Choose a station": "Choisir une station",
   "Clear the plan": "Effacer le plan",
   "Route planner": "Planificateur d'itinéraire",

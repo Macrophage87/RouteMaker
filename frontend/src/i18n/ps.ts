@@ -1527,6 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "لیدنځایونه پورته کېږي…",
   "Planning a {ride} route…": "د {ride} لار محاسبه کېږي…",
   "The planner is busy; trying again in {time}.": "پلانونکی بوخت دی؛ په {time} کې بیا هڅه.",
+  "Busy; planning your long trip shortly.": "بوخت دی؛ ستاسو اوږد سفر به ژر پلان شي.",
   "Choose a station": "یو سټېشن وټاکئ",
   "Clear the plan": "پلان پاک کړئ",
   "Route planner": "د لارې پلانونکی",

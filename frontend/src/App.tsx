@@ -24,7 +24,7 @@ import { stationNearSpot } from "./lib/stationLinks.ts";
 import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
-import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
@@ -45,7 +45,7 @@ import {
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
 import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, insideCoverage, setCoverageRings, type LonLat } from "./lib/geo.ts";
-import { formatDistance, formatSeconds, unitsFirstDeep } from "./lib/format.ts";
+import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
@@ -1646,7 +1646,7 @@ export function App() {
       },
       onState: (state: SchedulerState) => {
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
-        else if (state.kind === "waiting") setStatus({ kind: "waiting", seconds: state.seconds });
+        else if (state.kind === "waiting") setStatus(state.queued ? { kind: "waiting", seconds: state.seconds, queued: true } : { kind: "waiting", seconds: state.seconds });
       },
       onResult: (plan: Plan, result: RouteResult) => {
         if (result.ok) {
@@ -7073,7 +7073,7 @@ export function App() {
     status.kind === "loading"
       ? t("Planning a {ride} route…", { ride: presetSaid(preset) })
       : status.kind === "waiting"
-        ? t("The planner is busy; trying again in {time}.", { time: formatSeconds(status.seconds) })
+        ? waitingSaid(status.seconds, status.queued === true)
         : status.kind === "ok" && route
           ? // On arrival the answer's own count is said (More direct and Calmer come later, said once by their own
             // line); a route chosen is said by its place among all the routes shown, or by its name.

@@ -1527,6 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "የሚታዩ ቦታዎችን በመጫን ላይ…",
   "Planning a {ride} route…": "የ{ride} መንገድ በማስላት ላይ…",
   "The planner is busy; trying again in {time}.": "ዕቅድ አውጪው ተጠምዷል፤ በ{time} እንደገና ይሞከራል።",
+  "Busy; planning your long trip shortly.": "ተጨናንቋል፤ ረጅም ጉዞዎ በቅርቡ ይታቀዳል።",
   "Choose a station": "ጣቢያ ይምረጡ",
   "Clear the plan": "ዕቅዱን አጽዳ",
   "Route planner": "የመንገድ ዕቅድ አውጪ",

@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEBOUNCE_MS, MAX_WAITS, RouteScheduler, type SchedulerState, type Timers } from "./routeScheduler.ts";
+import { DEBOUNCE_MS, MAX_WAITS, QUEUE_PATIENCE_S, RouteScheduler, type SchedulerState, type Timers } from "./routeScheduler.ts";
 import {
+  LONG_QUEUED,
   LONG_RIDE_TIMED_OUT,
   RETRY_AFTER_CAP_S,
   describeError,
+  waitingSaid,
   type RouteError,
   type RouteResponse,
   type RouteResult,
@@ -656,4 +658,51 @@ test("a plan answered by Go's early request is cancelled by that request's id", 
   assert.ok(sentAs);
   scheduler.clear();
   assert.deepEqual(cancelled, ["early0000000001"]);
+});
+
+// --- A long trip waits its turn under load (Stephen, 2026-12-22) ---------------------------------
+
+const queuedRefusal = (): RouteResult => ({
+  ok: false,
+  error: describeError(503, { error: "busy", code: LONG_QUEUED }, "5"),
+});
+
+test("a long trip told to wait its turn is resent past MAX_WAITS, said as a wait, and routed when its turn comes", async () => {
+  const ctx = setup();
+  ctx.scheduler.request(1);
+  await ctx.timers.advance(DEBOUNCE_MS);
+  const turns = MAX_WAITS + 3;
+  for (let i = 0; i < turns; i += 1) {
+    ctx.api.calls.at(-1)!.answer(queuedRefusal());
+    await flush();
+    await ctx.timers.advance(5000);
+  }
+  assert.equal(ctx.api.calls.length, turns + 1);
+  assert.equal(ctx.shown.length, 0, "no error shown while it waits its turn");
+  const waits = ctx.states.filter((s) => s.kind === "waiting");
+  assert.ok(waits.length > 0 && waits.every((s) => s.kind === "waiting" && s.queued === true));
+  ctx.api.calls.at(-1)!.answer(ok);
+  await flush();
+  assert.equal(ctx.shown.length, 1);
+  assert.equal(ctx.shown[0].result.ok, true);
+});
+
+test("a long trip's wait has a ceiling: after QUEUE_PATIENCE_S the busy answer is shown", async () => {
+  const ctx = setup();
+  ctx.scheduler.request(1);
+  await ctx.timers.advance(DEBOUNCE_MS);
+  for (let i = 0; i < 100 && ctx.shown.length === 0; i += 1) {
+    ctx.api.calls.at(-1)!.answer(queuedRefusal());
+    await flush();
+    await ctx.timers.advance(5000);
+  }
+  assert.equal(ctx.shown.length, 1);
+  assert.ok(ctx.api.calls.length <= 1 + QUEUE_PATIENCE_S / 5 + MAX_WAITS);
+  const shown = ctx.shown[0].result;
+  assert.ok(!shown.ok && shown.error.title === "Planner busy");
+});
+
+test("the rider reads a long trip's wait as busy, not an error", () => {
+  assert.equal(waitingSaid(5, true), "Busy; planning your long trip shortly.");
+  assert.equal(waitingSaid(5, false), "The planner is busy; trying again in 5 seconds.");
 });

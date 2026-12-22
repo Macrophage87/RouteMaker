@@ -690,6 +690,19 @@ def deployment_free(limit: InFlight) -> int:
         return limit.total - _held_in_class(cursor, limit.total_class)
 
 
+def routing_crowded() -> bool:
+    """Whether no routing slot is free beside the plan's own (the calmer-route look, which gives
+    way at once, counted free): a long trip then waits its turn (api `_long_queued`). Never on a
+    pool of one."""
+    limit = ROUTING_IN_FLIGHT
+    if limit.total <= 1:
+        return False
+    with connection.cursor() as cursor:
+        taken = _held_in_class(cursor, limit.total_class)
+        taken -= _held_in_class(cursor, _client_class(CALMER_LATER_IN_FLIGHT))
+    return limit.total - taken < 1
+
+
 def running(limit: InFlight) -> int:
     """How many of `limit`'s requests hold their slots now (by their first client lock)."""
     with connection.cursor() as cursor:

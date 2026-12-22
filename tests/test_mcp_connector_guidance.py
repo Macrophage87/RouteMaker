@@ -525,3 +525,14 @@ def test_no_why_when_the_call_has_no_time_for_another_plan():
     call = mcp.Call(deadline=time.monotonic() + 1)  # far less than one plan's budget
     out = server.call("plan_route", {"points": [at(0), at(2)], "test": True}, call)
     assert "why" not in out and len(site.sent) == 1
+
+
+def test_a_long_trip_waiting_its_turn_is_busy_at_once_with_retry_after_s(pauses):
+    """Stephen, 2026-12-22: under load a long trip waits its turn; the assistant asks again."""
+    queued = (503, {"error": "busy", "code": "long_queued"}, {"Retry-After": "5"})
+    api = Scripted([queued])
+    with pytest.raises(mcp.Busy) as refused:
+        mcp.Api.route(api, {"points": [], "preset": "default"})
+    assert refused.value.retry_after_s == 5
+    assert "long trips wait their turn" in str(refused.value)
+    assert pauses == [] and len(api.asked) == 1

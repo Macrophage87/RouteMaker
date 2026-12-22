@@ -8,7 +8,7 @@
 import { encodePolyline6 } from "./polyline.ts";
 import type { TripLeg } from "./transitMarks.ts";
 import type { MtbReading } from "./mtbMode.ts";
-import { formatRoughDistance, unitsFirstDeep } from "./format.ts";
+import { formatRoughDistance, formatSeconds, unitsFirstDeep } from "./format.ts";
 import { noteArrived } from "./departure.ts";
 import type { LonLat } from "./geo.ts";
 import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
@@ -1443,6 +1443,8 @@ export interface RouteError {
    * long slot each time. "Try again" still waits the Retry-After out.
    */
   noAutoResend?: true;
+  /** A long trip waiting its turn while short plans go first (the API's "long_queued"): resent for longer. */
+  queued?: true;
   /**
    * On "no-route": the API's plain refusal (no route joins these points), with any explanation it added after it
    * ("" with none); Go says it with the destination's name (routeErrorShown).
@@ -1450,6 +1452,8 @@ export interface RouteError {
   joins?: { detail: string };
 }
 
+/** The API's code on a long trip's 503 while it waits its turn under load. */
+export const LONG_QUEUED = "long_queued";
 /** The API's code on a long ride's 503 when its time budget ran out. */
 export const LONG_RIDE_TIMED_OUT = "long_ride_timed_out";
 /** The API's codes on a bikeshare plan's 503 (the operator's station list unavailable) and 422 (no dock to use). */
@@ -1572,6 +1576,12 @@ function wait(retryAfterS: number | undefined, fallback: string): string {
   return retryAfterS <= 1 ? t("Try again in a moment.") : t("Try again in {seconds} seconds.", { seconds: retryAfterS });
 }
 
+/** What the route panel says while a plan waits out a Retry-After: a long trip waiting its turn says so. */
+export function waitingSaid(seconds: number, queued: boolean): string {
+  if (queued) return t("Busy; planning your long trip shortly.");
+  return t("The planner is busy; trying again in {time}.", { time: formatSeconds(seconds) });
+}
+
 /** core.routing.mass_ride_outside_dc's refusal: a Mass Ride's start, stop or end outside DC. */
 export const MASS_OUTSIDE_DC_CODE = "mass_ride_outside_dc";
 export const MASS_OUTSIDE_DC_SAID = "Mass Ride is calibrated to road data only available inside DC, so its start, stops and end must be in the District. To ride outside DC, switch to Group Ride with trails off.";
@@ -1689,6 +1699,9 @@ export function describeError(status: number, body: unknown, retryAfter: string 
       message: said ?? `${t("Planning this long ride ran out of time.")} ${wait(retryAfterS, t("Try again shortly."))}`,
       noAutoResend: true,
     };
+  }
+  if (status === 503 && code === LONG_QUEUED) {
+    return { ...base, kind: "timed-out", title: t("Planner busy"), message: wait(retryAfterS, t("Try again in a moment.")), queued: true };
   }
   if (status === 503 || status === 504) {
     // The title says busy, the message only what to do (P11: "Planner busy. Try again in a moment.").

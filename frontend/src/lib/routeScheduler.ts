@@ -21,6 +21,8 @@
  *   other status, is shown as it is, and so is a long ride that ran out of
  *   its time budget (`noAutoResend`): resent, it would most likely hold the
  *   one long slot for its whole budget again;
+ * - a long trip told to wait its turn (`queued`; Stephen, 2026-12-22) is resent after each Retry-After for up to
+ *   QUEUE_PATIENCE_S, not counted against MAX_WAITS, its wait said as such;
  * - once shown, a refusal's Retry-After still holds: "Try again", or any new
  *   plan, waits until it has passed instead of being refused once more;
  * - a wait the rider has been told about counts down, a second at a time;
@@ -72,7 +74,7 @@ export type SchedulerState =
   | { kind: "idle" }
   | { kind: "pending" }
   | { kind: "in-flight" }
-  | { kind: "waiting"; seconds: number };
+  | { kind: "waiting"; seconds: number; queued?: true };
 
 export interface SchedulerOptions<P, A extends AfterResult = AfterResult> {
   /**
@@ -117,6 +119,8 @@ export const MAX_WAITS = 3;
  * wait for a full plan before it could cancel one. The cancelled plan usually frees its slot far sooner.
  */
 export const REPLACE_PATIENCE_S = 50;
+/** How long, in Retry-After seconds, a long trip told to wait its turn (`queued`) is resent before the refusal is shown (our default, unmeasured). */
+export const QUEUE_PATIENCE_S = 180;
 
 // One id maker for every request named (lib/api.ts), kept here for the modules that import it from the scheduler.
 export { newPlanId };
@@ -150,6 +154,9 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   /** Whether the last state given out was "waiting", so the countdown shows. */
   private holdAnnounced = false;
   private waitsForLatest = 0;
+  /** Retry-After seconds a long trip has waited its turn (`queued`), and whether the hold now is such a wait. */
+  private queueWaitedS = 0;
+  private queued = false;
   private readonly timers: Timers;
   private readonly debounceMs: number;
   private readonly maxWaits: number;
@@ -170,6 +177,8 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.latest = plan;
     this.generation += 1;
     this.waitsForLatest = 0;
+    this.queueWaitedS = 0;
+    this.queued = false;
     if (this.debounce !== null) this.timers.clear(this.debounce);
     this.debounce = null;
     if (!options.now) {
@@ -181,7 +190,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.replaceRefine();
     if (this.inFlight && !this.refining) return;
     if (this.hold === null) this.state({ kind: "pending" });
-    else if (!this.holdAnnounced) this.state({ kind: "waiting", seconds: this.holdLeft });
+    else if (!this.holdAnnounced) this.state(this.waiting());
     if (options.now) this.pump();
   }
 
@@ -248,6 +257,10 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.options.cancel(id);
   }
 
+  private waiting(): SchedulerState {
+    return this.queued ? { kind: "waiting", seconds: this.holdLeft, queued: true } : { kind: "waiting", seconds: this.holdLeft };
+  }
+
   private state(state: SchedulerState): void {
     // Any other state replaces the "waiting" line: once the panel has shown
     // idle (Clear) or a result, the next plan held back is announced afresh.
@@ -270,7 +283,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.hold = this.timers.set(() => {
       this.holdLeft -= 1;
       if (this.holdLeft > 0) {
-        if (this.holdAnnounced) this.state({ kind: "waiting", seconds: this.holdLeft });
+        if (this.holdAnnounced) this.state(this.waiting());
         this.tick();
         return;
       }
@@ -282,7 +295,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   private pump(): void {
     if (this.inFlight || this.debounce !== null || this.latest === null) return;
     if (this.hold !== null) {
-      if (!this.holdAnnounced) this.state({ kind: "waiting", seconds: this.holdLeft });
+      if (!this.holdAnnounced) this.state(this.waiting());
       return;
     }
     const plan = this.latest;
@@ -317,6 +330,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     const retryAfterS = error && (error.status === 429 || error.status === 503) ? error.retryAfterS : undefined;
     // At most the cap; at least a second, since the first tick is a second away.
     if (retryAfterS !== undefined) this.holdFor(Math.min(RETRY_AFTER_CAP_S, retryAfterS));
+    this.queued = retryAfterS !== undefined && error?.queued === true;
     // A plan replacing a cancelled full plan: until an answer other than a 429 or 503, the old plan may still
     // hold the slot, so what is sent next still names it (and the API still lets it wait a moment).
     let replacing = false;
@@ -343,6 +357,12 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     }
     if (replacing) {
       // The cancelled plan's slot, waited out as the full plan itself used to be: not one of MAX_WAITS.
+      this.pump();
+      return;
+    }
+    if (this.queued && retryAfterS !== undefined && this.queueWaitedS < QUEUE_PATIENCE_S) {
+      // A long trip waiting its turn while short plans go first: resent, not one of MAX_WAITS.
+      this.queueWaitedS += Math.min(RETRY_AFTER_CAP_S, retryAfterS);
       this.pump();
       return;
     }

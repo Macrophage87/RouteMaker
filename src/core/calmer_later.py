@@ -3,20 +3,21 @@ route").
 
 A plan whose calm search ran out of time (`calm_search.limited` "time"), or did not run on a trip
 this long ("span", "long_ride"; the owner, 2026-12-19: "But longer rides are where people want a
-calmer search"), is answered at once, as before. Where Go asked for it (the `X-Calmer-Later: 1`
-header on its full plan), the same plan is then made again on a thread of the same worker, at
-the lowest priority and with a longer budget (`BUDGET_S`; the calm search's and the loop's own
-budgets grow with it, `routing.search_scale`). A trip this long is searched leg by leg in it, as
-a long calm plan is (`FollowUp.long`, `refine.refine_long`), on any ride type but a loop. Its
-route is offered only where it is calmer than the one answered by
-the search's own ranking (`refine.better`, in the later plan's context) and no busier (the
-Traffic-wins guard's exposure: rated busy metres, Avoid junctions and red junctions; and, of the
-two answers, the metres at stress 3, 4 and Avoid, the Avoid junctions and the red junctions
-they pass, `answered_busier`). Not for Fast, whose answer may be one of its more direct
-candidates on the same graph rather than the route compared, nor for a plan round roads the
-rider marked closed, whose answer may be another plan's (`routing.plan_onward`). Go asks
-for it (GET /api/route/calmer/<token>, the token in `calm_search.later`) while the route sheet
-shows and no ride has started, and offers it with one button.
+calmer search"), or is a trip past `refine.LONG_CALM_SPAN_M` (Stephen, 2026-12-22: "on a longer
+distance taking time to think would make more sense"), is answered at once, as before. Where Go
+asked for it (the `X-Calmer-Later: 1` header on its full plan), the same plan is then made again on
+a thread of the same worker, at the lowest priority and with a longer budget (`BUDGET_S`; the calm
+search's and the loop's own budgets grow with it, `routing.search_scale`). A trip whose search did
+not run for its length is searched leg by leg in it, as a long calm plan is (`FollowUp.long`,
+`refine.refine_long`), on any ride type but a loop. Its route is offered only where it is calmer
+than the one answered by the search's own ranking (`refine.better`, in the later plan's context) and
+no busier (the Traffic-wins guard's exposure: rated busy metres, Avoid junctions and red junctions;
+and, of the two answers, the metres at stress 3, 4 and Avoid, the Avoid junctions and the red
+junctions they pass, `answered_busier`). Not for Fast, whose answer may be one of its more direct
+candidates on the same graph rather than the route compared, nor for a plan round roads the rider
+marked closed, whose answer may be another plan's (`routing.plan_onward`). Go asks for it (GET
+/api/route/calmer/<token>, the token in `calm_search.later`) while the route sheet shows and no ride
+has started, and offers it with one button.
 
 **Low priority.** The look takes one of routing's deployment slots only while the pool is idle
 enough that the route options could too (`ratelimit.CALMER_LATER_IN_FLIGHT`: `ROOM_FOR_OTHERS`
@@ -325,10 +326,12 @@ def offer(
     typed: bool = False,
     long_trip: bool = False,
     think: bool = False,
+    far: bool = False,
 ) -> dict:
     """`answered`, with `calm_search.later` naming a look started for it, where its calm search
     ran out of time in the plan's budget (`own_s`) or did not run on a trip this long (not a
-    `loop`), and there is time for one; else `answered` as it is. `plan(started=...)` makes the
+    `loop`), or on any `far` trip (past `refine.LONG_CALM_SPAN_M`, not a loop), and there is time
+    for one; else `answered` as it is. `plan(started=...)` makes the
     plan again (`routing.plan_onward` with the request's points and dials). `typed`: no point is
     the rider's location, so the look may keep KEEP_TYPED_S (`keep_s`), and search up to
     TYPED_BUDGET_S on a `long_trip` (a long ride or long calm plan) or for the connector's
@@ -336,7 +339,9 @@ def offer(
     search = answered.get("calm_search") or {}
     limited = search.get("limited")
     long = limited in LONG and not loop
-    if not ENABLED or not (limited == "time" or long) or routing.cancel_seen():
+    # A far trip thinks longer while the server is idle (Stephen, 2026-12-22); the look yields.
+    far = far and not loop and limited is None
+    if not ENABLED or not (limited == "time" or long or far) or routing.cancel_seen():
         return answered
     if _store() is None:
         # Go's asks would reach other workers, which never see this one's memory.

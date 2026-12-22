@@ -93,7 +93,7 @@ import { planScoped } from "../lib/planScope.ts";
 export type Status =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "waiting"; seconds: number }
+  | { kind: "waiting"; seconds: number; queued?: true }
   | { kind: "ok" }
   | { kind: "error"; error: RouteError }
   | { kind: "confirm"; error: RouteError };

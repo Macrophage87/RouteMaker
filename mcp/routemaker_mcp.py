@@ -281,10 +281,10 @@ class Busy(ToolError):
     """The site was busy with the rider's other calls for longer than a lookup waits: nothing is
     wrong with the request. `retry_after_s`: when to send it again."""
 
-    def __init__(self, what: str, retry_after_s: int):
+    def __init__(self, what: str, retry_after_s: int, why: str = "with this rider's other calls"):
         self.retry_after_s = max(1, int(retry_after_s))
         super().__init__(
-            f"{what} is busy with this rider's other calls (retry_after_s: {self.retry_after_s});"
+            f"{what} is busy {why} (retry_after_s: {self.retry_after_s});"
             f" send the same call again in {self.retry_after_s} s. Nothing is wrong with the"
             " request."
         )
@@ -669,8 +669,9 @@ class Api:
 
     def route(self, body: dict, headers: dict | None = None) -> dict:
         """POST /api/route, waiting out one busy answer (a 429, or a 503 that is not a long
-        ride that ran out of time) for its Retry-After, up to 30 s. `headers`: think_header
-        where the plan thinks."""
+        ride that ran out of time) for its Retry-After, up to 30 s; a long trip told to wait
+        its turn (`long_queued`) is `Busy` at once. `headers`: think_header where the plan
+        thinks."""
         asked = headers
         for attempt in range(2):
             status, payload, headers = self._request(
@@ -681,6 +682,9 @@ class Api:
             message = (payload or {}).get("error") if isinstance(payload, dict) else None
             code = (payload or {}).get("code") if isinstance(payload, dict) else None
             busy = status == 429 or (status == 503 and code != "long_ride_timed_out")
+            # A long trip waiting its turn is said at once: no worker sleeps on it.
+            if busy and code == "long_queued":
+                break
             if busy and attempt == 0:
                 try:
                     wait = float(headers.get("Retry-After", "5"))
@@ -694,7 +698,9 @@ class Api:
                     " points, a lower stress setting, or plan it in two halves."
                 )
             raise ToolError(refusal(status, message or payload))
-        raise Busy("The route planner", math.ceil(retry_after(headers, 5.0)))
+        queued = code == "long_queued"
+        why = "; long trips wait their turn" if queued else "with this rider's other calls"
+        raise Busy("The route planner", math.ceil(retry_after(headers, 5.0)), why)
 
     def calmer(self, token: str) -> dict:
         """GET /api/route/calmer/{token}: what the later look found (`state`, and `route`)."""

@@ -1148,7 +1148,9 @@ def near_now(value: datetime | None) -> datetime | None:
     raise ValueError("the time must be within a year of now")
 
 
-BusyCode = Literal["long_ride_timed_out", "bikeshare_unavailable", "transit_unavailable"]
+BusyCode = Literal[
+    "long_ride_timed_out", "bikeshare_unavailable", "transit_unavailable", "long_queued"
+]
 
 
 class BusyOut(Schema):
@@ -1159,7 +1161,8 @@ class BusyOut(Schema):
             "`long_ride_timed_out`: a long ride ran out of its time budget: show it, and do not"
             " resend it without the rider asking. `bikeshare_unavailable`: the operator's station"
             " list could not be had. `transit_unavailable`: a transit ride type's schedule (or"
-            " its bikeshare station list) is not available."
+            " its bikeshare station list) is not available. `long_queued`: a long trip waits its"
+            " turn while short plans are served: send it again after Retry-After."
         ),
     )
 
@@ -5234,6 +5237,10 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
                 "span_km": round(span / 1000),
             },
         )
+    # A long trip under load waits its turn, short plans first (Stephen, 2026-12-22).
+    far = not routing.alternates_span_ok(routing.loop_points(body.points, loop))
+    if far and not body.ride_replan and ratelimit.routing_crowded():
+        return _long_queued()
     # The points are counted only once every refusal above has passed, so nothing is counted
     # for a refused request past the one plan the decorator counted.
     charged = _charge_points(request, body)
@@ -5255,14 +5262,14 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
             # ride in straight lines.
             held, refusal = ratelimit.acquire(request, _long_slots(request))
             if refusal is not None:
-                return refusal
+                return _queued_if_full(refusal)
             # Given back once, as the plan's other corridors start (`routing._corridor_stage`).
             with routing.long_slot_held(lambda: ratelimit.release(held)):
                 return _plan(request, body, response, long_ride=False, long_calm=True)
         return _plan(request, body, response, long_ride=False)
     held, refusal = ratelimit.acquire(request, _long_slots(request))
     if refusal is not None:
-        return refusal
+        return _queued_if_full(refusal)
     # A long ride at Trailmaxxing's top is planned leg by leg too, in its own longer budget
     # (`routing.LONG_CALM_RIDE_BUDGET_S`; the owner, 2026-12-12: Trailmaxxing is what we use
     # for long rides). It keeps the long ride's confirmation and slot.
@@ -5271,6 +5278,25 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
             body.preset, body.points, _stress_of(body), long_ride=True, trails_off=body.trails_off
         )
         return _plan(request, body, response, long_ride=True, long_calm=bool(long_calm))
+
+
+# A long trip told to wait its turn asks again after this (our default, unmeasured).
+LONG_QUEUE_RETRY_S = 5
+
+
+def _long_queued() -> JsonResponse:
+    """503 `long_queued`: a long trip waits its turn, and the page or connector asks again."""
+    refusal = JsonResponse(
+        {"error": "The planner is busy; long trips wait their turn.", "code": "long_queued"},
+        status=503,
+    )
+    refusal["Retry-After"] = str(LONG_QUEUE_RETRY_S)
+    return refusal
+
+
+def _queued_if_full(refusal: JsonResponse) -> JsonResponse:
+    """The long slot's refusal: a full deployment's (503) as `long_queued`, a client's as it is."""
+    return _long_queued() if refusal.status_code == 503 else refusal
 
 
 def _long_slots(request) -> ratelimit.InFlight:
@@ -7984,6 +8010,7 @@ def _planned(
             typed,
             long_trip=long_ride or long_calm,
             think=think,
+            far=not routing.alternates_span_ok(body.points),
         )
     return answered
 
