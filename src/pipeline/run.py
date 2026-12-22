@@ -938,6 +938,10 @@ class RebuildContext:
             Path(area["outline"]) for area in _setting("COVERAGE_JOINED").values()
         )
     )
+    # The same areas by name, for the census setting's per-area report alone
+    # (`pipeline.census_setting.area_shapes`).
+    joined_by_name: dict = field(default_factory=lambda: dict(_setting("COVERAGE_JOINED")))
+    areas_by_name: dict = field(default_factory=lambda: dict(_setting("COVERAGE_AREAS")))
 
     @property
     def coverage_areas(self) -> tuple[tuple[float, float, float, float], ...]:
@@ -3439,12 +3443,16 @@ def build_handlers(
         out.unlink(missing_ok=True)
         if context.census_dir is None:
             return None
+        # The areas are for the per-area report alone: an error there is a warning and the
+        # counts are made without it, never thrown away.
         try:
             areas = census_setting.area_shapes(
-                context.coverage_bbox,
-                _setting("COVERAGE_JOINED"),
-                _setting("COVERAGE_AREAS"),
+                context.coverage_bbox, context.joined_by_name, context.areas_by_name
             )
+        except Exception:  # noqa: BLE001 - a diagnostic, never a reason to lose the counts
+            logger.warning("census setting: no per-area report, its shapes failed", exc_info=True)
+            areas = ()
+        try:
             return census_setting.make(
                 context.ways,
                 Path(context.census_dir),

@@ -14,10 +14,18 @@ builds, right before LOAD_REFERENCE_DATA, from the Census files in `REBUILD_CENS
 Warning-only, like the reference file it stands in for: a missing file or any error leaves the
 installed `setting.json` (or none), and the Setting line says urban or rural alone.
 
+Until 2026-12-22 the box counted the extract the PC sent, which held the home box alone, and
+roads beyond it had no Setting.
+
 Memory: one state's files at a time (the jobs dict is dropped once its blocks have their jobs),
-the blocks kept as arrays (five numbers each), then one latitude band's ways and nearby blocks
-indexed at a time (`setting.count_by_band`). The answer is one entry a road, about the size of
-the `setting.json` the rebuild already loaded whole.
+the blocks kept as arrays (five numbers each), then one one-degree latitude band's ways and
+nearby blocks indexed at a time, each band projected about its own latitude
+(`setting.count_by_band`). The answer is one entry a road (about 250 bytes), about the size of
+the `setting.json` the rebuild already loaded whole. Measured on synthetic data only: 1.5
+million blocks and 1 million roads took about 0.5 GB more and 1 minute. The box's ~2.5 million
+roads are not measured; a rough guess is 1 to 1.5 GB more at peak and a few minutes. The first
+box run will show it: the `census setting:` line's seconds, and the LOAD_REFERENCE_DATA stage
+line's memory (`pipeline.stage_timing`).
 """
 
 from __future__ import annotations
@@ -173,7 +181,9 @@ def make(
 ) -> dict[int, list] | None:
     """People, homes and jobs around each road of `ways`, from the Census files in `directory`
     for `states`, written to `out` as `setting.json` is; None (with a warning) when a file is
-    missing. Errors are the caller's to turn into a warning."""
+    missing. One missing state file means nothing is counted, on purpose: that state's roads
+    would read zero, which the Setting line shows as remote, not as unknown. Errors in the
+    count are the caller's to turn into a warning; the per-area report only warns."""
     started = time.monotonic()
     files, missing = state_files(directory, states)
     if missing:
@@ -212,5 +222,9 @@ def make(
         out,
     )
     if areas:
-        area_report(road_list, counts, areas)
+        # A diagnostic: an error here is a warning, and the counts written above are kept.
+        try:
+            area_report(road_list, counts, areas)
+        except Exception:  # noqa: BLE001 - never a reason to lose the counts
+            logger.warning("census setting: no per-area report, it failed", exc_info=True)
     return counts

@@ -142,6 +142,25 @@ def test_a_missing_state_file_makes_nothing_and_warns(tmp_path, caplog):
     assert "tl_2020_10_tabblock20.zip, de_wac_S000_JT00_2023.csv.gz missing" in caplog.text
 
 
+def test_a_failing_area_report_keeps_the_counts_and_the_file(tmp_path, caplog, monkeypatch):
+    """The per-area report is a diagnostic: its error is a warning, never lost counts."""
+    write_state(tmp_path, "DC", [("110010001001000", -77.0, 38.901, 120, 60)])
+    out = tmp_path / "work" / "setting.json"
+
+    def broken(*args, **kwargs):
+        raise ValueError("a bad outline")
+
+    monkeypatch.setattr(census_setting, "area_report", broken)
+    with caplog.at_level(logging.WARNING, logger="pipeline.census_setting"):
+        counts = census_setting.make(
+            [way(100, [(-77.02, 38.90), (-76.98, 38.90)])], tmp_path, ("DC",), out, areas()
+        )
+
+    assert counts[100][:3] == [120, 60, 0]
+    assert json.loads(out.read_text()) == {"100": counts[100]}
+    assert "no per-area report" in caplog.text
+
+
 def test_the_joined_areas_are_placed_by_their_outlines(tmp_path):
     outline = tmp_path / "x-outline.geojson"
     outline.write_text(

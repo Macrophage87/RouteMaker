@@ -3623,6 +3623,28 @@ def test_a_census_folder_missing_a_state_is_a_warning_and_the_installed_file_is_
     assert not (root / "work" / "setting.json").exists(), "last run's file never goes home"
 
 
+def test_failing_area_shapes_still_keep_the_counts_and_setting_json(
+    workspace, states, caplog, monkeypatch
+) -> None:
+    """The areas feed the per-area report alone: their error is a warning, and the counts
+    and the file the box sends home are kept."""
+    from pipeline import census_setting
+
+    def broken(*args, **kwargs):
+        raise ValueError("a bad outline")
+
+    monkeypatch.setattr(census_setting, "area_shapes", broken)
+    census = _census_files(workspace[1] / "census")
+    with caplog.at_level(logging.WARNING):
+        context, root = _reference_stages_only(workspace, census)
+
+    counted = context.reference.setting_by_way
+    assert counted[100][:3] == [120, 60, 30]
+    written = json.loads((root / "work" / "setting.json").read_text())
+    assert written == {str(k): v for k, v in counted.items()}
+    assert "no per-area report" in caplog.text
+
+
 def test_the_command_runner_hands_back_both_streams_kept_apart() -> None:
     """Run for real, against a shell, because this is the one function in the
     pipeline that nothing can fake for itself.
