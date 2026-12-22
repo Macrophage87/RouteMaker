@@ -794,3 +794,131 @@ def points_in_band(
     """The points within `width_m` of the straight line or of the route (the
     leg's band), in order."""
     return [segment[0] for segment in in_band([[p] for p in points], start, end, route, width_m)]
+
+
+# --- Corridor first: the calm ways a long trip could take through its middle ----------------
+#
+# The calmer-route search's later look on a trip past `refine.LONG_CALM_SPAN_M` (`core.
+# calmer_later`; Stephen, 2026-12-22) asks the router for the trip through each of a few calm
+# corridors before it searches, and searches the calmest (`refine.corridor_first`). Every way
+# from the start to the end crosses the line square to the trip at its middle, so a corridor is
+# a calm way (the seek's: a trail, a protected lane, a road closed to cars, LTS 1 or 2) where it
+# crosses that line, and its worth is how far it carries a rider toward both ends without
+# wandering. Any map area, no corridor named. Our defaults, unmeasured:
+# - the band either side of the straight line looked in: a share of the span, at most a cap;
+CORRIDOR_BAND_FRACTION = 0.2
+CORRIDOR_BAND_MAX_M = 8_000.0
+# - a calm way counts as carrying a rider on only while its metres from the middle stay within
+#   this many times the progress along the line made, and this slack;
+CORRIDOR_CONE = 1.5
+CORRIDOR_CONE_SLACK_M = 1_000.0
+# - the least progress along the line (toward the start and the end together) a corridor gives;
+CORRIDOR_MIN_RUN_M = 10_000.0
+# - two crossings of the middle closer than this, across the line, are one corridor, and one this
+#   close to where the router's own route crosses it is the route's own;
+CORRIDOR_GAP_M = 1_000.0
+# - the most corridors asked for.
+CORRIDOR_MAX = 3
+
+
+@dataclass(frozen=True)
+class MidCorridor:
+    """A calm way where it crosses the trip's middle: `via`, the point on it there, `across_m`
+    from the straight line, and `run_m`, the progress along the line it gives."""
+
+    via: LonLat
+    across_m: float
+    run_m: float
+
+
+def corridor_band_m(span_m: float) -> float:
+    """How far either side of the straight line a corridor is looked for."""
+    return min(CORRIDOR_BAND_MAX_M, max(BAND_MIN_M, CORRIDOR_BAND_FRACTION * span_m))
+
+
+def _mid_crossings(xy: Sequence[tuple[float, float]], plane: Plane) -> list[tuple[float, float]]:
+    """Where a line (plane metres) crosses the middle: (x, y) of each crossing."""
+    mid = plane.span / 2
+    out = []
+    for a, b in zip(xy, xy[1:], strict=False):
+        sa, sb = plane.along(*a) - mid, plane.along(*b) - mid
+        if sa == sb or sa * sb > 0 or (sb == 0 and sa != 0):
+            continue
+        f = -sa / (sb - sa)
+        out.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+    return out
+
+
+def midline_corridors(
+    segments: Iterable[Sequence[LonLat]],
+    start: Sequence[float],
+    end: Sequence[float],
+    route: Sequence[LonLat] = (),
+    width_m: float | None = None,
+    stop_at: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> list[MidCorridor]:
+    """The calm corridors through the trip's middle, the longest run first: at most
+    CORRIDOR_MAX, each CORRIDOR_GAP_M across from the others and from where the router's own
+    `route` crosses the middle, within `width_m` of the line, giving CORRIDOR_MIN_RUN_M.
+
+    One search from every crossing of the middle at once (each node of the calm ways is the
+    nearest crossing's), kept to the cone CORRIDOR_CONE: a crossing's run is how far toward the
+    start and toward the end the nodes it reaches lie. Past `stop_at` it raises SeekOutOfTime."""
+    plane = Plane(start, end)
+    if plane.span <= 0:
+        return []
+    width = corridor_band_m(plane.span) if width_m is None else width_m
+    mid = plane.span / 2
+    network = Network(segments, plane)
+    crossings: list[tuple[float, float]] = []
+    heap: list[tuple[float, int, Node]] = []
+    for a, edges in network.adj.items():
+        for b, _length in edges:
+            if b <= a:
+                continue
+            for x, y in _mid_crossings([network.xy[a], network.xy[b]], plane):
+                if abs(plane.across(x, y)) > width:
+                    continue
+                index = len(crossings)
+                crossings.append((x, y))
+                heap.append((math.dist((x, y), network.xy[a]), index, a))
+                heap.append((math.dist((x, y), network.xy[b]), index, b))
+    heapq.heapify(heap)
+    toward_end = [0.0] * len(crossings)
+    toward_start = [0.0] * len(crossings)
+    settled: set[Node] = set()
+    while heap:
+        metres, index, node = heapq.heappop(heap)
+        if node in settled:
+            continue
+        settled.add(node)
+        if len(settled) % CLOCK_EVERY == 0:
+            _check_time(stop_at, clock)
+        gone = plane.along(*network.xy[node]) - mid
+        if gone > 0:
+            toward_end[index] = max(toward_end[index], min(gone, mid))
+        else:
+            toward_start[index] = max(toward_start[index], min(-gone, mid))
+        for other, length in network.adj[node]:
+            reached = metres + length
+            progress = abs(plane.along(*network.xy[other]) - mid)
+            if other not in settled and reached <= CORRIDOR_CONE * progress + CORRIDOR_CONE_SLACK_M:
+                heapq.heappush(heap, (reached, index, other))
+    own = [plane.across(x, y) for x, y in _mid_crossings([plane.xy(*p) for p in route], plane)]
+    found = sorted(
+        (
+            MidCorridor(plane.lonlat(x, y), plane.across(x, y), toward_end[i] + toward_start[i])
+            for i, (x, y) in enumerate(crossings)
+        ),
+        key=lambda c: (-c.run_m, abs(c.across_m)),
+    )
+    least = min(CORRIDOR_MIN_RUN_M, plane.span / 2)
+    chosen: list[MidCorridor] = []
+    for corridor in found:
+        if corridor.run_m < least or len(chosen) >= CORRIDOR_MAX:
+            break
+        taken = own + [c.across_m for c in chosen]
+        if all(abs(corridor.across_m - other) >= CORRIDOR_GAP_M for other in taken):
+            chosen.append(corridor)
+    return chosen

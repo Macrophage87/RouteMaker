@@ -4,6 +4,10 @@ v0.47.0 (Beach Dr and Bingham Dr NW, 2026-12-22: the card said a left the planne
 possible): a junction card no longer calls a movement the raters left unrated impossible; the
 planner prices it all the same. Only one whose way in or out a one-way closes is drawn as not
 possible, the gray dashed arrow and its cross (frontend/src/lib/junctionFacts.ts).
+
+Corridor first (core/refine.py corridor_first; Stephen, 2026-12-22): on a trip over about 19 mi
+[30 km] the later look first tries a few calm corridors through the trip's middle, and only while
+the planner is free ("longer trips get lower priority during busy times").
 """
 
 import common
@@ -21,11 +25,23 @@ R_JUNCTION_MOVES = {
     ],
 }
 
+R_CORRIDOR_FIRST = {
+    "architecture": [
+        (
+            "found is offered with one button.",
+            "found is offered with one button. On a trip over about 19 mi [30 km] it first tries a"
+            " few calm corridors, such as long trails, through the trip's middle; this extra work"
+            " stops whenever someone else is planning.",
+            1,
+        )
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if not common.V470:
         return html
-    for old, new, n in R_JUNCTION_MOVES.get(name, []):
+    for old, new, n in R_JUNCTION_MOVES.get(name, []) + R_CORRIDOR_FIRST.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

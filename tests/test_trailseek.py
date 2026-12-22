@@ -1005,3 +1005,64 @@ class TestPointsInTheBand:
         got = ts.points_in_band([near, far, beyond, by_route], START, END, route, 1500.0)
         assert got == [near, by_route]
         assert ts.points_in_band([], START, END, route, 1500.0) == []
+
+
+# --- Corridor first: the calm ways through a long trip's middle (`midline_corridors`) -------
+
+FAR_END = (-76.5, 38.9)  # 0.5 degrees east of START: about 43 km.
+
+
+def run_east(lon0: float, lon1: float, north_m: float, step: float = 0.005) -> list[list[tuple]]:
+    """A calm way east from START's longitude + lon0 to + lon1, `north_m` north of the line,
+    in pieces."""
+    n = max(1, round((lon1 - lon0) / step))
+    lat = START[1] + north_m / KY
+    pts = [(START[0] + lon0 + (lon1 - lon0) * i / n, lat) for i in range(n + 1)]
+    return [[a, b] for a, b in zip(pts, pts[1:], strict=False)]
+
+
+def test_the_longest_calm_runs_through_the_middle_are_the_corridors() -> None:
+    long_north = run_east(0.05, 0.45, 2_000.0)  # about 35 km
+    beside_it = run_east(0.10, 0.40, 2_500.0)  # the same corridor, 500 m across
+    shorter_south = run_east(0.15, 0.35, -4_000.0)  # about 17 km
+    park = run_east(0.24, 0.26, 6_000.0)  # 1.7 km: a park path, no corridor
+    found = ts.midline_corridors(long_north + beside_it + shorter_south + park, START, FAR_END)
+    assert [round(c.across_m / 100) for c in found] == [20, -40]
+    assert found[0].run_m == pytest.approx(0.40 * KX, rel=0.02)
+    # Each via is on its way, at the trip's middle.
+    assert found[0].via[0] == pytest.approx(START[0] + 0.25, abs=1e-4)
+    assert found[0].via[1] == pytest.approx(START[1] + 2_000.0 / KY, abs=1e-6)
+
+
+def test_the_corridor_the_routers_own_route_rides_is_not_asked_again() -> None:
+    north, south = run_east(0.05, 0.45, 2_000.0), run_east(0.15, 0.35, -4_000.0)
+    route = [(START[0], START[1]), (START[0] + 0.25, START[1] - 4_100.0 / KY), FAR_END]
+    found = ts.midline_corridors(north + south, START, FAR_END, route)
+    assert [round(c.across_m / 100) for c in found] == [20]
+
+
+def test_a_way_that_wanders_off_the_line_carries_no_further() -> None:
+    # A calm way through the middle that turns 8 km off the line before it goes on toward the
+    # end: 11 km of progress in all, but the way past the turn is no shorter a way toward the
+    # end than a road would be, so only its first stretch counts and it is no corridor.
+    lat = START[1] + 1_000.0 / KY
+    out = [(START[0] + 0.25 - 0.02 + 0.005 * i, lat) for i in range(9)]
+    away = [(out[-1][0], lat + 8_000.0 / KY * i / 8) for i in range(1, 9)]
+    on = [(out[-1][0] + 0.005 * i, away[-1][1]) for i in range(1, 23)]
+    pts = out + away + on
+    assert (on[-1][0] - (START[0] + 0.23)) * KX > ts.CORRIDOR_MIN_RUN_M
+    found = ts.midline_corridors(
+        [[a, b] for a, b in zip(pts, pts[1:], strict=False)], START, FAR_END
+    )
+    assert found == []
+
+
+def test_the_band_and_the_count_are_held() -> None:
+    ways = []
+    for k in range(6):
+        ways += run_east(0.05, 0.45, -7_500.0 + 3_000.0 * k)
+    found = ts.midline_corridors(ways, START, FAR_END)
+    assert len(found) == ts.CORRIDOR_MAX
+    assert all(abs(c.across_m) <= ts.corridor_band_m(0.5 * KX) for c in found)
+    far = run_east(0.05, 0.45, 9_000.0)
+    assert ts.midline_corridors(far, START, FAR_END) == []

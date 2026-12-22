@@ -6408,6 +6408,90 @@ def _start_leg(
     return sub, parallel.submit(_leg_search, firsts[j], sub, watch)
 
 
+# Corridor first (`core.calmer_later`'s look on a trip past LONG_CALM_SPAN_M; Stephen,
+# 2026-12-22): the most of the look's time left the corridors' asks may take, so the search
+# after them keeps the rest, and how long the band's table read may take. Our defaults,
+# unmeasured.
+CORRIDOR_SHARE = 1 / 3
+CORRIDOR_TABLE_TIMEOUT_S = 5.0
+
+
+def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = None):
+    """The trip through the calmest of a few calm corridors through its middle
+    (`trailseek.midline_corridors`), or the router's own `trip` where none is calmer, and what
+    was done. Each corridor is one router call through a point on it (`_through`, one at a
+    time), read for its stress alone and kept only where it is no busier than the best so far
+    and better by the search's own ranking (`better`), and not too long for the plan's ceiling
+    or direct guard (`too_long`). The search then starts from the route kept. Asked only in the
+    later look, at the lowest priority: where `busy` says another plan wants the router, no
+    more corridors are asked and the best so far is kept."""
+    info: dict = {"corridors": 0, "asked": 0, "chosen": None, "limited": None}
+    start, end = ctx.points[0][:2], ctx.points[-1][:2]
+    now = routing.clock()
+    stop_at = now + max(0.0, ctx.deadline.at - now) * CORRIDOR_SHARE
+    if busy is not None and busy():
+        info["limited"] = "busy"
+        return trip, info
+    try:
+        best = analyse(
+            trip, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s), with_events=False
+        )
+        if best is None:
+            info["limited"] = "untraceable"
+            return trip, info
+        shape = [
+            p
+            for leg in trip.get("legs") or []
+            for p in routing.decode_polyline6(leg.get("shape", ""))
+        ]
+        band = trailseek.corridor_band_m(haversine(Point(*start), Point(*end)))
+        segments = trailseek.corridor_segments(
+            ctx.schema,
+            [[tuple(start), tuple(end)]],
+            band,
+            ctx.with_facility,
+            routing.car_free_reading(ctx.when, ctx.variant),
+            ctx.avoid_gravel,
+            timeout_s=min(CORRIDOR_TABLE_TIMEOUT_S, max(0.1, stop_at - routing.clock())),
+            avoid_winding=ctx.avoid_gravel,
+        )
+        corridors = trailseek.midline_corridors(
+            segments, start, end, shape, band, stop_at=stop_at, clock=routing.clock
+        )
+    except routing.PlanCancelled:
+        raise
+    except (routing.DeadlineExceeded, routing.RouterUnavailable, trailseek.SeekOutOfTime):
+        info["limited"] = "time"
+        return trip, info
+    except Exception:  # noqa: BLE001 - the look searches the router's own route
+        logger.warning("corridor first could not read the corridors", exc_info=True)
+        info["limited"] = "table"
+        return trip, info
+    info["corridors"] = len(corridors)
+    kept = trip
+    for corridor in corridors:
+        if busy is not None and busy():
+            info["limited"] = "busy"
+            break
+        if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
+            info["limited"] = "time"
+            break
+        info["asked"] += 1
+        read, candidate = _through([corridor.via], stop_at, ctx, (), 0, with_events=False)
+        if read == "time":
+            info["limited"] = "time"
+            break
+        if read is None or too_long(read.length_m, ctx, read):
+            continue
+        exposure = read.rated_exposure_m + read.avoid_junction_m + read.red_m
+        if exposure > best.rated_exposure_m + best.avoid_junction_m + best.red_m:
+            continue
+        if better(read, best, ctx):
+            kept, best = candidate, read
+            info["chosen"] = round(corridor.run_m)
+    return kept, info
+
+
 @_timed
 def refine_long(trip: dict, ctx: Context) -> tuple[dict, dict]:
     """The search on a trip past the working span, leg by leg.

@@ -29,6 +29,12 @@ every `WATCH_STEP_S`, once any other plan takes a routing slot or none is left (
 started beside it on a full pool, never refused for it: `ratelimit.NEIGHBOURS_IN_FLIGHT`); its
 calls on the router pool are settled before its slot is given back.
 
+**Corridor first.** On a trip past `refine.LONG_CALM_SPAN_M` the look first asks the router for
+the trip through each of a few calm corridors through its middle, one call at a time, and
+searches the calmest (`refine.corridor_first`; Stephen, 2026-12-22). Before each call it looks
+whether another plan wants the router (`FollowUp.busy`), and asks no more where one does: a
+longer trip's extra calls come after everyone else's.
+
 **Privacy.** Nothing of it outlives two minutes from the plan's arrival (`KEEP_S`; the owner's
 rule for a "from my location" start), or about five where every point is a typed or map-picked
 place, none the rider's location (`KEEP_TYPED_S`, `TYPED_BUDGET_S`; the owner, 2026-12-19:
@@ -139,6 +145,12 @@ class FollowUp:
         self.trips: dict = {}
         self.calmer: dict = {}
         self.seeking: set = set()
+
+    def busy(self) -> bool:
+        """Whether another plan wants the router (`_others_routing`): a long trip's look asks
+        for no more corridors (`refine.corridor_first`; Stephen, 2026-12-22: "longer trips get
+        lower priority during busy times"). Never on the plan followed up."""
+        return self.against is not None and _others_routing()
 
     def final(self, variant, trip, ctx, deadline) -> None:
         if self.against is None:

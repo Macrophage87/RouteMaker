@@ -5539,6 +5539,25 @@ def _early_alternates_wanted(
     )
 
 
+def corridor_first_wanted(points: list, loop: bool, fixed: bool) -> bool:
+    """Whether a plan asks for its trip through a few corridors before it searches
+    (`refine.corridor_first`): only in the calmer-route search's later look
+    (`core.calmer_later`, at the lowest priority, so the route answered at once is never
+    slowed), on a start and an end past `refine.LONG_CALM_SPAN_M` of straight line, where the
+    router's alternatives are not asked (`alternates_span_ok`), not a loop or a line followed."""
+    from . import refine
+
+    follow_up = _follow_up.get()
+    return bool(
+        follow_up is not None
+        and getattr(follow_up, "against", None) is not None
+        and len(points) == 2
+        and not loop
+        and not fixed
+        and straight_span_m(points) > refine.LONG_CALM_SPAN_M
+    )
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -11821,10 +11840,19 @@ def _plan(
                 "limited": "target_distance",
                 "no_fit": True,
             }
-        elif long_calm:
-            trip, refined = refine.refine_long(trip, refine_context)
         else:
-            trip, refined = refine.refine(trip, refine_context)
+            # In the later look at a long trip, the calmest of a few corridors through its
+            # middle first (`refine.corridor_first`; Stephen, 2026-12-22), which the search
+            # then starts from. Never in the plan answered at once.
+            if corridor_first_wanted(points, loop, fixed):
+                trip, corridors = refine.corridor_first(
+                    trip, refine_context, getattr(_follow_up.get(), "busy", None)
+                )
+                logger.info("corridor first: %s", corridors)
+            if long_calm:
+                trip, refined = refine.refine_long(trip, refine_context)
+            else:
+                trip, refined = refine.refine(trip, refine_context)
     elif refine_context.rate > 0 and not quick and not fixed:
         # A calm search was asked for and could not run: say so.
         refined = {

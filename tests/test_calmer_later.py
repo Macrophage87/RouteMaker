@@ -995,3 +995,34 @@ def test_what_a_typed_look_found_is_gone_five_minutes_after_the_plan_arrived(
     assert calmer_later.read("token-for-test-03")["state"] == "found"
     clock.now = arrived + 300
     assert calmer_later.read("token-for-test-03") == {"state": "none"}
+
+
+# --- Corridor first on a long trip (Stephen, 2026-12-22) -----------------------------------
+
+US, FREDERICK = [-77.0063, 38.8973], [-77.4105, 39.4143]  # about 67 km
+
+
+def test_corridors_are_asked_for_only_in_a_look_at_a_long_trip() -> None:
+    near = [US, [-77.05, 38.92]]
+    assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+    with routing.following_up(calmer_later.FollowUp()):
+        # The plan answered at once (the one followed up) asks for none.
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+    with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+        assert routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+        assert not routing.corridor_first_wanted(near, loop=False, fixed=False)
+        assert not routing.corridor_first_wanted([US, FREDERICK, US], loop=True, fixed=False)
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=True)
+
+
+def test_a_look_says_busy_once_another_plan_wants_the_router(monkeypatch) -> None:
+    look = calmer_later.FollowUp(90.0, {}, long=True)
+    # The look's own slot alone, or with route options beside it: not busy.
+    _pool(monkeypatch, total=4, free=3, options=0)
+    assert not look.busy()
+    _pool(monkeypatch, total=4, free=2, options=1)
+    assert not look.busy()
+    _pool(monkeypatch, total=4, free=2, options=0)
+    assert look.busy()
+    # The plan answered at once is never held back by it.
+    assert not calmer_later.FollowUp().busy()
