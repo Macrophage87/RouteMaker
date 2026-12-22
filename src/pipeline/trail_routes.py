@@ -17,7 +17,7 @@ writes what that rule reads, beside the rest of a segment's row:
   `derive_calm_runs`); and
 - `roadside`, whether a drawn trail lies beside a road, so that one with no surface
   mapped keeps the paved path's look (OWNER-DECISIONS 403; `derive_roadside`).
-- `trail_blaze`, the blaze color a named trail's label is drawn in (`way_blaze`).
+- `trail_blaze`, the blaze color a trail's label is drawn in (`way_blaze`).
 
 The relations are OSM's, cited as the rest of the map's data is.
 """
@@ -30,7 +30,7 @@ from typing import NamedTuple
 
 import osmium
 
-from routemaker.singletrack import SCALE_KEYS, grade, is_paved
+from routemaker.singletrack import SCALE_KEYS, grade, is_paved, mtb_name
 from routemaker.trailaccess import KEEPING_NETWORKS
 
 from . import calm_roads, stage_timing
@@ -345,10 +345,11 @@ def relation_blaze(tags) -> str | None:
     return osmc_blaze(tags.get("osmc:symbol")) or blaze_color(tags.get("colour"))
 
 
-def own_blaze(tags: Mapping[str, str]) -> str | None:
-    """The blaze a way's own tags record (`_WAY_BLAZE_KEYS`, then `colour` on a trail)."""
+def own_blaze(tags: Mapping[str, str], named: bool = True) -> str | None:
+    """The blaze a way's own tags record (`_WAY_BLAZE_KEYS`, then `colour` on a `named` trail: on
+    a way with no name it may be the paving's)."""
     color = blaze_color(tags.get("trailblazed:colour")) or osmc_blaze(tags.get("osmc:symbol"))
-    if color is None and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
+    if color is None and named and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
         color = blaze_color(tags.get("colour"))
     return color
 
@@ -366,16 +367,22 @@ def way_blaze(
     label: str | None,
     relations: Iterable[tuple[str, str]] = (),
 ) -> str | None:
-    """The blaze color a labeled way's name (`label`) is drawn in, or None, and None on a way
-    with no label. The way's own tags win.
+    """The blaze color a labeled way's name (`label`) is drawn in, or None. The way's own tags win.
     Else its route relations': those named as the label is, if any is (and only where they
-    agree, and record one); else the one color all of them record. Where they disagree, none."""
-    if not label:
+    agree, and record one); else the one color all of them record. Where they disagree, none.
+
+    With no `label`: None on a way that has a name (one the map does not label), else the same,
+    and the way is shown as "Unnamed Trail" (`routemaker.unnamed`). But its own `colour` is not
+    read, a relation's color only where none of them has a name, and its own blaze not where a
+    named relation has the same: a way of the "Red Trail" relation is not an unnamed trail."""
+    if not label and mtb_name(tags):
         return None
-    own = own_blaze(tags)
-    if own:
-        return own
     relations = list(relations)
+    own = own_blaze(tags, named=bool(label))
+    if own:
+        return None if not label and any(n and c == own for n, c in relations) else own
+    if not label and any(name for name, _ in relations):
+        return None
     key = _blaze_name_key(label)
     named = {color for name, color in relations if key and _blaze_name_key(name) == key}
     if named:

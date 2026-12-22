@@ -29,7 +29,7 @@ import { COPYRIGHT_AUTHOR, CREATOR } from "./gpx.ts";
 import { elevationsAlong, exportFileName, exportName } from "./gpxText.ts";
 import { writeFit } from "./fit.ts";
 import { writeTcx } from "./tcx.ts";
-import { CROSS_UNNAMED, rideModel, turnWords, type Cue, type TurnMovement } from "./navigate.ts";
+import { CROSS_UNNAMED, rideModel, saysNothing, turnWords, type Cue, type TurnMovement } from "./navigate.ts";
 import { presetSaid } from "./presets.ts";
 import { PAGE_NOTES, type NoteKind, type RouteNote } from "./routeNotes.ts";
 
@@ -151,7 +151,7 @@ export function clip(text: string, chars: number): string {
 function named(street: string | null): string | null {
   if (!street) return null;
   const s = street.trim();
-  return s && !/^unnamed\b/i.test(s) ? s : null;
+  return s && !(/^unnamed\b/i.test(s) && saysNothing(s)) ? s : null;
 }
 
 /**
@@ -179,7 +179,8 @@ function fromRide(cue: Cue): { type: CourseCueType; name: string; priority: numb
       // end review: the name alone read as one more street); the turn after it is the device's turn.
       if (cue.cross) return { type: "note", name: crossName(cue.cross), priority: 3 };
       const turn = TURN_TYPES[cue.movement ?? "right"];
-      return { type: turn, name: street ? abbreviateStreet(street) : TURN_NAMES[turn], priority: street ? 4 : 3 };
+      const priority = street && !/^unnamed\b/i.test(street) ? 4 : 3;
+      return { type: turn, name: street ? abbreviateStreet(street) : TURN_NAMES[turn], priority };
     }
     case "onto":
       return { type: "note", name: street ? abbreviateStreet(street) : "Continue", priority: 1 };

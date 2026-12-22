@@ -8967,7 +8967,8 @@ class MoreLinkOut(Schema):
 class SegmentInfoOut(Schema):
     found: bool = Field(description="Whether a road or path is within reach of the spot.")
     title: str = Field(
-        description="The way's name, 'Unnamed road' or 'Unnamed path', or 'No road here'."
+        description="The way's name, 'Unnamed Trail', 'Unnamed Path' or 'Unnamed Road', or"
+        " 'No road here'."
     )
     tier: int | None = Field(default=None, description="Traffic stress, 1-4, or 5 for Avoid.")
     step: float | None = Field(
@@ -11681,7 +11682,9 @@ class JunctionFactsIn(Schema):
 
 
 class JunctionRoadOut(Schema):
-    name: str = Field(description="The road's name, or 'Unnamed road' / 'Unnamed path'.")
+    name: str = Field(
+        description="The road's name, or 'Unnamed Trail', 'Unnamed Path' or 'Unnamed Road'."
+    )
     level: str = Field(description="Its riding level in words: 'LTS 3'.")
     step: float = Field(description="Its riding level, 1 to 5 in half steps.")
     path: bool = Field(description="A path or trail: no traffic to rate, so no facts.")

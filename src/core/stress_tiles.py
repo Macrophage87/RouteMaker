@@ -133,7 +133,7 @@ from pipeline.schema import (
     trails_predicate,
     validate_schema_name,
 )
-from routemaker import coverage, flow, sidewalks
+from routemaker import coverage, flow, sidewalks, unnamed
 from routemaker.facility import SHARED_SIDEWALK_PREFIX
 
 from . import ratelimit, tile_cache
@@ -193,7 +193,8 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 # (ZOOMED_OUT_MTB), and a rated trail's `mtb_scale` and `mtb_imba` (MTB_SCALE_PROPERTIES).
 # 16: the trails' names in a layer of their own, a joined line per name (TRAIL_NAME_LAYER).
 # 17: a sidewalk's `sidewalk` (SIDEWALK_RULE), which the map leaves to the route.
-FORMAT_VERSION = 17
+# 18: a blazed way with no name carries "Unnamed Trail" and its blaze (`unnamed_blazed`).
+FORMAT_VERSION = 18
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
 # the road panel (core.stress_edits) is in the tiles at once, and other riders' browsers
@@ -554,7 +555,46 @@ POPULAR_NAMED_MIN_CLASS = 3
 # not: in TRAIL_NAME_LAYER beside `trail_name`, and in the stress layer beside a mountain-bike
 # trail's `name`. The map draws the name in it (frontend/src/stressStyle.js, BLAZE_LABEL).
 BLAZE_PROPERTY = "blaze"
-MTB_BLAZE_RULE = f"CASE WHEN s.{MTB_NAME_COLUMN} IS NOT NULL THEN s.{TRAIL_BLAZE_COLUMN} END"
+MTB_BLAZE_RULE = (
+    f"CASE WHEN s.{MTB_NAME_COLUMN} IS NOT NULL OR s.{MTB_ONLY_COLUMN} "
+    f"THEN s.{TRAIL_BLAZE_COLUMN} END"
+)
+
+# A BLAZED WAY WITH NO NAME (Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed
+# Trail/Path/Road"). The rebuild writes a blaze only on a way the map labels or one with no name
+# (`pipeline.trail_routes.way_blaze`), so a blaze with neither name column set is an unnamed way's,
+# and it is labeled `routemaker.unnamed`'s name, made here and never stored: in the stress layer
+# where it is a mountain-bike trail (at every zoom, as those trails' names are; the map draws them
+# only from close in, MTB_LABEL_MIN_ZOOM), else in TRAIL_NAME_LAYER, there from SEGMENTS_MIN_ZOOM
+# (zoomed out it is far shorter than its name). A path the directions name for the street beside it
+# ("path beside Bonita Beach Road", SIDEPATH_NAME_COLUMN) is so named here too, and a sidewalk,
+# whose line the map hides, is not named. An unblazed way with no name is never labeled: every
+# sidewalk and driveway would be.
+MTB_NAME_RULE = (
+    f"CASE WHEN s.{MTB_ONLY_COLUMN} AND s.{TRAIL_BLAZE_COLUMN} IS NOT NULL "
+    f"THEN COALESCE(s.{MTB_NAME_COLUMN}, s.{TRAIL_NAME_COLUMN}, {unnamed.UNNAMED_NAME_SQL}) "
+    f"ELSE s.{MTB_NAME_COLUMN} END"
+)
+
+
+# The columns those rules read, all written by the rebuild that writes the blaze.
+UNNAMED_COLUMNS = frozenset(
+    {TRAIL_BLAZE_COLUMN, MTB_NAME_COLUMN, MTB_ONLY_COLUMN, FACILITY_COLUMN, TRAIL_ROUTE_COLUMN}
+)
+
+
+def unnamed_blazed(optional: frozenset[str]) -> str:
+    """The name of a blazed way with none, over `s`; null on every other way."""
+    name = unnamed.UNNAMED_NAME_SQL
+    if SIDEPATH_NAME_COLUMN in optional:
+        side = f"s.{SIDEPATH_NAME_COLUMN}"
+        beside = f"CASE WHEN s.is_trail_class THEN upper(left({side}, 1)) || substr({side}, 2) END"
+        name = f"COALESCE({beside}, {name})"
+    return (
+        f"CASE WHEN s.{TRAIL_BLAZE_COLUMN} IS NOT NULL AND s.{TRAIL_NAME_COLUMN} IS NULL "
+        f"AND s.{MTB_NAME_COLUMN} IS NULL AND ({sidewalk_rule(optional)}) IS NOT TRUE "
+        f"THEN {name} END"
+    )
 
 
 def trail_name_rule(has_facility: bool, has_popular: bool = False) -> str:
@@ -809,7 +849,8 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
     if CALM_RUN_COLUMN in optional:
         carried["calm"] = CALM_STREET_RULE
     has_blaze = TRAIL_BLAZE_COLUMN in optional
-    if has_blaze and MTB_NAME_COLUMN in optional:
+    if optional >= UNNAMED_COLUMNS:
+        carried["name"] = MTB_NAME_RULE
         carried[BLAZE_PROPERTY] = MTB_BLAZE_RULE
     carried["sidewalk"] = sidewalk_rule(optional)
     if TRAIL_TAGS_COLUMN in optional and MTB_LEVEL_COLUMN in optional:
@@ -864,7 +905,10 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         named = [f"({where})"]
         if "mtb" in carried:
             named.append(f"({carried['mtb']}) IS NOT TRUE")
-        name_columns = {"trail_name": carried["trail_name"]}
+        name = carried["trail_name"]
+        if optional >= UNNAMED_COLUMNS and not level.merged:
+            name = f"COALESCE({name}, {unnamed_blazed(optional)})"
+        name_columns = {"trail_name": name}
         if has_blaze:
             name_columns[BLAZE_PROPERTY] = f"s.{TRAIL_BLAZE_COLUMN}"
         if "car_free_only" in carried:
@@ -872,7 +916,7 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         names = _NAMES.format(
             columns=", ".join(f"{expression} AS {n}" for n, expression in name_columns.items()),
             group_by=", ".join(name_columns.values()),
-            name=carried["trail_name"],
+            name=name,
             table=_table(),
             geometry=geometry,
             coverage=coverage,

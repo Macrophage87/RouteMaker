@@ -2631,7 +2631,10 @@ MAX_DETOURS = 8
 # A place name searched near the route's other points is taken only this close to them;
 # farther, the server asks which was meant (Moore Road went to Centreville, VA: 2026-10-25).
 NEAR_PLACE_MI = 15.0
-NAMELESS = ("path", "unnamed road")
+# The site's name for a blazed way with none (`routemaker.unnamed`): two of one name but not one
+# blaze are two trails.
+SHOWN_UNNAMED = ("Unnamed Trail", "Unnamed Path", "Unnamed Road")
+NAMELESS = ("path", "unnamed road", *SHOWN_UNNAMED)
 # Miles on bridges are said from the site's own least (`describe.BRIDGE_MIN_M`, 10 m): a
 # footbridge over a creek is often 10 to 16 m, under 0.01 mi, and still shows as 0.01.
 BRIDGE_MIN_MI = 10 / METRES_PER_MILE
@@ -2674,6 +2677,13 @@ def _street(entry: dict) -> str:
     return str(entry.get("street") or "unnamed road")
 
 
+def _road_key(entry: dict) -> str:
+    """What two stretches of one road share: the name, and a shown unnamed way's blaze."""
+    street = _street(entry)
+    blaze = entry.get("blaze") if street in SHOWN_UNNAMED else None
+    return f"{street} {blaze or ''}".strip().casefold()
+
+
 def _bridged(rows: list[dict]) -> list[dict]:
     """The rows with a short break in one road (a nameless path, a junction's few metres of
     another street) folded into it: road, BRIDGE_MI of something else, the same road again
@@ -2682,7 +2692,7 @@ def _bridged(rows: list[dict]) -> list[dict]:
     for row in rows:
         if (
             len(out) >= 2
-            and out[-2]["road"].casefold() == row["road"].casefold()
+            and out[-2]["key"] == row["key"]
             and out[-1]["to_mi"] - out[-1]["from_mi"]
             < (BRIDGE_NAMELESS_MI if out[-1]["road"] in NAMELESS else BRIDGE_MI)
         ):
@@ -2714,8 +2724,10 @@ def road_list(answer: dict) -> dict | None:
         miles = max(0.0, entry["to_mi"] - entry["from_mi"])
         tier = entry.get("tier")
         last = rows[-1] if rows else None
-        if last is None or last["road"].casefold() != street.casefold():
-            last = {"road": street, "from_mi": entry["from_mi"], "tiers": {}, "facility": {}}
+        key = _road_key(entry)
+        if last is None or last["key"] != key:
+            last = {"road": street, "key": key, "from_mi": entry["from_mi"]}
+            last |= {"tiers": {}, "facility": {}}
             rows.append(last)
         last["to_mi"] = entry["to_mi"]
         last["tiers"][tier] = last["tiers"].get(tier, 0.0) + miles
@@ -3025,7 +3037,7 @@ def _street_finder(answer: dict):
 
     def street_at(mile: float) -> str | None:
         k = bisect.bisect_right(starts, mile) - 1
-        return _street(stretches[max(0, k)]).casefold()
+        return _road_key(stretches[max(0, k)])
 
     return street_at
 
@@ -3049,7 +3061,8 @@ def _way_kind(entry: dict) -> str:
     if "sidewalk" in _street(entry).casefold() or (entry.get("sidewalk_m") or 0) * 2 > span_m:
         return "sidewalk"
     facility = entry.get("facility")
-    if facility == "path" or _street(entry).casefold().startswith("path"):
+    trail = _street(entry).startswith(("Unnamed Trail", "Unnamed Path"))
+    if facility == "path" or trail or _street(entry).casefold().startswith("path"):
         return "path"
     return {"protected": "road, protected bike lane", "lane": "road, bike lane"}.get(
         facility, "road"
@@ -3299,7 +3312,7 @@ def _breaks(answer: dict) -> tuple[list[tuple[float, float, str]], dict]:
             # A named trail or street going on under its own name is no turn to slow for.
             same_way = (
                 before is not None
-                and entry.get("street") not in (None, "path")
+                and _street(entry) not in NAMELESS
                 and before.get("street") == entry.get("street")
             )
             sharp = turn.get("movement") in ("left", "right") and not same_way

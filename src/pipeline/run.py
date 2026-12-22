@@ -5939,7 +5939,8 @@ def build_handlers(
                         if long_trail or calm_candidate
                         else None,
                         # The blaze its name label is drawn in (Stephen, 2026-12-21), where
-                        # the map labels one: a named path, or a mountain-bike trail.
+                        # the map labels one: a named path, or a mountain-bike trail; and that
+                        # of a way with no name, shown as "Unnamed Trail" (2026-12-22).
                         trail_blaze=trail_routes.way_blaze(
                             way.tags,
                             singletrack.mtb_name(way.tags)

@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
 
+from routemaker import unnamed
 from routemaker.lang_es import ES
 
 # DC's languages (the owner, 2026-10-28, the city's Language ID poster), as the app names them
@@ -96,6 +97,10 @@ _WAY_ES = (
     (re.compile(r"^unnamed road\b"), "una calle sin nombre"),
     (re.compile(r"^an unnamed road\b"), "una calle sin nombre"),
     (re.compile(r"^the road\b"), "la calle"),
+    # A blazed way with no name (routemaker.unnamed).
+    (re.compile(r"^Unnamed Trail$"), "el sendero sin nombre"),
+    (re.compile(r"^Unnamed Path$"), "el camino sin nombre"),
+    (re.compile(r"^Unnamed Road$"), "la calle sin nombre"),
     (re.compile(r"^this part of the route\b"), "esta parte de la ruta"),
     # An unnamed lane named after its street at the rebuild (facility.sidepath_name,
     # "9th Street Northwest protected bike lane"), the protected one first (round-2
@@ -127,6 +132,8 @@ def way_said(street: str) -> str | None:
         return way_es(street)
     if street in ("the road", "unnamed road", "an unnamed road"):
         return t("the road")
+    if street in unnamed.NAMES:
+        return t(street)
     lane = _LANE.match(street)
     if lane:
         phrase = "the protected bike lane on {street}" if lane[2] else "the bike lane on {street}"

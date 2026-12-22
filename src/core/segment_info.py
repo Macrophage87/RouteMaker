@@ -46,7 +46,6 @@ from routemaker import (
     singletrack,
     trail_facts,
 )
-from routemaker.describe import UNNAMED_PATH, UNNAMED_ROAD
 from routemaker.facility import SHARED_PREFIXES
 from routemaker.stress import (
     BESIDE_BUSY_ROAD_RULE,
@@ -59,6 +58,7 @@ from routemaker.stress import (
     USE_SIDEPATH_RULE,
     VERY_BUSY_STREET_RULE,
 )
+from routemaker.unnamed import unnamed_name
 
 # How far from the spot a way may be and still be the one the rider meant: a
 # right-click on a drawn road lands within a few metres of its centre line at
@@ -75,11 +75,6 @@ CANDIDATES = 24
 # How far around the spot on the way `/locate` looks for its edges.
 LOCATE_RADIUS_M = 8
 LOCATE_TIMEOUT_S = 3.0
-# The panel's title for a way with no name: the route description's words (`describe`),
-# capitalised. The front end reads the same titles (frontend/src/lib/roadInfo.ts
-# UNNAMED_TITLES; tests/test_segment_info_api.py ties the two).
-UNNAMED_ROAD_TITLE = UNNAMED_ROAD[:1].upper() + UNNAMED_ROAD[1:]
-UNNAMED_PATH_TITLE = UNNAMED_PATH[:1].upper() + UNNAMED_PATH[1:]
 # The live table's columns are kept by its oid (review CH-1, speed-11): a swap or a
 # rollback puts another table under the same name from another process (the `rebuild`
 # container), and each check reads the name's oid first, so another table is seen at once,
@@ -359,6 +354,7 @@ OPTIONAL_COLUMNS = (
     "pavement_pci",
     "pavement_surveyed",
     "ddot_bus_lane",
+    "trail_blaze",
 )
 REQUIRED_COLUMNS = (
     "osm_way_id",
@@ -2322,9 +2318,9 @@ def describe(row: dict, router: dict) -> dict:
         name = name[0].upper() + name[1:]
     name_source = ROUTER if router.get("name") else (OSM if name else None)
     kind, kind_source = road_kind(router, row)
-    title = name or (
-        UNNAMED_PATH_TITLE if path or router.get("use") in PATH_USES else UNNAMED_ROAD_TITLE
-    )
+    # "Unnamed Trail", "Unnamed Path" or "Unnamed Road" (Stephen, 2026-12-22). The front end reads
+    # the same titles as no name (roadInfo.ts UNNAMED_TITLES; tests/test_segment_info_api.py).
+    title = name or unnamed_name(row, router.get("use"), router.get("use") in PATH_USES)
     open_, access = access_rows(row, router.get("bicycle"))
     facts = road_facts(row)
     evidence = evidence_of(facts, row)

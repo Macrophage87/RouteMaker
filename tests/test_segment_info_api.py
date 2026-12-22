@@ -285,6 +285,33 @@ class TestAnswer:
         assert body["title"] == "9th Street Northwest protected bike lane"
         assert section(body, "road")["Name"]["value"] == "9th Street Northwest protected bike lane"
 
+    @pytest.mark.parametrize(
+        ("use", "columns", "title"),
+        [
+            ("road", {}, "Unnamed Road"),
+            ("driveway", {"is_unpaved": True}, "Unnamed Road"),
+            ("track", {"is_unpaved": True}, "Unnamed Trail"),
+            ("footway", {"is_trail_class": True, "is_unpaved": False}, "Unnamed Path"),
+            ("path", {"is_trail_class": True, "is_unpaved": True}, "Unnamed Trail"),
+            ("path", {"is_trail_class": True, "mtb_only": True}, "Unnamed Trail"),
+            (
+                "path",
+                {"is_trail_class": True, "sidepath_name": "path beside Main Street"},
+                "Path beside Main Street",
+            ),
+            ("path", {"is_trail_class": True, "trail_name": "Red Trail"}, "Red Trail"),
+        ],
+    )
+    def test_a_way_with_no_name_is_titled_by_its_kind(
+        self, client, segment_schemas, router, use, columns, title
+    ) -> None:
+        """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road";
+        a better name goes first."""
+        live, _ = segment_schemas
+        insert(live, 107, [SPOT, east(SPOT, 50)], **columns)
+        router.answers = {"bicycle": [edge(107, use=use)]}
+        assert get(client).json()["title"] == title
+
     def test_an_unnamed_path_says_so(self, client, segment_schemas, router) -> None:
         live, _ = segment_schemas
         insert(
@@ -300,7 +327,7 @@ class TestAnswer:
         )
         router.answers = {"bicycle": [edge(105, use="cycleway")]}
         body = get(client).json()
-        assert body["title"] == "Path"
+        assert body["title"] == "Unnamed Path"
         assert section(body, "road")["Name"]["value"] == "No name mapped"
         assert section(body, "road")["Kind"]["value"] == "Bike path"
         assert section(body, "stress")["Level"]["value"] == "LTS 1: Comfortable for everyone"
@@ -785,7 +812,7 @@ class TestAnswer:
         )
         router.down = True
         body = get(client).json()
-        assert body["found"] is True and body["title"] == "Unnamed road"
+        assert body["found"] is True and body["title"] == "Unnamed Road"
         assert body["open"] is False
         assert section(body, "access")["Bike access"]["value"].startswith("Closed: no bicycles")
         assert section(body, "road")["Kind"]["value"] == "Road"
@@ -1068,18 +1095,15 @@ def test_the_surface_words_name_a_bridge_drawn_in_its_trails_surface(row, words)
     assert surface_words(row) == words
 
 
-def test_the_unnamed_titles_are_describes_words_and_the_front_ends() -> None:
-    """One source: the route description's words, capitalised, and the same in roadInfo.ts
-    (the editor offers no named stretch on them)."""
+def test_the_unnamed_titles_are_the_front_ends() -> None:
+    """The same titles in roadInfo.ts (the editor offers no named stretch on them)."""
     from pathlib import Path
 
-    from routemaker import describe
+    from routemaker import unnamed
 
-    assert segment_info.UNNAMED_ROAD_TITLE == "Unnamed road" == describe.UNNAMED_ROAD.capitalize()
-    assert segment_info.UNNAMED_PATH_TITLE == "Path" == describe.UNNAMED_PATH.capitalize()
     ts = (Path(__file__).parents[1] / "frontend/src/lib/roadInfo.ts").read_text(encoding="utf-8")
-    assert f'UNNAMED_ROAD_TITLE = "{segment_info.UNNAMED_ROAD_TITLE}"' in ts
-    assert f'UNNAMED_PATH_TITLE = "{segment_info.UNNAMED_PATH_TITLE}"' in ts
+    titles = ts.split("UNNAMED_TITLES: readonly string[] = [")[1].split("]")[0]
+    assert all(f'"{name}"' in titles for name in unnamed.NAMES)
 
 
 @db

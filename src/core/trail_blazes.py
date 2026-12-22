@@ -8,12 +8,14 @@ same trails, so a stretch whose street is such a trail carries the color too, as
 `pipeline.schema.BLAZE_COLORS`), and Go's steps and Ride's turn card show it beside the name. The
 words and the voice are unchanged. The color is the first piece's of the stretch that carries the
 stretch's name; none where its pieces of that name record two colors. A stretch with none has no
-`blaze` key, so a description built before the rebuild (no column) is as it was.
+`blaze` key, so a description built before the rebuild (no column) is as it was. A blazed way with
+no name is "Unnamed Trail" there (`core.routing.unnamed_blazed_names`; Stephen, 2026-12-22).
 """
 
 from __future__ import annotations
 
 from pipeline.schema import BLAZE_COLORS
+from routemaker.unnamed import UnnamedName
 
 
 def piece_spans(
@@ -81,8 +83,13 @@ def say_blazes(
         # that name's.
         street = (entry.get("turn") or {}).get("onto") or entry.get("street")
         if entry.get("kind") == "stretch" and isinstance(street, str) and street.strip():
-            blaze = stretch_blaze(
-                float(entry["from_m"]), float(entry["to_m"]), street, spans, scale
+            # A made-up name carries its own color: the next trail may share the name in another.
+            blaze = (
+                street.blaze
+                if isinstance(street, UnnamedName)
+                else stretch_blaze(
+                    float(entry["from_m"]), float(entry["to_m"]), street, spans, scale
+                )
             )
             if blaze:
                 entry = {**entry, "blaze": blaze}
