@@ -164,7 +164,7 @@ class Command(BaseCommand):
             f"{options['pass_']} pass: {total.junctions:,} junctions in {total.requests:,} "
             f"requests ({models}); about {total.input_tokens:,} input and "
             f"{total.output_tokens:,} output tokens, ${total.usd:.2f} at batch prices "
-            "(measured on the 2026-12-19 canary)"
+            "(measured on the 5.5 models, 2026-12-19 canary)"
         )
         if options["count"] and requests:
             caller = _caller(self._log)

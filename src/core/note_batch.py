@@ -53,7 +53,7 @@ from . import junction_batch as jb
 from .models import BikeshareFeedCache
 
 KEY = "note_batch"
-MODEL = jb.SONNET  # Claude Sonnet 5.5 (`claude-sonnet-5-5`)
+MODEL = jb.SONNET_55  # Claude Sonnet 5.5 (`claude-sonnet-5-5`)
 EFFORT = "medium"
 # Our defaults, unmeasured: stretches a request, the month cap, tries a stretch, and the output
 # tokens a stretch for the estimate (a sentence and its id, with room for the thinking). The

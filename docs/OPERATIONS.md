@@ -11442,7 +11442,7 @@ reaches the map until the owner loads the exported files. Each command's module 
    separate steps, for real work: it may run hours, so start it detached and follow its log:
 
        docker compose run -d --no-deps --name junction-run worker ./manage.py junction_batch \
-           run --dir /data/backups/junction-batch --tier 1 --limit 5000
+           run --dir /data/backups/junction-batch --tier 2 --limit 5000
        docker logs -f junction-run          # docker rm junction-run once it has ended
 
    (Or in `tmux`, without `-d`.) It collects any batch still out, then submits the first pass,
@@ -11465,8 +11465,8 @@ reaches the map until the owner loads the exported files. Each command's module 
 
 5. **Rate, tier by tier:** `estimate` first, then `run` as in step 3:
 
-       junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 5000
-       junction_batch run --dir /data/backups/junction-batch --tier 1 --limit 5000
+       junction_batch estimate --dir /data/backups/junction-batch --tier 2 --limit 5000
+       junction_batch run --dir /data/backups/junction-batch --tier 2 --limit 5000
 
    The separate steps (`submit [--pass review|tiebreak]`, `status`, `collect`) still work, one
    call each, for a look or a repair. A submit holds its junctions in memory: keep `--limit` near
@@ -11476,8 +11476,8 @@ reaches the map until the owner loads the exported files. Each command's module 
 
    **Interactive sessions** (spare plan usage, no API): `take --limit 200 --out slice-01.jsonl.gz`
    hands out junctions from the end of the order (`taken.tsv`; the API skips them), or with
-   `--from-top` from its top (tier 1 is rated this way, the owner, 2026-12-22: `--tier 1
-   --from-top`); rate them as
+   `--from-top` from its top (tier 1 is rated this way, the owner, 2026-12-22; don't run
+   the API on the same tier meanwhile, it also works from the top); rate them as
    `docs/stress/briefs/JUNCTION-INTERACTIVE.md` says; `import --answers <file>` keeps those that
    pass the checks as first answers and lists the rest; `release --slice slice-01.jsonl.gz` gives
    back the ones not imported. `ledger.tsv` gets a line for each batch collected and each import;

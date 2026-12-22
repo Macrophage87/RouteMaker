@@ -1115,9 +1115,9 @@ def run(
 # spare plan usage. `ledger.tsv` keeps the total across months: one line per batch collected (and
 # per declined request asked again) and per interactive import, appended, never rewritten.
 # `take` hands out junctions for interactive work from the END of the priority order (the API
-# works from the top), recorded in `taken.tsv` so the API skips them; `import` checks the answers
-# as the API's are checked and keeps them as first answers (model "interactive"), which the review
-# and the tie-break then treat like any other.
+# works from the top), or from its top with `--from-top`. They are recorded in `taken.tsv`, so the
+# API skips them. `import` checks the answers as the API's are checked and keeps them as first
+# answers (model "interactive"), which the review and the tie-break then treat like any other.
 
 LEDGER = "ledger.tsv"
 LEDGER_COLUMNS = ("at", "method", "pass", "model", "junctions", "usd", "note")
