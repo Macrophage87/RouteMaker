@@ -1257,7 +1257,7 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
 | a compose `image:` line | a third-party image to pull, maybe a data mismatch | **stops** |
 | `docker/api.Dockerfile`, `docker/requirements*.txt`, `docker/api-entrypoint.sh` | a new base image, system package or dependency in the api image | **stops**, unless the tag names the release workflow's image: then deploys with that image (the owner, 2026-11-12) |
 | `lua/`, `valhalla/vendor/`, any other `valhalla/*.json` key (graph build), `src/pipeline/schema.py`, `variants.py`, `tiles.py` | new data from home | **stops**; `ship-held` ships it with its map ("Day to day") |
-| `FORMAT_VERSION` in `src/core/stress_tiles.py` or `src/core/mass_tiles.py` | a new tile format (the cache is keyed on it; no data from home) | deploys, then the agent runs the step 8 pre-draw (`predraw_stress_tiles`, which draws both tile sets) and waits for it. The release is already live and smoke-tested by then, so a pre-draw that fails or runs out of its budget is a warning in the report, not a rollback: the tiles not yet drawn are drawn on request |
+| `FORMAT_VERSION` in `src/core/stress_tiles.py` or `src/core/mass_tiles.py` | a new tile format (the cache is keyed on it; no data from home) | deploys, draws the smoke test's one stress tile (`predraw_stress_tiles --tile 12/1171/1566`: with every tile cold its draw on request can answer 503), then the agent runs the step 8 pre-draw (`predraw_stress_tiles`, which draws both tile sets) and waits for it. The release is already live and smoke-tested by then, so a pre-draw that fails or runs out of its budget is a warning in the report, not a rollback: the tiles not yet drawn are drawn on request |
 | a migration that names the live schema, or a migration removed | data from home | **stops** |
 | a file name with a space, a quote, a backslash, or a control or non-ASCII character | a path the gate cannot be sure of | **stops** (check it by hand) |
 
@@ -1297,7 +1297,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    last by rename, as the uid that owns `$RM_DATA/frontend`'s files, in the postgis image already on
    the host, no network); `up -d api worker`; photon and the routers if the gate said so; `/healthz`;
    `migrate --check` and `collectstatic` in the api; `smoke-test.sh --local` (retried once after a
-   minute). The release is then recorded as deployed (`$RM_STATE/cd/deployed-tag`). If the gate saw a tile `FORMAT_VERSION` change (`core.stress_tiles` or `core.mass_tiles`), the
+   minute; with `--local` a stress tile answered 503, cold after a tile format change, is drawn
+   by the worker and asked again once). The release is then recorded as deployed (`$RM_STATE/cd/deployed-tag`). If the gate saw a tile `FORMAT_VERSION` change (`core.stress_tiles` or `core.mass_tiles`), the
    step 8 pre-draw (`predraw_stress_tiles`, both tile sets) then runs and the pass waits for it (log:
    `$RM_STATE/predraw.log`); the release is already live by then, so a pre-draw that fails or runs out
    of its budget is a WARNING in the report and not a rollback. Every log line is a step name, a commit id or a PASS/FAIL line; `.env` is never printed.

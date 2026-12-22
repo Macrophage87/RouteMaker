@@ -249,6 +249,7 @@ def predraw(
     max_zoom: int = PREDRAW_MAX_ZOOM,
     budget_s: float = PREDRAW_BUDGET_S,
     workers: int | None = None,
+    only: list[tuple[int, int, int]] | None = None,
 ) -> Predrawn:
     """Draw every z7-`max_zoom` tile over the coverage box not yet cached, and then
     every Mass Ride tile over the District's box (core.mass_tiles, OWNER-DECISIONS 415):
@@ -266,6 +267,9 @@ def predraw(
     the api's draw slots (`ratelimit.TILES_IN_FLIGHT`), which stay the owner's
     arithmetic for draws on request; what it takes is a database core per draw,
     which is what the setting bounds.
+
+    `only` draws just those stress tiles (z, x, y), and evicts nothing: the deploy's smoke
+    test warms its one tile this way after a FORMAT_VERSION change.
     """
     from pipeline.schema import MASS_WIDTH_COLUMN
 
@@ -279,11 +283,15 @@ def predraw(
         return Predrawn(0, 0)
     version = stress_tiles.etag_for(oid, optional, generation)
     mass_version = mass_tiles.etag_for(oid, optional, generation)
-    evict(version, also_keep=(mass_version,))
+    if only is None:
+        evict(version, also_keep=(mass_version,))
     deadline = time.monotonic() + budget_s
     # (draw, version, z, x, y): the stress tiles, then the Mass Ride tiles.
-    tiles = [(stress_tiles.render, version, *t) for t in tiles_in_coverage(max_zoom)]
-    if MASS_WIDTH_COLUMN in optional:
+    tiles = [
+        (stress_tiles.render, version, *t)
+        for t in (tiles_in_coverage(max_zoom) if only is None else only)
+    ]
+    if only is None and MASS_WIDTH_COLUMN in optional:
         tiles += [
             (mass_tiles.render, mass_version, *t)
             for t in mass_tiles.tiles_over_dc(min(max_zoom, mass_tiles.MAX_ZOOM))
