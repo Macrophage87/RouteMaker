@@ -1,7 +1,10 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { AREAS_KEY, LAST_SPOT_KEY, keepAreas, readLastSpot, restoreAreas, roundSpot, writeLastSpot } from "./openingView.ts";
-import { COVERAGE_BBOX, insideCoverage, setCoverageAreas, type LonLat } from "./geo.ts";
+import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, insideCoverage, setCoverageAreas, type LonLat } from "./geo.ts";
+
+// The built-in areas back after each test, a failed one too.
+afterEach(() => setCoverageAreas([COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX]));
 
 function memoryStore(): { getItem(k: string): string | null; setItem(k: string, v: string): void; data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -46,7 +49,25 @@ test("the areas kept last visit put a spot beyond DC-Baltimore on the map before
   restoreAreas(store);
   assert.equal(insideCoverage(PITTSBURGH), true);
   assert.deepEqual(readLastSpot(store), [-80, 40.44]);
-  setCoverageAreas([COVERAGE_BBOX]);
+});
+
+test("kept areas come before the built-in ones, so an area the cache lacks keeps its points", () => {
+  setCoverageAreas([COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX]);
+  const store = memoryStore();
+  const [w, s, e, n] = pittsburghBox;
+  keepAreas([[[w, s], [e, s], [e, n], [w, n], [w, s]]], store);
+  restoreAreas(store);
+  assert.equal(insideCoverage(PITTSBURGH), true);
+  assert.equal(insideCoverage([-81.8, 26.13]), true);
+  assert.equal(insideCoverage(BALTIMORE), true);
+});
+
+test("a spot that rounds to just outside an area is not kept", () => {
+  setCoverageAreas([[-76.996, 38.9, -76.9, 39]]);
+  const store = memoryStore();
+  assert.equal(insideCoverage([-76.9955, 38.95]), true);
+  writeLastSpot([-76.9955, 38.95], store);
+  assert.equal(store.data.has(LAST_SPOT_KEY), false);
 });
 
 test("unreadable kept areas leave the built-in ones", () => {
@@ -55,6 +76,8 @@ test("unreadable kept areas leave the built-in ones", () => {
   store.setItem(AREAS_KEY, "{not json");
   restoreAreas(store);
   store.setItem(AREAS_KEY, JSON.stringify([[[1, 2]]]));
+  restoreAreas(store);
+  store.setItem(AREAS_KEY, "[]");
   restoreAreas(store);
   assert.equal(insideCoverage(BALTIMORE), true);
   assert.equal(insideCoverage(PITTSBURGH), false);

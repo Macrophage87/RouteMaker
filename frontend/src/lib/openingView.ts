@@ -4,10 +4,11 @@
  * sent. Unset, outside the map, or with storage blocked, the map opens on DC as before.
  *
  * The map's areas (GET /api/coverage) are kept too, so a spot in an area beyond DC-Baltimore is on the map, and its
- * pan limits hold it, before the API answers. They are public, and the API's answer replaces them each visit.
+ * pan limits hold it, before the API answers. They are public, and the API's answer replaces them each visit (an area
+ * it no longer serves then leaves the pan limits, and the map moves inside them).
  */
 import { browserStore, type KeyValueStore } from "./accessMode.ts";
-import { insideCoverage, setCoverageRings, type LonLat } from "./geo.ts";
+import { addKeptRings, insideCoverage, type LonLat } from "./geo.ts";
 
 export const AREAS_KEY = "routemaker.mapAreas";
 
@@ -19,7 +20,7 @@ export function restoreAreas(store: KeyValueStore | null = browserStore()): void
     const rings: unknown = JSON.parse(raw);
     const ok = Array.isArray(rings) && rings.length > 0 && rings.every((ring) =>
       Array.isArray(ring) && ring.length >= 4 && ring.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
-    if (ok) setCoverageRings(rings as number[][][]);
+    if (ok) addKeptRings(rings as number[][][]);
   } catch {
     // Unreadable: the built-in areas stand until the API answers.
   }
@@ -27,6 +28,7 @@ export function restoreAreas(store: KeyValueStore | null = browserStore()): void
 
 export function keepAreas(rings: readonly (readonly number[])[][], store: KeyValueStore | null = browserStore()): void {
   try {
+    // Longitude and latitude only (a ring's point may carry a third number).
     store?.setItem(AREAS_KEY, JSON.stringify(rings.map((ring) => ring.map((p) => [p[0], p[1]]))));
   } catch {
     // Blocked site data: the built-in areas next time.
@@ -54,8 +56,9 @@ export function readLastSpot(store: KeyValueStore | null = browserStore()): LonL
 
 /** Keeps the rider's location, rounded, when it is on the map; a spot off the map is not kept. */
 export function writeLastSpot(point: LonLat, store: KeyValueStore | null = browserStore()): void {
-  if (!insideCoverage(point)) return;
   const [lon, lat] = roundSpot(point);
+  // The rounded spot, as it will be read: one at an area's edge can round to just outside it.
+  if (!insideCoverage([lon, lat])) return;
   try {
     const value = `${lon},${lat}`;
     if (store?.getItem(LAST_SPOT_KEY) !== value) store?.setItem(LAST_SPOT_KEY, value);

@@ -7975,6 +7975,8 @@ export function App() {
               const rings = coverageRings(coverage);
               setCoverageRings(rings);
               keepAreas(rings);
+              // A first fix far away, judged before the areas came, is kept now.
+              if (hereRef.current) writeLastSpot(hereRef.current.point);
               // A map with a second area (Southwest Florida) has its beaches (lib/beaches.ts).
               if (coverageBoxes(coverage).length > 1) void loadBeaches(beachesUrl).then(setBeachData);
               const [w, s, e, n] = coverageEnvelope();

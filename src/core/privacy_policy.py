@@ -9,7 +9,8 @@ comes from:
   app uses location only while on screen when asked, or during a ride, never with
   background-location permission (mobile/README.md, "Privacy"; mobile/test/config.test.mjs); a
   route request carries points in its body, and the logs keep no query (docs/DEVELOPMENT.md,
-  "Logs and the rider's position").
+  "Logs and the rider's position"); the last location, rounded, stays on the device so the map
+  opens there (frontend/src/lib/openingView.ts).
 - Group and Mass Ride: core.ride_presence (sealed values only, memory only; dots, alerts and a
   leader's path 2 minutes, nothing longer)
   and frontend/src/RideGroup.tsx (only while sharing and the page is in front, near the route);
@@ -203,9 +204,7 @@ SECTIONS: list[tuple[str, str]] = [
             "Mass Ride sharing. The server answers "
             "and does not store it, except places you choose to save or share and ride sharing "
             "(below). A route planned from where you are is kept in the server’s memory for "
-            "2 minutes at most, so asking for it again is quick, and is then forgotten. Your "
-            "device keeps where you last were, to about 0.6 mi (1 km), so the map opens there; "
-            "it is never sent."
+            "2 minutes at most, so asking for it again is quick, and is then forgotten."
         )
         + _p(
             "A route’s link holds its points, so a route planned from your location carries "
@@ -494,7 +493,8 @@ SECTIONS: list[tuple[str, str]] = [
             "disconnects your AI assistant apps."
         )
         + _p(
-            "Your browser or the app keeps your settings, Home, weight, offline routes and 311 log "
+            "Your browser or the app keeps your settings, Home, your last location (to about 0.6 "
+            "mi, 1 km, so the map opens there), weight, offline routes and 311 log "
             "until you clear its storage, and the last few places you picked in search for 30 "
             "days after each was last picked. While you are signed in it also keeps a copy of "
             "your account's Home, Work and favorites, for searching with no signal, removed "
