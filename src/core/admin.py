@@ -2033,11 +2033,12 @@ class NetworkPostSectionInline(InstanceAdminInline, admin.StackedInline):
 
 class NetworkPostFigureInline(InstanceAdminInline, admin.TabularInline):
     """The post's maps and charts: described here, their pictures sent on the post's page (For
-    admins) or by an assistant's upload link."""
+    admins) or by an assistant's upload link. A data file and a view make one live, with the
+    picture kept as its Image choice (network_posts.clean_view)."""
 
     model = NetworkPostFigure
     extra = 0
-    fields = ("picture", "alt_text", "caption", "place", "position")
+    fields = ("picture", "alt_text", "caption", "place", "position", "data_file", "view")
     readonly_fields = ("picture",)
 
     @admin.display(description="Figure")

@@ -22,6 +22,10 @@ Network and advocacy post's text can link to another post or an https page, writ
 
 v0.46.0 (Stephen, 2026-12-22, of re-rates a second rater agrees with: "Let's have it change when that's the case, but
 be logged"): the server applies them to the map that night (core/rerate_agent.py apply_agreed).
+
+v0.46.0 (Stephen, 2026-12-22: "Can these images be made interactive as well, with the option to keep and see the
+static image?"): a Network and advocacy figure can be drawn live from one of the post's data files, with an Image /
+Interactive switch (core/network_posts.py clean_view).
 """
 
 import common
@@ -120,6 +124,21 @@ R_RERATE = {
 }
 
 
+R_LIVE_FIGURES = {
+    "assistants": [
+        (
+            """dates and camera details in a picture are removed.</li>
+""",
+            """dates and camera details in a picture are removed.</li>
+<li>A figure can also name one of the post's data files and a view of it (areas or points on a map, or bars), so
+the page draws it live, with a switch back to the picture.</li>
+""",
+            1,
+        )
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -130,6 +149,6 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES, R_POST_LINKS, R_RERATE):
+    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES, R_POST_LINKS, R_RERATE, R_LIVE_FIGURES):
         html = _replace(name, html, table)
     return html
