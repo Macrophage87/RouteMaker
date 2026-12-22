@@ -19,10 +19,11 @@ turns exist where a road is still proposed or being built: those turns are left 
 
 Tier 3 (quiet junctions) was added the same day: 10,970 junctions read, one for each group with the
 same facts; `export` gives each group's rating to all 542,385 junctions in it. The list's groups
-ignored traffic counts and sent their busiest member to be rated, so 59 of 600 members rated on
+ignored traffic counts and usually sent their busiest member to be rated, so 59 of 600 members rated on
 their own were a level or more from their group. `priority.tsv.xz` is the list with those groups
 split by count (none, then cut at 1,000, 3,000, 6,000, 10,000 and 15,000 cars a day); now 18 of
-the same 600 are, and 96 to 100% of the rated movements agree within half a level.
+the same 600 are, and 96 to 100% of the movements both ratings include agree within half a level.
+In 83 of the 600 the two ratings differ on whether some movement can be made (90 before).
 
 Side paths that cross a side street where drivers turn in from behind the rider (`blind_entry`,
 from the junction export of 2026-12-22): 985 tier 1 junctions have one. The 924 whose `along` was
