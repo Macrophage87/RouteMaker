@@ -1727,6 +1727,23 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 "$RM_SRC/scripts/beta/auto-release.sh" install                         # once, so the agent's copy has this
 ```
 
+**Map releases.** When a new map is live and the deployed release holds
+`docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
+(`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
+`$RM_STATE/data-release/log`; Arlington is left out of its comparison), then the bot posts the
+notes to the changelog ending with a link to it. The release links back to the notes file. With
+no token, the post has no link. A failure or missing notes is reported once a day; a failed data
+release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
+
+The token, once: on GitHub, Settings, Developer settings, Fine-grained tokens, Generate new token;
+repository access "Only select repositories", Macrophage87/RouteMaker; permission Contents "Read
+and write"; nothing else. On the server, paste it where the prompt waits (it is not echoed):
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+(umask 077; mkdir -p "$RM_STATE/github" && read -rs -p 'token: ' t && printf '%s\n' "$t" >"$RM_STATE/github/data-release-token"); echo
+```
+
 Without `changelog-channel` the agent falls back to the old release webhook
 (`alert.sh release-notes`, `$RM_STATE/release-webhook`) while one is stored; with neither, nothing
 is posted there, and the alerts channel is unchanged. Once the bot posts, the old webhook can be
