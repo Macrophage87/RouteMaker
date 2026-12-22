@@ -10536,7 +10536,9 @@ the defaults, so build those here.
    accounts and Homes for a restore here, is never sent. It tars that as `db.tar`
    (`read_at` is when the dump began), tars `reference/`, `elevation/` and `extracts/` with
    their owner kept, writes `MANIFEST.txt` (run, commit, backup, `read_at`) and
-   `SHA256SUMS`, clears the run's `in/` folder and uploads them with the checksums last. It refuses a checkout with
+   `SHA256SUMS`, and uploads them with the checksums last. A file is retried when the
+   network drops (8 tries, 30 s to 5 min apart: our default, unmeasured) and checked by
+   sha256 once there; run again, it skips files already sent. It refuses a checkout with
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
@@ -10869,16 +10871,18 @@ What it does, with a plain line for each step:
    upload: the box can be described and is stopped (a box still stopping is waited for
    later), and the run's folder has no result yet (`out/SHA256SUMS`; install that one with
    `import-result.sh`, or name a new run), and sudo, asked for here once and kept fresh for
-   the whole run. Each check prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
+   the whole run, the box's shutdown behavior is Stop, and S3 answers three times. Each check
+   prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
    run's last line says PASSED or FAILED and names its log,
    `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then `send-inputs.sh`.
-2. Reads the commit from the run's `in/MANIFEST.txt`.
+2. Reads the commit from the run's `in/MANIFEST.txt` and checks every file in
+   `in/SHA256SUMS` arrived with that sha256; if not, the run fails before the box starts.
 3. `aws ec2 start-instances` on the box if it is stopped, and waits (15 minutes at most)
    until it is running and its SSM agent is online. A box that is already running is
    refused, since another run may be on it; `--use-running` uses it, and the launcher
    then does not stop it (`box-rebuild.sh` still powers it off at the end).
-4. `aws ssm send-command` with `AWS-RunShellScript`: as root, a power-off scheduled for
-   when the command's time is up (`shutdown -P`, the timeout plus an hour: a dead-man
+4. `aws ssm send-command` with `AWS-RunShellScript`: as root, the idle stop installed
+   (below), a power-off scheduled for when the command's time is up (`shutdown -P`, the timeout plus an hour: a dead-man
    switch, so a box whose launcher died during the setup cannot run on for ever), and the
    AWS CLI from snap if it is missing, and the run marker
    (`/var/lib/routemaker-launch/current`: the launch's time and run URL); then as
@@ -10897,8 +10901,8 @@ What it does, with a plain line for each step:
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
-5. Waits for `out/SHA256SUMS`, checking every minute, for 30 hours at most
-   (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
+5. Says "You can walk away" once `box-rebuild.sh` holds its lock on the box. Waits for `out/SHA256SUMS`, checking every
+   minute, for 30 hours at most (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
    status (`get-command-invocation`) and the box's state. A command that failed (the
    script stopped before the rebuild was fired) ends the wait with the end of the box's
    output; so does a box that stopped with no result (a failed rebuild powers itself off,
@@ -11010,7 +11014,8 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
   {"Effect": "Allow", "Action": ["ec2:StartInstances", "ec2:StopInstances"],
    "Resource": ["arn:aws:ec2:us-east-1:<account>:instance/<instance-id>",
                 "arn:aws:ec2:us-east-1:<account>:instance/<on-demand-instance-id>"]},
-  {"Effect": "Allow", "Action": "ec2:DescribeInstances", "Resource": "*"},
+  {"Effect": "Allow", "Action": ["ec2:DescribeInstances", "ec2:DescribeInstanceAttribute"],
+   "Resource": "*"},
   {"Effect": "Allow", "Action": "ssm:SendCommand",
    "Resource": ["arn:aws:ec2:us-east-1:<account>:instance/<instance-id>",
                 "arn:aws:ec2:us-east-1:<account>:instance/<on-demand-instance-id>",
@@ -11026,6 +11031,27 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
 
 `ssm:SendCommand` on `AWS-RunShellScript` is a root shell on the box, and on nothing
 else: the box holds nothing of this deployment's but the inputs it was sent.
+
+**The box stops itself when idle** (`scripts/cloud/box-idle-stop.sh`, since 2026-12-22,
+when a box sat idle for two hours after a failed upload). A timer checks every 5 minutes and
+powers the box off (a stop, never a terminate) after 45 minutes with no job since the boot,
+or 30 minutes after its job ended (our default, unmeasured). It counts as busy while
+`box-rebuild.sh` or `box-extra.sh` runs or holds a lock, an SSM command, session, login or
+`aws s3` copy is going, an input landed in a run's `in/` within the limit, or a check fails.
+The reason is logged in `/var/log/routemaker-idle-stop.log`. Every launch installs it.
+Limits in `/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to
+1440), `IDLE_STOP_OFF=1`. This also covers `box-rebuild.sh --no-stop`.
+
+To cover an existing box before its next launch, once, in Session Manager, after this is
+on `main`:
+
+```sh
+sudo -iu ubuntu
+cd ~/RouteMaker && git fetch --quiet origin && git checkout --quiet --detach origin/main
+sudo bash scripts/cloud/box-idle-stop.sh install s3://<bucket>/rebuild-checkpoints/transfer us-west-2
+```
+
+Also once, add `ec2:DescribeInstanceAttribute` to the launcher's IAM user (above).
 
 **A hands-off run.** With the `routemaker-launcher` key (the setup, above) the launcher
 needs no sign-in, so it can run unattended. It is still started by hand: a weekly cron

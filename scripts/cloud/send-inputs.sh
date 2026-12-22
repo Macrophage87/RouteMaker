@@ -26,6 +26,9 @@
 #                           ratings' fingerprint, for import-result.sh --approve-beta>
 #   SHA256SUMS              one line per file, sent LAST: a folder without it is unfinished,
 #                           and box-rebuild.sh refuses it
+# Each file is kept with its sha256 (S3 metadata), checked after it is sent, and tried again
+# with a growing wait when the network drops; one already there with the same sha256 is not
+# sent again, so running the same command after a failure carries the upload on.
 #
 # READ-ONLY on the live stack: it reads DATA_ROOT, the checkout's git state and (through
 # ship-data.sh, with pg_dump and SELECTs) the database, which must be running, and writes
@@ -51,7 +54,8 @@
 #   --no-transfer    assemble and checksum the stage, send nothing
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SUDO [sudo], CLOUD_GIT [git],
-# CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script].
+# CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script],
+# CLOUD_SEND_TRIES [8], CLOUD_SEND_BACKOFF_S [30], CLOUD_SEND_BACKOFF_MAX_S [300].
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -264,11 +268,11 @@ note "dumping the database without identities (scripts/beta/ship-data.sh's db pa
 rm -rf "$stage/db-bundle"
 note "packing reference (from $reference_dir)"
 # Always packed as reference/, whichever folder it came from.
-$SUDO tar -C "$reference_dir" --numeric-owner --transform 's,^\.,reference,' -cf "$stage/reference.tar" .
+$SUDO tar -C "$reference_dir" --sort=name --numeric-owner --transform 's,^\.,reference,' -cf "$stage/reference.tar" .
 $SUDO chown "$(id -u):$(id -g)" "$stage/reference.tar" 2>/dev/null || true
 for part in elevation extracts; do
 	note "packing $part"
-	$SUDO tar -C "$data_root" --numeric-owner -cf "$stage/$part.tar" "$part"
+	$SUDO tar -C "$data_root" --sort=name --numeric-owner -cf "$stage/$part.tar" "$part"
 	$SUDO chown "$(id -u):$(id -g)" "$stage/$part.tar" 2>/dev/null || true
 done
 {
@@ -287,11 +291,57 @@ if [ "$transfer" = 0 ]; then
 	note "--no-transfer: nothing sent"
 	exit 0
 fi
-# The old folder first, checksums included, and the new checksums last, so a folder whose
-# upload stopped part way has no SHA256SUMS and the box refuses it rather than building
-# from half of it (or from an earlier send's files).
-aws_ s3 rm "$url/in/" --recursive --only-show-errors >/dev/null 2>&1 || true
-aws_ s3 cp "$stage/" "$url/in/" --recursive --exclude SHA256SUMS --only-show-errors
-aws_ s3 cp "$stage/SHA256SUMS" "$url/in/SHA256SUMS" --only-show-errors
-note "sent to $url/in/"
+# Resume-friendly and sturdy against a dropped network (2026-12-22: the Wi-Fi dropped part
+# way, the AWS CLI gave up, and only two files had arrived). The old checksums go first, so
+# a folder whose upload stops part way has no SHA256SUMS and the box refuses it. Then each
+# file: skipped when the bucket already holds it with this size and sha256, else sent (S3
+# checks each part's SHA-256 as it arrives; the file's own sha256 is kept with it) and
+# checked again after, with up to $TRIES tries, waiting $BACKOFF_S s, then twice as long
+# each time (to $BACKOFF_MAX_S s; our default, unmeasured). SHA256SUMS last, the same way.
+TRIES=${CLOUD_SEND_TRIES:-8}
+BACKOFF_S=${CLOUD_SEND_BACKOFF_S:-30}
+BACKOFF_MAX_S=${CLOUD_SEND_BACKOFF_MAX_S:-300}
+bucket=${url#s3://}; bucket=${bucket%%/*}
+key=${url#s3://"$bucket"/}/in
+there() { # name size sha256: the bucket holds this very file
+	[ "$(aws_ s3api head-object --bucket "$bucket" --key "$key/$1" \
+		--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null)" = "$2	$3" ]
+}
+retried() { # what command...: up to $TRIES tries
+	local what=$1 try=1 wait=$BACKOFF_S
+	shift
+	until "$@"; do
+		[ "$try" -lt "$TRIES" ] || return 1
+		note "$what: try $try of $TRIES failed; trying again in ${wait}s"
+		sleep "$wait"
+		try=$((try + 1)) wait=$((wait * 2))
+		[ "$wait" -le "$BACKOFF_MAX_S" ] || wait=$BACKOFF_MAX_S
+	done
+}
+put() { # name size sha256
+	aws_ s3 cp "$stage/$1" "$url/in/$1" --only-show-errors --checksum-algorithm SHA256 \
+		--metadata "sha256=$3" && there "$1" "$2" "$3"
+}
+send_one() { # name
+	local size sum
+	size=$(stat -c %s "$stage/$1")
+	sum=$(awk -v n="$1" '$2 == n {print $1}' "$stage/SHA256SUMS")
+	[ -n "$sum" ] || sum=$(sha256sum <"$stage/$1" | cut -d' ' -f1)
+	if there "$1" "$size" "$sum"; then
+		note "$1: already sent, skipped"
+		return 0
+	fi
+	retried "sending $1" put "$1" "$size" "$sum" ||
+		die "$1 did not arrive after $TRIES tries. Run the same command again to carry on"
+}
+names=("$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt)
+retried "clearing the old SHA256SUMS" aws_ s3 rm "$url/in/SHA256SUMS" --only-show-errors ||
+	die "could not clear $url/in/SHA256SUMS (the network?); nothing else was sent"
+# Files of an earlier send that this one does not have (an older dump's name).
+{ aws_ s3 ls "$url/in/" 2>/dev/null || true; } | awk '$1 != "PRE" {print $NF}' | while IFS= read -r old; do
+	case " ${names[*]} SHA256SUMS " in *" $old "*) ;; *) aws_ s3 rm "$url/in/$old" --only-show-errors || true ;; esac
+done
+for name in "${names[@]}"; do send_one "$name"; done
+send_one SHA256SUMS
+note "sent to $url/in/ (sha256 checked)"
 note "next, on the box: scripts/cloud/box-rebuild.sh $url"

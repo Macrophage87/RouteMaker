@@ -44,7 +44,8 @@ for a in "$@"; do [ "$prev" = --query ] && query=$a; prev=$a; done
 case "$query" in
   "" | "Reservations[0].Instances[0].State.Name" | "InstanceInformationList[0].PingStatus" | \
     "Command.CommandId" | "Status" | "[StandardOutputContent,StandardErrorContent]" | \
-    "[Status,StandardOutputContent]") ;;
+    "[Status,StandardOutputContent]" | "InstanceInitiatedShutdownBehavior.Value" | \
+    "Metadata.sha256") ;;
   *) echo "fake aws: unknown --query $query" >&2; exit 252 ;;
 esac
 # The first line of a file, the last line kept for every later read. FAIL: signed out.
@@ -58,13 +59,19 @@ next() {
 [ -e "$FAKE_DIR/signed_out" ] && exit 255
 case "$1 $2" in
   "ec2 describe-instances") next "$FAKE_DIR/states" ;;
+  "ec2 describe-instance-attribute")
+    [ ! -e "$FAKE_DIR/attribute_denied" ] || exit 254
+    cat "$FAKE_DIR/shutdown_behavior" 2>/dev/null || echo stop ;;
   "ec2 start-instances") [ ! -e "$FAKE_DIR/start_fails" ] || exit 254; echo started ;;
   "ec2 stop-instances") [ ! -e "$FAKE_DIR/stop_fails" ] || exit 255; echo stopping ;;
   "ssm describe-instance-information") next "$FAKE_DIR/ping" || echo Online ;;
   "ssm send-command")
-    while [ $# -gt 0 ]; do
-      [ "$1" = --parameters ] && printf '%s' "$2" >"$FAKE_DIR/params"; shift
-    done
+    # the rebuild's command, not the small checks (attach check, job check)
+    case "$*" in *"--comment RouteMaker rebuild"*)
+      while [ $# -gt 0 ]; do
+        [ "$1" = --parameters ] && printf '%s' "$2" >"$FAKE_DIR/params"; shift
+      done ;;
+    esac
     echo 11111111-2222-3333-4444-555555555555 ;;
   "ssm get-command-invocation")
     case "$*" in
@@ -93,12 +100,28 @@ case "$1 $2" in
         echo $((n - 1)) >"$FAKE_DIR/notes_after"
         [ "$n" -le 0 ]; exit ;;
     esac
+    # The network check's look at the run's folder. FAKE_DIR/net_down: no answer.
+    case "$3" in
+      */cloud-*/) [ ! -e "$FAKE_DIR/net_down" ] || exit 255; exit 1 ;;
+    esac
     n=$(cat "$FAKE_DIR/result_after" 2>/dev/null || echo 99)
     echo $((n - 1)) >"$FAKE_DIR/result_after"
     [ "$n" -le 0 ] ;;
+  "s3api head-object")
+    # Each input as send-inputs.sh leaves it: its sha256 kept with it. FAKE_DIR/missing: the
+    # one that has not arrived.
+    key=""; while [ $# -gt 0 ]; do [ "$1" = --key ] && key=$2; shift; done
+    name=${key##*/}
+    [ "$(cat "$FAKE_DIR/missing" 2>/dev/null)" != "$name" ] || exit 254
+    printf '%s\n' "$name" | sha256sum | cut -d' ' -f1 ;;
   "s3 cp")
     case "$3" in
       */failed/rebuild-*) gzip -c "$FAKE_DIR/failed_log" ;;
+      */in/SHA256SUMS)
+        [ ! -e "$FAKE_DIR/no_sums" ] || exit 1
+        for f in db.tar extracts.tar MANIFEST.txt; do
+          echo "$(printf '%s\n' "$f" | sha256sum | cut -d' ' -f1)  $f"
+        done ;;
       *) cat "$FAKE_DIR/manifest" 2>/dev/null ;;
     esac ;;
   *) exit 1 ;;
@@ -158,6 +181,8 @@ def fake(tmp_path):
         "CLOUD_LAUNCH_RESUME_WAIT_S": "0",
         # Baked into the box's script: where the run marker goes on the "box".
         "CLOUD_LAUNCH_MARKER": str(tmp_path / "box-state" / "current"),
+        # Baked in too: where the idle stop is installed on the "box".
+        "CLOUD_LAUNCH_IDLE_ROOT": str(tmp_path / "box-root"),
     }
     for key in (
         "CLOUD_BUCKET",
@@ -240,6 +265,7 @@ def test_a_run_sends_starts_rebuilds_waits_stops_and_installs_without_swapping(f
     assert "terminate" not in "\n".join(calls)
     params = json.loads((fake.dir / "params").read_text())
     assert params["executionTimeout"] == [str(31 * 3600)]
+    assert len((fake.dir / "params").read_text()) < 16_000, "the command stays small"
     assert "scripts/cloud/import-result.sh --swap " + URL in done.stdout
 
 
@@ -390,6 +416,7 @@ def test_the_box_script_runs_with_its_one_time_setup(fake) -> None:
             '>"$(dirname "$0")/aws"; chmod +x "$(dirname "$0")/aws"'
         ),
         "shutdown": 'echo "shutdown $*" >>"$LOG"',
+        "systemctl": 'echo "systemctl $*" >>"$LOG.systemctl"',
         # sudo -iu ubuntu CMD...: the command, as "ubuntu", in its home
         "sudo": 'echo "sudo $*" >>"$LOG"; shift 2; cd "$HOME"; exec "$@"',
         "git": (
@@ -406,8 +433,8 @@ def test_the_box_script_runs_with_its_one_time_setup(fake) -> None:
     tools = fake.root / "tools"
     tools.mkdir()
     (fake.root / "ubuntu").mkdir()
-    for tool in ("bash", "base64", "mktemp", "chmod", "tail", "cat", "mkdir", "dirname", "cut"):
-        found = shutil.which(tool)
+    for tool in "bash base64 mktemp chmod tail cat mkdir dirname cut rm mv gzip".split():
+        found = shutil.which(tool, path="/usr/bin:/bin") or shutil.which(tool)
         if found:
             (tools / tool).symlink_to(found)
     box_env = {"PATH": f"{box_bin}:{tools}", "HOME": str(fake.root / "ubuntu"), "LOG": str(log)}
@@ -433,6 +460,16 @@ def test_the_box_script_runs_with_its_one_time_setup(fake) -> None:
     assert f"git checkout --quiet --detach {COMMIT}" in steps
     assert steps[-1] == f"box-rebuild {URL}"
     assert "box-rebuild.sh exited 0" in done.stdout and "rebuilt" in done.stdout
+    # The idle stop, put in place first, watching the runs' folder for inputs arriving.
+    assert "could not install the idle stop" not in done.stdout
+    box_root = fake.root / "box-root"
+    assert (box_root / "usr/local/sbin/routemaker-idle-stop").read_text() == (
+        LAUNCH.parent / "box-idle-stop.sh"
+    ).read_text()
+    assert (box_root / "etc/routemaker/idle-stop.watch").read_text() == (
+        "WATCH=s3://bucket/rebuild-checkpoints/transfer\nREGION=us-west-2\n"
+    )
+    assert "enable --now routemaker-idle-stop.timer" in Path(f"{log}.systemctl").read_text()
     marker = fake.root / "box-state" / "current"
     launched, named = marker.read_text().split()
     assert named == URL and launched.isdigit()
@@ -906,6 +943,8 @@ def test_attach_only_waits_for_the_run_on_the_box_then_stops_it_and_installs(fak
     # Only the check that box-rebuild.sh runs (review round 2, S4): no rebuild is sent.
     (check,) = fake.called("send-command")
     assert "RouteMaker attach check" in check and "box-rebuild.lock" in check
+    # read from /proc/locks: taking the lock, even for a moment, could stop a starting rebuild
+    assert "/proc/locks" in check and "flock" not in check
     assert "rm-root.sh" not in check
     calls = fake.calls()
     assert position(calls, "stop-instances") < position(calls, "import-result.sh")
@@ -1143,16 +1182,17 @@ def test_a_run_prints_numbered_checks_then_passed_and_its_log(fake) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     tests = [line for line in lines if line.startswith("Test ")]
-    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 4" for n in range(1, 5)]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 6" for n in range(1, 7)]
     assert all(t.endswith(" ... PASS") for t in tests)
-    assert "sudo" in tests[3]
+    assert "stops it, never terminates it" in tests[3] and "S3 answers" in tests[4]
+    assert "sudo" in tests[5]
     log = fake.root / "cloud-runs" / "cloud-20261012" / "logs"
     (path,) = log.iterdir()
     assert lines[-1] == f"launch: PASSED. Log: {path}"
-    assert "Test 4 of 4" in path.read_text() and "launch: PASSED" in path.read_text()
+    assert "Test 6 of 6" in path.read_text() and "launch: PASSED" in path.read_text()
     # sudo is asked before anything is sent; the inputs and the install then find it fresh
     assert (fake.dir / "sudo.log").read_text().startswith("sudo -v\n")
-    assert lines.index(tests[3]) < next(i for i, x in enumerate(lines) if "sending the inputs" in x)
+    assert lines.index(tests[5]) < next(i for i, x in enumerate(lines) if "sending the inputs" in x)
 
 
 def test_sudo_not_given_stops_before_anything_is_sent(fake) -> None:
@@ -1162,7 +1202,7 @@ def test_sudo_not_given_stops_before_anything_is_sent(fake) -> None:
 
     assert done.returncode == 2
     assert (
-        "Test 4 of 4: sudo, for the inputs now and the install at the end ... FAIL" in done.stderr
+        "Test 6 of 6: sudo, for the inputs now and the install at the end ... FAIL" in done.stderr
     )
     assert done.stderr.rstrip().splitlines()[-1].startswith("launch: FAILED. Log: ")
     assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
@@ -1173,6 +1213,114 @@ def test_a_failed_check_is_named_by_its_number(fake) -> None:
 
     done = fake.run(URL)
 
-    assert "Test 1 of 4: the box i-0123456789abcdef0 answers" in done.stdout
-    assert "Test 2 of 4: the box is free for this run (running) ... FAIL" in done.stderr
+    assert "Test 1 of 6: the box i-0123456789abcdef0 answers" in done.stdout
+    assert "Test 2 of 6: the box is free for this run (running) ... FAIL" in done.stderr
     assert "launch: FAILED" in done.stderr
+
+
+# --- 2026-12-22: a sturdier launch -------------------------------------------------------
+
+
+def test_the_box_starts_only_after_every_input_has_arrived(fake) -> None:
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    heads = [i for i, line in enumerate(calls) if "s3api head-object" in line]
+    assert len(heads) == 3, "each file SHA256SUMS names"
+    assert position(calls, "send-inputs.sh") < heads[0]
+    assert heads[-1] < position(calls, "ec2 start-instances")
+    assert "every input has arrived" in done.stdout
+
+
+@pytest.mark.parametrize("gap", ["missing", "no_sums"])
+def test_inputs_that_have_not_all_arrived_never_start_the_box(fake, gap) -> None:
+    if gap == "missing":
+        (fake.dir / "missing").write_text("extracts.tar")
+    else:
+        (fake.dir / "no_sums").touch()
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 1
+    assert "not every input has arrived" in done.stderr and "The box was not started" in done.stderr
+    assert ("extracts.tar is not in" if gap == "missing" else "no SHA256SUMS") in done.stderr
+    assert not fake.called("start-instances") and not fake.called("send-command")
+    assert done.stderr.rstrip().splitlines()[-1].startswith("launch: FAILED. Log: ")
+
+
+def test_an_upload_that_fails_for_good_leaves_no_box_running(fake) -> None:
+    (fake.dir / "send-inputs.sh.fails").touch()
+
+    done = fake.run(URL)
+
+    assert done.returncode == 1
+    assert "send-inputs.sh failed; the box was not started" in done.stderr
+    assert not fake.called("start-instances") and not fake.called("send-command")
+    assert done.stderr.rstrip().splitlines()[-1].startswith("launch: FAILED. Log: ")
+    assert "walk away" not in done.stdout
+
+
+def test_a_network_that_does_not_answer_stops_before_anything_is_sent(fake) -> None:
+    (fake.dir / "net_down").touch()
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2
+    assert "Test 5 of 6: S3 answers three times in a row ... FAIL" in done.stderr
+    assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
+
+
+def test_a_box_that_would_terminate_on_power_off_is_refused(fake) -> None:
+    (fake.dir / "shutdown_behavior").write_text("terminate\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2
+    assert "Test 4 of 6: the box's own power-off stops it, never terminates it ... FAIL" in (
+        done.stderr
+    )
+    assert "shutdown behavior is 'terminate'" in done.stderr
+    assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
+
+
+def test_a_shutdown_behavior_it_cannot_read_is_skipped_not_failed(fake) -> None:
+    (fake.dir / "attribute_denied").touch()
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 4 of 6: the box's own power-off stops it, never terminates it ... SKIPPED" in (
+        done.stdout
+    )
+
+
+def test_walk_away_is_said_only_once_the_job_runs_on_the_box(fake) -> None:
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    (walk,) = [i for i, line in enumerate(lines) if "You can walk away" in line]
+    assert "the rebuild is running on the box" in lines[walk]
+    assert f"--attach {URL}" in lines[walk]
+    sent = next(i for i, line in enumerate(lines) if "waiting for the rebuild to start" in line)
+    assert sent < walk
+    assert all("walk away" not in line for line in lines if line.startswith("Test "))
+    assert len(fake.called("--comment RouteMaker job check")) == 1
+    assert position(fake.calls(), "--comment RouteMaker rebuild") < position(
+        fake.calls(), "--comment RouteMaker job check"
+    )
+
+
+def test_no_walk_away_while_box_rebuild_is_not_seen_running(fake) -> None:
+    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-idle\n")
+    (fake.dir / "result_after").write_text("20")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "walk away" not in done.stdout
+    assert "could not confirm that box-rebuild.sh runs on the box; keep this window open" in (
+        done.stdout
+    )
+    assert len(fake.called("--comment RouteMaker job check")) == 15

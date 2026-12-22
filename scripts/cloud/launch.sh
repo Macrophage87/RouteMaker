@@ -16,23 +16,29 @@
 #   1. checks, before anything is sent, each a numbered "Test N of Y ... PASS/FAIL" line:
 #      the box can be described (so the sign-in, the instance id and the region are right)
 #      and is stopped (or --use-running), the run has no result yet (RUN_URL/out/SHA256SUMS),
-#      and sudo (asked for once, here, and kept fresh for the run, so the install at the end
-#      never waits for a password); then send-inputs.sh (skipped with --no-send, to carry on
-#      a run whose inputs are sent). The whole run's output is kept in
+#      the box's shutdown behavior is Stop (SKIPPED when it cannot be read), S3 answers three
+#      times in a row, and sudo (asked for once, here, and kept fresh for the run, so the
+#      install at the end never waits for a password); then send-inputs.sh (skipped with
+#      --no-send, to carry on a run whose inputs are sent; it retries and checks each file).
+#      The whole run's output is kept in
 #      ~/cloud-runs/<run>/logs/launch-<utc>.log; its last line says PASSED or FAILED and
 #      names that log
-#   2. reads the commit from RUN_URL/in/MANIFEST.txt
+#   2. reads the commit from RUN_URL/in/MANIFEST.txt, and checks that every file
+#      RUN_URL/in/SHA256SUMS names is there with that sha256: the box never starts before
+#      every input has arrived
 #   3. `aws ec2 start-instances` on the box, if it is stopped, and waits until it is
 #      running and its SSM agent is online
-#   4. `aws ssm send-command` (AWS-RunShellScript): on the box, as root, installs the AWS
-#      CLI if it is missing (snap) and schedules a power-off for when the command's time
-#      is up (a dead-man switch, should this end die), then as ubuntu clones the
+#   4. `aws ssm send-command` (AWS-RunShellScript): on the box, as root, installs the idle
+#      stop (box-idle-stop.sh) and the AWS CLI if it is missing (snap) and schedules a
+#      power-off for when the command's time is up (a dead-man switch, should this end
+#      die), then as ubuntu clones the
 #      repository to ~/RouteMaker if it is missing, checks out the run's commit there and
 #      runs box-rebuild.sh from it, its output appended to ~/cloud-rebuild.log on the box;
 #      it does nothing when the run already has a result
-#   5. waits for RUN_URL/out/SHA256SUMS (box-rebuild.sh uploads it last), watching the
-#      command (get-command-invocation) and the box: a failed command, or a box that stops
-#      with no result (a failed rebuild powers itself off; so does a spot reclaim), ends
+#   5. says you can walk away once box-rebuild.sh holds its lock on the box (asked over
+#      SSM), never before; waits for RUN_URL/out/SHA256SUMS (box-rebuild.sh uploads it
+#      last), watching the command (get-command-invocation) and the box: a failed
+#      command, or a box that stops with no result (a failed rebuild powers itself off; so does a spot reclaim), ends
 #      the wait with the reason and the last lines of the box's output
 #   6. stops the box, then import-result.sh: install and its dry run; with --swap, the
 #      swap after it
@@ -257,6 +263,10 @@ aws_s3() {
 	if [ "$dry_run" = 1 ]; then show aws "${common[@]}" --region "$bucket_region" s3 "$@"; return 0; fi
 	"$AWS" "${common[@]}" --region "$bucket_region" s3 "$@"
 }
+aws_s3api() {
+	if [ "$dry_run" = 1 ]; then show aws "${common[@]}" --region "$bucket_region" s3api "$@"; return 0; fi
+	"$AWS" "${common[@]}" --region "$bucket_region" s3api "$@"
+}
 # The other scripts call `aws` without a region; theirs is the bucket's. Both names, so
 # an AWS_REGION already in the environment does not win over it.
 script() {
@@ -398,10 +408,15 @@ EOF
 # again later knows whether it is still the box's run.
 launched=$(date +%s)
 marker_path=${CLOUD_LAUNCH_MARKER:-/var/lib/routemaker-launch/current}
+# The box's idle stop (box-idle-stop.sh), installed by every command: WATCH is the folder of
+# the runs' folders, whose in/ it watches for inputs arriving.
+idle_root=${CLOUD_LAUNCH_IDLE_ROOT:-}
 root_script() {
 	printf 'ubuntu_b64=%q deadman_min=%q marker=%q launched=%q run_url=%q\n' \
 		"$(ubuntu_script "$1" "$marker_path" | base64 | tr -d '\n')" "$((exec_timeout / 60))" \
 		"$marker_path" "$launched" "$url"
+	printf 'idle_b64=%q idle_root=%q watch=%q bucket_region=%q\n' \
+		"$(gzip -9c <"$here/box-idle-stop.sh" | base64 | tr -d '\n')" "$idle_root" "${url%/*}" "$bucket_region"
 	cat <<'EOF'
 set -euo pipefail
 export PATH="$PATH:/snap/bin"
@@ -417,6 +432,12 @@ chmod 0644 "$marker"
 # with the launch template's shutdown behaviour) when the command's time is up.
 shutdown -P "+$deadman_min" "RouteMaker launch: the command's time is up" ||
 	echo "launch: WARNING: could not schedule the power-off"
+# The idle stop, first: a box whose job never starts stops itself. A failure is a warning.
+if ! (g=$(mktemp /tmp/routemaker-idle.XXXXXX) && trap 'rm -f "$g"' EXIT &&
+	echo "$idle_b64" | base64 -d | gzip -dc >"$g" &&
+	CLOUD_IDLE_ROOT=$idle_root bash "$g" install "$watch" "$bucket_region" >/dev/null 2>&1); then
+	echo "launch: WARNING: could not install the idle stop (box-idle-stop.sh)"
+fi
 if ! command -v aws >/dev/null 2>&1; then
 	echo "launch: installing the AWS CLI (one-time setup)"
 	snap install aws-cli --classic
@@ -468,7 +489,7 @@ if [ "$dry_run" = 1 ]; then
 	sf_begin launch 0
 	note "--dry-run: these are the commands, in order; nothing is run"
 else
-	if [ "$attach" = 1 ]; then sf_begin launch 3; else sf_begin launch 4; fi
+	if [ "$attach" = 1 ]; then sf_begin launch 3; else sf_begin launch 6; fi
 	sf_log_to "${CLOUD_RUNS:-$HOME/cloud-runs}/$run/logs/launch-$(date -u +%Y%m%dT%H%M%SZ).log"
 fi
 note "run $run at $url; the $box_kind box $instance in $box_region, the bucket in $bucket_region"
@@ -490,13 +511,15 @@ ssm_online() {
 		--filters "Key=InstanceIds,Values=$instance" \
 		--query 'InstanceInformationList[0].PingStatus' --output text 2>/dev/null)" = Online ]
 }
-# --attach: whether box-rebuild.sh runs on the box, asked over SSM: it holds its lock
-# (~ubuntu/cloud-runs/.box-rebuild.lock) for as long as it runs. 0 running, 1 not, 2 no answer.
-box_rebuild_running() {
+# Whether box-rebuild.sh runs on the box, asked over SSM: it holds its lock
+# (~ubuntu/cloud-runs/.box-rebuild.lock) for as long as it runs. Read from /proc/locks, never
+# by taking the lock (a `flock -n` here could make a starting box-rebuild.sh think another
+# copy runs). 0 running, 1 not, 2 no answer.
+box_rebuild_running() { # comment
 	local id out tries=0
-	local check='l=/home/ubuntu/cloud-runs/.box-rebuild.lock; if [ -e $l ] && ! flock -n $l true; then echo box-rebuild-running; else echo box-rebuild-idle; fi'
+	local check='l=/home/ubuntu/cloud-runs/.box-rebuild.lock; if i=$(stat -c %i $l 2>/dev/null) && grep -q \":$i \" /proc/locks; then echo box-rebuild-running; else echo box-rebuild-idle; fi'
 	id=$(aws_box ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
-		--comment "RouteMaker attach check $run" --parameters "{\"commands\":[\"$check\"]}" \
+		--comment "RouteMaker $1 $run" --parameters "{\"commands\":[\"$check\"]}" \
 		--query Command.CommandId --output text 2>/dev/null) || return 2
 	[ -n "$id" ] && [ "$id" != None ] || return 2
 	while [ "$tries" -lt 30 ]; do
@@ -528,7 +551,7 @@ if [ "$attach" = 1 ]; then
 		wait_for "the box is not running" "$START_WAIT_S" is_running
 		wait_for "the box's SSM agent is not online" "$START_WAIT_S" ssm_online
 		rc=0
-		box_rebuild_running || rc=$?
+		box_rebuild_running "attach check" || rc=$?
 		case "$rc" in
 			0) ;;
 			1) die "box-rebuild.sh is not running on the box $instance (nothing holds its lock) and $url has no result: nothing to attach to. The box is left as it is. Carry the run on: $(resume)" ;;
@@ -568,6 +591,27 @@ else
 		*) die "cannot read $url (aws exited $rc): signed in? the right --bucket-region? the permissions in OPERATIONS.md?" ;;
 	esac
 	sf_pass
+	# The box stops itself (box-rebuild.sh's power-off, the idle stop): with any shutdown
+	# behavior but Stop, that would terminate it and lose its disk.
+	sf_test "the box's own power-off stops it, never terminates it"
+	rc=0
+	behavior=$(aws_box ec2 describe-instance-attribute --instance-id "$instance" \
+		--attribute instanceInitiatedShutdownBehavior \
+		--query InstanceInitiatedShutdownBehavior.Value --output text 2>/dev/null) || rc=$?
+	case "$rc:$behavior" in
+		0:stop) sf_pass ;;
+		0:*) die "the box's shutdown behavior is '$behavior', so a power-off would terminate it. Set it to Stop in EC2 (Instance settings, Change shutdown behavior)" ;;
+		*) sf_skip "needs ec2:DescribeInstanceAttribute" ;;
+	esac
+	# Before hours of upload: S3 answers three times in a row, each within the timeouts.
+	sf_test "S3 answers three times in a row"
+	for try in 1 2 3; do
+		rc=0
+		aws_s3 ls "$url/" --cli-connect-timeout 10 --cli-read-timeout 20 >/dev/null 2>&1 || rc=$?
+		[ "$rc" -le 1 ] ||
+			die "S3 did not answer (try $try of 3, aws exited $rc); nothing was sent. Check the network and launch again"
+	done
+	sf_pass
 	sf_test "sudo, for the inputs now and the install at the end"
 	sf_sudo_first "the inputs (send-inputs.sh) and the install at the end (import-result.sh)" ||
 		die "sudo was not given; nothing was sent or started"
@@ -596,6 +640,32 @@ else
 	commit=$(sed -n 's/^commit=//p' <<<"$manifest" | tail -n1)
 	[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "$url/in/MANIFEST.txt names no commit"
 	note "the box builds commit $commit"
+fi
+
+# --- 2b. every input has arrived, before the box starts ---------------------------------
+# SHA256SUMS (sent last) is there, and each file it names is there with that sha256 (kept
+# with each file by send-inputs.sh; a file sent before it kept one can only be found).
+inputs_arrived() {
+	local sums sum name got bucket key
+	bucket=${url#s3://}; bucket=${bucket%%/*}; key=${url#s3://"$bucket"/}/in
+	sums=$(aws_s3 cp "$url/in/SHA256SUMS" - 2>/dev/null) ||
+		{ echo "$url/in/ has no SHA256SUMS (the upload did not finish)"; return 1; }
+	while read -r sum name; do
+		[ -n "$name" ] || continue
+		got=$(aws_s3api head-object --bucket "$bucket" --key "$key/$name" \
+			--query Metadata.sha256 --output text 2>/dev/null) ||
+			{ echo "$name is not in $url/in/"; return 1; }
+		[ "$got" = None ] || [ "$got" = "$sum" ] ||
+			{ echo "$name in $url/in/ is not the file SHA256SUMS names"; return 1; }
+	done <<<"$sums"
+}
+if [ "$dry_run" = 1 ]; then
+	aws_s3 cp "$url/in/SHA256SUMS" -
+	aws_s3api head-object --bucket "<bucket>" --key "<each file it names>" --query Metadata.sha256 --output text
+elif [ "$attach" = 0 ]; then
+	why=$(inputs_arrived) ||
+		fail "not every input has arrived: $why. The box was not started. Send them again: $(quoted scripts/cloud/launch.sh "${kept[@]}" "$url")"
+	note "every input has arrived in $url/in/ (checked against SHA256SUMS)"
 fi
 
 # --- 3. the box --------------------------------------------------------------------------
@@ -676,7 +746,7 @@ else
 		--comment "RouteMaker rebuild $run" --parameters "$params" \
 		--query Command.CommandId --output text) || fail "ssm send-command failed"
 	[ -n "$command_id" ] && [ "$command_id" != None ] || fail "ssm send-command returned no command id"
-	note "command $command_id sent"
+	note "command $command_id sent; waiting for the rebuild to start on the box"
 fi
 
 # --- 5. the wait -------------------------------------------------------------------------
@@ -704,6 +774,10 @@ began=$(date +%s)
 deadline=$((began + TIMEOUT_S))
 last_report=$began
 failing=0
+# Walking away is said only once box-rebuild.sh holds its lock on the box (asked over SSM
+# while the command runs, up to 15 times), never when the checks pass.
+confirm_tries=0
+[ "$attach" = 0 ] || confirm_tries=15
 while :; do
 	if aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1; then
 		break
@@ -724,6 +798,15 @@ while :; do
 		fi
 	else
 		failing=0
+	fi
+	if [ "$status" = InProgress ] && [ "$confirm_tries" -lt 15 ]; then
+		confirm_tries=$((confirm_tries + 1))
+		if box_rebuild_running "job check"; then
+			confirm_tries=15
+			note "the rebuild is running on the box. You can walk away; if this window closes, resume with: $(quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url")"
+		elif [ "$confirm_tries" = 15 ]; then
+			note "WARNING: could not confirm that box-rebuild.sh runs on the box; keep this window open"
+		fi
 	fi
 	case "$status" in
 		Failed | Cancelled | TimedOut | Cancelling)
