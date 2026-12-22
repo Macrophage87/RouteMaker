@@ -69,9 +69,11 @@ _PURPLE = """zoom 10, and from zoom 15 every other path's name is purple too."""
 _BLAZE = common.next_map(
     "0.46.0",
     "From the next map update, trail names show in their blaze color where OpenStreetMap records it,"
-    " and directions and printed cue sheets show the blaze beside the trail's name.",
+    " and directions and printed cue sheets show the blaze beside the trail's name. A blazed way with no"
+    " name shows as Unnamed Trail, Path or Road.",
     "Trail names show in their blaze color where OpenStreetMap records it, and directions and printed"
-    " cue sheets show the blaze beside the trail's name.",
+    " cue sheets show the blaze beside the trail's name. A blazed way with no"
+    " name shows as Unnamed Trail, Path or Road.",
 )
 
 # Trail names lost their purple (Stephen, 2026-12-21: "No blaze should get the standard black on white").

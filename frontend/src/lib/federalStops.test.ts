@@ -161,6 +161,7 @@ test("parkway runs by the NPS layer: an unnamed road or untraced part in its pol
     assert.deepEqual(parkwayRuns([entry(...inside, street)], route, AREAS).map((r) => r.parkway.name), ["Suitland Pkwy"], String(street));
   }
   assert.deepEqual(parkwayRuns([entry(...inside, "Suitland Pkwy SE ramp")], route, AREAS).map((r) => r.parkway.name), ["Suitland Pkwy"]);
+  assert.equal(parkwayRuns([entry(...inside, "Unnamed Road")], route, AREAS).length, 1, "a blazed road with no name");
   assert.deepEqual(parkwayRuns([entry(...inside, UNNAMED_PATH)], route, AREAS), [], "an unnamed path");
   assert.deepEqual(parkwayRuns([entry(...inside, UNNAMED_ROAD, { facility: "path" })], route, AREAS), [], "the trail beside it");
   assert.deepEqual(parkwayRuns([entry(...inside, "Firth Sterling Avenue Southeast")], route, AREAS), [], "a city street through it");

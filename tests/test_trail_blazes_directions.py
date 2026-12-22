@@ -10,6 +10,7 @@ import pytest
 
 from core import routing, trail_blazes
 from core.api import DescriptionEntryOut
+from routemaker.unnamed import UnnamedName
 
 
 def piece(way: int, metres: float, *names: str) -> routing.Piece:
@@ -140,6 +141,43 @@ def test_a_failed_read_shows_no_blaze(monkeypatch) -> None:
 
     monkeypatch.setattr(routing, "plan_cursor", broken)
     assert routing.way_blazes_of(PIECES) == {}
+
+
+def test_an_unnamed_trails_own_color_is_its_blaze() -> None:
+    """Two unnamed blazed trails share the name shown (Stephen, 2026-12-22), not the color."""
+    names = [UnnamedName("Unnamed Trail", color) for color in ("blue", "red")]
+    pieces = [piece(1, 400.0, names[0]), piece(2, 600.0, names[1])]
+    entries = [stretch(0, 400, names[0]), stretch(400, 1000, names[1])]
+    out = blazed({1: "blue", 2: "red"}, entries, pieces)
+    assert [e["blaze"] for e in out] == ["blue", "red"]
+
+
+def test_only_a_way_with_a_blaze_and_no_name_is_read_for_the_name_shown(monkeypatch) -> None:
+    asked = []
+
+    class Cursor:
+        def execute(self, sql, params):
+            asked.append(params)
+
+        def fetchall(self):
+            # A track with no surface, and a paved path.
+            return [(5, False, None, True, "none", "x"), (6, True, None, False, "path", "x")]
+
+    @contextmanager
+    def cursor(*a, **k):
+        yield Cursor()
+
+    monkeypatch.setattr(routing, "plan_cursor", cursor)
+    pieces = [piece(1, 9.0, "Red Trail"), *(piece(way, 9.0) for way in (4, 5, 6, 7))]
+    blazes = {1: "red", 5: "blue", 6: "white", 7: "green"}
+    out = routing.unnamed_blazed_names(pieces, blazes, {7: "path beside Main Street"})
+    assert asked == [[[5, 6]]]
+    assert {way: (str(n), n.blaze) for way, n in out.items()} == {
+        5: ("Unnamed Trail", "blue"),
+        6: ("Unnamed Path", "white"),
+    }
+    # With no blaze on the route (an older table), no query.
+    assert routing.unnamed_blazed_names(pieces, {}, {}) == {} and len(asked) == 1
 
 
 def test_the_answer_has_blaze_as_an_optional_field() -> None:

@@ -110,6 +110,7 @@ from pipeline.extract import close_writer
 from pipeline.rebuild import RebuildFailed, Stage, run_rebuild
 from pipeline.run import RebuildContext, build_handlers
 from pipeline.variants import Variant
+from routemaker import unnamed
 from routemaker.agency_lts import FORMULA_USED
 from routemaker.stress import classify
 
@@ -841,6 +842,34 @@ def test_rated_singletrack_open_but_for_its_rating_is_drawn_on_the_mtb_layer_wit
             [SINGLETRACK_ID],
         )
         assert cursor.fetchall() == [("orange",)]
+
+
+@pytest.mark.parametrize(
+    ("tags", "name"),
+    [
+        # The mountain-bike class, as those paths are in a preserve (tests/test_trailaccess.py).
+        ({"highway": "path", "bicycle": "yes", "mtb:scale": "2"}, "Unnamed Trail"),
+        ({"highway": "track"}, "Unnamed Trail"),
+        ({"highway": "path", "bicycle": "yes"}, "Unnamed Path"),
+    ],
+)
+def test_a_blazed_way_with_no_name_keeps_its_blaze_and_is_stored_with_no_name(
+    tmp_path, segment_schemas, states, tags, name
+) -> None:
+    """Stephen, 2026-12-22, the blue-blazed shortcuts at CREW Flint Pen Strand: the rebuild writes
+    the blaze and leaves the name empty; "Unnamed Trail" is made up only when shown
+    (`routemaker.unnamed`)."""
+    tags = {**tags, "trailblazed": "yes", "trailblazed:colour": "blue"}
+    context, _ = run_dials_extract(tmp_path, singletrack_tags=tags)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT trail_name, mtb_name, trail_blaze, {unnamed.UNNAMED_NAME_SQL} "
+            f"FROM {context.staging_schema}.segment s WHERE osm_way_id = %s",
+            [SINGLETRACK_ID],
+        )
+        [(trail_name, mtb_name, blaze, shown)] = cursor.fetchall()
+    assert (trail_name, mtb_name, blaze) == (None, None, "blue")
+    assert shown == name
 
 
 def test_a_secured_compound_is_closed_reported_and_left_off_the_map_through_the_rebuild(

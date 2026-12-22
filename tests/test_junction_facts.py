@@ -161,7 +161,7 @@ def test_a_divided_roads_nodes_read_the_strongest_control(
     router.down = True
     body = get(client).json()
     assert body["control"]["value"] == "Stop sign"
-    assert [r["name"] for r in body["roads"]] == ["Unnamed road"]
+    assert [r["name"] for r in body["roads"]] == ["Unnamed Road"]
     assert body["roads"][0]["arms"] == [270]
 
 

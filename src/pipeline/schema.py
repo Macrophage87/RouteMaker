@@ -476,8 +476,10 @@ MTB_NAME_COLUMN = "mtb_name"
 # The blaze color of a named trail (`pipeline.trail_routes.way_blaze`; Stephen, 2026-12-21:
 # "the trails have names and blazes"): one of BLAZE_COLORS, from the way's own
 # `trailblazed:colour`, `osmc:symbol` or `colour`, else its route relation's. Written only where
-# the map labels a name (`trail_name` on a path, `mtb_name`); null where OSM records none or the
-# relations disagree. Carried in a stress tile as `blaze` beside the name, which the map colors.
+# the map labels a name (`trail_name` on a path, `mtb_name`) and on a way with no name, so a blaze
+# with neither column set is an unnamed way's (`routemaker.unnamed`: "Unnamed Trail"); null where
+# OSM records none or the relations disagree. Carried in a stress tile as `blaze` beside the name,
+# which the map colors.
 TRAIL_BLAZE_COLUMN = "trail_blaze"
 BLAZE_COLORS = (
     "red",
@@ -883,7 +885,7 @@ CREATE TABLE {schema}.segment (
     -- DDOT's bus lanes. No migration: the table is created whole on every rebuild, and every
     -- reader checks for the column.
     ddot_bus_lane   jsonb,
-    -- A named trail's blaze color (TRAIL_BLAZE_COLUMN; BLAZE_COLORS), for its map label only.
+    -- A trail's blaze color (TRAIL_BLAZE_COLUMN; BLAZE_COLORS), for its label and directions.
     -- Null elsewhere. No migration: the table is created whole on every rebuild, and the tiles
     -- carry it only where the live table has it.
     trail_blaze     text,

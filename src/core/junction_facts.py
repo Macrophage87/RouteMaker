@@ -20,6 +20,7 @@ from django.conf import settings
 from django.db import DatabaseError, connection
 
 from pipeline.schema import validate_schema_name
+from routemaker.unnamed import unnamed_name
 
 from . import segment_info as info
 
@@ -308,7 +309,7 @@ def _road_name(row: dict, named: dict[int, str]) -> str:
     )
     if name:
         return str(name)
-    return info.UNNAMED_PATH_TITLE if row.get("is_trail_class") else info.UNNAMED_ROAD_TITLE
+    return unnamed_name(row)
 
 
 def _road(row: dict, name: str) -> dict:

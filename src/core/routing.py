@@ -87,6 +87,7 @@ from django.utils import timezone
 from pipeline.schema import (
     HAZARD_COLUMN,
     MASS_WIDTH_COLUMN,
+    MTB_NAME_COLUMN,
     ROADSIDE_COLUMN,
     ROUGH_COLUMN,
     SCENIC_COLUMN,
@@ -124,6 +125,7 @@ from routemaker import (
     time_marks,
     trace_junctions,
     trace_match,
+    unnamed,
     walk_shared,
     zoo,
 )
@@ -6452,6 +6454,38 @@ def _way_names_of(pieces: list[Piece]) -> dict[int, str]:
     return names
 
 
+def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> dict[int, str]:
+    """The name shown ("Unnamed Trail"; `routemaker.unnamed`, Stephen, 2026-12-22), with its blaze,
+    for each of the route's blazed ways (`way_blazes_of`) with no name of its own, none in `names`
+    and none stored. Empty where there is none or the query fails: the ways are then "path"."""
+    ids = sorted({p.way_id for p in pieces if not p.names and p.way_id in blazes} - set(names))
+    if not ids:
+        return {}
+    columns = ("is_trail_class", "mtb_only", "is_unpaved", "facility", "stress_rule")
+    try:
+        schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+        with plan_cursor() as cursor:
+            cursor.execute(
+                f"SELECT DISTINCT ON (osm_way_id) osm_way_id, {', '.join(columns)} "
+                f"FROM {schema}.segment WHERE osm_way_id = ANY(%s) "
+                f"AND {TRAIL_NAME_COLUMN} IS NULL AND {MTB_NAME_COLUMN} IS NULL "
+                "ORDER BY osm_way_id, ordinal",
+                [ids],
+            )
+            return {
+                int(way): unnamed.UnnamedName(
+                    unnamed.unnamed_name(
+                        {**dict(zip(columns, row, strict=True)), "trail_blaze": blazes[way]}
+                    ),
+                    blazes[way],
+                )
+                for way, *row in cursor.fetchall()
+            }
+    except Exception:  # noqa: BLE001 - the description says "path" without them
+        logger.warning("the unnamed blazed ways could not be read", exc_info=True)
+        return {}
+
+
 def _piece_names(piece: Piece, side_names: dict[int, str]) -> tuple[str, ...]:
     """A piece's names for the description: its own, else its way's in `side_names`; a
     road-beside name (`describe.BesideName`) in place of its own too."""
@@ -12525,6 +12559,8 @@ def _plan(
         )
         profile_s = clock() - profiled_from
         way_names = _way_names_of(pieces)
+        blazes = {} if over_budget else way_blazes_of(pieces)
+        way_names.update(unnamed_blazed_names(pieces, blazes, way_names))
         described = describe_route(
             leg_runs,
             pieces,
@@ -12573,7 +12609,7 @@ def _plan(
                     leg_runs,
                     pieces,
                     lambda piece: _piece_names(piece, way_names),
-                    way_blazes_of(pieces),
+                    blazes,
                 )
                 total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
                 measured = trail_words.traced_m(leg_runs, pieces)

@@ -1637,6 +1637,27 @@ test("wayRidden: a name as given, an unnamed way plainly, and nothing for an unt
   assert.equal(wayRidden(null), null);
 });
 
+test("a blazed way with no name is said as Unnamed Trail, never a place to measure from", () => {
+  // Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road".
+  assert.equal(turnWords("left", "Unnamed Trail"), "Left onto Unnamed Trail.");
+  assert.equal(turnWords("left", "Unnamed Path"), "Left onto Unnamed Path.");
+  assert.equal(turnWords("right", "Unnamed Road"), "Right onto Unnamed Road.");
+  assert.equal(isUnnamed("Unnamed Trail"), true);
+  assert.equal(wayRidden({ fromM: 0, toM: 100, street: "Unnamed Trail", facility: "none" } as RideModel["stretches"][number]), "Unnamed Trail");
+  assert.equal(otherStreet({ atM: 0, streets: ["Unnamed Trail", "A Street"] }, "Capital Crescent Trail"), "A Street");
+});
+
+test("straight on from one unnamed blazed trail to another: a new color is said, the same one is not", () => {
+  const cues = (blaze: string) => {
+    const route = unnamedPathRoute();
+    const on = (from: number, to: number, color: string) => ({ ...stretch(from, to, "Unnamed Trail.", { street: "Unnamed Trail", facility: "path" }), blaze: color });
+    route.description = [on(0, 3000, "blue"), on(3000, 6000, blaze)] as typeof route.description;
+    return rideModel(route).cues.filter((c) => c.kind === "onto").map((c) => [c.street, c.blaze]);
+  };
+  assert.deepEqual(cues("red"), [["Unnamed Trail", "red"]]);
+  assert.deepEqual(cues("blue"), []);
+});
+
 test("whereAmI on \"this part of the route\": On the route.", () => {
   const route = unnamedPathRoute();
   route.description![2] = stretch(3000, 6000, "1.9 to 3.7 mi (3.0 to 6.0 km): this part of the route, low stress (LTS 1).", { street: "this part of the route" });

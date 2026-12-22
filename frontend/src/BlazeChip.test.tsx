@@ -9,6 +9,7 @@ import { RideMode, SideWords } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
+import { loadLanguage, setLanguageForTest } from "./lib/i18n.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
 import { BLAZE_LABEL } from "./stressStyle.js";
 
@@ -117,12 +118,50 @@ test("Ride's side-words line paints the blaze after the trail's name it shows, b
   assert.equal(none.container.querySelector(".blaze-chip"), null);
 });
 
-async function rideCard(blaze?: string) {
+// Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road".
+const SHORTCUTS = route([
+  stretch(0, 700, "Quiet Path", null),
+  stretch(700, 1400, "Unnamed Trail", "left", "blue"),
+  stretch(1400, 1800, "Unnamed Trail", "right", "red"),
+  stretch(1800, 2150, "Unnamed Path", "left", "white"),
+]);
+
+const chipsOf = (screen: { container: HTMLElement }, rows: string) =>
+  [...screen.container.querySelectorAll(rows)].map((li) => {
+    const chip = li.querySelector<HTMLElement>(".blaze-chip");
+    return chip && [chip.previousSibling?.textContent, chip.getAttribute("aria-label")];
+  });
+
+test("blazed trails with no name: each step says Unnamed Trail or Path with its own blaze, two colors in a row two steps", async () => {
+  const want = [null, ["Left onto Unnamed Trail", "Blue blaze"], ["Right onto Unnamed Trail", "Red blaze"], ["Left onto Unnamed Path", "White blaze"]];
+  localStorage.clear();
+  assert.deepEqual(chipsOf(await render(<RouteDescription route={SHORTCUTS} fold />), ".description-list > li"), want);
+  localStorage.setItem("routemaker.description.open", "1");
+  assert.deepEqual(chipsOf(await render(<RouteDescription route={SHORTCUTS} />), ".description-stretch"), want);
+});
+
+test("a blazed trail with no name is said in the rider's language, its blaze still beside it", async () => {
+  localStorage.clear();
+  try {
+    for (const [lang, name] of [["es", "el sendero sin nombre"], ["fr", null]] as const) {
+      setLanguageForTest(lang);
+      await loadLanguage(lang);
+      const chips = chipsOf(await render(<RouteDescription route={SHORTCUTS} fold />), ".description-list > li");
+      assert.equal(chips.filter(Boolean).length, 3, lang);
+      assert.doesNotMatch(String(chips[1]![0]), /Unnamed/, lang);
+      if (name) assert.ok(chips[1]![0]!.endsWith(name), chips[1]![0]!);
+    }
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
+async function rideCard(blaze?: string, street = "Rock Creek Trail") {
   const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5, heading: 90, speed: 4 }, timestamp: Date.now() };
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const screen = await render(
     <RideMode
-      route={route([stretch(0, 1000, "Side Street", null), stretch(1000, 2150, "Rock Creek Trail", "left", blaze)])}
+      route={route([stretch(0, 1000, "Side Street", null), stretch(1000, 2150, street, "left", blaze)])}
       points={[LINE[0], LINE[LINE.length - 1]]}
       loop={false}
       preset="default"
@@ -158,4 +197,11 @@ test("Ride: the turn card paints the blaze right after the trail's name and says
   const plain = await rideCard();
   assert.equal(plain.querySelector(".blaze-chip"), null);
   assert.doesNotMatch(plain.textContent ?? "", /blaze/);
+});
+
+test("Ride: the turn card onto a blazed trail with no name says Unnamed Trail with its blaze", async () => {
+  const card = await rideCard("blue", "Unnamed Trail");
+  const chip = card.querySelector<HTMLElement>(".cue-text .blaze-chip");
+  assert.equal(chip?.previousSibling?.textContent, "Left onto Unnamed Trl", "shortened as every trail's name is on the card");
+  assert.match(card.querySelector(".cue-text")?.textContent ?? "", /Left onto Unnamed Trail\. Blue blaze\./);
 });

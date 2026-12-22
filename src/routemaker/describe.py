@@ -103,6 +103,7 @@ from .intersections import (
 )
 from .lang import english, spanish, t, way_said
 from .streets import street_key
+from .unnamed import UnnamedName, name_key
 
 METRES_PER_MILE = 1609.344
 FEET_PER_METRE = 3.28084
@@ -380,7 +381,8 @@ def street_label(names: tuple[str, ...] | list[str] | frozenset[str]) -> str | N
     ordered = list(names)
     for name in ordered:
         if not _ROUTE_NUMBER.match(name.strip()):
-            return name.strip()
+            # `strip` would lose an `UnnamedName`'s blaze.
+            return name if isinstance(name, UnnamedName) else name.strip()
     return ordered[0].strip() if ordered else None
 
 
@@ -500,7 +502,7 @@ def _run_of(atom: Atom, leg: int) -> _Run:
         metres=atom.metres,
         tier=atom.tier,
         facility=atom.facility,
-        names=frozenset(n.lower() for n in atom.names),
+        names=frozenset(name_key(n) for n in atom.names),
         label=street_label(atom.names),
         first=atom,
         last=atom,
@@ -566,7 +568,9 @@ def _same_way(a: Atom, b: Atom) -> bool:
     """Whether two pieces are one street, as `_same_street` reads two stretches."""
     if not a.names and not b.names:
         return SERVICE_WORDS.get(a.use) == SERVICE_WORDS.get(b.use)
-    return _one_street(frozenset(n.lower() for n in a.names), frozenset(n.lower() for n in b.names))
+    return _one_street(
+        frozenset(name_key(n) for n in a.names), frozenset(name_key(n) for n in b.names)
+    )
 
 
 def _said_turns(atoms: list[Atom], crossings: Collection[float] = ()) -> list[Atom]:
@@ -792,6 +796,19 @@ def _turns_at_paths(atoms: list[Atom], crossings: Collection[float]) -> list[Ato
     return out
 
 
+def _same_names(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
+    """Whether two pieces carry the same names, and an `UnnamedName` the same blaze."""
+    return a == b and [getattr(n, "blaze", None) for n in a] == [
+        getattr(n, "blaze", None) for n in b
+    ]
+
+
+def _nameless(run: _Run) -> bool:
+    """Whether the stretch has no name of its own: none, or only the one shown for a blazed way
+    without (`routemaker.unnamed`), which is folded as a way with none is."""
+    return not run.names or isinstance(run.label, UnnamedName)
+
+
 def _runs_of(atoms: list[Atom], leg: int) -> list[_Run]:
     """A leg's runs: atoms that are the same edge (the trace cuts one edge at
     every shape vertex) are one run without being made into a run each."""
@@ -802,7 +819,7 @@ def _runs_of(atoms: list[Atom], leg: int) -> list[_Run]:
             continue
         if (
             previous is not None
-            and atom.names == previous.names
+            and _same_names(atom.names, previous.names)
             and atom.tier == previous.tier
             and atom.facility == previous.facility
             and not atom.fork
@@ -906,7 +923,7 @@ def _first_turn(before: _Run | None, run: _Run, after: _Run | None) -> bool:
     aisle (FIRST_TURN_IGNORED_USES)."""
     if before is not None or after is None or run.metres < FIRST_TURN_MIN_M:
         return False
-    if not run.names and run.first is not None and run.first.use in FIRST_TURN_IGNORED_USES:
+    if _nameless(run) and run.first is not None and run.first.use in FIRST_TURN_IGNORED_USES:
         return False
     if _same_street(run, after):
         return False
@@ -1043,7 +1060,7 @@ def _lead_in(before: _Run | None, run: _Run, after: _Run | None) -> bool:
     still turn (SLIGHT_MIN_DEG up to HAIRPIN_DEG), so a jog back onto the heading it had is
     said turn by turn. Kept as `_connector` keeps one: a circle, a U-turn, untraced, and a
     stretch of LTS 3 or worse the way after would hide (`NEVER_HIDDEN`)."""
-    if before is None or after is None or run.names or run.metres >= JOG_UNNAMED_MIN_M:
+    if before is None or after is None or not _nameless(run) or run.metres >= JOG_UNNAMED_MIN_M:
         return False
     if not (run.service or run.path) or _crosswalk(run) or not before.names or not after.names:
         return False
@@ -1129,7 +1146,7 @@ def _junction_turn(runs: list[_Run], i: int) -> int | None:
             break
         if piece.metres >= JUNCTION_PIECE_M or not (
             _crosswalk(piece)
-            or (not piece.names and piece.metres < JOG_UNNAMED_MIN_M)
+            or (_nameless(piece) and piece.metres < JOG_UNNAMED_MIN_M)
             or (piece.path and _same_street(piece, runs[k + 1]))
         ):
             break
@@ -1291,7 +1308,7 @@ def _bridge_unnamed(runs: list[_Run], leg_at: float, keep_at: list[float], walks
         if i == 0 or i + 1 >= len(runs):
             continue
         before, after = runs[i - 1], runs[i + 1]
-        if run.names or run.service is not None or run.untraced or not before.names:
+        if not _nameless(run) or run.service is not None or run.untraced or _nameless(before):
             continue
         if not (run.path and before.path and after.path) or run.metres >= OVERVIEW_M:
             continue
@@ -1345,7 +1362,9 @@ def _fold_crossing_stubs(
         if i == 0 or i + 1 >= len(runs):
             continue
         before, after = runs[i - 1], runs[i + 1]
-        if run.names or run.service is not None or run.untraced or run.metres > CROSS_MAX_M:
+        if not _nameless(run) or run.service is not None or run.untraced:
+            continue
+        if run.metres > CROSS_MAX_M:
             continue
         if not all(a is not None and a.use == CROSSING_USE for a in (run.first, run.last)):
             continue
@@ -2118,7 +2137,7 @@ def _toward(runs: list[_Run], turns: dict[int, _Turn], i: int) -> str | None:
     if following is None or following.movement is None or following.cross is not None:
         return None
     after = runs[i + 1]
-    if not after.path or not after.label or _COMMON_WAY.match(after.label):
+    if not after.path or _nameless(after) or _COMMON_WAY.match(after.label):
         return None
     if _same_street(runs[i - 1], after):
         return None
@@ -2277,9 +2296,11 @@ def _group_run(
     streets: list[tuple[str, str | None]] = []
     for k, m in zip(range(group[0] + 1, group[1] + 1), members[1:], strict=True):
         turn = (turns or {}).get(k)
-        if m.label and m.label != own and m.label not in (s for s, _m in streets):
-            streets.append((m.label, turn.movement if turn else None))
-        elif not m.label and turn is not None and turn.movement in TURN_WORDS:
+        # The name shown for a blazed way without one is said as a way with none is.
+        label = None if isinstance(m.label, UnnamedName) else m.label
+        if label and label != own and label not in (s for s, _m in streets):
+            streets.append((label, turn.movement if turn else None))
+        elif not label and turn is not None and turn.movement in TURN_WORDS:
             # An unnamed road, path or service road turned onto is a turn too: left out,
             # the next entry's turn would read as made from the street before it. One
             # entered straight on is not named.

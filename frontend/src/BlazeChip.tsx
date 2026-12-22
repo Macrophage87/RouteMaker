@@ -7,6 +7,7 @@
  * (3:1 or more on either card, blazeChip.css). Named for screen readers ("Red blaze"); the words and voice are unchanged.
  */
 import type { CSSProperties, ReactNode } from "react";
+import { wayWords } from "./lib/navigate.ts";
 import { BLAZE_LABEL } from "./stressStyle.js";
 import { t } from "./lib/i18n.ts";
 import "./blazeChip.css";
@@ -55,9 +56,11 @@ export function withBlaze(words: string, street: string | null | undefined, blaz
   if (!knownBlaze(blaze)) return words;
   const plain = words.replace(/\u00a0/g, " ");
   const name = street ? shorten(street).replace(/\u00a0/g, " ").replace(/\.$/, "") : "";
-  const at = name ? plain.lastIndexOf(name) : -1;
-  if (at < 0) return words;
-  const end = at + name.length;
+  // The API's own word for a way ("Unnamed Trail") is said in the rider's language, capitalized where it starts the line.
+  const way = street ? wayWords(street) : "";
+  const shown = [name, way, way.charAt(0).toLocaleUpperCase() + way.slice(1)].find((n) => n && plain.includes(n));
+  if (!shown) return words;
+  const end = plain.lastIndexOf(shown) + shown.length;
   return (
     <>
       {words.slice(0, end)}

@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 
 import pytest
+from django.db import connection
 from test_route_api import (
     VERTICES,
     FakeRouter,
@@ -63,6 +64,34 @@ class TestInTheAnswer:
             stretches = [e for e in body[view] if e["kind"] == "stretch"]
             assert [e["blaze"] for e in stretches] == ["red"], view
             assert all(e["blaze"] is None for e in body[view] if e["kind"] != "stretch")
+
+    def test_a_blazed_way_with_no_name_is_said_as_an_unnamed_trail(
+        self, client, router, segment_schemas, monkeypatch
+    ):
+        """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road":
+        read from the table, for both views, with its blaze."""
+        live, _ = segment_schemas
+        router(named_world(()))
+        seen = []
+
+        def blazes(pieces):
+            seen.extend(pieces)
+            with connection.cursor() as cursor:
+                for way in {p.way_id for p in pieces}:
+                    cursor.execute(
+                        f"UPDATE {live}.segment SET is_unpaved = true, facility = 'none', "
+                        "trail_blaze = 'blue' WHERE osm_way_id = %s",
+                        [way],
+                    )
+                    assert cursor.rowcount
+            return {p.way_id: "blue" for p in pieces}
+
+        monkeypatch.setattr(routing, "way_blazes_of", blazes)
+        body = post(client, good_body()).json()
+        assert seen
+        for view in ("description", "description_overview"):
+            stretches = [e for e in body[view] if e["kind"] == "stretch"]
+            assert [(e["street"], e["blaze"]) for e in stretches] == [("Unnamed Trail", "blue")]
 
     def test_the_route_is_described_stretch_by_stretch(self, client, router):
         router(named_world())

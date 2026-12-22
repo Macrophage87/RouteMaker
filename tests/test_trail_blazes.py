@@ -70,9 +70,23 @@ def test_a_cycleways_colour_is_its_paint_not_a_blaze() -> None:
     assert trail_routes.way_blaze(tags, "Metropolitan Branch Trail") is None
 
 
-def test_an_unlabeled_way_has_no_blaze() -> None:
-    tags = {"highway": "path", "trailblazed:colour": "red"}
-    assert trail_routes.way_blaze(tags, None, [("Ridge Trail", "red")]) is None
+def test_a_way_with_no_name_keeps_its_blaze() -> None:
+    """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road"."""
+    tags = {"highway": "path", "trailblazed:colour": "blue"}
+    assert trail_routes.way_blaze(tags, None) == "blue"
+    assert trail_routes.way_blaze(tags, None, [("Ridge Trail", "red")]) == "blue"
+    # Its relations' only where they agree and none of them names it.
+    plain = {"highway": "path"}
+    assert trail_routes.way_blaze(plain, None) is None
+    assert trail_routes.way_blaze(plain, None, [("", "red"), ("", "red")]) == "red"
+    assert trail_routes.way_blaze(plain, None, [("", "red"), ("", "blue")]) is None
+    assert trail_routes.way_blaze(plain, None, [("Ridge Trail", "red")]) is None
+
+
+@pytest.mark.parametrize("key", ["name", "mtb:name", "ref"])
+def test_a_named_way_the_map_does_not_label_has_no_blaze(key) -> None:
+    tags = {"highway": "track", "trailblazed:colour": "red", key: "Ridge Trail"}
+    assert trail_routes.way_blaze(tags, None, [("", "red")]) is None
 
 
 def test_the_relation_of_the_trails_own_name_settles_it() -> None:

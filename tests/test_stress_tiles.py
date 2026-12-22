@@ -1088,8 +1088,8 @@ class TestProbes:
         # roads at z10-11, with the long trails' names; 14 names a major corridor's ways; 15
         # keeps every mountain-bike trail at z7-11 and carries a rated trail's two scales; 16
         # carries the trails' names in a layer of their own, a joined line per name; 17 carries a
-        # sidewalk's `sidewalk` (SIDEWALK_RULE).
-        assert stress_tiles.FORMAT_VERSION == 17
+        # sidewalk's `sidewalk` (SIDEWALK_RULE); 18 names a blazed way with no name.
+        assert stress_tiles.FORMAT_VERSION == 18
 
     def test_a_format_bump_changes_the_etag(self, client, live, monkeypatch) -> None:
         path = url(*tile_of(*CENTRE, 14))
@@ -1749,7 +1749,7 @@ class TestEveryStreetFromZ12:
     def test_the_etag_names_the_column_and_the_format_is_bumped(self, client, ride) -> None:
         insert_ride(ride, run_mi=1.0)
         etag = client.get(url(*tile_of(*CENTRE, 12)))["ETag"]
-        assert "+pkcfarmwoxivsuzhybjtlg-v17" in etag, etag
+        assert "+pkcfarmwoxivsuzhybjtlg-v18" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.CALM_RUN_COLUMN] == "k"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert len(etag) < 64
@@ -1814,7 +1814,7 @@ class TestRoadside:
     def test_the_etag_names_the_column(self, client, beside) -> None:
         self.put(beside, True)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxievsuzhybjtlg-v17" in etag, etag
+        assert "+pcfarmwoxievsuzhybjtlg-v18" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.ROADSIDE_COLUMN] == "e"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
 
@@ -1960,7 +1960,7 @@ class TestMtbLevel:
     def test_the_etag_names_the_column(self, client, levelled) -> None:
         self.put(levelled, 3400, 2, 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwdoxivsuzhybjtlg-v17" in etag, etag
+        assert "+pcfarmwdoxivsuzhybjtlg-v18" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_LEVEL_COLUMN] == "d"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["mtb_level"] == "mtb_level"
@@ -2018,21 +2018,32 @@ class TestMtbName:
         names = sorted(str(f.properties.get("name")) for f in layer.features)
         assert names == ["None", "Rosaryville Trail"], names
 
-    def test_a_named_trail_carries_its_blaze_and_an_unnamed_one_none(self, client, named) -> None:
+    def test_a_named_trail_carries_its_blaze_and_an_unnamed_one_is_named(
+        self, client, named
+    ) -> None:
+        """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road".
+        One with no blaze keeps no name."""
         self.put(named, 3604, "Rosaryville Trail", 0)
         self.put(named, 3605, None, 1)
+        self.put(named, 3606, None, 2)
         with connection.cursor() as cursor:
-            cursor.execute(f"UPDATE {named}.segment SET trail_blaze = 'yellow'")
+            cursor.execute(
+                f"UPDATE {named}.segment SET trail_blaze = 'yellow' WHERE osm_way_id < 3606"
+            )
         layer = decode(client.get(url(*tile_of(*CENTRE, 14))).content)["stress"]
         blazes = sorted(
             (str(f.properties.get("name")), str(f.properties.get("blaze"))) for f in layer.features
         )
-        assert blazes == [("None", "None"), ("Rosaryville Trail", "yellow")], blazes
+        assert blazes == [
+            ("None", "None"),
+            ("Rosaryville Trail", "yellow"),
+            ("Unnamed Trail", "yellow"),
+        ], blazes
 
     def test_the_etag_names_the_column(self, client, named) -> None:
         self.put(named, 3602, "Fairland Loop", 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwnoxivsuzhybjtlg-v17" in etag, etag
+        assert "+pcfarmwnoxivsuzhybjtlg-v18" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_NAME_COLUMN] == "n"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["name"] == "mtb_name"
@@ -2232,6 +2243,85 @@ class TestTrailName:
         assert all("blaze" not in f.properties for f in layers["stress"].features)
         assert stress_tiles.ETAG_LETTERS[stress_tiles.TRAIL_BLAZE_COLUMN] == "y"
 
+    @staticmethod
+    def put_unnamed(live, way, i, columns: dict) -> None:
+        """A way with no name as the rebuild writes it: 170 m long, `i` lines up."""
+        row = {
+            "stress_tier": 1,
+            "stress_rule": trail_rule("path", OPEN),
+            "is_trail_class": True,
+            "is_unpaved": None,
+            "facility": "path",
+            **columns,
+        }
+        lon, lat = CENTRE[0] - 0.001, CENTRE[1] - 0.0015 + i * 0.0003
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, {', '.join(row)}) "
+                "VALUES (%s, 0, ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), "
+                f"{', '.join(['%s'] * len(row))})",
+                [way, lon, lat, lon + 0.002, lat, *row.values()],
+            )
+
+    def names_layer(self, client, z) -> list[tuple]:
+        layers = decode(client.get(url(*tile_of(*CENTRE, z))).content)
+        layer = layers.get(stress_tiles.TRAIL_NAME_LAYER)
+        return sorted(
+            (f.properties["trail_name"], f.properties.get("blaze"))
+            for f in (layer.features if layer else [])
+        )
+
+    def test_a_blazed_way_with_no_name_is_labeled_by_its_kind(
+        self, client, segment_schemas
+    ) -> None:
+        """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road".
+        The blue-blazed track at CREW Flint Pen Strand (way 1564717460: no name, no bicycle tag,
+        so no path facility and no trail class), a paved path, a dirt one and a service road; two
+        colors are two labels. The same ways with no blaze are not labeled."""
+        live, _ = segment_schemas
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN IF NOT EXISTS mtb_name text")
+        road = {"is_trail_class": False, "facility": "none", "stress_rule": "mixed traffic"}
+        ways = [
+            {**road, "is_unpaved": True, "trail_blaze": "blue"},
+            {"is_unpaved": True, "trail_blaze": "red"},
+            {"is_unpaved": False, "trail_blaze": "blue"},
+            {**road, "trail_blaze": "white"},
+            {"sidepath_name": "path beside Bonita Beach Road", "trail_blaze": "green"},
+            {"sidepath_name": "sidewalk beside Bonita Beach Road", "trail_blaze": "pink"},
+            {**road, "is_unpaved": True},
+            {"is_unpaved": True},
+            dict(road),
+        ]
+        for i, columns in enumerate(ways):
+            self.put_unnamed(live, 80 + i, i, columns)
+        for z in (14, 16):
+            assert self.names_layer(client, z) == [
+                ("Path beside Bonita Beach Road", "green"),
+                ("Unnamed Path", "blue"),
+                ("Unnamed Road", "white"),
+                ("Unnamed Trail", "blue"),
+                ("Unnamed Trail", "red"),
+            ]
+        assert self.names_layer(client, 13) == []
+
+    def test_a_blazed_mountain_bike_shortcut_is_labeled_on_the_mountain_bike_layer(
+        self, client, segment_schemas
+    ) -> None:
+        """The other Flint Pen shortcuts (highway=path, bicycle=yes, no surface, in a preserve):
+        the mountain-bike class, drawn and labeled on that layer by `name`, not in the names'."""
+        live, _ = segment_schemas
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN IF NOT EXISTS mtb_name text")
+        self.put_unnamed(live, 90, 0, {"mtb_only": True, "trail_blaze": "blue"})
+        self.put_unnamed(live, 91, 1, {"mtb_only": True})
+        layer = decode(client.get(url(*tile_of(*CENTRE, 15))).content)["stress"]
+        assert sorted(
+            (f.properties["mtb"], str(f.properties.get("name")), str(f.properties.get("blaze")))
+            for f in layer.features
+        ) == [(True, "None", "None"), (True, "Unnamed Trail", "blue")]
+        assert self.names_layer(client, 15) == []
+
     def test_a_mountain_bike_trail_is_not_in_the_names_layer(self, client, segment_schemas) -> None:
         live, _ = segment_schemas
         insert_trail(live, False, 3, 10.0)
@@ -2362,6 +2452,7 @@ RPM_PER_METRE_BY_FORMAT = {
     (15, 2): "29.526",
     (16, 2): "29.526",
     (17, 2): "29.526",
+    (18, 2): "29.526",
 }
 
 
@@ -2603,7 +2694,7 @@ class TestPopularCorridors:
         live, _ = segment_schemas
         self.put(live, popular=1)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxivsuzhybjtlg-v17" in etag, etag
+        assert "+pcfarmwoxivsuzhybjtlg-v18" in etag, etag
         assert len(etag) < 64
 
     @pytest.mark.parametrize("calm", [False, True])
