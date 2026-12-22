@@ -340,20 +340,13 @@ release_notes() { # alert
 	} >>"$run_log" 2>&1 </dev/null
 	return 0
 }
-# A map release (the owner, 2026-12-22: "for map releases post those to changelog too, as they are
-# different from the main set", "map releases also should trigger data releases", "on github",
-# "with a link between the two"): once per map build, when the build the standard graph serves
-# (tiles/standard/current) is not in $RM_STATE/alerts/map-posted and its notes,
-# docs/releases/maps/<build>.md, are in the deployed release's checkout:
-#   1. with a token at $RM_STATE/github/data-release-token, the open data download goes on GitHub
-#      first: scripts/beta/data-release.sh, started detached from a copy (it takes a while); the
-#      passes wait for it, and one that failed is tried again a day later;
-#   2. the owner's bot posts the notes to the changelog (scripts/discord_reports.py
-#      map-changelog), dated the day the map went live, ending with the data release's link
-#      (the release links back to the notes).
-# A map live without its notes, or a failed data release, is reported once a day in the owner's
-# channel. The first pass with this step records the map then live as posted (its changes went
-# out with its release). A rolled-back map was posted already. Never fails the pass.
+# A map release (the owner, 2026-12-22: "for map releases post those to changelog too", "map
+# releases also should trigger data releases", "on github", "with a link between the two"): once
+# per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
+# deployed release: with a token, scripts/beta/data-release.sh first (detached; passes wait for it,
+# a failed one is retried a day later), then the bot's changelog post linking it. The first pass
+# records every map already on disk as posted, but the live one if its notes are here. Missing
+# notes or a failed data release are reported once a day. Never fails the pass.
 map_notes() { # alert
 	local link="$RM_DATA/tiles/standard/current" posted="$RM_STATE/alerts/map-posted"
 	local discord="$RM_STATE/discord" script="$RM_SRC/scripts/discord_reports.py"
@@ -362,8 +355,10 @@ map_notes() { # alert
 	build=$(basename "$(readlink "$link")")
 	[[ $build =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || return 0
 	if [ ! -f "$posted" ]; then
-		mkdir -p "$RM_STATE/alerts" && echo "$build" >"$posted"
-		return 0
+		mkdir -p "$RM_STATE/alerts"
+		find "$RM_DATA/tiles/standard" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort |
+			{ if [ -f "$RM_SRC/docs/releases/maps/$build.md" ]; then grep -vxF "$build"; else cat; fi; } >"$posted.new"
+		mv "$posted.new" "$posted"
 	fi
 	! grep -qxF "$build" "$posted" || return 0
 	[ -s "$discord/bot-token" ] && [ -s "$discord/changelog-channel" ] && [ -f "$script" ] || return 0

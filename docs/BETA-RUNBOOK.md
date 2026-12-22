@@ -1727,24 +1727,13 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 "$RM_SRC/scripts/beta/auto-release.sh" install                         # once, so the agent's copy has this
 ```
 
-**Map releases (the same channel, and a data release on GitHub).** The owner, 2026-12-22: "for
-map releases post those to changelog too, as they are different from the main set", "map releases
-also should trigger data releases", "on github", "with a link between the two". When the map the
-standard graph serves (`tiles/standard/current`) is a build not yet posted
-(`$RM_STATE/alerts/map-posted`) and the deployed release holds its notes,
-`docs/releases/maps/<build>.md`, a pass:
-
-1. with a token at `$RM_STATE/github/data-release-token`, starts `scripts/beta/data-release.sh`
-   in the background (log `$RM_STATE/data-release/log`): the open data export from the live
-   tables, then a GitHub release `data-<build day>` holding the map's notes, a link to the notes
-   file and the export's README, with the three zips and SHA256SUMS. Later passes wait for it; a
-   failure is reported once a day and tried again a day later.
-2. has the bot post the notes: "RouteMaker map of <build day> is on beta", the day it went live,
-   the notes, then "Download the map's data: <the release>".
-
-A map live without its notes is reported once a day until a release brings them. The first pass
-after this was installed recorded the map then live as posted. Without the token the post goes
-out with no data link. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
+**Map releases.** When a new map is live and the deployed release holds
+`docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
+(`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
+`$RM_STATE/data-release/log`; Arlington is left out of its comparison), then the bot posts the
+notes to the changelog ending with a link to it. The release links back to the notes file. With
+no token, the post has no link. A failure or missing notes is reported once a day; a failed data
+release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
 
 The token, once: on GitHub, Settings, Developer settings, Fine-grained tokens, Generate new token;
 repository access "Only select repositories", Macrophage87/RouteMaker; permission Contents "Read

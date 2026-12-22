@@ -3980,3 +3980,22 @@ def test_a_failed_data_release_is_reported_and_tried_again_a_day_later(beta: Bet
     beta.agent("run", **env)
     _wait_for(beta.tmp / "data-release.log")
     assert _map_posts(beta) == []
+
+
+def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta: Beta) -> None:
+    _alert_stub(beta)
+    _changelog_channel(beta)
+    (beta.data / "tiles" / "standard" / "20261130T173941Z").mkdir(parents=True)
+    _map_live(beta)
+    notes = {f"docs/releases/maps/{MAP_BUILD}.md": "- The map reaches Pittsburgh\n"}
+    beta.release("v0.2.0", {"scripts/discord_reports.py": STUB_REPORTS, **notes})
+    env = {"STUB_REPORTS": str(beta.tmp / "reports.log"), "STUB_ALERTS": str(beta.tmp / "a.log")}
+    done = beta.agent("run", **DEPLOY, **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    posted = (beta.state / "alerts" / "map-posted").read_text().splitlines()
+    assert posted == ["20261130T173941Z", MAP_BUILD]
+    assert len(_map_posts(beta)) == 1
+    # A rollback to the older map: posted already, so no alert about its notes.
+    _map_live(beta, "20261130T173941Z")
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1 and not any("map-notes" in a for a in _alerts(beta))

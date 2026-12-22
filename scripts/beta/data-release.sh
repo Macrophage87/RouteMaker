@@ -13,18 +13,20 @@
 # itself under $RM_STATE/data-release, so a deploy that checks out another release never edits it
 # while it runs. One at a time (flock on $RM_STATE/data-release/lock).
 #   1. room: at least RM_DATA_RELEASE_MIN_GB [10] free under $RM_DATA/exports
-#   2. `manage.py export_open_data` in a one-off api container (docs/OPERATIONS.md, "The open
-#      data download (after a map swap)"), reading the live tables, into $RM_DATA/exports/BUILD,
-#      with the checkout's bike-parking file, without Arlington (that is only for the docs' chart)
+#   2. `manage.py export_open_data` in the small one-shot migrate container (256M; never a second
+#      api, docs/BETA-RUNBOOK.md rule 2), reading the live tables, into $RM_DATA/exports/BUILD,
+#      files named for the build's day, with the checkout's bike-parking file, without Arlington
+#      (that is only for the docs' chart)
 #   3. the map still the one served (a swap meanwhile: nothing is published)
 #   4. a GitHub release data-<the build's day> (data-BUILD when that tag is another map's),
 #      target main, latest: the map's notes, a link to them at TAG, and the README's first two
 #      sections as its words; the three zips and SHA256SUMS attached, each under 2 GiB. A
-#      release this map already has (a run that stopped part-way) gets only its missing files
+#      release this map already has (a run that stopped part-way) has its files replaced by this
+#      run's, so the checksums always match the zips
 #   5. "BUILD URL" appended to $RM_STATE/data-release/released; the export folder deleted (the
 #      files are on GitHub)
-# A failure writes $RM_STATE/data-release/failed (BUILD and the time); the pass tries again a day
-# later and tells the owner. The token is $RM_STATE/github/data-release-token: a fine-grained
+# Any failure, an unexpected one too, writes $RM_STATE/data-release/failed (BUILD and the time);
+# the pass tries again a day later and tells the owner. The token is $RM_STATE/github/data-release-token: a fine-grained
 # token for this repository alone with Contents read and write (docs/BETA-RUNBOOK.md), never
 # printed, never on a command line. Its exit status: 0 published (or already), 1 failed.
 set -euo pipefail
@@ -41,16 +43,26 @@ api=${RM_GITHUB_API:-https://api.github.com}
 uploads=${RM_GITHUB_UPLOADS:-https://uploads.github.com}
 dir="$RM_STATE/data-release"
 token_file="$RM_STATE/github/data-release-token"
+py=${RM_PY:-python3}
 mkdir -p "$dir"
 exec 9>>"$dir/lock"
 flock -n 9 || { echo "another data release is running"; exit 0; }
+# The log keeps its last 2000 lines.
+[ ! -f "$dir/log" ] || { tail -n 2000 "$dir/log" >"$dir/log.new" && mv "$dir/log.new" "$dir/log"; } 2>/dev/null || true
 
 note() { printf '%s data-release %s: %s\n' "$(date -u +%FT%TZ)" "$build" "$*"; }
 fail() {
 	note "FAILED: $*"
-	printf '%s %s\n' "$build" "$(date +%s)" >"$dir/failed"
 	exit 1
 }
+hdr=""
+# Every exit but a success or a skip leaves the failed record the pass reads.
+on_exit() {
+	local rc=$?
+	[ -z "$hdr" ] || rm -f "$hdr"
+	[ "$rc" = 0 ] || printf '%s %s\n' "$build" "$(date +%s)" >"$dir/failed"
+}
+trap on_exit EXIT
 served() { basename "$(readlink "$RM_DATA/tiles/standard/current" 2>/dev/null)" 2>/dev/null; }
 
 ! grep -q "^$build " "$dir/released" 2>/dev/null || { note "already published"; exit 0; }
@@ -60,7 +72,6 @@ served() { basename "$(readlink "$RM_DATA/tiles/standard/current" 2>/dev/null)" 
 
 # The token goes to curl in a header file, never on a command line.
 hdr=$(mktemp "$dir/hdr.XXXXXX")
-trap 'rm -f "$hdr"' EXIT
 chmod 600 "$hdr"
 printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\n' \
 	"$(tr -d '[:space:]' <"$token_file")" >"$hdr"
@@ -79,10 +90,11 @@ racks="$dir/amenity"
 rm -rf "$racks" && mkdir -p "$racks"
 cp "$RM_SRC/frontend/src/amenity-data/bike-parking.json" "$racks/" || fail "no bike-parking.json in the checkout"
 note "exporting the live tables to $out"
+day="${build:0:4}-${build:4:2}-${build:6:2}"
 "$RM_SRC/scripts/beta/beta-compose.sh" run --rm --no-deps --user "$(id -u):$(id -g)" \
 	-v "$out:/data/exports" -v "$racks:/amenity:ro" \
-	api python manage.py export_open_data --out /data/exports --racks /amenity/bike-parking.json --no-arlington \
-	</dev/null || fail "export_open_data failed (above)"
+	migrate ./manage.py export_open_data --out /data/exports --racks /amenity/bike-parking.json \
+	--no-arlington --date "$day" </dev/null || fail "export_open_data failed (above)"
 mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
 [ "${#files[@]}" = 4 ] || fail "the export left ${#files[@]} files, not three zips and SHA256SUMS"
 for f in "${files[@]}"; do
@@ -95,7 +107,6 @@ readme=$(find "$out" -mindepth 2 -maxdepth 2 -name README.md | head -n 1)
 [ "$(served)" = "$build" ] || fail "the map changed during the export (now $(served)); nothing published"
 
 # 4. the release
-day="${build:0:4}-${build:4:2}-${build:6:2}"
 name="data-$day"
 # A tag's release, or nothing when it has none (an error's body is not a release).
 release_at() { local r; r=$(gh_ "$api/repos/$repo/releases/tags/$1" 30 2>/dev/null) && printf '%s' "$r"; }
@@ -105,11 +116,12 @@ if [ -n "$existing" ] && ! grep -q "$build" <<<"$existing"; then
 	existing=$(release_at "$name" || true)
 fi
 if [ -n "$existing" ]; then
-	# This map's release, left by a run that stopped part-way: only its missing files go up.
+	# This map's release, left by a run that stopped part-way: its files are replaced by this
+	# run's (a new export's zips differ byte for byte, and a half-uploaded file is broken).
 	made=$existing
 	note "carrying on with the release $name"
 else
-	body=$(python3 - "$notes" "$readme" "$repo" "$tag" "$build" <<'PY'
+	body=$("$py" - "$notes" "$readme" "$repo" "$tag" "$build" <<'PY'
 import re, sys
 notes, readme, repo, tag, build = sys.argv[1:]
 lines = open(notes, encoding="utf-8").read().splitlines()
@@ -123,20 +135,22 @@ link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
 print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip()]))
 PY
 	)
-	payload=$(python3 -c 'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "target_commitish": "main", "name": sys.argv[2], "body": sys.argv[3], "make_latest": "true"}))' \
+	payload=$("$py" -c 'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "target_commitish": "main", "name": sys.argv[2], "body": sys.argv[3], "make_latest": "true"}))' \
 		"$name" "RouteMaker data, map of $day ($build)" "$body")
 	note "making the release $name"
 	made=$(gh_ "$api/repos/$repo/releases" 60 -X POST -d "$payload") || fail "GitHub refused the release (above)"
 fi
-read -r id url < <(python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["id"], r["html_url"])' <<<"$made")
-have=$(python3 -c 'import json,sys; print("\n".join(a["name"] for a in json.load(sys.stdin).get("assets", [])))' <<<"$made")
+read -r id url < <("$py" -c 'import json,sys; r=json.load(sys.stdin); print(r["id"], r["html_url"])' <<<"$made")
+[ -n "${id:-}" ] && [ -n "${url:-}" ] || fail "GitHub's answer named no release"
+for old in $("$py" -c 'import json,sys; print(" ".join(str(a["id"]) for a in json.load(sys.stdin).get("assets", [])))' <<<"$made"); do
+	gh_ "$api/repos/$repo/releases/assets/$old" 60 -X DELETE >/dev/null || fail "could not remove an earlier try's file from $url"
+done
 for f in "${files[@]}"; do
-	! grep -qxF "$(basename "$f")" <<<"$have" || continue
 	case "$f" in *.zip) type=application/zip ;; *) type=text/plain ;; esac
 	note "uploading $(basename "$f")"
 	gh_ "$uploads/repos/$repo/releases/$id/assets?name=$(basename "$f")" 3600 \
-		-X POST -H "Content-Type: $type" --data-binary @"$f" >/dev/null ||
-		fail "the upload of $(basename "$f") failed (above); the next try adds what is missing to $url"
+		-X POST -H "Content-Type: $type" -T "$f" >/dev/null ||
+		fail "the upload of $(basename "$f") failed (above); the next try replaces the files on $url"
 done
 
 # 5. recorded

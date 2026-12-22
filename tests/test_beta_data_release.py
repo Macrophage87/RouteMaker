@@ -64,6 +64,8 @@ if url.endswith("/releases"):
     url = "https://github.com/x/y/releases/tag/" + body["tag_name"]
     print(json.dumps({"id": 42, "html_url": url, "assets": []}))
     sys.exit(0)
+if "/releases/assets/" in url:
+    print("{}"); sys.exit(0)
 if "/assets?name=" in url:
     if os.environ.get("STUB_UPLOAD_FAIL") and url.endswith(os.environ["STUB_UPLOAD_FAIL"]):
         print('{"message": "boom"}'); sys.exit(22)
@@ -138,8 +140,10 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_four_files(
     done = box.run()
     assert done.returncode == 0, done.stdout + done.stderr
     calls = box.calls()
-    assert "export_open_data --out /data/exports --racks /amenity/bike-parking.json" in calls
-    assert "--no-arlington" in calls
+    # The small one-shot container, never a second api (the beta's memory budget).
+    assert " migrate ./manage.py export_open_data --out /data/exports" in calls
+    assert " api " not in calls
+    assert "--no-arlington --date 2026-12-18" in calls
     body = json.loads(box.body.read_text())
     assert body["tag_name"] == "data-2026-12-18" and body["target_commitish"] == "main"
     assert body["make_latest"] == "true" and BUILD in body["name"]
@@ -194,7 +198,7 @@ def test_a_map_no_longer_served_or_a_failed_export_is_a_failure(box) -> None:
     assert "/releases" not in box.calls()
 
 
-def test_a_release_left_part_way_gets_only_its_missing_files(box) -> None:
+def test_a_release_left_part_way_has_its_files_replaced(box) -> None:
     existing = box.tmp / "existing.json"
     existing.write_text(
         json.dumps(
@@ -202,7 +206,7 @@ def test_a_release_left_part_way_gets_only_its_missing_files(box) -> None:
                 "id": 7,
                 "html_url": "https://github.com/x/y/releases/tag/data-2026-12-18",
                 "name": f"RouteMaker data, map of 2026-12-18 ({BUILD})",
-                "assets": [{"name": "routemaker-data-2026-12-22-gpkg.zip"}],
+                "assets": [{"id": 99, "name": "routemaker-data-2026-12-22-gpkg.zip"}],
             }
         )
     )
@@ -210,9 +214,12 @@ def test_a_release_left_part_way_gets_only_its_missing_files(box) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     calls = box.calls()
     assert not box.body.exists()  # no second release
-    uploads = [line for line in calls.splitlines() if "/assets?name=" in line]
-    assert len(uploads) == 3 and "/releases/7/assets" in uploads[0]
-    assert "gpkg.zip" not in "".join(uploads)
+    lines = calls.splitlines()
+    deleted = [n for n, line in enumerate(lines) if "/releases/assets/99" in line]
+    uploads = [n for n, line in enumerate(lines) if "/releases/7/assets?name=" in line]
+    assert len(deleted) == 1 and "-X DELETE" in lines[deleted[0]]
+    assert len(uploads) == 4 and deleted[0] < uploads[0]
+    assert all(" -T " in lines[n] for n in uploads)  # streamed, never read into memory
 
 
 def test_another_maps_release_that_day_takes_the_build_as_its_tag(box) -> None:
@@ -225,7 +232,7 @@ def test_another_maps_release_that_day_takes_the_build_as_its_tag(box) -> None:
 
 def test_a_failed_upload_is_recorded_for_the_next_try(box) -> None:
     done = box.run(STUB_UPLOAD_FAIL="csv.zip")
-    assert done.returncode == 1 and "adds what is missing" in done.stdout
+    assert done.returncode == 1 and "the next try replaces the files" in done.stdout
     assert box.released() == ""
     assert (box.state / "data-release" / "failed").exists()
 
@@ -235,3 +242,14 @@ def test_no_token_is_a_failure_before_anything_runs(box) -> None:
     done = box.run()
     assert done.returncode == 1 and "no token" in done.stdout
     assert box.calls() == ""
+
+
+def test_an_unexpected_exit_still_leaves_the_failed_record(box) -> None:
+    # A README the release text cannot read: no fail() call, set -e stops the script.
+    broken = box.tmp / "broken-python"
+    broken.write_text("#!/bin/sh\nexit 9\n")
+    broken.chmod(0o755)
+    done = box.run(RM_PY=str(broken))
+    assert done.returncode != 0
+    assert (box.state / "data-release" / "failed").read_text().startswith(f"{BUILD} ")
+    assert box.released() == ""

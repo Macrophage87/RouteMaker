@@ -6539,11 +6539,9 @@ export reads; where no ratings are loaded there it is left out, and the export s
    leaves Arlington out; `--no-arlington` skips it.
 2. Copy `agency-comparison.json` into the docs generator's folder, beside its `content.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
-3. The beta now does steps 1 and 4 by itself once a map is live and its notes are in the
-   deployed release (the owner, 2026-12-22: "map releases also should trigger data releases",
-   "on github", "with a link between the two"; docs/BETA-RUNBOOK.md, "Map releases"), so his
-   standing go covers each map's upload. The PC run is still how `agency-comparison.json` is made
-   (step 2), and the steps here remain the way by hand.
+3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
+   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,
+   and a release by hand, still follow these steps.
 4. By hand, make a release named and tagged `data-<date>` on
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app

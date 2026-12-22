@@ -25,16 +25,11 @@ rules as the words: no real ride, rider location, account or server address in a
 ## Map releases
 
 The owner, 2026-12-22: "for map releases post those to changelog too, as they are different from
-the main set". A new map gets its own short notes, `maps/<build>.md` (the build id, such as
-`maps/20261218T135804Z.md`), added in the data pull request that follows its build: what riders
-see change with the map (new areas, ratings, trails, places), the same rules as a release's, and
-pictures under `maps/images/<build>/`. A first line starting "RouteMaker map" is left out (the
-post's title names the map). Once the map is live on the beta and the deployed release holds the
-file, the agent publishes the map's data release on GitHub (its words are these notes, with a
-link back to this file) and the bot posts the notes to the changelog as "RouteMaker map of
-<the build's day> is on beta", ending with a link to the data release (docs/BETA-RUNBOOK.md,
-"Map releases"). Changes that wait for the next map stay in the release's notes too, marked
-"(next map update)".
+the main set". A new map gets short notes, `maps/<build>.md` (such as
+`maps/20261218T135804Z.md`), in the data pull request after its build: what riders see change.
+Same rules as release notes; pictures under `maps/images/<build>/`. Once the map is live, the
+beta posts them to the changelog with a link to the map's GitHub data release, and the release
+links back to this file (docs/BETA-RUNBOOK.md, "Map releases").
 
 ```markdown
 RouteMaker map, December 18, 2026
