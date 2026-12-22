@@ -495,6 +495,31 @@ REGISTRY: dict[str, Source] = {
                           title="Cyclist's Choice of Speed, Radius and Lateral Acceleration While Negotiating a Curve: A Closed Course Pilot Study",
                           version="Accident Reconstruction Journal", year="2015",
                           url="https://jsheld.com/uploads/Cyclists-Choice-of-Speed-Radius-and-Lateral-Acceleration-While-Negotiating-a-Curve.pdf"),
+
+    # v0.47.0 audit: using (each page below opened 2026-12-22)
+    "olc_spec": Source(author="Google", title="Open Location Code Specification", accessed="2026-12-22",
+                       url="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md"),
+    "rfc9110": Source(author="Fielding, Nottingham and Reschke", title="HTTP Semantics",
+                      version="RFC 9110, section 7.1", year="2022", publisher="IETF",
+                      url="https://www.rfc-editor.org/rfc/rfc9110#section-7.1"),
+    "nist_gcm": Source(author="Morris Dworkin",
+                       title="Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC",
+                       version="NIST SP 800-38D", year="2007", publisher="National Institute of Standards and Technology",
+                       url="https://csrc.nist.gov/pubs/sp/800/38/d/final"),
+    "webcrypto": Source(author="W3C Web Application Security Working Group", title="Web Cryptography API Level 2",
+                        version="Working Draft, AES-GCM and HKDF", year="2026", publisher="W3C",
+                        url="https://www.w3.org/TR/webcrypto/"),
+    "wahoo_api": Source(author="Wahoo Fitness", title="Wahoo Fitness API Reference (routes and OAuth tokens)",
+                        accessed="2026-12-22", url="https://cloud-api.wahooligan.com/"),
+    "mapillary_api": Source(author="Mapillary", title="API Documentation (API v4, images)", accessed="2026-12-22",
+                            url="https://www.mapillary.com/developer/api-documentation"),
+    "rm_ride_seal": _rm("Ride link encryption (frontend/src/lib/rideSeal.ts)", "frontend/src/lib/rideSeal.ts",
+                        (("server side, src/core/ride_presence.py", "src/core/ride_presence.py"),)),
+    "rm_place_privacy": _rm("Search and weather rounding (frontend/src/lib/geocode.ts)", "frontend/src/lib/geocode.ts",
+                            (("src/core/weather.py", "src/core/weather.py"),)),
+    "rm_feedback": _rm("Send feedback (src/core/feedback.py)", "src/core/feedback.py"),
+    "rm_calmer_later": _rm("The later calmer-route look and its corridors (src/core/calmer_later.py)",
+                           "src/core/calmer_later.py"),
 }
 
 
