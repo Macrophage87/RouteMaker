@@ -38,6 +38,9 @@ What is kept, and nothing else (core.transit's docstring has the method):
   later one per band of the service day (core.transit.BANDS), and every trip's departure from the
   first stop by service id, with whether the trip takes a bike (systems.json `bike.vehicle`;
   `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none).
+- **GTFS ids:** each stop's GTFS stop ids (`ids`: a station's platforms and parent) and each
+  system's kept routes by GTFS route id (`route_ids`), so a realtime feed's predictions, which
+  name stops and routes by id, find the stop a card is open for (core.live_arrivals).
 - **colours:** a rail system's lines by name and their GTFS `route_color` ("Red Line": "#FB1303"),
   or systems.json `colors` where the feed has none; the map's stations and their cards show them.
 
@@ -668,6 +671,14 @@ def _point_of(row: dict) -> tuple[float, float]:
     return _point(row)
 
 
+def _add_id(stops: _Stops, index: int, stop_id: str) -> None:
+    """An output stop's GTFS stop ids (`ids`): a realtime feed's predictions name a stop by its
+    GTFS id, and core.live_arrivals finds the card's stop by it."""
+    ids = stops.rows[index].setdefault("ids", [])
+    if stop_id not in ids:
+        ids.append(stop_id)
+
+
 class _Stops:
     """The output's stop list, shared by every system."""
 
@@ -696,6 +707,7 @@ def metro_stop_key(feed, stops: _Stops, system: int, report: list[str], data: Pa
         )
         if best <= MATCH_M:
             keys[stop_id] = first + index
+            _add_id(stops, first + index, stop_id)
         else:
             keys[stop_id] = None
             if row.get("location_type", "0") in ("", "0"):
@@ -777,6 +789,10 @@ def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = 
             # Another platform of the station is named as one a bike may use: so is the station.
             stops.rows[keys[station_id]].pop("no_bike", None)
         keys[stop_id] = keys[station_id]
+        # A realtime feed names the platform, or now and then its parent station.
+        _add_id(stops, keys[stop_id], stop_id)
+        if parent:
+            _add_id(stops, keys[stop_id], parent_id)
     return keys.get
 
 
@@ -794,6 +810,7 @@ def bus_stop_key(feed, stops: _Stops, system: int):
                 "bike": True,
                 "entrances": [point],
                 "system": system,
+                "ids": [stop_id],
             }
         )
     return keys.get
@@ -885,6 +902,13 @@ def build(
                 else {}
             )
             colours = route_colours(feed, names, {p["route"] for p in found}, config)
+            # Each kept route's GTFS id and its name: a realtime prediction names its route by id.
+            running = {p["route"] for p in found}
+            route_ids = {
+                rid: name
+                for rid, name in sorted(names.items())
+                if (routes is None or rid in routes) and name in running
+            }
         drawn = 0
         for pattern in found:
             line = tracks.get(pattern.pop("shape_id", ""), [])
@@ -926,6 +950,7 @@ def build(
                 "idle_notes": config.get("idle_notes", False),
                 "bike": config["bike"],
                 **({"colors": colours} if colours else {}),
+                **({"route_ids": route_ids} if route_ids else {}),
                 "source": _source(path),
                 **({"last_day": last_day.isoformat()} if last_day is not None else {}),
             }

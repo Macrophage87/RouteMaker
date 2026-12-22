@@ -1,0 +1,2092 @@
+{
+ "version": 1,
+ "decided": "2026-12-22",
+ "decided_by": "the deployment owner",
+ "status": "Approved by the owner 2026-12-22 (\"ok\" to loading this draft).",
+ "annotations": "Brookville Rd, Georgia Ave (Olney), Woodmont Ave, Tuckerman Lane and Old Georgetown Rd in Montgomery County, re-rated 2026-12-22 from road facts by two blind raters and a skeptic. Holds only ways whose level changes and ways whose note stated a wrong or unsourced fact. A change that the skeptic disputes keeps its present level. Fingerprints are from OpenStreetMap on 2026-12-22.",
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 5969679,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-1)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1323446250,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 484899542,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1302553385,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 484899540,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 5969678,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 521153194,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 state road, one lane each way posted 25 mph, 4,800 to 6,500 cars a day, no lane; commuter traffic often exceeds the limit.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 321470347,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r06716-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 186 short piece, posted 25 mph, 6,522 cars a day, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1119280065,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes posted 25 on MD 187, about 20,000 a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468530777,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes posted 25 on MD 187, about 20,000 a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469165850,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes posted 25 on MD 187, about 20,000 a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468530773,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes posted 25 on MD 187, about 20,000 a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-5)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469102133,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07549-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes, 35 mph posted, about 16,500 cars a day (count), no facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-6)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469102129,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07549-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes, 35 mph posted, about 16,500 cars a day (count), no facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-6)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469102144,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07549-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes, 35 mph posted, about 16,500 cars a day (count), no facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-6)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1418641239,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07549-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Three lanes, 35 mph posted, about 16,500 cars a day (count), no facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-6)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1315915973,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-md-r07650-9",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny one-way piece, one lane, 6,950 cars a day, no bike facility, speed unknown.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1240133868,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-md-r07650-9",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny one-way piece, one lane, 6,950 cars a day, no bike facility, speed unknown.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1315915972,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-md-r07650-10",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny one-way piece, 6,950 cars a day, lanes and speed unknown, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1061744176,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r06965-62",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Georgia Avenue one-way, 4 lanes with turns at a junction, posted 30 mph; 12,051 count is doubtful here, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-8)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 696260967,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r06965-42",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Georgia Avenue (MD 97) one-way, 3 lanes, posted 30 mph, no bike facility; the 12,051 count is the rural stretch's and likely too low here.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1061744174,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r06965-42",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Georgia Avenue (MD 97) one-way, 3 lanes, posted 30 mph, no bike facility; the 12,051 count is the rural stretch's and likely too low here.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1306256086,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r06965-15",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two-way, one lane each way, posted 40, 12,051 cars a day, no bike lane; busy primary road with fast traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-10)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468530769,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07291-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two lanes on MD 187 posted 25, about 20,000 a day, no bike facility; lower speed helps.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-11)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 26764770,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07291-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two lanes on MD 187 posted 25, about 20,000 a day, no bike facility; lower speed helps.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-11)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 961503123,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07291-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two lanes on MD 187 posted 25, about 20,000 a day, no bike facility; lower speed helps.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-11)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 5974127,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 187 one-way side, three lanes posted 30, no facility; the 7,800 count looks too low, the road carries 20,000 to 35,000.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-12)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 506753851,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 187 one-way side, three lanes posted 30, no facility; the 7,800 count looks too low, the road carries 20,000 to 35,000.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-12)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 521154904,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r07291-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "MD 187 one-way side, three lanes posted 30, no facility; the 7,800 count looks too low, the road carries 20,000 to 35,000.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-12)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469102156,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07549-6",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two lanes, 35 mph posted, no count, no facility; busy secondary.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-13)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469102123,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07549-6",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two lanes, 35 mph posted, no count, no facility; busy secondary.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-14)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469102121,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07549-6",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two lanes, 35 mph posted, no count, no facility; busy secondary.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-15)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 696971753,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07549-30",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Short piece, 35 mph posted on the road, lanes and count unknown, no facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-16)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1165118550,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07650-3",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way, 2 lanes, 9,361 to 12,391 cars a day, no bike facility, speed unknown: two lanes of busy downtown traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-17)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 50532456,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07650-3",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way, 2 lanes, 9,361 to 12,391 cars a day, no bike facility, speed unknown: two lanes of busy downtown traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-18)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 353060668,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny tertiary piece, one lane, 9,361 cars a day, no bike facility, speed unknown.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-19)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1169448428,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-13",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny tertiary piece, one lane, no count or speed, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-19)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1153268061,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tertiary posted 30 mph, one lane each way, 6,950 cars a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1240133869,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tertiary posted 30 mph, one lane each way, 6,950 cars a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 684936352,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way, one lane, no count or speed, no bike facility; busy downtown street.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-21)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1069089055,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way, one lane, no count or speed, no bike facility; busy downtown street.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-21)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 684936354,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-4",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way downtown piece, no count, lanes or speed, no bike facility; neighbours carry 9,000 to 12,000 a day.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-21)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1240133870,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-md-r07650-4",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way downtown piece, no count, lanes or speed, no bike facility; neighbours carry 9,000 to 12,000 a day.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-21)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 26764775,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r07651-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Woodmont Ave one-way primary with 4 lanes, posted 25 mph, 9,361 cars a day, shared lane marking only: wide road but slow.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-22)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 696260969,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1110284700,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1374972557,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1110284701,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 697262372,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1374972558,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1061744175,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1061744173,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "One-way piece, 2 lanes, posted 30, 12,051 cars a day, no bike lane; moderate speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 126927315,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-29",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny one-way piece, one lane, posted 30, 12,051 cars a day, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-24)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 50832834,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-29",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny one-way piece, one lane, posted 30, 12,051 cars a day, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-24)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 122977996,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-28",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tiny two-way piece, one lane each way, posted 30, 12,051 cars a day, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-25)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1306256082,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-md-r06965-52",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Georgia Avenue two-way, one lane each way plus a turn lane, posted 30 mph, about 12,000 a day, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-26)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1306256080,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r06965-55",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Georgia Avenue two-way, one lane each way plus turn lane, posted 40 mph, about 12,000 a day, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Replaced by the five-road re-rate of 2026-12-22 (rerate-moco-five-roads-20261222-27)."
+  }
+ ],
+ "groups": [
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One lane each way, posted 25 mph, 4,791 cars a day (state figure, 2025), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 2.5. Every yearly figure from 2016 is between 3,000 and 8,000. No measured speed was found; speeds near 30 or above would make it 3.",
+   "evidence": "MD 186; 1 lane each way (OpenStreetMap tags read 2026-12-22; state count record, 2 lanes); posted 25, 15 sign records from milepoint 0.045 to 1.478, all 25 (MDOT SHA speed sign inventory read 2026-12-22); no bike facility. Station B2800, DC line to Bradley La, 4,791 a day, from a 2024 count.",
+   "ways": [
+    5969679
+   ],
+   "fingerprints": {
+    "5969679": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 977.7,
+     "line": "-77.075852,38.968506 -77.075325,38.970278 -77.074763,38.971965 -77.074656,38.972212 -77.074541,38.972402 -77.073440,38.973842 -77.073237,38.974199 -77.072793,38.975165 -77.072709,38.975316 -77.071796,38.976643"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count_band": [
+     4791,
+     4791
+    ],
+    "count": 4791,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One lane each way, posted 25 mph, 6,522 cars a day (state figure, 2025), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 2.5. The raters did not see ways 5969678, 521153194 and 321470347; the skeptic added them on the same count, signs and lanes. Highest weekday figure since 2016 is 7,822, under 8,000. No measured speed was found; speeds near 30 or above would make it 3.",
+   "evidence": "MD 186; 1 lane each way (OpenStreetMap tags read 2026-12-22; state count record, 2 lanes); posted 25, 15 sign records from milepoint 0.045 to 1.478, all 25 (MDOT SHA speed sign inventory read 2026-12-22); no bike facility. Station B2801, Bradley La to MD 410, 6,522 a day, from a 2023 count; the station is 100 ft south of Leland St. Way 321470347 has no lane tag; the state record gives 2 lanes.",
+   "ways": [
+    1323446250,
+    484899542,
+    1302553385,
+    484899540,
+    5969678,
+    521153194,
+    321470347
+   ],
+   "fingerprints": {
+    "1323446250": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 147.3,
+     "line": "-77.071796,38.976643 -77.071245,38.977457 -77.071166,38.977653 -77.071117,38.977848"
+    },
+    "484899542": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 217.3,
+     "line": "-77.071117,38.977848 -77.070892,38.979057 -77.070899,38.979286 -77.071024,38.979779"
+    },
+    "1302553385": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 159.6,
+     "line": "-77.071024,38.979779 -77.071465,38.981172"
+    },
+    "484899540": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 653.4,
+     "line": "-77.071465,38.981172 -77.072105,38.983234 -77.072664,38.985176 -77.072674,38.985272 -77.072655,38.985408 -77.072517,38.985684 -77.071708,38.986747"
+    },
+    "5969678": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 181.8,
+     "line": "-77.071708,38.986747 -77.071594,38.986904 -77.070794,38.988219"
+    },
+    "521153194": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 70.2,
+     "line": "-77.070794,38.988219 -77.070459,38.988794"
+    },
+    "321470347": {
+     "name": "Brookville Road",
+     "highway": "secondary",
+     "length_m": 44.3,
+     "line": "-77.070625,38.989158 -77.070464,38.988933 -77.070459,38.988794"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count_band": [
+     6522,
+     6522
+    ],
+    "count": 6522,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-3",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes northwest-bound and three turn lanes the other way, posted 25 mph, about 20,000 cars a day (2025 count), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5. The next blocks have the same traffic and are already 3.5; the extra lanes are turn lanes. The count is close to the 20,000 line: weekdays are 20,990.",
+   "evidence": "Station B2802, 19,990 a day, counted 2025 (17,180 to 17,582 in 2021-24; MDOT SHA AADT 2025 data year); posted 25 by signs at milepoints 0.182 northbound and 4.908 southbound (MDOT SHA speed sign inventory read 2026-12-22); 2 through lanes each way, others are turn lanes (OpenStreetMap tags read 2026-12-22).",
+   "ways": [
+    1119280065,
+    468530777
+   ],
+   "fingerprints": {
+    "1119280065": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 14.0,
+     "line": "-77.096712,38.986254 -77.096842,38.986329"
+    },
+    "468530777": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 44.8,
+     "line": "-77.096842,38.986329 -77.097264,38.986562"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     19990,
+     19990
+    ],
+    "count": 19990,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-4",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way plus a left-turn lane, posted 25 mph, about 20,000 cars a day (2025 count), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5. Same traffic and through lanes as the next blocks, already 3.5. Weekdays are 20,990, so it is close to 4.",
+   "evidence": "Station B2802, 19,990 a day, counted 2025 (17,180 to 17,582 in 2021-24; MDOT SHA AADT 2025 data year); posted 25 by signs at milepoints 0.182 northbound and 4.908 southbound (MDOT SHA speed sign inventory read 2026-12-22); 2 through lanes each way, others are turn lanes (OpenStreetMap tags read 2026-12-22).",
+   "ways": [
+    469165850
+   ],
+   "fingerprints": {
+    "469165850": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 55.1,
+     "line": "-77.098255,38.987163 -77.098763,38.987462"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     19990,
+     19990
+    ],
+    "count": 19990,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way plus a right-turn lane, posted 25 mph, about 20,000 cars a day (2025 count), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5. Same traffic and through lanes as the next blocks, already 3.5. Weekdays are 20,990, so it is close to 4.",
+   "evidence": "Station B2802, 19,990 a day, counted 2025 (17,180 to 17,582 in 2021-24; MDOT SHA AADT 2025 data year); posted 25 by signs at milepoints 0.182 northbound and 4.908 southbound (MDOT SHA speed sign inventory read 2026-12-22); 2 through lanes each way, others are turn lanes (OpenStreetMap tags read 2026-12-22).",
+   "ways": [
+    468530773
+   ],
+   "fingerprints": {
+    "468530773": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 82.4,
+     "line": "-77.098763,38.987462 -77.099500,38.987932"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     19990,
+     19990
+    ],
+    "count": 19990,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-6",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way plus a left-turn lane, tagged 35 mph, about 16,500 cars a day (state figure, 2025), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5. The raters did not see 469102144 and 1418641239; the skeptic added them on the same tags and count. The old level counted the turn lane; the road on both sides is already 3.5.",
+   "evidence": "Station S2012150707, MD 355 to MD 187, 16,521 a day, from a 2024 count (13,662 to 16,640 in 2019-24; MDOT SHA AADT 2025 data year); 35 mph tag only, no sign record; 2 through lanes each way plus a left-turn lane by turn-lane tags.",
+   "ways": [
+    469102133,
+    469102129,
+    469102144,
+    1418641239
+   ],
+   "fingerprints": {
+    "469102133": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 46.9,
+     "line": "-77.112785,39.029937 -77.113273,39.030122"
+    },
+    "469102129": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 40.0,
+     "line": "-77.111842,39.029578 -77.112257,39.029736"
+    },
+    "469102144": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 53.6,
+     "line": "-77.118025,39.031901 -77.118585,39.032110"
+    },
+    "1418641239": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 29.8,
+     "line": "-77.121360,39.033149 -77.121668,39.033269"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 35,
+    "speed_source": "posted",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     16521,
+     16521
+    ],
+    "count": 16521,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-moco-five-roads-20261222-7",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One side of a divided two-way street, one lane each way, 6,950 cars a day in all (2025 count), no bike lane; posted speed not known."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3. Same block, count and layout as the pieces they join, already 3. A confirmed 25 mph limit would make the whole block 2.5.",
+   "evidence": "Station S2012150747, Hampden La to MD 355, 6,950 a day both ways, counted 2025 between MD 355 and Strathmore St. One lane by tag on the westbound pieces; no lane tag on 1315915972, state inventory fits one (OpenStreetMap tags read 2026-12-22).",
+   "ways": [
+    1315915973,
+    1240133868,
+    1315915972
+   ],
+   "fingerprints": {
+    "1315915973": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 11.3,
+     "line": "-77.093446,38.980024 -77.093564,38.980067"
+    },
+    "1240133868": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 21.7,
+     "line": "-77.094035,38.980340 -77.094196,38.980397 -77.094269,38.980398"
+    },
+    "1315915972": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 23.0,
+     "line": "-77.094074,38.980288 -77.093972,38.980238 -77.093872,38.980155"
+    }
+   },
+   "facts": {
+    "highway": "tertiary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "oneway": true,
+    "count_band": [
+     6950,
+     6950
+    ],
+    "count": 6950,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two through lanes southbound plus left- and right-turn lanes, posted 30 mph, no bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5, on thin evidence. The extra lanes are turn lanes; the next pieces have the same road and are already 3.5. A block count over 20,000 would make them all 4.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB. turn:lanes left|||right.",
+   "ways": [
+    1061744176
+   ],
+   "fingerprints": {
+    "1061744176": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 18.3,
+     "line": "-77.066950,39.153809 -77.066943,39.153644"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 4,
+    "oneway": true,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-9",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two through lanes southbound plus a short extra lane, posted 30 mph, no bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5, on thin evidence. The third lane is short and does not carry on, so it is not a through lane. A block count over 20,000 would make the whole stretch 4.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB. Three lanes tagged; 1061744174 runs into a two-lane piece and 696260967 into the turn lanes at MD 108. The state inventory counts 2 through lanes.",
+   "ways": [
+    696260967,
+    1061744174
+   ],
+   "fingerprints": {
+    "696260967": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 45.2,
+     "line": "-77.066967,39.154215 -77.066950,39.153809"
+    },
+    "1061744174": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 61.1,
+     "line": "-77.066893,39.155129 -77.066941,39.154945 -77.066974,39.154585"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 3,
+    "oneway": true,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-10",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One through lane each way at a signal, no bike lane. Signs put 30 mph here; 40 mph starts just north. No count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Both blind raters and the skeptic: 3.5, on thin evidence. Same road and traffic as the pieces just south, already 3.5. The speed under facts is the map tag.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB. 40 northbound sign at latitude 39.15978 and 30 southbound sign at 39.15989, both north of this way (39.15914 to 39.15922). The 40 mph tag in OpenStreetMap disagrees.",
+   "ways": [
+    1306256086
+   ],
+   "fingerprints": {
+    "1306256086": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 9.2,
+     "line": "-77.064384,39.159140 -77.064342,39.159216"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 40,
+    "speed_source": "posted",
+    "lanes": 2,
+    "oneway": false,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-11",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way, posted 25 mph, about 20,000 cars a day (2025 count), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note said two lanes; there are two each way.",
+   "evidence": "Station B2802, 19,990 a day, counted 2025 (17,180 to 17,582 in 2021-24; MDOT SHA AADT 2025 data year); posted 25 by signs at milepoints 0.182 northbound and 4.908 southbound (MDOT SHA speed sign inventory read 2026-12-22); 2 through lanes each way, others are turn lanes (OpenStreetMap tags read 2026-12-22).",
+   "ways": [
+    468530769,
+    26764770,
+    961503123
+   ],
+   "fingerprints": {
+    "468530769": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 108.6,
+     "line": "-77.097264,38.986562 -77.098255,38.987163"
+    },
+    "26764770": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 251.0,
+     "line": "-77.099500,38.987932 -77.101806,38.989303"
+    },
+    "961503123": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 187.2,
+     "line": "-77.101806,38.989303 -77.103515,38.990337"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     19990,
+     19990
+    ],
+    "count": 19990,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-moco-five-roads-20261222-12",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes, all one way, posted 30 mph, 7,761 cars a day in that direction (state figure, 2025), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note called the count too low, but the yearly figures from 2021 on agree. Both raters gave 5974127 3.5; the skeptic disputes it, because the brief gives 3.5 for two lanes each way and has no line for three. Open question. The raters did not see 506753851 and 521154904.",
+   "evidence": "Station B150124, MD 355 to Woodmont Ave (one way), 7,761 a day, from a 2024 count (6,930 in 2021, 7,810 in 2024; MDOT SHA AADT 2025 data year); sign 30 at milepoint 0.075 (MDOT SHA speed sign inventory read 2026-12-22); 3 lanes (OpenStreetMap tags read 2026-12-22).",
+   "ways": [
+    5974127,
+    506753851,
+    521154904
+   ],
+   "fingerprints": {
+    "5974127": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 115.5,
+     "line": "-77.095655,38.985620 -77.096712,38.986254"
+    },
+    "506753851": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 15.0,
+     "line": "-77.094165,38.984753 -77.094315,38.984821"
+    },
+    "521154904": {
+     "name": "Old Georgetown Road",
+     "highway": "primary",
+     "length_m": 146.0,
+     "line": "-77.094315,38.984821 -77.095655,38.985620"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     7761,
+     7761
+    ],
+    "count": 7761,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-13",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way plus a center turn lane, tagged 35 mph, about 16,500 cars a day (state figure, 2025), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note said two lanes and no count.",
+   "evidence": "Station S2012150707, MD 355 to MD 187, 16,521 a day, from a 2024 count (13,662 to 16,640 in 2019-24; MDOT SHA AADT 2025 data year); 35 mph tag only, no sign record; center two-way left-turn lane by tag.",
+   "ways": [
+    469102156
+   ],
+   "fingerprints": {
+    "469102156": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 104.1,
+     "line": "-77.108078,39.029106 -77.108612,39.028942 -77.109033,39.028892 -77.109238,39.028890"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 35,
+    "speed_source": "posted",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     16521,
+     16521
+    ],
+    "count": 16521,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-14",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way, tagged 35 mph, about 16,500 cars a day (state figure, 2025), no bike lane."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note said two lanes and no count.",
+   "evidence": "Station S2012150707, MD 355 to MD 187, 16,521 a day, from a 2024 count (13,662 to 16,640 in 2019-24; MDOT SHA AADT 2025 data year); 35 mph tag only, no sign record; 4 lanes by tag.",
+   "ways": [
+    469102123
+   ],
+   "fingerprints": {
+    "469102123": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 126.4,
+     "line": "-77.106663,39.030054 -77.107200,39.029628 -77.107505,39.029415 -77.107731,39.029280"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 35,
+    "speed_source": "posted",
+    "lanes": 4,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     16521,
+     16521
+    ],
+    "count": 16521,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-15",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Short piece, tagged 35 mph, about 16,500 cars a day (state figure, 2025), no bike lane; sources disagree on one or two lanes each way."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note said no count.",
+   "evidence": "Station S2012150707, MD 355 to MD 187, 16,521 a day, from a 2024 count (13,662 to 16,640 in 2019-24; MDOT SHA AADT 2025 data year); 35 mph tag only, no sign record; OpenStreetMap gives 1 each way plus a turn lane; the state gives 2 each way for the whole segment.",
+   "ways": [
+    469102121
+   ],
+   "fingerprints": {
+    "469102121": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 26.4,
+     "line": "-77.107731,39.029280 -77.107986,39.029151"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 35,
+    "speed_source": "posted",
+    "lanes": 3,
+    "oneway": false,
+    "count_band": [
+     16521,
+     16521
+    ],
+    "count": 16521,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-16",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Short junction piece, tagged 35 mph, about 16,500 cars a day (state figure, 2025), no bike lane; lanes not tagged."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note said that the count was unknown.",
+   "evidence": "Station S2012150707, MD 355 to MD 187, 16,521 a day, from a 2024 count (13,662 to 16,640 in 2019-24; MDOT SHA AADT 2025 data year); 35 mph tag only, no sign record; no lane tag; the state gives 2 each way for the whole segment.",
+   "ways": [
+    696971753
+   ],
+   "fingerprints": {
+    "696971753": {
+     "name": "Tuckerman Lane",
+     "highway": "secondary",
+     "length_m": 9.3,
+     "line": "-77.107986,39.029151 -77.108078,39.029106"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 35,
+    "speed_source": "posted",
+    "lanes": null,
+    "oneway": false,
+    "count_band": [
+     16521,
+     16521
+    ],
+    "count": 16521,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-17",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way: one through lane plus a left-turn lane, 9,361 cars a day (state figure, 2025), no bike lane; posted speed not known."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note borrowed 12,391 from the segment to the north. Both raters gave 3; the skeptic disputes it: the one-way count was doubled for the blocks to the north but not here. Open question.",
+   "evidence": "Station S2012150746, MD 187 to Hampden La, 9,361 a day one way, from a 2024 count. turn:lanes left|through;right.",
+   "ways": [
+    1165118550
+   ],
+   "fingerprints": {
+    "1165118550": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 31.0,
+     "line": "-77.096137,38.983616 -77.096195,38.983341"
+    }
+   },
+   "facts": {
+    "highway": "tertiary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": true,
+    "count_band": [
+     9361,
+     9361
+    ],
+    "count": 9361,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-18",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way: one through lane plus a left-turn lane, 9,361 cars a day (state figure, 2025). No bike lane on the road; a separate cycle track runs beside it."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note borrowed 12,391 from the segment to the north and left out the cycle track. Both raters gave 3; the skeptic disputes it (see 1165118550). Open question.",
+   "evidence": "Station S2012150746, MD 187 to Hampden La, 9,361 a day one way, from a 2024 count. Separate two-way cycle track beside the road (OpenStreetMap; county project page). turn:lanes left|through;right.",
+   "ways": [
+    50532456
+   ],
+   "fingerprints": {
+    "50532456": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 69.9,
+     "line": "-77.096195,38.983341 -77.096140,38.982714"
+    }
+   },
+   "facts": {
+    "highway": "tertiary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": true,
+    "count_band": [
+     9361,
+     9361
+    ],
+    "count": 9361,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-moco-five-roads-20261222-19",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One lane each way, 6,950 cars a day (2025 count), posted speed not known. No bike lane on the road; a separate cycle track runs beside it."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old notes gave the count for the next segment, or none, and left out the cycle track.",
+   "evidence": "Station S2012150747, Hampden La to MD 355, 6,950 a day both ways, counted 2025 between MD 355 and Strathmore St. Separate two-way cycle track beside the road (OpenStreetMap; county project page).",
+   "ways": [
+    353060668,
+    1169448428
+   ],
+   "fingerprints": {
+    "353060668": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 52.1,
+     "line": "-77.096140,38.982714 -77.096095,38.982246"
+    },
+    "1169448428": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 11.2,
+     "line": "-77.096095,38.982246 -77.096068,38.982148"
+    }
+   },
+   "facts": {
+    "highway": "tertiary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count_band": [
+     6950,
+     6950
+    ],
+    "count": 6950,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-moco-five-roads-20261222-20",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One lane each way, tagged 30 mph, 6,950 cars a day (2025 count). No bike lane on the road; a separate cycle track runs beside it."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note left out the cycle track.",
+   "evidence": "Station S2012150747, Hampden La to MD 355, 6,950 a day both ways, counted 2025 between MD 355 and Strathmore St. Separate two-way cycle track beside the road (OpenStreetMap; county project page).",
+   "ways": [
+    1153268061,
+    1240133869
+   ],
+   "fingerprints": {
+    "1153268061": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 240.2,
+     "line": "-77.096068,38.982148 -77.095927,38.981744 -77.095802,38.981539 -77.095697,38.981418 -77.095190,38.980981 -77.094900,38.980684 -77.094810,38.980610 -77.094599,38.980499 -77.094473,38.980457"
+    },
+    "1240133869": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 18.8,
+     "line": "-77.094473,38.980457 -77.094269,38.980398"
+    }
+   },
+   "facts": {
+    "highway": "tertiary",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "posted",
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count_band": [
+     6950,
+     6950
+    ],
+    "count": 6950,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-moco-five-roads-20261222-21",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One side of a divided two-way street, one lane each way, 6,950 cars a day in all (2025 count), no bike lane; posted speed not known."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old notes said no count, or gave the range of other blocks.",
+   "evidence": "Station S2012150747, Hampden La to MD 355, 6,950 a day both ways, counted 2025 between MD 355 and Strathmore St. One lane by tag westbound; eastbound has no lane tag, state inventory fits one.",
+   "ways": [
+    684936352,
+    1069089055,
+    684936354,
+    1240133870
+   ],
+   "fingerprints": {
+    "684936352": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 106.7,
+     "line": "-77.092225,38.980052 -77.092338,38.980061 -77.093077,38.979986 -77.093210,38.979985 -77.093446,38.980024"
+    },
+    "1069089055": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 50.8,
+     "line": "-77.093564,38.980067 -77.094035,38.980340"
+    },
+    "684936354": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 21.6,
+     "line": "-77.094269,38.980398 -77.094223,38.980342 -77.094074,38.980288"
+    },
+    "1240133870": {
+     "name": "Woodmont Avenue",
+     "highway": "tertiary",
+     "length_m": 152.2,
+     "line": "-77.093872,38.980155 -77.093575,38.979975 -77.093405,38.979926 -77.093268,38.979912 -77.093131,38.979913 -77.092616,38.979976 -77.092321,38.980019 -77.092225,38.980052"
+    }
+   },
+   "facts": {
+    "highway": "tertiary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "oneway": true,
+    "count_band": [
+     6950,
+     6950
+    ],
+    "count": 6950,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-22",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 4 lanes, tagged 25 mph, 9,361 cars a day (state figure, 2025), shared-lane markings only."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note called the road slow; no measured speed was found.",
+   "evidence": "Station S2012150746, MD 187 to Hampden La, 9,361 a day one way, from a 2024 count. 4 lanes by tag; the state counts 2 through lanes.",
+   "ways": [
+    26764775
+   ],
+   "fingerprints": {
+    "26764775": {
+     "name": "Woodmont Avenue",
+     "highway": "primary",
+     "length_m": 177.7,
+     "line": "-77.096712,38.986254 -77.096904,38.986019 -77.096981,38.985877 -77.097043,38.985672 -77.097058,38.985424 -77.097023,38.985232 -77.096963,38.985096 -77.096753,38.984765"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "posted",
+    "lanes": 4,
+    "oneway": true,
+    "count_band": [
+     9361,
+     9361
+    ],
+    "count": 9361,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-23",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One side of divided MD 97, two lanes each way, posted 30 mph, no bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note gave a count from about 6 miles north as if for this side of the road. Both raters gave 696260969 4 on the count south of MD 108; the skeptic disputes it: 44 of its 54 ft lie north of the state segment boundary. Open question.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB.",
+   "ways": [
+    696260969,
+    1110284700,
+    1374972557,
+    1110284701,
+    697262372,
+    1374972558,
+    1061744175,
+    1061744173
+   ],
+   "fingerprints": {
+    "696260969": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 16.5,
+     "line": "-77.066753,39.153094 -77.066768,39.153242"
+    },
+    "1110284700": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 34.2,
+     "line": "-77.066768,39.153242 -77.066796,39.153549"
+    },
+    "1374972557": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 113.6,
+     "line": "-77.066796,39.153549 -77.066835,39.154570"
+    },
+    "1110284701": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 131.8,
+     "line": "-77.066835,39.154570 -77.066785,39.155021 -77.066633,39.155499 -77.066525,39.155724"
+    },
+    "697262372": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 35.0,
+     "line": "-77.066943,39.153644 -77.066930,39.153329"
+    },
+    "1374972558": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 20.3,
+     "line": "-77.066973,39.154398 -77.066967,39.154215"
+    },
+    "1061744175": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 20.7,
+     "line": "-77.066974,39.154585 -77.066973,39.154398"
+    },
+    "1061744173": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 73.2,
+     "line": "-77.066638,39.155755 -77.066756,39.155530 -77.066893,39.155129"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 2,
+    "oneway": true,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-24",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One side of divided MD 97, one lane each way, posted 30 mph, no bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note gave a count from about 6 miles north as if for this side of the road.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB. Shoulder of 8 to 12 ft in the state inventory, not in OpenStreetMap.",
+   "ways": [
+    126927315,
+    50832834
+   ],
+   "fingerprints": {
+    "126927315": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 123.5,
+     "line": "-77.066525,39.155724 -77.066432,39.155882 -77.065951,39.156544 -77.065922,39.156648 -77.065923,39.156718"
+    },
+    "50832834": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 124.9,
+     "line": "-77.065923,39.156718 -77.066010,39.156680 -77.066060,39.156621 -77.066494,39.156004 -77.066638,39.155755"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 1,
+    "lanes_each_way": 1,
+    "oneway": true,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "MD 97, one lane each way, posted 30 mph, no bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note gave a count from about 6 miles north.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB.",
+   "ways": [
+    122977996
+   ],
+   "fingerprints": {
+    "122977996": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 249.0,
+     "line": "-77.065923,39.156718 -77.064625,39.158718"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-moco-five-roads-20261222-26",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "MD 97 at a signal, one through lane each way plus turn lanes, posted 30 mph, no bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note gave a count from about 6 miles north.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB. OpenStreetMap lane tags contradict each other (2 in total, but 3 and 1); the state inventory gives 1 through lane each way.",
+   "ways": [
+    1306256082
+   ],
+   "fingerprints": {
+    "1306256082": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 51.3,
+     "line": "-77.064625,39.158718 -77.064384,39.159140"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 2,
+    "oneway": false,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-moco-five-roads-20261222-27",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "MD 97 at a signal: one lane north, up to three south with a left-turn lane. Tagged 40 mph, but signs start 40 just north. No bike lane; no count on this block."
+   },
+   "reason": "Re-rate of 2026-12-22, lean rater brief: two blind raters, then a skeptic. Level unchanged; the note is corrected. The old note said posted 40 and gave a count from about 6 miles north. Both raters kept 4 on the 40 mph tag. The signs suggest 30, which would point to 3.5. Open question.",
+   "evidence": "No count on this block. Station B2533, 12,051 a day both ways (2025 data year), is 0.1 mile north of the county line, about 6 miles away; an older state figure for MD 108 to MD 650 is 10,232 (2017). Signs 30 at milepoints 11.945 NB, 5.788 and 6.112 SB. 40 northbound sign at latitude 39.15978 and 30 southbound sign at 39.15989, both just north of this way (39.15922 to 39.15956).",
+   "ways": [
+    1306256080
+   ],
+   "fingerprints": {
+    "1306256080": {
+     "name": "Georgia Avenue",
+     "highway": "trunk",
+     "length_m": 41.0,
+     "line": "-77.064342,39.159216 -77.064159,39.159557"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 40,
+    "speed_source": "posted",
+    "lanes": 4,
+    "oneway": false,
+    "facility": "none"
+   }
+  }
+ ]
+}

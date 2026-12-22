@@ -31,6 +31,11 @@ import {
   mtbTrailHaloPaint,
   MTB_SIGN_LAYER_ID,
   mtbSignImage,
+  MTB_AREA,
+  MTB_AREA_LAYER_ID,
+  MTB_AREA_SOURCE_ID,
+  mtbAreaLayout,
+  mtbAreaTextPaint,
   MTB_LEVELS,
   isMtbLayerId,
   mtbLevelCasingLayerId,
@@ -58,7 +63,7 @@ import {
 } from "../stressStyle.js";
 import { HAZARD_SOURCE_ID, massLayerIds, massLayers } from "../massStyle.js";
 import { ROUTE_NAME_LAYER_ID, routeNamePaint } from "./routeNames.ts";
-import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
+import { addMtbSignImages, mtbAreaBox, type SignImageMap } from "./mtbSigns.ts";
 
 /** The hazards' source before any are given (or on a page that is not a Mass Ride's). */
 export const EMPTY_HAZARDS = { type: "FeatureCollection", features: [] } as const;
@@ -155,6 +160,8 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
   const lastBase = styleLayers.map((layer) => (ROAD_LABEL_LAYER_IDS.includes(layer.id) ? undefined : layer.source)).lastIndexOf(BASEMAP_SOURCE_ID);
   const overBaseLabels = lastBase === -1 ? firstSymbol : styleLayers[lastBase + 1]?.id;
   setFadeRideTime(when);
+  // The trail areas' badges (stressStyle.js MTB_AREA): empty until lib/mtbAreas.ts syncMtbAreas fills it.
+  if (!map.getSource(MTB_AREA_SOURCE_ID)) map.addSource(MTB_AREA_SOURCE_ID, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   // The mountain-bike trail signs' images, before their layer (stressStyle.js MTB_SIGN).
   if (map.hasImage && map.addImage) addMtbSignImages(map as SignImageMap);
   for (const layer of stressOverlayLayers(STRESS_SOURCE_ID, when) as Array<{ id: string; layout?: object }>) {
@@ -162,7 +169,8 @@ export function addStressOverlay(map: OverlayMap, origin: string, visible: boole
     const shown = overlayLayerShown(layer.id, visible);
     // The trails' names over the base map's labels, which give way to them (stressStyle.js TRAIL_LABEL, 2026-11-04),
     // and under the app's own layers.
-    const before = layer.id === TRAIL_LABEL_LAYER_ID ? overBaseLabels : firstSymbol;
+    // The trail areas' badges too, so a town's name gives way to a badge, not the badge to it (stressStyle.js MTB_AREA).
+    const before = layer.id === TRAIL_LABEL_LAYER_ID || layer.id === MTB_AREA_LAYER_ID ? overBaseLabels : firstSymbol;
     map.addLayer({ ...layer, layout: { ...layer.layout, visibility: shown ? "visible" : "none" } }, before);
   }
   setBasemapPathLabels(map, massRideOn());
@@ -246,7 +254,7 @@ export function setStressFade(map: OverlayMap | null, loaded: boolean, routeFade
   for (const [id, name, value] of overlayOpacities() as Array<[string, string, unknown]>) {
     if (!map.getLayer(id)) continue;
     // setOverlayFade's layers: the lines and the trail signs, but for those kept at full strength under a route.
-    const under = (name === "line-opacity" || id === MTB_SIGN_LAYER_ID) && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
+    const under = (name === "line-opacity" || isMtbIcon(id)) && !keptUnderRoute(id) ? routeFade * rideFocusFade(id) : 1;
     map.setPaintProperty(id, name, under === 1 ? value : fadedOpacity(value, under));
   }
 }
@@ -296,6 +304,11 @@ export function setStressPalette(
   if (map.getLayer(MTB_TRAIL_CASING_LAYER_ID)) map.setPaintProperty(MTB_TRAIL_CASING_LAYER_ID, "line-width", mtbTrailHaloPaint()["line-width"]);
   // The trail signs (v0.45.0): the switch's set, larger and with the darker ring (lib/mtbSigns.ts adds both).
   if (map.getLayer(MTB_SIGN_LAYER_ID)) map.setLayoutProperty(MTB_SIGN_LAYER_ID, "icon-image", mtbSignImage());
+  // The trail areas' badges: larger, with darker words (their images follow, lib/mtbAreas.ts syncMtbAreas).
+  if (map.getLayer(MTB_AREA_LAYER_ID)) {
+    for (const [name, value] of Object.entries(mtbAreaLayout())) if (name !== "icon-image" && name !== "text-field") map.setLayoutProperty(MTB_AREA_LAYER_ID, name, value);
+    for (const [name, value] of Object.entries(mtbAreaTextPaint())) map.setPaintProperty(MTB_AREA_LAYER_ID, name, value);
+  }
   // Each level's line and white edge (456): wider with the accessibility switch; the colours stay.
   for (const { level } of MTB_LEVELS) {
     const paint = mtbLevelPaint(level);
@@ -306,7 +319,7 @@ export function setStressPalette(
   if (map.getLayer(MTB_OVERVIEW_LAYER_ID)) {
     for (const [name, value] of Object.entries(mtbOverviewPaint())) map.setPaintProperty(MTB_OVERVIEW_LAYER_ID, name, value);
   }
-  // The trail names (2026-10-10): an unrated trail's grey follows its line's with the accessibility switch.
+  // The trail names (2026-10-10): an unblazed name's grey darkens with the accessibility switch, as a street name's.
   if (map.getLayer(MTB_LABEL_LAYER_ID)) {
     map.setPaintProperty(MTB_LABEL_LAYER_ID, "text-color", mtbLabelColor());
   }
@@ -588,6 +601,9 @@ export function fadedOpacity(base: unknown, fade: number): unknown {
   return scale(base);
 }
 
+/** The mountain-bike layers that draw an icon (the trail signs and the trail areas' badges), which fade as the lines do. */
+const isMtbIcon = (id: string) => id === MTB_SIGN_LAYER_ID || id === MTB_AREA_LAYER_ID;
+
 /**
  * Fade the overlay's road colours by `fade` under a route, or put them back (1): every line layer
  * but those `keptUnderRoute`, and the mountain-bike trail signs with their lines, each from its own opacity. A layer
@@ -595,10 +611,12 @@ export function fadedOpacity(base: unknown, fade: number): unknown {
  */
 export function setOverlayFade(map: Pick<RouteSectionsMap, "getLayer" | "setPaintProperty">, fade: number): void {
   for (const layer of stressOverlayLayers(STRESS_SOURCE_ID) as Array<{ id: string; type: string; paint?: Record<string, unknown> }>) {
-    const sign = layer.id === MTB_SIGN_LAYER_ID;
+    const sign = isMtbIcon(layer.id);
     if ((layer.type !== "line" && !sign) || keptUnderRoute(layer.id) || !map.getLayer?.(layer.id)) continue;
-    const name = sign ? "icon-opacity" : "line-opacity";
-    map.setPaintProperty(layer.id, name, fadedOpacity(layer.paint?.[name], fade * rideFocusFade(layer.id)));
+    // A trail area's badge fades its words with it.
+    for (const name of sign ? (layer.id === MTB_AREA_LAYER_ID ? ["icon-opacity", "text-opacity"] : ["icon-opacity"]) : ["line-opacity"]) {
+      map.setPaintProperty(layer.id, name, fadedOpacity(layer.paint?.[name], fade * rideFocusFade(layer.id)));
+    }
   }
 }
 
@@ -820,7 +838,8 @@ export function mtbTrailAt(
   slop: number,
   layers: readonly string[],
 ): { point: LonLat; properties: Record<string, unknown>; way: string } | null {
-  const drawn = layers.filter((id) => map.getLayer(id));
+  // Not the trail areas' badges, which stand for a park, not a trail (zoomToMtbArea).
+  const drawn = layers.filter((id) => id !== MTB_AREA_LAYER_ID && map.getLayer(id));
   if (drawn.length === 0) return null;
   const box: [[number, number], [number, number]] = [
     [point.x - slop, point.y - slop],
@@ -838,6 +857,100 @@ export function mtbTrailAt(
   if (trail === null || road < trail.d) return null;
   const { lng, lat } = map.unproject([trail.x, trail.y]);
   return { point: [lng, lat], properties: trail.properties, way: trail.way };
+}
+
+/** A trail area's badge as a press finds it: its point on a trail and its area's [west, south, east, north]. */
+export interface MtbAreaHit {
+  at: LonLat;
+  bounds: [number, number, number, number];
+}
+
+/**
+ * The trail area's badge under `point`, by where it draws (lib/mtbAreas.ts mtbAreaBox: the badge, its bar at its
+ * width and its words beside it, larger with the accessibility switch), within `slop` of the press; the nearest when two are close.
+ * Null with none.
+ */
+export function mtbAreaAt(
+  map: Pick<TrailPressMap, "getLayer" | "queryRenderedFeatures" | "project">,
+  point: { x: number; y: number },
+  slop: number,
+  strong: boolean = accessibilityOn(),
+): MtbAreaHit | null {
+  if (!map.getLayer(MTB_AREA_LAYER_ID)) return null;
+  const box: [[number, number], [number, number]] = [
+    [point.x - slop, point.y - slop],
+    [point.x + slop, point.y + slop],
+  ];
+  let best: (MtbAreaHit & { d: number }) | null = null;
+  for (const feature of map.queryRenderedFeatures(box, { layers: [MTB_AREA_LAYER_ID] }) as PressedFeature[]) {
+    const p = (feature.properties ?? {}) as Record<string, unknown>;
+    const at = feature.geometry?.type === "Point" ? (feature.geometry.coordinates as LonLat) : null;
+    if (!at || typeof p.label !== "string") continue;
+    const screen = map.project(at);
+    const b = mtbAreaBox(p.label, strong, typeof p.bar === "number" ? p.bar : undefined);
+    const dx = point.x - screen.x;
+    const dy = point.y - screen.y;
+    // How far the press is outside the badge's box, in pixels across or down (0 on it).
+    const off = Math.max(b.left - dx, dx - b.right, b.top - dy, dy - b.bottom, 0);
+    if (off > slop) continue;
+    const d = off * 1000 + Math.hypot(dx, dy);
+    if (!best || d < best.d) best = { at, bounds: [Number(p.w), Number(p.s), Number(p.e), Number(p.n)], d };
+  }
+  return best ? { at: best.at, bounds: best.bounds } : null;
+}
+
+/** The parts of a MapLibre map a badge's tap uses: MapLibre's fit of a box to the screen. */
+export interface AreaCameraMap {
+  cameraForBounds?(bounds: [[number, number], [number, number]], options: { padding: number; maxZoom: number }): { center?: unknown; zoom?: number } | undefined;
+}
+
+/**
+ * Where a tap on a trail area's badge takes the map: its whole area on the screen, at most MTB_AREA.maxZoom; but at
+ * least MTB_AREA.zoom, where the trails and their signs draw, about the badge's point for an area too big to fit there.
+ */
+export function mtbAreaCamera(map: AreaCameraMap, area: MtbAreaHit): { center: [number, number]; zoom: number } {
+  const [w, s, e, n] = area.bounds;
+  const fit = [w, s, e, n].every(Number.isFinite) ? map.cameraForBounds?.([[w, s], [e, n]], { padding: 48, maxZoom: MTB_AREA.maxZoom }) : undefined;
+  if (!fit?.center || typeof fit.zoom !== "number" || !(fit.zoom >= MTB_AREA.zoom)) return { center: area.at, zoom: MTB_AREA.zoom };
+  const c = fit.center as { lng: number; lat: number } | [number, number];
+  return { center: Array.isArray(c) ? [c[0], c[1]] : [c.lng, c.lat], zoom: Math.min(fit.zoom, MTB_AREA.maxZoom) };
+}
+
+/**
+ * A press on a trail area's badge (stressStyle.js MTB_AREA, z7-11, mtbAreaAt): the map moves to fit the area
+ * (mtbAreaCamera). Returns whether it did (the press is then the badge's alone). Without `move`, only whether a badge
+ * is under the press (the pointer's hand).
+ */
+export function zoomToMtbArea(
+  map: Pick<TrailPressMap, "getLayer" | "queryRenderedFeatures" | "project"> & AreaCameraMap,
+  point: { x: number; y: number },
+  slop: number,
+  move?: (to: { center: [number, number]; zoom: number }) => void,
+): boolean {
+  const area = mtbAreaAt(map, point, slop);
+  if (!area) return false;
+  move?.(mtbAreaCamera(map, area));
+  return true;
+}
+
+/**
+ * Whether a press, or the pointer, is free for a trail area's badge, as for a trail's line: not on a station, the
+ * planned route's line (but in Go, where a press on it plans nothing; the pointer's hand leaves it out always, as a
+ * trail's), a stop's or water's card feature, or one of Go's other routes to choose; no card open; not the click that
+ * ends a drag; and the badge not faded under a route (`routeFade` below 1, routeOverlayFade), where a press is the
+ * route's to edit.
+ */
+export function mtbAreaPressFree(press: {
+  station: boolean;
+  line: boolean;
+  goPress: boolean;
+  popupOpen: boolean;
+  afterDrag: boolean;
+  featureCard: boolean;
+  choiceLine: boolean;
+  routeFade: number;
+}): boolean {
+  return !press.station && !(press.line && !press.goPress) && !press.popupOpen && !press.afterDrag && !press.featureCard && !press.choiceLine && press.routeFade >= 1;
 }
 
 /** The drawn way: its feature id, else its first point (the tiles may carry no id). */
