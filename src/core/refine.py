@@ -6419,7 +6419,12 @@ CORRIDOR_SHARE = 1 / 3
 CORRIDOR_TABLE_TIMEOUT_S = 5.0
 
 
-def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = None):
+def corridor_first(
+    trip: dict,
+    ctx: Context,
+    busy: Callable[[], bool] | None = None,
+    stop_at: float | None = None,
+):
     """The trip through the calmest of a few calm corridors through its middle
     (`trailseek.midline_corridors`), or the router's own `trip` where none is calmer, and what
     was done. Each corridor is one router call through a point on it (`_through`, one at a
@@ -6427,11 +6432,14 @@ def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = N
     and better by the search's own ranking (`better`), and not too long for the plan's ceiling
     or direct guard (`too_long`). The search then starts from the route kept. Asked only in the
     later look, at the lowest priority: where `busy` says another plan wants the router, no
-    more corridors are asked and the best so far is kept."""
+    more corridors are asked and the best so far is kept. `stop_at`: when the asks end, where
+    not CORRIDOR_SHARE of the time left (the connector's corridor options,
+    `routing._corridor_stage`)."""
     info: dict = {"corridors": 0, "asked": 0, "chosen": None, "limited": None}
     start, end = ctx.points[0][:2], ctx.points[-1][:2]
-    now = routing.clock()
-    stop_at = now + max(0.0, ctx.deadline.at - now) * CORRIDOR_SHARE
+    if stop_at is None:
+        now = routing.clock()
+        stop_at = now + max(0.0, ctx.deadline.at - now) * CORRIDOR_SHARE
     if busy is not None and busy():
         info["limited"] = "busy"
         return trip, info

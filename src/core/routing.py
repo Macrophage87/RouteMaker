@@ -275,6 +275,80 @@ def following_up(follow_up) -> Iterator[None]:
         _follow_up.reset(token)
 
 
+# The connector's `alternatives` on a long trip (`corridor_options`; Stephen, 2026-12-22: "Have
+# the MCP server present options too"): {"done": False} while asked and not yet run, so the
+# plan's corridors are asked once a request. None on every other plan.
+_corridor_options: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "corridor_options", default=None
+)
+# What the corridor options may take after the plan, and the latest they may end, from the
+# request's arrival: under gunicorn's 100 s and beta nginx's 115 s, with room for the answer
+# and the connector's drafts after them. Our defaults, unmeasured.
+CORRIDOR_OPTIONS_S = 20.0
+CORRIDOR_OPTIONS_END_S = 75.0
+# Of that, the share the router calls through the corridors may take; the rest reads and
+# describes the ones that worked. Our default, unmeasured.
+CORRIDOR_OPTIONS_ASK_SHARE = 0.6
+
+
+@contextmanager
+def corridor_options(asked: bool) -> Iterator[None]:
+    """Plans made inside, where `asked`, answer a long trip's other corridors as its
+    `candidates` (`_corridor_stage`)."""
+    token = _corridor_options.set({"done": False} if asked else None)
+    try:
+        yield
+    finally:
+        _corridor_options.reset(token)
+
+
+def corridor_options_wanted(points: list, loop: bool, fixed: bool) -> bool:
+    """Whether a plan answers its other corridors (`corridor_options`): asked, not run yet this
+    request, a start and an end past `refine.LONG_CALM_SPAN_M` of straight line (where the
+    router's alternatives are not asked, `alternates_span_ok`), not a loop or a line followed,
+    and not in the later look, which finds its own."""
+    asked = _corridor_options.get()
+    return bool(
+        asked is not None
+        and not asked.get("done")
+        and getattr(_follow_up.get(), "against", None) is None
+        and len(points) == 2
+        and not loop
+        and not fixed
+        and not alternates_span_ok(points)
+    )
+
+
+def _corridor_stage(trip: dict, ctx, started: float, deadline: Deadline):
+    """The other corridors (`refine.other_corridors`) of the plan's final `trip`, asked by
+    `refine.corridor_first` one router call each, giving way where another plan wants the router
+    (`calmer_later._others_routing`: a longer trip's extra calls come after everyone else's), and
+    the deadline to read them in: `CORRIDOR_OPTIONS_S` from now, never past
+    `CORRIDOR_OPTIONS_END_S` from the request's arrival, nor before the plan's own."""
+    from . import calmer_later, refine
+
+    _corridor_options.get()["done"] = True
+    now = clock()
+    until = max(deadline.at, min(now + CORRIDOR_OPTIONS_S, started + CORRIDOR_OPTIONS_END_S))
+    if until <= now:
+        return deadline, []
+    # The segment table's reads may run to the stage's end too (`plan_cursor`).
+    _plan_ends.set(max(_plan_ends.get() or 0.0, until))
+    stage = Deadline(until, deadline.per_call_s)
+    ask_until = now + (until - now) * CORRIDOR_OPTIONS_ASK_SHARE
+    ctx.corridors = []
+    try:
+        _kept, info = refine.corridor_first(
+            trip, ctx, calmer_later._others_routing, stop_at=ask_until
+        )
+    except PlanCancelled:
+        raise
+    except DeadlineExceeded:
+        return stage, []
+    logger.info("corridor options: %s", info)
+    return stage, refine.other_corridors(trip, ctx)
+
+
 def search_scale() -> float:
     """How many times its usual budget the calm search and the loop's ways back have: the later
     look's budget over the ordinary plan's (`core.calmer_later`), else 1."""
@@ -13452,7 +13526,13 @@ def _plan(
     # if they exist"). Only in the look (`refine.corridor_first`), and only where it found a
     # calmer route.
     found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
-    for found, name in refine.other_corridors(trip, refine_context) if found_calmer else ():
+    others = refine.other_corridors(trip, refine_context) if found_calmer else []
+    if not others and corridor_options_wanted(points, loop, fixed):
+        # The connector's `alternatives` on a long trip (Stephen, 2026-12-22: "Have the MCP
+        # server present options too"): the same corridors, asked after the route, in their
+        # own budget (`CORRIDOR_OPTIONS_S`). `_answer` reads `deadline` as it is now.
+        deadline, others = _corridor_stage(trip, refine_context, started, deadline)
+    for found, name in others:
         if deadline.at - clock() < ALTERNATE_MIN_S:
             break
         try:

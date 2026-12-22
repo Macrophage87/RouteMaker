@@ -1131,3 +1131,112 @@ def test_a_looks_other_corridors_are_kept_with_the_route_found(
     assert len(corridors) == 1
     assert set(corridors[0]["corridor"]) == {"name"}
     assert said["route"]["rank"] == 1 and corridors[0]["rank"] >= 2
+
+
+# --- The connector's corridor options on a long trip (Stephen, 2026-12-22) ------------------
+
+
+def test_corridor_options_are_asked_once_on_a_long_trip_and_never_in_a_look() -> None:
+    # "Have the MCP server present options too": past the router's alternatives only.
+    long, near = [US, FREDERICK], [US, [-77.05, 38.92]]
+    assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
+    with routing.corridor_options(True):
+        assert routing.corridor_options_wanted(long, loop=False, fixed=False)
+        assert not routing.corridor_options_wanted(near, loop=False, fixed=False)
+        assert not routing.corridor_options_wanted([US, FREDERICK, US], loop=True, fixed=False)
+        assert not routing.corridor_options_wanted(long, loop=False, fixed=True)
+        with routing.following_up(calmer_later.FollowUp()):
+            # The plan answered at once, followed up: asked as any.
+            assert routing.corridor_options_wanted(long, loop=False, fixed=False)
+        with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+            # The look finds its own.
+            assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
+        routing._corridor_options.get()["done"] = True
+        assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
+    with routing.corridor_options(False):
+        assert not routing.corridor_options_wanted(long, loop=False, fixed=False)
+
+
+def _stage(monkeypatch, started: float, plan_ends: float):
+    """`_corridor_stage` at clock 1000 for a request that arrived at `started`, its plan's
+    deadline at `plan_ends`: the deadline it reads by, what it found, and the asks' call."""
+    monkeypatch.setattr(routing, "clock", Clock(1000.0))
+    asked: list = []
+
+    def corridor_first(trip, ctx, busy=None, stop_at=None):
+        asked.append({"busy": busy, "stop_at": stop_at})
+        ctx.corridors.append(({"legs": []}, None))
+        return trip, {"asked": 1}
+
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(
+        refine, "other_corridors", lambda trip, ctx: [(t, "BWI Trail") for t, _ in ctx.corridors]
+    )
+
+    def run():
+        with routing.corridor_options(True):
+            ctx = SimpleNamespace(corridors=[])
+            deadline = routing.Deadline(plan_ends, 30.0)
+            stage, found = routing._corridor_stage({"legs": []}, ctx, started, deadline)
+            return stage, found, routing._plan_ends.get()
+
+    stage, found, ends = contextvars.copy_context().run(run)
+    return stage, found, ends, asked
+
+
+def test_corridor_options_have_a_budget_of_their_own_under_the_gateway(monkeypatch) -> None:
+    # A plan that ended 30 s in: CORRIDOR_OPTIONS_S more, the asks in their share of it, each
+    # giving way to other plans (a longer trip's calls come after everyone else's).
+    stage, found, ends, asked = _stage(monkeypatch, started=970.0, plan_ends=1000.0)
+    assert stage.at == 1000.0 + routing.CORRIDOR_OPTIONS_S == ends
+    (call,) = asked
+    assert call["busy"] is calmer_later._others_routing
+    assert call["stop_at"] == 1000.0 + routing.CORRIDOR_OPTIONS_S * 0.6
+    assert [name for _, name in found] == ["BWI Trail"]
+    # A plan that ended late: never past CORRIDOR_OPTIONS_END_S from the request's arrival.
+    stage, _found, _ends, asked = _stage(monkeypatch, started=930.0, plan_ends=990.0)
+    assert stage.at == 930.0 + routing.CORRIDOR_OPTIONS_END_S
+    assert asked[0]["stop_at"] < stage.at
+    # Past it: nothing asked.
+    stage, found, _ends, asked = _stage(monkeypatch, started=920.0, plan_ends=990.0)
+    assert found == [] and asked == []
+
+
+def test_corridor_options_stay_well_under_the_gateways_timeouts() -> None:
+    # gunicorn ends a request at 100 s (docker/api-entrypoint.sh), beta's nginx at 115 s.
+    assert routing.CORRIDOR_OPTIONS_END_S <= 80
+    assert routing.CORRIDOR_OPTIONS_S <= routing.CORRIDOR_OPTIONS_END_S - routing.LONG_PLAN_BUDGET_S
+
+
+@db
+def test_a_long_trips_corridor_options_come_as_named_candidates(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+) -> None:
+    import copy
+
+    from core import trailseek
+
+    router(standard_router())
+    asked: list = []
+
+    def corridor_first(trip, ctx, busy=None, stop_at=None):
+        asked.append(stop_at)
+        shape = routing.decode_polyline6(trip["legs"][0]["shape"])
+        via = shape[len(shape) // 2][:2]
+        ctx.corridors.append((copy.deepcopy(trip), trailseek.MidCorridor(via, 5_000.0, 20_000.0)))
+        return trip, {"corridors": 1, "asked": 1, "chosen": None, "limited": None}
+
+    # The test's trip stands for one past the router's alternatives.
+    monkeypatch.setattr(routing, "alternates_span_ok", lambda points: False)
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    plain = plan_asking(client, {**good_body(), "candidates": False})
+    assert plain.status_code == 200 and not plain.json()["candidates"] and asked == []
+    answered = plan_asking(client, {**good_body(), "candidates": False, "corridors": True})
+    assert answered.status_code == 200
+    (corridor,) = answered.json()["candidates"]
+    assert set(corridor["corridor"]) == {"name"} and corridor["rank"] == 2
+    assert len(asked) == 1 and asked[0] is not None
