@@ -112,10 +112,9 @@ give-way, not nearly as good as a signal (the owner, 2026-11-15). Take about hal
 level off on a two-lane road or at 30 mph or less, little across fast multilane roads, where the
 driver in the second lane often does not stop; expect some wait either way and say it in `delay_s`.
 
-**Blind entry** (`blind_entry`): where a side path right beside the road crosses a side street,
-drivers turning off the main road come from behind the rider, who must look back over a shoulder
-for them. Rate that crossing at least 2 (Furth et al. 2026), more where turns are fast or busy;
-depart with a reason where the evidence says so.
+**Blind entry** (`blind_entry`): a side path beside a busy road crosses a side street, and drivers
+turning off the road come from behind the rider. At least 2 (Furth et al. 2026), more where turns
+are fast or busy.
 
 **Many legs or offset legs** (five or more, or two junctions a few yards apart): about half a level
 harder than the same crossing at a plain four-way, more if the signal has long gaps between turns.

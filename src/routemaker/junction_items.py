@@ -58,6 +58,21 @@ BLIND_REACH_M = 30.0
 BLIND_LOOK_M = 10.0
 PARKING_FT = 8.0
 PATH_CLASSES = {"cycleway", "footway", "path"}
+# Car road classes from calmest to busiest (a link as its road). The road a blind-entry path runs
+# beside is tertiary or busier, or rated level BLIND_MAIN_LEVEL or more on the live map; the road
+# it crosses is of a lower class, or of the same class with a level at least 1 lower or a count
+# at most BLIND_COUNT_SHARE of the other's.
+ROAD_RANK = (
+    "living_street",
+    "residential",
+    "unclassified",
+    "tertiary",
+    "secondary",
+    "primary",
+    "trunk",
+)
+BLIND_MAIN_LEVEL = 3
+BLIND_COUNT_SHARE = 0.5
 PARKING_KEYS = (
     "parking:lane:both",
     "parking:lane:left",
@@ -411,21 +426,23 @@ def _xy(p: tuple[float, float], o: tuple[float, float]) -> tuple[float, float]:
     return (p[0] - o[0]) * math.cos(math.radians(o[1])) * 111_320, (p[1] - o[1]) * 110_540
 
 
-def _from_line(p: tuple[float, float], way: Way) -> tuple[float, int]:
-    """Metres from `p` to the way's line, and the bearing of its nearest stretch."""
-    best = (math.inf, 0)
+def _from_line(p: tuple[float, float], way: Way) -> tuple[float, int, str]:
+    """Metres from `p` to the way's line, the bearing of its nearest stretch, and the way's side
+    ("left" or "right", along the way) `p` is on."""
+    best = (math.inf, 0, "right")
     for a, b in zip(way.coords, way.coords[1:], strict=False):
         (ax, ay), (bx, by) = _xy(a, p), _xy(b, p)
         dx, dy = bx - ax, by - ay
         t = max(0.0, min(1.0, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) or 1.0)))
-        best = min(best, (math.hypot(ax + t * dx, ay + t * dy), bearing(a, b)))
+        side = "left" if dy * ax - dx * ay > 0 else "right"
+        best = min(best, (math.hypot(ax + t * dx, ay + t * dy), bearing(a, b), side))
     return best
 
 
-def _half_width_m(way: Way) -> float:
-    """Half the road's width: its lanes (`lanes`, else the live map's each way, else one each
-    way) at LANE_FT, and PARKING_FT a side where parking is tagged, halved (one side's parking
-    is taken as half on each side)."""
+def _half_width_m(way: Way, side: str) -> float:
+    """From the road's centerline to its edge on `side`: half its lanes (`lanes`, else the live
+    map's each way, else one each way) at LANE_FT, and PARKING_FT where parking is tagged on that
+    side."""
     one = _oneway(way.tags) != 0
     try:
         lanes = int(way.tags.get("lanes", ""))
@@ -437,8 +454,8 @@ def _half_width_m(way: Way) -> float:
         value = way.tags.get(f"parking:{side}") or way.tags.get(f"parking:lane:{side}")
         return bool(value) and value not in ("no", "no_parking", "no_stopping", "separate")
 
-    parked = 2 if parks("both") else parks("left") + parks("right")
-    return (lanes * LANE_FT + parked * PARKING_FT) * 0.3048 / 2
+    parked = parks("both") or parks(side)
+    return (lanes * LANE_FT / 2 + parked * PARKING_FT) * 0.3048
 
 
 def _parallel(a: float, b: float) -> bool:
@@ -448,13 +465,41 @@ def _parallel(a: float, b: float) -> bool:
 
 
 def _look_back(way: Way, i: int, step: int) -> tuple[float, float] | None:
-    """The place `BLIND_LOOK_M` back along the path from node index `i` (its last node short of
-    that), or None where the path ends there."""
+    """The path's first node at least `BLIND_LOOK_M` back along it from node index `i` (its end
+    where it is shorter), or None where the path ends at `i`."""
     k, run = i, 0.0
     while 0 <= k + step < len(way.nodes) and (k == i or run < BLIND_LOOK_M):
         run += metres(way.coords[k], way.coords[k + step])
         k += step
     return None if k == i else way.coords[k]
+
+
+def _live(way: Way, key: str) -> float | None:
+    values = [v[key] for v in way.live.values() if v.get(key) is not None]
+    return max(values) if values else None
+
+
+def _rank(way: Way) -> int:
+    cls = way.cls.removesuffix("_link")
+    return ROAD_RANK.index(cls) if cls in ROAD_RANK else -1
+
+
+def _busy(main: Way) -> bool:
+    """The road is busy enough for a path beside it to be flagged."""
+    level = _live(main, "level")
+    return _rank(main) >= ROAD_RANK.index("tertiary") or (level or 0) >= BLIND_MAIN_LEVEL
+
+
+def _quieter(crossed: Way, main: Way) -> bool:
+    """`crossed` is the side street of the two: a lower class, or the same class and clearly
+    quieter on the live map."""
+    if _rank(crossed) != _rank(main):
+        return _rank(crossed) < _rank(main)
+    lo, hi = _live(crossed, "level"), _live(main, "level")
+    if lo is not None and hi is not None and lo <= hi - 1:
+        return True
+    lo, hi = _live(crossed, "count"), _live(main, "count")
+    return lo is not None and hi is not None and lo <= hi * BLIND_COUNT_SHARE
 
 
 def _blind_skip(node: int, paths: list[Way], node_tags: Mapping[int, Mapping[str, str]]) -> bool:
@@ -473,21 +518,13 @@ def blind_entry(
     node_tags: Mapping[int, Mapping[str, str]],
     banned_turns: Collection[tuple[int, int]] = (),
 ) -> list[dict]:
-    """The junction's blind-entry crossings (Furth et al. 2026, Table 5: riders "enter a crossing
-    from a path abutting the roadway, requiring them to look backwards"): a bike-open path crosses
-    a car road of the junction (it continues on the far side) within `BLIND_REACH_M` of another
-    car road of the junction that it runs beside, its bearing within `BLIND_PARALLEL_DEG` and its
-    setback (centerlines apart less the road's half width, `_half_width_m`) under
-    `BLIND_SETBACK_M` both at the crossing and `BLIND_LOOK_M` back; and cars may turn from that
-    road into the crossed one: not one-way toward it, and no `no_*` turn restriction from it
-    (`banned_turns`, (from way, to way), its via ignored; `only_*` restrictions are not read).
-    Left out where the crossing has its own signal or is raised (`_blind_skip`): the signal's tags
-    do not say if turns run with the walk phase, and raters still weigh it.
-
-    Each {"path_way", "crosses", "beside"}: the path's way, the crossed and the parallel road
-    (name, else ref, else "way <id>")."""
+    """Bike-open paths that cross a quieter side street (`_quieter`) right beside a busy road
+    (`_busy`; parallel, setback under `BLIND_SETBACK_M` at the crossing and `BLIND_LOOK_M` back)
+    that drivers may turn off into it (no one-way or `no_*` ban against it), unsignalled and not
+    raised (Furth et al. 2026, Table 5). Each {"path_way", "crosses", "beside"}: the path's way and
+    the crossed and parallel roads' names (else ref, else "way <id>")."""
     drive = CAR_CLASSES - {"motorway", "motorway_link"}
-    roads = {w.id: w for n in nodes for w, _ in found[n] if w.cls in drive}
+    roads = {w.id: w for n in nodes for w, _ in found[n] if w.cls in drive and _busy(w)}
     out: dict[tuple, dict] = {}
     for node in nodes:
         here = found[node][0][0].coords[found[node][0][1]]
@@ -497,6 +534,13 @@ def blind_entry(
         if not paths or _blind_skip(node, [w for w, _ in paths], node_tags):
             continue
         arms = [(w, back) for w, i in paths for s in (1, -1) if (back := _look_back(w, i, s))]
+        # Crossing: the path goes on past the road on both sides, in line.
+        if not any(
+            _apart(bearing(here, a), bearing(here, b)) >= 140
+            for k, (_, a) in enumerate(arms)
+            for _, b in arms[k + 1 :]
+        ):
+            continue
         for crossed in {w.key() for w, _ in found[node] if w.cls in drive}:
             sides = [
                 (w, i, s)
@@ -510,12 +554,14 @@ def blind_entry(
             for main in roads.values():
                 if main.key() == crossed or any(x.id == main.id for x, _ in found[node]):
                     continue
-                apart, heading = _from_line(here, main)
+                apart, heading, flank = _from_line(here, main)
                 if apart > BLIND_REACH_M:
                     continue
-                half = _half_width_m(main)
+                half = _half_width_m(main, flank)
                 # The crossed road's side away from `main`: cars turning off it go that way.
                 side, i, s = max(sides, key=lambda a: _from_line(a[0].coords[a[1] + a[2]], main)[0])
+                if not _quieter(side, main):
+                    continue
                 if _oneway(side.tags) == -s:
                     continue  # one-way toward the main road
                 if any((main.id, r.id) in banned_turns for r, _, _ in sides):
@@ -526,13 +572,7 @@ def blind_entry(
                     if _parallel(bearing(here, back), heading)
                     and max(apart, _from_line(back, main)[0]) - half < BLIND_SETBACK_M
                 ]
-                # Crossing: the path goes on past the road on both sides, in line.
-                across = any(
-                    _apart(bearing(here, a), bearing(here, b)) >= 140
-                    for k, (_, a) in enumerate(arms)
-                    for _, b in arms[k + 1 :]
-                )
-                if beside and across:
+                if beside:
                     name = main.tags.get("name") or main.tags.get("ref") or f"way {main.id}"
                     tags = side.tags
                     crossing = tags.get("name") or tags.get("ref") or f"way {side.id}"

@@ -26,16 +26,18 @@ def way(wid, nodes, places, rideable=True, **tags):
     return ji.Way(wid, nodes, [at(*p) for p in places], tags, rideable)
 
 
-def junction(back_m=5.0, elm_nodes=(2, 30, 4), path_ends=False, **elm_tags):
-    """Main Rd, Elm St and a footway `back_m` south of Main Rd's centerline crossing Elm St."""
-    elm_places = {2: (0, 0), 30: (0, -back_m), 4: (0, -100)}
+def junction(back_m=5.0, elm_nodes=(2, 30, 4), path_ends=False, main=None, **elm_tags):
+    """Main Rd, Elm St and a footway `back_m` south of Main Rd's centerline crossing Elm St
+    (`main` and `elm_tags` add to or replace their tags)."""
+    elm_places = {12: (0, 15), 2: (0, 0), 30: (0, -back_m), 4: (0, -100)}
     path = [(31, (-6, -back_m)), (30, (0, -back_m))]
     if not path_ends:
         path.append((32, (6, -back_m)))
     return [
-        way(MAIN, [1, 2, 3], [(-100, 0), (0, 0), (100, 0)], highway="primary", name="Main Rd"),
-        way(ELM, list(elm_nodes), [elm_places[n] for n in elm_nodes], highway="residential",
-            name="Elm St", **elm_tags),
+        way(MAIN, [1, 2, 3], [(-100, 0), (0, 0), (100, 0)],
+            **{"highway": "primary", "name": "Main Rd", **(main or {})}),
+        way(ELM, list(elm_nodes), [elm_places[n] for n in elm_nodes],
+            **{"highway": "residential", "name": "Elm St", **elm_tags}),
         way(PATH, [n for n, _ in path], [p for _, p in path], highway="footway",
             footway="crossing"),
         way(51, [41, 31], [(-60, -back_m), (-6, -back_m)], highway="footway", footway="sidewalk"),
@@ -78,11 +80,72 @@ def test_a_banned_turn_into_the_side_street_is_not():
     assert flagged(junction(), banned={(MAIN, ELM)}) == []
 
 
+def test_a_ban_on_turns_out_of_the_side_street_only_still_is():
+    assert flagged(junction(), banned={(ELM, MAIN)})
+
+
 def test_parking_widens_the_road():
     ways = junction(back_m=7.5)
     assert flagged(ways) == []
     ways[0].tags["parking:both"] = "parallel"
     assert flagged(ways)
+
+
+def test_parking_on_one_side_widens_that_side_only():
+    # Main Rd runs east, so the path, south of it, is on its right.
+    assert flagged(junction(back_m=7.5, main={"parking:left": "parallel"})) == []
+    assert flagged(junction(back_m=7.5, main={"parking:right": "parallel"}))
+
+
+def test_a_crosswalk_across_the_main_road_is_not():
+    """A crosswalk beside Elm St (tertiary here) across Main Rd: drivers turning off Elm St onto
+    the busier road are in front of the rider, not behind."""
+    ways = [
+        way(MAIN, [1, 5, 2, 3], [(-100, 0), (-5, 0), (0, 0), (100, 0)], highway="primary",
+            name="Main Rd"),
+        way(ELM, [2, 4], [(0, 0), (0, -100)], highway="tertiary", name="Elm St"),
+        way(PATH, [33, 5, 34], [(-5, 8), (-5, 0), (-5, -10)], highway="footway",
+            footway="crossing"),
+        way(51, [34, 41], [(-5, -10), (-5, -60)], highway="footway", footway="sidewalk"),
+    ]  # fmt: skip
+    assert flagged(ways) == []
+
+
+def test_a_sidewalk_beside_a_residential_street_is_not():
+    calm = {"highway": "residential"}
+    assert flagged(junction(main=calm, highway="living_street")) == []
+    # Unless the live map rates the street busy.
+    busy = junction(main=calm, highway="living_street")
+    busy[0].live = {2: {"level": 3}}
+    assert flagged(busy)
+
+
+def test_a_side_street_of_the_same_class_needs_a_clearly_quieter_live_map():
+    ways = junction(main={"highway": "tertiary"}, highway="tertiary")
+    assert flagged(ways) == []
+    ways[0].live, ways[1].live = {2: {"level": 3}}, {2: {"level": 2}}
+    assert flagged(ways)
+    ways[0].live, ways[1].live = {2: {"count": 9000}}, {2: {"count": 7000}}
+    assert flagged(ways) == []
+    ways[1].live = {2: {"count": 3000}}
+    assert flagged(ways)
+
+
+def test_a_split_main_road_is_flagged_once():
+    expected = [{"path_way": PATH, "crosses": "Elm St", "beside": "Main Rd"}]
+    # Two ways meeting at Elm St.
+    ways = junction()
+    ways[0:1] = [
+        way(MAIN, [1, 2], [(-100, 0), (0, 0)], highway="primary", name="Main Rd"),
+        way(3, [2, 3], [(0, 0), (100, 0)], highway="primary", name="Main Rd"),
+    ]
+    assert flagged(ways) == expected
+    # Two one-way carriageways 15 m apart, the path beside the eastbound one.
+    ways = junction(elm_nodes=(12, 2, 30, 4))
+    ways[0].tags.update(oneway="yes", lanes="2")
+    ways.append(way(10, [13, 12, 11], [(100, 15), (0, 15), (-100, 15)], highway="primary",
+                    name="Main Rd", oneway="yes", lanes="2"))  # fmt: skip
+    assert flagged(ways) == expected
 
 
 @db
