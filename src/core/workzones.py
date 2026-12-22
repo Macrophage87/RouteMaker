@@ -1376,10 +1376,7 @@ def no_source_text() -> str:
 def pages_only_text() -> str:
     """What a route says where its map area's closures come only from the closure agent's
     pages (`pages_only`): what is read there, and that no work-zone feed is."""
-    return t(
-        "Road closures here come only from agency and park web pages, read every hour: "
-        "no state work-zone feed covers this area."
-    )
+    return t("Closures here come only from agency and park websites, checked hourly.")
 
 
 def area_text(points, status: dict[str, str] | None) -> str | None:

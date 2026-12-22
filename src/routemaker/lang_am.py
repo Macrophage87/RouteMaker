@@ -127,7 +127,7 @@ CATALOG: dict[str, str] = {
     " No end time is given, so it may still apply on your ride day.": " የማብቂያ ጊዜ አልተሰጠም፣ ስለዚህ በጉዞዎ ቀን አሁንም ሊሠራ ይችላል።",
     "Work zones could not be checked for this route: {names} not available.": "ለዚህ መንገድ የመንገድ ሥራዎችን ማጣራት አልተቻለም፦ {names} አይገኝም።",
     "Road closures are not checked in this area: RouteMaker has no closure source here.": "በዚህ አካባቢ የመንገድ መዘጋቶች አይመረመሩም፦ RouteMaker እዚህ የመዘጋት ምንጭ የለውም።",
-    "Road closures here come only from agency and park web pages, read every hour: no state work-zone feed covers this area.": "እዚህ የመንገድ መዘጋቶች የሚገኙት ከኤጀንሲዎችና ከፓርኮች ድረ ገጾች ብቻ ነው፣ በየሰዓቱ ይነበባሉ፦ ይህን አካባቢ የሚሸፍን የክልል የሥራ ቦታ መረጃ የለም።",
+    "Closures here come only from agency and park websites, checked hourly.": "እዚህ መዘጋቶች የሚገኙት ከኤጀንሲዎችና ከፓርኮች ድረ ገጾች ብቻ ነው፣ በየሰዓቱ ይፈተሻሉ።",
     "Check before you go: {title} ({source}).": "ከመሄድዎ በፊት ያረጋግጡ፦ {title} ({source})።",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "የመንገድ ሥራዎች የትራንስፖርት ኤጀንሲዎቹ የራሳቸው መረጃ ናቸው፣ በየጥቂት ደቂቃው ይነበባሉ። ጊዜ ያለፈባቸው ወይም የተሳሳቱ ሊሆኑ ይችላሉ፣ እና መንገዱ ክፍት ወይም ዝግ ለመሆኑ ዋስትና አይደሉም።",
     "your destination": "መድረሻዎ",

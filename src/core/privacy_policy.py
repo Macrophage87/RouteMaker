@@ -221,8 +221,8 @@ SECTIONS: list[tuple[str, str]] = [
     (
         "Your location",
         _p(
-            "RouteMaker uses your location only when you ask: Use my location, Ride mode (turn-by-turn "
-            "directions), and sharing your dot on a Group or Mass Ride."
+            "RouteMaker uses your location only when you ask: Use my location, Ride mode "
+            "(turn-by-turn directions), and sharing your dot on a Group or Mass Ride."
         )
         + _p(
             "In the Android app, location is used while the app is on screen when you ask for "

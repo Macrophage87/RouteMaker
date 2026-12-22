@@ -127,7 +127,7 @@ CATALOG: dict[str, str] = {
     " No end time is given, so it may still apply on your ride day.": "終了時刻が示されていないため、ライドの日にもまだ続いている可能性があります。",
     "Work zones could not be checked for this route: {names} not available.": "このルートの工事区間を確認できませんでした：{names}を利用できません。",
     "Road closures are not checked in this area: RouteMaker has no closure source here.": "この地域では通行止めを確認していません:RouteMakerにはここの通行止めの情報源がありません。",
-    "Road closures here come only from agency and park web pages, read every hour: no state work-zone feed covers this area.": "この地域の通行止めは、1時間ごとに読む機関や公園のウェブページからのみ得ています:この地域を対象とする州の工事区域フィードはありません。",
+    "Closures here come only from agency and park websites, checked hourly.": "この地域の通行止めは、機関や公園のウェブサイトからのみ得ており、1時間ごとに確認しています。",
     "Check before you go: {title} ({source}).": "出発前に確認：{title}（{source}）。",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "工事区間は交通機関自身のデータで、数分ごとに取得しています。古い場合や誤りがある場合があり、道が通れるか通行止めかを保証するものではありません。",
     "your destination": "目的地",

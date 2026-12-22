@@ -87,7 +87,7 @@ _RATED = [("2, give way", 0.08), ("2.5", 0.15), ("3", 0.30), ("3.5", 0.53), ("4"
 def _rated_fig() -> str:
     fid = "junction-rated"
     w = []
-    left, top, bar_w, scale = 150, 14, 34, 260
+    left, top, bar_w, scale = 150, 14, 34, 220
     for i, (lvl, mi) in enumerate(_RATED):
         y = top + i * 30
         w.append(text(left - 10, y + 16, f"Rated {lvl}", "t", "end"))
@@ -103,7 +103,8 @@ def _rated_fig() -> str:
         fid, "What a rated junction movement costs",
         "Bars of the cost of a rated movement in calm miles by its rated level: 2 where you give way to traffic "
         "that does not stop, 0.08; 2.5, 0.15; 3, 0.30; 3.5, 0.53; 4, 0.76; 4.5, 1.4; 5, 2. Below 2.5 otherwise, nothing.",
-        840, 230, "\n".join(w),
+        # Small text at 13, so it stays readable at the size a desktop page shows it.
+        760, 230, "\n".join(w).replace('class="ts"', 'class="ts" style="font-size:13px"'),
         "A rated movement's cost by its level, before rush hour. Below 2.5 it costs nothing, but for the give-way case "
         "(our defaults, unmeasured, on the road scale" + c("rm_junctions") + ").",
         narrow=(8 + 7 * 34 + 6, "\n".join(n)),
@@ -563,8 +564,8 @@ permits{c(27)}, which say a street may be occupied some time in the coming month
 National Park Service alerts. So a District closure is usually known from an advisory or a reviewer, and planned
 roadwork there can be missing until someone reports it.</p>
 {common.table("Closure sources by area", ["Area", "Feeds", "Pages read by the closure agent"], COVER_ROWS)}
-<p>Where an area has only the agent's pages, as Southwest Florida does, a route says: "Road closures here come only
-from agency and park web pages, read every hour: no state work-zone feed covers this area." An area with no source at
+<p>Where an area has only the agent's pages, as Southwest Florida does, a route says: "Closures here come only from
+agency and park websites, checked hourly." An area with no source at
 all says closures are not checked there.</p>
 <h3>Each source</h3>
 <ul>"""

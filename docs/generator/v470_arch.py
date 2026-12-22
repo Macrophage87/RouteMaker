@@ -227,7 +227,7 @@ def _gaps() -> str:
         island(40, 10, "Calm island A", "streets at LTS 1 or 2"),
         '<path class="ard" d="M10,190 L310,190"/>',
         text(10, 212, "Busy road, LTS 3 or 4", "ts"),
-        '<path class="ln" d="M190,100 L190,290" style="stroke-width:5"/>',
+        '<path class="ln" d="M190,152 L190,290" style="stroke-width:5"/>',
         text(200, 172, "The gap", "tb"),
         island(40, 270, "Calm island B", "streets at LTS 1 or 2"),
         text(160, 440, "Rank = calm miles joined", "ts", "middle"),

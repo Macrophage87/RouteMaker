@@ -33,7 +33,15 @@ def _t(x, y, s, cls="t", anchor="start"):
 
 # ---- Figures ----------------------------------------------------------------------------------
 
-ORANGE, RED = "#f28c28", "#c81e1e"
+# The markers' colors, dark enough to stand out on the page (at least 3:1 on white).
+ORANGE, RED = "#c2410c", "#c81e1e"
+HALO = "paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round"
+
+
+def _th(x, y, s, cls="t", anchor="start"):
+    """A label with a halo of the page's color, so a marker line behind it does not cut through it."""
+    return (f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}" style="{HALO}">'
+            f"{common.escape(s)}</text>")
 
 
 def _junction_fig() -> str:
@@ -44,22 +52,23 @@ def _junction_fig() -> str:
 
     def chart(x0, x1, y0, row_h, label_above):
         out, scale = [], (x1 - x0) / 2.0
-        for i, (label, v) in enumerate(rows):
-            y = y0 + i * row_h
-            if label_above:
-                out.append(_t(x0, y, label, "t"))
-                by = y + 6
-            else:
-                out.append(_t(x0 - 10, y + 13, label, "t", "end"))
-                by = y
-            out.append(f'<rect class="fillacc" x="{x0}" y="{by}" width="{max(v * scale, 2):.1f}" height="16" rx="2"/>')
-            out.append(_t(x0 + v * scale + 6, by + 13, f"{v:.2f}", "tb"))
         top, bottom = y0 - 22, y0 + len(rows) * row_h
+        # The markers first, so the bars and the haloed labels sit on top of them.
         for k, (v, colour, name) in enumerate(((0.15, ORANGE, "orange marker from 0.15"), (0.59, RED, "red marker from 0.59"))):
             x = x0 + v * scale
             ly = top - 16 + 16 * k
             out.append(f'<line x1="{x:.1f}" y1="{ly + 4}" x2="{x:.1f}" y2="{bottom}" stroke="{colour}" stroke-width="2" stroke-dasharray="5 3"/>')
-            out.append(_t(x + 3, ly, name, "ts"))
+            out.append(_th(x + 3, ly, name, "ts"))
+        for i, (label, v) in enumerate(rows):
+            y = y0 + i * row_h
+            if label_above:
+                out.append(_th(x0, y, label, "t"))
+                by = y + 6
+            else:
+                out.append(_th(x0 - 10, y + 13, label, "t", "end"))
+                by = y
+            out.append(f'<rect class="fillacc" x="{x0}" y="{by}" width="{max(v * scale, 2):.1f}" height="16" rx="2"/>')
+            out.append(_th(x0 + v * scale + 6, by + 13, f"{v:.2f}", "tb"))
         out.append(f'<line class="axis" x1="{x0}" y1="{bottom + 4}" x2="{x1}" y2="{bottom + 4}"/>')
         for v in (0, 0.5, 1.0, 1.5, 2.0):
             x = x0 + v * scale
@@ -77,7 +86,7 @@ def _junction_fig() -> str:
         640, 276, chart(220, 570, 56, 34, False),
         "A signal makes a crossing far cheaper. Faster, wider and busier roads raise these base costs; markers turn "
         "orange from 0.15 and red from 0.59 calm miles " + C(31) + ".",
-        narrow=(350, chart(12, 280, 60, 46, True)),
+        narrow=(350, chart(12, 270, 60, 46, True)),
     )
 
 
@@ -205,7 +214,8 @@ COST_ROWS = [("Fast", 1.4, 2.3), ("Group Ride, Mountain Goat", 2.9, 6.3), ("Defa
 
 
 def _cost_fig() -> str:
-    def chart(x0, x1, y0, row_h, above):
+    # Each bar is labeled with its level as well as its color: the top bar of a pair is LTS 3, the bottom LTS 4.
+    def chart(x0, x1, y0, row_h, above, pitch):
         out, scale = [], (x1 - x0) / 20.0
         for i, (name, l3, l4) in enumerate(COST_ROWS):
             y = y0 + i * row_h
@@ -216,27 +226,30 @@ def _cost_fig() -> str:
                 out.append(_t(x0 - 10, y + 16, name, "t", "end"))
             for j, (v, lvl) in enumerate(((l3, 3), (l4, 4))):
                 fill = common.LTS[lvl][0]
-                by = y + j * 12
+                by = y + j * pitch
                 out.append(f'<rect x="{x0}" y="{by}" width="{v * scale:.1f}" height="11" fill="{fill}" stroke="#1c1917" stroke-width="0.6"/>')
-                out.append(_t(x0 + v * scale + 5, by + 10, f"{v:g}", "ts"))
+                out.append(_t(x0 + v * scale + 5, by + 10, f"LTS {lvl}: {v:g}", "ts"))
         bottom = y0 + len(COST_ROWS) * row_h + (6 if above else 0)
         out.append(f'<line class="axis" x1="{x0}" y1="{bottom}" x2="{x1}" y2="{bottom}"/>')
         for v in (0, 5, 10, 15, 20):
             x = x0 + v * scale
             out.append(_t(x, bottom + 16, f"{v}", "ts", "middle"))
-        out.append(_t(12 if above else 20, y0 - 18, "Yellow: a mile of LTS 3. Red: a mile of LTS 4. In calm miles, the top of each range.", "ts"))
+        if above:
+            out.append(_t(12, y0 - 40, "Top bar: LTS 3 (yellow).", "ts"))
+            out.append(_t(12, y0 - 22, "Bottom bar: LTS 4 (red). Calm miles a mile.", "ts"))
+        else:
+            out.append(_t(20, y0 - 18, "Top bar: LTS 3 (yellow). Bottom bar: LTS 4 (red). Calm miles a mile, top of each range.", "ts"))
         return "\n".join(out)
 
-    narrow = chart(12, 280, 40, 52, True).replace(
-        "Yellow: a mile of LTS 3. Red: a mile of LTS 4. In calm miles, the top of each range.", "Yellow: LTS 3. Red: LTS 4. Calm miles a mile.")
+    narrow = chart(12, 240, 66, 60, True, 17)
     return common.figure(
         "ride-costs", "What a mile of busy road costs on each ride type",
         "Bars of calm miles per mile at each ride type's starting slider, the top of each range: Fast 1.4 for LTS 3 "
         "and 2.3 for LTS 4; Group Ride and Mountain Goat 2.9 and 6.3; Default, Gravel, E-bike and Cargo 5.8 and 16; "
         "Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Novice and Nervous 6 and 11; Mass Ride 1 and 1.",
-        640, 260, chart(250, 600, 40, 34, False),
+        640, 270, chart(250, 570, 40, 34, False, 13),
         "The calmer the ride type, the more a busy mile costs, so the longer the way around it will take.",
-        narrow=(390, narrow),
+        narrow=(462, narrow),
     )
 
 

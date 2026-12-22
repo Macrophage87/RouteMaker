@@ -452,9 +452,7 @@ def answer_code(user, spot_id: str, day: date) -> str:
     over the two. It names neither, and once the day's salt is deleted it cannot be worked out."""
     from .models import SurveyDaySalt
 
-    salt, _ = SurveyDaySalt.objects.get_or_create(
-        day=day, defaults={"salt": secrets.token_hex(32)}
-    )
+    salt, _ = SurveyDaySalt.objects.get_or_create(day=day, defaults={"salt": secrets.token_hex(32)})
     return hmac.new(
         bytes.fromhex(salt.salt), f"{user.pk}|{spot_id}".encode(), hashlib.sha256
     ).hexdigest()

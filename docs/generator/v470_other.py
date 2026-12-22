@@ -98,7 +98,8 @@ def _overview() -> str:
         "road's level, LTS 1 to 4, 4.5 or Avoid, into the stress map and the route finder (Valhalla). The route "
         "finder and live closures give your route in Go, Plan or a ride. Agency stress ratings are shown beside "
         "ours but never used.",
-        840, 330, "\n".join(w),
+        # Shown at about 0.8 of its size on a desktop page: small text at 13 so it stays readable.
+        840, 330, "\n".join(w).replace('class="ts"', 'class="ts" style="font-size:13px"'),
         'The whole system in one picture. The <a href="/about/architecture.html">architecture page</a> has the detail.',
         narrow=(680, "\n".join(n)),
     )

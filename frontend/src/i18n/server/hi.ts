@@ -119,7 +119,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   " No end time is given, so it may still apply on your ride day.": " ख़त्म होने का समय नहीं दिया गया, इसलिए यह आपकी सवारी के दिन भी लागू हो सकता है।",
   "Work zones could not be checked for this route: {names} not available.": "इस रास्ते पर सड़क के काम जाँचे नहीं जा सके: {names} उपलब्ध नहीं।",
   "Road closures are not checked in this area: RouteMaker has no closure source here.": "इस इलाके में सड़क बंद होने की जाँच नहीं होती: यहाँ RouteMaker के पास बंद सड़कों का कोई स्रोत नहीं है।",
-  "Road closures here come only from agency and park web pages, read every hour: no state work-zone feed covers this area.": "यहाँ सड़क बंद होने की जानकारी केवल एजेंसियों और पार्कों के वेब पेजों से आती है, जो हर घंटे पढ़े जाते हैं: इस इलाके के लिए राज्य का कोई कार्य-क्षेत्र फ़ीड नहीं है।",
+  "Closures here come only from agency and park websites, checked hourly.": "यहाँ बंद होने की जानकारी केवल एजेंसियों और पार्कों की वेबसाइटों से आती है, जिन्हें हर घंटे जाँचा जाता है।",
   "Check before you go: {title} ({source}).": "जाने से पहले जाँच लें: {title} ({source})।",
   "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "सड़क के काम की जानकारी परिवहन एजेंसियों का अपना डेटा है, जो हर कुछ मिनट में पढ़ा जाता है। यह पुराना या ग़लत हो सकता है, और इसकी गारंटी नहीं कि रास्ता खुला है या बंद।",
   "your destination": "आपकी मंज़िल",
