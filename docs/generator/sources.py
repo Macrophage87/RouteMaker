@@ -544,6 +544,11 @@ REGISTRY: dict[str, Source] = {
     "fdot_roadwatch": Source(author="Florida Department of Transportation, District One",
                              title="RoadWatch: lane and road closures by county", publisher="SWFLRoads",
                              accessed="2026-12-22", url="https://www.swflroads.com/roadwatch/County/Sarasota"),
+    # v0.47.0 audit: stress_trails
+    "imba_trail_solutions": Source(author="International Mountain Bicycling Association",
+                                   title="Trail Solutions: IMBA's Guide to Building Sweet Singletrack", year="2004",
+                                   version="Trail Difficulty Rating System, pages 72 to 75",
+                                   url="https://www.imba.com/sites/default/files/resource_1/IMBA_Trail%20Solutions%20Book.pdf"),
 }
 
 
