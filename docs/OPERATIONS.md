@@ -5297,6 +5297,12 @@ send each file again to its new link; in the admin, change **Where** on the figu
 Published posts are also in the Atom feed at `/network/feed.xml`, which the index and each post
 name in their `<head>`.
 
+**Interactive figures (v0.47.0).** A figure with a **Data file** and a **view** (JSON) is drawn live with an Interactive / Image switch; the PNG stays required. The lead figure (first under the summary) stays an image. Uploads to `/network/` are capped at about 1 MB on the beta.
+
+- `areas` (GeoJSON polygons): `{"kind": "areas", "name": "ward", "value": "stress", "bins": [1, 2, 3], "colors": ["#1a9850", "#fee08b", "#d73027"]}`
+- `points` (GeoJSON points; `size` sizes the dots): `{"kind": "points", "name": "stop", "value": "trips", "size": "trips", "bins": [0, 100], "colors": ["#9ca3af", "#15803d"]}`
+- `bars` (CSV or JSON rows): `{"kind": "bars", "category": "place", "series": [{"key": "after", "label": "After", "color": "#15803d"}]}`
+
 ## The app's service worker: updates, rollback and the kill switch
 
 `/sw.js` is written by the build (`frontend/src/sw/swPlugin.mjs` from `swCore.mjs`)

@@ -9,6 +9,10 @@ Corridor first (core/refine.py corridor_first; Stephen, 2026-12-22): on a trip o
 [30 km] the later look first tries a few calm corridors through the trip's middle, and only while
 the planner is free ("longer trips get lower priority during busy times"). Where more than one
 works, Plan lists the others to choose from ("Possibly show the different corridors if they exist").
+
+v0.47.0 (Stephen, 2026-12-22: "Can these images be made interactive as well, with the option to keep and see the
+static image?"): a Network and advocacy figure can be drawn live from one of the post's data files, with an Image /
+Interactive switch (core/network_posts.py clean_view; merged into release/v0.46.0 after its tag, #1859).
 """
 
 import common
@@ -38,11 +42,25 @@ R_CORRIDOR_FIRST = {
     ],
 }
 
+R_LIVE_FIGURES = {
+    "assistants": [
+        (
+            """dates and camera details in a picture are removed.</li>
+""",
+            """dates and camera details in a picture are removed.</li>
+<li>A figure can also name one of the post's data files and a view of it (areas or points on a map, or bars), so
+the page draws it live, with a switch back to the picture.</li>
+""",
+            1,
+        )
+    ],
+}
+
 
 def apply(name: str, html: str) -> str:
     if not common.V470:
         return html
-    for old, new, n in R_JUNCTION_MOVES.get(name, []) + R_CORRIDOR_FIRST.get(name, []):
+    for old, new, n in R_JUNCTION_MOVES.get(name, []) + R_CORRIDOR_FIRST.get(name, []) + R_LIVE_FIGURES.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html
