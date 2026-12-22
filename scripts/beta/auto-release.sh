@@ -243,6 +243,7 @@ finish() { # word message
 		# A held, waiting or failed newer tag leaves the deployed one live: its notes are still due.
 		# A release shipped by hand is nearly always followed by such a tag.
 		case "$word" in deployed | up-to-date | held | waiting | failed) release_notes "$cd_dir/bin/alert.sh" ;; esac
+		case "$word" in deployed | up-to-date | held | waiting | failed) map_notes "$cd_dir/bin/alert.sh" ;; esac
 		case "$word" in deployed | up-to-date) reports_live ;; esac
 	fi
 }
@@ -335,6 +336,72 @@ release_notes() { # alert
 			"$1" clear release-notes "the release notes for $tag are posted"
 		else
 			"$1" send release-notes "$tag" "the release notes for $tag were not posted; tried again at the next pass"
+		fi
+	} >>"$run_log" 2>&1 </dev/null
+	return 0
+}
+# A map release (the owner, 2026-12-22: "for map releases post those to changelog too, as they are
+# different from the main set", "map releases also should trigger data releases", "on github",
+# "with a link between the two"): once per map build, when the build the standard graph serves
+# (tiles/standard/current) is not in $RM_STATE/alerts/map-posted and its notes,
+# docs/releases/maps/<build>.md, are in the deployed release's checkout:
+#   1. with a token at $RM_STATE/github/data-release-token, the open data download goes on GitHub
+#      first: scripts/beta/data-release.sh, started detached from a copy (it takes a while); the
+#      passes wait for it, and one that failed is tried again a day later;
+#   2. the owner's bot posts the notes to the changelog (scripts/discord_reports.py
+#      map-changelog), dated the day the map went live, ending with the data release's link
+#      (the release links back to the notes).
+# A map live without its notes, or a failed data release, is reported once a day in the owner's
+# channel. The first pass with this step records the map then live as posted (its changes went
+# out with its release). A rolled-back map was posted already. Never fails the pass.
+map_notes() { # alert
+	local link="$RM_DATA/tiles/standard/current" posted="$RM_STATE/alerts/map-posted"
+	local discord="$RM_STATE/discord" script="$RM_SRC/scripts/discord_reports.py"
+	local dr="$RM_STATE/data-release" build notes day data="" since
+	[ -L "$link" ] || return 0
+	build=$(basename "$(readlink "$link")")
+	[[ $build =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || return 0
+	if [ ! -f "$posted" ]; then
+		mkdir -p "$RM_STATE/alerts" && echo "$build" >"$posted"
+		return 0
+	fi
+	! grep -qxF "$build" "$posted" || return 0
+	[ -s "$discord/bot-token" ] && [ -s "$discord/changelog-channel" ] && [ -f "$script" ] || return 0
+	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
+	notes="$RM_SRC/docs/releases/maps/$build.md"
+	if [ ! -f "$notes" ]; then
+		[ ! -x "$1" ] || "$1" send map-notes "$build" \
+			"map $build is live on beta, but docs/releases/maps/$build.md is not in the deployed release; its changelog post and data release follow once a release brings it" \
+			>>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	if [ -s "$RM_STATE/github/data-release-token" ]; then
+		data=$(sed -n "s/^$build //p" "$dr/released" 2>/dev/null | tail -n 1)
+		if [ -z "$data" ]; then
+			mkdir -p "$dr"
+			# Running: wait for it. Failed: tell the owner, and try again a day later.
+			flock -n "$dr/lock" true 2>/dev/null || return 0
+			since=$(sed -n "s/^$build //p" "$dr/failed" 2>/dev/null)
+			if [ -n "$since" ]; then
+				[ ! -x "$1" ] || "$1" send data-release "$build" \
+					"the data release for map $build failed; tried again a day later (log: $dr/log)" >>"$run_log" 2>&1 </dev/null
+				[ $(($(date +%s) - since)) -ge 86400 ] || return 0
+			fi
+			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
+			say "map $build: publishing its data release on GitHub (in the background: $dr/log)"
+			RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
+			return 0
+		fi
+		# Says so only after a failure was reported (alert.sh clear).
+		[ ! -x "$1" ] || "$1" clear data-release "the data release for map $build is on GitHub: $data" >>"$run_log" 2>&1 </dev/null
+	fi
+	day=$(TZ=America/New_York date -d "@$(stat -c %Y -- "$link")" +%F)
+	{
+		if timeout 120 "$py" "$script" --dir "$discord" map-changelog "$build" "$notes" --live-date "$day" ${data:+--data "$data"}; then
+			echo "$build" >>"$posted"
+			[ ! -x "$1" ] || "$1" clear map-notes "the map notes for $build are posted"
+		else
+			[ ! -x "$1" ] || "$1" send map-notes "$build" "the map notes for $build were not posted; tried again at the next pass"
 		fi
 	} >>"$run_log" 2>&1 </dev/null
 	return 0

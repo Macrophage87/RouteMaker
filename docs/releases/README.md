@@ -22,6 +22,26 @@ only: PNG, JPEG, GIF or WebP, under 10 MB each
 message with the caption as its words and its alt text, and GitHub shows them in place. The same
 rules as the words: no real ride, rider location, account or server address in a picture.
 
+## Map releases
+
+The owner, 2026-12-22: "for map releases post those to changelog too, as they are different from
+the main set". A new map gets its own short notes, `maps/<build>.md` (the build id, such as
+`maps/20261218T135804Z.md`), added in the data pull request that follows its build: what riders
+see change with the map (new areas, ratings, trails, places), the same rules as a release's, and
+pictures under `maps/images/<build>/`. A first line starting "RouteMaker map" is left out (the
+post's title names the map). Once the map is live on the beta and the deployed release holds the
+file, the agent publishes the map's data release on GitHub (its words are these notes, with a
+link back to this file) and the bot posts the notes to the changelog as "RouteMaker map of
+<the build's day> is on beta", ending with a link to the data release (docs/BETA-RUNBOOK.md,
+"Map releases"). Changes that wait for the next map stay in the release's notes too, marked
+"(next map update)".
+
+```markdown
+RouteMaker map, December 18, 2026
+- The map reaches Pittsburgh, western Maryland and Harrisonburg
+- Calmer ratings on the Great Allegheny Passage's road links
+```
+
 ## The full notes live in the release pull request
 
 The owner, 2026-11-08: "make sure that the release PRs have the full release notes and have the

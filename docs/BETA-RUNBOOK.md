@@ -1727,6 +1727,34 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 "$RM_SRC/scripts/beta/auto-release.sh" install                         # once, so the agent's copy has this
 ```
 
+**Map releases (the same channel, and a data release on GitHub).** The owner, 2026-12-22: "for
+map releases post those to changelog too, as they are different from the main set", "map releases
+also should trigger data releases", "on github", "with a link between the two". When the map the
+standard graph serves (`tiles/standard/current`) is a build not yet posted
+(`$RM_STATE/alerts/map-posted`) and the deployed release holds its notes,
+`docs/releases/maps/<build>.md`, a pass:
+
+1. with a token at `$RM_STATE/github/data-release-token`, starts `scripts/beta/data-release.sh`
+   in the background (log `$RM_STATE/data-release/log`): the open data export from the live
+   tables, then a GitHub release `data-<build day>` holding the map's notes, a link to the notes
+   file and the export's README, with the three zips and SHA256SUMS. Later passes wait for it; a
+   failure is reported once a day and tried again a day later.
+2. has the bot post the notes: "RouteMaker map of <build day> is on beta", the day it went live,
+   the notes, then "Download the map's data: <the release>".
+
+A map live without its notes is reported once a day until a release brings them. The first pass
+after this was installed recorded the map then live as posted. Without the token the post goes
+out with no data link. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
+
+The token, once: on GitHub, Settings, Developer settings, Fine-grained tokens, Generate new token;
+repository access "Only select repositories", Macrophage87/RouteMaker; permission Contents "Read
+and write"; nothing else. On the server, paste it where the prompt waits (it is not echoed):
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+(umask 077; mkdir -p "$RM_STATE/github" && read -rs -p 'token: ' t && printf '%s\n' "$t" >"$RM_STATE/github/data-release-token"); echo
+```
+
 Without `changelog-channel` the agent falls back to the old release webhook
 (`alert.sh release-notes`, `$RM_STATE/release-webhook`) while one is stored; with neither, nothing
 is posted there, and the alerts channel is unchanged. Once the bot posts, the old webhook can be
