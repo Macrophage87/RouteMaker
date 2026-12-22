@@ -600,16 +600,16 @@ else
 		--query InstanceInitiatedShutdownBehavior.Value --output text 2>/dev/null) || rc=$?
 	case "$rc:$behavior" in
 		0:stop) sf_pass ;;
-		0:*) die "the box's shutdown behavior is '$behavior', so its power-off would terminate it. Set it to Stop (EC2, Instances, Actions, Instance settings, Change shutdown behavior)" ;;
-		*) sf_skip "cannot read it (needs ec2:DescribeInstanceAttribute, OPERATIONS.md \"The launcher\"); the launch template sets Stop" ;;
+		0:*) die "the box's shutdown behavior is '$behavior', so a power-off would terminate it. Set it to Stop in EC2 (Instance settings, Change shutdown behavior)" ;;
+		*) sf_skip "needs ec2:DescribeInstanceAttribute" ;;
 	esac
 	# Before hours of upload: S3 answers three times in a row, each within the timeouts.
-	sf_test "the network to S3 is steady (three round trips)"
+	sf_test "S3 answers three times in a row"
 	for try in 1 2 3; do
 		rc=0
 		aws_s3 ls "$url/" --cli-connect-timeout 10 --cli-read-timeout 20 >/dev/null 2>&1 || rc=$?
 		[ "$rc" -le 1 ] ||
-			die "S3 did not answer (try $try of 3, aws exited $rc); nothing was sent or started. Check the network, then launch again"
+			die "S3 did not answer (try $try of 3, aws exited $rc); nothing was sent. Check the network and launch again"
 	done
 	sf_pass
 	sf_test "sudo, for the inputs now and the install at the end"
@@ -803,7 +803,7 @@ while :; do
 		confirm_tries=$((confirm_tries + 1))
 		if box_rebuild_running "job check"; then
 			confirm_tries=15
-			note "the rebuild is running on the box. You can walk away: the box finishes and stops itself, and this window installs the result. If this window closes, later: $(quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url")"
+			note "the rebuild is running on the box. You can walk away; if this window closes, resume with: $(quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url")"
 		elif [ "$confirm_tries" = 15 ]; then
 			note "WARNING: could not confirm that box-rebuild.sh runs on the box; keep this window open"
 		fi

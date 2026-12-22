@@ -10536,10 +10536,9 @@ the defaults, so build those here.
    accounts and Homes for a restore here, is never sent. It tars that as `db.tar`
    (`read_at` is when the dump began), tars `reference/`, `elevation/` and `extracts/` with
    their owner kept, writes `MANIFEST.txt` (run, commit, backup, `read_at`) and
-   `SHA256SUMS`, and uploads them with the checksums last. Each file is tried again when
-   the network drops (8 tries, the wait doubling from 30 s to 5 min: our default,
-   unmeasured), kept with its sha256 and checked after it arrives; run again, it skips a
-   file already there with the same sha256. It refuses a checkout with
+   `SHA256SUMS`, and uploads them with the checksums last. A file is retried when the
+   network drops (8 tries, 30 s to 5 min apart: our default, unmeasured) and checked by
+   sha256 once there; run again, it skips files already sent. It refuses a checkout with
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
@@ -10872,14 +10871,12 @@ What it does, with a plain line for each step:
    upload: the box can be described and is stopped (a box still stopping is waited for
    later), and the run's folder has no result yet (`out/SHA256SUMS`; install that one with
    `import-result.sh`, or name a new run), and sudo, asked for here once and kept fresh for
-   the whole run. Also: the box's shutdown behavior is Stop (`SKIPPED` without
-   `ec2:DescribeInstanceAttribute`), and S3 answers three times in a row. Each check
+   the whole run, the box's shutdown behavior is Stop, and S3 answers three times. Each check
    prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
    run's last line says PASSED or FAILED and names its log,
    `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then `send-inputs.sh`.
-2. Reads the commit from the run's `in/MANIFEST.txt`, and checks that every file
-   `in/SHA256SUMS` names is there with that sha256. The box is never started before then;
-   an upload that fails for good ends the run FAILED with no box started.
+2. Reads the commit from the run's `in/MANIFEST.txt` and checks every file in
+   `in/SHA256SUMS` arrived with that sha256; if not, the run fails before the box starts.
 3. `aws ec2 start-instances` on the box if it is stopped, and waits (15 minutes at most)
    until it is running and its SSM agent is online. A box that is already running is
    refused, since another run may be on it; `--use-running` uses it, and the launcher
@@ -10904,8 +10901,7 @@ What it does, with a plain line for each step:
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
-5. Says "You can walk away" only once `box-rebuild.sh` holds its lock on the box (asked
-   over SSM), never when the checks pass. Waits for `out/SHA256SUMS`, checking every
+5. Says "You can walk away" once `box-rebuild.sh` holds its lock on the box. Waits for `out/SHA256SUMS`, checking every
    minute, for 30 hours at most (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
    status (`get-command-invocation`) and the box's state. A command that failed (the
    script stopped before the rebuild was fired) ends the wait with the end of the box's
@@ -11037,21 +11033,17 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
 else: the box holds nothing of this deployment's but the inputs it was sent.
 
 **The box stops itself when idle** (`scripts/cloud/box-idle-stop.sh`, since 2026-12-22,
-when a box started for a run whose upload failed sat idle for two hours). A systemd timer
-checks every 5 minutes and powers the box off, the same stop `box-rebuild.sh` makes at its
-end (with the template's shutdown behavior Stop, never a terminate), after 45 minutes
-with no job since the boot, or 30 minutes after its job ended (our default, unmeasured).
-The box counts as busy, and never stops, while `box-rebuild.sh` or `box-extra.sh` runs or
-holds a lock, an SSM command runs, a Session Manager session is open or anyone is logged in,
-an `aws s3` copy runs, or a file landed in a run's `in/` within the limit. When it cannot
-tell (a check fails), it counts as busy and says so once in its log. Why it stopped is one line in
-`/var/log/routemaker-idle-stop.log` and the journal (`journalctl -u routemaker-idle-stop`).
-Every launch installs it; it survives a reboot. Other limits, or none, in
-`/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to 1440),
-`IDLE_STOP_OFF=1`. A box kept up with `box-rebuild.sh --no-stop` also stops once idle.
+when a box sat idle for two hours after a failed upload). A timer checks every 5 minutes and
+powers the box off (a stop, never a terminate) after 45 minutes with no job since the boot,
+or 30 minutes after its job ended (our default, unmeasured). It counts as busy while
+`box-rebuild.sh` or `box-extra.sh` runs or holds a lock, an SSM command, session, login or
+`aws s3` copy is going, an input landed in a run's `in/` within the limit, or a check fails.
+The reason is logged in `/var/log/routemaker-idle-stop.log`. Every launch installs it.
+Limits in `/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to
+1440), `IDLE_STOP_OFF=1`. This also covers `box-rebuild.sh --no-stop`.
 
-A box is covered from its first launch with this script. To cover each existing box
-before that, once, in Session Manager, after this is on `main`:
+To cover an existing box before its next launch, once, in Session Manager, after this is
+on `main`:
 
 ```sh
 sudo -iu ubuntu

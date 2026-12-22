@@ -109,7 +109,7 @@ busy() {
 	echo "busy: $2" >"$state/reason"
 	if [ "$1" = unknown ] && [ ! -e "$state/warned" ]; then
 		touch "$state/warned"
-		echo "$name: $(date -u +%Y-%m-%dT%H:%M:%SZ) WARNING: $2; the box counts as busy and does not stop itself" >>"$log" 2>/dev/null
+		echo "$name: $(date -u +%Y-%m-%dT%H:%M:%SZ) WARNING: $2; the box does not stop itself" >>"$log" 2>/dev/null
 	fi
 	exit 0
 }
@@ -155,7 +155,7 @@ if [ "$idle" -lt "$limit" ]; then
 	echo "idle ${idle} of ${limit} min ($kind)" >"$state/reason"
 	exit 0
 fi
-line="$name: $(date -u +%Y-%m-%dT%H:%M:%SZ) stopping the box (a stop, never a terminate): idle ${idle} min, limit ${limit} min ($kind; no rebuild, SSM command, session, login, copy or arriving input)"
+line="$name: $(date -u +%Y-%m-%dT%H:%M:%SZ) stopping the box: idle ${idle} of ${limit} min ($kind)"
 echo "$line"
 echo "$line" >>"$log" 2>/dev/null
 $POWEROFF

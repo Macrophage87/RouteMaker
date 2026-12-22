@@ -328,11 +328,11 @@ send_one() { # name
 	sum=$(awk -v n="$1" '$2 == n {print $1}' "$stage/SHA256SUMS")
 	[ -n "$sum" ] || sum=$(sha256sum <"$stage/$1" | cut -d' ' -f1)
 	if there "$1" "$size" "$sum"; then
-		note "$1: already in the bucket with the same sha256; not sent again"
+		note "$1: already sent, skipped"
 		return 0
 	fi
 	retried "sending $1" put "$1" "$size" "$sum" ||
-		die "$1 did not arrive in $url/in/ after $TRIES tries (the network?). Run the same command again: what has arrived is not sent again"
+		die "$1 did not arrive after $TRIES tries. Run the same command again to carry on"
 }
 names=("$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt)
 retried "clearing the old SHA256SUMS" aws_ s3 rm "$url/in/SHA256SUMS" --only-show-errors ||
@@ -343,5 +343,5 @@ retried "clearing the old SHA256SUMS" aws_ s3 rm "$url/in/SHA256SUMS" --only-sho
 done
 for name in "${names[@]}"; do send_one "$name"; done
 send_one SHA256SUMS
-note "sent to $url/in/, every file checked against its sha256"
+note "sent to $url/in/ (sha256 checked)"
 note "next, on the box: scripts/cloud/box-rebuild.sh $url"

@@ -560,7 +560,7 @@ def test_send_again_skips_what_arrived_and_resends_what_differs(fake, home) -> N
     resent = [line.rsplit("/", 1)[1] for line in (fake.dir / "s3-order.log").read_text().split()]
     assert "extracts.tar" in resent
     assert "elevation.tar" not in resent and "reference.tar" not in resent
-    assert "elevation.tar: already in the bucket with the same sha256" in again.stdout
+    assert "elevation.tar: already sent, skipped" in again.stdout
     assert resent[-1] == "SHA256SUMS"
 
 
@@ -4552,7 +4552,7 @@ def test_idle_stop_stops_a_box_that_never_got_its_job(idle) -> None:
 
     assert done.returncode == 0 and idle.stopped()
     (line,) = (idle.root / "idle-stop.log").read_text().splitlines()
-    assert "stopping the box (a stop, never a terminate): idle 45 min, limit 45 min" in line
+    assert "stopping the box: idle 45 of 45 min" in line
     assert "no job since the boot" in line
 
 
@@ -4634,7 +4634,7 @@ def test_idle_stop_after_a_finished_job_and_its_overrides(idle) -> None:
     (idle.dir / "procs").write_text("")
     assert not idle.check(129).returncode and not idle.stopped()
     assert idle.check(130).returncode == 0 and idle.stopped()
-    assert "limit 30 min (its job has ended" in (idle.root / "idle-stop.log").read_text()
+    assert "of 30 min (its job has ended)" in (idle.root / "idle-stop.log").read_text()
 
     # The owner's overrides: other limits, or never.
     (idle.dir / "calls.log").unlink()

@@ -1184,7 +1184,7 @@ def test_a_run_prints_numbered_checks_then_passed_and_its_log(fake) -> None:
     tests = [line for line in lines if line.startswith("Test ")]
     assert [t.split(":")[0] for t in tests] == [f"Test {n} of 6" for n in range(1, 7)]
     assert all(t.endswith(" ... PASS") for t in tests)
-    assert "stops it, never terminates it" in tests[3] and "network to S3" in tests[4]
+    assert "stops it, never terminates it" in tests[3] and "S3 answers" in tests[4]
     assert "sudo" in tests[5]
     log = fake.root / "cloud-runs" / "cloud-20261012" / "logs"
     (path,) = log.iterdir()
@@ -1267,7 +1267,7 @@ def test_a_network_that_does_not_answer_stops_before_anything_is_sent(fake) -> N
     done = fake.run(URL)
 
     assert done.returncode == 2
-    assert "Test 5 of 6: the network to S3 is steady (three round trips) ... FAIL" in done.stderr
+    assert "Test 5 of 6: S3 answers three times in a row ... FAIL" in done.stderr
     assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
 
 
