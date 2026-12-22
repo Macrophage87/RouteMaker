@@ -15,6 +15,7 @@ connector blocks that only the leftover-block pass covers.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import random
@@ -268,6 +269,81 @@ def test_the_leftover_blocks_in_forked_workers_are_the_serial_ones(parallel) -> 
         )
         == serial
     )
+
+
+class _ParentsLine(list):
+    """A way's line that only the parent may read: the forked workers read the packed
+    copy (`conflation._WayView`), never the extract's own objects, whose pages a read
+    would copy (its reference counts)."""
+
+    parent = os.getpid()
+
+    def _check(self) -> None:
+        assert os.getpid() == _ParentsLine.parent, "a forked worker read the extract's line"
+
+    def __iter__(self):
+        self._check()
+        return super().__iter__()
+
+    def __getitem__(self, item):
+        self._check()
+        return super().__getitem__(item)
+
+    def __len__(self) -> int:
+        self._check()
+        return super().__len__()
+
+
+class _ParentsNames(dict):
+    """The ways' names, which likewise only the parent may look up."""
+
+    def get(self, key, default=None):
+        assert os.getpid() == _ParentsLine.parent, "a forked worker looked up a way's name"
+        return super().get(key, default)
+
+
+def test_the_forked_workers_read_packed_ways_not_the_extracts_objects(parallel) -> None:
+    """Neither the ways' lines and names nor the agency lines' coordinates are read in a
+    worker, in either pass of `conflate` or `conflate_blocks` or the leftover blocks."""
+    entries, names, refs, highway, layers, counts, blocks = street_grid()
+    serial_counts = run_conflate(entries, names, refs, highway, layers, counts)
+    serial_blocks = run_blocks(entries, names, highway, blocks)
+    guarded = [(w, _ParentsLine(c), t) for w, c, t in entries]
+    counts = [dataclasses.replace(f, coordinates=_ParentsLine(f.coordinates)) for f in counts]
+    blocks = [dataclasses.replace(f, coordinates=_ParentsLine(f.coordinates)) for f in blocks]
+    parallel(3)
+    _ParentsLine.parent = os.getpid()
+    counted = conflate(
+        guarded,
+        counts,
+        name_required={w for w, c in highway.items() if c == "service"},
+        freeway={w for w, c in highway.items() if c == "motorway"},
+        layers=layers,
+        names=_ParentsNames({w: (names[w], refs[w]) for w in names}),
+    )
+    assert repr(counted) == repr(serial_counts)
+    assert repr(run_blocks(guarded, _ParentsNames(names), highway, blocks)) == repr(serial_blocks)
+
+
+def test_a_packed_view_reads_as_the_ways_and_lookups_it_packs() -> None:
+    entries, names, refs, highway, _layers, _counts, _blocks = street_grid()
+    entries = entries + [(99, [(1.5, -2.25)]), (100, [], True)]
+    service = {w for w, c in highway.items() if c == "service"}
+    paired = {w: (names[w], refs[w]) for w in names}
+    plain = conflation._WayView(entries, False, {"service": service}, {"names": paired})
+    packed = conflation._WayView(entries, True, {"service": service}, {"names": paired})
+    later_plain = plain.with_sets(odd={w for w, *_ in entries if w % 2})
+    later_packed = packed.with_sets(odd={w for w, *_ in entries if w % 2})
+    assert len(packed) == len(entries)
+    for number, (way_id, coordinates, *rest) in enumerate(entries):
+        got_id, got_line, got_trail = packed[number]
+        assert (got_id, got_line, got_trail) == (way_id, list(coordinates), bool(rest and rest[0]))
+        assert all(type(lon) is float and type(lat) is float for lon, lat in got_line)
+        for view, plain_view in ((packed, plain), (later_packed, later_plain)):
+            assert view.has("service", number, way_id) == plain_view.has("service", number, way_id)
+            assert view.get("names", number, way_id) == plain_view.get("names", number, way_id)
+        assert later_packed.has("odd", number, way_id) == later_plain.has("odd", number, way_id)
+    assert plain[0] is entries[0]
 
 
 def _whose(start: int, stop: int) -> tuple[int, int, int]:
