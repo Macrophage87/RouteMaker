@@ -495,6 +495,10 @@ REGISTRY: dict[str, Source] = {
                           title="Cyclist's Choice of Speed, Radius and Lateral Acceleration While Negotiating a Curve: A Closed Course Pilot Study",
                           version="Accident Reconstruction Journal", year="2015",
                           url="https://jsheld.com/uploads/Cyclists-Choice-of-Speed-Radius-and-Lateral-Acceleration-While-Negotiating-a-Curve.pdf"),
+    # v0.47.0 audit: ridetypes
+    "cfr36_796": Source(author="National Park Service", title="36 CFR 7.96: National Capital Region, demonstrations and special events",
+                        year="2023", publisher="Code of Federal Regulations, via GovInfo", license=PD, accessed="2026-12-22",
+                        url="https://www.govinfo.gov/content/pkg/CFR-2023-title36-vol1/xml/CFR-2023-title36-vol1-sec7-96.xml"),
 }
 
 
