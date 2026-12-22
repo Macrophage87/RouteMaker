@@ -85,3 +85,34 @@ def test_from_v0_43_0_citations_are_parenthetical_numbers_linking_their_sources(
         assert set(re.findall(r'href="#ref-(\d+)"', page)) <= listed, p.name
         cited_pages += bool(spans)
     assert cited_pages >= 9
+
+
+def test_the_v0_47_0_pages_build_and_keep_their_promises(tmp_path: Path) -> None:
+    """The v0.47.0 layers (docs/generator/v470_*.py) apply only from that release and each asserts
+    the text it replaces, so a later edit that breaks one is seen here, not at the release bump.
+    Built for 0.47.0, every page is written, every citation links its source, and with every map
+    in service no page still promises a next map."""
+    built = tmp_path / "pages"
+    built.mkdir()
+    build(built, DOCS_RELEASE="0.47.0")
+    names = sorted(p.name for p in built.glob("*.html"))
+    assert names == sorted(p.name for p in ABOUT.glob("*.html")) and len(names) == 13
+    for p in built.glob("*.html"):
+        page = p.read_text(encoding="utf-8")
+        listed = set(re.findall(r'<li id="ref-(\d+)">', page))
+        assert set(re.findall(r'href="#ref-(\d+)"', page)) <= listed, p.name
+    from core import presets
+
+    stress = (built / "stress.html").read_text(encoding="utf-8")
+    assert f"{presets.calm_rate_for(95):.1f} at 95" in stress
+    assert f"{presets.DEFAULT_CEILING_RATIO:g} times the router" in stress
+
+    later = tmp_path / "later"
+    later.mkdir()
+    build(later, DOCS_RELEASE="0.47.0", DOCS_MAP_RELEASE="99.0.0", DOCS_SWFL_OPEN="1")
+    promise = re.compile(
+        r"next\s+map\s+(update|rebuild)(?!\s+after)|until\s+the\s+next\s+map|once\s+it\s+opens|same\s+update",
+        re.I,
+    )
+    left = {p.name: promise.findall(p.read_text(encoding="utf-8")) for p in later.glob("*.html")}
+    assert {name: found for name, found in sorted(left.items()) if found} == {}
