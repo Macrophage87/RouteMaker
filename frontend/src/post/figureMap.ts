@@ -1,7 +1,7 @@
 /**
  * A live map figure on a Network and advocacy post (figureView.ts says what and why): GeoJSON areas or points on the
  * site's own base map (baseMap.ts, as the headline map's), colored by the view's bins, fitted to the data. A tap or a
- * hover puts that feature's numbers in the line under the map. Panned and zoomed with two fingers on a phone so the page
+ * click puts that feature's numbers in the line under the map. Panned and zoomed with two fingers on a phone so the page
  * still scrolls with one; nothing flies (it is fitted once, without animation), so reduced motion needs nothing more.
  */
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -10,12 +10,9 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import { ACKNOWLEDGEMENTS_LINK, MAP_CREDITS } from "../lib/mapStyle.ts";
 import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
 import { mapStyle } from "./baseMap.ts";
-import { type BinnedView, type GeoCollection, asNumber, colorFor, readout } from "./figureView.ts";
+import { type BinnedView, type GeoCollection, paintedFeatures, readout } from "./figureView.ts";
 
 const SOURCE = "figure-data";
-/** A dot's radius in px, smallest to largest by its size property: our default. */
-const DOT_MIN = 5;
-const DOT_MAX = 18;
 
 /** Every position in a geometry, however nested. */
 function positions(coords: unknown, out: [number, number][] = []): [number, number][] {
@@ -38,26 +35,6 @@ export function dataExtent(data: GeoCollection): [[number, number], [number, num
   return Number.isFinite(west) ? [[west, south], [east, north]] : null;
 }
 
-/** The features with what draws each (its color, a dot's radius by the square root of its size) and their index. */
-export function paintedFeatures(data: GeoCollection, view: BinnedView): GeoCollection {
-  const sizes = view.size ? data.features.map((f) => Math.max(0, asNumber(f.properties?.[view.size!]) ?? 0)) : [];
-  const top = Math.max(0, ...sizes);
-  return {
-    type: "FeatureCollection",
-    features: data.features
-      .filter((f) => f.geometry)
-      .map((f, i) => ({
-        ...f,
-        properties: {
-          ...(f.properties ?? {}),
-          __i: i,
-          __color: colorFor(f.properties?.[view.value], view.bins, view.colors),
-          __r: view.size && top > 0 ? DOT_MIN + (DOT_MAX - DOT_MIN) * Math.sqrt(sizes[i] / top) : 8,
-        },
-      })),
-  };
-}
-
 export function drawMap(host: HTMLElement, data: GeoCollection, view: BinnedView, show: (text: string) => void): { resize(): void } {
   const painted = paintedFeatures(data, view);
   const bounds = dataExtent(painted) ?? [[-180, -85], [180, 85]];
@@ -65,13 +42,17 @@ export function drawMap(host: HTMLElement, data: GeoCollection, view: BinnedView
     container: host,
     style: mapStyle(),
     bounds,
-    fitBoundsOptions: { padding: 24, maxZoom: 15 },
+    // Room for the zoom buttons (top right) and the attribution (bottom right).
+    fitBoundsOptions: { padding: { top: 56, right: 56, bottom: 40, left: 24 }, maxZoom: 15 },
     attributionControl: false,
     cooperativeGestures: true,
     transformRequest: mapGlyphRequest,
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), "top-right");
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: `${MAP_CREDITS[0]} | ${ACKNOWLEDGEMENTS_LINK}` }), "bottom-right");
+  const credits = new maplibregl.AttributionControl({ compact: true, customAttribution: `${MAP_CREDITS[0]} | ${ACKNOWLEDGEMENTS_LINK}` });
+  map.addControl(credits, "bottom-right");
+  // MapLibre opens the compact credits when added; fold them to their (i) as its own first drag does, so they cover no data.
+  credits._updateCompactMinimize();
   map.on("load", () => {
     map.addSource(SOURCE, { type: "geojson", data: painted as maplibregl.GeoJSONSourceSpecification["data"] });
     const chosen = ["==", ["get", "__i"], -1] as maplibregl.FilterSpecification;
@@ -104,8 +85,8 @@ export function drawMap(host: HTMLElement, data: GeoCollection, view: BinnedView
       show(readout(props, view));
     };
     for (const layer of layers) {
+      // The readout (a live region) changes on a click or tap only: a hover that rewrote it would announce every area crossed.
       map.on("click", layer, pick);
-      map.on("mousemove", layer, pick);
       map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
       map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
     }

@@ -27,11 +27,7 @@ class Migration(migrations.Migration):
             name="view",
             field=models.JSONField(
                 blank=True,
-                help_text=(
-                    'How to draw the data file, as {"kind": "areas", "value": "stress", "name":'
-                    ' "name", "bins": [1, 2, 3], "colors": ["#1a9850", "#fee08b", "#d73027"]};'
-                    " kinds areas, points, bars (docs/OPERATIONS.md)."
-                ),
+                help_text="How to draw the data file (docs/OPERATIONS.md).",
                 null=True,
             ),
         ),

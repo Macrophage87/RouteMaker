@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click, nameOf, press, renderHtml, shown } from "../testSupport/render.ts";
-import { type BinnedView, type DrawMap, type FigureView, colorFor, enhanceFigure, parseCsv, readout } from "./figureView.ts";
+import { type BinnedView, type DrawMap, type FigureView, type GeoCollection, colorFor, enhanceFigure, paintedFeatures, parseCsv, readout } from "./figureView.ts";
 
 let ids = 0;
 
@@ -60,7 +60,11 @@ test("a live chart shows by default, the switch turns to the picture and back, a
   assert.match(screen.text(), /Tap a bar for its numbers\./);
   assert.match(screen.text(), /Before.*After/);
 
-  await tap(screen.button(/^Florida Ave NW/));
+  // Focus alone names the bar (its label) and leaves the line under the chart as it was, so nothing is read twice.
+  screen.button(/^Florida Ave NW/).focus();
+  assert.match(screen.text(), /Tap a bar for its numbers\./);
+  // A tap on the row's blank space, away from its bars, chooses it.
+  await tap(screen.button(/^Florida Ave NW/).querySelector("rect.hit")!);
   assert.match(screen.text(), /Florida Ave NW · Before: 12 · After: 30/);
   await press(screen.button(/^Calvert St NW bridge/), "Enter");
   assert.match(screen.text(), /Calvert St NW bridge · Before: 1,200 · After: 1,500/);
@@ -116,4 +120,21 @@ test("a value takes the color of the last bin it reaches, and a CSV keeps quoted
   const colors = ["#a", "#b", "#c"];
   assert.deepEqual([0, 1, 1.5, 2, 3, 99, "2", null, "x"].map((v) => colorFor(v, bins, colors)), ["#a", "#a", "#a", "#b", "#c", "#c", "#b", "#9ca3af", "#9ca3af"]);
   assert.deepEqual(parseCsv('a,b\r\n"x, y","say ""hi"""\n\n'), [{ a: "x, y", b: 'say "hi"' }]);
+});
+
+test("a feature with no geometry is left out before the dots are sized, so each dot keeps its own size", () => {
+  const point = (stop: string, trips: number | null, at: number[] | null): GeoCollection["features"][number] => ({
+    type: "Feature",
+    properties: { stop, trips },
+    geometry: at && { type: "Point", coordinates: at },
+  });
+  const view: BinnedView = { kind: "points", name: "stop", value: "trips", size: "trips", bins: [0], colors: ["#15803d"] };
+  const painted = paintedFeatures(
+    { type: "FeatureCollection", features: [point("Nowhere", 400, null), point("Small", 1, [-77, 38.9]), point("Big", 4, [-77.01, 38.91])] },
+    view,
+  );
+  assert.deepEqual(
+    painted.features.map((f) => [f.properties?.stop, f.properties?.__i, f.properties?.__r]),
+    [["Small", 0, 11.5], ["Big", 1, 18]],
+  );
 });

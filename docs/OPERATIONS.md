@@ -5201,28 +5201,11 @@ send each file again to its new link; in the admin, change **Where** on the figu
 Published posts are also in the Atom feed at `/network/feed.xml`, which the index and each post
 name in their `<head>`.
 
-**Interactive figures (v0.46.0).** A figure can name one of the post's data files (**Data file**)
-and a **view** of it (JSON); the page then draws it live with an **Interactive** / **Image**
-switch. Interactive shows by default; Image, and any reader without script, sees the uploaded
-picture, so the PNG is still required (and is still the link preview). Alt text and caption stay.
-A tap (or hover) shows the numbers under the view. Three kinds, at most 8 bins or series, colors
-as `#rrggbb`:
+**Interactive figures (v0.46.0).** A figure with a **Data file** and a **view** (JSON) is drawn live with an Interactive / Image switch; the PNG stays required. The lead figure (first under the summary) stays an image. Uploads to `/network/` are capped at about 1 MB on the beta.
 
-- `areas` (a `.geojson`/`.json` FeatureCollection of polygons) and `points` (of points), on the
-  site's base map, fitted to the data: `{"kind": "areas", "name": "ward", "value": "stress",
-  "bins": [1, 2, 3], "colors": ["#1a9850", "#fee08b", "#d73027"], "labels": ["Calm", "Busy",
-  "Very busy"], "extra": ["trips"], "unit": ""}`. `bins` are ascending lower edges: a value takes
-  the color of the last edge it reaches (below the first, the first's). `labels` (the legend,
-  one per bin), `extra` (up to 4 more properties a tap shows) and `unit` are optional; `points`
-  also take `size`, a numeric property that sizes each dot.
-- `bars` (a `.csv` with a header row, or `.json`, a list of objects): grouped horizontal bars,
-  `{"kind": "bars", "category": "place", "series": [{"key": "before", "label": "Before", "color":
-  "#9ca3af"}, {"key": "after", "label": "After", "color": "#15803d"}], "unit": "trips"}`.
-
-The connector takes them as `figures[].data_file` and `figures[].view` and refuses a bad view
-with the reason; the admin checks it on save. A figure whose data file has not come yet is just
-its picture. **Size:** the beta's edge caps uploads to `/network/` at about 1 MB today, so a data
-file over ~1 MB fails to send until that is raised; simplify the shapes first.
+- `areas` (GeoJSON polygons): `{"kind": "areas", "name": "ward", "value": "stress", "bins": [1, 2, 3], "colors": ["#1a9850", "#fee08b", "#d73027"]}`
+- `points` (GeoJSON points; `size` sizes the dots): `{"kind": "points", "name": "stop", "value": "trips", "size": "trips", "bins": [0, 100], "colors": ["#9ca3af", "#15803d"]}`
+- `bars` (CSV or JSON rows): `{"kind": "bars", "category": "place", "series": [{"key": "after", "label": "After", "color": "#15803d"}]}`
 
 ## The app's service worker: updates, rollback and the kill switch
 

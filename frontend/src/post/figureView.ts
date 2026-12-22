@@ -3,7 +3,7 @@
  * owner, 2026-12-22: "Can these images be made interactive as well, with the option to keep and see the static
  * image?"). A figure that names one of the post's data files and a view of it gets an Image / Interactive switch: the
  * live view shows by default once it is drawn, and the picture, which is all a reader without script sees, is the
- * Image choice. A tap (or a hover, or a bar's focus) puts the numbers in the line under the view.
+ * Image choice. A tap or click (or Enter on a bar) puts the numbers in the line under the view.
  *
  *   areas   GeoJSON polygons colored by a numeric property in bins, on the site's base map (figureMap.ts)
  *   points  GeoJSON points as dots colored the same way, sized by another property
@@ -110,6 +110,30 @@ export function readout(props: Properties | null, view: BinnedView): string {
   return parts.join(" · ");
 }
 
+/** A dot's radius in px, smallest to largest by its size property: our default. */
+const DOT_MIN = 5;
+const DOT_MAX = 18;
+
+/** A map figure's features (figureMap.ts) with what draws each (its color, a dot's radius by the square root of its size) and their index. */
+export function paintedFeatures(data: GeoCollection, view: BinnedView): GeoCollection {
+  // Features with no geometry go first, so each size (and index) is its own drawn feature's.
+  const drawn = data.features.filter((f) => f.geometry);
+  const sizes = view.size ? drawn.map((f) => Math.max(0, asNumber(f.properties?.[view.size!]) ?? 0)) : [];
+  const top = Math.max(0, ...sizes);
+  return {
+    type: "FeatureCollection",
+    features: drawn.map((f, i) => ({
+      ...f,
+      properties: {
+        ...(f.properties ?? {}),
+        __i: i,
+        __color: colorFor(f.properties?.[view.value], view.bins, view.colors),
+        __r: view.size && top > 0 ? DOT_MIN + (DOT_MAX - DOT_MIN) * Math.sqrt(sizes[i] / top) : 8,
+      },
+    })),
+  };
+}
+
 /** A CSV document as rows keyed by its header row's names. Quoted fields may hold commas, quotes ("") and new lines. */
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
@@ -171,7 +195,8 @@ export function barReadout(row: BarRow, view: BarsView): string {
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-const WIDTH = 640;
+/** The chart's narrowest width in px: below it the bars are drawn at this width and scaled down. */
+const MIN_WIDTH = 300;
 const LABEL_H = 22;
 const BAR_H = 16;
 const BAR_GAP = 3;
@@ -184,46 +209,64 @@ function svg<K extends keyof SVGElementTagNameMap>(doc: Document, tag: K, attrs:
   return el;
 }
 
-/** Grouped horizontal bars, each category's name above its bars so a phone's width is the bars'. Each category is one
- * stop for the keyboard: its focus, a tap or a hover shows its numbers. */
+/** Grouped horizontal bars, each category's name above its bars so a phone's width is the bars'. The drawing is as
+ * wide as `host` (at least MIN_WIDTH), so its text stays its own size on a phone, and is drawn again when that width
+ * changes. Each category is one stop for the keyboard, named with its numbers; a tap anywhere on its row, Enter or
+ * Space puts them in the line under the chart (not focus or hover, which would announce them twice). */
 export function drawBars(doc: Document, host: HTMLElement, rows: readonly BarRow[], view: BarsView, show: (text: string) => void): void {
   const top = Math.max(0, ...rows.flatMap((r) => r.values.map((v) => v ?? 0)));
-  const scale = top > 0 ? (WIDTH - VALUE_W) / top : 0;
   const rowH = LABEL_H + view.series.length * (BAR_H + BAR_GAP) + ROW_GAP;
-  const chart = svg(doc, "svg", { viewBox: `0 0 ${WIDTH} ${Math.max(rowH * rows.length, 1)}`, role: "group" });
-  rows.forEach((row, r) => {
-    const y0 = r * rowH;
-    const words = barReadout(row, view);
-    const group = svg(doc, "g", { class: "bar", tabindex: 0, role: "button", "aria-label": words });
-    const name = svg(doc, "text", { x: 0, y: y0 + 16, "font-size": 15, "font-weight": 700 });
-    name.textContent = row.category;
-    group.append(name);
-    view.series.forEach((s, i) => {
-      const v = row.values[i];
-      const y = y0 + LABEL_H + i * (BAR_H + BAR_GAP);
-      const w = Math.max(v && v > 0 ? v * scale : 0, v ? 2 : 0);
-      group.append(svg(doc, "rect", { x: 0, y, width: w, height: BAR_H, rx: 2, fill: s.color }));
-      const label = svg(doc, "text", { x: w + 6, y: y + BAR_H - 3, "font-size": 13 });
-      label.textContent = v === null ? "–" : formatNumber(v);
-      group.append(label);
+  let chosen = -1;
+  let drawnWidth = 0;
+  const draw = () => {
+    // Put away (the Image choice), the box has no width: keep the last drawing.
+    if (drawnWidth && !host.clientWidth) return;
+    const width = Math.max(MIN_WIDTH, Math.round(host.clientWidth || 0));
+    if (width === drawnWidth) return;
+    drawnWidth = width;
+    const focused = [...host.querySelectorAll(".bar")].indexOf(doc.activeElement as Element);
+    const scale = top > 0 ? (width - VALUE_W) / top : 0;
+    const chart = svg(doc, "svg", { viewBox: `0 0 ${width} ${Math.max(rowH * rows.length, 1)}`, role: "group" });
+    const groups = rows.map((row, r) => {
+      const y0 = r * rowH;
+      const words = barReadout(row, view);
+      const group = svg(doc, "g", { class: r === chosen ? "bar on" : "bar", tabindex: 0, role: "button", "aria-label": words });
+      // The whole row, blank space too, is the tap target.
+      group.append(svg(doc, "rect", { class: "hit", x: 0, y: y0, width, height: rowH, fill: "#000", "fill-opacity": 0 }));
+      const name = svg(doc, "text", { x: 0, y: y0 + 16, "font-size": 15, "font-weight": 700 });
+      name.textContent = row.category;
+      group.append(name);
+      view.series.forEach((s, i) => {
+        const v = row.values[i];
+        const y = y0 + LABEL_H + i * (BAR_H + BAR_GAP);
+        const w = Math.max(v && v > 0 ? v * scale : 0, v ? 2 : 0);
+        group.append(svg(doc, "rect", { x: 0, y, width: w, height: BAR_H, rx: 2, fill: s.color }));
+        const label = svg(doc, "text", { x: w + 6, y: y + BAR_H - 3, "font-size": 13 });
+        label.textContent = v === null ? "–" : formatNumber(v);
+        group.append(label);
+      });
+      const choose = () => {
+        chart.querySelectorAll(".bar.on").forEach((el) => el.classList.remove("on"));
+        group.classList.add("on");
+        chosen = r;
+        show(words);
+      };
+      group.addEventListener("click", choose);
+      group.addEventListener("keydown", (event) => {
+        if ((event as KeyboardEvent).key === "Enter" || (event as KeyboardEvent).key === " ") {
+          event.preventDefault();
+          choose();
+        }
+      });
+      chart.append(group);
+      return group;
     });
-    const choose = () => {
-      chart.querySelectorAll(".bar.on").forEach((el) => el.classList.remove("on"));
-      group.classList.add("on");
-      show(words);
-    };
-    group.addEventListener("click", choose);
-    group.addEventListener("mouseenter", choose);
-    group.addEventListener("focus", choose);
-    group.addEventListener("keydown", (event) => {
-      if ((event as KeyboardEvent).key === "Enter" || (event as KeyboardEvent).key === " ") {
-        event.preventDefault();
-        choose();
-      }
-    });
-    chart.append(group);
-  });
-  host.append(chart);
+    host.replaceChildren(chart);
+    if (focused >= 0) groups[focused]?.focus();
+  };
+  draw();
+  const Resize = (doc.defaultView as (Window & typeof globalThis) | null)?.ResizeObserver;
+  if (Resize) new Resize(() => draw()).observe(host);
 }
 
 function legend(doc: Document, items: { color: string; label: string }[]): HTMLElement {
@@ -299,8 +342,9 @@ export async function enhanceFigure(figure: HTMLElement, options: FigureOptions 
       box.className = "figure-bars";
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", img?.alt ?? "");
-      drawBars(doc, box, rows, view, show);
+      // On the page before it is drawn, so the chart takes the box's width.
       host.append(legend(doc, view.series.map((s) => ({ color: s.color, label: s.label }))), box, tip);
+      drawBars(doc, box, rows, view, show);
     } else if (view.kind === "areas" || view.kind === "points") {
       const data = asCollection(text);
       if (!data || data.features.length === 0) throw new Error("no features");
