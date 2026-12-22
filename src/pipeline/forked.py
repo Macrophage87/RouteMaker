@@ -81,6 +81,10 @@ MIN_PARALLEL_ITEMS = 5_000
 _task: Callable[[int, int], object] | None = None
 # Set in a child, so a task that itself calls `map_slices` runs serially there.
 _in_child = False
+# `run_apart` forks only while this is True. The test suite turns it off
+# (tests/conftest.py): it keeps the override files' parse for the whole session, which
+# a child's parse would not fill, and every rebuild test would read them again.
+RUN_APART = True
 
 
 def can_fork() -> bool:
@@ -143,6 +147,23 @@ def slices(count: int, pieces: int) -> list[tuple[int, int]]:
     return out
 
 
+def run_apart(task: Callable[[], T], deadline: float | None = None) -> T:
+    """`task()` in one forked child, its answer pickled back (with `map_slices`' signal,
+    deadline and failure handling); here where fork is not available, in a child, or with
+    `RUN_APART` off.
+
+    For a step that reads large files to get a small answer (the override files, ~460 MB
+    of JSON, for the rows' fingerprints and the facts-changed report): parsed here, the
+    documents' millions of small objects would be freed when the step ends but the
+    memory would stay with the process, its arenas pinned by the long-lived objects
+    allocated among them (the standing-set lens, 2026-12-22, measured +320 MB kept for
+    the facts-changed report alone). Parsed in a child, they go with the child. `task`
+    must write nothing this process reads afterwards except through its return value."""
+    if not RUN_APART or _in_child or not can_fork():
+        return task()
+    return _fan_out(lambda _start, _stop: task(), [(0, 1)], 1, deadline, time.monotonic)[0]
+
+
 def map_slices(
     task: Callable[[int, int], T],
     count: int,
@@ -162,13 +183,24 @@ def map_slices(
     when it passes, the children are killed and `RebuildTimedOut` is raised. Any failure
     (a child's error, a dead child's `BrokenProcessPool`) kills the remaining children
     before it reaches the caller. `workers` is capped by `worker_cap`."""
-    global _task
     if min_items is None:
         min_items = MIN_PARALLEL_ITEMS
     workers = worker_cap(workers)
     if workers <= 1 or count < max(min_items, 2) or _in_child or not can_fork():
         return [task(0, count)]
     parts = slices(count, workers * SLICES_PER_WORKER)
+    return _fan_out(task, parts, workers, deadline, clock)
+
+
+def _fan_out(
+    task: Callable[[int, int], T],
+    parts: list[tuple[int, int]],
+    workers: int,
+    deadline: float | None,
+    clock: Callable[[], float],
+) -> list[T]:
+    """`task` over `parts` in up to `workers` forked children, in order (`map_slices`)."""
+    global _task
     _task = task
     gc.freeze()
     try:

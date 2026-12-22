@@ -96,6 +96,7 @@ from . import (
     discrepancies,
     elevation,
     extract,
+    forked,
     graph_pool,
     hazard_layer,
     known_roads,
@@ -176,6 +177,17 @@ TRACK_REPORT_NAME = "track-closures.csv"
 # Every unpaved or trail-class way inside a National Park Service unit, closed or left open
 # (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
 NPS_REPORT_NAME = "nps-closures.csv"
+
+
+def shared_values() -> Callable:
+    """`shared(value)`: the first value equal to `value` this table was given, so equal
+    immutable values held per way (a classification's rule and its assumed and sourced
+    inputs) are one object rather than one each (the standing-set lens, 2026-12-22: a
+    rule built by concatenation is a new string on every way). Equal, so nothing that
+    reads them can tell; local to one stage, so the table goes with it (`sys.intern`
+    would keep every value for the worker's life)."""
+    table: dict = {}
+    return lambda value: table.setdefault(value, value)
 
 
 def write_reports(work_dir: Path, files: dict[str, str], what: str) -> None:
@@ -1351,10 +1363,33 @@ class RebuildContext:
             "golf_ways",
             "track_ways",
             "nps_ways",
+            # Read last by VALIDATE_SEGMENTS (the rating sentinels) and APPLY_OVERRIDES.
+            "formula_by_way",
+            "dc_report_rows",
+            "sidewalk_rides",
+            "sidewalk_last_resort",
+            "sidewalk_sidepaths",
+            "sidewalk_links",
+            "no_public_traffic_sidewalks",
+            "calm_road_bike_sidewalks",
+            "street_links",
+            "short_paths_hidden",
+            "short_paths_declutter",
+            "trail_link_sidewalks",
         ):
             setattr(self, name, type(getattr(self, name))())
         self.reference = None
+        self.sidewalk_sets = None
         gc.collect()
+
+    def release_unread(self, *names: str) -> None:
+        """Let go of `names` now, where no later stage reads them: only in the worker
+        (`release_after_classification`), so a test can still read a whole run's context.
+        Each is set to an empty value of its type, as `release_classification` does."""
+        if not self.release_after_classification:
+            return
+        for name in names:
+            setattr(self, name, type(getattr(self, name))())
 
     def require_reference(self) -> ReferenceData:
         if self.reference is None:
@@ -3772,6 +3807,16 @@ def build_handlers(
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known
         # because a street is smoothed within its own jurisdiction.
         smoothed_rule: set[int] = set()
+        # Equal values each way's result holds, stored once (`shared_values`).
+        shared = shared_values()
+
+        def shared_parts(result):
+            """`result` holding the table's objects for its rule and assumed inputs."""
+            rule, assumed = shared(result.rule), shared(result.assumed)
+            if rule is result.rule and assumed is result.assumed:
+                return result
+            return replace(result, rule=rule, assumed=assumed)
+
         if context.smooth_volume:
             context.aadt_raw_by_way = dict(context.aadt_by_way)
             context.aadt_by_way, context.smoothing_report = aadt_smoothing.smooth(
@@ -3879,9 +3924,14 @@ def build_handlers(
                 # DDOT's or VDOT's where a count layer reached the way, the
                 # block's only where none did.
                 sources = {**overlaid.sources, "aadt": agency_roads.aadt_source(match)}
-                context.road_attr_sources[way.osm_id] = (
-                    *sorted(sources.items()),
-                    *(("blocks", block) for block in facts.blocks[:MAX_RECORDED_BLOCKS]),
+                context.road_attr_sources[way.osm_id] = shared(
+                    tuple(
+                        shared(pair)
+                        for pair in (
+                            *sorted(sources.items()),
+                            *(("blocks", block) for block in facts.blocks[:MAX_RECORDED_BLOCKS]),
+                        )
+                    )
                 )
                 if overlaid.disagreements:
                     context.road_disagreements[way.osm_id] = overlaid.disagreements
@@ -3950,6 +4000,7 @@ def build_handlers(
                 )
                 if facts.agency == agency_roads.DC_AGENCY and state_of.get(way.osm_id) == "DC":
                     reported.append((way, tags, match, overlaid))
+            context.stress_by_way[way.osm_id] = shared_parts(context.stress_by_way[way.osm_id])
         ratings_of = apply_agency_ratings(laned)
         # The RL-3 roads with the agency's level beside the formula's, for the owner
         # (`agency_lts.PAINTED_LANE_REPORT_NAME`), read before the corridors and rows.
@@ -4045,6 +4096,11 @@ def build_handlers(
                 "curated bike lanes not applied (a cycleway tag now, or no such way): %s",
                 unused_lanes,
             )
+        # Read by nothing after this stage: the agency's counts before smoothing (each
+        # smoothed `Match` carries its `raw_aadt`, and its result the count as
+        # `volume_aadt`), the sources (each result holds its own), and the disagreements
+        # (counted above).
+        context.release_unread("aadt_raw_by_way", "road_attr_sources", "road_disagreements")
 
     @stage_timing.step
     def write_discrepancy_report(
@@ -4204,9 +4260,24 @@ def build_handlers(
         lanes, count, bike facility) moved since the row was rated (`pipeline.rated_facts`).
         The road keeps our level (the owner, 2026-11-12: "Keep our level, queue it for you");
         the list feeds Review's "Facts changed since rated". A report, not the stage's output:
-        it never fails the rebuild."""
+        it never fails the rebuild.
+
+        The stored facts are read in a forked child (`forked.run_apart`), only the pinned
+        ways' coming back: `rated_facts.load` parses every override file (~460 MB of JSON),
+        and parsed here that memory stayed with the worker for the rest of the rebuild (the
+        standing-set lens, 2026-12-22). The child reads no way, so it copies few pages."""
         try:
-            stored = rated_facts.follow_rematch(rated_facts.load(), rematch_report.entries)
+            pinned = before_rows.keys()
+            stored = forked.run_apart(
+                lambda: {
+                    w: r
+                    for w, r in rated_facts.follow_rematch(
+                        rated_facts.load(), rematch_report.entries
+                    ).items()
+                    if w in pinned
+                },
+                deadline=context.deadline,
+            )
             # Only while the row the facts came from is the one applied: a road re-rated in
             # the road panel or Review, or pinned by another file's row, is not compared with
             # facts it was never rated from (review of #1183).
@@ -4261,6 +4332,8 @@ def build_handlers(
                     unchecked,
                     len(before_rows),
                 )
+        except RebuildTimedOut:
+            raise
         except Exception:
             logger.warning("facts changed since rated: report not written", exc_info=True)
 
@@ -4475,6 +4548,8 @@ def build_handlers(
             rematch_report=rematch_report,
         )
         logger.info("%s", context.override_report.summary())
+        # The DC-against-OSM rows' last reader is `write_newer_osm_report` above.
+        context.release_unread("dc_report_rows")
 
     def insert_border_nodes() -> None:
         allocator = borders.SyntheticNodeIds.for_chunk(chunks.WHOLE_MAP_SLOT)
