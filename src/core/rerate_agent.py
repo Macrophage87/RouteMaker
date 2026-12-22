@@ -32,7 +32,8 @@ read by hand.
 - **Applied.** The owner, 2026-12-22: "Let's have it change when that's the case, but be
   logged". Agreed drafts go on the live map as stress edits with no person (`apply_agreed`),
   unless the road's facts or level changed since; a beta map update that drops one is answered
-  the next night (`_safety_net`). `manage.py rerate_drafts --export` takes them to home.
+  the next night (`_safety_net`). Each new level is posted to Discord (core.rating_feed).
+  `manage.py rerate_drafts --export` takes them to home.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
   said in the run line. A road whose asks fail is tried again the next night, at most
@@ -57,7 +58,7 @@ from pathlib import Path
 
 from django.utils import timezone
 
-from . import closure_agent, rated_facts_live, stress_edits, stress_review
+from . import closure_agent, rated_facts_live, rating_feed, stress_edits, stress_review
 from .models import BikeshareFeedCache, Override, RerateDraft, ReviewItem, ReviewRuling
 
 log = logging.getLogger(__name__)
@@ -903,6 +904,7 @@ class Tally:
 
         self.applied = 0
         self.again = 0
+        self.unposted = 0  # changes Discord did not take (core.rating_feed)
         self.held: Counter = Counter()
 
     def line(self) -> str:
@@ -911,6 +913,7 @@ class Tally:
             f"applied {self.applied} to the map"
             + (f", {self.again} again after a map update" if self.again else "")
             + (f"; held {sum(self.held.values())} ({why})" if self.held else "")
+            + (f"; {self.unposted} not posted to Discord" if self.unposted else "")
         )
 
 
@@ -1008,52 +1011,59 @@ def apply_agreed(
     if not stress_review._table_exists(schema) or not stress_edits.edit_columns(schema):
         return "applied 0 (no live map)"
     _safety_net(schema, now, tally)
-    for draft in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("id"):
-        if tally.applied >= APPLY_PER_NIGHT:
-            tally.held["the nightly cap"] += 1
-            continue
-        if step_of(draft.level) is None or not draft.ways:
-            tally.held["not a level"] += 1
-            continue
-        mine = _pinned(draft.osm_way_id)
-        if mine is not None and _ours(_value_adjustment(mine.value), draft):
-            # Applied before the run could say so (a run cut short after the edit committed).
-            edit = mine.edits.order_by("-id").first()
-            _mark_applied(draft, edit.pk if edit else None, now)
-            tally.applied += 1
-            continue
-        changed = _changed_ways(draft)
-        if changed:
-            RerateDraft.objects.filter(pk=draft.pk).update(status=RerateDraft.Status.REPLACED)
+    applied: list[RerateDraft] = []
+    try:
+        for draft in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("id"):
+            if tally.applied >= APPLY_PER_NIGHT:
+                tally.held["the nightly cap"] += 1
+                continue
+            if step_of(draft.level) is None or not draft.ways:
+                tally.held["not a level"] += 1
+                continue
+            mine = _pinned(draft.osm_way_id)
+            if mine is not None and _ours(_value_adjustment(mine.value), draft):
+                # Applied before the run could say so (a run cut short after the edit committed).
+                edit = mine.edits.order_by("-id").first()
+                _mark_applied(draft, edit.pk if edit else None, now)
+                tally.applied += 1
+                applied.append(draft)
+                continue
+            changed = _changed_ways(draft)
+            if changed:
+                RerateDraft.objects.filter(pk=draft.pk).update(status=RerateDraft.Status.REPLACED)
+                log.info(
+                    "re-rate agent: draft %s not applied: ways %s changed level since",
+                    draft.pk,
+                    changed,
+                )
+                tally.held["level changed since"] += 1
+                continue
+            if facts_moved(schema, draft):
+                tally.held["facts moved"] += 1
+                continue
+            if not draft.was:
+                draft.was = {str(w): getattr(_pinned(w), "value", None) for w in draft.ways}
+                draft.save(update_fields=["was"])
+            try:
+                edit = _apply(draft, schema, list(draft.ways), now)
+            except stress_edits.EditRefused as error:
+                log.info("re-rate agent: draft %s not applied (%s)", draft.pk, error.message)
+                tally.held["refused"] += 1
+                continue
+            _mark_applied(draft, edit.pk, now)
+            old = "none" if draft.old_step is None else f"{draft.old_step:g}"
             log.info(
-                "re-rate agent: draft %s not applied: ways %s changed level since",
+                "re-rate agent: draft %s applied: way %s %s, LTS %s -> %s (edit %s)",
                 draft.pk,
-                changed,
+                draft.osm_way_id,
+                draft.name or "unnamed",
+                old,
+                draft.level,
+                edit.pk,
             )
-            tally.held["level changed since"] += 1
-            continue
-        if facts_moved(schema, draft):
-            tally.held["facts moved"] += 1
-            continue
-        if not draft.was:
-            draft.was = {str(w): getattr(_pinned(w), "value", None) for w in draft.ways}
-            draft.save(update_fields=["was"])
-        try:
-            edit = _apply(draft, schema, list(draft.ways), now)
-        except stress_edits.EditRefused as error:
-            log.info("re-rate agent: draft %s not applied (%s)", draft.pk, error.message)
-            tally.held["refused"] += 1
-            continue
-        _mark_applied(draft, edit.pk, now)
-        old = "none" if draft.old_step is None else f"{draft.old_step:g}"
-        log.info(
-            "re-rate agent: draft %s applied: way %s %s, LTS %s -> %s (edit %s)",
-            draft.pk,
-            draft.osm_way_id,
-            draft.name or "unnamed",
-            old,
-            draft.level,
-            edit.pk,
-        )
-        tally.applied += 1
+            tally.applied += 1
+            applied.append(draft)
+    finally:
+        # Also when the loop is cut short: what it applied stands and is never applied again.
+        tally.unposted += rating_feed.post(applied, schema)
     return tally.line()

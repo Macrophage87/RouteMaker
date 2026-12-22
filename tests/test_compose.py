@@ -472,6 +472,8 @@ NOT_DELIVERED_TO_THE_API: dict[str, tuple[str, ...] | None] = {
     # worker alone.
     "CLOSURE_FEED_BOT_TOKEN": ("worker",),
     "CLOSURE_FEED_CHANNEL": ("worker",),
+    # The re-rate agent's posts by the same bot (core.rating_feed).
+    "RATING_CHANGES_CHANNEL": ("worker",),
 }
 
 
