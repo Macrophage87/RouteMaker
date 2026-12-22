@@ -3452,9 +3452,13 @@ being eight slow passes:
   in the rebuild's own process, as before.
 
 More writers is more memory. With N writers, N+1 variants' arguments are in flight
-at once (N being written and one being worked out), each about 1.2 KB per way of the
-source as a dict in the rebuild plus a pickled copy handed to its writer. That figure
-is an estimate, not measured on a box.
+at once (N being written and one being worked out). Ways whose tag changes are the
+same share one dict (`extract.TagSets`, a few thousand distinct sets for millions of
+ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
+(`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
+writers, the whole write step adds about 0.35 KB a way over what the rebuild already
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22,
+reports/build-memory-2026-12-22/inject-tags); not yet measured on a box.
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -10594,8 +10598,14 @@ the defaults, so build those here.
    dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
    `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
    run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
-   does not fill run by run, and before it fetches, a run checks the box has room (four times its
-   inputs; a numbered FAIL line says how much is missing). A failed run deletes nothing. A failure to delete is a warning in the log:
+   does not fill run by run: that bulk, but not the dump, goes as soon as the new run has fetched
+   its inputs (step prune-early), not after its upload, and the restore deletes the earlier runs'
+   graph folders under `DATA_ROOT/tiles` with their database (the box serves nothing; build
+   memory, 2026-12-22; `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages
+   from, stay). So a run that fails after its fetch has already deleted the older finished runs'
+   `out/`, `beta/` and input tars from the box; they remain in S3 until its 14-day lifecycle rule
+   expires them. Before it fetches, a run checks the box has room (four times its
+   inputs; a numbered FAIL line says how much is missing). A failed run deletes no dump. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
    a new run the newest copy in S3 is gone too; the box's copy stays. To keep it in S3, the
