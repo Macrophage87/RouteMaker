@@ -11692,6 +11692,15 @@ class JunctionRoadOut(Schema):
         default_factory=list,
         description="The directions it leaves the junction by, degrees from north (the drawing).",
     )
+    no_entry: list[float] = Field(
+        default_factory=list,
+        description="Its arms a bike may not ride in by toward the junction (a one-way), as the "
+        "router says; empty where it does not say.",
+    )
+    no_exit: list[float] = Field(
+        default_factory=list,
+        description="Its arms a bike may not ride out along away from the junction.",
+    )
     facts: list[RoadFactOut] = Field(
         description="The road panel's facts the level reads, each a record or an estimate."
     )

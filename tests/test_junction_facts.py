@@ -236,6 +236,46 @@ def test_an_all_way_stop_is_told_from_a_stop_sign(
     assert get(client).json()["control_key"] == "stop"
 
 
+def leaving(way, heading, bicycle=True):
+    """A router edge of `way` starting at the node, heading `heading`."""
+    return {
+        "edge_info": {"way_id": way, "names": []},
+        "edge": {"classification": {"use": "road"}, "access": {"bicycle": bicycle, "car": True}},
+        "correlated_lon": NODE[0],
+        "correlated_lat": NODE[1],
+        "percent_along": 0.0,
+        "heading": heading,
+    }
+
+
+@db
+def test_the_arms_a_bike_may_not_ride_in_or_out_by(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    """A movement with no rating is impossible only where the way in or out cannot be ridden:
+    the router's bicycle edges say which arm of a one-way is in only and which out only."""
+    live, _ = segment_schemas
+    rater()
+    # A two-way street west to east, and a one-way running north away from the junction.
+    insert(live, 101, [east(NODE, -100), NODE, east(NODE, 100)], stress_tier=3)
+    insert(live, 103, [NODE, north(NODE, 100)], stress_tier=1, road_oneway=True)
+    two_way = [arriving(101, 90), leaving(101, 270), arriving(101, 270), leaving(101, 90)]
+    # Northbound out is open; the edge back in toward the junction is closed to bicycles.
+    one_way = [leaving(103, 0), {**arriving(103, 180), "edge": {"access": {"bicycle": False}}}]
+    router.answers = {"bicycle": [*two_way, *one_way]}
+    main, side = get(client).json()["roads"]
+    assert (main["no_entry"], main["no_exit"]) == ([], [])
+    assert (side["arms"], side["no_entry"], side["no_exit"]) == ([0], [0], [])
+    # A contraflow (`oneway:bicycle=no`): the router lets bicycles in, so nothing is blocked.
+    router.answers = {"bicycle": [*two_way, leaving(103, 0), arriving(103, 180)]}
+    assert get(client).json()["roads"][1]["no_entry"] == []
+    # A silent router says nothing, so the card claims nothing.
+    router.down = True
+    assert get(client).json()["roads"][1]["no_entry"] == []
+
+
 @db
 def test_a_signal_s_key_and_none_mapped(client, segment_schemas, router) -> None:  # noqa: F811
     rater(control="signal")

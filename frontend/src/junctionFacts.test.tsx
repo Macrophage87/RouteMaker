@@ -83,15 +83,58 @@ test("at a T the side street has nowhere to cross to, and only the lefts with a 
   assert.ok(!arrows.some((a) => a.move === "left" && a.from === 270));
 });
 
-test("a movement the roads allow but the ratings leave out is drawn as not possible, and said so", async () => {
+test("an unrated move a one-way rules out is drawn and said as not possible, from that way only", async () => {
+  // 4th St one-way northbound: no riding in from its north arm, nor out along its south arm.
+  const roads = [FACTS.roads[0], { ...FACTS.roads[1], no_entry: [0], no_exit: [180] }];
   const moves = J.moves.filter((m) => m.move !== "left");
-  const lefts = junctionArrows(FACTS.roads, moves).filter((a) => a.move === "left");
-  assert.equal(lefts.length, 4);
-  assert.ok(lefts.every((a) => a.level === null));
+  const card = ratedMapCardBody({ ...J, moves });
+  await attachJunctionFacts(card, J, moves, null, undefined, answering({ ...FACTS, roads }));
+  // The left in from the north, and the left off Rhode Island into the south arm: a grey dashed arrow with a cross.
+  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 2);
+  const label = (heading: string) =>
+    [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").find((l) => l.startsWith(heading)) ?? "";
+  assert.match(label("Heading south"), /Left turn onto or off Rhode Island Ave NE: not possible here/);
+  // Northbound the left is legal, only unrated: not drawn, not called impossible.
+  assert.doesNotMatch(label("Heading north"), /Left turn/);
+  // Some lefts can be made, so the list does not say the left is impossible.
+  assert.doesNotMatch(card.querySelector(".junction-card-moves")?.textContent ?? "", /not possible/);
+});
+
+test("an unrated move every way in rules out is said in the list", async () => {
+  const roads = [{ ...FACTS.roads[0], no_entry: [90, 270], no_exit: [90, 270] }, FACTS.roads[1]];
+  const moves = J.moves.filter((m) => m.move !== "left");
+  const card = ratedMapCardBody({ ...J, moves });
+  await attachJunctionFacts(card, J, moves, null, undefined, answering({ ...FACTS, roads }));
+  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn onto or off Rhode Island Ave NE: not possible here/);
+});
+
+test("an unrated left the roads allow both ways is not drawn and not called impossible", async () => {
+  const moves = J.moves.filter((m) => m.move !== "left");
   const card = ratedMapCardBody({ ...J, moves });
   await attachJunctionFacts(card, J, moves, null, undefined, answering(FACTS));
-  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 4, "a grey dashed arrow with a cross");
-  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn onto or off Rhode Island Ave NE: not possible here/);
+  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 0);
+  assert.equal(card.querySelectorAll(".junction-arrow-left").length, 0);
+  assert.doesNotMatch(card.textContent ?? "", /not possible/);
+  const labels = [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").join(" ");
+  assert.doesNotMatch(labels, /Left turn|not possible/);
+});
+
+test("a trail ending at a road in a T, rated as a crossing, is shown as the left onto or off the road", async () => {
+  // Beach Dr NW with a car-free path ending at it from the east: the raters filed its turn as `cross`.
+  const roads = [road("Beach Drive Northwest", 2, [0, 180]), { ...road("Bingham Drive Northwest", 1, [90]), path: true }];
+  const moves = [
+    { move: "cross" as const, level: 1.5 },
+    { move: "along" as const, level: 1 },
+  ];
+  const card = ratedMapCardBody({ ...J, level: 1.5, moves });
+  await attachJunctionFacts(card, J, moves, null, undefined, answering({ ...FACTS, roads }));
+  const list = card.querySelector(".junction-card-moves")?.textContent ?? "";
+  assert.match(list, /Left turn onto or off Beach Dr NW: LTS 1\.5/);
+  assert.doesNotMatch(list, /Straight across|not possible/);
+  assert.equal(card.querySelectorAll(".junction-arrow-cross").length, 0);
+  assert.ok(card.querySelectorAll(".junction-arrow-left:not(.junction-arrow-impossible)").length > 0, "drawn as lefts");
+  const labels = [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").join(" ");
+  assert.match(labels, /Heading west, Bingham Drive Northwest: Left turn onto or off Beach Dr NW LTS 1\.5/);
 });
 
 test("the drawing opens on the hardest movement's way in, a tap shows another way's; a compass rose and the road names", async () => {

@@ -92,6 +92,8 @@ V440 = RELEASE >= (0, 44, 0)
 V450 = RELEASE >= (0, 45, 0)
 # v0.46.0 (v460.py): a stop's card shows the agency's live arrivals (the owner, 2026-12-20).
 V460 = RELEASE >= (0, 46, 0)
+# v0.47.0 (v470.py): a junction card's unrated movement is not called impossible unless a one-way rules it out.
+V470 = RELEASE >= (0, 47, 0)
 # #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
 RESUME_JOIN = V152
 # v0.13.0 (#570): Purple Line construction closures, read by hand.
