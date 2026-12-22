@@ -64,7 +64,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-09", "December 9, 2026")
+LAST_UPDATED = ("2026-12-22", "December 22, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -203,7 +203,9 @@ SECTIONS: list[tuple[str, str]] = [
             "Mass Ride sharing. The server answers "
             "and does not store it, except places you choose to save or share and ride sharing "
             "(below). A route planned from where you are is kept in the server’s memory for "
-            "2 minutes at most, so asking for it again is quick, and is then forgotten."
+            "2 minutes at most, so asking for it again is quick, and is then forgotten. Your "
+            "device keeps where you last were, to about 0.6 mi (1 km), so the map opens there; "
+            "it is never sent."
         )
         + _p(
             "A route’s link holds its points, so a route planned from your location carries "

@@ -741,6 +741,8 @@ test("privacy: the location state reaches only the note, the hint and the circle
     // Go's look-up again reads only the fix's accuracy, to know whether it is rough (goRoughDue).
     /const hereRef = useRef\(here\);/,
     /hereRef\.current = here;/,
+    // Where the map opens next time (lib/openingView.ts): the point, rounded to about 1 km, kept on this device only.
+    /if \(here\) writeLastSpot\(here\.point\);/,
     // Search's bias: the point, rounded to about 1 km in searchBiasPoint, never the accuracy or the flag.
     /return searchBiasPoint\(here\?\.point, centre \? \[centre\.lng, centre\.lat\] : undefined, view\);/,
     // Go's Repair and Sights (v0.7.0): the nearest worked out on the device from the location Go has; the point goes nowhere.

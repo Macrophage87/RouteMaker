@@ -52,6 +52,7 @@ import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
+import { keepAreas, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -507,6 +508,10 @@ const GO_START_OWN = ((): { preset: PresetId; dials: Dials } | null => {
 })();
 // A spot link (`#at=lon,lat`, a rider suggestion's Discord post): the map opens there.
 const OPEN_AT = atFromHash(window.location.hash);
+// Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
+// areas, so it neither opens on DC nor holds the spot outside its pan limits.
+restoreAreas();
+const OPEN_NEAR = OPEN_AT ? null : readLastSpot();
 // A shared route's link (v0.7.0, "share the identical route"; lib/sharedRoutes.ts): the exact line it names is
 // read before the link's first plan is answered, so the line opens unchanged rather than planned again.
 // A link opened at its preview path (`/s/<id>`) or sent on from it (`/?route=<id>`) names the id there; the address
@@ -1237,6 +1242,10 @@ export function App() {
   // For Go's look-up again after a rough fix (goRoughAgain), which reads the fix's accuracy outside a render.
   const hereRef = useRef(here);
   hereRef.current = here;
+  // The map opens near here next time (lib/openingView.ts: to about 1 km, on this device only).
+  useEffect(() => {
+    if (here) writeLastSpot(here.point);
+  }, [here?.point]); // eslint-disable-line react-hooks/exhaustive-deps -- kept when the point moves, not its accuracy
   // Every point that came from a look-up, or a drag of one, for the link note (the start may be an earlier
   // one than `here`). Not capped: a few points of memory, and a cap could drop a start still in the plan.
   const [fromHere, setFromHere] = useState<LonLat[]>([]);
@@ -3034,14 +3043,17 @@ export function App() {
   }, []);
   // A location found before the map is ready is centred once it is (onReady).
   const centreWhenReady = useRef<LonLat | null>(null);
-  const flyToInView = (point: LonLat, zoom: number) => {
+  // `jump`: there at once, no flight (the map's first move to the rider: a flight from far away only costs time).
+  const flyToInView = (point: LonLat, zoom: number, jump = false) => {
     const map = mapRef.current;
     centreWhenReady.current = map ? null : point;
     if (!map) return;
     const bar = document.querySelector(".go-top")?.getBoundingClientRect().bottom ?? 0;
     const panel = panelRef.current?.getBoundingClientRect() ?? null;
     const offset = visibleCentreOffset(map.getContainer().getBoundingClientRect(), bar, panel, window.matchMedia(NARROW).matches);
-    map.flyTo({ center: point, zoom: Math.max(map.getZoom(), zoom), offset });
+    const to = { center: point, zoom: Math.max(map.getZoom(), zoom), offset };
+    if (jump) map.easeTo({ ...to, animate: false });
+    else map.flyTo(to);
   };
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its
@@ -3104,8 +3116,8 @@ export function App() {
         clearGoPending();
         routeGoRef.current(result.fix.point, true, pending.dest, pending.name, !!pending.pressed && !pending.said, pending.vias);
       } else {
-        // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet.
-        flyToInView(result.fix.point, 15);
+        // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet, at once.
+        flyToInView(result.fix.point, 15, true);
         // A rough fix says how rough: the circle's edge is off the screen at this zoom (a11y review, finding 4).
         announce(goStartSaid(result.fix.accuracyM));
       }
@@ -3124,7 +3136,7 @@ export function App() {
     setHere(fix);
     setGoStart(goHereStart(fix.point));
     setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
-    flyToInView(fix.point, 15);
+    flyToInView(fix.point, 15, true);
     announce(goStartSaid(fix.accuracyM));
     return true;
   };
@@ -7872,6 +7884,7 @@ export function App() {
         points={onBike || reviewing ? NO_POINTS : points}
         loopVias={loopVias}
         openAt={OPEN_AT}
+        openNear={OPEN_NEAR}
         pointWarnings={onBike || reviewing ? undefined : pointWarnings}
         route={riding && rideView ? rideView.route : reviewing || roaming ? null : shown}
         stale={riding ? false : stale || planEdited}
@@ -7954,12 +7967,14 @@ export function App() {
           mapRef.current = map;
           setMapReady(true);
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15);
+          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
           void fetchCoverage(window.location.origin).then((coverage) => {
             if (coverage) setMapDay(mapDataDay(coverage.properties));
             if (coverage && mapRef.current === map) {
               // The map's areas, as the API serves them: where a point is covered, and how far the map pans.
-              setCoverageRings(coverageRings(coverage));
+              const rings = coverageRings(coverage);
+              setCoverageRings(rings);
+              keepAreas(rings);
               // A map with a second area (Southwest Florida) has its beaches (lib/beaches.ts).
               if (coverageBoxes(coverage).length > 1) void loadBeaches(beachesUrl).then(setBeachData);
               const [w, s, e, n] = coverageEnvelope();
