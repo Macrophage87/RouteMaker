@@ -14,6 +14,12 @@ import {
   keptPacks,
   lastPackCheck,
   packCheckDue,
+  packOffer,
+  clearPackOffer,
+  dismissPackOffer,
+  isPhone,
+  packUpdateWay,
+  PACK_ASK_EVERY_MS,
   PACK_CHECK_EVERY_MS,
   PACK_RETRY_AFTER_FAIL_MS,
   packRetryWaiting,
@@ -40,7 +46,10 @@ Object.defineProperty(globalThis, "localStorage", {
     removeItem: (k: string) => void items.delete(k),
   },
 });
-beforeEach(() => items.clear());
+beforeEach(() => {
+  items.clear();
+  clearPackOffer();
+});
 
 const GRAPH = { v: 1, nodes: [-77000000, 38900000, -77001000, 38900000], edges: [0, 1, 87, 2, 0, -1], names: [] };
 const GZ = gzipSync(JSON.stringify(GRAPH));
@@ -343,16 +352,37 @@ test("Southwest Florida is its own pack, far off the home map, standing for noth
 // Keeping the backup current (the owner, 2026-12-14: "Then we need a way to refresh our backup"): a kept map rebuilt
 // since it was downloaded is downloaded again in the background when due, with no control to press.
 
-test("the check is due with a map kept, at most twice a day, and never on a data saver or mobile data", () => {
+test("the check is due with a map kept, at most twice a day", () => {
   const now = Date.UTC(2026, 11, 14, 12);
   assert.equal(packCheckDue(0, null, now), false, "nothing kept: nothing to refresh");
   assert.equal(packCheckDue(1, null, now), true, "never checked");
   assert.equal(packCheckDue(1, now - 60_000, now), false, "checked a minute ago");
   assert.equal(packCheckDue(1, now - PACK_CHECK_EVERY_MS, now), true);
   assert.equal(packCheckDue(1, now + 3_600_000, now), true, "the clock went back");
-  assert.equal(packCheckDue(1, null, now, { saveData: true }), false);
-  assert.equal(packCheckDue(1, null, now, { type: "cellular" }), false);
-  assert.equal(packCheckDue(1, null, now, { type: "wifi" }), true);
+});
+
+// The owner, 2026-12-20: "We should automatically update over wifi, or at least prompt for an update if out of date".
+test("by itself on Wi-Fi, a cable, or a computer that does not say; the rider is asked on mobile data, a data saver, or a phone that does not say", () => {
+  assert.equal(packUpdateWay({ type: "wifi" }, true), "auto");
+  assert.equal(packUpdateWay({ type: "ethernet" }, false), "auto");
+  assert.equal(packUpdateWay({ type: "cellular" }, true), "ask");
+  assert.equal(packUpdateWay({ type: "cellular" }, false), "ask", "a computer on a phone's hotspot that says so");
+  assert.equal(packUpdateWay({ type: "wifi", saveData: true }, true), "ask");
+  assert.equal(packUpdateWay(null, true), "ask", "an iPhone: no navigator.connection");
+  assert.equal(packUpdateWay(null, false), "auto", "Safari or Firefox on a computer");
+  assert.equal(packUpdateWay({ saveData: false }, false), "auto", "desktop Chrome: no type");
+  assert.equal(packUpdateWay({ type: "unknown" }, true), "ask");
+  assert.equal(packUpdateWay({ type: "unknown" }, false), "auto");
+});
+
+test("a phone or tablet, from its browser", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36";
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+  assert.equal(isPhone({ userAgent: iphone }), true);
+  assert.equal(isPhone({ userAgent: android }), true, "the Android app's WebView");
+  assert.equal(isPhone({ userAgent: mac, platform: "MacIntel", maxTouchPoints: 5 }), true, "an iPad, which says it is a Mac");
+  assert.equal(isPhone({ userAgent: mac, platform: "MacIntel", maxTouchPoints: 0 }), false);
 });
 
 test("a stale kept map is the same area with another checksum; one no pack stands for is left as it is", async () => {
@@ -420,4 +450,52 @@ test("after a failed download the background check waits an hour, so a lasting f
   assert.equal(packRetryWaiting(now - 60_000, now), true);
   assert.equal(packRetryWaiting(now - PACK_RETRY_AFTER_FAIL_MS, now), false);
   assert.equal(packRetryWaiting(now + 60_000, now), false, "a clock that went back does not hold the check");
+});
+
+test("on mobile data a rebuilt map is not downloaded: the rider is asked, the check is not counted, and Wi-Fi then updates at once", async () => {
+  const store = memoryStore();
+  const older = gzipSync(JSON.stringify({ ...GRAPH, names: ["Before the retag"] }));
+  const olderSha = createHash("sha256").update(older).digest("hex");
+  await downloadPack({ ...pack(await listed(), "dc-nova"), sha256: olderSha }, { ...(await listed()), buildId: "20261101T000000Z" }, async () => new Response(older), store);
+  items.delete("routemaker.regionPacksChecked");
+  const asked: string[] = [];
+  const server = (async (u: string) => {
+    asked.push(u);
+    return u.startsWith("/api/offline/packs") ? json(LISTED) : served(u);
+  }) as unknown as typeof fetch;
+  const now = Date.UTC(2026, 11, 14, 12);
+  assert.deepEqual(await refreshKeptPacks(server, store, now, { type: "cellular" }, true), []);
+  assert.deepEqual(asked, ["/api/offline/packs?preset=default"], "the list only, a few kilobytes");
+  assert.deepEqual(packOffer()?.packs.map((p) => p.id), ["dc-nova"]);
+  assert.equal(packOffer()?.bytes, GZ.byteLength);
+  assert.equal(lastPackCheck(), null, "a check that only asked does not push back the next");
+  // Coming back to the app within the hour: the list is not asked for again.
+  assert.deepEqual(await refreshKeptPacks(server, store, now + 60_000, { type: "cellular" }, true), []);
+  assert.equal(asked.length, 1);
+  // An iPhone, which does not say: asked too.
+  assert.deepEqual(await refreshKeptPacks(server, store, now + PACK_ASK_EVERY_MS, null, true), []);
+  assert.equal(asked.length, 2);
+  // Onto Wi-Fi: downloaded at once, and the question goes.
+  const started = await refreshKeptPacks(server, store, now + PACK_ASK_EVERY_MS + 1, { type: "wifi" }, true);
+  assert.deepEqual(started.map((p) => p.id), ["dc-nova"]);
+  await settle();
+  assert.equal(keptPacks()[0].sha256, SHA);
+  assert.equal(packOffer(), null);
+  assert.equal(lastPackCheck(), now + PACK_ASK_EVERY_MS + 1);
+});
+
+test("closed, the question stays away for that map's build and comes back for the next", async () => {
+  items.set("routemaker.regionPacks", JSON.stringify([{ id: "dc-nova", name: "B", buildId: "x", bytes: 1, sha256: "old", levelFactor: [], key: "dc-nova" }]));
+  const now = Date.UTC(2026, 11, 14, 12);
+  let body: unknown = LISTED;
+  const server = (async () => json(body)) as unknown as typeof fetch;
+  await refreshKeptPacks(server, memoryStore(), now, { type: "cellular" }, true);
+  assert.ok(packOffer());
+  dismissPackOffer();
+  assert.equal(packOffer(), null);
+  await refreshKeptPacks(server, memoryStore(), now + PACK_ASK_EVERY_MS, { type: "cellular" }, true);
+  assert.equal(packOffer(), null, "the same build: still closed");
+  body = { ...LISTED, build_id: "20261227T000000Z" };
+  await refreshKeptPacks(server, memoryStore(), now + 2 * PACK_ASK_EVERY_MS, { type: "cellular" }, true);
+  assert.equal(packOffer()?.list.buildId, "20261227T000000Z");
 });

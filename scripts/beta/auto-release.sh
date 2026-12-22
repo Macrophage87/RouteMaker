@@ -20,7 +20,8 @@
 #                                     checked the stack by hand
 #   auto-release.sh retry vX.Y.Z      allow a held or failed tag to be tried again
 #   auto-release.sh hold vX.Y.Z [REASON]   keep a tag from being deployed (after a rollback by hand)
-#   auto-release.sh ship-held vX.Y.Z [--map RUN_URL | --no-map] [--accept] [--allow-sha-mismatch] [--dry-run]
+#   auto-release.sh ship-held vX.Y.Z [--map RUN_URL | --no-map] [--accept] [--allow-sha-mismatch]
+#                                     [--accept-later-overrides] [--dry-run]
 #                                     the owner's one command for any held release: its code through
 #                                     the agent's deploy, then the cloud run's map if it needs one
 #                                     (import-result.sh --beta, then --swap); --accept takes the
@@ -93,8 +94,10 @@
 #      next pass acts on (step 1).
 #
 # Never touches nginx, sudo, the data bundle, or anything outside the beta's own checkout,
-# $RM_DATA/frontend and $RM_STATE. Holds no token. Logs (in $RM_STATE/cd) carry no secret and no
-# rider's data: commit ids, file names, step names, and the smoke tests' PASS/FAIL lines.
+# $RM_DATA/frontend, $RM_DATA/exports (a map's data release) and $RM_STATE. Holds no token; the
+# data release it starts (scripts/beta/data-release.sh) reads $RM_STATE/github/data-release-token.
+# Logs (in $RM_STATE/cd) carry no secret and no rider's data: commit ids, file names, step names,
+# and the smoke tests' PASS/FAIL lines.
 #
 # Settings, read from $RM_STATE/vars.sh (section 0 of the runbook; RM_VARS names another file):
 #   RM_STATE RM_SRC RM_DATA      required (section 0)
@@ -242,6 +245,7 @@ finish() { # word message
 		# A held, waiting or failed newer tag leaves the deployed one live: its notes are still due.
 		# A release shipped by hand is nearly always followed by such a tag.
 		case "$word" in deployed | up-to-date | held | waiting | failed) release_notes "$cd_dir/bin/alert.sh" ;; esac
+		case "$word" in deployed | up-to-date | held | waiting | failed) map_notes "$cd_dir/bin/alert.sh" ;; esac
 		case "$word" in deployed | up-to-date) reports_live ;; esac
 	fi
 }
@@ -334,6 +338,67 @@ release_notes() { # alert
 			"$1" clear release-notes "the release notes for $tag are posted"
 		else
 			"$1" send release-notes "$tag" "the release notes for $tag were not posted; tried again at the next pass"
+		fi
+	} >>"$run_log" 2>&1 </dev/null
+	return 0
+}
+# A map release (the owner, 2026-12-22: "for map releases post those to changelog too", "map
+# releases also should trigger data releases", "on github", "with a link between the two"): once
+# per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
+# deployed release: with a token, scripts/beta/data-release.sh first (detached; passes wait for it,
+# a failed one is retried a day later), then the bot's changelog post linking it. The first pass
+# records every map already on disk as posted, but the live one if its notes are here. Missing
+# notes or a failed data release are reported once a day. Never fails the pass.
+map_notes() { # alert
+	local link="$RM_DATA/tiles/standard/current" posted="$RM_STATE/alerts/map-posted"
+	local discord="$RM_STATE/discord" script="$RM_SRC/scripts/discord_reports.py"
+	local dr="$RM_STATE/data-release" build notes day data="" since
+	[ -L "$link" ] || return 0
+	build=$(basename "$(readlink "$link")")
+	[[ $build =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || return 0
+	if [ ! -f "$posted" ]; then
+		mkdir -p "$RM_STATE/alerts"
+		find "$RM_DATA/tiles/standard" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort |
+			{ if [ -f "$RM_SRC/docs/releases/maps/$build.md" ]; then grep -vxF "$build"; else cat; fi; } >"$posted.new"
+		mv "$posted.new" "$posted"
+	fi
+	! grep -qxF "$build" "$posted" || return 0
+	[ -s "$discord/bot-token" ] && [ -s "$discord/changelog-channel" ] && [ -f "$script" ] || return 0
+	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
+	notes="$RM_SRC/docs/releases/maps/$build.md"
+	if [ ! -f "$notes" ]; then
+		[ ! -x "$1" ] || "$1" send map-notes "$build" \
+			"map $build is live on beta, but docs/releases/maps/$build.md is not in the deployed release; its changelog post and data release follow once a release brings it" \
+			>>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	if [ -s "$RM_STATE/github/data-release-token" ]; then
+		data=$(sed -n "s/^$build //p" "$dr/released" 2>/dev/null | tail -n 1)
+		if [ -z "$data" ]; then
+			mkdir -p "$dr"
+			# Running: wait for it. Failed: tell the owner, and try again a day later.
+			flock -n "$dr/lock" true 2>/dev/null || return 0
+			since=$(sed -n "s/^$build //p" "$dr/failed" 2>/dev/null)
+			if [ -n "$since" ]; then
+				[ ! -x "$1" ] || "$1" send data-release "$build" \
+					"the data release for map $build failed; it is tried again a day after the failure (log: $dr/log)" >>"$run_log" 2>&1 </dev/null
+				[ $(($(date +%s) - since)) -ge 86400 ] || return 0
+			fi
+			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
+			say "map $build: publishing its data release on GitHub (in the background: $dr/log)"
+			RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
+			return 0
+		fi
+		# Says so only after a failure was reported (alert.sh clear).
+		[ ! -x "$1" ] || "$1" clear data-release "the data release for map $build is on GitHub: $data" >>"$run_log" 2>&1 </dev/null
+	fi
+	day=$(TZ=America/New_York date -d "@$(stat -c %Y -- "$link")" +%F)
+	{
+		if timeout 120 "$py" "$script" --dir "$discord" map-changelog "$build" "$notes" --live-date "$day" ${data:+--data "$data"}; then
+			echo "$build" >>"$posted"
+			[ ! -x "$1" ] || "$1" clear map-notes "the map notes for $build are posted"
+		else
+			[ ! -x "$1" ] || "$1" send map-notes "$build" "the map notes for $build were not posted; tried again at the next pass"
 		fi
 	} >>"$run_log" 2>&1 </dev/null
 	return 0
@@ -1464,9 +1529,12 @@ follow() { # output-file: shown as it grows until the pass ends; returns the pas
 #   --no-map              ship the code alone; the map follows by hand (import-result.sh --beta)
 #   --accept              the owner has read the listed nginx, data-path and image steps
 #   --allow-sha-mismatch  the run was built from another commit than the tag (as import-result.sh)
-#   --dry-run             the checks and the plan; changes nothing (downloads nothing)
-ship_held_pass() { # tag map-url no-map allow dry accept
-	local tag=$1 map=$2 no_map=$3 allow=$4 dry=$5 accept=$6 cur cur_sha new verdict gate_file why ci_image="" other hard map_reasons we_paused=0 rc import rerun
+#   --accept-later-overrides  install the map though home's ratings changed after the box read them
+#   --dry-run             the checks and the plan; changes nothing (downloads only the owner's go)
+# With --map, before anything changes, the tag's import-result.sh --check-go: the owner's go for
+# this run (import-result.sh --approve-beta at home) must be there, or nothing ships.
+ship_held_pass() { # tag map-url no-map allow dry accept accept-late
+	local tag=$1 map=$2 no_map=$3 allow=$4 dry=$5 accept=$6 late=$7 cur cur_sha new verdict gate_file why ci_image="" other hard map_reasons we_paused=0 rc import rerun
 	cur=$(deployed_tag); cur_sha=$(deployed_sha)
 	[ ! -f "$cd_dir/BROKEN" ] || { finish broken "a rollback failed earlier and needs the owner (see $cd_dir/BROKEN)"; return 1; }
 	[ "$(leftover)" = none ] || { finish error "a stopped pass left $progress; let a pass deal with it first (auto-release.sh status)"; return 1; }
@@ -1502,7 +1570,7 @@ ship_held_pass() { # tag map-url no-map allow dry accept
 	if [ -n "$other" ]; then
 		printf '%s\n' "$other" | while IFS= read -r why; do say "owner step: $why"; done
 		if [ "$accept" != 1 ]; then
-			rerun="auto-release.sh ship-held $tag${map:+ --map $map}$([ "$no_map" = 1 ] && printf ' --no-map')${allow:+ --allow-sha-mismatch} --accept"
+			rerun="auto-release.sh ship-held $tag${map:+ --map $map}$([ "$no_map" = 1 ] && printf ' --no-map')${allow:+ --allow-sha-mismatch}${late:+ --accept-later-overrides} --accept"
 			[ "$(kv data_root "$gate_file")" != 1 ] || say "first, with sudo (the data directories): git -C \"$RM_SRC\" show $new:scripts/prepare_data_root.sh | sudo sh -s -- --env-file \"$RM_SRC/.env\""
 			[ "$(kv nginx_template "$gate_file")" != 1 ] || say "after it, with sudo, the nginx site (this command prints the line when the code is live)"
 			rm -f "$gate_file"; finish error "$tag needs the owner steps above; once you have read them, run: $rerun"; return 1
@@ -1522,6 +1590,9 @@ ship_held_pass() { # tag map-url no-map allow dry accept
 	fi
 	if [ "$(kv frontend "$gate_file")" = 1 ]; then
 		why=$(frontend_ready "$new") || { rm -f "$gate_file"; finish error "$tag: $why"; return 1; }
+	fi
+	if [ -n "$map" ] && ! map_go_check "$new" "$map" "$late"; then
+		rm -f "$gate_file"; finish error "the map has no owner's go that fits (above); nothing was changed"; return 1
 	fi
 	if [ "$dry" = 1 ]; then
 		say "dry run: would deploy $tag's code (frontend=$(kv frontend "$gate_file") migrations=$(kv migrations "$gate_file") compose_changed=$(kv compose_changed "$gate_file") routers_restart=$(kv routers_restart "$gate_file")${ci_image:+ image=$ci_image})$([ -n "$map" ] && echo ", then install and swap the map from $map")"
@@ -1573,7 +1644,7 @@ ship_held_pass() { # tag map-url no-map allow dry accept
 		fi
 		map_importing="being swapped in"
 		say "step: swap the map in (sudo is asked for the files and the table rename)"
-		"$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} --swap "$map" 2>&1 | tee -a "$run_log"
+		"$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} ${late:+--accept-later-overrides} --swap "$map" 2>&1 | tee -a "$run_log"
 		swap_rc=${PIPESTATUS[0]}
 		if [ "$swap_rc" = 3 ]; then
 			# The map is in and good; only a trail router is not running (import-result.sh).
@@ -1592,6 +1663,20 @@ ship_held_pass() { # tag map-url no-map allow dry accept
 	return 0
 }
 
+# The owner's go for the map, checked by the tag's own import-result.sh (the checkout is still on
+# the deployed release, whose copy may not know --check-go).
+map_go_check() { # commit map-url accept-late
+	local tmp rc
+	tmp=$(mktemp -d)
+	if ! gitc archive "$1" scripts | tar -x -C "$tmp"; then
+		rm -rf "$tmp"; say "could not export $1's scripts/"; return 1
+	fi
+	bash "$tmp/scripts/cloud/import-result.sh" --beta --live-dir "$RM_SRC" --state "$RM_STATE" --check-go ${3:+--accept-later-overrides} "$2" 2>&1 | tee -a "$run_log"
+	rc=${PIPESTATUS[0]}
+	rm -rf "$tmp"
+	return "$rc"
+}
+
 # Asks for sudo now (the one prompt), then keeps it fresh in the background until this script
 # ends, so a step that needs it hours later does not stop at a password prompt.
 sudo_first() { # what needs it
@@ -1602,13 +1687,14 @@ sudo_first() { # what needs it
 		</dev/null >/dev/null 2>&1 9>&- &
 }
 cmd_ship_held() {
-	local tag="" map="" no_map=0 allow="" dry=0 accept=0 stamp args=("$@")
+	local tag="" map="" no_map=0 allow="" dry=0 accept=0 late="" stamp args=("$@")
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--map) [ $# -ge 2 ] || die "--map needs the run's s3:// address"; map=$2; shift ;;
 			--no-map) no_map=1 ;;
 			--allow-sha-mismatch) allow=1 ;;
 			--accept) accept=1 ;;
+			--accept-later-overrides) late=1 ;;
 			--dry-run) dry=1 ;;
 			-*) die "ship-held: unknown option $1" ;;
 			*) [ -z "$tag" ] || die "ship-held takes one tag"; tag=$1 ;;
@@ -1644,7 +1730,7 @@ cmd_ship_held() {
 		say "auto-release ship-held $tag at $stamp (dry run: changes nothing)"
 	fi
 	say "run log: $run_log"
-	ship_held_pass "$tag" "$map" "$no_map" "$allow" "$dry" "$accept"; local rc=$?
+	ship_held_pass "$tag" "$map" "$no_map" "$allow" "$dry" "$accept" "$late"; local rc=$?
 	trap - TERM INT HUP
 	rm -f "$report"
 	return "$rc"

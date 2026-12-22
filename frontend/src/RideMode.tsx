@@ -108,7 +108,8 @@ import { quickestOrder, requestStopOrder, type StopOrderResult } from "./lib/sto
 import { formatDistance, formatDistanceOneUnit, formatDuration, spokenDistance, unitsFirst } from "./lib/format.ts";
 import { subscribeUnits, units } from "./lib/units.ts";
 import { arrivalClock, atPace, paceFactor, paceStart, paceStep, type PaceTrack } from "./lib/arrival.ts";
-import { cueParts } from "./lib/cueShown.ts";
+import { cueParts, shortStreets } from "./lib/cueShown.ts";
+import { blazeName, withBlaze } from "./BlazeChip.tsx";
 import { jogArrowPath } from "./lib/jogArrow.ts";
 import { rideLightCorner } from "./lib/lightTimes.ts";
 import { LOCATE_MESSAGES } from "./lib/geolocation.ts";
@@ -687,7 +688,7 @@ function WalkTurnCard({ model, state, weak }: { model: RideModel; state: RideSta
  * an arrow to the destination so it's more obvious"): the left arrow before the words, the right one after them.
  * Shown only (the card's line is aria-hidden); never cut short (styles.css .cue-text-side, .cue-more-side).
  */
-export function SideWords({ side, words }: { side: "left" | "right"; words: string }) {
+export function SideWords({ side, words, street, blaze }: { side: "left" | "right"; words: string; street?: string | null; blaze?: string | null }) {
   const arrow = (
     <svg className={`cue-side-arrow cue-side-arrow-${side}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
@@ -703,7 +704,8 @@ export function SideWords({ side, words }: { side: "left" | "right"; words: stri
   return (
     <span className="cue-side" dir="ltr">
       {side === "left" && arrow}
-      <span dir="auto">{words}</span>
+      {/* A blazed trail's painted blaze after its name, as on the card without a side (BlazeChip.tsx). */}
+      <span dir="auto">{withBlaze(words, street, blaze, shortStreets)}</span>
       {side === "right" && arrow}
     </span>
   );
@@ -4834,9 +4836,10 @@ export function RideMode({
                   className={i === 0 ? "cue-sheet-next" : i >= CUE_SHEET_SHOWN ? "visually-hidden" : undefined}
                   aria-current={i === 0 ? "step" : undefined}
                 >
-                  <span aria-hidden="true">{unitsFirst(row.shown)}</span>
+                  <span aria-hidden="true">{withBlaze(unitsFirst(row.shown), model.cues[row.index]?.street, model.cues[row.index]?.blaze, shortStreets)}</span>
                   <span className="visually-hidden">
                     {row.distance}: {unitsFirst(row.text)}
+                    {blazeName(model.cues[row.index]?.blaze) && ` ${blazeName(model.cues[row.index]?.blaze)}.`}
                   </span>
                 </li>
               ))}
@@ -4859,15 +4862,17 @@ export function RideMode({
               {/* The instruction large, the rest in small print, street words shortened; the whole sentence for screen readers. */}
               <p className={cueSide?.on === "head" ? "cue-text cue-text-side" : "cue-text"}>
                 <span aria-hidden="true">
-                  {cueSide?.on === "head" ? <SideWords side={cueSide.to} words={withoutFullStop(cueShown.head)} /> : withoutFullStop(cueShown.head)}
+                  {cueSide?.on === "head" ? <SideWords side={cueSide.to} words={withoutFullStop(cueShown.head)} street={cue.street} blaze={cue.blaze} /> : withBlaze(withoutFullStop(cueShown.head), cue.street, cue.blaze, shortStreets)}
                 </span>
                 <span className="visually-hidden">{unitsFirst(cue.card?.said ?? cue.rideText ?? cue.text)}</span>
+                {/* The blaze painted beside the trail's name (BlazeChip.tsx), named: the line above is shown only. */}
+                {cue.blaze && blazeName(cue.blaze) && <span className="visually-hidden"> {blazeName(cue.blaze)}.</span>}
                 {/* The border's colour in words: the level the raters gave this move. */}
                 {ratedCue && <span className="visually-hidden"> {ratedLevelText(ratedCue)}.</span>}
               </p>
               {/* At most one short line, always there (empty too), so the card keeps its height between turns. */}
               <p className={cueSide?.on === "rest" ? "cue-more cue-more-side" : "cue-more"} aria-hidden="true">
-                {cueSide?.on === "rest" ? <SideWords side={cueSide.to} words={cueShown.rest} /> : cueShown.rest}
+                {cueSide?.on === "rest" ? <SideWords side={cueSide.to} words={cueShown.rest} street={cue.street} blaze={cue.blaze} /> : cueShown.rest}
               </p>
               {cue.citation && <p className="cue-citation">{cue.citation}</p>}
             </div>

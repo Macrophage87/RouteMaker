@@ -11,13 +11,15 @@
  *
  * From v0.7.0 a Metro station also says WMATA's next trains, each line marked "live", an elevator out and
  * WMATA's incidents, credited "Data: WMATA" (`stationCardRows`); a line without live trains keeps its
- * timetable row, so the timetable is the fallback. Every other time is scheduled (the timetable, or
+ * timetable row, so the timetable is the fallback. From v0.46.0 any stop's or station's card also says its agency's
+ * live arrivals where it publishes them ("🚌46 to Downtown now, 12 min · live", `arrivalRows`), credited as the
+ * feed asks; a line's way without them keeps its timetable. Every other time is scheduled (the timetable, or
  * Metro's typical one), in Washington's time, as the API
  * gives it (GET /api/transit/station-times; core.transit.station_times). The marks are the shared
  * transitMarks.ts's, aria-hidden: a screen reader hears the words instead ("Red Line every 8
  * minutes, scheduled"). Where the server has no timetable, or does not answer, the card has no times.
  */
-import type { StationLineTime, StationLive, StationTimes } from "./api.ts";
+import type { LiveArrival, StationLineTime, StationLive, StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { RailVisibility } from "./railStations.ts";
 import { lineMark } from "./transitMarks.ts";
@@ -40,6 +42,10 @@ export const TIMES_LABEL = "Trains";
 export const BUSES_LABEL = "Buses";
 /** How long an answer is kept: the server's own Cache-Control for live values (30 s). */
 export const TIMES_TTL_MS = 30_000;
+/** How long an answer with the agencies' live arrivals is kept: the server's Cache-Control for them (15 s). */
+export const ARRIVALS_TTL_MS = 15_000;
+/** An arrival this long past (ms) is still "now"; one further past is left out (core.live_arrivals PAST_S). */
+const PAST_MS = 60_000;
 
 /** One line of the card: what shows (aria-hidden, with its emoji) and what a screen reader says. */
 export interface TimesRow {
@@ -76,10 +82,6 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
   const rows: TimesRow[] = [];
   for (const [key, group] of groups) {
     const { system, line, mode, color } = group[0];
-    // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
-    // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
-    const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
-    const mark = chip && mode !== "rail" ? { mark: "", spoken: line } : lineMark(system, line, mode);
     const every = group.find((item) => item.kind === "every" && item.every_min !== null);
     let shownParts: string[];
     let spokenParts: string[];
@@ -96,14 +98,103 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
     }
     const timed = group.some((item) => item.kind === "every" || item.kind === "next");
     const tail = timed ? `, ${SCHEDULED_WORD}` : "";
-    const body = shownParts.join(", ") + tail;
-    const said = spokenParts.join(", ") + tail;
-    // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
-    const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
-    const startsWithTo = body.startsWith("to ");
-    const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
-    const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
-    rows.push(chip ? { key, shown, spoken, color: chip } : { key, shown, spoken });
+    rows.push(lineRow(key, system, line, mode, color, shownParts.join(", ") + tail, spokenParts.join(", ") + tail));
+  }
+  return rows;
+}
+
+/** One line's row: its mark (or colour chip) and name, then `body` ("to Downtown 5:42 pm, scheduled"). */
+function lineRow(key: string, system: string, line: string, mode: string | undefined, color: string | null | undefined, body: string, said: string): TimesRow {
+  // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
+  // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
+  const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
+  const mark = chip && mode !== "rail" ? { mark: "", spoken: line } : lineMark(system, line, mode);
+  // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
+  const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
+  const startsWithTo = body.startsWith("to ");
+  const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
+  const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
+  return chip ? { key, shown, spoken, color: chip } : { key, shown, spoken };
+}
+
+/** "now" for 0, else "3 min". */
+function arrivalWhen(minutes: number): string {
+  return minutes <= 0 ? "now" : `${minutes} min`;
+}
+
+/** A line's live arrival with its minutes counted now: from each arrival's own time where the server gives it. */
+interface CountedArrival extends LiveArrival {
+  minutes: number[];
+}
+
+/**
+ * The arrivals with their minutes counted at `nowMs` (v0.46.0): the answer may have been kept a while, so a time is
+ * counted when it is drawn, from its `at` (epoch seconds); an older server's `minutes` as they came. A time well past
+ * is left out, and an arrival with none left with it.
+ */
+function counted(arrivals: readonly LiveArrival[], nowMs: number): CountedArrival[] {
+  const out: CountedArrival[] = [];
+  for (const arrival of arrivals) {
+    const at = arrival.at;
+    if (!at || at.length === 0) {
+      out.push(arrival);
+      continue;
+    }
+    const minutes = at.filter((s) => s * 1000 >= nowMs - PAST_MS).map((s) => Math.max(0, Math.floor((s * 1000 - nowMs) / 60_000)));
+    if (minutes.length > 0) out.push({ ...arrival, minutes });
+  }
+  return out;
+}
+
+/** A way's name as the card compares it: "Union Station MARC" is "Union Station" in MARC's card. */
+function wayKey(system: string, line: string, toward: string | null | undefined): string {
+  return `${system}|${line}|${toward ? place(toward, system) : ""}`;
+}
+
+/**
+ * A line's live arrivals by way, a way the feed does not name merged into the line's one way where it has only one
+ * here (by the feed or the timetable): a stop on one side of the street, whose buses all go the same way.
+ */
+function mergeWays(arrivals: readonly CountedArrival[], scheduled: readonly StationLineTime[]): CountedArrival[] {
+  const named = new Map<string, Set<string>>();
+  const addWay = (system: string, line: string, toward: string | null | undefined) => {
+    if (!toward) return;
+    const key = `${system}|${line}`;
+    named.set(key, (named.get(key) ?? new Set()).add(place(toward, system)));
+  };
+  for (const a of arrivals) addWay(a.system, a.line, a.toward);
+  for (const l of scheduled) addWay(l.system, l.line, l.toward);
+  const byWay = new Map<string, CountedArrival>();
+  for (const a of arrivals) {
+    const ways = named.get(`${a.system}|${a.line}`);
+    const toward = a.toward ?? (ways && ways.size === 1 ? [...ways][0] : null);
+    const key = wayKey(a.system, a.line, toward);
+    const kept = byWay.get(key);
+    if (kept) byWay.set(key, { ...kept, minutes: [...kept.minutes, ...a.minutes].sort((x, y) => x - y) });
+    else byWay.set(key, { ...a, toward });
+  }
+  return [...byWay.values()];
+}
+
+/**
+ * The agencies' live arrivals as card rows (v0.46.0), one per line, each way's next arrivals marked live:
+ * "🚌46 to Downtown now, 12 min; to Oakland 8 min · live". A way the feed does not name has no "to".
+ */
+export function arrivalRows(arrivals: readonly LiveArrival[]): TimesRow[] {
+  const groups = new Map<string, LiveArrival[]>();
+  for (const arrival of arrivals) {
+    const key = `${arrival.system}|${arrival.line}`;
+    groups.set(key, [...(groups.get(key) ?? []), arrival]);
+  }
+  const rows: TimesRow[] = [];
+  for (const [key, group] of groups) {
+    const { system, line, mode, color } = group[0];
+    const ways = group.map((a) => {
+      const when = a.minutes.map(arrivalWhen).join(", ");
+      return a.toward ? `to ${place(a.toward, system)} ${when}` : when;
+    });
+    const body = ways.join("; ");
+    rows.push(lineRow(`live|${key}`, system, line, mode, color, `${body} · ${LIVE_WORD}`, `${minutesSaid(body)}, ${LIVE_WORD}`));
   }
   return rows;
 }
@@ -155,17 +246,32 @@ function rowOrder(row: TimesRow): number {
  * A station card's rows: the timetable's lines of the systems shown, with a Metro line that has live trains
  * said live instead (the timetable is the fallback for every other line), then the live warnings and credit.
  */
-export function stationCardRows(times: StationTimes | null | undefined, visibility: RailVisibility): TimesRow[] {
+export function stationCardRows(times: StationTimes | null | undefined, visibility: RailVisibility, nowMs = Date.now()): TimesRow[] {
   if (!times) return [];
   const live = visibility.metro ? times.live : null;
   const liveLines = new Set((live?.trains ?? []).map((t) => t.line));
   const shown = shownLines(times.lines, visibility);
-  const scheduled = shown.filter((l) => !(l.system === "Metro" && liveLines.has(l.line)));
+  // The agencies' live arrivals (v0.46.0), of the systems shown, their minutes counted now: each way of a line said
+  // live is not said by its timetable; a way with no live times keeps its timetable's (a headway, which names no
+  // way, gives way to any live time of its line).
+  const visible = (times.arrivals ?? []).filter((a) => (a.system === "Metro" ? visibility.metro : a.system === "MARC" ? visibility.marc : true));
+  const arrivals = mergeWays(counted(visible, nowMs), shown);
+  const liveWays = new Set(arrivals.filter((a) => a.toward).map((a) => wayKey(a.system, a.line, a.toward)));
+  const liveLine = new Set(arrivals.map((a) => `${a.system}|${a.line}`));
+  const scheduled = shown.filter(
+    (l) =>
+      !(l.system === "Metro" && liveLines.has(l.line)) &&
+      !(l.toward ? liveWays.has(wayKey(l.system, l.line, l.toward)) : liveLine.has(`${l.system}|${l.line}`)),
+  );
   // Each timetable's credit once, as a plan says it (an agency's terms can ask for its words: Fairfax Connector's
   // "Visit fairfaxconnector.com for more information"); Metro's card credits WMATA with its live values instead.
-  const credits = new Set(shown.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string));
+  // A system all of whose lines are live is credited by its feed alone.
+  const credits = new Set([
+    ...arrivals.map((a) => a.credit).filter(Boolean),
+    ...scheduled.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string),
+  ]);
   const creditRows = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
-  return [...liveRows(live), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
+  return [...liveRows(live), ...arrivalRows(arrivals), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -188,6 +294,27 @@ function looksLikeTimes(body: unknown): body is StationTimes {
   );
 }
 
+function numbers(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length > 0 && value.every((m: unknown) => Number.isFinite(m));
+}
+
+/** The well-formed live arrivals of an answer (its `at` dropped where it is not times); an older server's none. */
+function arrivalsOf(body: unknown): LiveArrival[] {
+  const arrivals = (body as { arrivals?: unknown }).arrivals;
+  if (!Array.isArray(arrivals)) return [];
+  return arrivals
+    .filter(
+      (a): a is LiveArrival =>
+        Boolean(a) &&
+        typeof a.system === "string" &&
+        typeof a.line === "string" &&
+        (a.toward === null || typeof a.toward === "string") &&
+        numbers(a.minutes) &&
+        typeof a.credit === "string",
+    )
+    .map((a) => (a.at === undefined || numbers(a.at) ? a : { ...a, at: undefined }));
+}
+
 const cache = new Map<string, { atMs: number; value: StationTimes | null }>();
 
 /** The URL for a station's times now: the station's own point, so the browser's cache serves a second look; a bus stop's buses with `bus`. */
@@ -199,7 +326,9 @@ export function stationTimesUrl(point: LonLat, bus = false): string {
 /** The times last fetched for a station within the minute, null for a fetch that failed, else undefined. */
 export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = false): StationTimes | null | undefined {
   const hit = cache.get(stationTimesUrl(point, bus));
-  return hit && nowMs - hit.atMs < TIMES_TTL_MS ? hit.value : undefined;
+  // An answer with live arrivals is kept as long as the server lets the browser keep it (15 s), others 30 s.
+  const ttl = hit?.value?.arrivals?.length ? ARRIVALS_TTL_MS : TIMES_TTL_MS;
+  return hit && nowMs - hit.atMs < ttl ? hit.value : undefined;
 }
 
 /**
@@ -220,7 +349,7 @@ export async function requestStationTimes(
     const response = await fetchImpl(url, { headers: { Accept: "application/json" }, signal: options.signal });
     if (response.ok) {
       const body: unknown = await response.json();
-      value = looksLikeTimes(body) ? body : null;
+      value = looksLikeTimes(body) ? { ...body, arrivals: arrivalsOf(body) } : null;
     }
   } catch {
     // An aborted request is not remembered: the next card asks again.

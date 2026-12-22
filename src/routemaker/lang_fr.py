@@ -256,6 +256,9 @@ CATALOG: dict[str, str] = {
     "the protected bike lane on {street}": "la piste cyclable protégée de {street}",
     "the bike lane on {street}": "la piste cyclable de {street}",
     "{way} beside {road}": "{way} le long de {road}",
+    "Unnamed Trail": "le sentier sans nom",
+    "Unnamed Path": "le chemin sans nom",
+    "Unnamed Road": "la rue sans nom",
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "Les données des stations de vélos partagés ne sont pas disponibles pour le moment, donc aucune station ne peut être choisie. Réessayez dans un instant.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Aucune station avec un vélo classique près du départ n'a de place libre près de la destination, et aucun transport en commun n'est accessible à pied ou en vélo partagé aux deux bouts.",
