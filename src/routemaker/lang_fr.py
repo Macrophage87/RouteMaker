@@ -127,6 +127,7 @@ CATALOG: dict[str, str] = {
     " No end time is given, so it may still apply on your ride day.": " Aucune heure de fin n'est indiquée : cela peut encore s'appliquer le jour de votre sortie.",
     "Work zones could not be checked for this route: {names} not available.": "Les travaux n'ont pas pu être vérifiés pour cet itinéraire : {names} indisponible.",
     "Road closures are not checked in this area: RouteMaker has no closure source here.": "Les fermetures de routes ne sont pas vérifiées dans cette zone : RouteMaker n'a aucune source de fermetures ici.",
+    "Road closures here come only from agency and park web pages, read every hour: no state work-zone feed covers this area.": "Ici, les fermetures de routes ne viennent que des pages web des agences et des parcs, lues toutes les heures : aucun flux public de travaux ne couvre cette zone.",
     "Check before you go: {title} ({source}).": "Vérifiez avant de partir : {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "Les travaux sont les données des agences de transport elles-mêmes, lues toutes les quelques minutes. Elles peuvent être périmées ou fausses, et ne garantissent pas que le passage est ouvert ou fermé.",
     "your destination": "votre destination",

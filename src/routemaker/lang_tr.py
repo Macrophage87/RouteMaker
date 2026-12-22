@@ -127,6 +127,7 @@ CATALOG: dict[str, str] = {
     " No end time is given, so it may still apply on your ride day.": " Bitiş zamanı verilmemiş, bu yüzden sürüş gününüzde hâlâ geçerli olabilir.",
     "Work zones could not be checked for this route: {names} not available.": "Bu rota için yol çalışmaları kontrol edilemedi: {names} kullanılamıyor.",
     "Road closures are not checked in this area: RouteMaker has no closure source here.": "Bu bölgede yol kapanışları denetlenmiyor: RouteMaker'ın burada kapanış kaynağı yok.",
+    "Road closures here come only from agency and park web pages, read every hour: no state work-zone feed covers this area.": "Buradaki yol kapanışları yalnızca kurumların ve parkların her saat okunan web sayfalarından gelir: bu bölgeyi kapsayan bir eyalet yol çalışması akışı yok.",
     "Check before you go: {title} ({source}).": "Yola çıkmadan önce kontrol edin: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "Yol çalışmaları, ulaşım kurumlarının kendi verileridir ve birkaç dakikada bir okunur. Güncel olmayabilir veya yanlış olabilir; yolun açık ya da kapalı olduğunu garanti etmez.",
     "your destination": "varış yeriniz",

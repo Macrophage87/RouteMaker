@@ -595,7 +595,9 @@ def ride_moment(when: str, now: datetime | None = None) -> datetime:
 # available" when that feed was down, and nothing of Florida having no source). A source for a
 # new area is named here with it.
 # The closures RouteMaker's reviewers confirmed may be anywhere on the map (`EVERY_AREA`), but
-# are not a source of an area's closures: an area with only them has none.
+# are not a source of an area's closures: an area with only them has none. An area the closure
+# agent reads pages for (Southwest Florida: FDOT District One's RoadWatch and local pages) has
+# those and no feed, and a route there says so (`pages_only`).
 EVERY_AREA = "*"
 SOURCE_AREAS: dict[str, str] = {"reviewer": EVERY_AREA}  # `reviewed_closures.SOURCE`
 
@@ -619,10 +621,30 @@ def status_for(status: dict[str, str], points) -> dict[str, str]:
     return {s: v for s, v in status.items() if source_area(s) in (area, EVERY_AREA)}
 
 
+def agent_reads(area: str) -> bool:
+    """Whether the closure agent reads pages for the map area `area` (`core.closure_agent.SOURCES`,
+    those the map serves), such as FDOT District One's RoadWatch in Southwest Florida."""
+    from . import closure_agent  # imported when asked: it is a heavier module than this one
+
+    return any(s.map_area == area and closure_agent.served(s) for s in closure_agent.SOURCES)
+
+
+def _own_feed(area: str) -> bool:
+    return area in {coverage.HOME, *SOURCE_AREAS.values()}
+
+
 def unsourced(points) -> bool:
-    """Whether the map area `points` are in has no closure source of its own."""
+    """Whether the map area `points` are in has no closure source of its own, not even the
+    closure agent's pages (`agent_reads`)."""
     area = _area_of(points)
-    return area is not None and area not in {coverage.HOME, *SOURCE_AREAS.values()}
+    return area is not None and not _own_feed(area) and not agent_reads(area)
+
+
+def pages_only(points) -> bool:
+    """Whether the map area `points` are in has its closures from the closure agent's pages
+    alone (`agent_reads`), with no work-zone feed of its own."""
+    area = _area_of(points)
+    return area is not None and not _own_feed(area) and agent_reads(area)
 
 
 def plan_zones(
@@ -667,6 +689,7 @@ def plan_zones(
     )
     plan.notices = list(found.notices)
     plan.unsourced = unsourced(points)
+    plan.pages_only = pages_only(points)
     return plan
 
 
@@ -1350,6 +1373,26 @@ def no_source_text() -> str:
     return t("Road closures are not checked in this area: RouteMaker has no closure source here.")
 
 
+def pages_only_text() -> str:
+    """What a route says where its map area's closures come only from the closure agent's
+    pages (`pages_only`): what is read there, and that no work-zone feed is."""
+    return t(
+        "Road closures here come only from agency and park web pages, read every hour: "
+        "no state work-zone feed covers this area."
+    )
+
+
+def area_text(points, status: dict[str, str] | None) -> str | None:
+    """What a route through `points` says of its closure sources: none in its area
+    (`no_source_text`), its area's pages alone (`pages_only_text`), or its feeds that are
+    down (`unchecked_text`)."""
+    if unsourced(points):
+        return no_source_text()
+    if pages_only(points):
+        return pages_only_text()
+    return unchecked_text(status_for(status, points)) if status else None
+
+
 NAMES = {
     "md": "Maryland's feed",
     "va": "Virginia's feed",
@@ -1721,7 +1764,13 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         if notice.url:
             said += f" {notice.url}"
         added.insert(0, _entry(None, scale, said))
-    unchecked = no_source_text() if plan.unsourced else unchecked_text(plan.status)
+    unchecked = (
+        no_source_text()
+        if plan.unsourced
+        else pages_only_text()
+        if plan.pages_only
+        else unchecked_text(plan.status)
+    )
     if unchecked:
         added.insert(0, _entry(None, scale, unchecked))
     if passages:
@@ -1934,13 +1983,7 @@ def closures_on(
     notices = dc.notices_along(found.notices, line, moment) if found.notices else []
     return {
         "closures": closures,
-        "unchecked": (
-            no_source_text()
-            if unsourced(line)
-            else unchecked_text(status_for(found.status, line))
-            if found.status
-            else None
-        ),
+        "unchecked": area_text(line, found.status),
         "ride_at": moment.isoformat(),
         "bypassed": bypassed,
         "lanes": lanes,

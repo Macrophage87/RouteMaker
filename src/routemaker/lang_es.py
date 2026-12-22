@@ -183,6 +183,7 @@ ES: dict[str, str] = {
         "No se pudieron revisar las zonas de obras de esta ruta: {names} no disponible."
     ),
     "Road closures are not checked in this area: RouteMaker has no closure source here.": "En esta zona no se comprueban los cierres de calles: RouteMaker no tiene aquí ninguna fuente de cierres.",
+    "Road closures here come only from agency and park web pages, read every hour: no state work-zone feed covers this area.": "Aquí los cierres de calles solo vienen de páginas web de agencias y parques, leídas cada hora: ninguna fuente estatal de zonas de obras cubre esta zona.",
     "Check before you go: {title} ({source}).": "Revise antes de salir: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be"
     " out of date or wrong, and are not a guarantee the way is open or closed.": (
