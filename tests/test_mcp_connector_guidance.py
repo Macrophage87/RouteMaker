@@ -5,6 +5,7 @@ ready-made prompts and the playbook in the server's instructions, and each plan'
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -551,10 +552,36 @@ def test_a_long_trip_resent_says_how_long_it_has_waited(pauses, monkeypatch):
     api.headers = []
     clock = [1000.0]
     monkeypatch.setattr(mcp.time, "monotonic", lambda: clock[0])
-    body = {"points": [], "preset": "default"}
+    body = {"points": [[-77.03, 38.9], [-76.61, 39.31]], "preset": "default"}
     with pytest.raises(mcp.Busy):
         mcp.Api.route(api, body)
+    # Kept by the body's digest: no coordinates in memory.
+    (key,) = api._queued
+    assert key == hashlib.sha256(mcp._body_key(body).encode()).hexdigest()
+    assert "77.03" not in key
     clock[0] += 40
     assert mcp.Api.route(api, body) == {"ok": 1}
     assert api.headers == [{}, {"X-Queued-S": "40"}]
     assert api._queued == {}
+
+
+def test_a_long_trip_s_first_wait_is_kept_no_longer_than_three_minutes(pauses, monkeypatch):
+    class Heard(Scripted):
+        def _request(self, method, path, body=None, headers=None, timeout=30):
+            self.headers.append(dict(headers or {}))
+            return super()._request(method, path, body, headers, timeout)
+
+    queued = (503, {"error": "busy", "code": "long_queued"}, {"Retry-After": "5"})
+    api = Heard([queued, queued, queued])
+    api.headers = []
+    clock = [1000.0]
+    monkeypatch.setattr(mcp.time, "monotonic", lambda: clock[0])
+    body = {"points": [], "preset": "default"}
+    assert mcp.QUEUE_KEEP_S <= 180
+    for step in (0, mcp.QUEUE_KEEP_S - 1, 1):
+        clock[0] += step
+        with pytest.raises(mcp.Busy):
+            mcp.Api.route(api, body)
+    # Past QUEUE_KEEP_S the first wait is pruned as it is read: the third counts afresh.
+    assert api.headers == [{}, {"X-Queued-S": str(int(mcp.QUEUE_KEEP_S - 1))}, {}]
+    assert list(api._queued.values()) == [clock[0]]

@@ -27,6 +27,7 @@ import base64
 import bisect
 import contextvars
 import dataclasses
+import hashlib
 import itertools
 import json
 import math
@@ -180,9 +181,10 @@ ROUTE_TIMEOUT_S = 120
 # A long trip told to wait its turn (the site's 503 `long_queued`): the assistant is asked to send
 # it again after this, longer than the site's own Retry-After, so agents resend less; and how long
 # a body's first wait is remembered, for the site's `X-Queued-S` (it plans a long trip that has
-# waited long enough however busy). Our defaults, unmeasured.
+# waited long enough however busy, core/api.py LONG_QUEUE_AGED_S, 90 s), no longer than the page
+# waits (QUEUE_PATIENCE_S, 180 s). Our defaults, unmeasured.
 QUEUE_RETRY_S = 15
-QUEUE_KEEP_S = 600.0
+QUEUE_KEEP_S = 180.0
 
 # How long one tools/call waits, in all its lookups, for the site's busy answers (429, or a 503
 # "busy") to clear before it gives up with `Busy`: an assistant that sends three calls at once
@@ -276,6 +278,12 @@ class Thinking(ToolError):
             f"Still looking for a calmer route; send the same call again in"
             f" {self.retry_after_s} s. The first call's draft stands meanwhile."
         )
+
+
+def long_queued() -> Busy:
+    """What a long trip told to wait its turn (the site's 503 `long_queued`) says: busy at once,
+    sent again after QUEUE_RETRY_S. Both connectors' (this `Api`, and the site's InProcessApi)."""
+    return Busy("The route planner", QUEUE_RETRY_S, "; long trips wait their turn")
 
 
 class NoCalmer(Exception):
@@ -680,9 +688,10 @@ class Api:
         its turn (`long_queued`) is `Busy` at once, after QUEUE_RETRY_S, and its resends say
         how long it has waited (`X-Queued-S`). `headers`: think_header where the plan thinks."""
         now = time.monotonic()
+        # Kept by a digest of the body (no ride in memory), pruned as it is read.
         waiting = {k: v for k, v in getattr(self, "_queued", {}).items() if now - v < QUEUE_KEEP_S}
         self._queued = waiting
-        key = _body_key(body)
+        key = hashlib.sha256(_body_key(body).encode()).hexdigest()
         asked = dict(headers or {})
         if key in waiting:
             asked["X-Queued-S"] = str(int(now - waiting[key]))
@@ -699,7 +708,7 @@ class Api:
             # A long trip waiting its turn is said at once: no worker sleeps on it.
             if busy and code == "long_queued":
                 waiting.setdefault(key, now)
-                raise Busy("The route planner", QUEUE_RETRY_S, "; long trips wait their turn")
+                raise long_queued()
             if busy and attempt == 0:
                 try:
                     wait = float(headers.get("Retry-After", "5"))

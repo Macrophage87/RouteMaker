@@ -6,6 +6,8 @@ the same call sent again answers its calmer route, or that the first call's draf
 from __future__ import annotations
 
 import dataclasses
+import json
+import zlib
 
 import pytest
 from django.test import Client
@@ -322,3 +324,83 @@ def test_the_think_record_lasts_as_long_as_its_look(monkeypatch, shared, typed, 
     assert api.thought(body) == TOKEN
     clock[0] += 1
     assert api.thought(body) is None
+
+
+# --- A long trip waiting its turn (503 `long_queued`) on the site's connector -----------------
+
+
+def queued_api(monkeypatch, answers: list) -> tuple:
+    """An InProcessApi whose /api/route answers from `answers`, noting each call's headers, on
+    a wall clock and routing clock of the test's own."""
+    from django.http import JsonResponse
+
+    heard: list = []
+
+    def request(self, method, path, body=None, headers=None, started=None):
+        heard.append(dict(headers or {}))
+        status, payload = answers.pop(0)
+        response = JsonResponse(payload, status=status)
+        response["Retry-After"] = "5"
+        return status, payload, response
+
+    monkeypatch.setattr(connector.InProcessApi, "_request", request)
+    clock = [1000.0]
+    monkeypatch.setattr(routing, "clock", lambda: clock[0])
+    monkeypatch.setattr(connector.time, "time", lambda: clock[0] + 5e8)
+    slept: list = []
+    monkeypatch.setattr(connector.time, "sleep", slept.append)
+    api = connector.InProcessApi(Client().get("/healthz").wsgi_request, make_user())
+    return api, heard, clock, slept
+
+
+QUEUED = (503, {"error": "The planner is busy; long trips wait their turn.", "code": "long_queued"})
+LONG_BODY = {"points": [[-77.0063, 38.8973], [-76.6157, 39.3076]], "preset": "default"}
+
+
+@db
+def test_a_queued_long_trip_is_busy_at_once_on_the_site_s_connector(monkeypatch) -> None:
+    module = connector.mcp_module()
+    api, heard, _, slept = queued_api(monkeypatch, [QUEUED])
+    with pytest.raises(module.Busy) as refused:
+        api.route(LONG_BODY)
+    assert refused.value.retry_after_s == module.QUEUE_RETRY_S == 15
+    assert "is busy; long trips wait their turn" in str(refused.value)
+    assert slept == [] and heard == [{}]
+
+
+@db
+def test_a_queued_long_trip_resent_says_how_long_it_has_waited(monkeypatch, shared) -> None:
+    module = connector.mcp_module()
+    api, heard, clock, _ = queued_api(monkeypatch, [QUEUED, QUEUED, (200, {"ok": 1})])
+    with pytest.raises(module.Busy):
+        api.route(LONG_BODY)
+    clock[0] += 20
+    with pytest.raises(module.Busy):
+        api.route(LONG_BODY)
+    clock[0] += 25
+    assert api.route(LONG_BODY) == {"ok": 1}
+    assert heard == [{}, {"X-Queued-S": "20"}, {"X-Queued-S": "45"}]
+    # Planned: the wait is forgotten.
+    assert not any(name.startswith("queued:") for name in shared.kept)
+
+
+@db
+def test_a_queued_long_trip_is_kept_by_a_keyed_digest_for_three_minutes(
+    monkeypatch, shared
+) -> None:
+    module = connector.mcp_module()
+    api, heard, clock, _ = queued_api(monkeypatch, [QUEUED, QUEUED])
+    with pytest.raises(module.Busy):
+        api.route(LONG_BODY)
+    ((name, (stored, until)),) = shared.kept.items()
+    assert name == "queued:" + api._queued_name(LONG_BODY)
+    assert "-77.0063" not in name and "38.8973" not in name
+    assert set(json.loads(zlib.decompress(stored))) == {"since"}
+    # Keyed by the rider: another's same trip is another name.
+    other = connector.InProcessApi(Client().get("/healthz").wsgi_request, make_user())
+    assert other._queued_name(LONG_BODY) != api._queued_name(LONG_BODY)
+    assert until - clock[0] == module.QUEUE_KEEP_S <= 180
+    clock[0] += module.QUEUE_KEEP_S
+    with pytest.raises(module.Busy):
+        api.route(LONG_BODY)
+    assert heard[-1] == {}
