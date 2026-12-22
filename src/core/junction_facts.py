@@ -283,10 +283,11 @@ def _stored_all_way(junction: str) -> bool:
 
 def _names(
     nodes: list[tuple[float, float]], ways: set[int], located: dict | None = None
-) -> dict[int, str]:
-    """The ways' names from the router's edges at the first few nodes; what it does not name
-    (or a silent router) is named from the table's own names by the caller."""
-    found: dict[int, str] = {}
+) -> dict[int, dict]:
+    """The router's facts of the ways (`info.edge_facts`: `name`, `use`) from its edges at the
+    first few nodes, those with no name too; what it does not name (or a silent router) is named
+    from the table's own names by the caller."""
+    found: dict[int, dict] = {}
     located = {} if located is None else located
     for lon, lat in nodes[:NAMED_NODES]:
         if ways <= set(found):
@@ -297,19 +298,23 @@ def _names(
             break
         for way in ways - set(found):
             facts = info.edge_facts(edges, way)
-            if facts and facts.get("name"):
-                found[way] = facts["name"]
+            if facts:
+                found[way] = facts
     return found
 
 
-def _road_name(row: dict, named: dict[int, str]) -> str:
-    way = int(row["osm_way_id"])
+def _road_name(row: dict, named: dict[int, dict]) -> str:
+    router = named.get(int(row["osm_way_id"])) or {}
     name = (
-        named.get(way) or row.get("sidepath_name") or row.get("trail_name") or row.get("mtb_name")
+        router.get("name")
+        or row.get("sidepath_name")
+        or row.get("trail_name")
+        or row.get("mtb_name")
     )
     if name:
         return str(name)
-    return unnamed_name(row)
+    # As the road panel says it (`segment_info.describe`), from the router's `use` too.
+    return unnamed_name(row, router.get("use"), router.get("use") in info.PATH_USES)
 
 
 def _road(row: dict, name: str) -> dict:

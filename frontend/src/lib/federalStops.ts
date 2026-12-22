@@ -133,7 +133,7 @@ export function pointAlong(line: readonly LonLat[], metres: number): LonLat | nu
  */
 function parkwayByArea(entry: DescriptionEntry, route: Pick<RouteResponse, "geometry" | "distance_m">, data: FederalData | null): Parkway | null {
   if (!data || entry.facility === "path" || entry.street === UNNAMED_PATH || entry.street === UNNAMED_PATH_BEFORE) return null;
-  const unnamed = !entry.street || entry.street === UNNAMED_ROAD || entry.street === UNNAMED_ROAD_SHOWN || entry.street === UNTRACED_STREET;
+  const unnamed = !entry.street || [UNNAMED_ROAD, UNNAMED_ROAD_SHOWN, UNTRACED_STREET].includes(entry.street);
   if (!unnamed && !PARKWAY_WORD.test(entry.street!)) return null;
   const line = route.geometry?.coordinates ?? [];
   if (line.length < 2 || !(entry.to_m > entry.from_m)) return null;

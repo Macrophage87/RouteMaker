@@ -83,6 +83,23 @@ def test_a_way_with_no_name_keeps_its_blaze() -> None:
     assert trail_routes.way_blaze(plain, None, [("Ridge Trail", "red")]) is None
 
 
+def test_a_way_of_a_named_trail_of_its_own_color_is_not_an_unnamed_trail() -> None:
+    tags = {"highway": "path", "trailblazed:colour": "red"}
+    assert trail_routes.way_blaze(tags, None, [("Ridge Trail", "red")]) is None
+    assert trail_routes.way_blaze(tags, None, [("", "red")]) == "red"
+    assert trail_routes.way_blaze(tags, None, [("", "red"), ("Ridge Trail", "blue")]) == "red"
+    assert trail_routes.way_blaze(tags, "Ridge Trail", [("Ridge Trail", "red")]) == "red"
+
+
+def test_colour_alone_is_no_blaze_on_a_way_with_no_name() -> None:
+    """It may be the paving's; `osmc:symbol` is a blaze as `trailblazed:colour` is."""
+    paving = {"highway": "footway", "colour": "red"}
+    assert trail_routes.way_blaze(paving, None) is None
+    assert trail_routes.way_blaze(paving, "Ridge Trail") == "red"
+    symbol = {"highway": "path", "osmc:symbol": "blue:white:blue_bar"}
+    assert trail_routes.way_blaze(symbol, None) == "blue"
+
+
 @pytest.mark.parametrize("key", ["name", "mtb:name", "ref"])
 def test_a_named_way_the_map_does_not_label_has_no_blaze(key) -> None:
     tags = {"highway": "track", "trailblazed:colour": "red", key: "Ridge Trail"}

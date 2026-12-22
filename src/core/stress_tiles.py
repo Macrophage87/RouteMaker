@@ -564,11 +564,12 @@ MTB_BLAZE_RULE = (
 # Trail/Path/Road"). The rebuild writes a blaze only on a way the map labels or one with no name
 # (`pipeline.trail_routes.way_blaze`), so a blaze with neither name column set is an unnamed way's,
 # and it is labeled `routemaker.unnamed`'s name, made here and never stored: in the stress layer
-# where it is a mountain-bike trail, else in TRAIL_NAME_LAYER, from SEGMENTS_MIN_ZOOM (zoomed out
-# it is far shorter than its name). A path the directions name for the street beside it ("path
-# beside Bonita Beach Road", SIDEPATH_NAME_COLUMN) is so named here too, and a sidewalk, whose
-# line the map hides, is not named. An unblazed way with no name is never labeled: every sidewalk
-# and driveway would be.
+# where it is a mountain-bike trail (at every zoom, as those trails' names are; the map draws them
+# only from close in, MTB_LABEL_MIN_ZOOM), else in TRAIL_NAME_LAYER, there from SEGMENTS_MIN_ZOOM
+# (zoomed out it is far shorter than its name). A path the directions name for the street beside it
+# ("path beside Bonita Beach Road", SIDEPATH_NAME_COLUMN) is so named here too, and a sidewalk,
+# whose line the map hides, is not named. An unblazed way with no name is never labeled: every
+# sidewalk and driveway would be.
 MTB_NAME_RULE = (
     f"CASE WHEN s.{MTB_ONLY_COLUMN} AND s.{TRAIL_BLAZE_COLUMN} IS NOT NULL "
     f"THEN COALESCE(s.{MTB_NAME_COLUMN}, s.{TRAIL_NAME_COLUMN}, {unnamed.UNNAMED_NAME_SQL}) "

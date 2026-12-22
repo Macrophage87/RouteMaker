@@ -2321,6 +2321,9 @@ class TestTrailName:
             for f in layer.features
         ) == [(True, "None", "None"), (True, "Unnamed Trail", "blue")]
         assert self.names_layer(client, 15) == []
+        # Zoomed out too, as those trails' names are (MTB_NAME_RULE); the map draws none there.
+        layer = decode(client.get(url(*tile_of(*CENTRE, 11))).content)["stress"]
+        assert "Unnamed Trail" in {f.properties.get("name") for f in layer.features}
 
     def test_a_mountain_bike_trail_is_not_in_the_names_layer(self, client, segment_schemas) -> None:
         live, _ = segment_schemas

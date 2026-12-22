@@ -1643,14 +1643,18 @@ test("a blazed way with no name is said as Unnamed Trail, never a place to measu
   assert.equal(turnWords("left", "Unnamed Path"), "Left onto Unnamed Path.");
   assert.equal(turnWords("right", "Unnamed Road"), "Right onto Unnamed Road.");
   assert.equal(isUnnamed("Unnamed Trail"), true);
-  assert.equal(wayRidden({ fromM: 0, toM: 100, street: "Unnamed Trail", facility: "none" } as RideModel["stretches"][number]), "Unnamed Trail");
+  const ridden = { fromM: 0, toM: 100, street: "Unnamed Trail", facility: "none" } as RideModel["stretches"][number];
+  assert.equal(wayRidden(ridden), "Unnamed Trail");
   assert.equal(otherStreet({ atM: 0, streets: ["Unnamed Trail", "A Street"] }, "Capital Crescent Trail"), "A Street");
 });
 
 test("straight on from one unnamed blazed trail to another: a new color is said, the same one is not", () => {
   const cues = (blaze: string) => {
     const route = unnamedPathRoute();
-    const on = (from: number, to: number, color: string) => ({ ...stretch(from, to, "Unnamed Trail.", { street: "Unnamed Trail", facility: "path" }), blaze: color });
+    const on = (from: number, to: number, color: string) => ({
+      ...stretch(from, to, "Unnamed Trail.", { street: "Unnamed Trail", facility: "path" }),
+      blaze: color,
+    });
     route.description = [on(0, 3000, "blue"), on(3000, 6000, blaze)] as typeof route.description;
     return rideModel(route).cues.filter((c) => c.kind === "onto").map((c) => [c.street, c.blaze]);
   };
@@ -1990,6 +1994,26 @@ test("toward: a turn onto an unnamed path says the trail it leads to; the path s
   assert.equal(turnWords("right", "path", false, null, "Rock Creek Trail"), "Right onto the path to Rock Creek Trail.");
   // Only a path with no name is said so.
   assert.equal(turnWords("right", "Bridge Path", false, null, "Rock Creek Trail"), "Right onto Bridge Path.");
+});
+
+test("toward: a blazed trail with no name says its name and the trail it leads to, shown and said", () => {
+  const model = rideModel(
+    straightRoute([
+      stretch(0, 1500, "Capital Crescent Trail.", { street: "Capital Crescent Trail", facility: "path" }),
+      stretch(1500, 1650, "Right onto Unnamed Trail to Rock Creek Trail.", {
+        street: "Unnamed Trail",
+        facility: "path",
+        turn: { ...turning("right", "Unnamed Trail"), toward: "Rock Creek Trail" },
+      }),
+      stretch(1650, 3000, "Left onto Rock Creek Trail.", { street: "Rock Creek Trail", facility: "path", turn: turning("left", "Rock Creek Trail") }),
+    ]),
+  );
+  const [onto] = model.cues;
+  assert.equal(onto.text, "Right onto Unnamed Trail to Rock Creek Trail.");
+  assert.equal(onto.toward, "Rock Creek Trail");
+  assert.match(cueSpoken(onto, "advance", 150), /right onto Unnamed Trail to Rock Creek Trail\./);
+  assert.equal(cueSpoken(onto, "now", 0), "Right now onto Unnamed Trail to Rock Creek Trail.");
+  assert.equal(turnWords("left", "Unnamed Path", false, null, "Rock Creek Trail"), "Left onto Unnamed Path to Rock Creek Trail.");
 });
 
 test("bear: a bear right off Q Street onto a diagonal is a turn cue, said at Full and Stoker, not Quiet", () => {

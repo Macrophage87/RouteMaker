@@ -955,7 +955,7 @@ def _jog(before: _Run | None, run: _Run, after: _Run | None) -> bool:
     straight on), is a divided road or an offset crossing, and is folded."""
     if before is None or after is None:
         return False
-    if not run.names:
+    if _nameless(run):
         return _unnamed_jog(before, run, after)
     if run.metres < JOG_MIN_M:
         return False
@@ -2127,7 +2127,7 @@ def _toward(runs: list[_Run], turns: dict[int, _Turn], i: int) -> str | None:
     turn is said otherwise (a crossing, a far-side crossing, a circle's exit, a fork along
     one way)."""
     run, turn = runs[i], turns[i]
-    if run.names or run.service is not None or run.untraced or not run.path:
+    if not _nameless(run) or run.service is not None or run.untraced or not run.path:
         return None
     if not TOWARD_MIN_M < run.metres < OVERVIEW_M:
         return None

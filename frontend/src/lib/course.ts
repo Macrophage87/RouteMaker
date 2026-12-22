@@ -179,7 +179,8 @@ function fromRide(cue: Cue): { type: CourseCueType; name: string; priority: numb
       // end review: the name alone read as one more street); the turn after it is the device's turn.
       if (cue.cross) return { type: "note", name: crossName(cue.cross), priority: 3 };
       const turn = TURN_TYPES[cue.movement ?? "right"];
-      return { type: turn, name: street ? abbreviateStreet(street) : TURN_NAMES[turn], priority: street && !/^unnamed\b/i.test(street) ? 4 : 3 };
+      const priority = street && !/^unnamed\b/i.test(street) ? 4 : 3;
+      return { type: turn, name: street ? abbreviateStreet(street) : TURN_NAMES[turn], priority };
     }
     case "onto":
       return { type: "note", name: street ? abbreviateStreet(street) : "Continue", priority: 1 };

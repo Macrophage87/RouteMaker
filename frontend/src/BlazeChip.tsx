@@ -56,7 +56,7 @@ export function withBlaze(words: string, street: string | null | undefined, blaz
   if (!knownBlaze(blaze)) return words;
   const plain = words.replace(/\u00a0/g, " ");
   const name = street ? shorten(street).replace(/\u00a0/g, " ").replace(/\.$/, "") : "";
-  // The API's own word for a way ("Unnamed Trail") is said in the rider's language, capitalized where it starts the line.
+  // The API's own word for a way ("Unnamed Trail") is said in the rider's language, capitalized to start a line.
   const way = street ? wayWords(street) : "";
   const shown = [name, way, way.charAt(0).toLocaleUpperCase() + way.slice(1)].find((n) => n && plain.includes(n));
   if (!shown) return words;

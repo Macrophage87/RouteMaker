@@ -293,8 +293,15 @@ export type InfoState =
 /** The panel's words. */
 export const INFO_TITLE_LOADING = t("Looking up the road here");
 export const NO_ROAD = t("No road here");
-/** The panel's titles for a way with no name (src/routemaker/unnamed.py NAMES; a Python test ties them), then an older API's. */
-export const UNNAMED_TITLES: readonly string[] = ["Unnamed Trail", "Unnamed Path", "Unnamed Road", "Unnamed road", "Path", "Unnamed path"];
+/** The panel's titles for a way with no name (unnamed.py NAMES; a Python test ties them), then an older API's. */
+export const UNNAMED_TITLES: readonly string[] = [
+  "Unnamed Trail",
+  "Unnamed Path",
+  "Unnamed Road",
+  "Unnamed road",
+  "Path",
+  "Unnamed path",
+];
 /** How far the API looks for a way (core.segment_info.SNAP_RADIUS_M). */
 export const SNAP_RADIUS_M = 30;
 export const NO_ROAD_HINT = `No road or path within about ${formatRadius(SNAP_RADIUS_M)} of this spot.`;

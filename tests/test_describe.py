@@ -4303,3 +4303,30 @@ class TestUnnamedBlazedWays:
     def test_an_unblazed_one_is_the_path_as_before(self):
         said = self.said(road("Main Street", 2, 600), path(None, 600, 90.0))
         assert said[1]["street"] == "path"
+
+    def test_one_that_leads_to_a_named_trail_says_so(self):
+        blue = UnnamedName("Unnamed Trail", "blue")
+        full, _short = d.describe_both(
+            [
+                flat(
+                    road("Capital Crescent Trail", 1, 1500, 90, 90, "path", "cycleway"),
+                    road(blue, 1, 150, 180, 180, "path", "path"),
+                    road("Rock Creek Trail", 1, 1500, 90, 90, "path", "cycleway"),
+                )
+            ]
+        )
+        assert full[1]["turn"]["toward"] == "Rock Creek Trail"
+        assert "Right onto Unnamed Trail to Rock Creek Trail" in full[1]["text"]
+
+    @pytest.mark.parametrize("metres", [16, 20, 60])
+    def test_a_short_cut_through_folds_as_an_unblazed_one_does(self, metres):
+        def streets(name):
+            said = self.said(
+                road("Main Street", 2, 600, 90, 90),
+                road(name, 1, metres, 180, 180, "path", "path"),
+                road("Oak Street", 2, 600, 90, 90),
+            )
+            return [(e["street"], (e["turn"] or {}).get("movement")) for e in said]
+
+        blazed = streets(UnnamedName("Unnamed Trail", "blue"))
+        assert [("path" if s == "Unnamed Trail" else s, m) for s, m in blazed] == streets("")

@@ -611,22 +611,28 @@ export interface RideModel {
  * Street Northwest."; "Right onto the path." for a path with no name; "Left." where the street has none;
  * "Bear right onto ..." for a bear; "Bear right to stay on Paint Branch Trail." at a fork along one way
  * (`stay`, describe.fork_movement). "Right onto the path to Rock Creek Trail." for a path with no name that leads to a
- * named one (`toward`, describe._toward).
+ * named one (`toward`, describe._toward), and "Right onto Unnamed Trail to Rock Creek Trail." for a blazed one.
  */
 export function turnWords(movement: TurnMovement, street: string | null, stay = false, exit: CircleExit | null = null, toward: string | null = null): string {
   if (movement === "uturn") return t(UTURN_SAID);
   if (exit) return `${exitWords(exit, street)}.`;
   const sentences = TURN_SENTENCES[movement];
-  const way = street && UNNAMED_PATH_STREET.test(street.trim()) ? pathWords(toward) : street && !saysNothing(street) ? wayWords(street) : null;
+  const named = street && !saysNothing(street) ? wayWords(street) : null;
+  const way = street && leadsOn(street) ? pathWords(street, toward) : named;
   return way ? t(stay ? sentences.stay : sentences.onto, { street: way }) : t(sentences.alone);
 }
 
-/** The API's street for a path with no name (describe.UNNAMED_PATH). */
-const UNNAMED_PATH_STREET = /^(?:unnamed )?path$/; // the API's own lower case: "Unnamed Path" is a name shown (SHOWN_UNNAMED)
+/** The API's street for a path with no name (describe.UNNAMED_PATH), in its lower case: "Unnamed Path" is SHOWN_UNNAMED. */
+const UNNAMED_PATH_STREET = /^(?:unnamed )?path$/;
 
-/** "the path", or "the path to Rock Creek Trail" where it leads to a named path (describe._toward). */
-function pathWords(toward: string | null | undefined): string {
-  const way = wayWords("path");
+/** Whether a way has no name of its own ("path", a blazed "Unnamed Trail"), so its turn says the named path it leads to. */
+function leadsOn(street: string): boolean {
+  return UNNAMED_PATH_STREET.test(street.trim()) || SHOWN_UNNAMED.test(street);
+}
+
+/** "the path" or "Unnamed Trail", with "to Rock Creek Trail" where it leads to a named path (describe._toward). */
+function pathWords(street: string | null, toward: string | null | undefined): string {
+  const way = wayWords(street && SHOWN_UNNAMED.test(street) ? street : "path");
   return toward ? t("{way} to {trail}", { way, trail: wayWords(toward) }) : way;
 }
 
@@ -1150,7 +1156,7 @@ export function flaggedOntoWords(entry: DescriptionEntry, before: DescriptionEnt
 function toward(entry: DescriptionEntry): string | null {
   const turn = entry.turn;
   if (!turn?.toward || turn.cross || turn.across || turn.exit || turn.stay) return null;
-  return UNNAMED_PATH_STREET.test((turn.onto ?? entry.street ?? "").trim()) ? turn.toward : null;
+  return leadsOn(turn.onto ?? entry.street ?? "") ? turn.toward : null;
 }
 
 /**
@@ -1329,7 +1335,9 @@ export function rideModel(
     }
     if (entry.kind === "stretch") {
       before = entry;
-      if (!saysNothing(entry.street) && entry.to_m - entry.from_m >= ONTO_TRAIL_MIN_M) lastNamed = { street: entry.street as string, blaze: entry.blaze, toM: entry.to_m };
+      if (!saysNothing(entry.street) && entry.to_m - entry.from_m >= ONTO_TRAIL_MIN_M) {
+        lastNamed = { street: entry.street as string, blaze: entry.blaze, toM: entry.to_m };
+      }
     } else if (entry.kind === "via") {
       before = null;
       lastNamed = null;
@@ -1890,7 +1898,7 @@ export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = pha
     // there is "Keep right now.", the verb its advance cue used in Spanish too ("Manténgase a la derecha"; round-2
     // audit D22(d), the owner approved the banked changes 2026-10-27 7:52 PM ET: "make the banked changes").
     if (cue.stay && "stayNow" in sentences) return t(sentences.stayNow);
-    if (cue.toward) return t(sentences.now, { street: pathWords(cue.toward) });
+    if (cue.toward) return t(sentences.now, { street: pathWords(cue.street, cue.toward) });
     return cue.street && !cue.stay ? t(sentences.now, { street: wayWords(cue.street) }) : t(sentences.nowAlone);
   }
   // A turn at a flagged junction says so in its first warning only; "now" is the turn alone.
@@ -2505,7 +2513,7 @@ export function isUnnamed(street: string | null | undefined): boolean {
   return !street || /\bunnamed\b/i.test(street) || /^(?:path|this part of the route)$/i.test(street.trim());
 }
 
-/** The name shown for a blazed way with none (src/routemaker/unnamed.py; Stephen, 2026-12-22), exactly as the API writes it. */
+/** The name shown for a blazed way with none (src/routemaker/unnamed.py; Stephen, 2026-12-22), as the API writes it. */
 const SHOWN_UNNAMED = /^Unnamed (?:Trail|Path|Road)$/;
 
 /**

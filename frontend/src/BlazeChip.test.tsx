@@ -9,7 +9,7 @@ import { RideMode, SideWords } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
-import { loadLanguage, setLanguageForTest } from "./lib/i18n.ts";
+import { LANGUAGES, loadLanguage, setLanguageForTest } from "./lib/i18n.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
 import { BLAZE_LABEL } from "./stressStyle.js";
 
@@ -132,8 +132,13 @@ const chipsOf = (screen: { container: HTMLElement }, rows: string) =>
     return chip && [chip.previousSibling?.textContent, chip.getAttribute("aria-label")];
   });
 
-test("blazed trails with no name: each step says Unnamed Trail or Path with its own blaze, two colors in a row two steps", async () => {
-  const want = [null, ["Left onto Unnamed Trail", "Blue blaze"], ["Right onto Unnamed Trail", "Red blaze"], ["Left onto Unnamed Path", "White blaze"]];
+test("blazed trails with no name: each step says its name and own blaze, two colors in a row two steps", async () => {
+  const want = [
+    null,
+    ["Left onto Unnamed Trail", "Blue blaze"],
+    ["Right onto Unnamed Trail", "Red blaze"],
+    ["Left onto Unnamed Path", "White blaze"],
+  ];
   localStorage.clear();
   assert.deepEqual(chipsOf(await render(<RouteDescription route={SHORTCUTS} fold />), ".description-list > li"), want);
   localStorage.setItem("routemaker.description.open", "1");
@@ -150,6 +155,27 @@ test("a blazed trail with no name is said in the rider's language, its blaze sti
       assert.equal(chips.filter(Boolean).length, 3, lang);
       assert.doesNotMatch(String(chips[1]![0]), /Unnamed/, lang);
       if (name) assert.ok(chips[1]![0]!.endsWith(name), chips[1]![0]!);
+    }
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
+test("a blazed trail with no name that leads to a named one says so in every language, its blaze after its own name", async () => {
+  const to = SHORTCUTS.description!.map((e, i) => (i === 1 ? { ...e, turn: { ...e.turn!, toward: "Rock Creek Trail" } } : e));
+  const route = { ...SHORTCUTS, description: to } as RouteResponse;
+  localStorage.clear();
+  try {
+    for (const lang of LANGUAGES) {
+      setLanguageForTest(lang);
+      await loadLanguage(lang);
+      const item = (await render(<RouteDescription route={route} fold />)).container.querySelectorAll(".description-list > li")[1];
+      assert.match(item.textContent ?? "", /Rock Creek Trail/, lang);
+      assert.equal(item.querySelectorAll(".blaze-chip").length, 1, lang);
+      if (lang !== "en") continue;
+      const chip = item.querySelector(".blaze-chip")!;
+      assert.equal(chip.previousSibling?.textContent, "Left onto Unnamed Trail");
+      assert.equal(chip.nextSibling?.textContent, " to Rock Creek Trail");
     }
   } finally {
     setLanguageForTest("en");

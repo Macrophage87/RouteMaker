@@ -345,10 +345,11 @@ def relation_blaze(tags) -> str | None:
     return osmc_blaze(tags.get("osmc:symbol")) or blaze_color(tags.get("colour"))
 
 
-def own_blaze(tags: Mapping[str, str]) -> str | None:
-    """The blaze a way's own tags record (`_WAY_BLAZE_KEYS`, then `colour` on a trail)."""
+def own_blaze(tags: Mapping[str, str], named: bool = True) -> str | None:
+    """The blaze a way's own tags record (`_WAY_BLAZE_KEYS`, then `colour` on a `named` trail: on
+    a way with no name it may be the paving's)."""
     color = blaze_color(tags.get("trailblazed:colour")) or osmc_blaze(tags.get("osmc:symbol"))
-    if color is None and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
+    if color is None and named and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
         color = blaze_color(tags.get("colour"))
     return color
 
@@ -371,14 +372,15 @@ def way_blaze(
     agree, and record one); else the one color all of them record. Where they disagree, none.
 
     With no `label`: None on a way that has a name (one the map does not label), else the same,
-    and the way is shown as "Unnamed Trail" (`routemaker.unnamed`). But its relations' color only
-    where none of them has a name: a way of the "Red Trail" relation is not an unnamed trail."""
+    and the way is shown as "Unnamed Trail" (`routemaker.unnamed`). But its own `colour` is not
+    read, a relation's color only where none of them has a name, and its own blaze not where a
+    named relation has the same: a way of the "Red Trail" relation is not an unnamed trail."""
     if not label and mtb_name(tags):
         return None
-    own = own_blaze(tags)
-    if own:
-        return own
     relations = list(relations)
+    own = own_blaze(tags, named=bool(label))
+    if own:
+        return None if not label and any(n and c == own for n, c in relations) else own
     if not label and any(name for name, _ in relations):
         return None
     key = _blaze_name_key(label)

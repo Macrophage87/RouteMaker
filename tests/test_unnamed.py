@@ -3,7 +3,9 @@ unnamed, then call it Unnamed Trail/Path/Road"): its kind, and the SQL the tiles
 
 from __future__ import annotations
 
+import copy
 import itertools
+import pickle
 
 import pytest
 from django.db import connection
@@ -43,6 +45,12 @@ def test_two_colors_are_two_names() -> None:
     blue, red = (UnnamedName("Unnamed Trail", c) for c in ("blue", "red"))
     assert blue == red == "Unnamed Trail"
     assert name_key(blue) != name_key(red) and name_key("Red Trail") == "red trail"
+
+
+def test_a_copy_and_a_pickle_keep_the_blaze() -> None:
+    blue = UnnamedName("Unnamed Trail", "blue")
+    for made in (copy.copy(blue), copy.deepcopy([blue])[0], pickle.loads(pickle.dumps(blue))):
+        assert (type(made), made, made.blaze) == (UnnamedName, "Unnamed Trail", "blue")
 
 
 @pytest.mark.django_db

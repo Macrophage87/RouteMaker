@@ -36,6 +36,10 @@ class UnnamedName(str):
         made.blaze = blaze
         return made
 
+    def __getnewargs__(self) -> tuple[str, str]:
+        """Both of `__new__`'s arguments, so a copy or a pickle can be made."""
+        return str(self), self.blaze
+
 
 def name_key(name: str) -> str:
     """A name as two pieces of one street share it: lower case, with an `UnnamedName`'s blaze."""
