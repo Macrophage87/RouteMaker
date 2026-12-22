@@ -448,3 +448,100 @@ def test_the_stage_timings_are_the_parents_and_survive_the_fork(parallel, tmp_pa
     assert stage["outcome"] == "completed"
     assert stage["steps"]["conflation.conflate"]["calls"] == 1
     assert not any("_timed_in_a_slice" in path for path in stage["steps"])
+
+
+def test_the_forked_block_matcher_reads_packed_lines_and_finds_the_serial_answer(
+    parallel, monkeypatch
+) -> None:
+    """The children read the ways from `PackedLines`, in an order by place, not from the
+    parent's own coordinate objects (whose pages each read would copy), and the answer
+    is still the serial one, in way order, bit for bit."""
+    entries, names, _refs, highway, _layers, _counts, blocks = street_grid()
+    serial = run_blocks(entries, names, highway, blocks)
+    packed: list = []
+    pack = conflation.PackedLines.of
+
+    def spy(*args, **kwargs):
+        packed.append(pack(*args, **kwargs))
+        return packed[-1]
+
+    monkeypatch.setattr(conflation.PackedLines, "of", spy)
+    parallel(3)
+    forked_result = run_blocks(entries, names, highway, blocks)
+    assert len(packed) == 1 and packed[0] is not None
+    # Reordered for real, so the join back into way order is what is being tested.
+    assert list(packed[0].numbers) != list(range(len(entries)))
+    assert sorted(packed[0].numbers) == list(range(len(entries)))
+    assert repr(forked_result) == repr(serial)
+    assert list(forked_result.matched) == list(serial.matched)
+
+
+def test_the_serial_block_matcher_packs_nothing(monkeypatch) -> None:
+    entries, names, _refs, highway, _layers, _counts, blocks = street_grid()
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("packed with no fork to read it")
+
+    monkeypatch.setattr(conflation.PackedLines, "of", refuse)
+    assert run_blocks(entries, names, highway, blocks).matched
+
+
+def test_ways_that_cannot_be_packed_are_read_where_they_lie(parallel) -> None:
+    """A way id that is not an integer (no `array("q")` holds it): no packing, the same
+    answer."""
+    entries, names, _refs, highway, _layers, _counts, blocks = street_grid()
+    entries = [(f"w{way_id}", line, trail) for way_id, line, trail in entries]
+    names = {f"w{way_id}": name for way_id, name in names.items()}
+    highway = {f"w{way_id}": cls for way_id, cls in highway.items()}
+    assert conflation.PackedLines.of(entries, names) is None
+    serial = run_blocks(entries, names, highway, blocks)
+    parallel(3)
+    assert repr(run_blocks(entries, names, highway, blocks)) == repr(serial)
+
+
+def test_packed_lines_give_back_each_way_as_it_was() -> None:
+    rng = random.Random(1222)
+    entries: list = []
+    names: dict = {}
+    for way_id in range(1, 400):
+        length = rng.choice((0, 1, 2, 5, 17))
+        line = [(rng.uniform(-80.0, -75.0), rng.uniform(36.5, 40.5)) for _ in range(length)]
+        trail = way_id % 9 == 0
+        entries.append((way_id, line, trail) if way_id % 2 else (way_id, line))
+        names[way_id] = rng.choice((None, "", "MAIN ST", "Rue Saint-Étienne", "道路", "A"))
+    del names[7]
+    required, free = set(range(1, 400, 5)), set(range(2, 400, 7))
+    packed = conflation.PackedLines.of(entries, names, required, free)
+    assert packed is not None and len(packed) == len(entries)
+    assert sorted(packed.numbers) == list(range(len(entries)))
+    for position in range(len(packed)):
+        number = packed.number(position)
+        way_id, line, *rest = entries[number]
+        skip = bool(rest and rest[0])
+        got_id, got_line, got_skip = packed[position]
+        assert (got_id, got_skip) == (way_id, skip)
+        if not skip:
+            # Every float the same double: compared by its exact hex form.
+            assert [(a.hex(), b.hex()) for a, b in got_line] == [
+                (a.hex(), b.hex()) for a, b in line
+            ]
+            assert all(type(point) is tuple for point in got_line)
+        assert packed.looked_up(position) == (
+            names.get(way_id),
+            way_id in required,
+            way_id in free,
+        )
+    # In bands of latitude, west to east within each, by the first point.
+    places = [
+        (math.floor(line[0][1] / conflation.PACK_BAND_DEG), line[0][0])
+        for _way_id, line, *rest in (entries[n] for n in packed.numbers)
+        if line and not (rest and rest[0])
+    ]
+    assert places == sorted(places)
+
+
+def test_will_fork_is_what_map_slices_does() -> None:
+    for count, workers, min_items in ((103, 3, 2), (103, 1, 2), (10, 4, 11), (0, 4, 0)):
+        forks = forked.will_fork(count, workers, min_items)
+        parts = forked.map_slices(_whose, count, workers=workers, min_items=min_items)
+        assert forks == any(pid != os.getpid() for _s, _e, pid in parts)

@@ -12,9 +12,12 @@ Fork, not spawn: a child starts with the parent's memory, so nothing is pickled 
 way in (the ways, the agency features and their index are read where they lie, the
 pages shared copy-on-write) and only each slice's answers are pickled on the way back,
 which keeps every float exact. A child touching an object still copies the page it is
-on (its reference count changes), so the extra memory is about the pages of the ways
-the children read - at most one extra copy of the way lines across all children
-together, since each reads only its slice - plus each child's own working set. The
+on (its reference count changes), and the objects of one way's line are spread over
+pages shared with everything else the rebuild holds: four children reading every way's
+line between them copied most of the heap, 8 to 12 G at the 12-18 build's size (the
+build-memory brief, 2026-12-22). So a caller whose children read every way lays the
+lines out first in flat arrays the children only read (`will_fork`;
+`conflation.PackedLines`), and the extra memory is then each child's own working set. The
 cyclic collector is frozen across the fork (`gc.freeze`) so a child's collection does
 not walk, and so copy, the whole inherited heap.
 
@@ -143,6 +146,15 @@ def slices(count: int, pieces: int) -> list[tuple[int, int]]:
     return out
 
 
+def will_fork(count: int, workers: int, min_items: int | None = None) -> bool:
+    """Whether `map_slices` with these arguments would fork, here and now: so a caller
+    can lay out in this process, before the fork, what its children should read
+    (`conflation.PackedLines`) only when there will be children to read it."""
+    if min_items is None:
+        min_items = MIN_PARALLEL_ITEMS
+    return worker_cap(workers) > 1 and count >= max(min_items, 2) and not _in_child and can_fork()
+
+
 def map_slices(
     task: Callable[[int, int], T],
     count: int,
@@ -163,11 +175,9 @@ def map_slices(
     (a child's error, a dead child's `BrokenProcessPool`) kills the remaining children
     before it reaches the caller. `workers` is capped by `worker_cap`."""
     global _task
-    if min_items is None:
-        min_items = MIN_PARALLEL_ITEMS
-    workers = worker_cap(workers)
-    if workers <= 1 or count < max(min_items, 2) or _in_child or not can_fork():
+    if not will_fork(count, workers, min_items):
         return [task(0, count)]
+    workers = worker_cap(workers)
     parts = slices(count, workers * SLICES_PER_WORKER)
     _task = task
     gc.freeze()
