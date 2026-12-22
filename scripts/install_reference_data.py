@@ -74,6 +74,11 @@ DDOT's Pavement Condition Index goes to `pavement.json`, optional (DC-PCI):
 parsed by `routemaker.pavement`; `--dc-pci-fiscal-year` names the layer's year
 (default 2025) for the blocks whose survey date is empty.
 
+DDOT's bus lanes go to `ddot-bus-lanes.json`, optional, read for the road panel's and
+the raters' Bus lane facts and nothing else (`pipeline.bus_lanes`):
+
+    --ddot-bus-lanes ddot-bus-lanes.geojson   DDOT / DC GIS, Bus Lanes layer
+
 The Scenic layer's agency lines go to `scenic.json`, optional, read by the
 rebuild's scenic stage (`pipeline.scenic_layer`; v0.8.0), never by the classifier:
 
@@ -760,6 +765,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--dc-pci-fiscal-year", type=int, default=None)
     parser.add_argument(
+        "--ddot-bus-lanes", type=Path, help="DDOT Bus Lanes layer, GeoJSON as fetched"
+    )
+    parser.add_argument(
         "--rustic-roads", type=Path, help="Montgomery County Rustic Roads, GeoJSON as fetched"
     )
     parser.add_argument(
@@ -836,6 +844,7 @@ def main(argv: list[str] | None = None) -> int:
         *args.vdot_lanes,
         *args.penndot,
         args.dc_pci,
+        args.ddot_bus_lanes,
         args.rustic_roads,
         args.scenic_byways,
         args.fl_trail_uses,
@@ -956,6 +965,18 @@ def main(argv: list[str] | None = None) -> int:
         rows = [block.to_json() for block in blocks]
         (reference / "pavement.json").write_text(json.dumps(rows, separators=(",", ":")))
         print(f"wrote {reference / 'pavement.json'}: {len(rows)} pavement blocks (FY{year})")
+
+    if args.ddot_bus_lanes:
+        from pipeline import bus_lanes
+
+        rows = bus_lanes.rows_from_layer(json.loads(args.ddot_bus_lanes.read_text()))
+        if len({row["id"] for row in rows}) != len(rows):
+            parser.error("two bus lane records share an id")
+        for row in rows:
+            bus_lanes.feature(row)  # refuses an incomplete record before anything is written
+        target = reference / bus_lanes.FILE_NAME
+        target.write_text(json.dumps(rows, separators=(",", ":")))
+        print(f"wrote {target}: {len(rows)} bus lane records")
 
     if args.rustic_roads or args.scenic_byways:
         # Both sources in one file, written whole: a rerun with one flag replaces the

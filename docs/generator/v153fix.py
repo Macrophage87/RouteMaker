@@ -2312,7 +2312,7 @@ everything), kept on this phone or computer, so with no signal a ride finds its 
 at a time (our default); it updates when the map does. Map data only, nothing about you.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps""", 1),
         ("""offline."); it is planned again properly once the signal returns.</li>""",
-         """offline."); it is planned again properly once the signal returns. From the same rebuild, an area downloaded in
+         """offline."); it is planned again properly once the signal returns. An area downloaded in
 <strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>""", 1),
     ],
     "acknowledgements": [

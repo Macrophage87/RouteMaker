@@ -81,6 +81,8 @@ test("where the level now comes from is said once above the slider", () => {
   const panel = currentText({ ...base, source: "panel", by: "you", when: "2026-10-09T15:00:00Z" }, STEPS);
   assert.match(panel, /from your change on Oct \d+\.$/);
   assert.match(currentText({ ...base, source: "panel", by: "another admin" }, STEPS), /from another admin's change/);
+  const agent = currentText({ ...base, source: "agent", when: "2026-12-22T08:00:00Z" }, STEPS);
+  assert.match(agent, /from the re-rate agent on Dec \d+\.$/);
   assert.equal(shortDate("not a date"), "");
 });
 

@@ -69,6 +69,7 @@ Contents:
 - [Fairfax park trail closures (v0.22.0)](#fairfax-park-trail-closures-v0220)
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
+- [DDOT bus lanes](#ddot-bus-lanes)
 - [DC pavement condition (DC-PCI)](#dc-pavement-condition-dc-pci)
 - [Agency traffic signals (signals.json)](#agency-traffic-signals-signalsjson)
 - [Flashing beacons (no rebuild)](#flashing-beacons-no-rebuild)
@@ -2670,8 +2671,36 @@ trip planned for another day is not reshaped by today's incidents (hunt M4). To 
 it is working: open a Metro station's card on the map; its Metro lines say "live" and the card ends
 "Data: WMATA". The log says `wmata live: ...` (never the key) when a reading fails.
 
-**What is not checked:** MARC, MTA and VRE real-time (docs/SOURCES.md lists the feeds found).
-Every plan says "Scheduled service; check for track work."
+**Live arrivals on a stop's card (v0.46.0).** When a station's or bus stop's card opens, the api
+reads the agency's GTFS-realtime TripUpdates for that stop (`core.live_arrivals`; each system's
+`live` in `src/core/transitdata/systems.json`; the feeds and their terms in docs/SOURCES.md) and
+the card says the next arrivals, "live"; a line with none keeps its timetable times, "scheduled".
+
+- **Keys.** Most feeds need none and are on. Two variables turn the rest on, in the api's
+  environment (the server's `.env`; the owner sets them, nobody else reads them; restart the api):
+  - `WMATA_API_KEY`: Metrobus (the same key as above).
+  - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
+    and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
+  A key is sent only in its feed's header, never in a URL, a log line or a page.
+- **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
+  30 s per api worker (while one request refreshes a feed, the others are answered from its last
+  reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
+  error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
+  3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
+  has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
+  carries its own time and the card counts the minutes when it draws them. Only the hosts and
+  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused (beta
+  egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
+- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
+  asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
+- **The schedule must be rebuilt once** (`scripts/build_transit_schedule.py`, above): from v0.46.0
+  it carries each stop's GTFS stop ids and each route's id, which the predictions are matched by.
+  A schedule built before has none, and every card stays scheduled until the rebuild.
+- **To check it is working:** open a bus stop's card in Pittsburgh or Fairfax County at a time
+  buses run; its lines say "live" and the card ends with "Data: ..." for the agency.
+
+**What is not checked:** service alerts and vehicle positions from these feeds, and the systems
+docs/SOURCES.md lists with no feed. Every plan says "Scheduled service; check for track work."
 
 ## Avoid-rated junctions: adding one (FOLLOWUP-ISECT-AVOID, OWNER-DECISIONS 307-310, 335)
 
@@ -4334,6 +4363,20 @@ area without them):
 - Add each new site to `TRAIL_LINK_SITES` in `frontend/src/lib/roadInfo.ts`, and the source to
   docs/SOURCES.md.
 
+The owner, 2026-12-21: "make sure that 311 is expanded to the relevant jurisdictions each time we
+expand the map." Before an area goes on, or an area's box grows, add the websites that take its
+road problems. `tests/test_report_log.py` fails on an area with an unlisted state or no town, but
+can't tell when a box has grown or overlaps an area already listed:
+
+- Find who keeps the roads: the state's road department, the counties that keep their own, and
+  the cities and towns that keep their streets. Take each one's own report page, or the 311 portal
+  its site links; where it takes none online, the page with the number to call.
+- Add each to `JURISDICTIONS` in `frontend/src/lib/report311Sites.ts`, under the same id as the
+  server's: a state in `STATE_FALLBACK` and `STATE_NAMES`, a county in `COUNTIES`
+  (`src/core/report_log.py`), a city or town in `TOWNS` in `scripts/build_report311_towns.py`,
+  which writes its outline.
+- An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild will prepare the map in chunks and then
@@ -5114,7 +5157,8 @@ region, built around maps, charts and data files rather than one route. Instance
    link say so (410).
 
 **Sections (v0.41.0).** A body is plain text: a blank line starts a paragraph, a line `## X` is a
-subheading and lines starting `- ` a bulleted list. Each section's anchor comes from its heading
+subheading and lines starting `- ` a bulleted list. **Links (v0.46.0):** `[text](/network/<slug>#anchor)` or
+`[text](https://...)` in a body, the summary or a detour; elsewhere only the text shows. Each section's anchor comes from its heading
 (`#calvert-st-nw-bridge`), so renaming a heading changes its link. A section can carry a **shape**
 (a GeoJSON Point, LineString or MultiLineString, at most 500 positions) and a **marker** (up to 3
 characters, as `1` or `A`): when any section has one, the page shows a zoomable map under the summary
@@ -6495,9 +6539,10 @@ export reads; where no ratings are loaded there it is left out, and the export s
    leaves Arlington out; `--no-arlington` skips it.
 2. Copy `agency-comparison.json` into the docs generator's folder, beside its `content.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
-3. Show the owner the README and the counts it printed. Uploading publishes the files: it waits
-   for the owner's go each time.
-4. With the go, make a release named and tagged `data-<date>` on
+3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
+   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,
+   and a release by hand, still follow these steps.
+4. By hand, make a release named and tagged `data-<date>` on
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
@@ -7030,9 +7075,12 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. Review's lists from a rebuild live on the
-  home host only (they are never shipped); the beta's queue is filled each night by the check
-  below. A road whose OpenStreetMap way was edited
+  ruled on, and every survey spot with a new answer. Review's lists and rulings live on the
+  home host only (never shipped); the beta's queue is filled each night by the check below
+  (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
+  A level set or Accepted in home's Review stores the live facts on the road's override row,
+  which reaches the beta with the map update, so the road is not listed again until they move.
+  A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
@@ -7109,26 +7157,39 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it
   wholly covers; an older draft on more ways (a survey spot's) keeps the ways the newer one
-  does not answer. Nothing reaches the map from the worker.
+  does not answer.
+- **Applied that night (2026-12-22).** The owner: "Let's have it change when that's the case,
+  but be logged". Each run applies the agreed drafts (`apply_agreed`; before rating, and again
+  after it while time is left), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), as a
+  stress edit with no person: the override row's source is `agent`, and the edit is in the
+  admin's **Stress edits** history and the audit log. The map, route colors and ranking have it
+  at once; the router's costs after the next rebuild. A draft waits while the road's facts have
+  moved since it was rated, and is `replaced` when any of its ways holds another level than when
+  it was rated. To reverse one, set the level in the road panel (the 30-minute undo is past by
+  morning). The run line ends "applied N to the map" and, when any were held, "; held M (why)";
+  `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
+- **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22: "Anytime this happens, have
+  it push to rating-changes, a private channel in discord"): each new level, with the rater's note
+  and a map link, by the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`) to `RATING_CHANGES_CHANNEL`
+  (default `rating-changes`, or its id). A level kept the same, or put back after a map update,
+  posts nothing. A failed post is not tried again; the run line says "N not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
   is tried again the next night, three times at most.
 - **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
   level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
-- **Taking drafts to the map.** On the beta:
+- **Keeping them through a map update.** A beta map update replaces the override table and the
+  edit history with home's (scripts/beta/receive-data.sh), so before each rebuild, on the beta:
 
       docker compose exec -T api python manage.py rerate_drafts --export > rerate.json
 
-  writes the agreed drafts not yet exported as an override file (groups form, each with the facts
-  it was rated from so the next change is noticed again, and the row in force on each way
-  retired). Check it in under `fixtures/overrides/` with its manifest entry, load it on the home
-  host (dry run first) and rebuild, as for any override file; then
-  `rerate_drafts --mark - < rerate.json` on the beta marks that file's drafts exported, so they
-  are not exported twice (a draft agreed since stays for the next file). The owner's rule
-  (2026-12-03, "Reviewer agrees, it ships"): agreed drafts go into the next rebuild without a go
-  for each file, so the file is entered `live` in the manifest; a disputed draft waits for him
-  (a changed-facts road stays in Review's "Facts changed since rated" queue).
+  Check the file in under `fixtures/overrides/` (entered `live` in the manifest: "Reviewer
+  agrees, it ships", 2026-12-03), load it at home (dry run first) and rebuild; then
+  `rerate_drafts --mark - < rerate.json` on the beta marks its drafts exported. If an export is
+  missed, the next night applies a dropped change again where the road still holds the level the
+  agent replaced; a road holding another level keeps it, and the draft is `replaced`. A disputed
+  draft waits for the owner in Review.
 
 ## Deer-management closures (v0.12.3)
 
@@ -7159,6 +7220,29 @@ Rock Creek deer notice shows this winter; Montgomery Parks' closures are unchang
    `MOCO_CODES`.
 3. Rebuild the file: `python scripts/build_deer_closures.py` (OSM API and the Park Units
    layer; about five minutes). A park with no path inside it is left out: nothing to ride.
+
+## DDOT bus lanes
+
+DDOT's bus lanes (docs/SOURCES.md, "DDOT Bus Lanes") are facts for the road panel and the
+raters only (`pipeline.bus_lanes`): no level, price or graph tag reads them. To install:
+
+1. On the host:
+
+   ```
+   python3 scripts/fetch_agency_layer.py --slug ddot-bus-lanes \
+       --item d6fda75b60964b36b3363f3a5858d6d5 \
+       --layer https://services.arcgis.com/neT9SoYxizqTHZPH/arcgis/rest/services/Bus_Lanes/FeatureServer/0 \
+       --order-by FID --out-dir ~/rmdata/datasets --credit "DDOT Bus Lanes (DC GIS)"
+   ```
+
+   and copy the folder to `$DATA_ROOT/reference/inputs/ddot-bus-lanes/` as for DC-PCI below.
+2. In the rebuild container: `python scripts/install_reference_data.py ...
+   --ddot-bus-lanes /data/reference/inputs/ddot-bus-lanes/ddot-bus-lanes.geojson`. It prints
+   `wrote .../ddot-bus-lanes.json: N bus lane records`.
+3. The next rebuild logs `DDOT bus lanes: N of M records matched ways, N ways reached (OSM maps
+   a shared bus-bike lane on N, a bus lane on N, none on N)`. Without the file it logs
+   `... ddot-bus-lanes.json is absent, so DDOT's bus lanes are not read`, and nothing else
+   changes. The road panel's "Bus lane" line appears once the rebuilt table is live.
 
 ## DC pavement condition (DC-PCI)
 
@@ -10702,8 +10786,11 @@ What it does, with a plain line for each step:
    `~/RouteMaker` cloned if it is missing, the run's commit checked out there (the rule in
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
-   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours` and
-   `--photon` pass as they are ("Topo lines and place search on the box", below). The box runs the run's
+   `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours`,
+   `--photon` and `--census` pass as they are ("Topo lines and place search on the box" and
+   "The Census setting file on the box", below); `--notes` passes with the ids from
+   `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
+   noteless ratings on the box"). The box runs the run's
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
@@ -10895,6 +10982,73 @@ import 4, upload 18 s, about 15 min in all; 3.79 million places, a 1.2 GB index;
 this host took 2 min. Not measured yet: the topo lines on the box, and either job beside a
 rebuild.
 
+### The Census setting file on the box
+
+`--census` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
+owner's yes to the downloads**) makes `setting.json`, the people, homes and jobs near each road
+for the Setting line, on the box before the fire.
+
+- **Files:** each state's TIGER/Line 2020 blocks and LODES jobs file
+  (`scripts/cloud/census_files.py`; SOURCES.md, "U.S. Census Bureau"), about 2 GB for six
+  states (our guess). Kept in `~/cloud-runs/.census` and in
+  `s3://<bucket>/rebuild-checkpoints/cache/census/`, each with a `SHA256SUMS`; a file is
+  downloaded only when neither copy matches its checksum. The bucket's copy expires with the
+  14-day rule on `rebuild-checkpoints/` unless the owner narrows that rule to `transfer/`.
+- **Warning-only:** a failure, or a short disk (3 GB more), and the map is built without it.
+- **Home:** `out/setting.json`; `import-result.sh` prints the `cp` for builds made here.
+
+### The noteless ratings list from the box
+
+Every run's after step (the owner, 2026-12-21: "There needs to be more") runs
+`manage.py noteless_ratings --schema live --out /data/rebuild/noteless`: each approved, public stress adjustment with no `public_note`, with
+the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, counts in
+`noteless-ratings-summary.json`), and each approved note a rider cannot read, hidden or
+`proposed` (`unshown-notes.jsonl.gz`; changing those is the owner's decision). All go home in
+`out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
+(`--pbf <extract>` adds the ways' names).
+
+### Notes for the noteless ratings on the box
+
+`--notes` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
+owner's yes to the spend**, month cap $20, our default) has Claude Sonnet 5.5 write one sentence
+a stretch (`note_batch run`), **signed in as the box itself** through its own federation rule,
+never the beta's token.
+
+- **When:** after the upload, so the map and the beta's bundle never wait; `launch.sh` stops the
+  box once `RUN_URL/notes/notes.done` is there (or the box powers off, or 4 hours pass).
+- **Files** in `RUN_URL/notes/`, `SHA256SUMS` after them: `noteless-notes.json` (the override
+  file), `notes-flagged.jsonl`, `notes-cost.txt` and `notes-work.tar` (the work folder, for a
+  later `note_batch collect --state-file state.json`). `import-result.sh` fetches and checks
+  them into `<stage>/notes`. **Loading `noteless-notes.json` is the owner's step**: read it,
+  dry run, `--confirm` only after he confirms that file; the notes go public on load.
+- **Warning-only and resumable:** no token, a failed writer, a failed upload are warnings. The
+  state is `~/cloud-runs/<run>/notes/state.json`, so a run carried on sends nothing twice. The
+  token (`/dev/shm`, rewritten every 10 minutes) and its refresher go however the step ends.
+- **The month's spend** is kept in `s3://<bucket>/rebuild-checkpoints/cache/notes/spend.json`,
+  and the box starts from the larger of it and home's newest `notes-cost.txt` (`launch.sh`
+  passes `--notes-spent-usd`). **Risk:** that file expires with `rebuild-checkpoints/` after 14
+  days, so a month whose only record is an expired file and no home copy starts at $0 and could
+  pass the cap once.
+- **By hand**, on a host with the database and Claude credentials: `note_batch estimate`,
+  `submit`, `collect` until no batch is running, `submit` again for the flagged, `export`. A note
+  is checked against the loader's rule (200 characters, no refused words) and 20 words.
+
+**Once, for the owner** (the steps are also in the project's shared plans folder):
+
+1. **AWS, IAM > Account settings:** turn on **Outbound web identity federation**; copy the
+   **Get Token Issuer URL**.
+2. **AWS, IAM > Roles > the box's role:** an inline policy allowing `sts:GetWebIdentityToken`
+   on `*`.
+3. **Claude Console, Workload identity, Connect workload, AWS:** that issuer; a service account;
+   a rule for subject `arn:aws:iam::<account>:role/<role>`, audience
+   `https://api.anthropic.com`, one workspace, scope `workspace:developer`. Note the rule,
+   organization and workspace ids.
+4. **Here, in `~/.bashrc`** (none secret): `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID`,
+   `CLOUD_NOTES_WORKSPACE_ID`; then `scripts/cloud/launch.sh --notes`.
+
+If the box's AWS CLI lacks `get-web-identity-token`: `sudo snap refresh aws-cli`. A failed
+exchange (401) is explained in the Console's authentication history.
+
 ### The beta server from the same run
 
 A run can also feed the beta server directly, with no `ship-data.sh` from here. Start the
@@ -10918,7 +11072,8 @@ scripts/cloud/import-result.sh --beta "$RUN_URL"
 scripts/cloud/import-result.sh --beta --swap "$RUN_URL"
 ```
 
-`--swap` refuses unless `$RM_INCOMING` holds this run's download, and, where continuous
+`--swap` refuses unless the owner's go for this run is recorded (below), unless
+`$RM_INCOMING` holds this run's download, and, where continuous
 deployment is installed, unless it is paused with no pass running and no deploy left half
 done. Then it runs the runbook's "New data only" steps 2 to 5:
 
@@ -10952,6 +11107,33 @@ v0.7.0 bundle was built at `4f34f76d`, so it always does
 `receive-data.sh`).
 Rollback is the runbook's: rollback A for the graphs, the `pre-update` dump for the
 database.
+
+#### Box straight to beta: review at home, then the owner's go
+
+The beta can take the box's map before home's live map does. The PC only reviews:
+
+1. At home, `scripts/cloud/import-result.sh "$RUN_URL"` (no `--swap`): the install beside the
+   live map, its dry run and the stress report. Nothing served changes.
+2. The owner's go, at home: `scripts/cloud/import-result.sh --approve-beta "$RUN_URL"`. It
+   writes `$RUN_URL/beta-go.txt`: the run, build, the sha256 of `beta/`'s manifest and
+   checksums, and whether home's ratings (`override`, `junction_override`, `avoid_junction`;
+   Review's reopenings aside) changed since the box read them. It compares the fingerprint
+   send-inputs.sh wrote at launch (`in/MANIFEST.txt`, `ratings=`), or, for an older run,
+   the newest change against `read_at`. The command is the go; it asks nothing.
+3. On the beta: `auto-release.sh ship-held vX.Y.Z --map "$RUN_URL"`. It checks the go
+   before any code ships (`import-result.sh --beta --check-go`), and `--swap` checks it
+   again against the downloaded bundle.
+
+A go for another run or another bundle is refused. If home's ratings changed after the
+box read them, the beta refuses until the map is rebuilt, or takes it anyway with
+`--accept-later-overrides` (on ship-held or `import-result.sh --beta --swap`); those
+ratings then wait for the next map, as at home. Approve again just before shipping if
+ratings may have changed since. Rollback is unchanged: `auto-release.sh rollback-map`.
+
+Home's live map does not change. It catches up later: swap the same build at home
+(`--swap`, with `-- --accept-later-overrides` if ratings changed), or take the next build;
+until then its staging schema stays (a home rebuild replaces it; the next import asks
+for it to be dropped first).
 
 Once, for the owner: the beta server needs the AWS CLI and read access to the run folder
 and nothing more (on EC2, an instance role whose only S3 permissions are `s3:ListBucket`
@@ -11032,6 +11214,7 @@ Python 3.11 or later, standard library only.
   `crossing`, for a walk mapped as a sidewalk that runs beside no street);
   `toilets:disposal` to `flush`, `chemical` or `pitlatrine`, for a restroom's kind seen on the spot;
   `name`, on a way only and only where it has none, for a trail the agency that runs it names or the owner knows by name;
+  `trailblazed=yes` and `trailblazed:colour` (a map blaze color), on a way, never removed, for a blaze seen on the spot;
   `highway` only on a node, to a junction control;
   `oneway` only on a way, to `yes`, `-1` or `no` (a street whose direction changed on the
   ground; in the District also add the owner's block direction, fixtures/overrides/README.md,
@@ -11205,9 +11388,16 @@ open a pack that lacks the roads there, and falls back to its own mile).
   and has Update (Update all for every one); Delete and Delete all also delete any bytes in
   the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
   Everything, ...) stays, opened for a ride by its old area, until every listed pack that
-  `replaces` it is in; then it is deleted. While Settings is open with a signal, and in the
-  background when due, each kept area whose checksum the list no longer gives (the map was
-  rebuilt), and the packs standing for an old one, are downloaded. **After deploying
+  `replaces` it is in; then it is deleted. While Settings is open, and in the background when
+  due (about twice a day, after the app opens, comes back online or to the front, or the
+  connection changes), each kept area whose checksum the list no longer gives (the map was
+  rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
+  ethernet, or on a computer whose browser does not say (`packUpdateWay`). On mobile data, a
+  data saver, or a phone that does not say (an iPhone: Safari has no `navigator.connection`),
+  only the list is fetched, and Go and Plan's first screen says "Map for no signal is out of
+  date" with Update (its size) and Close (`RegionPackNotice.tsx`; never in a ride). Close
+  hides it until the next build id; a check that only asked is not counted, so Wi-Fi then
+  updates at once, and the list is asked again at most hourly. **After deploying
   v0.45.0**, run `./manage.py build_offline_packs` on the build host for the live map (it
   rebuilds a build whose packs are of the old areas), or the list gives the old packs with no
   area until the next map swap; on beta the packs come with the next shipped map. A
@@ -11253,7 +11443,8 @@ reaches the map until the owner loads the exported files. Each command's module 
    It writes `priority.tsv` and prints the counts by tier and by area and state, and an estimate
    of each tier's first pass in dollars. Tiers: skip (every rideable leg 4 or more, paths only,
    or rated with unchanged facts), 1 (a calm leg meets a busy one, or a ramp or slip lane), 2 (any
-   other busy leg), 3 (quiet: one representative a group of alike junctions is rated).
+   other busy leg), 3 (quiet: one representative a group of alike junctions, traffic
+   count included, is rated).
 
 3. **Move the folder to the worker**, which has the Claude credentials and mounts only the
    backups folder: copy it to `<DATA_ROOT>/backups/junction-batch/` on the beta (only
@@ -11270,7 +11461,7 @@ reaches the map until the owner loads the exported files. Each command's module 
    separate steps, for real work: it may run hours, so start it detached and follow its log:
 
        docker compose run -d --no-deps --name junction-run worker ./manage.py junction_batch \
-           run --dir /data/backups/junction-batch --tier 1 --limit 5000
+           run --dir /data/backups/junction-batch --tier 2 --limit 5000
        docker logs -f junction-run          # docker rm junction-run once it has ended
 
    (Or in `tmux`, without `-d`.) It collects any batch still out, then submits the first pass,
@@ -11293,8 +11484,8 @@ reaches the map until the owner loads the exported files. Each command's module 
 
 5. **Rate, tier by tier:** `estimate` first, then `run` as in step 3:
 
-       junction_batch estimate --dir /data/backups/junction-batch --tier 1 --limit 5000
-       junction_batch run --dir /data/backups/junction-batch --tier 1 --limit 5000
+       junction_batch estimate --dir /data/backups/junction-batch --tier 2 --limit 5000
+       junction_batch run --dir /data/backups/junction-batch --tier 2 --limit 5000
 
    The separate steps (`submit [--pass review|tiebreak]`, `status`, `collect`) still work, one
    call each, for a look or a repair. A submit holds its junctions in memory: keep `--limit` near
@@ -11303,7 +11494,9 @@ reaches the map until the owner loads the exported files. Each command's module 
    junction missing from an answer, or failing its checks, is asked again, three times at most.
 
    **Interactive sessions** (spare plan usage, no API): `take --limit 200 --out slice-01.jsonl.gz`
-   hands out junctions from the end of the order (`taken.tsv`; the API skips them); rate them as
+   hands out junctions from the end of the order (`taken.tsv`; the API skips them), or with
+   `--from-top` from its top (tier 1 is rated this way, the owner, 2026-12-22; don't run
+   the API on the same tier meanwhile, it also works from the top); rate them as
    `docs/stress/briefs/JUNCTION-INTERACTIVE.md` says; `import --answers <file>` keeps those that
    pass the checks as first answers and lists the rest; `release --slice slice-01.jsonl.gz` gives
    back the ones not imported. `ledger.tsv` gets a line for each batch collected and each import;

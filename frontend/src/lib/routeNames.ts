@@ -2,7 +2,7 @@
  * THE ROUTE'S OWN STREET NAMES. The owner, 2026-10-25: "Put the name of the road or path on the route itself". Each
  * named stretch of the route description (the API's `description`, kind "stretch") is cut out of the route's line and
  * named along it, in the street names' face, size and halo (stressStyle.js, ROAD_LABEL), a path's in the trail names'
- * purple (TRAIL_LABEL), so the road each part of the route uses can be read off the line in Plan, Go and a ride.
+ * color (TRAIL_LABEL), so the road each part of the route uses can be read off the line in Plan, Go and a ride.
  *
  * The layer sits over the route (MapView), so the base map's name for another street gives way to the route's own; in
  * a ride it goes up with the street names (lib/rideLabelOrder.ts), on top of them, at the ride's 20 px and shortened
@@ -96,7 +96,7 @@ export function routeNameField(ride: boolean): unknown {
   return ride ? rideRoadLabelField(null, ["get", "name"]) : ["get", "name"];
 }
 
-/** The names' paint: the street names' grey, a path's in the trail names' purple; darker with the accessibility switch. */
+/** The names' paint: the street names' grey, a path's in the trail names' color; darker with the accessibility switch. */
 export function routeNamePaint(strong = accessibilityOn()) {
   return {
     "text-color": ["case", ["get", "path"], strong ? TRAIL_LABEL.strongColor : TRAIL_LABEL.color, strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color],

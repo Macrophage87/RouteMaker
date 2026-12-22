@@ -11,6 +11,7 @@ import pytest
 from routemaker import describe as d
 from routemaker import geo
 from routemaker.intersections import Control, Event, Movement
+from routemaker.unnamed import UnnamedName
 
 FT = 0.3048
 
@@ -4274,3 +4275,58 @@ def test_every_key_describe_says_is_in_the_api_schema():
         assert set(entry) <= entry_keys, set(entry) - entry_keys
         if entry.get("turn"):
             assert set(entry["turn"]) <= turn_keys, set(entry["turn"]) - turn_keys
+
+
+class TestUnnamedBlazedWays:
+    """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road": a
+    blazed way with no name is said by that name, one color never taken for another."""
+
+    def said(self, *parts):
+        entries = d.describe([flat(*parts)])
+        return [e for e in entries if e["kind"] == "stretch"]
+
+    def test_a_turn_onto_one_is_said_with_its_name(self):
+        blue = UnnamedName("Unnamed Trail", "blue")
+        said = self.said(road("Main Street", 2, 600), path(blue, 600, 90.0))
+        assert [e["street"] for e in said] == ["Main Street", "Unnamed Trail"]
+        assert said[1]["turn"]["onto"] == "Unnamed Trail" and said[1]["street"].blaze == "blue"
+        assert "Right onto Unnamed Trail" in said[1]["text"]
+
+    def test_two_colors_are_two_stretches_and_one_color_is_one(self):
+        def two(color):
+            names = (UnnamedName("Unnamed Trail", c) for c in ("blue", color))
+            return [e["street"].blaze for e in self.said(*(path(n, 600, 0.0) for n in names))]
+
+        assert two("red") == ["blue", "red"]
+        assert two("blue") == ["blue"]
+
+    def test_an_unblazed_one_is_the_path_as_before(self):
+        said = self.said(road("Main Street", 2, 600), path(None, 600, 90.0))
+        assert said[1]["street"] == "path"
+
+    def test_one_that_leads_to_a_named_trail_says_so(self):
+        blue = UnnamedName("Unnamed Trail", "blue")
+        full, _short = d.describe_both(
+            [
+                flat(
+                    road("Capital Crescent Trail", 1, 1500, 90, 90, "path", "cycleway"),
+                    road(blue, 1, 150, 180, 180, "path", "path"),
+                    road("Rock Creek Trail", 1, 1500, 90, 90, "path", "cycleway"),
+                )
+            ]
+        )
+        assert full[1]["turn"]["toward"] == "Rock Creek Trail"
+        assert "Right onto Unnamed Trail to Rock Creek Trail" in full[1]["text"]
+
+    @pytest.mark.parametrize("metres", [16, 20, 60])
+    def test_a_short_cut_through_folds_as_an_unblazed_one_does(self, metres):
+        def streets(name):
+            said = self.said(
+                road("Main Street", 2, 600, 90, 90),
+                road(name, 1, metres, 180, 180, "path", "path"),
+                road("Oak Street", 2, 600, 90, 90),
+            )
+            return [(e["street"], (e["turn"] or {}).get("movement")) for e in said]
+
+        blazed = streets(UnnamedName("Unnamed Trail", "blue"))
+        assert [("path" if s == "Unnamed Trail" else s, m) for s, m in blazed] == streets("")

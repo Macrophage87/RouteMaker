@@ -257,7 +257,9 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys):
 
 def test_bundled_file_is_well_formed(monkeypatch):
     # The committed file is built for every served area (the 2026-12-11 Virginia build).
-    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia,southwest-florida")
+    monkeypatch.setenv(
+        "RM_COVERAGE_AREAS", "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida"
+    )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
     west, south, east, north = mod.COVERAGE_BBOX

@@ -256,6 +256,9 @@ CATALOG: dict[str, str] = {
     "the protected bike lane on {street}": "ዝተሓለወ መስመር ብሽክለታ {street}",
     "the bike lane on {street}": "መስመር ብሽክለታ {street}",
     "{way} beside {road}": "ጥቓ {road} ዘሎ {way}",
+    "Unnamed Trail": "ስም ዘይብሉ ናይ በረኻ መገዲ",
+    "Unnamed Path": "ስም ዘይብሉ ናይ እግሪ መገዲ",
+    "Unnamed Road": "ስም ዘይብሉ መገዲ",
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "ሓበሬታ ናይ ሓባር ብሽክለታ መዕረፊታት ሕጂ ኣይርከብን፣ ስለዚ መዕረፊ ክምረጽ ኣይከኣልን። ቁሩብ ጸኒሕኩም እንደገና ፈትኑ።",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "ኣብ ጥቓ መበገሲ ልሙድ ብሽክለታ ዘለዎ ዝኾነ መዕረፊ ኣብ ጥቓ መዕለቢ ባዶ ቦታ የብሉን፣ ኣብ ክልቲኡ ጫፋት ብእግሪ ወይ ብናይ ሓባር ብሽክለታ ዝብጻሕ ህዝባዊ መጓዓዝያ እውን የለን።",

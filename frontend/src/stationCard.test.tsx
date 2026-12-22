@@ -127,6 +127,91 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   assert.equal(screen.all("list", "Trains").length, 0);
 });
 
+// The owner, 2026-12-20: "When pressing the bus stop, look up the live data" (core.live_arrivals, v0.46.0).
+const ARRIVAL = (line: string, toward: string | null, minutes: number[], credit = "Data: Ride On") => ({ system: "Ride On", mode: "bus", line, toward, minutes, times: minutes.map(() => "5:40 pm"), color: null, credit });
+
+test("a bus stop's card says its live buses marked live, keeps the timetable for a line with none, and credits the feed", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], line: "55", toward: "Germantown", credit: "Ride On GTFS (scheduled times)" }],
+    arrivals: [ARRIVAL("46", "Medical Center", [0, 12]), ARRIVAL("46", null, [7])],
+  };
+  const { screen, asked } = await openCard(POLE, answer);
+  // One request, as before: nothing new is asked for, and nothing new to press.
+  assert.equal(asked.length, 1);
+  const list = screen.get("list", "Buses");
+  assert.equal(list.querySelectorAll("button, input").length, 0);
+  const rows = [...list.querySelectorAll("li")].map(spokenText);
+  // The time the feed gives no way for is the stop's one way's (its buses all go to Medical Center here).
+  assert.deepEqual(rows, [
+    "bus 46 to Medical Center now, 7 minutes, 12 minutes, live",
+    "bus 55 to Germantown 5:42 pm, scheduled",
+    "Data: Ride On",
+    "Ride On GTFS (scheduled times)",
+  ]);
+  // Line 46's timetable row is not said twice.
+  assert.doesNotMatch(spokenText(list), /Medical Center 5:42 pm/);
+  assert.match(list.textContent ?? "", /🚌46 to Medical Center now, 7 min, 12 min · live/);
+});
+
+// An answer with no `arrivals` at all (an older server) is the bus-stop test above.
+test("a line's way with no live times keeps its timetable time, beside the way that has them", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], toward: "Silver Spring", time: "5:50 pm" }],
+    arrivals: [ARRIVAL("46", "Medical Center", [3])],
+  };
+  const { screen } = await openCard(POLE, answer);
+  const rows = [...screen.get("list", "Buses").querySelectorAll("li")].map(spokenText);
+  assert.deepEqual(rows, ["bus 46 to Medical Center 3 minutes, live", "bus 46 to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
+});
+
+test("with two ways here, a live time the feed names no way for is said apart, and the timetable stays", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const answer = {
+    ...scheduled,
+    lines: [...scheduled.lines, { ...scheduled.lines[0], toward: "Silver Spring", time: "5:50 pm" }],
+    arrivals: [ARRIVAL("46", null, [4])],
+  };
+  const { screen } = await openCard(POLE, answer);
+  const rows = [...screen.get("list", "Buses").querySelectorAll("li")].map(spokenText);
+  assert.deepEqual(rows, ["bus 46: 4 minutes, live", "bus 46 to Medical Center 5:42 pm, to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
+});
+
+test("a live time is counted when the card is drawn, from the arrival's own time, not the minutes the server sent", async () => {
+  const nowS = Date.now() / 1000;
+  const arrival = { ...ARRIVAL("46", "Medical Center", [9, 20]), at: [nowS + 5 * 60 + 30, nowS + 16 * 60 + 30] };
+  // A bus gone two minutes since the answer was made is left out.
+  const gone = { ...ARRIVAL("46", "Medical Center", [0]), at: [nowS - 120] };
+  const { screen } = await openCard(POLE, { ...TIMES("Ride On", "bus", "46", "Medical Center"), arrivals: [gone, arrival] });
+  assert.equal(spokenText(screen.get("list", "Buses").querySelector("li")!), "bus 46 to Medical Center 5 minutes, 16 minutes, live");
+});
+
+test("live arrivals all past by the time the card is drawn leave it on the timetable", async () => {
+  const gone = { ...ARRIVAL("46", "Medical Center", [1]), at: [Date.now() / 1000 - 300] };
+  const { screen } = await openCard(POLE, { ...TIMES("Ride On", "bus", "46", "Medical Center"), arrivals: [gone] });
+  assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
+});
+
+test("live arrivals that cannot be read leave the card on the timetable", async () => {
+  const scheduled = TIMES("Ride On", "bus", "46", "Medical Center");
+  const { screen } = await openCard(POLE, { ...scheduled, arrivals: [{ system: "Ride On", line: "46", minutes: "soon" }, { ...ARRIVAL("46", null, []) }] });
+  assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
+  assert.doesNotMatch(screen.text(), /\blive\b/);
+});
+
+test("a rail station's live arrivals keep its line's colour chip", async () => {
+  const station = stopCard({ system: "PRT Light Rail", name: "Steel Plaza", lon: -79.9966, lat: 40.4405, bus: false, colors: ["#FB1303"] });
+  const line = { system: "PRT Light Rail", mode: "light-rail", line: "Red Line", station: "x", kind: "every", every_min: 10, toward: null, time: null, at: null, today: true, color: "#FB1303" };
+  const live = { system: "PRT Light Rail", mode: "light-rail", line: "Red Line", toward: "South Hills Village", minutes: [4], times: ["5:46 pm"], color: "#FB1303", credit: "Data: Pittsburgh Regional Transit" };
+  const { screen } = await openCard(station, { service_day: "2026-12-18", source: "scheduled", lines: [line], arrivals: [live] });
+  const times = screen.get("list", "Trains");
+  assert.deepEqual([...times.querySelectorAll("li")].map(spokenText), ["Red Line to South Hills Village 4 minutes, live", "Data: Pittsburgh Regional Transit"]);
+  assert.deepEqual([...times.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase()), ["#fb1303"]);
+});
+
 test("with no timetable (503) the card shows no times and still offers its actions", async () => {
   const { screen } = await openCard(SQUARE, {}, 503);
   assert.equal(screen.all("list", "Trains").length, 0);
