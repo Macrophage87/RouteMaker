@@ -57,6 +57,57 @@ if [ "$1 $2" = "s3api head-object" ]; then
   printf '%s\t%s\n' "$(stat -c %s "$FAKE_S3/$b/$k")" "$sha"
   exit 0
 fi
+# Multipart uploads (send-inputs.sh's big files): each upload a folder in FAKE_DIR/mpu, its
+# parts kept there until the finish joins them. FAKE_DIR/parts_ok: how many more parts go
+# through before the network drops (none after); every part sent is in FAKE_DIR/parts.log.
+if [ "$1" = s3api ]; then
+  op=$2; shift 2; b="" k="" id="" n="" body="" sha="" meta="" parts=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --bucket) b=$2; shift ;; --key) k=$2; shift ;; --upload-id) id=$2; shift ;;
+      --part-number) n=$2; shift ;; --body) body=$2; shift ;; --checksum-sha256) sha=$2; shift ;;
+      --metadata) meta=${2#sha256=}; shift ;; --multipart-upload) parts=${2#file://}; shift ;;
+    esac; shift
+  done
+  u="$FAKE_DIR/mpu/$id"
+  gone() { echo "An error occurred (NoSuchUpload) when calling the $1 operation" >&2; exit 254; }
+  case "$op" in
+    create-multipart-upload)
+      id="up$(ls "$FAKE_DIR/mpu" 2>/dev/null | wc -l)-$RANDOM"; mkdir -p "$FAKE_DIR/mpu/$id"
+      echo "$b/$k" >"$FAKE_DIR/mpu/$id/key"; echo "$meta" >"$FAKE_DIR/mpu/$id/meta"; echo "$id" ;;
+    upload-part)
+      [ -d "$u" ] || gone UploadPart
+      if [ -e "$FAKE_DIR/parts_ok" ]; then
+        left=$(cat "$FAKE_DIR/parts_ok")
+        [ "$left" -gt 0 ] || { echo "Could not connect to the endpoint URL" >&2; exit 255; }
+        echo $((left - 1)) >"$FAKE_DIR/parts_ok"
+      fi
+      got=$(printf '%b' "$(sha256sum "$body" | cut -c1-64 | sed 's/../\\x&/g')" | base64)
+      [ "$got" = "$sha" ] || { echo "An error occurred (BadDigest)" >&2; exit 254; }
+      cp "$body" "$u/part-$n"; echo "$(cat "$u/key") $n" >>"$FAKE_DIR/parts.log"
+      echo "\"etag-$n\"" ;;
+    complete-multipart-upload)
+      [ -d "$u" ] || gone CompleteMultipartUpload
+      python3 -I - "$parts" "$u" "$FAKE_S3/$b/$k" <<'PY' || exit 254
+import base64, hashlib, json, pathlib, sys
+parts, u, out = json.load(open(sys.argv[1]))["Parts"], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+assert [p["PartNumber"] for p in parts] == list(range(1, len(parts) + 1)), parts
+assert len(parts) == len(list(u.glob("part-*"))), "a part S3 holds is not listed"
+data = b""
+for p in parts:
+    body = (u / f"part-{p['PartNumber']}").read_bytes()
+    assert p["ETag"] == f'"etag-{p["PartNumber"]}"', p
+    assert p["ChecksumSHA256"] == base64.b64encode(hashlib.sha256(body).digest()).decode(), p
+    data += body
+out.parent.mkdir(parents=True, exist_ok=True)
+out.write_bytes(data)
+PY
+      mkdir -p "$(dirname "$FAKE_DIR/meta/$b/$k")"; cp "$u/meta" "$FAKE_DIR/meta/$b/$k"
+      echo "$b/$k" >>"$FAKE_DIR/s3-order.log"; rm -rf "$u" ;;
+    abort-multipart-upload) [ -d "$u" ] || gone AbortMultipartUpload; rm -rf "$u"; echo "$id" >>"$FAKE_DIR/aborted.log" ;;
+  esac
+  exit 0
+fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
@@ -541,6 +592,7 @@ def test_send_tries_again_after_a_dropped_network_and_checks_what_arrived(fake, 
 
     (fake.dir / "cp_cut_n").write_text("1")
     (fake.dir / "s3-order.log").unlink()
+    (fake.dir / "meta" / "bucket/rebuild-checkpoints/transfer/cloud-20261011/in/db.tar").unlink()
     again = send(fake, home)
     assert again.returncode == 0, again.stdout + again.stderr
     assert "try 1 of 8 failed" in again.stdout, "the cut-short file is caught by its size"
@@ -586,6 +638,155 @@ def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home)
     assert fake.calls().startswith("sudo -v\n"), "the prompt comes before anything is read"
     (log,) = (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "logs").iterdir()
     assert lines[-1] == f"send-inputs: PASSED. Log: {log}"
+
+
+# --- 2026-12-22: a send that carries on after a drop or a PC restart -------------------
+# The tars here are about 10 KB, so 4 KB parts make each a multipart upload of 3 parts.
+
+
+def send_in_parts(fake, home, **env: str):
+    live, _ = home
+    return fake.run(
+        SEND, "--live-dir", str(live), fake.url,
+        CLOUD_SHIP_DATA=str(fake.root / "bin" / "ship-db"), CLOUD_SEND_PART_BYTES="4096",
+        CLOUD_SEND_TRIES="2", **env,
+    )  # fmt: skip
+
+
+def parts_sent(fake) -> list[str]:
+    log = fake.dir / "parts.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def stage(fake) -> Path:
+    return fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in"
+
+
+def test_a_dropped_upload_carries_on_the_same_upload_and_sends_no_part_twice(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+
+    dropped = send_in_parts(fake, home)
+
+    assert dropped.returncode == 2
+    assert "db.tar did not arrive. Run the same command again" in dropped.stderr
+    assert not (fake.in_bucket("in") / "SHA256SUMS").exists()
+    (fake.dir / "parts_ok").unlink()
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "db.tar: carrying on its upload (2 of 3 parts sent before)" in again.stdout
+    sent = parts_sent(fake)
+    assert len(sent) == len(set(sent)) == 12, "4 tars of 3 parts, each sent once"
+    calls = fake.calls()
+    assert calls.count("create-multipart-upload") == 4, "db.tar's upload is the first one, carried on"
+    assert "abort-multipart-upload" not in calls
+    order = (fake.dir / "s3-order.log").read_text().splitlines()
+    assert order[-1].endswith("in/SHA256SUMS")
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    assert not list((stage(fake) / ".uploads").glob("*.tar")), "finished uploads leave no state"
+
+
+def test_a_rerun_after_a_pc_restart_keeps_the_dump_and_sends_only_what_is_missing(
+    fake, home
+) -> None:
+    (fake.dir / "parts_ok").write_text("7")  # db.tar and reference.tar arrive, then the drop
+    assert send_in_parts(fake, home).returncode == 2
+    manifest = (stage(fake) / "MANIFEST.txt").read_text()
+    (fake.dir / "parts_ok").unlink()
+    # Ratings edited after the dump: the run keeps the first dump's fingerprint (the freeze).
+    (fake.dir / "ratings").write_text("override=3:cc junction_override=1:bb avoid_junction=0:- newest=20261011T000000Z\n")
+    (fake.dir / "s3-order.log").unlink()
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "keeping the stage dumped at" in again.stdout
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1, "no new dump"
+    assert (stage(fake) / "MANIFEST.txt").read_text() == manifest
+    assert (fake.in_bucket("in") / "MANIFEST.txt").read_text() == manifest
+    assert "override=2:aa" in manifest
+    assert "db.tar: already sent, skipped" in again.stdout
+    assert "reference.tar: already sent, skipped" in again.stdout
+    sent = [line.rsplit("/", 1)[1] for line in (fake.dir / "s3-order.log").read_text().split()]
+    assert "db.tar" not in sent and "reference.tar" not in sent
+    assert sent[-1] == "SHA256SUMS"
+    assert len(parts_sent(fake)) == len(set(parts_sent(fake))) == 12
+
+
+def test_a_rerun_with_everything_in_s3_sends_nothing(fake, home) -> None:
+    assert send_in_parts(fake, home).returncode == 0
+    (fake.dir / "s3-order.log").unlink()
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "nothing sent" in again.stdout
+    assert not (fake.dir / "s3-order.log").exists()
+    assert (fake.in_bucket("in") / "SHA256SUMS").exists()
+
+
+def test_a_stage_that_no_longer_matches_is_dumped_again_and_its_old_upload_aborted(
+    fake, home
+) -> None:
+    (fake.dir / "parts_ok").write_text("4")  # db.tar, then one part of reference.tar
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    with open(stage(fake) / "extracts.tar", "ab") as tar:
+        tar.write(b"corrupt")
+    (home[1] / "reference" / "reference.file").write_text("newer")
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert (
+        f"the stage in {stage(fake)} is unfinished or does not match its SHA256SUMS: dumping again"
+        in again.stdout
+    )
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 2
+    assert "reference.tar: aborting the upload begun for an older copy of it" in again.stdout
+    assert len((fake.dir / "aborted.log").read_text().split()) == 1
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+
+
+def test_an_upload_s3_no_longer_has_is_begun_again(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    shutil.rmtree(fake.dir / "mpu")  # the bucket's lifecycle rule ended it
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "db.tar: S3 no longer has its upload; beginning again" in again.stdout
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+
+
+def test_a_half_written_part_record_is_sent_again(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    with open(stage(fake) / ".uploads" / "db.tar", "a") as state:
+        state.write('part 3 "etag-3" q1w2e3\n')  # a power cut mid-line
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert parts_sent(fake).count(f"bucket/{fake.url.split('/', 3)[3]}/in/db.tar 3") == 1
+    assert oct((stage(fake) / ".uploads").stat().st_mode & 0o777) == "0o700"
+
+
+def test_a_stage_of_another_commit_is_not_carried_on(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    (fake.dir / "head").write_text("b" * 40 + "\n")
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 2
+    assert "was dumped at another commit or for other areas" in again.stderr
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
 
 
 def test_send_with_sudo_refused_reads_and_sends_nothing(fake, home) -> None:

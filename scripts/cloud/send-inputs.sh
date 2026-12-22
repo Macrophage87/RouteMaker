@@ -26,9 +26,12 @@
 #                           ratings' fingerprint, for import-result.sh --approve-beta>
 #   SHA256SUMS              one line per file, sent LAST: a folder without it is unfinished,
 #                           and box-rebuild.sh refuses it
-# Each file is kept with its sha256 (S3 metadata), checked after it is sent, and tried again
-# with a growing wait when the network drops; one already there with the same sha256 is not
-# sent again, so running the same command after a failure carries the upload on.
+# Each file is kept with its sha256 (S3 metadata) and checked after it is sent. A big one goes
+# in 16 MiB parts, each tried again with a growing wait when the network drops. Running the
+# same command again (after a drop or a PC restart) carries on: a stage that still matches
+# its SHA256SUMS is kept (no new dump, so read_at and ratings stay the first dump's), files
+# already in S3 with the same sha256 are skipped, and a part-sent file goes on from its
+# last part (the upload's state is in <stage>/.uploads/).
 #
 # READ-ONLY on the live stack: it reads DATA_ROOT, the checkout's git state and (through
 # ship-data.sh, with pg_dump and SELECTs) the database, which must be running, and writes
@@ -55,7 +58,8 @@
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SUDO [sudo], CLOUD_GIT [git],
 # CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script],
-# CLOUD_SEND_TRIES [8], CLOUD_SEND_BACKOFF_S [30], CLOUD_SEND_BACKOFF_MAX_S [300].
+# CLOUD_SEND_TRIES [8], CLOUD_SEND_BACKOFF_S [30], CLOUD_SEND_BACKOFF_MAX_S [300],
+# CLOUD_SEND_PART_BYTES [16777216].
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -245,64 +249,91 @@ case "$stage/" in
 		die "--stage $stage is inside DATA_ROOT or the checkout; put it elsewhere" ;;
 esac
 sf_pass
-mkdir -p "$stage"
-rm -rf "$stage/db-bundle"
-rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SHA256SUMS"
-
-# Not the nightly backup: that keeps accounts, Homes and the audit log for a restore here,
-# and none of them belongs in the cloud. The rebuild reads none of them either (it reads the
-# approved overrides and the segment tables). Taken before the dump starts, so an override
-# approved while it runs counts as later than the copy (import_cloud_build lists those).
-# The ratings' fingerprint first, for the same reason: import-result.sh --approve-beta compares it.
-ratings=$(live_sql "$(cat "$here/ratings-fingerprint.sql")") ||
-	{ note "WARNING: could not read the ratings' fingerprint; the beta's go will compare times only"; ratings=""; }
-read_at=$(date -u +%Y%m%dT%H%M%SZ)
 backup=db.tar
-note "dumping the database without identities (scripts/beta/ship-data.sh's db part), commit $commit"
-(umask 077 && "${CLOUD_SHIP_DATA:-$here/../beta/ship-data.sh}" --live-dir "$live_dir" --stage "$stage/db-bundle" \
-	--no-transfer --without tiles --without elevation --without basemap --without photon \
-	--without transit --without frontend) ||
-	die "ship-data.sh made no database dump (its message is above)"
-[ -s "$stage/db-bundle/db/routemaker.dump" ] || die "ship-data.sh staged no db/routemaker.dump"
-(umask 077 && tar -C "$stage/db-bundle" -cf "$stage/$backup" db)
-rm -rf "$stage/db-bundle"
-note "packing reference (from $reference_dir)"
-# Always packed as reference/, whichever folder it came from.
-$SUDO tar -C "$reference_dir" --sort=name --numeric-owner --transform 's,^\.,reference,' -cf "$stage/reference.tar" .
-$SUDO chown "$(id -u):$(id -g)" "$stage/reference.tar" 2>/dev/null || true
-for part in elevation extracts; do
-	note "packing $part"
-	$SUDO tar -C "$data_root" --sort=name --numeric-owner -cf "$stage/$part.tar" "$part"
-	$SUDO chown "$(id -u):$(id -g)" "$stage/$part.tar" 2>/dev/null || true
-done
-{
-	echo "run=$run"
-	echo "commit=$commit"
-	echo "backup=$(basename "$backup")"
-	echo "read_at=$read_at"
-	echo "areas=$areas"
-	[ -z "$ratings" ] || echo "ratings=$ratings"
-	echo "created=$(date -u +%Y%m%dT%H%M%SZ)"
-} >"$stage/MANIFEST.txt"
-(cd "$stage" && sha256sum -- "$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt >SHA256SUMS)
-note "staged in $stage: $(du -sh "$stage" | cut -f1)"
+# A stage this run finished before (a drop, a PC restart) is kept as long as it matches its
+# SHA256SUMS: a new dump would move the ratings freeze. Anything else is dumped again.
+stage_files="MANIFEST.txt db.tar elevation.tar extracts.tar reference.tar" # as LC_ALL=C sorts them
+reuse=0
+if [ -s "$stage/SHA256SUMS" ] || [ -e "$stage/MANIFEST.txt" ] || compgen -G "$stage/*.tar" >/dev/null; then
+	if [ "$(awk '{print $2}' "$stage/SHA256SUMS" 2>/dev/null | LC_ALL=C sort | xargs)" = "$stage_files" ] &&
+		grep -qx "run=$run" "$stage/MANIFEST.txt" 2>/dev/null &&
+		(cd "$stage" && sha256sum --quiet --strict -c SHA256SUMS) >/dev/null 2>&1; then
+		reuse=1
+	else
+		note "the stage in $stage is unfinished or does not match its SHA256SUMS: dumping again"
+	fi
+fi
+if [ "$reuse" = 1 ]; then
+	read_at=$(sed -n 's/^read_at=//p' "$stage/MANIFEST.txt" | tail -n1)
+	grep -qx "commit=$commit" "$stage/MANIFEST.txt" && grep -qx "areas=$areas" "$stage/MANIFEST.txt" ||
+		die "the stage in $stage was dumped at another commit or for other areas; check that commit out to carry the run on, or name a new run"
+	note "keeping the stage dumped at $read_at (it matches its SHA256SUMS): no new dump"
+else
+	mkdir -p "$stage"
+	rm -rf "$stage/db-bundle"
+	rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SHA256SUMS"
+
+	# Not the nightly backup: that keeps accounts, Homes and the audit log for a restore here,
+	# and none of them belongs in the cloud. The rebuild reads none of them either (it reads the
+	# approved overrides and the segment tables). Taken before the dump starts, so an override
+	# approved while it runs counts as later than the copy (import_cloud_build lists those).
+	# The ratings' fingerprint first, for the same reason: import-result.sh --approve-beta compares it.
+	ratings=$(live_sql "$(cat "$here/ratings-fingerprint.sql")") ||
+		{ note "WARNING: could not read the ratings' fingerprint; the beta's go will compare times only"; ratings=""; }
+	read_at=$(date -u +%Y%m%dT%H%M%SZ)
+	note "dumping the database without identities (scripts/beta/ship-data.sh's db part), commit $commit"
+	(umask 077 && "${CLOUD_SHIP_DATA:-$here/../beta/ship-data.sh}" --live-dir "$live_dir" --stage "$stage/db-bundle" \
+		--no-transfer --without tiles --without elevation --without basemap --without photon \
+		--without transit --without frontend) ||
+		die "ship-data.sh made no database dump (its message is above)"
+	[ -s "$stage/db-bundle/db/routemaker.dump" ] || die "ship-data.sh staged no db/routemaker.dump"
+	(umask 077 && tar -C "$stage/db-bundle" -cf "$stage/$backup" db)
+	rm -rf "$stage/db-bundle"
+	note "packing reference (from $reference_dir)"
+	# Always packed as reference/, whichever folder it came from.
+	$SUDO tar -C "$reference_dir" --sort=name --numeric-owner --transform 's,^\.,reference,' -cf "$stage/reference.tar" .
+	$SUDO chown "$(id -u):$(id -g)" "$stage/reference.tar" 2>/dev/null || true
+	for part in elevation extracts; do
+		note "packing $part"
+		$SUDO tar -C "$data_root" --sort=name --numeric-owner -cf "$stage/$part.tar" "$part"
+		$SUDO chown "$(id -u):$(id -g)" "$stage/$part.tar" 2>/dev/null || true
+	done
+	{
+		echo "run=$run"
+		echo "commit=$commit"
+		echo "backup=$(basename "$backup")"
+		echo "read_at=$read_at"
+		echo "areas=$areas"
+		[ -z "$ratings" ] || echo "ratings=$ratings"
+		echo "created=$(date -u +%Y%m%dT%H%M%SZ)"
+	} >"$stage/MANIFEST.txt"
+	(cd "$stage" && sha256sum -- "$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt >SHA256SUMS)
+	note "staged in $stage: $(du -sh "$stage" | cut -f1)"
+fi
 
 if [ "$transfer" = 0 ]; then
 	note "--no-transfer: nothing sent"
 	exit 0
 fi
-# Resume-friendly and sturdy against a dropped network (2026-12-22: the Wi-Fi dropped part
-# way, the AWS CLI gave up, and only two files had arrived). The old checksums go first, so
-# a folder whose upload stops part way has no SHA256SUMS and the box refuses it. Then each
-# file: skipped when the bucket already holds it with this size and sha256, else sent (S3
-# checks each part's SHA-256 as it arrives; the file's own sha256 is kept with it) and
-# checked again after, with up to $TRIES tries, waiting $BACKOFF_S s, then twice as long
-# each time (to $BACKOFF_MAX_S s; our default, unmeasured). SHA256SUMS last, the same way.
+# Sturdy against a dropped network and a PC restart (2026-12-22: the Wi-Fi dropped part way,
+# twice, and the PC restarted). The old checksums go first, so a folder whose upload stops
+# part way has no SHA256SUMS and the box refuses it. Then each file: skipped when the bucket
+# holds it with this size and sha256; a small one sent whole; a big one as a multipart upload
+# of PART_BYTES parts, each with its SHA-256 (S3 checks it on arrival) and recorded in
+# <stage>/.uploads/<file> once S3 has it, so a re-run sends only the parts not recorded.
+# Every call is tried $TRIES times, waiting $BACKOFF_S s, then twice as long each time (to
+# $BACKOFF_MAX_S s; our default, unmeasured). SHA256SUMS last. An upload of ours that no
+# longer fits its file is aborted; one S3 no longer has (the bucket's lifecycle rule ends
+# unfinished uploads, docs/OPERATIONS.md "The launcher") is begun again.
 TRIES=${CLOUD_SEND_TRIES:-8}
 BACKOFF_S=${CLOUD_SEND_BACKOFF_S:-30}
 BACKOFF_MAX_S=${CLOUD_SEND_BACKOFF_MAX_S:-300}
+PART_BYTES=${CLOUD_SEND_PART_BYTES:-16777216}
+[[ "$PART_BYTES" =~ ^[1-9][0-9]*$ ]] || die "CLOUD_SEND_PART_BYTES must be a whole number"
 bucket=${url#s3://}; bucket=${bucket%%/*}
 key=${url#s3://"$bucket"/}/in
+uploads=$stage/.uploads # pieces of the dump: private
+mkdir -p "$uploads" && chmod 700 "$uploads"
 there() { # name size sha256: the bucket holds this very file
 	[ "$(aws_ s3api head-object --bucket "$bucket" --key "$key/$1" \
 		--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null)" = "$2	$3" ]
@@ -322,19 +353,127 @@ put() { # name size sha256
 	aws_ s3 cp "$stage/$1" "$url/in/$1" --only-show-errors --checksum-algorithm SHA256 \
 		--metadata "sha256=$3" && there "$1" "$2" "$3"
 }
+b64sha() { printf '%b' "$(sha256sum "$1" | cut -c1-64 | sed 's/../\\x&/g')" | base64; }
+s3api_() { # s3api call...: its answer on stdout; 3 when S3 has no such upload
+	local rc=0
+	aws_ s3api "$@" 2>"$uploads/err" || rc=$?
+	[ "$rc" = 0 ] && return 0
+	cat "$uploads/err" >&2
+	! grep -q NoSuchUpload "$uploads/err" || return 3
+	return "$rc"
+}
+gone=0 # S3 no longer has the upload (its lifecycle rule ended it, or a finish went through)
+begin() { # name size sha256
+	id=$(aws_ s3api create-multipart-upload --bucket "$bucket" --key "$key/$1" \
+		--checksum-algorithm SHA256 --metadata "sha256=$3" --query UploadId --output text) &&
+		[ -n "$id" ] && [ "$id" != None ]
+}
+part_put() { # name id n file sha
+	local etag rc=0
+	etag=$(s3api_ upload-part --bucket "$bucket" --key "$key/$1" --upload-id "$2" --part-number "$3" \
+		--body "$4" --checksum-sha256 "$5" --query ETag --output text) || rc=$?
+	[ "$rc" != 3 ] || { gone=1; return 0; }
+	[ "$rc" = 0 ] && [ -n "$etag" ] || return 1
+	echo "part $3 $etag $5" >>"$uploads/$1"
+}
+refused=0 # S3 refused the finish (a part it holds is not the one recorded): begin again
+finish() { # name id
+	local rc=0
+	s3api_ complete-multipart-upload --bucket "$bucket" --key "$key/$1" --upload-id "$2" \
+		--multipart-upload "file://$uploads/$1.json" >/dev/null || rc=$?
+	[ "$rc" != 3 ] || gone=1
+	! grep -qE 'InvalidPart|BadDigest|EntityTooSmall' "$uploads/err" || refused=1
+	[ "$rc" = 0 ] || [ "$gone" = 1 ] || [ "$refused" = 1 ]
+}
+abort() { # name id: ours, so ours to end; the state goes either way
+	aws_ s3api abort-multipart-upload --bucket "$bucket" --key "$key/$1" --upload-id "$2" ||
+		note "$1: could not abort its upload; the bucket's lifecycle rule ends it"
+	rm -f "$uploads/$1"
+}
+sent_parts() { # whole records only (a power cut can leave half a line)
+	awk '$1 == "part" && NF == 4 && $2 ~ /^[0-9]+$/ && $3 ~ /^".+"$/ && length($4) == 44 && $4 ~ /^[A-Za-z0-9+\/]+=$/' "$1" |
+		sort -k2,2n -u
+}
+mpu() { # name size sha256: a multipart upload, carried on from $uploads/<name>
+	local name=$1 size=$2 sum=$3 st=$uploads/$1 part=$PART_BYTES id="" new=0 n count
+	local -A had=()
+	while [ $(((size + part - 1) / part)) -gt 10000 ]; do part=$((part * 2)); done # S3's limit
+	count=$(((size + part - 1) / part))
+	if [ -s "$st" ]; then
+		id=$(sed -n 's/^id=//p' "$st")
+		if [ "$(sed -n 's/^file=//p' "$st")" != "$size $sum $part" ]; then
+			note "$name: aborting the upload begun for an older copy of it"
+			abort "$name" "$id"
+			id=""
+		else
+			note "$name: carrying on its upload ($(sent_parts "$st" | wc -l) of $count parts sent before)"
+		fi
+	fi
+	if [ -z "$id" ]; then
+		retried "beginning $name" begin "$name" "$size" "$sum" || return 1
+		printf 'id=%s\nfile=%s %s %s\n' "$id" "$size" "$sum" "$part" >"$st"
+		new=1
+	fi
+	gone=0
+	while read -r _ n _; do had[$n]=1; done < <(sent_parts "$st")
+	for ((n = 1; n <= count && gone == 0; n++)); do
+		[ -z "${had[$n]:-}" ] || continue
+		dd if="$stage/$name" of="$uploads/part" bs=1M iflag=skip_bytes,count_bytes \
+			skip=$(((n - 1) * part)) count="$part" status=none || return 1
+		retried "sending $name part $n of $count" part_put "$name" "$id" "$n" "$uploads/part" \
+			"$(b64sha "$uploads/part")" || return 1
+	done
+	rm -f "$uploads/part"
+	if [ "$gone" = 0 ]; then
+		[ "$(sent_parts "$st" | wc -l)" = "$count" ] || { note "$name: $st does not list every part"; return 1; }
+		sent_parts "$st" | awk '{gsub(/"/, "\\\"", $3)
+			printf "%s{\"PartNumber\":%s,\"ETag\":\"%s\",\"ChecksumSHA256\":\"%s\"}", (NR > 1 ? "," : "{\"Parts\":["), $2, $3, $4}
+			END {print "]}"}' >"$uploads/$name.json"
+		retried "finishing $name" finish "$name" "$id" || return 1
+		if [ "$refused" = 1 ]; then
+			abort "$name" "$id"
+			note "$name: S3 refused its parts; run again to send it from the start"
+			return 1
+		fi
+	fi
+	if there "$name" "$size" "$sum"; then rm -f "$st" "$uploads/$name.json"; return 0; fi
+	[ "$gone" = 1 ] && [ "$new" = 0 ] || return 1
+	note "$name: S3 no longer has its upload; beginning again"
+	rm -f "$st"
+	mpu "$@"
+}
+sum_of() { # name: its sha256, from SHA256SUMS (SHA256SUMS's own, worked out)
+	local sum
+	sum=$(awk -v n="$1" '$2 == n {print $1}' "$stage/SHA256SUMS")
+	[ -n "$sum" ] || sum=$(sha256sum <"$stage/$1" | cut -d' ' -f1)
+	echo "$sum"
+}
 send_one() { # name
 	local size sum
 	size=$(stat -c %s "$stage/$1")
-	sum=$(awk -v n="$1" '$2 == n {print $1}' "$stage/SHA256SUMS")
-	[ -n "$sum" ] || sum=$(sha256sum <"$stage/$1" | cut -d' ' -f1)
+	sum=$(sum_of "$1")
 	if there "$1" "$size" "$sum"; then
+		rm -f "$uploads/$1"
 		note "$1: already sent, skipped"
 		return 0
 	fi
-	retried "sending $1" put "$1" "$size" "$sum" ||
-		die "$1 did not arrive after $TRIES tries. Run the same command again to carry on"
+	if [ "$size" -gt "$PART_BYTES" ]; then
+		mpu "$1" "$size" "$sum" && there "$1" "$size" "$sum" ||
+			die "$1 did not arrive. Run the same command again to carry on from where it stopped"
+	else
+		retried "sending $1" put "$1" "$size" "$sum" ||
+			die "$1 did not arrive after $TRIES tries. Run the same command again to carry on"
+	fi
 }
 names=("$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt)
+all_there=1
+for name in "${names[@]}" SHA256SUMS; do
+	there "$name" "$(stat -c %s "$stage/$name")" "$(sum_of "$name")" || { all_there=0; break; }
+done
+if [ "$all_there" = 1 ]; then
+	note "every input is in $url/in/ already (sha256 checked); nothing sent"
+	exit 0
+fi
 retried "clearing the old SHA256SUMS" aws_ s3 rm "$url/in/SHA256SUMS" --only-show-errors ||
 	die "could not clear $url/in/SHA256SUMS (the network?); nothing else was sent"
 # Files of an earlier send that this one does not have (an older dump's name).
