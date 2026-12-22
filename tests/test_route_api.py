@@ -2716,8 +2716,8 @@ class TestContentType:
         refused_before_the_router(client, router, body)
 
 
-def hold_slots(pairs):
-    """Take advisory locks on a connection of its own, as another worker would."""
+def other_connection():
+    """A database connection of its own, as another worker's, in autocommit."""
     import psycopg2
 
     db_settings = connection.settings_dict
@@ -2729,6 +2729,12 @@ def hold_slots(pairs):
         port=db_settings["PORT"],
     )
     other.autocommit = True
+    return other
+
+
+def hold_slots(pairs):
+    """Take advisory locks on a connection of its own, as another worker would."""
+    other = other_connection()
     with other.cursor() as cursor:
         for pair in pairs:
             cursor.execute("SELECT pg_advisory_lock(%s, %s)", list(pair))

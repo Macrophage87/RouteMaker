@@ -5256,10 +5256,9 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
             held, refusal = ratelimit.acquire(request, _long_slots(request))
             if refusal is not None:
                 return refusal
-            try:
+            # Given back once, as the plan's other corridors start (`routing._corridor_stage`).
+            with routing.long_slot_held(lambda: ratelimit.release(held)):
                 return _plan(request, body, response, long_ride=False, long_calm=True)
-            finally:
-                ratelimit.release(held)
         return _plan(request, body, response, long_ride=False)
     held, refusal = ratelimit.acquire(request, _long_slots(request))
     if refusal is not None:
@@ -5267,13 +5266,11 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
     # A long ride at Trailmaxxing's top is planned leg by leg too, in its own longer budget
     # (`routing.LONG_CALM_RIDE_BUDGET_S`; the owner, 2026-12-12: Trailmaxxing is what we use
     # for long rides). It keeps the long ride's confirmation and slot.
-    long_calm = not loop and routing.long_calm_for(
-        body.preset, body.points, _stress_of(body), long_ride=True, trails_off=body.trails_off
-    )
-    try:
+    with routing.long_slot_held(lambda: ratelimit.release(held)):
+        long_calm = not loop and routing.long_calm_for(
+            body.preset, body.points, _stress_of(body), long_ride=True, trails_off=body.trails_off
+        )
         return _plan(request, body, response, long_ride=True, long_calm=bool(long_calm))
-    finally:
-        ratelimit.release(held)
 
 
 def _long_slots(request) -> ratelimit.InFlight:

@@ -299,15 +299,54 @@ def corridor_options(asked: bool) -> Iterator[None]:
         _corridor_options.reset(token)
 
 
-def corridor_options_wanted(points: list, loop: bool, fixed: bool, long_slot: bool) -> bool:
+@dataclass
+class _LongSlot:
+    """The long slot a request holds (`api._route_answered`): given back once, and only by the
+    thread that took it (an advisory lock is its connection's)."""
+
+    release: Callable[[], None] | None
+    thread: int = field(default_factory=threading.get_ident)
+
+    def ours(self) -> bool:
+        return self.thread == threading.get_ident()
+
+    def give_back(self) -> None:
+        give, self.release = self.release, None
+        if give is not None:
+            give()
+
+
+_long_slot: contextvars.ContextVar[_LongSlot | None] = contextvars.ContextVar(
+    "long_slot", default=None
+)
+
+
+@contextmanager
+def long_slot_held(release: Callable[[], None]) -> Iterator[None]:
+    """Plans made inside hold the long slot: `release` runs once, before the stage or here."""
+    held = _LongSlot(release)
+    token = _long_slot.set(held)
+    try:
+        yield
+    finally:
+        _long_slot.reset(token)
+        held.give_back()
+
+
+def corridor_options_wanted(points: list, loop: bool, fixed: bool, more_after: bool) -> bool:
     """Whether a plan answers its other corridors: asked and not yet run, past
-    `alternates_span_ok`, not a loop, a line followed, the later look, or a long-slot plan."""
+    `alternates_span_ok`, not a loop, a line followed or the later look.
+
+    A plan holding the long slot gives it back before the stage, so it runs the stage only
+    where that is the request's last routing work: on the slot's own thread, and `more_after`
+    False (no weekend plan to weigh it against, no Fast candidates after it)."""
     asked = _corridor_options.get()
+    held = _long_slot.get()
     return bool(
         asked is not None
         and not asked.get("done")
         and getattr(_follow_up.get(), "against", None) is None
-        and not long_slot
+        and (held is None or (held.ours() and not more_after))
         and len(points) == 2
         and not loop
         and not fixed
@@ -337,18 +376,20 @@ def _corridors_busy() -> bool:
 def _corridor_stage(trip: dict, ctx, started: float, deadline: Deadline):
     """The plan's other corridors (`refine.corridor_first`, `refine.other_corridors`) and the
     deadline to read them by: `CORRIDOR_OPTIONS_S` from now, never past `CORRIDOR_OPTIONS_END_S`
-    from arrival or the connector's cap (`long_calm_capped`). An answer whose stage gave way or
-    ran out of time is not kept in the answer cache (`_skipped_for_time`)."""
+    from arrival or the connector's cap (`long_calm_capped`). An answer whose stage started and
+    gave way or ran out of time is not kept in the answer cache (`_skipped_for_time`)."""
     from . import refine
 
-    if not _claim_corridor_options():
-        return deadline, []
     now = clock()
     end = started + min(CORRIDOR_OPTIONS_END_S, _long_calm_cap_s.get() or math.inf)
     until = min(end, now + CORRIDOR_OPTIONS_S)
-    if until <= now:
-        _skipped_for_time()
+    # No time left: no stage, and nothing cut short, so the answer may still be kept.
+    if until <= now or not _claim_corridor_options():
         return deadline, []
+    # Ordinary low-priority work from here, as the later look: another long plan may start.
+    held = _long_slot.get()
+    if held is not None:
+        held.give_back()
     stage = Deadline(min(end, max(deadline.at, until)), deadline.per_call_s)
     # The segment table's reads may run to the stage's end too (`plan_cursor`).
     _plan_ends.set(max(_plan_ends.get() or 0.0, stage.at))
@@ -13552,13 +13593,16 @@ def _plan(
     found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
     others = refine.other_corridors(trip, refine_context) if found_calmer else []
     staged = False
-    if not others and corridor_options_wanted(points, loop, fixed, long_ride or long_calm):
+    # A weekend plan to weigh it against (`_plan_twice`) or Fast's candidates come after it.
+    more_after = _ranking_slot.get() is not None or _fast_direct_asked(preset_name, dials)
+    if not others and corridor_options_wanted(points, loop, fixed, more_after):
         # The connector's `alternatives` on a long trip (Stephen, 2026-12-22: "Have the MCP
         # server present options too"), in a budget of their own. `_answer` reads `deadline`.
         deadline, others = _corridor_stage(trip, refine_context, started, deadline)
         staged = True
     for found, name in others:
-        if deadline.at - clock() < ALTERNATE_MIN_S:
+        # The stage's routes give way to other plans as its asks did, memory and all.
+        if deadline.at - clock() < ALTERNATE_MIN_S or (staged and _corridors_busy()):
             if staged:
                 _skipped_for_time()
             break
