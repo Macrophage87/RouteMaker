@@ -297,6 +297,34 @@ class TestCache:
         call_command("predraw_stress_tiles", stdout=out)
         assert "8 drawn" in out.getvalue()
 
+    def test_the_predraw_command_draws_just_the_tiles_named(self, live, monkeypatch) -> None:
+        """v0.46.0's deploy rolled back: its new tile format left the smoke test's z12 tile
+        cold, and a cold draw ran past the api's timeout (503). `--tile` draws that one under
+        the pre-draw's timeout, keeps the other rows, and fails unless it was drawn."""
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        z, x, y = tile_of(*CENTRE, 12)
+        tile_cache.put('W/"stress-1-v1"', 10, 0, 0, b"old")
+        out = StringIO()
+        call_command("predraw_stress_tiles", "--tile", f"{z}/{x}/{y}", stdout=out)
+        assert "1 drawn" in out.getvalue()
+        assert tile_cache.cached(version(), z, x, y) and rows(version()) == 1
+        assert rows('W/"stress-1-v1"') == 1
+        call_command("predraw_stress_tiles", "--tile", f"{z}/{x}/{y}", stdout=out)
+        assert "1 already there" in out.getvalue()
+
+        def times_out(*args, **kwargs):
+            assert kwargs["timeout_ms"] == stress_tiles.PREDRAW_TIMEOUT_MS
+            raise stress_tiles.DrawTimedOut("probe")
+
+        monkeypatch.setattr(stress_tiles, "render", times_out)
+        with pytest.raises(CommandError, match="not every tile"):
+            call_command("predraw_stress_tiles", "--tile", f"{z}/{x}/{y + 1}", stdout=out)
+        with pytest.raises(CommandError, match="Z/X/Y"):
+            call_command("predraw_stress_tiles", "--tile", "12/1171", stdout=out)
+
     def test_the_cache_is_left_out_of_the_nightly_dump(self) -> None:
         from config.procrastinate import BACKUP_EXCLUDED_TABLES
         from core.models import StressTileCache
