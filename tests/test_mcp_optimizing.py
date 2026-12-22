@@ -449,13 +449,13 @@ def long_trip(api, corridors: list[dict]) -> None:
 
 
 def test_a_long_trips_alternatives_are_its_other_corridors(tools, api) -> None:
-    # Stephen, 2026-12-22: "Have the MCP server present options too". Past the router's
-    # alternatives the site is asked for its other corridors, one plan, never its candidates.
+    # Stephen, 2026-12-22: "Have the MCP server present options too". Both are asked, in one
+    # plan; the site decides whether a trip is long enough for its other corridors.
     other = answer_for({"points": LONG}, LONG_ENTRIES, distance_m=27 * MI)
     long_trip(api, [{**other, "rank": 2, "corridor": {"name": "BWI Trail"}}])
     out = tools.call("plan_route", {"points": LONG, "trim_spurs": False, "alternatives": True})
     (sent,) = api.routes
-    assert sent["corridors"] is True and sent["candidates"] is False
+    assert sent["corridors"] is True and sent["candidates"] is True
     (row,) = out["alternatives"]["routes"]
     assert row["corridor"] == "BWI Trail" and row["extra_miles"] == 2.0
     assert row["draft_id"] != out["draft_id"] and "note" not in out["alternatives"]
@@ -463,15 +463,15 @@ def test_a_long_trips_alternatives_are_its_other_corridors(tools, api) -> None:
     # Revised with alternatives, the same.
     tools.call("revise_route", {"draft_id": out["draft_id"], "pace_mph": 14, "alternatives": True})
     assert api.routes[-1]["corridors"] is True
-    # A short trip still asks for the site's own candidates.
+    # A short trip asks the same; the site answers its own candidates there.
     plan(tools, alternatives=True)
-    assert api.routes[-1]["candidates"] is True and "corridors" not in api.routes[-1]
+    assert api.routes[-1]["candidates"] is True and api.routes[-1]["corridors"] is True
 
 
 def test_a_long_trip_with_no_other_corridor_says_so_shortly(tools, api) -> None:
     long_trip(api, [])
     out = tools.call("plan_route", {"points": LONG, "trim_spurs": False, "alternatives": True})
-    assert out["alternatives"] == {"routes": [], "note": "no other corridor found in time"}
+    assert out["alternatives"] == {"routes": [], "note": "no other route found"}
     assert out["draft_id"]
 
 

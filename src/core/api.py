@@ -831,12 +831,7 @@ class RouteIn(Schema):
     )
     corridors: StrictBool = Field(
         default=False,
-        description=(
-            "The connector's: on a start and an end past the router's alternatives (30 km"
-            " apart), up to two other calm corridors through the middle as `candidates`, each"
-            " named (`corridor`), asked after the route in a short budget of their own and not"
-            " while the planner is busy. The route itself is planned as without it."
-        ),
+        description="Connector only: a long trip's other named corridors as `candidates`.",
     )
     via_points: list[StrictInt] = Field(
         default_factory=list,
@@ -4330,8 +4325,8 @@ class CandidateOut(RouteBody):
     corridor: CorridorOut | None = Field(
         default=None,
         description=(
-            "Another calm corridor the later look (or the connector's `corridors`) found, named"
-            " for its way through the middle; null on other routes."
+            "Another calm corridor through the middle, named for its way there; null on other"
+            " routes."
         ),
     )
 
