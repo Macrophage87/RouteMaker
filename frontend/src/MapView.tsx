@@ -265,6 +265,8 @@ interface Props {
   onNotePress?: (index: number) => void;
   /** A spot to open at, at street level (`#at=lon,lat`, lib/planHash.ts atFromHash); else the usual view. */
   openAt?: LonLat | null;
+  /** With no openAt: where the map opens, at the opening zoom (the rider's last location, lib/openingView.ts). */
+  openNear?: LonLat | null;
   /** "Make it a loop" is on: the first point is the start and finish, the rest are stops (OWNER-DECISIONS 374). */
   loopVias?: boolean;
   route: RouteResponse | null;
@@ -824,7 +826,7 @@ export function MapView(props: Props) {
     const map = new maplibregl.Map({
       container: container.current,
       style: style as maplibregl.StyleSpecification,
-      center: props.openAt ?? DC_CENTRE,
+      center: props.openAt ?? props.openNear ?? DC_CENTRE,
       zoom: props.openAt ? AT_ZOOM : OPENING_ZOOM,
       minZoom: MIN_ZOOM,
       maxZoom: MAP_MAX_ZOOM,
