@@ -1215,8 +1215,9 @@ def run_closure_agent(timestamp: int) -> None:
 @app.task(name="run_rerate_agent", queue="maintenance", queueing_lock="run_rerate_agent")
 def run_rerate_agent(timestamp: int) -> None:
     """Rate again, with Claude, the pinned roads whose facts changed and the survey spots riders
-    answered, and keep each answer as a draft (core.rerate_agent). Off, with a run row that says
-    so, where the worker has no Claude credentials. Not retried: the next night is the retry. No
+    answered, keep each answer as a draft, and apply the agreed ones to the map, logged
+    (core.rerate_agent). Off, with a run row that says so, where the worker has no Claude
+    credentials (agreed drafts are still applied). Not retried: the next night is the retry. No
     credential is written to the run row or the log."""
     from core.rerate_agent import run
     from core.runs import record, run_with_deadline

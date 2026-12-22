@@ -28,15 +28,25 @@ read by hand.
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
   where not or where the answer could not be a loadable row (a closed road, or a note the loader
   refuses: `note_problem`). A newer draft supersedes the older open ones it wholly covers, and
-  narrows one with ways beyond it to those (`supersede`). Nothing reaches the map from here:
-  `manage.py rerate_drafts --export` writes the agreed drafts as an override file
-  (`fixtures/overrides/`, groups form, with the facts each was rated from so the next change is
-  noticed again), which is loaded and built like any other.
+  narrows one with ways beyond it to those (`supersede`).
+- **Applied.** The owner, 2026-12-22: "Let's have it change when that's the case, but be
+  logged". Each night every agreed draft is applied to the live map as a stress edit with no
+  actor (`apply_agreed`: the override row says `source="agent"`, and the edit history and audit
+  log keep it, as for a road panel change), unless the road's facts moved since it was rated
+  (it waits) or its level was changed since (a later decision wins: `replaced`); the run line
+  says why. The map, route colors and ranking have it at once; the router's costs at the next
+  rebuild. A beta map update replaces the override table with home's, so a change the update
+  dropped is applied again the next night, unless the road now holds another level than the one
+  the agent replaced (a later decision wins: the draft is `replaced`, logged). `manage.py
+  rerate_drafts --export` writes the applied drafts as an override file (`fixtures/overrides/`,
+  groups form, with the facts each was rated from so the next change is noticed again) for
+  home's next rebuild.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
   said in the run line. A road whose asks fail is tried again the next night, at most
   `ASK_TRIES` times.
-- **Off** where the worker has no Claude credentials (`closure_agent.credentials`).
+- **Off** where the worker has no Claude credentials (`closure_agent.credentials`); agreed
+  drafts are still applied.
 
 Kept in one `BikeshareFeedCache` row (`KEY`), saved after every road: the month's spend, the
 tries of roads whose asks failed, and when each unsettled way may be read again.
@@ -55,7 +65,7 @@ from pathlib import Path
 
 from django.utils import timezone
 
-from . import closure_agent, stress_edits, stress_review
+from . import closure_agent, rated_facts_live, stress_edits, stress_review
 from .models import BikeshareFeedCache, Override, RerateDraft, ReviewItem, ReviewRuling
 
 log = logging.getLogger(__name__)
@@ -72,6 +82,9 @@ ROADS_PER_NIGHT = 150
 MONTH_CAP_USD = 60.0
 ASK_TRIES = 3
 SETTLE_DAYS = 14
+# The most agreed drafts applied to the map a night (our default, unmeasured): the nightly
+# re-rate makes at most ROADS_PER_NIGHT, and a backlog goes on over the next nights.
+APPLY_PER_NIGHT = 150
 # The OpenStreetMap reads a night (one way's edit date each) and the pause between them: the
 # API's usage policy asks for no heavy use (our defaults, unmeasured).
 OSM_READS_PER_NIGHT = 300
@@ -516,7 +529,8 @@ def run(
 ) -> str:
     """One nightly pass; returns the run line."""
     if client is None and not closure_agent.credentials():
-        return "off: the worker has no Claude credentials"
+        # Drafts already agreed still reach the map: applying them asks nothing of Claude.
+        return f"off: the worker has no Claude credentials; {apply_agreed(now=now)}"
     if client is None:
         import anthropic
 
@@ -599,13 +613,14 @@ def run(
         tries.pop(_tries_key(road.key), None)
         save()
     save()
+    applied = apply_agreed(schema, now)
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
     return (
         f"asked {asked} of {len(roads)} roads: {made['agreed']} agreed,"
         f" {made['disputed']} disputed,"
         f" {failed} failed, {waiting} waiting for a settled edit, {capped} held for the caps;"
         f" ${spend.usd:.2f} tonight ({spend.tokens:,} tokens), ${spent + spend.usd:.2f} in {month}"
-        f" of ${MONTH_CAP_USD:.0f}{week}"
+        f" of ${MONTH_CAP_USD:.0f}; {applied}{week}"
     )
 
 
@@ -635,7 +650,9 @@ def supersede(ways: list[int], schema: str | None = None) -> None:
         if draft.osm_way_id not in left:
             draft.osm_way_id = left[0]
             draft.facts = stored_facts(schema, left[0]) if schema else {}
-        draft.save(update_fields=["ways", "osm_way_id", "facts"])
+            # What the way it now stands on holds, so applying it compares the right row.
+            draft.old_adjustment = _adjustment(left[0])
+        draft.save(update_fields=["ways", "osm_way_id", "facts", "old_adjustment"])
 
 
 def _adjustment(way: int) -> str:
@@ -668,12 +685,13 @@ def week_line(now: datetime | None = None) -> str:
         for d in week
         if d.old_step is None or step_of(d.level) is None or abs(step_of(d.level) - d.old_step) >= 1
     )
-    agreed = week.filter(status=RerateDraft.Status.AGREED).count()
+    agreed = week.exclude(status=RerateDraft.Status.DISPUTED).count()
     disputed = week.filter(status=RerateDraft.Status.DISPUTED).count()
+    applied = RerateDraft.objects.filter(applied_at__gte=now - timedelta(days=7)).count()
     cost = sum(d.cost_usd for d in week)
     return (
         f"Re-rated {week.count()} roads this week: {moved} moved a level or more, {agreed} agreed"
-        f" by the skeptic, {disputed} disputed; ${cost:.2f}."
+        f" by the skeptic, {disputed} disputed; {applied} applied to the map; ${cost:.2f}."
     )
 
 
@@ -718,7 +736,11 @@ def export(drafts, decided: str) -> dict:
 
     groups, retire, seen = [], [], set()
     for draft in drafts:
-        value = value_of(draft, decided)
+        # An applied draft keeps the day it was applied, so the file's row is the one the beta
+        # already holds (`apply_agreed`), and retires what it replaced there.
+        value = value_of(
+            draft, draft.applied_at.date().isoformat() if draft.applied_at else decided
+        )
         if value is None or stress_value_problem(value):
             continue  # held at rating time (`note_problem`); never a broken file
         ways = [w for w in draft.ways if w not in seen]
@@ -750,13 +772,17 @@ def export(drafts, decided: str) -> dict:
             )
         groups.append(group)
         for way in ways:
-            row = _pinned(way)
-            if row is not None:
+            if draft.applied_at:
+                old = (draft.replaced or {}).get(str(way))
+            else:
+                row = _pinned(way)
+                old = row.value if row is not None else None
+            if old:
                 retire.append(
                     {
                         "kind": "stress",
                         "osm_way_id": way,
-                        "value": row.value,
+                        "value": old,
                         "reason": f"Replaced {decided} by the re-rate agent's draft {draft.pk}.",
                     }
                 )
@@ -765,8 +791,9 @@ def export(drafts, decided: str) -> dict:
         "decided": decided,
         "decided_by": "the re-rate agent (core.rerate_agent)",
         "status": (
-            "agreed re-rate drafts: load and build at the next rebuild without a per-file go "
-            '(the owner, 2026-12-03: "Reviewer agrees, it ships")'
+            "agreed re-rate drafts, already applied on the beta: load and build at the next "
+            'rebuild without a per-file go (the owner, 2026-12-03: "Reviewer agrees, it ships"; '
+            "2026-12-22: \"Let's have it change when that's the case, but be logged\")"
         ),
         "annotations": (
             "Roads whose facts changed since they were rated, or that riders answered a survey "
@@ -776,3 +803,206 @@ def export(drafts, decided: str) -> dict:
         "retire": retire,
         "groups": groups,
     }
+
+
+# --- Applying agreed drafts to the map ----------------------------------------------------
+
+
+def _ours(adjustment: str, draft: RerateDraft) -> bool:
+    """Whether a row's adjustment id is this draft's (as applied, or as exported and loaded)."""
+    return adjustment.startswith(ADJUSTMENT_PREFIX) and adjustment.endswith(f"-{draft.pk}")
+
+
+def _value_adjustment(value) -> str:
+    return str((value or {}).get("adjustment_id") or "") if isinstance(value, dict) else ""
+
+
+def facts_moved(schema: str, draft: RerateDraft) -> list[str]:
+    """What moved on the live map since the draft was rated (`rated_facts.changes`, the nightly
+    check's margins), or ["not on the live map"]; empty where nothing did or no facts were
+    stored."""
+    from pipeline import rated_facts
+
+    now = rated_facts_live._live_facts(schema, [draft.osm_way_id]).get(draft.osm_way_id)
+    if now is None:
+        return ["not on the live map"]
+    if not draft.facts:
+        return []
+    facts = (
+        draft.facts
+        if len(draft.ways or []) <= 1
+        else {k: v for k, v in draft.facts.items() if k != "count"}
+    )
+    return rated_facts.changes(rated_facts_live.comparable(facts, now["trail"]), now)
+
+
+def _apply(draft: RerateDraft, schema: str, ways: list[int], now: datetime):
+    """Apply the draft's level to `ways` as one stress edit with no actor; the edit."""
+    step = step_of(draft.level)
+    spec = stress_edits.Spec(
+        tier=int(step),
+        half=step != int(step),
+        at_least=False,
+        category="other",
+        reason=f"Re-rate agent, draft {draft.pk}"[: stress_edits.REASON_MAX],
+        public_note=draft.why,
+        display="map",
+    )
+    rows = stress_edits.read_rows(schema, stress_edits.edit_columns(schema), ways)
+    evidence = (
+        f"Re-rate agent draft {draft.pk}: rated {draft.level} ({draft.confidence}): {draft.why}"
+        f" | Skeptic agreed: {draft.skeptic_why}"
+    )[:3000]
+    day = (draft.applied_at or now).date().isoformat()
+    return stress_edits.apply(
+        None,
+        ways,
+        spec,
+        stress_edits.token_of(rows, ways),
+        now=now,
+        evidence=evidence,
+        batch=len(ways) > 1,
+        source=Override.Source.AGENT,
+        adjustment_id=f"{ADJUSTMENT_PREFIX}{day}-{draft.pk}",
+    ).edit
+
+
+def _retire_older(draft: RerateDraft, ways: list[int]) -> None:
+    """Older applied drafts on `ways` are answered by `draft`: one wholly covered is superseded,
+    one with other ways keeps those (so a map update brings back only what is still ours)."""
+    from django.db.models import Q
+
+    on = Q()
+    for way in ways:
+        on |= Q(ways__contains=[way])
+    older = RerateDraft.objects.filter(
+        on,
+        pk__lt=draft.pk,
+        status__in=(RerateDraft.Status.APPLIED, RerateDraft.Status.EXPORTED),
+    )
+    for old in older:
+        left = [w for w in old.ways if w not in ways]
+        if not left:
+            old.status = RerateDraft.Status.SUPERSEDED
+            old.save(update_fields=["status"])
+        else:
+            old.ways = left
+            old.save(update_fields=["ways"])
+
+
+def apply_agreed(schema: str | None = None, now: datetime | None = None) -> str:
+    """Put agreed drafts on the live map (the module docstring, "Applied"); the run line's part.
+
+    First, each applied draft a beta map update dropped is applied again where its ways still
+    hold what the agent replaced; a way holding anything else keeps it (a later decision wins)
+    and leaves the draft. Then each agreed draft, oldest first, up to `APPLY_PER_NIGHT`, is
+    applied unless its facts moved since it was rated (it waits) or its road's level was changed
+    since (`replaced`); each is counted by why."""
+    from collections import Counter
+
+    schema = schema or stress_edits.live_schema()
+    now = now or timezone.now()
+    if not stress_review._table_exists(schema) or not stress_edits.edit_columns(schema):
+        return "applied 0 (no live map)"
+    held: Counter = Counter()
+    applied = again = 0
+
+    # A map update on the beta replaces the override table with home's (receive-data.sh).
+    for draft in RerateDraft.objects.filter(
+        status__in=(RerateDraft.Status.APPLIED, RerateDraft.Status.EXPORTED),
+        applied_at__isnull=False,
+    ).order_by("id"):
+        missing, other = [], []
+        for way in draft.ways:
+            live = _value_adjustment(getattr(_pinned(way), "value", None))
+            if _ours(live, draft):
+                continue
+            was = _value_adjustment((draft.replaced or {}).get(str(way)))
+            (missing if live == was else other).append(way)
+        if other:
+            log.info(
+                "re-rate agent: draft %s left ways %s, which hold a later level",
+                draft.pk,
+                other,
+            )
+            draft.ways = [w for w in draft.ways if w not in other]
+            if not draft.ways:
+                draft.status = RerateDraft.Status.REPLACED
+            draft.save(update_fields=["ways", "status"])
+            held["replaced by a later level"] += len(other)
+            missing = [w for w in missing if w in draft.ways]
+        if not missing:
+            continue
+        if facts_moved(schema, draft):
+            held["facts moved"] += 1
+            continue
+        try:
+            edit = _apply(draft, schema, missing, now)
+        except stress_edits.EditRefused as error:
+            log.info("re-rate agent: draft %s not applied again (%s)", draft.pk, error.message)
+            held["refused"] += 1
+            continue
+        RerateDraft.objects.filter(pk=draft.pk).update(applied_edit=edit.pk)
+        log.info(
+            "re-rate agent: draft %s applied again after a map update (edit %s)", draft.pk, edit.pk
+        )
+        again += 1
+
+    for draft in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("id"):
+        if applied >= APPLY_PER_NIGHT:
+            held["the nightly cap"] += 1
+            continue
+        if step_of(draft.level) is None or not draft.ways:
+            held["not a level"] += 1
+            continue
+        # The way it was rated on holds another row than it did (a file or a person's), or a
+        # person set a level on one of its ways since (a file row's approval time is home's
+        # load time, which a map update ships, so only a person's counts).
+        if _adjustment(draft.osm_way_id) != draft.old_adjustment or any(
+            o.approved_at and o.approved_at > draft.created
+            for o in Override.objects.filter(
+                kind=Override.Kind.STRESS,
+                osm_way_id__in=draft.ways,
+                approved=True,
+                superseded_by__isnull=True,
+                source__in=(Override.Source.PANEL, Override.Source.ADMIN),
+            )
+        ):
+            # A person's (or a rebuild's) later level wins over the agent's.
+            RerateDraft.objects.filter(pk=draft.pk).update(status=RerateDraft.Status.REPLACED)
+            log.info("re-rate agent: draft %s not applied: the level changed since", draft.pk)
+            held["level changed since"] += 1
+            continue
+        if facts_moved(schema, draft):
+            held["facts moved"] += 1
+            continue
+        replaced = {str(w): getattr(_pinned(w), "value", None) for w in draft.ways}
+        try:
+            edit = _apply(draft, schema, list(draft.ways), now)
+        except stress_edits.EditRefused as error:
+            log.info("re-rate agent: draft %s not applied (%s)", draft.pk, error.message)
+            held["refused"] += 1
+            continue
+        draft.status = RerateDraft.Status.APPLIED
+        draft.applied_at = now
+        draft.applied_edit = edit.pk
+        draft.replaced = replaced
+        draft.save(update_fields=["status", "applied_at", "applied_edit", "replaced"])
+        _retire_older(draft, list(draft.ways))
+        old = "none" if draft.old_step is None else f"{draft.old_step:g}"
+        log.info(
+            "re-rate agent: draft %s applied: way %s %s, LTS %s -> %s (edit %s)",
+            draft.pk,
+            draft.osm_way_id,
+            draft.name or "unnamed",
+            old,
+            draft.level,
+            edit.pk,
+        )
+        applied += 1
+    why = ", ".join(f"{n} {reason}" for reason, n in sorted(held.items()))
+    return (
+        f"applied {applied} to the map"
+        + (f", {again} again after a map update" if again else "")
+        + (f"; held {sum(held.values())} ({why})" if held else "")
+    )

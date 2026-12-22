@@ -16,6 +16,9 @@ intersections"): close in, a bus stop is a small bus on a tile, not a ring.
 
 v0.46.0 (Stephen, 2026-12-21: "make the text of the trail in the blaze color"): a trail's name is drawn in its blaze
 color where OpenStreetMap records one (frontend/src/stressStyle.js BLAZE_LABEL), from the next map update.
+
+v0.46.0 (Stephen, 2026-12-22, of re-rates a second rater agrees with: "Let's have it change when that's the case, but
+be logged"): the server applies them to the map that night (core/rerate_agent.py apply_agreed).
 """
 
 import common
@@ -90,6 +93,18 @@ R_BLAZES = {
 }
 
 
+R_RERATE = {
+    "stress": [
+        (
+            """<p>Changes show at a later map update.</p>""",
+            """<p>A re-rated road shows its new level the night a second rater agrees; routes fully use it after the
+    next map update. Other changes show at a later map update.</p>""",
+            1,
+        )
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -100,6 +115,6 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES):
+    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES, R_RERATE):
         html = _replace(name, html, table)
     return html

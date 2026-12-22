@@ -7152,26 +7152,41 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it
   wholly covers; an older draft on more ways (a survey spot's) keeps the ways the newer one
-  does not answer. Nothing reaches the map from the worker.
+  does not answer.
+- **Applied that night (2026-12-22).** The owner: "Let's have it change when that's the case,
+  but be logged". After rating, the run applies every agreed draft to the live map
+  (`apply_agreed`), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), oldest first, as a
+  stress edit with no person: the override row's source is `agent`, and the edit is in the
+  admin's **Stress edits** history and the audit log like a road panel change (undo as there).
+  The map, route colors and ranking have it at once; the router's costs after the next rebuild.
+  A draft waits when the road's facts moved since it was rated (the facts check's margins), and is `replaced` when the road's level was changed since. The
+  run line ends "applied N to the map; held M (why)"; Monday's week line counts them, and
+  `manage.py rerate_drafts --applied` lists each (way, old -> new, edit). Drafts already agreed
+  are applied the same way, also while the agent is off.
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
   is tried again the next night, three times at most.
 - **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
   level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
-- **Taking drafts to the map.** On the beta:
+- **Keeping them through a map update.** A beta map update replaces the override table and the
+  edit history with home's (scripts/beta/receive-data.sh), so home must have the drafts. Before
+  each rebuild, on the beta:
 
       docker compose exec -T api python manage.py rerate_drafts --export > rerate.json
 
-  writes the agreed drafts not yet exported as an override file (groups form, each with the facts
-  it was rated from so the next change is noticed again, and the row in force on each way
-  retired). Check it in under `fixtures/overrides/` with its manifest entry, load it on the home
-  host (dry run first) and rebuild, as for any override file; then
-  `rerate_drafts --mark - < rerate.json` on the beta marks that file's drafts exported, so they
-  are not exported twice (a draft agreed since stays for the next file). The owner's rule
-  (2026-12-03, "Reviewer agrees, it ships"): agreed drafts go into the next rebuild without a go
-  for each file, so the file is entered `live` in the manifest; a disputed draft waits for him
-  (a changed-facts road stays in Review's "Facts changed since rated" queue).
+  writes the applied drafts not yet exported as an override file (groups form, each row the one
+  the beta holds, with the facts it was rated from, and the row it replaced retired). Check it
+  in under `fixtures/overrides/` with its manifest entry, load it on the home host (dry run
+  first) and rebuild, as for any override file; then `rerate_drafts --mark - < rerate.json` on
+  the beta marks that file's drafts exported (a draft applied since stays for the next file).
+  The owner's rule (2026-12-03, "Reviewer agrees, it ships"): no go for each file, so the file
+  is entered `live` in the manifest. A safety net for a missed export: each night, a change a
+  map update dropped is applied again where the road still holds the level the agent replaced;
+  where it holds another (a later decision at home or in the panel), that level stays and the
+  draft is `replaced`, logged. `rerate_drafts --apply` does it at once, after the update. A
+  disputed draft waits for him (a changed-facts road stays in Review's "Facts changed since
+  rated" queue).
 
 ## Deer-management closures (v0.12.3)
 

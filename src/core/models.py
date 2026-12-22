@@ -194,6 +194,9 @@ class Override(models.Model):
         # An instance admin's ruling in Review that reopened a closed road (core.stress_review):
         # told apart by this value, never by its words, so the import can list it as one.
         REVIEW = "review", "Review mode (reopened)"
+        # A re-rate draft the skeptic agreed with, applied by the worker (core.rerate_agent;
+        # the owner, 2026-12-22: "Let's have it change when that's the case, but be logged").
+        AGENT = "agent", "Re-rate agent"
 
     # Where the row came from. A row a file loaded and a row an instance admin
     # wrote in the road panel are told apart because the loader must never undo
@@ -3162,9 +3165,10 @@ class RerateDraft(models.Model):
     """A road the re-rate agent rated again (core.rerate_agent; the owner, 2026-12-03, brainstorm
     item 11): its facts changed since it was rated, or riders answered a survey on it.
 
-    A draft, never a rating in force: `manage.py rerate_drafts --export` writes the agreed ones
-    as an override file, which is loaded and built like any other. Nothing personal: the road,
-    what the rater was asked, the two answers and what they cost.
+    An agreed draft is applied to the live map by the worker, as a logged stress edit
+    (`rerate_agent.apply_agreed`; the owner, 2026-12-22), and `manage.py rerate_drafts --export`
+    writes the applied ones as an override file so the next rebuild has them. Nothing personal:
+    the road, what the rater was asked, the two answers and what they cost.
     """
 
     class Source(models.TextChoices):
@@ -3174,8 +3178,11 @@ class RerateDraft(models.Model):
     class Status(models.TextChoices):
         AGREED = "agreed", "Rater and skeptic agree"
         DISPUTED = "disputed", "The skeptic disagrees"
+        APPLIED = "applied", "Applied to the live map"
         EXPORTED = "exported", "Written to an override file"
         SUPERSEDED = "superseded", "A newer draft answers the road"
+        # A person's or a rebuild's later level on the road won (`rerate_agent.apply_agreed`).
+        REPLACED = "replaced", "A later decision replaced it"
 
     # What was answered: `f:<way>:<the Review item's inputs>` or `s:<spot>:<newest day>:<answers>`.
     key = models.CharField(max_length=120, unique=True)
@@ -3198,6 +3205,12 @@ class RerateDraft(models.Model):
     cost_usd = models.FloatField(default=0)
     created = models.DateTimeField(default=timezone.now, db_index=True)
     exported_at = models.DateTimeField(null=True, blank=True)
+    # When the worker applied it, the stress edit it made (an id, not a key: a map update on the
+    # beta empties stress_edit), and the adjustment each way held before ({"<way>": id or ""}),
+    # so a map update that dropped the change can tell it apart from a later decision.
+    applied_at = models.DateTimeField(null=True, blank=True)
+    applied_edit = models.BigIntegerField(null=True, blank=True)
+    replaced = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "rerate_draft"

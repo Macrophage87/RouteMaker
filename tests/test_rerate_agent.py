@@ -1,7 +1,7 @@
 """The re-rate agent on the worker (v0.34.0, core.rerate_agent): pinned roads whose facts
 changed, and survey spots riders answered, rated again by Claude and kept as drafts; the agreed
-ones written as an override file. Claude and OpenStreetMap are stand-ins: nothing leaves the
-test."""
+ones applied to the live map as logged stress edits (2026-12-22) and written as an override
+file. Claude and OpenStreetMap are stand-ins: nothing leaves the test."""
 
 from __future__ import annotations
 
@@ -13,17 +13,19 @@ from types import SimpleNamespace
 import pytest
 from django.core.management import call_command
 from django.utils import timezone
-from test_stress_edits import make_segment
+from test_stress_edits import live_row, make_segment
 
 from core import rerate_agent as agent
 from core import survey_spots
 from core.management.commands.load_access_overrides import parse_file, parse_retired
 from core.models import (
+    AuditLogEntry,
     BikeshareFeedCache,
     Override,
     RerateDraft,
     ReviewItem,
     ReviewRuling,
+    StressEdit,
     SurveyAnswer,
 )
 
@@ -115,15 +117,15 @@ def changed(segment_schemas):
 def test_off_without_credentials(monkeypatch) -> None:
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_FEDERATION_RULE_ID"):
         monkeypatch.delenv(name, raising=False)
-    assert agent.run() == "off: the worker has no Claude credentials"
+    assert agent.run().startswith("off: the worker has no Claude credentials; applied 0")
 
 
 @db
-def test_a_changed_road_is_rated_again_and_kept_as_an_agreed_draft(changed) -> None:
+def test_a_changed_road_is_rated_again_and_its_agreed_draft_applied(changed) -> None:
     claude = Claude(RATED, AGREE)
     line = agent.run(client=claude, get_json=osm(), now=NOW)
     draft = RerateDraft.objects.get()
-    assert draft.status == RerateDraft.Status.AGREED
+    assert draft.status == RerateDraft.Status.APPLIED
     assert (draft.osm_way_id, draft.level, draft.old_step) == (WAY, "3", 2.0)
     assert draft.old_adjustment == "rerate-md-r00001-0"
     assert draft.facts == {
@@ -221,21 +223,20 @@ def test_a_survey_answer_sends_its_spot_to_the_rater(segment_schemas) -> None:
 @db
 def test_the_export_is_an_override_file_the_loader_takes(changed, tmp_path) -> None:
     agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+    applied = {"status": RerateDraft.Status.APPLIED, "applied_at": NOW, "why": "w"}
     half = RerateDraft.objects.create(
-        key="x",
-        source="facts_changed",
-        osm_way_id=7002,
-        ways=[7002],
-        level="2.5",
-        why="w",
-        status=RerateDraft.Status.AGREED,
+        key="x", source="facts_changed", osm_way_id=7002, ways=[7002], level="2.5", **applied
     )
     RerateDraft.objects.create(
-        key="y",
+        key="y", source="facts_changed", osm_way_id=7003, ways=[7003], level="closed", **applied
+    )
+    # An agreed draft not yet on the map is not exported.
+    RerateDraft.objects.create(
+        key="a",
         source="facts_changed",
-        osm_way_id=7003,
-        ways=[7003],
-        level="closed",
+        osm_way_id=7005,
+        ways=[7005],
+        level="2",
         why="w",
         status=RerateDraft.Status.AGREED,
     )
@@ -245,30 +246,21 @@ def test_the_export_is_an_override_file_the_loader_takes(changed, tmp_path) -> N
     rows = parse_file(text, "export")
     assert {r["osm_way_id"]: r["value"]["tier"] for r in rows} == {WAY: 3, 7002: 2}
     assert next(r for r in rows if r["osm_way_id"] == 7002)["value"]["half"] is True
-    # The row in force on the way is retired, and the facts the draft was rated from kept.
-    assert [e["osm_way_id"] for e in parse_retired(text, "export")] == [WAY]
+    # The file's row is the one the beta already holds, and it retires what that replaced.
+    live = Override.objects.get(osm_way_id=WAY, approved=True, superseded_by__isnull=True)
+    assert next(r for r in rows if r["osm_way_id"] == WAY)["value"] == live.value
+    retired = parse_retired(text, "export")
+    assert [(e["osm_way_id"], e["value"]) for e in retired] == [(WAY, PINNED)]
     document = json.loads(text)
     assert next(g for g in document["groups"] if g["ways"] == [WAY])["facts"]["speed_mph"] == 35
-    assert f"rerate-facts-2026-12-03-{half.pk}" in text
-    # Marking takes the file: only its drafts, so one agreed since stays for the next export.
+    assert f"rerate-facts-2026-12-02-{half.pk}" in text
+    # Marking takes the file: only its drafts, so one applied since stays for the next export.
     later = RerateDraft.objects.create(
-        key="z",
-        source="facts_changed",
-        osm_way_id=7004,
-        ways=[7004],
-        level="2",
-        why="w",
-        status=RerateDraft.Status.AGREED,
+        key="z", source="facts_changed", osm_way_id=7004, ways=[7004], level="2", **applied
     )
-    # A newer agreed re-rate of a way the file holds (a later night's) is not thrown away either.
+    # A newer applied re-rate of a way the file holds (a later night's) is not thrown away.
     newer = RerateDraft.objects.create(
-        key="n",
-        source="facts_changed",
-        osm_way_id=7002,
-        ways=[7002],
-        level="3",
-        why="w",
-        status=RerateDraft.Status.AGREED,
+        key="n", source="facts_changed", osm_way_id=7002, ways=[7002], level="3", **applied
     )
     path = tmp_path / "rerate.json"
     path.write_text(text)
@@ -284,11 +276,12 @@ def test_the_export_is_an_override_file_the_loader_takes(changed, tmp_path) -> N
 @db
 def test_the_week_line(changed) -> None:
     agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
-    RerateDraft.objects.update(created=timezone.now())
+    RerateDraft.objects.update(created=timezone.now(), applied_at=timezone.now())
     out = io.StringIO()
     call_command("rerate_drafts", stdout=out)
     first = out.getvalue().splitlines()[0]
     assert first.startswith("Re-rated 1 roads this week: 1 moved a level or more, 1 agreed")
+    assert "1 applied to the map" in first
     # Monday's run line carries it.
     monday = NOW + timedelta(days=5)
     assert "Re-rated" in agent.run(client=Claude(), get_json=osm(), now=monday)
@@ -452,3 +445,176 @@ def test_a_survey_spot_s_ways_of_unlike_counts_are_rated_in_items_of_their_own(
     again = agent.survey_roads("live", NOW.date(), {roads[0].key})
     assert [(r.key, r.ways) for r in again] == [(roads[1].key, [12])]
     assert agent.survey_roads("live", NOW.date(), {roads[0].key, roads[1].key}) == []
+
+
+# --- Applying agreed drafts to the map (the owner, 2026-12-22) ------------------------------
+
+
+def agreed(schema, **fields) -> RerateDraft:
+    values = {
+        "key": "k1",
+        "source": RerateDraft.Source.FACTS_CHANGED,
+        "osm_way_id": WAY,
+        "ways": [WAY],
+        "name": "Oak Street",
+        "old_step": 2.0,
+        "old_adjustment": PINNED["adjustment_id"],
+        "facts": agent.stored_facts(schema, WAY),
+        "level": "3",
+        "confidence": "medium",
+        "why": RATED["why"],
+        "skeptic_why": AGREE["why"],
+        "status": RerateDraft.Status.AGREED,
+    }
+    values.update(fields)
+    return RerateDraft.objects.create(**values)
+
+
+def live_override(way=WAY) -> Override:
+    return Override.objects.get(
+        kind=Override.Kind.STRESS, osm_way_id=way, approved=True, superseded_by__isnull=True
+    )
+
+
+@db
+def test_an_agreed_draft_changes_the_map_and_is_logged(changed) -> None:
+    draft = agreed(changed)
+    line = agent.apply_agreed(changed, NOW)
+    assert line == "applied 1 to the map"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.APPLIED
+    assert draft.applied_at == NOW
+    assert draft.replaced == {str(WAY): PINNED}
+    row = live_override()
+    assert row.source == Override.Source.AGENT
+    assert row.value["tier"] == 3 and row.value["public_note"] == RATED["why"]
+    assert row.value["adjustment_id"] == f"rerate-facts-2026-12-02-{draft.pk}"
+    assert f"draft {draft.pk}" in row.evidence and AGREE["why"] in row.evidence
+    assert live_row(changed, WAY)["stress_tier"] == 3
+    # Logged as any stress edit is: the history (no person) and the audit log.
+    edit = StressEdit.objects.get(pk=draft.applied_edit)
+    assert edit.actor_id is None and edit.osm_way_ids == [WAY]
+    assert AuditLogEntry.objects.filter(action="stress_edit", object_id=str(row.pk)).exists()
+    out = io.StringIO()
+    call_command("rerate_drafts", "--applied", stdout=out)
+    assert f"way {WAY}\tOak Street\t2 -> 3\tedit {edit.pk}" in out.getvalue()
+    # Applied once: the next night has nothing to do.
+    assert agent.apply_agreed(changed, NOW) == "applied 0 to the map"
+
+
+@db
+def test_a_draft_whose_facts_moved_since_waits(changed) -> None:
+    draft = agreed(changed, facts={**agent.stored_facts(changed, WAY), "speed_mph": 25})
+    assert agent.apply_agreed(changed, NOW) == "applied 0 to the map; held 1 (1 facts moved)"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.AGREED
+    assert live_row(changed, WAY)["stress_tier"] == 3 and live_override().source == "file"
+
+
+@db
+def test_a_level_a_person_set_since_wins(changed) -> None:
+    draft = agreed(changed)
+    old = live_override()
+    person = Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=WAY,
+        value={**PINNED, "tier": 4, "adjustment_id": "edit-99"},
+        reason="r",
+        evidence="e",
+        approved_at=timezone.now() + timedelta(minutes=1),
+        source=Override.Source.PANEL,
+    )
+    Override.objects.filter(pk=old.pk).update(superseded_by=person)
+    Override.objects.filter(pk=person.pk).update(approved=True)
+    line = agent.apply_agreed(changed, NOW)
+    assert line == "applied 0 to the map; held 1 (1 level changed since)"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.REPLACED
+    assert live_override().pk == person.pk
+
+
+@db
+def test_the_nightly_cap_holds_the_rest(changed, monkeypatch) -> None:
+    monkeypatch.setattr(agent, "APPLY_PER_NIGHT", 0)
+    agreed(changed)
+    assert agent.apply_agreed(changed, NOW) == "applied 0 to the map; held 1 (1 the nightly cap)"
+
+
+def home_update(schema, value=PINNED) -> None:
+    """What a beta map update does (scripts/beta/receive-data.sh): home's overrides and table."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM public.stress_edit; DELETE FROM public.override;")
+    Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=WAY,
+        value=value,
+        reason="re-rate",
+        evidence="e",
+        approved=True,
+        approved_at=timezone.now(),
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {schema}.segment SET stress_tier = %s, stress_rule = 'x' "
+            "WHERE osm_way_id = %s",
+            [value["tier"], WAY],
+        )
+
+
+@db
+def test_a_change_a_map_update_dropped_is_applied_again(changed) -> None:
+    draft = agreed(changed)
+    agent.apply_agreed(changed, NOW)
+    home_update(changed)
+    assert live_row(changed, WAY)["stress_tier"] == 2
+    line = agent.apply_agreed(changed, NOW + timedelta(days=1))
+    assert line == "applied 0 to the map, 1 again after a map update"
+    assert live_row(changed, WAY)["stress_tier"] == 3
+    row = live_override()
+    assert row.source == Override.Source.AGENT
+    assert row.value["adjustment_id"] == f"rerate-facts-2026-12-02-{draft.pk}"
+    draft.refresh_from_db()
+    assert StressEdit.objects.filter(pk=draft.applied_edit).exists()
+
+
+@db
+def test_a_map_update_that_carries_the_change_needs_nothing(changed) -> None:
+    draft = agreed(changed)
+    agent.apply_agreed(changed, NOW)
+    home_update(changed, live_override().value)
+    assert agent.apply_agreed(changed, NOW) == "applied 0 to the map"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.APPLIED
+
+
+@db
+def test_a_later_level_from_home_wins_over_the_agent(changed) -> None:
+    draft = agreed(changed)
+    agent.apply_agreed(changed, NOW)
+    home_update(changed, {**PINNED, "tier": 4, "adjustment_id": "owner-2026-12-20"})
+    line = agent.apply_agreed(changed, NOW)
+    assert line == "applied 0 to the map; held 1 (1 replaced by a later level)"
+    draft.refresh_from_db()
+    assert draft.status == RerateDraft.Status.REPLACED
+    assert live_row(changed, WAY)["stress_tier"] == 4
+
+
+@db
+def test_agreed_drafts_are_applied_even_when_the_agent_is_off(changed, monkeypatch) -> None:
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_FEDERATION_RULE_ID"):
+        monkeypatch.delenv(name, raising=False)
+    agreed(changed)
+    assert agent.run(now=NOW).endswith("; applied 1 to the map")
+
+
+@db
+def test_a_draft_of_several_ways_is_one_edit(changed) -> None:
+    make_segment(changed, 7002, 2, road_speed_mph=35, road_lanes=1, facility="none")
+    draft = agreed(changed, ways=[WAY, 7002], source=RerateDraft.Source.SURVEY)
+    assert agent.apply_agreed(changed, NOW) == "applied 1 to the map"
+    draft.refresh_from_db()
+    assert StressEdit.objects.get(pk=draft.applied_edit).osm_way_ids == [WAY, 7002]
+    assert [live_row(changed, w)["stress_tier"] for w in (WAY, 7002)] == [3, 3]
+    assert draft.replaced == {str(WAY): PINNED, "7002": None}
