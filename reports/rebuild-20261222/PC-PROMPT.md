@@ -48,7 +48,7 @@ installer (`--ddot-bus-lanes`) only exists from v0.46.0 on.
 
 Files: fetch `origin claude/project-thread-fu5340` and `origin release/v0.47.0`. Take the files
 with `git show <ref>:<path>` into `~/cloud-runs/junction-priority/patches-20261222/`. Do not check
-out either branch. Check each file's sha256 and row count, and stop if any differs:
+out either branch. Check each file's sha256 and data row count (header not counted), and stop if any differs:
 - `reports/rebuild-20261222/patch-rows.csv.gz` (branch claude/project-thread-fu5340):
   sha256 `938fdce306780126aa1f3becc4b6fb23c0c4439e3f7e0f76b838ab782c2fdefa`. It holds 4,086 `left`
   rows for 4,086 junctions, with `oneway_flag` empty on all of them. These are the trail junction
@@ -59,7 +59,13 @@ out either branch. Check each file's sha256 and row count, and stop if any diffe
 - `reports/flagged-waits-2026-12-22/cross-patch.csv` (release/v0.47.0, PR 1852):
   sha256 `e8d7ca67614dd0fe32dab8e08360e3855a09064d81266dbabf12fedaa0948500`. It holds 5,421 rows:
   `junction, old_cross_stress, new_cross_stress, old_cross_delay_s, new_cross_delay_s`.
-  These are the flagged waits.
+  These are the flagged waits. On release/v0.47.0 the folder is `flagged-waits-2026-12-22` (with
+  dashes). The sha256 matches the thread's copy.
+
+The trail patch's own notes say to load it only after the next map swap. Loading it now is the
+coordinator's plan, and Stephen's paste overrides that note. It is keyed to the same map as all of
+today's junction loads. 16 junctions get a left from the trail patch and a new crossing from the
+flagged waits. They change different columns, so this is not a conflict.
 
 Before changing anything:
 - `core_junctionrater` must hold 1,399,205 junctions in 2,142,843 rows. Stop if not.
@@ -71,20 +77,24 @@ Before changing anything:
 
 Then run one psql script with `ON_ERROR_STOP=1`, in a single transaction. This is the same pattern
 as this morning's wait backfill.
-1. Load the three files into temp tables (decompress first).
+1. Load the three files into temp tables (decompress first). Make the stress and delay columns
+   `double precision`. Before any UPDATE, count the junctions where any row's `control` differs from
+   the file's `control_tagged`, and stop if there are any.
 2. Record the counts and `sum(col::numeric)` of `along_stress` and `along_delay_s`, the count of
    each `control` value, and the row and junction counts.
 3. Lefts: `UPDATE core_junctionrater r SET left_stress = p.stress, left_delay_s = p.delay_s FROM <lefts> p
    WHERE r.junction = p.junction AND r.left_stress IS NULL AND r.left_delay_s IS NULL`.
 4. Removed crossings: `SET cross_stress = NULL, cross_delay_s = NULL`, only where both stored values
-   equal the file's `stress` and `delay_s`.
+   equal the file's `stress` and `delay_s` AND `r.left_stress IS NOT NULL`. All 925 get a left in
+   step 3. Expect the count of `cross_delay_s` to drop by those junctions' rows.
 5. Flagged waits: `SET cross_stress = new_cross_stress, cross_delay_s = new_cross_delay_s`, only
    where both stored values equal the old ones.
 6. Check before COMMIT. For each of the three patches, count the skipped junctions: those with zero
    rows updated, missing junctions included. ROLLBACK if any of these is true:
    - more than 1% of a patch's junctions were skipped;
    - any junction had only some of its node rows updated;
-   - any recorded count or sum changed.
+   - any recorded count or sum changed;
+   - any junction named in the files ends with all six stress and delay values NULL.
    Otherwise COMMIT.
 
 Report the junctions and rows each patch changed, the skipped junctions with a few examples, and
