@@ -75,6 +75,8 @@ import {
   featureCardPress,
   mtbTrailAt,
   mtbTrailPressed,
+  zoomToMtbArea,
+  mtbAreaPressFree,
   runClick,
   ROUTE_STRESS_SOURCE_ID,
   ROUTE_LANES_SOURCE_ID,
@@ -107,6 +109,7 @@ import { PENN_COLOUR, RAIL_STATIONS, stationById } from "./lib/railData.ts";
 import { ROUTE_NAME_LAYER_ID, addRouteNames, routeNameField, setRouteNames, type RouteNamesMap } from "./lib/routeNames.ts";
 import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeatures, routeMileLayers } from "./lib/routeMiles.ts";
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
+import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
@@ -1034,6 +1037,27 @@ export function MapView(props: Props) {
     let grabbed: { leg: number; at: LonLat; points: LonLat[]; legPoints: LonLat[] } | null = null;
     let panStopped = false;
     let clickSuppressedUntil = 0;
+    /** Go's other route to choose (lib/routeChoice.ts) under a pointer at `point`, if any. */
+    const choiceLineAt = (point: { x: number; y: number }, pad: number) => {
+      if (!callbacks.current.onPickRoute || !map.getLayer(CHOICE_LINE_LAYER)) return undefined;
+      const box: [[number, number], [number, number]] = [
+        [point.x - pad, point.y - pad],
+        [point.x + pad, point.y + pad],
+      ];
+      return map.queryRenderedFeatures(box, { layers: [CHOICE_LINE_LAYER] })[0];
+    };
+    /** Whether a press (or the pointer) at `point` is free for a trail area's badge (lib/mapGlue.ts mtbAreaPressFree). */
+    const mtbAreaFreeAt = (point: { x: number; y: number }, under: { station: unknown; line: unknown }, goPress: boolean, pad: number) =>
+      mtbAreaPressFree({
+        station: under.station !== null,
+        line: under.line !== null,
+        goPress,
+        popupOpen: anyPopupOpen(),
+        afterDrag: performance.now() < clickSuppressedUntil,
+        featureCard: featureCardPress([water, stopCards(map)], point) !== null,
+        choiceLine: choiceLineAt(point, pad) !== undefined,
+        routeFade: routeOverlayFade(callbacks.current.route),
+      });
     const gesture = new LineGesture({
       onPickUp: () => {
         // A held finger: the map stops panning under it, and the handle and
@@ -1192,7 +1216,7 @@ export function MapView(props: Props) {
           setCursor: (cursor) => {
             canvas.style.cursor = cursor;
           },
-        }, trail !== null || climb !== null || interval !== null);
+        }, trail !== null || climb !== null || interval !== null || (free && hoverPoint !== null && zoomToMtbArea(map, hoverPoint, MOUSE_HIT_PX) && mtbAreaFreeAt(hoverPoint, under, false, MOUSE_HIT_PX)));
       });
     });
     const onCanvasLeave = () => {
@@ -1373,6 +1397,16 @@ export function MapView(props: Props) {
           return;
         }
       }
+      // A trail area's badge, zoomed out (the owner, 2026-12-20: "put an icon where the trails are, so people can zoom
+      // to them"): the map eases in to where the trails draw, and the press does nothing else.
+      // Not a press on a card's feature, Go's other route or the planned route, nor on a badge faded under a route
+      // (lib/mapGlue.ts mtbAreaPressFree).
+      if (
+        onCanvas &&
+        mtbAreaFreeAt(event.point, under, goPress, touch ? TOUCH_HIT_PX : MOUSE_HIT_PX) &&
+        zoomToMtbArea(map, event.point, touch ? TOUCH_HIT_PX : MOUSE_HIT_PX, (to) => map.easeTo({ ...to, duration: reducedMotion() ? 0 : 600 }))
+      )
+        return;
       // A mountain-bike trail's line, while one is drawn (the owner, 2026-10-19: "Basically make them
       // clickable."): the road panel for that trail, with its surface and the like and Route through this trail,
       // never also a point or (in Go) the destination. The route's own line keeps its press (a via in Plan), and
@@ -1399,13 +1433,7 @@ export function MapView(props: Props) {
       // shown (they share its ends and often more), on a station, a card's feature, or the click that ends a drag.
       const pick = callbacks.current.onPickRoute;
       if (pick && onCanvas && !under.station && !under.line && !forCard && !anyPopupOpen() && performance.now() >= clickSuppressedUntil) {
-        const pad = touch ? TOUCH_HIT_PX : MOUSE_HIT_PX;
-        const box: [[number, number], [number, number]] = [
-          [event.point.x - pad, event.point.y - pad],
-          [event.point.x + pad, event.point.y + pad],
-        ];
-        const hit = map.getLayer(CHOICE_LINE_LAYER) ? map.queryRenderedFeatures(box, { layers: [CHOICE_LINE_LAYER] })[0] : undefined;
-        const index = hit?.properties?.index;
+        const index = choiceLineAt(event.point, touch ? TOUCH_HIT_PX : MOUSE_HIT_PX)?.properties?.index;
         if (typeof index === "number") {
           pick(index);
           return;
@@ -2574,6 +2602,32 @@ export function MapView(props: Props) {
       }),
     [],
   );
+
+  // The trail areas' badges zoomed out (stressStyle.js MTB_AREA, lib/mtbAreas.ts): worked out again as the map comes to
+  // rest, and when the units change (their length says miles or kilometres).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    // Loaded after the first screen (lib/sizeBudgetPlugin.mjs): until then no badge shows, and with no signal none does.
+    let stop = () => {};
+    let gone = false;
+    void import("./lib/mtbAreas.ts")
+      .then(({ syncMtbAreas }) => {
+        if (gone) return;
+        const areas = syncMtbAreas(map as unknown as MtbAreaMap);
+        const offUnits = subscribeUnits(areas.mark);
+        areas.mark();
+        stop = () => {
+          offUnits();
+          areas.stop();
+        };
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, []);
 
   // The "Topo lines" layer (OWNER-DECISIONS 454; lib/topoLines.ts): added the first time it is shown,
   // then shown or hidden in place. Its own listener on "load" runs after the one above that sets `loaded`.

@@ -17,21 +17,25 @@ writes what that rule reads, beside the rest of a segment's row:
   `derive_calm_runs`); and
 - `roadside`, whether a drawn trail lies beside a road, so that one with no surface
   mapped keeps the paved path's look (OWNER-DECISIONS 403; `derive_roadside`).
+- `trail_blaze`, the blaze color a trail's label is drawn in (`way_blaze`).
 
 The relations are OSM's, cited as the rest of the map's data is.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
+from types import MappingProxyType
 from typing import NamedTuple
 
 import osmium
 
-from routemaker.singletrack import SCALE_KEYS, grade, is_paved
+from routemaker.singletrack import SCALE_KEYS, grade, is_paved, mtb_name
 from routemaker.trailaccess import KEEPING_NETWORKS
 
 from . import calm_roads, stage_timing
 from .schema import (
+    BLAZE_COLORS,
     CALM_PATH_GAP_M,
     CALM_ROAD_MAX_TIER,
     CALM_RUN_COLUMN,
@@ -203,6 +207,9 @@ class Routes(NamedTuple):
     # Ways in a bicycle route at a national or international network
     # (NATIONAL_BICYCLE_NETWORKS), which no mountain-bike marker takes off the map.
     national: frozenset[int] = frozenset()
+    # {way id: ((relation name, blaze color or ""), ...)} for every hiking, foot, walking,
+    # bicycle or mountain-bike route relation it is in (`relation_blaze`; `way_blaze` picks).
+    blazes: Mapping[int, tuple[tuple[str, str], ...]] = MappingProxyType({})
 
 
 class RouteMembers(osmium.SimpleHandler):
@@ -216,11 +223,17 @@ class RouteMembers(osmium.SimpleHandler):
         self.names: dict[int, str] = {}
         self.national: set[int] = set()
         self._name_levels: dict[int, int] = {}
+        self.blazes: dict[int, list[tuple[str, str]]] = {}
 
     def relation(self, r) -> None:  # noqa: N802 - osmium's callback name
         if r.tags.get("type") != "route":
             return
         routes = route_routes(r.tags.get("route"))
+        if routes & BLAZED_ROUTES:
+            entry = (r.tags.get("name", "").strip(), relation_blaze(r.tags) or "")
+            for member in r.members:
+                if member.type == "w":
+                    self.blazes.setdefault(member.ref, []).append(entry)
         # Before the mountain-bike return: a `bicycle;mtb` relation on a national
         # network is a national route too.
         if "bicycle" in routes and r.tags.get("network") in NATIONAL_BICYCLE_NETWORKS:
@@ -256,7 +269,128 @@ def read_routes(path) -> Routes:
 def routes_of(handler: RouteMembers) -> Routes:
     """What a `RouteMembers` found, once its pass is over (its own, or a shared one:
     `pipeline.source_read`)."""
-    return Routes(handler.levels, handler.mountain_bike, handler.names, frozenset(handler.national))
+    return Routes(
+        handler.levels,
+        handler.mountain_bike,
+        handler.names,
+        frozenset(handler.national),
+        {way: tuple(entries) for way, entries in handler.blazes.items()},
+    )
+
+
+# THE BLAZES (Stephen, 2026-12-21: "the trails have names and blazes ... Is there an easy way to
+# show the blaze color for navigation, but also keep difficulty shown", then "make the text of the
+# trail in the blaze color"). OSM records a trail's paint as its route relation's `osmc:symbol`
+# (the way color first: "red:white:red_bar" is red) or `colour`, and sometimes on the way itself
+# (`trailblazed:colour`, `osmc:symbol`, `colour`). Each is brought to one of BLAZE_COLORS; a hex
+# value to the nearest, a grey or anything else to none. The map draws the trail's name in it.
+BLAZED_ROUTES = frozenset({"hiking", "foot", "walking", "bicycle", "mtb"})
+
+_BLAZE_ALIASES = {"violet": "purple", "gold": "yellow", "grey": "", "gray": "", "silver": ""}
+
+# A hex color goes to the nearest of these (RGB distance; our default); the greys go to none.
+_BLAZE_REFERENCE = {
+    "red": (220, 30, 30),
+    "orange": (255, 140, 0),
+    "yellow": (255, 215, 0),
+    "green": (0, 150, 50),
+    "blue": (20, 90, 220),
+    "purple": (130, 40, 180),
+    "white": (255, 255, 255),
+    "black": (0, 0, 0),
+    "brown": (140, 80, 30),
+    "pink": (255, 110, 180),
+    "": (128, 128, 128),
+}
+
+# The way's own tags read for its blaze, first found wins. `colour` only on a path, footway,
+# bridleway or track: on a cycleway or a road it is often the paint of the surface.
+_WAY_BLAZE_KEYS = ("trailblazed:colour", "osmc:symbol")
+_WAY_COLOUR_HIGHWAYS = frozenset({"path", "footway", "bridleway", "track"})
+
+
+def blaze_color(value: str | None) -> str | None:
+    """One of BLAZE_COLORS for a color as OSM writes it ("red", "Red", "#c00", "#1e90ff",
+    "dark_blue"), or None for anything else, including several colors ("red;blue")."""
+    text = (value or "").strip().lower()
+    if not text or ";" in text:
+        return None
+    if text.startswith("#"):
+        digits = text[1:]
+        if len(digits) == 3:
+            digits = "".join(d * 2 for d in digits)
+        if len(digits) != 6 or any(d not in "0123456789abcdef" for d in digits):
+            return None
+        rgb = tuple(int(digits[i : i + 2], 16) for i in (0, 2, 4))
+        nearest = min(
+            _BLAZE_REFERENCE,
+            key=lambda name: sum(
+                (a - b) ** 2 for a, b in zip(rgb, _BLAZE_REFERENCE[name], strict=True)
+            ),
+        )
+        return nearest or None
+    # "dark_blue", "light green": the hue is the last word.
+    word = text.replace("-", "_").replace(" ", "_").split("_")[-1]
+    word = _BLAZE_ALIASES.get(word, word)
+    return word if word in BLAZE_COLORS else None
+
+
+def osmc_blaze(symbol: str | None) -> str | None:
+    """The way color of an `osmc:symbol` (its first field, "red:white:red_bar" is red)."""
+    return blaze_color((symbol or "").split(":", 1)[0])
+
+
+def relation_blaze(tags) -> str | None:
+    """A route relation's blaze: its `osmc:symbol`'s way color, else its `colour`."""
+    return osmc_blaze(tags.get("osmc:symbol")) or blaze_color(tags.get("colour"))
+
+
+def own_blaze(tags: Mapping[str, str], named: bool = True) -> str | None:
+    """The blaze a way's own tags record (`_WAY_BLAZE_KEYS`, then `colour` on a `named` trail: on
+    a way with no name it may be the paving's)."""
+    color = blaze_color(tags.get("trailblazed:colour")) or osmc_blaze(tags.get("osmc:symbol"))
+    if color is None and named and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
+        color = blaze_color(tags.get("colour"))
+    return color
+
+
+def _blaze_name_key(name: str | None) -> str:
+    """A name as two must share to be one trail (NAME_KEY's rule, for Python)."""
+    text = " ".join((name or "").lower().split())
+    for mark in ("(", "["):
+        text = text.split(mark, 1)[0].strip()
+    return text
+
+
+def way_blaze(
+    tags: Mapping[str, str],
+    label: str | None,
+    relations: Iterable[tuple[str, str]] = (),
+) -> str | None:
+    """The blaze color a labeled way's name (`label`) is drawn in, or None. The way's own tags win.
+    Else its route relations': those named as the label is, if any is (and only where they
+    agree, and record one); else the one color all of them record. Where they disagree, none.
+
+    With no `label`: None on a way that has a name (one the map does not label), else the same,
+    and the way is shown as "Unnamed Trail" (`routemaker.unnamed`). But its own `colour` is not
+    read, a relation's color only where none of them has a name, and its own blaze not where a
+    named relation has the same: a way of the "Red Trail" relation is not an unnamed trail."""
+    if not label and mtb_name(tags):
+        return None
+    relations = list(relations)
+    own = own_blaze(tags, named=bool(label))
+    if own:
+        return None if not label and any(n and c == own for n, c in relations) else own
+    if not label and any(name for name, _ in relations):
+        return None
+    key = _blaze_name_key(label)
+    named = {color for name, color in relations if key and _blaze_name_key(name) == key}
+    if named:
+        # A relation of the trail's own name settles it: its color, or none where it records
+        # none or two such relations disagree.
+        return (named.pop() or None) if len(named) == 1 else None
+    colors = {color for _, color in relations if color}
+    return colors.pop() if len(colors) == 1 else None
 
 
 def is_bridge_way(tags: dict[str, str]) -> bool:

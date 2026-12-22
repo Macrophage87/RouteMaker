@@ -14,7 +14,8 @@ their junctions are priced by the old formula. This writes the same items (the e
   one-way, roundabout and turn lanes; the control tags on nodes (signals, stop and give-way signs,
   crosswalks, islands, buttons); and car-only ways (motorways, ramps, ways closed to bicycles),
   which the network leaves out, so a ramp meeting a surface road is seen. Their nodes' places
-  take a second pass.
+  take a second pass. And `no_*` turn restrictions, the raised-crossing tag and parking, for
+  `blind_entry` only.
 - **The flashing beacons** loaded on this server (`FlashingSignal`, active), within 30 m.
 
 What the 2026-11-14 export had that this cannot give: `county` (no county boundaries here: left
@@ -75,20 +76,22 @@ def _car_only(tags: dict) -> bool:
 
 
 def temp_tables() -> None:
-    """The run's temporary tables, empty: way tags, node tags, car-only ways."""
+    """The run's temporary tables, empty: way tags, node tags, car-only ways, banned turns."""
     with connection.cursor() as cursor:
         cursor.execute(
             "CREATE TEMP TABLE IF NOT EXISTS je_way (way bigint PRIMARY KEY, tags jsonb);"
             "CREATE TEMP TABLE IF NOT EXISTS je_node (node bigint PRIMARY KEY, tags jsonb);"
             "CREATE TEMP TABLE IF NOT EXISTS je_car (way bigint PRIMARY KEY, node_ids bigint[],"
             " tags jsonb, geometry geometry(LineString, 4326));"
-            "TRUNCATE je_way, je_node, je_car;"
+            "CREATE TEMP TABLE IF NOT EXISTS je_turn (from_way bigint, to_way bigint);"
+            "TRUNCATE je_way, je_node, je_car, je_turn;"
         )
 
 
 def load_extract(pbf: Path) -> dict[str, int]:
     """Read the extract once into the session's temporary tables `je_way` (way tags), `je_node`
-    (node control tags) and `je_car` (car-only ways with their lines). Counts."""
+    (node control tags), `je_car` (car-only ways with their lines) and `je_turn` (each `no_*` turn
+    restriction's from and to way, for `blind_entry`). Counts."""
     import osmium
 
     from pipeline.states import read_nodes
@@ -96,6 +99,7 @@ def load_extract(pbf: Path) -> dict[str, int]:
     temp_tables()
     ways: list[tuple] = []
     nodes: list[tuple] = []
+    turns: list[tuple] = []
     car: dict[int, tuple[list[int], dict]] = {}
     counts = {"ways": 0, "nodes": 0, "car-only ways": 0}
 
@@ -105,8 +109,9 @@ def load_extract(pbf: Path) -> dict[str, int]:
                 cursor.executemany(sql, rows)
             rows.clear()
 
-    processor = osmium.FileProcessor(str(pbf), osmium.osm.NODE | osmium.osm.WAY).with_filter(
-        osmium.filter.KeyFilter("highway", "crossing", "railway")
+    kinds = osmium.osm.NODE | osmium.osm.WAY | osmium.osm.RELATION
+    processor = osmium.FileProcessor(str(pbf), kinds).with_filter(
+        osmium.filter.KeyFilter("highway", "crossing", "railway", "restriction")
     )
     for obj in processor:
         tags = {t.k: t.v for t in obj.tags}
@@ -120,14 +125,21 @@ def load_extract(pbf: Path) -> dict[str, int]:
                 car[obj.id] = ([n.ref for n in obj.nodes], kept)
             if len(ways) >= CHUNK:
                 flush("INSERT INTO je_way VALUES (%s, %s) ON CONFLICT DO NOTHING", ways)
+        elif obj.is_relation():
+            if tags.get("type") == "restriction" and tags.get("restriction", "").startswith("no_"):
+                ends = {m.role: m.ref for m in obj.members if m.type == "w"}
+                if "from" in ends and "to" in ends:
+                    turns.append((ends["from"], ends["to"]))
         elif _node_wanted(tags):
-            kept = {k: tags[k] for k in ji.NODE_KEYS if k in tags}
+            kept = {k: tags[k] for k in (*ji.NODE_KEYS, *ji.BLIND_NODE_KEYS) if k in tags}
             nodes.append((obj.id, json.dumps(kept)))
             counts["nodes"] += 1
             if len(nodes) >= CHUNK:
                 flush("INSERT INTO je_node VALUES (%s, %s) ON CONFLICT DO NOTHING", nodes)
     flush("INSERT INTO je_way VALUES (%s, %s) ON CONFLICT DO NOTHING", ways)
     flush("INSERT INTO je_node VALUES (%s, %s) ON CONFLICT DO NOTHING", nodes)
+    counts["turn restrictions"] = len(turns)
+    flush("INSERT INTO je_turn VALUES (%s, %s)", turns)
     at = read_nodes(pbf, {n for refs, _ in car.values() for n in refs})
     rows = []
     for way, (refs, tags) in car.items():
@@ -142,7 +154,8 @@ def load_extract(pbf: Path) -> dict[str, int]:
     counts["car-only ways"] = len(car)
     with connection.cursor() as cursor:
         cursor.execute("CREATE INDEX IF NOT EXISTS je_car_geom ON je_car USING gist (geometry)")
-        cursor.execute("ANALYZE je_way; ANALYZE je_node; ANALYZE je_car")
+        cursor.execute("CREATE INDEX IF NOT EXISTS je_turn_from ON je_turn (from_way)")
+        cursor.execute("ANALYZE je_way; ANALYZE je_node; ANALYZE je_car; ANALYZE je_turn")
     return counts
 
 
@@ -326,6 +339,11 @@ def tile_items(
                 [node_ids[start : start + 50_000]],
             )
             tags.update({node: _json(t) for node, t in cursor.fetchall()})
+        cursor.execute(
+            "SELECT from_way, to_way FROM je_turn WHERE from_way = ANY(%s)",
+            [sorted({way.id for way in ways})],
+        )
+        banned = set(cursor.fetchall())
     found = ji.junction_nodes(ways)
     groups = []
     for nodes in ji.group(found, tags):
@@ -356,6 +374,7 @@ def tile_items(
             beacon=beacon,
             state=placer.state(*mid),
             area=placer.area(*mid),
+            banned_turns=banned,
         )
         item["node_places"] = {
             str(x): [round(p[0], 7), round(p[1], 7)] for x, p in zip(nodes, places, strict=True)
@@ -404,4 +423,39 @@ def export(
                 counts["junctions"] += 1
             if k % 50 == 0:
                 say(f"  {k:,} of {len(every):,} tiles, {counts['junctions']:,} junctions")
+    return counts
+
+
+def blind_entries(items: Path, out: Path, say=print) -> dict:
+    """Write `out` (`junction`, `paths`: the path ways, comma-separated) for each junction of
+    `items` (an `items.jsonl[.gz]` already exported) that has `blind_entry` when built again from
+    the live map: so a run's flagged junctions can be rated again without exporting anew. The
+    extract must be loaded (`load_extract`) first. A junction whose nodes have changed since may be
+    missed or grouped otherwise. Counts."""
+    opener = gzip.open if items.suffix == ".gz" else open
+    places: dict[str, tuple[float, float]] = {}
+    with opener(items, "rt", encoding="utf-8") as lines:
+        for line in lines:
+            if line.strip():
+                item = json.loads(line)
+                places[item["id"]] = (item["lon"], item["lat"])
+    schema = stress_edits.live_schema()
+    # A junction's tile is its smallest node's; its `lon`, `lat` is its nodes' middle, within
+    # MERGE_M of every node, so a box this much wider finds it.
+    eps = 0.0005
+    every = tiles((lon - eps, lat - eps, lon + eps, lat + eps) for lon, lat in places.values())
+    counts = {"junctions": len(places), "found": 0, "flagged": 0}
+    with open(out, "w", encoding="utf-8") as rows:
+        rows.write("junction\tpaths\n")
+        for k, tile in enumerate(every, 1):
+            for item in tile_items(schema, tile, Placer(), counts=counts):
+                if item["id"] not in places:
+                    continue
+                counts["found"] += 1
+                if item["blind_entry"]:
+                    paths = sorted({e["path_way"] for e in item["blind_entry"]})
+                    rows.write(f"{item['id']}\t{','.join(map(str, paths))}\n")
+                    counts["flagged"] += 1
+            if k % 50 == 0:
+                say(f"  {k:,} of {len(every):,} tiles, {counts['flagged']:,} flagged")
     return counts

@@ -65,7 +65,7 @@ from . import ratelimit, share_preview, shared_routes
 
 BRAND = share_preview.BRAND
 INDEX_TITLE = "Featured routes"
-INDEX_INTRO = "Rides we like around Washington, DC and Baltimore, each with its exact route."
+INDEX_INTRO = "Rides we like, each with its exact route."
 NONE_YET = "No featured routes yet."
 OUT_OF_SEASON = "Out of season"
 WITHDRAWN = "This post was withdrawn."
@@ -590,11 +590,12 @@ def write_draft(author, fields: dict, route: dict):
 # ---- Words ----
 
 
-def _paragraphs(text: str) -> str:
-    """Plain text as paragraphs: a blank line starts a new one, a single line break stays."""
+def _paragraphs(text: str, line=escape) -> str:
+    """Plain text as paragraphs: a blank line starts a new one, a single line break stays; each
+    line as HTML by `line` (escaped by default)."""
     blocks = [b.strip() for b in re.split(r"\n\s*\n", (text or "").replace("\r\n", "\n"))]
     return "".join(
-        "<p>" + "<br>".join(escape(line) for line in b.split("\n")) + "</p>" for b in blocks if b
+        "<p>" + "<br>".join(line(x) for x in b.split("\n")) + "</p>" for b in blocks if b
     )
 
 

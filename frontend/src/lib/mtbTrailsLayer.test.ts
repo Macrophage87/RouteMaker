@@ -176,12 +176,13 @@ test("the not-for-routes line and each level's casing and line are the layers th
   assert.equal(MTB_TRAIL_LAYER_ID, "mtb-trail");
   assert.deepEqual(
     mtbTrailLayers().map((l: { id: string }) => l.id),
-    MTB_LAYER_IDS.slice(0, -3),
+    MTB_LAYER_IDS.slice(0, -4),
   );
   assert.equal(MTB_LAYER_IDS[0], "mtb-trail-casing", "the unrated trails' white edge at the bottom");
   assert.ok(MTB_LAYER_IDS.includes(MTB_TRAIL_LAYER_ID));
-  assert.equal(MTB_LAYER_IDS.length, 13, "the unrated trails' edge and line, four edges and four lines (456), Mountain Bike's zoomed-out line (2026-10-28), the trail signs (v0.45.0) and the names (2026-10-10)");
-  assert.equal(MTB_LAYER_IDS.at(-3), "mtb-trail-overview");
+  assert.equal(MTB_LAYER_IDS.length, 14, "the unrated trails' edge and line, four edges and four lines (456), Mountain Bike's zoomed-out line (2026-10-28), the trail areas' badges (2026-12-20), the trail signs (v0.45.0) and the names (2026-10-10)");
+  assert.equal(MTB_LAYER_IDS.at(-4), "mtb-trail-overview");
+  assert.equal(MTB_LAYER_IDS.at(-3), "mtb-trail-areas");
   assert.equal(MTB_LAYER_IDS.at(-2), "mtb-trail-signs");
   assert.equal(MTB_LAYER_IDS.at(-1), "mtb-trail-label");
 });

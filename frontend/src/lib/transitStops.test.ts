@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BUS_ICON,
   BUS_STOPS,
   FADED_ICON,
   FADED_NAME,
@@ -11,6 +12,7 @@ import {
   STOP_ICON,
   STOP_NAMES,
   attachTransitStops,
+  busIcon,
   diamondIcon,
   setStopsFlavour,
   stopLayers,
@@ -185,7 +187,7 @@ test("a T station's lines' colours draw its diamond, made once, and its card has
   assert.equal(stops.station(data.features[2].properties.id)?.colors, undefined);
   const updated: string[] = [];
   setStopsFlavour({ ...map, updateImage: (id: string) => void updated.push(id), setPaintProperty: () => {} }, 2, true);
-  assert.deepEqual(updated.sort(), [STOP_ICON, icons[0], icons[1]].sort());
+  assert.deepEqual(updated.sort(), [STOP_ICON, BUS_ICON, icons[0], icons[1]].sort());
 });
 
 test("a refused answer (429) is asked again at the next move; a station turned off lets its stop show", async () => {
@@ -246,6 +248,7 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   const { map, images } = standIn(15, [-80.01, 40.43, -80.0, 40.44]);
   attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
   assert.ok(images.has(STOP_ICON));
+  assert.ok(images.has(BUS_ICON));
   const updated: Array<{ id: string; data: Uint8ClampedArray | Uint8Array; width: number }> = [];
   const paint = new Map<string, unknown>();
   const flavourMap = {
@@ -254,25 +257,25 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
     setPaintProperty: (id: string, name: string, value: unknown) => void paint.set(`${id}.${name}`, value),
   };
   setStopsFlavour(flavourMap, 1, true);
-  assert.deepEqual(updated.map((u) => u.id), [STOP_ICON]);
+  assert.deepEqual(updated.map((u) => u.id), [STOP_ICON, BUS_ICON]);
   // The ring at the diamond's top point: light on the dark map (its middle is the other-rail colour on either).
   const ring = (u: (typeof updated)[number]) => u.data[(1 * u.width + u.width / 2) * 4];
   assert.ok(ring(updated[0]) > 200, "light on the dark map");
-  const dark = stopLayers(true);
-  const bus = dark.find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>;
-  assert.equal(paint.get(`${BUS_STOPS}.circle-color`), bus["circle-color"]);
-  assert.notEqual(paint.get(`${BUS_STOPS}.circle-color`), (stopLayers(false).find((l) => l.id === BUS_STOPS)!.paint as Record<string, unknown>)["circle-color"]);
+  // The bus tile's corner-side edge (its middle left): light on the dark map.
+  const tile = (u: (typeof updated)[number]) => u.data[((u.width / 2) * u.width + 1) * 4];
+  assert.ok(tile(updated[1]) > 200, "the bus tile light on the dark map");
   assert.ok(paint.has(`${STOP_NAMES}.text-color`));
   // And back to light.
   setStopsFlavour(flavourMap, 1, false);
-  assert.ok(ring(updated[1]) < 60);
+  assert.ok(ring(updated[2]) < 60);
+  assert.ok(tile(updated[3]) < 60, "the bus tile dark on the light map");
 });
 
 /** A layer's paint or layout value for one stop at `zoom`, as MapLibre works it out. */
 async function evaluated(layerId: string, kind: "paint" | "layout", name: string, properties: Record<string, unknown>, zoom = 16) {
   const spec = await import("@maplibre/maplibre-gl-style-spec");
   const layer = stopLayers(false).find((l) => l.id === layerId)! as unknown as Record<string, Record<string, unknown>>;
-  const type = layerId === BUS_STOPS ? "circle" : "symbol";
+  const type = "symbol";
   const style = (spec.latest as unknown as Record<string, Record<string, unknown>>)[`${kind}_${type}`][name];
   const compiled = spec.expression.createExpression(layer[kind][name] as never, style as never);
   assert.equal(compiled.result, "success", name);
@@ -312,10 +315,9 @@ test("a stop a bike may not board at (the T's low platforms, a bus that takes no
   assert.equal(await evaluated(RAIL_STOPS, "paint", "icon-opacity", lowP), FADED_ICON);
   assert.equal(await evaluated(STOP_NAMES, "paint", "text-opacity", highP), 1);
   assert.equal(await evaluated(STOP_NAMES, "paint", "text-opacity", lowP), FADED_NAME);
-  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-opacity", barredP), FADED_ICON);
-  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-stroke-opacity", barredP), FADED_ICON);
+  assert.equal(await evaluated(BUS_STOPS, "paint", "icon-opacity", barredP), FADED_ICON);
   // A rule the agency does not state is taken as a bike on the rack: drawn as one.
-  assert.equal(await evaluated(BUS_STOPS, "paint", "circle-opacity", unclearP), 1);
+  assert.equal(await evaluated(BUS_STOPS, "paint", "icon-opacity", unclearP), 1);
   // Where two names crowd, the boardable one is placed first.
   assert.ok(Number(await evaluated(STOP_NAMES, "layout", "symbol-sort-key", highP)) < Number(await evaluated(STOP_NAMES, "layout", "symbol-sort-key", lowP)));
   // The faded name, over white, still 4.5:1 or more (the names' dark grey at that opacity).
@@ -323,4 +325,22 @@ test("a stop a bike may not board at (the T's low platforms, a bus that takes no
   const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   assert.ok(1.05 / (lum + 0.05) >= 4.5);
+});
+
+test("a bus stop is a bus on a tile, not a ring a junction's dot could be taken for", async () => {
+  // The owner, 2026-12-21: "Can you add a bus icon at the bus stops instead of a circle, so it's not confused with
+  // intersections".
+  const layer = stopLayers(false).find((l) => l.id === BUS_STOPS)!;
+  assert.equal(layer.type, "symbol");
+  const barred: MapStop = { system: "Washington County Transit", name: "Public Square", lon: -77.72, lat: 39.64, bus: true, bike: "no" };
+  const props = stopFeatures([barred], []).data.features[0].properties;
+  assert.equal(await evaluated(BUS_STOPS, "layout", "icon-image", props), BUS_ICON);
+  const { width, data } = busIcon(2, false);
+  const at = (x: number, y: number) => Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 4));
+  const c = width / 2;
+  // A filled tile to its edges (a ring is hollow and round), dark, with the white bus on it and its windshield cut out.
+  assert.deepEqual(at(1, c).slice(0, 3), [0x1f, 0x29, 0x37]);
+  assert.deepEqual(at(c, Math.round((width * 9) / 16)), [255, 255, 255, 255]);
+  assert.deepEqual(at(c, Math.round(width * 0.38)).slice(0, 3), [0x1f, 0x29, 0x37]);
+  assert.equal(at(0, 0)[3], 0, "rounded corners");
 });

@@ -1,0 +1,2850 @@
+{
+ "version": 1,
+ "decided": "2026-12-21",
+ "decided_by": "the deployment owner",
+ "status": "Loaded on the PC 2026-12-21 with the owner's go, after the loader dry run (retire 61, create 61), override ids 1918083-1918143, adjustments rerate-bus-lanes-20261221-1..46. Group and retire reasons keep the draft wording they were loaded with.",
+ "annotations": "Ways of the 2026-12-20 note-fact re-rate that lie along a lane in DDOT's bus lanes data, re-rated with that record and its hours (the owner, 2026-12-21: \"There's a shared bike bus lane on H. It's in this dataset too\"), and one New York Avenue NW way whose \"protected\" lane the owner reports is only paint. Each way's live row is retired below with its exact live value.",
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 333922782,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "1 lane each way, 20 mph, about 16,748 cars a day (2024, 2.4 times the 2020 count of 6,890, so weighed with caution), no on-road bike facility (OSM: separate path)."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-1), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1377358672,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-7",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "2 lanes one way, 1 the other, 20 mph, about 16,748 cars a day (2024, 2.4 times the 2020 count of 6,890), no on-road bike facility (OSM: separate path).",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-2), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1377358673,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "2 lanes northbound, 1 southbound, 20 mph, about 16,748 cars a day (2024, 2.4 times the 2020 count of 6,890), no on-road bike facility (OSM: separate path).",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-3), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1377713883,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-9",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "2 lanes one way, 1 the other, 20 mph, about 16,748 cars a day (2024, 2.4 times the 2020 count of 6,890), no on-road bike facility (OSM: separate path).",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-4), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468492187,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-70",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "2 lanes each way, 20 mph, about 24,900 cars a day (DDOT 2024 count). DDOT shows no bike lane; OSM tags a bus lane bikes may share on one side only: heavy multilane traffic."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-5), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1126679753,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-72",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "2 lanes each way, 30 mph, about 24,900 cars a day (DDOT 2024 count). DDOT shows no bike lane; OSM tags a bus lane bikes may share on one side only: heavy multilane traffic."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-6), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 29235011,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-256",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary, 1 lane each way, 25 mph (DDOT), about 17,600 cars a day (DDOT 2024). No bike facility on the road (OSM maps a separate path); rated on the road.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-7), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 130808337,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-256",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary, 1 lane each way, 25 mph (DDOT), about 17,600 cars a day (DDOT 2024). No bike facility on the road (OSM maps a separate path); rated on the road.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-7), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1480680620,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-256",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary, 1 lane each way, 25 mph (DDOT), about 17,600 cars a day (DDOT 2024). No bike facility on the road (OSM maps a separate path); rated on the road.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-7), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468437135,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-347",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Trunk, 3 lanes one way and 2 the other, 25 mph (DDOT), about 24,400 cars a day (2024 count; 13,028 in 2020), bus-bike lane (OSM; not in DDOT data), rated as a painted lane.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-8), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 793425651,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-347",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Trunk, 3 lanes one way and 2 the other, 25 mph (DDOT), about 24,400 cars a day (2024 count; 13,028 in 2020), bus-bike lane (OSM; not in DDOT data), rated as a painted lane.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-8), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 944079569,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-350",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Trunk, 3 lanes one way and 1 the other, 25 mph (DDOT), about 24,400 cars a day (2024 count; 13,028 in 2020), bus-bike lane (OSM; not in DDOT data), rated as a painted lane.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-9), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 50260020,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-357",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 2 lanes one way, 1 the other, 25 mph, 11,629 a day (DDOT 2024). OSM maps a shared bus-bike lane; DDOT shows none. Rated between the two."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-10), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 50511181,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-358",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 2 lanes eastbound, 20 mph, 11,629 a day (DDOT 2024), no bike facility. Moderate traffic on a slow street."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-11), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 50511183,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-359",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 2 lanes westbound, 20 mph, 25,578 a day (DDOT 2024, flagged as high for 2 lanes; may be the two-way count), no bike facility.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-12), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 130802359,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-360",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes westbound, 2 eastbound, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-13), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1503791527,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-360",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes westbound, 2 eastbound, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-13), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 382850737,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-361",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes one way, 2 the other, 25 mph, 11,629 a day (DDOT 2024), no bike facility. Many lanes with moderate traffic.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-14), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468450553,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-362",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes westbound, 2 eastbound, 25 mph, 11,629 a day (DDOT 2024), no bike facility. Many lanes with moderate traffic.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-15), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 590581594,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-363",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 2 lanes one way, 1 the other, 25 mph, 11,629 a day (DDOT 2024), no bike facility. Moderate traffic on two lanes.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-16), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1048676964,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-365",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes eastbound, no posted speed (legal default 20 mph), 13,247 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-17), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1049842802,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-366",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes eastbound, no posted speed (legal default 20 mph), 13,247 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-18), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1102459374,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-367",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 2 lanes one way, 1 the other, 25 mph, 11,629 a day (DDOT 2024). OSM maps a shared bus-bike lane; DDOT shows none. Rated between the two."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-19), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1112027418,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-368",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Primary street, 3 lanes one way, 2 the other, 20 mph, 25,578 a day (DDOT 2024). No bike facility (OSM tags a rush-hour bus lane). Many lanes, heavy traffic."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-20), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1112027421,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-369",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Primary street, 3 lanes one way, 2 the other, 20 mph, 25,578 a day (DDOT 2024), no bike facility. Many lanes and heavy traffic."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-21), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1112027422,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-370",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Primary street, 3 lanes one way, 2 the other, 20 mph, 25,578 a day (DDOT 2024), no bike facility. Many lanes and heavy traffic."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-22), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1112267037,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-371",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes one way, 2 the other, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-23), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1112267043,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-372",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 2 lanes each way, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-24), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1112267046,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-373",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes one way, 2 the other, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-25), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1121200527,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-374",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes eastbound, 2 westbound, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-26), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1121200528,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-375",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes one way, 2 the other, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-27), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1121200529,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-376",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 2 lanes one way, 1 the other, 25 mph, 11,629 a day (DDOT 2024). OSM maps a shared bus-bike lane; DDOT shows none. Rated between the two."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-28), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1121201670,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-377",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes one way, 1 the other, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-29), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1139137362,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-378",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Secondary street, 3 lanes one way, 2 the other, 25 mph, 11,629 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-30), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 469157093,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-388",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes westbound, 20 mph, 10,932 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-31), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 589551073,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-389",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes westbound, 20 mph, 10,932 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-32), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1503790187,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-389",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes westbound, 20 mph, 10,932 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-32), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1389954511,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-390",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Very short one-way piece, 3 lanes westbound, no posted speed (legal default 20 mph), 10,932 a day (DDOT 2024), no bike lane; OSM tags a shared bus lane.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-33), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1503790188,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-391",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 2 lanes westbound, 20 mph, 10,932 a day (DDOT 2024). DDOT shows no bike facility; OSM tags a shared bus lane. Rated on DDOT."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-34), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 56226936,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-449",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes, 25 mph, about 18,584 cars a day (2024 count), no bike facility on the road (OSM maps a separate path on the left): wide, busy primary."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-35), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1427945381,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-449",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes, 25 mph, about 18,584 cars a day (2024 count), no bike facility on the road (OSM maps a separate path on the left): wide, busy primary."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-35), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 334500091,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-451",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 22,267 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-36), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 481820130,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-451",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 22,267 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-36), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 509643885,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-451",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 22,267 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-36), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468448916,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-452",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-37), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1315578809,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-452",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-37), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 468488475,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-453",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-38), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1315578818,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-453",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-38), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 509643886,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-454",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 22,267 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-39), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 686997724,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-454",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 22,267 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-39), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1315578804,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-456",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-40), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1346012709,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-456",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-40), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1347978358,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-456",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-40), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 590525569,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-456",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-40), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1315578811,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-456",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-40), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1320608380,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-457",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 2 lanes, 20 mph, 18,584 cars a day (DDOT 2024); OSM maps a bus lane bikes may share, rated as a painted lane."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-41), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1322063936,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-note-facts-20261220-458",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Short one-way westbound piece, 1 lane, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-42), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1322828716,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-459",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 22,267 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-43), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1427945378,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-460",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (DDOT 2024), no bike lane on the roadway; a separate bike path is mapped beside it."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-44), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 130285141,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-note-facts-20261220-631",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way, 3 lanes, 30 mph (DDOT), 24,267 cars a day (DDOT 2024), no bike facility on the road (OSM maps a separate path beside it, rated on its own)."
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-45), if the owner approves this draft."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 508158270,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-note-facts-20261220-590",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way primary piece, 2 lanes, 20 mph, about 6,900 cars a day (DDOT 2024). DDOT calls the bike lane protected; OSM shows a painted lane with no buffer, so rated as a painted lane.",
+    "half": true
+   },
+   "reason": "Replaced 2026-12-21 by the bus-lane re-rate (rerate-bus-lanes-20261221-46), if the owner approves this draft."
+  }
+ ],
+ "groups": [
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One lane each way, 20 mph, 16,748 cars a day (2024, 2.4 times 2020). 24-hour bus-bike lane; not known if it runs in both directions."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "11th Street Northwest, 1 way, 242 ft: secondary, lanes two-way: 1 lane southbound, 1 lane northbound (1 each direction) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 16,748 a day (DDOT 2024) (count check: 2.4 times the 2020 count (6,890)); bike facility none; source OSM tag; OSM cycleway=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: 11th St NW, Penn Ave to L St NW; 24 hours/ 7 days. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: none stated. First rater 3; skeptic 3, used. Level 3 -> 3. Item F0005.",
+   "ways": [
+    333922782
+   ],
+   "fingerprints": {
+    "333922782": {
+     "name": "11th Street Northwest",
+     "highway": "secondary",
+     "length_m": 73.9,
+     "line": "-77.027038,38.895488 -77.027052,38.894823"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count_band": [
+     16748,
+     16748
+    ],
+    "count": 16748,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes one way, 1 the other, 20 mph, 16,748 cars a day (2024, 2.4 times 2020). 24-hour bus-bike lane; not known if it runs in both directions."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "11th Street Northwest, 1 way, 88 ft: secondary, lanes two-way: 2 lanes in one direction, 1 lane in the other (the data does not say which is southbound and which northbound) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 16,748 a day (DDOT 2024) (count check: 2.4 times the 2020 count (6,890)); bike facility none; source OSM tag; OSM cycleway=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: 11th St NW, Penn Ave to L St NW; 24 hours/ 7 days. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: none stated. First rater 3.5; skeptic 3, used. Level 3.5 -> 3. Item F0007.",
+   "ways": [
+    1377358672
+   ],
+   "fingerprints": {
+    "1377358672": {
+     "name": "11th Street Northwest",
+     "highway": "secondary",
+     "length_m": 26.7,
+     "line": "-77.027040,38.899469 -77.027042,38.899229"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     16748,
+     16748
+    ],
+    "count": 16748,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-3",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes northbound, 1 southbound, 20 mph, 16,748 cars a day (2024, 2.4 times 2020). 24-hour bus-bike lane; not known if it runs in both directions."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "11th Street Northwest, 1 way, 30 ft: secondary, lanes two-way: 2 lanes northbound, 1 lane southbound (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 16,748 a day (DDOT 2024) (count check: 2.4 times the 2020 count (6,890)); bike facility none; source OSM tag; OSM cycleway=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: 11th St NW, Penn Ave to L St NW; 24 hours/ 7 days. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: none stated. First rater 3.5; skeptic 3, used. Level 3.5 -> 3. Item F0008.",
+   "ways": [
+    1377358673
+   ],
+   "fingerprints": {
+    "1377358673": {
+     "name": "11th Street Northwest",
+     "highway": "secondary",
+     "length_m": 9.3,
+     "line": "-77.027042,38.899229 -77.027042,38.899145"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     16748,
+     16748
+    ],
+    "count": 16748,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-4",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes one way, 1 the other, 20 mph, 16,748 cars a day (2024, 2.4 times 2020). 24-hour bus-bike lane; not known if it runs in both directions."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "11th Street Northwest, 1 way, 41 ft: secondary, lanes two-way: 2 lanes in one direction, 1 lane in the other (the data does not say which is southbound and which northbound) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 16,748 a day (DDOT 2024) (count check: 2.4 times the 2020 count (6,890)); bike facility none; source OSM tag; OSM cycleway=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: 11th St NW, Penn Ave to L St NW; 24 hours/ 7 days. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: none stated. First rater 3.5; skeptic 3, used. Level 3.5 -> 3. Item F0009.",
+   "ways": [
+    1377713883
+   ],
+   "fingerprints": {
+    "1377713883": {
+     "name": "11th Street Northwest",
+     "highway": "secondary",
+     "length_m": 12.6,
+     "line": "-77.027038,38.896519 -77.027038,38.896406"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     16748,
+     16748
+    ],
+    "count": 16748,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-5",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way, 20 mph, 24,908 cars a day (2024). Bus-bike lane southbound only, weekdays 7-9:30 am: no help most of the week."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "16th Street Northwest, 1 way, 447 ft: primary, lanes two-way: 2 lanes northbound, 2 lanes southbound (2 each direction) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 24,908 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: 16th St NW, Southbound: Arkansas Ave to U St NW; Northbound: P St to U St and Irving St to Arkansas Ave NW; Southbound: 7 am - 9:30 am; Northbound: 3:30 pm - 7 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: southbound only on this stretch. First rater 3.5; skeptic 4, used. Level 4 -> 4. Item F0070.",
+   "ways": [
+    468492187
+   ],
+   "fingerprints": {
+    "468492187": {
+     "name": "16th Street Northwest",
+     "highway": "primary",
+     "length_m": 136.4,
+     "line": "-77.036498,38.919149 -77.036493,38.920375"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     24908,
+     24908
+    ],
+    "count": 24908,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-6",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way, 30 mph, 24,908 cars a day (2024). Bus-bike lane southbound only, weekdays 7-9:30 am: no help most of the week."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "16th Street Northwest, 1 way, 164 ft: primary, lanes two-way: 2 lanes northbound, 2 lanes southbound (2 each direction) (DDOT roadway block data); speed 30 mph (DDOT roadway block data); count 24,908 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: 16th St NW, Southbound: Arkansas Ave to U St NW; Northbound: P St to U St and Irving St to Arkansas Ave NW; Southbound: 7 am - 9:30 am; Northbound: 3:30 pm - 7 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: southbound only on this stretch. First rater 4; skeptic 4, used. Level 4 -> 4. Item F0072.",
+   "ways": [
+    1126679753
+   ],
+   "fingerprints": {
+    "1126679753": {
+     "name": "16th Street Northwest",
+     "highway": "primary",
+     "length_m": 50.0,
+     "line": "-77.036473,38.927174 -77.036472,38.927624"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     24908,
+     24908
+    ],
+    "count": 24908,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-7",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One lane each way, 25 mph, 17,564 cars a day (2024). 24-hour bus-bike lane eastbound only; westbound riders have no lane.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "Columbia Road Northwest, 3 of the 4 ways of 975 ft: secondary, lanes two-way: 1 lane westbound, 1 lane eastbound (1 each direction) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 17,564 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: Columbia Rd NW, 17th St to Harvard St NW; 24 hours, 7 days. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound only. First rater 3; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0256. Way 1480680619 turns away from the bus lane, so it keeps its loaded row.",
+   "ways": [
+    29235011,
+    130808337,
+    1480680620
+   ],
+   "fingerprints": {
+    "29235011": {
+     "name": "Columbia Road Northwest",
+     "highway": "secondary",
+     "length_m": 27.9,
+     "line": "-77.037019,38.926198 -77.037276,38.926045"
+    },
+    "130808337": {
+     "name": "Columbia Road Northwest",
+     "highway": "secondary",
+     "length_m": 124.6,
+     "line": "-77.037276,38.926045 -77.038427,38.925371"
+    },
+    "1480680620": {
+     "name": "Columbia Road Northwest",
+     "highway": "secondary",
+     "length_m": 43.8,
+     "line": "-77.038427,38.925371 -77.038843,38.925147"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count_band": [
+     17564,
+     17564
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-8",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 25 mph, 24,444 cars a day (2024, 1.9 times 2020). Bus-bike lane both ways, Mon-Sat 7 am-10 pm.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "Georgia Avenue Northwest, 2 ways, 178 ft: trunk, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is northbound and which southbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 24,444 a day (DDOT 2024) (count check: 1.9 times the 2020 count (13,028)); bike facility none; source OSM tag; OSM cycleway=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: Georgia Ave NW, T St to Barry Pl NW; 7 am - 10 pm; Mon - Sat. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: northbound and southbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0347.",
+   "ways": [
+    468437135,
+    793425651
+   ],
+   "fingerprints": {
+    "468437135": {
+     "name": "Georgia Avenue Northwest",
+     "highway": "trunk",
+     "length_m": 35.2,
+     "line": "-77.021990,38.920486 -77.022034,38.920801"
+    },
+    "793425651": {
+     "name": "Georgia Avenue Northwest",
+     "highway": "trunk",
+     "length_m": 19.0,
+     "line": "-77.022034,38.920801 -77.022059,38.920970"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     24444,
+     24444
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-9",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 1 the other, 25 mph, 24,444 cars a day (2024, 1.9 times 2020). Bus-bike lane both ways, Mon-Sat 7 am-10 pm.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "Georgia Avenue Northwest, 1 way, 179 ft: trunk, lanes two-way: 3 lanes in one direction, 1 lane in the other (the data does not say which is northbound and which southbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 24,444 a day (DDOT 2024) (count check: 1.9 times the 2020 count (13,028)); bike facility none; source OSM tag; OSM cycleway=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: Georgia Ave NW, T St to Barry Pl NW; 7 am - 10 pm; Mon - Sat. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: northbound and southbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0350.",
+   "ways": [
+    944079569
+   ],
+   "fingerprints": {
+    "944079569": {
+     "name": "Georgia Avenue Northwest",
+     "highway": "trunk",
+     "length_m": 54.7,
+     "line": "-77.021921,38.919997 -77.021990,38.920486"
+    }
+   },
+   "facts": {
+    "highway": "trunk",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     24444,
+     24444
+    ],
+    "count": 24444,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-10",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes one way, 1 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 184 ft: secondary, lanes two-way: 2 lanes in one direction, 1 lane in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3; skeptic 3.5, used. Level 3 -> 3.5. Item F0357.",
+   "ways": [
+    50260020
+   ],
+   "fingerprints": {
+    "50260020": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 55.9,
+     "line": "-77.029624,38.899820 -77.028979,38.899821"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-11",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 2 lanes, 20 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 267 ft: secondary, lanes one-way eastbound, 2 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:right=no. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3; skeptic 3.5, used. Level 3 -> 3.5. Item F0358.",
+   "ways": [
+    50511181
+   ],
+   "fingerprints": {
+    "50511181": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 81.2,
+     "line": "-77.016193,38.899802 -77.016064,38.899788 -77.015256,38.899786"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 2,
+    "oneway": true,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-12",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 2 lanes, 20 mph, 25,578 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 210 ft: primary, lanes one-way westbound, 2 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 25,578 a day (DDOT 2024) (count check: over 20,000 a day on 2 through lanes); bike facility none; source default. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 4, used. Level 3.5 -> 4. Item F0359.",
+   "ways": [
+    50511183
+   ],
+   "fingerprints": {
+    "50511183": {
+     "name": "H Street Northwest",
+     "highway": "primary",
+     "length_m": 64.0,
+     "line": "-77.014447,38.900251 -77.015186,38.900250"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 2,
+    "oneway": true,
+    "count_band": [
+     25578,
+     25578
+    ],
+    "count": 25578,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-13",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes westbound, 2 eastbound, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 2 ways, 227 ft: secondary, lanes two-way: 3 lanes westbound, 2 lanes eastbound (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0360.",
+   "ways": [
+    130802359,
+    1503791527
+   ],
+   "fingerprints": {
+    "130802359": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 42.3,
+     "line": "-77.021106,38.899820 -77.020617,38.899819"
+    },
+    "1503791527": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 26.8,
+     "line": "-77.021416,38.899819 -77.021106,38.899820"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-14",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 201 ft: secondary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source default. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0361.",
+   "ways": [
+    382850737
+   ],
+   "fingerprints": {
+    "382850737": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 61.1,
+     "line": "-77.020617,38.899819 -77.019911,38.899818"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-15",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes westbound, 2 eastbound, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 173 ft: secondary, lanes two-way: 3 lanes westbound, 2 lanes eastbound (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source default. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0362.",
+   "ways": [
+    468450553
+   ],
+   "fingerprints": {
+    "468450553": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 52.5,
+     "line": "-77.019911,38.899818 -77.019305,38.899816"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-16",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes one way, 1 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 106 ft: secondary, lanes two-way: 2 lanes in one direction, 1 lane in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source default. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0363.",
+   "ways": [
+    590581594
+   ],
+   "fingerprints": {
+    "590581594": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 32.3,
+     "line": "-77.019305,38.899816 -77.018931,38.899817"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-17",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, no posted speed known (legal 20 mph), 13,247 cars a day (2024). Bus-bike lane Mon-Sat 7 am-7 pm."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 236 ft: secondary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed no posted speed known; legal default 20 mph; count 13,247 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, Penn Ave NW to 13th St NW; 7 am - 7 pm; Mon - Saturday. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound only. First rater 3.5; skeptic 3, used. Level 3.5 -> 3. Item F0365.",
+   "ways": [
+    1048676964
+   ],
+   "fingerprints": {
+    "1048676964": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 71.8,
+     "line": "-77.032787,38.900235 -77.031957,38.900226"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes": 5,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     13247,
+     13247
+    ],
+    "count": 13247,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-18",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, no posted speed known (legal 20 mph), 13,247 cars a day (2024). Bus-bike lane Mon-Sat 7 am-7 pm."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 111 ft: secondary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed no posted speed known; legal default 20 mph; count 13,247 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, Penn Ave NW to 13th St NW; 7 am - 7 pm; Mon - Saturday. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound only. First rater 3.5; skeptic 3, used. Level 3.5 -> 3. Item F0366.",
+   "ways": [
+    1049842802
+   ],
+   "fingerprints": {
+    "1049842802": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 33.7,
+     "line": "-77.037971,38.900220 -77.037582,38.900221"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes": 4,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     13247,
+     13247
+    ],
+    "count": 13247,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-19",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes one way, 1 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 162 ft: secondary, lanes two-way: 2 lanes in one direction, 1 lane in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3; skeptic 3.5, used. Level 3 -> 3.5. Item F0367.",
+   "ways": [
+    1102459374
+   ],
+   "fingerprints": {
+    "1102459374": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 49.4,
+     "line": "-77.027608,38.899822 -77.027038,38.899821"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-20",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 20 mph, 25,578 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 202 ft: primary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 25,578 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:right:conditional=share_busway @ (Mo-Fr 07:30-9:30,16:00-18:30). DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 4; skeptic 4, used. Level 4 -> 4. Item F0368.",
+   "ways": [
+    1112027418
+   ],
+   "fingerprints": {
+    "1112027418": {
+     "name": "H Street Northwest",
+     "highway": "primary",
+     "length_m": 61.5,
+     "line": "-77.013683,38.900235 -77.013520,38.900222 -77.012973,38.900217"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     25578,
+     25578
+    ],
+    "count": 25578,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-21",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 20 mph, 25,578 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 133 ft: primary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 25,578 a day (DDOT 2024); bike facility none; source default. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 4; skeptic 4, used. Level 4 -> 4. Item F0369.",
+   "ways": [
+    1112027421
+   ],
+   "fingerprints": {
+    "1112027421": {
+     "name": "H Street Northwest",
+     "highway": "primary",
+     "length_m": 40.6,
+     "line": "-77.012170,38.900219 -77.011701,38.900218"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     25578,
+     25578
+    ],
+    "count": 25578,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-22",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 20 mph, 25,578 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 122 ft: primary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 25,578 a day (DDOT 2024); bike facility none; source default. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 4; skeptic 4, used. Level 4 -> 4. Item F0370.",
+   "ways": [
+    1112027422
+   ],
+   "fingerprints": {
+    "1112027422": {
+     "name": "H Street Northwest",
+     "highway": "primary",
+     "length_m": 37.0,
+     "line": "-77.009540,38.900217 -77.009112,38.900219"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     25578,
+     25578
+    ],
+    "count": 25578,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-23",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 120 ft: secondary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0371.",
+   "ways": [
+    1112267037
+   ],
+   "fingerprints": {
+    "1112267037": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 36.6,
+     "line": "-77.023976,38.899823 -77.023553,38.899824"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-24",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes each way, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 95 ft: secondary, lanes two-way: 2 lanes eastbound, 2 lanes westbound (2 each direction) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0372.",
+   "ways": [
+    1112267043
+   ],
+   "fingerprints": {
+    "1112267043": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 28.9,
+     "line": "-77.023285,38.899824 -77.022951,38.899823"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-25",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 98 ft: secondary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0373.",
+   "ways": [
+    1112267046
+   ],
+   "fingerprints": {
+    "1112267046": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 29.9,
+     "line": "-77.022951,38.899823 -77.022606,38.899822"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-26",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes eastbound, 2 westbound, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 125 ft: secondary, lanes two-way: 3 lanes eastbound, 2 lanes westbound (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0374.",
+   "ways": [
+    1121200527
+   ],
+   "fingerprints": {
+    "1121200527": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 37.9,
+     "line": "-77.023976,38.899823 -77.024414,38.899821"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-27",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 151 ft: secondary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is westbound and which eastbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0375.",
+   "ways": [
+    1121200528
+   ],
+   "fingerprints": {
+    "1121200528": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 46.0,
+     "line": "-77.024414,38.899821 -77.024945,38.899821"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-28",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two lanes one way, 1 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 297 ft: secondary, lanes two-way: 2 lanes in one direction, 1 lane in the other (the data does not say which is westbound and which eastbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3; skeptic 3.5, used. Level 3 -> 3.5. Item F0376.",
+   "ways": [
+    1121200529
+   ],
+   "fingerprints": {
+    "1121200529": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 90.3,
+     "line": "-77.024945,38.899821 -77.025989,38.899822"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 5,
+    "lanes_each_way": 2,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-29",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 1 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 97 ft: secondary, lanes two-way: 3 lanes in one direction, 1 lane in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0377.",
+   "ways": [
+    1121201670
+   ],
+   "fingerprints": {
+    "1121201670": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 29.6,
+     "line": "-77.027951,38.899822 -77.027608,38.899822"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-30",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Three lanes one way, 2 the other, 25 mph, 11,629 cars a day (2024). Weekday rush-hour bus-bike lane (7-9:30 am, 4-6:30 pm): no help the rest of the week.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "H Street Northwest, 1 way, 141 ft: secondary, lanes two-way: 3 lanes in one direction, 2 lanes in the other (the data does not say which is eastbound and which westbound) (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 11,629 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:both=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: H St NW, 13th St to 4th St NW; 2nd St NW to North Capitol St; 7 am - 9:30 am; 4 pm - 6:30 pm; Mon - Fri. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound and westbound. First rater 3.5; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0378.",
+   "ways": [
+    1139137362
+   ],
+   "fingerprints": {
+    "1139137362": {
+     "name": "H Street Northwest",
+     "highway": "secondary",
+     "length_m": 43.0,
+     "line": "-77.021913,38.899819 -77.021416,38.899819"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 6,
+    "lanes_each_way": 3,
+    "oneway": false,
+    "count_band": [
+     11629,
+     11629
+    ],
+    "count": 11629,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-31",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 20 mph, 10,932 cars a day (2024). Bus-bike lane Mon-Sat 7 am-7 pm."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "I Street Northwest, 1 way, 138 ft: secondary, lanes one-way westbound, 3 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 10,932 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: I St NW, 13th St to Penn Ave NW; 7 am - 7 pm; Mon - Sat. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3; skeptic 3, used. Level 3.5 -> 3. Item F0388.",
+   "ways": [
+    469157093
+   ],
+   "fingerprints": {
+    "469157093": {
+     "name": "I Street Northwest",
+     "highway": "secondary",
+     "length_m": 42.1,
+     "line": "-77.042978,38.901341 -77.043463,38.901328"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     10932,
+     10932
+    ],
+    "count": 10932,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-32",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 20 mph, 10,932 cars a day (2024). Bus-bike lane Mon-Sat 7 am-7 pm."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "I Street Northwest, 2 ways, 432 ft: secondary, lanes one-way westbound, 3 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 10,932 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: I St NW, 13th St to Penn Ave NW; 7 am - 7 pm; Mon - Sat. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3; skeptic 3, used. Level 3.5 -> 3. Item F0389.",
+   "ways": [
+    589551073,
+    1503790187
+   ],
+   "fingerprints": {
+    "589551073": {
+     "name": "I Street Northwest",
+     "highway": "secondary",
+     "length_m": 82.7,
+     "line": "-77.033637,38.901335 -77.034593,38.901334"
+    },
+    "1503790187": {
+     "name": "I Street Northwest",
+     "highway": "secondary",
+     "length_m": 48.7,
+     "line": "-77.033074,38.901337 -77.033637,38.901335"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 4,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     10932,
+     10932
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-33",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, no posted speed known (legal 20 mph), 10,932 cars a day (2024). Bus-bike lane Mon-Sat 7 am-7 pm."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "I Street Northwest, 1 way, 32 ft: secondary, lanes one-way westbound, 3 lanes (OSM lanes tag); speed no posted speed known; legal default 20 mph; count 10,932 a day (DDOT 2024); bike facility none; OSM cycleway:left=no; cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: I St NW, 13th St to Penn Ave NW; 7 am - 7 pm; Mon - Sat. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3; skeptic 3, used. Level 3.5 -> 3. Item F0390.",
+   "ways": [
+    1389954511
+   ],
+   "fingerprints": {
+    "1389954511": {
+     "name": "I Street Northwest",
+     "highway": "secondary",
+     "length_m": 9.8,
+     "line": "-77.036491,38.901320 -77.036605,38.901322"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes": 4,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     10932,
+     10932
+    ],
+    "count": 10932,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-34",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 2 lanes, 20 mph, 10,932 cars a day (2024). Bus-bike lane Mon-Sat 7 am-7 pm."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "I Street Northwest, 1 way, 119 ft: secondary, lanes one-way westbound, 2 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 10,932 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: I St NW, 13th St to Penn Ave NW; 7 am - 7 pm; Mon - Sat. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 2.5; skeptic 3, used. Level 3 -> 3. Item F0391.",
+   "ways": [
+    1503790188
+   ],
+   "fingerprints": {
+    "1503790188": {
+     "name": "I Street Northwest",
+     "highway": "secondary",
+     "length_m": 36.1,
+     "line": "-77.038105,38.901325 -77.038522,38.901333"
+    }
+   },
+   "facts": {
+    "highway": "secondary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 2,
+    "oneway": true,
+    "count_band": [
+     10932,
+     10932
+    ],
+    "count": 10932,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-35",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 18,584 cars a day (2024). Bus-bike lane only 7-9:30 am and 4-6:30 pm. Separate bike way mapped nearby."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 2 ways, 465 ft: primary, lanes one-way westbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 18,584 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=separate; cycleway:right=no. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 3.5. Held at the loaded 4: neither gave the lane credit, and nothing else about the way changed. Item F0449.",
+   "ways": [
+    56226936,
+    1427945381
+   ],
+   "fingerprints": {
+    "56226936": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 117.3,
+     "line": "-76.998166,38.876535 -76.999521,38.876533"
+    },
+    "1427945381": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 24.2,
+     "line": "-76.999521,38.876533 -76.999800,38.876538"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-36",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 22,267 cars a day (2024). The rush-hour bus-bike lane is westbound only, so none on this side. Separate bike way mapped alongside."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 3 ways, 1,150 ft: primary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 22,267 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 4; skeptic 4, used. Level 4 -> 4. Item F0451.",
+   "ways": [
+    334500091,
+    481820130,
+    509643885
+   ],
+   "fingerprints": {
+    "334500091": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 140.5,
+     "line": "-76.997809,38.876451 -76.996186,38.876449"
+    },
+    "481820130": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 104.7,
+     "line": "-76.996186,38.876449 -76.994977,38.876454"
+    },
+    "509643885": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 104.6,
+     "line": "-76.994977,38.876454 -76.993769,38.876451"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     22267,
+     22267
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-37",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 18,584 cars a day (2024). Bus-bike lane only 7-9:30 am and 4-6:30 pm. Separate bike way mapped nearby."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 2 ways, 344 ft: primary, lanes one-way westbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 18,584 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=separate; cycleway:right=no. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 3.5. Held at the loaded 4: neither gave the lane credit, and nothing else about the way changed. Item F0452.",
+   "ways": [
+    468448916,
+    1315578809
+   ],
+   "fingerprints": {
+    "468448916": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 91.4,
+     "line": "-77.004326,38.876542 -77.005381,38.876545"
+    },
+    "1315578809": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 13.3,
+     "line": "-77.004173,38.876542 -77.004326,38.876542"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-38",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (2024). The rush-hour bus-bike lane is westbound only, so none on this side. Separate bike way mapped alongside."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 2 ways, 255 ft: primary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 18,584 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 3.5. Held at the loaded 4: neither gave the lane credit, and nothing else about the way changed. Item F0453.",
+   "ways": [
+    468488475,
+    1315578818
+   ],
+   "fingerprints": {
+    "468488475": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 70.2,
+     "line": "-77.000475,38.876455 -76.999664,38.876453"
+    },
+    "1315578818": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 7.3,
+     "line": "-77.000559,38.876454 -77.000475,38.876455"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-39",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 22,267 cars a day (2024). Bus-bike lane only 7-9:30 am and 4-6:30 pm. Separate bike way mapped nearby."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 2 ways, 498 ft: primary, lanes one-way westbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 22,267 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=separate; cycleway:right=no. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 4, used. Level 4 -> 4. Item F0454.",
+   "ways": [
+    509643886,
+    686997724
+   ],
+   "fingerprints": {
+    "509643886": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 55.7,
+     "line": "-76.993765,38.876537 -76.994409,38.876536"
+    },
+    "686997724": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 95.5,
+     "line": "-76.992661,38.876539 -76.993765,38.876537"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     22267,
+     22267
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-40",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (2024). The rush-hour bus-bike lane is westbound only, so none on this side. Separate bike way mapped alongside."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 5 ways, 598 ft: primary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 18,584 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 3.5. Held at the loaded 4: neither gave the lane credit, and nothing else about the way changed. Item F0456.",
+   "ways": [
+    1315578804,
+    1346012709,
+    1347978358,
+    590525569,
+    1315578811
+   ],
+   "fingerprints": {
+    "1315578804": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 9.0,
+     "line": "-77.002148,38.876456 -77.002044,38.876456"
+    },
+    "1346012709": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 70.2,
+     "line": "-77.002959,38.876458 -77.002148,38.876456"
+    },
+    "1347978358": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 49.5,
+     "line": "-77.003531,38.876458 -77.002959,38.876458"
+    },
+    "590525569": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 40.7,
+     "line": "-77.004001,38.876457 -77.003531,38.876458"
+    },
+    "1315578811": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 12.3,
+     "line": "-77.004143,38.876457 -77.004001,38.876457"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-41",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 2 lanes, 20 mph, 18,584 cars a day (2024). OSM maps a bus-bike lane, but DDOT's rush-hour lane is westbound only; not counted.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 1 way, 76 ft: primary, lanes one-way eastbound, 2 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 18,584 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:right=share_busway. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3; skeptic 3.5, used. Level 3 -> 3.5. Item F0457.",
+   "ways": [
+    1320608380
+   ],
+   "fingerprints": {
+    "1320608380": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 23.0,
+     "line": "-77.006698,38.876444 -77.006432,38.876443"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 2,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "count": 18584,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-bus-lanes-20261221-42",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 1 lane, 25 mph, 18,584 cars a day (2024). Bus-bike lane only 7-9:30 am and 4-6:30 pm. Separate bike way mapped nearby.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 1 way, 87 ft: primary, lanes one-way westbound, 1 lane (OSM lanes tag); speed 25 mph (OSM maxspeed tag); count 18,584 a day (DDOT 2024); bike facility none; OSM cycleway:left=separate; cycleway:right=no. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3; skeptic 3.5, used. Level 3.5 -> 3.5. Item F0458.",
+   "ways": [
+    1322063936
+   ],
+   "fingerprints": {
+    "1322063936": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 26.5,
+     "line": "-77.002653,38.876544 -77.002960,38.876544"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "posted",
+    "lanes": 2,
+    "lanes_each_way": 1,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "count": 18584,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-43",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way westbound, 3 lanes, 25 mph, 22,267 cars a day (2024). Bus-bike lane only 7-9:30 am and 4-6:30 pm. Separate bike way mapped nearby."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 1 way, 148 ft: primary, lanes one-way westbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 22,267 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=separate; cycleway:right=no. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 4, used. Level 4 -> 4. Item F0459.",
+   "ways": [
+    1322828716
+   ],
+   "fingerprints": {
+    "1322828716": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 45.1,
+     "line": "-76.996187,38.876537 -76.996708,38.876537"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     22267,
+     22267
+    ],
+    "count": 22267,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-44",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 25 mph, 18,584 cars a day (2024). The rush-hour bus-bike lane is westbound only, so none on this side. Separate bike way mapped alongside."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "M Street Southeast, 1 way, 487 ft: primary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed 25 mph (DDOT roadway block data); count 18,584 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:left=no; cycleway:right=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: M Street SE, Half St to 10th St SE; Westbound only: 7 am - 9:30 am; 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: westbound only. First rater 3.5; skeptic 3.5. Held at the loaded 4: neither gave the lane credit, and nothing else about the way changed. Item F0460.",
+   "ways": [
+    1427945378
+   ],
+   "fingerprints": {
+    "1427945378": {
+     "name": "M Street Southeast",
+     "highway": "primary",
+     "length_m": 148.0,
+     "line": "-76.999519,38.876452 -76.997809,38.876451"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 25,
+    "speed_source": "agency",
+    "lanes": 2,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     18584,
+     18584
+    ],
+    "count": 18584,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-bus-lanes-20261221-45",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 3 lanes, 30 mph, 24,267 cars a day (2024). Bus-bike lane eastbound only 4-6:30 pm. Separate bike way mapped alongside."
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's bus lanes data added, which the 2026-12-20 rating did not have (DDOT's roadway block data does not carry bus lanes). First rater, then a skeptic whose level and note are used, under the lean rater brief. A rush-hour-only lane gets no credit, because the map has one level for all hours; an all-day lane about half a level; a 24-hour lane a painted lane's at most. A lane on one side only gives a two-way road no credit, because the worse direction sets the level.",
+   "evidence": "Pennsylvania Avenue Southeast, 1 way, 2,136 ft: primary, lanes one-way eastbound, 3 lanes (DDOT roadway block data); speed 30 mph (DDOT roadway block data); count 24,267 a day (DDOT 2024); bike facility none; source OSM tag; OSM cycleway:right=separate. DDOT bus lanes layer (Bus_Lanes, read 2026-12-21), matched by location: Pennsylvania Ave SE, 3rd St to 13th St SE; Westbound: 7 am - 9:30 am; Eastbound: 4 pm - 6:30 pm. DDOT's bus lanes page lists bikes among the vehicles allowed in bus lanes. Direction per that page: eastbound in the afternoon, westbound in the morning. First rater 4; skeptic 4, used. Level 4 -> 4. Item F0631.",
+   "ways": [
+    130285141
+   ],
+   "fingerprints": {
+    "130285141": {
+     "name": "Pennsylvania Avenue Southeast",
+     "highway": "primary",
+     "length_m": 650.2,
+     "line": "-76.994971,38.884080 -76.988317,38.881368"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 30,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 3,
+    "oneway": true,
+    "count_band": [
+     24267,
+     24267
+    ],
+    "count": 24267,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-bus-lanes-20261221-46",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "One-way eastbound, 2 lanes, 20 mph, 6,876 cars a day (2024). DDOT records a protected bike lane, but it is only paint on the street, as OSM maps it. Rated as a painted lane.",
+    "half": true
+   },
+   "reason": "Re-rated 2026-12-21 (draft) with DDOT's and OSM's bike facility records given side by side, since they differ (the owner, 2026-12-21: \"Where there's a discrepancy, give both to the rater\"). First rater, then a skeptic whose level and note are used, under the lean rater brief.",
+   "evidence": "New York Avenue Northwest, 1 way, 175 ft: primary, lanes one-way eastbound, 2 lanes (DDOT roadway block data); speed 20 mph (DDOT roadway block data); count 6,876 a day (DDOT 2024); bike facility protected bike lane; source DDOT roadway block data; OSM cycleway:right=lane; cycleway:right:buffer=no; cycleway:right:oneway=yes. First rater 2.5; skeptic 2.5, used. Level 2.5 -> 2.5. Departed from DDOT: the brief rates an agency 'protected' record as a painted lane when nothing shows a barrier in place, and OSM explicitly tags no buffer. If a barrier is confirmed, about 1 to 1.5. First why's facts were right; reworded only. The owner, 2026-12-21, on whether there is a barrier: \"NY Ave near there is just paint\". Item F0590.",
+   "ways": [
+    508158270
+   ],
+   "fingerprints": {
+    "508158270": {
+     "name": "New York Avenue Northwest",
+     "highway": "primary",
+     "length_m": 53.3,
+     "line": "-77.030186,38.899974 -77.029622,38.900163"
+    }
+   },
+   "facts": {
+    "highway": "primary",
+    "urban": true,
+    "speed_mph": 20,
+    "speed_source": "agency",
+    "lanes": 3,
+    "lanes_each_way": 2,
+    "oneway": true,
+    "count_band": [
+     6876,
+     6876
+    ],
+    "count": 6876,
+    "facility": "protected"
+   }
+  }
+ ]
+}
