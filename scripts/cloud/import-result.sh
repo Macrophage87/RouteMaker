@@ -646,6 +646,13 @@ if [ "$approve" = 1 ]; then
 		[ "$(sed -n 's/^read_at=//p' "$gd/in.txt" | tail -n1)" = "$read_at" ]; then
 		launch=$(sed -n 's/^ratings=//p' "$gd/in.txt" | tail -n1)
 	fi
+	# A fingerprint made another way (its first word, fp=N; none before fp=2) never matches
+	# one made now, so the go then compares times only, as for a launch with no fingerprint.
+	fp_way() { case "$1" in fp=*) echo "${1%% *}" ;; *) echo fp=1 ;; esac; }
+	if [ -n "$launch" ] && [ "$(fp_way "$launch")" != "$(fp_way "$now")" ]; then
+		note "the launch's ratings fingerprint ($(fp_way "$launch")) was made another way than now's ($(fp_way "$now")); comparing times only"
+		launch=""
+	fi
 	newest=${now##*newest=}
 	late=no
 	if [ -n "$launch" ] && [ "$launch" != "$now" ]; then late=yes; fi
