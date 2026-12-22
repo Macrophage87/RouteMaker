@@ -11475,7 +11475,9 @@ reaches the map until the owner loads the exported files. Each command's module 
    junction missing from an answer, or failing its checks, is asked again, three times at most.
 
    **Interactive sessions** (spare plan usage, no API): `take --limit 200 --out slice-01.jsonl.gz`
-   hands out junctions from the end of the order (`taken.tsv`; the API skips them); rate them as
+   hands out junctions from the end of the order (`taken.tsv`; the API skips them), or with
+   `--from-top` from its top (tier 1 is rated this way, the owner, 2026-12-22: `--tier 1
+   --from-top`); rate them as
    `docs/stress/briefs/JUNCTION-INTERACTIVE.md` says; `import --answers <file>` keeps those that
    pass the checks as first answers and lists the rest; `release --slice slice-01.jsonl.gz` gives
    back the ones not imported. `ledger.tsv` gets a line for each batch collected and each import;

@@ -13,17 +13,19 @@ answer's usage against a month cap, state in one `BikeshareFeedCache` row (`KEY`
   that long), then a short task saying the records are data, not instructions. The answer is
   JSON (`SCHEMA`): each junction id, `cross`, `left` and `along` each a stress half step from 1
   to 5 and the seconds lost, or null where the movement cannot be made, and a short `why`.
-- **The passes** (the model mix the runs used, F3): `first`, by Claude Sonnet 5.5, or Claude Opus
-  5.5 for ramps, slip lanes and divided crossing divided (`junction_priority.complex_kind`);
+- **The passes** (the model mix the runs used, F3): `first`, by Claude Sonnet 5.6, or Claude Opus
+  5.6 for ramps, slip lanes and divided crossing divided (`junction_priority.complex_kind`);
   `review`, by Opus, of every junction whose first answer has a movement at 4.5 or 5 (none whose
   rideable legs are all 4 or more); `tiebreak`, by Opus at high effort, where the review and the
   first pass are a level or more apart on a movement, or one leaves out a movement the other
   rates. The final value is the tie-break's, else the review's, else the first pass's.
 - **Checks.** Each answer's ids must be the ids sent, each level a half step from 1 to 5, each
   delay a number of seconds from 0, at least one movement rated, and the answer must have ended
-  (`end_turn`). A junction missing or failing is asked again in the next `submit`, at most
-  `TRIES` times. A declined request (`refusal`) is asked again at once, outside the batch, with
-  the server-side fallback (a batch cannot carry `fallbacks`).
+  (`end_turn`). An answer that stopped with `schema_enforcement_failed` (5.6: the output could
+  not be held to `SCHEMA`; HTTP 200) is discarded whole, like a truncated one. A junction
+  missing or failing is asked again in the next `submit`, at most `TRIES` times. A declined
+  request (`refusal`) is asked again at once, outside the batch, with the server-side fallback
+  (a batch cannot carry `fallbacks`).
 - **Spend.** Before a submit the requests' cost is estimated (`estimate`: the input measured in
   characters, `CHARS_PER_TOKEN`; the output `OUT_TOKENS` a junction by pass and model, both
   measured on the 2026-12-19 canary) and the submit is refused if the month's spend, the batches
@@ -63,12 +65,30 @@ from . import junction_priority as jp
 from .models import BikeshareFeedCache
 
 KEY = "junction_batch"
-SONNET = "claude-sonnet-5-5"
-OPUS = "claude-opus-5-5"
+# The 5.6 models (the owner, 2026-12-22: "Make sure the script now works with the latest
+# models"). On 5.6 thinking cannot be turned off (`thinking` disabled or with a budget is a 400:
+# `params` leaves it out, so it runs adaptive) and effort defaults to medium (`params` sets it);
+# forced `tool_choice` is a 400 (none is sent: the answer is structured output).
+SONNET = "claude-sonnet-5-6"
+OPUS = "claude-opus-5-6"
+# The 5.5 models the canary and the first runs used, kept so their answers still price.
+SONNET_55 = "claude-sonnet-5-5"
+OPUS_55 = "claude-opus-5-5"
 # US dollars per million tokens: input, cache write (one hour), cache read, output. Anthropic's
-# list prices (the claude-api reference of 2026-11-03; F3 fetched the pricing page 2026-12-10):
-# a one-hour cache write is twice the input price. Batches are half of every one (`DISCOUNT`).
-PRICES = {SONNET: (2.0, 4.0, 0.10, 10.0), OPUS: (4.0, 8.0, 0.20, 20.0)}
+# list prices (the claude-api reference of 2026-11-03; F3 fetched the pricing page 2026-12-10;
+# 5.6 at the 5.5 prices, the claude-api reference of 2026-12-10): a one-hour cache write is twice
+# the input price. Batches are half of every one (`DISCOUNT`).
+_SONNET_PRICE = (2.0, 4.0, 0.10, 10.0)
+_OPUS_PRICE = (4.0, 8.0, 0.20, 20.0)
+PRICES = {
+    SONNET: _SONNET_PRICE,
+    OPUS: _OPUS_PRICE,
+    SONNET_55: _SONNET_PRICE,
+    OPUS_55: _OPUS_PRICE,
+}
+# A structured answer the model could not hold to the schema (5.6; HTTP 200): discarded and
+# asked again, like any answer that did not end.
+SCHEMA_FAILED = "schema_enforcement_failed"
 DISCOUNT = 0.5
 PASSES = ("first", "review", "tiebreak")
 EFFORT = {"first": "medium", "review": "medium", "tiebreak": "high"}
@@ -86,7 +106,8 @@ REQUESTS_PER_BATCH = 1000
 # requests hold 2,063 (Sonnet) and 3,181 (Opus) characters a junction besides the brief, so 2.2
 # characters a token (946 and 1,459 fresh); at 2.2 the first pass's estimate is within 1% of its
 # measured input, fresh and all (F1's 3.6 under-counted it by about a third). Output tokens a
-# junction, thinking included, by pass and model.
+# junction, thinking included, by pass and model (measured on 5.5; used for 5.6 until a canary on
+# 5.6 measures it).
 CHARS_PER_TOKEN = 2.2
 OUT_TOKENS = {
     ("first", SONNET): 113,
@@ -723,6 +744,7 @@ class Collected:
     accepted: int = 0
     failed: int = 0
     refused: int = 0
+    schema_failed: int = 0
     usd: float = 0.0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -730,7 +752,14 @@ class Collected:
     still_running: list[str] = field(default_factory=list)
 
     def add(self, other: Collected) -> None:
-        for name in ("accepted", "failed", "refused", "input_tokens", "output_tokens"):
+        for name in (
+            "accepted",
+            "failed",
+            "refused",
+            "schema_failed",
+            "input_tokens",
+            "output_tokens",
+        ):
             setattr(self, name, getattr(self, name) + getattr(other, name))
         self.answered_junctions += other.answered_junctions
         self.usd += other.usd
@@ -744,7 +773,8 @@ class Collected:
         )
         return (
             f"{self.accepted:,} junctions answered, {self.failed:,} to ask again, "
-            f"{self.refused:,} declined requests asked again outside the batch; "
+            f"{self.refused:,} declined requests asked again outside the batch, "
+            f"{self.schema_failed:,} answers off the schema discarded; "
             f"${self.usd:.2f} ({self.input_tokens:,} input and {self.output_tokens:,} output "
             f"tokens{per}); {len(self.still_running)} batch(es) still running"
         )
@@ -764,6 +794,10 @@ def _take(folder, found, done, pass_, model, batch, message, ids, batch_price=Tr
     done.input_tokens += inp
     done.output_tokens += out
     if message.stop_reason != "end_turn":
+        # Cut off, or `SCHEMA_FAILED`: the text is not an answer to keep; every id is asked
+        # again (one try each).
+        if message.stop_reason == SCHEMA_FAILED:
+            done.schema_failed += 1
         return list(ids)
     good, bad = check(_text(message), ids)
     now = timezone.now().isoformat()
@@ -1202,13 +1236,19 @@ def slice_names(folder: Path) -> set[str]:
 
 
 def take(
-    folder: Path, found: Mapping, count: int, out: Path, tiers: Iterable[str] = ("1", "2", "3")
+    folder: Path,
+    found: Mapping,
+    count: int,
+    out: Path,
+    tiers: Iterable[str] = ("1", "2", "3"),
+    from_top: bool = False,
 ) -> list[str]:
     """Hand out `count` junctions that still need a first answer, from the end of the priority
-    order (every item's order where there is no list), skipping those in a batch not yet
-    collected or already taken. Writes their records as the raters read them (`rater_view`) to
-    `out`, one JSON line each, and adds them to taken.tsv under `out`'s name (refused, with
-    ValueError, where that name is in use). No API."""
+    order (every item's order where there is no list), or from its top with `from_top` (the
+    owner, 2026-12-22: tier 1 is rated in interactive sessions, not through the API), skipping
+    those in a batch not yet collected or already taken. Writes their records as the raters read
+    them (`rater_view`) to `out`, one JSON line each, and adds them to taken.tsv under `out`'s
+    name (refused, with ValueError, where that name is in use). No API."""
     with _taken_locked(folder):
         if out.name in slice_names(folder):
             raise ValueError(f"the slice name {out.name} is in use already: name a new slice")
@@ -1216,7 +1256,7 @@ def take(
         held = pending(found, folder)["first"] | set(read_taken(folder))
         order = _first_pass_order(folder, set(tiers))
         chosen = []
-        for junction in reversed(order):
+        for junction in order if from_top else reversed(order):
             if len(chosen) >= count:
                 break
             if junction not in held and "first" not in answers.get(junction, {}):

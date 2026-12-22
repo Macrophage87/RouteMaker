@@ -138,6 +138,33 @@ def test_a_request_caches_the_brief_for_an_hour_and_asks_for_the_schema():
     assert '"node_tags"' not in content and '"bearing":0' in content
 
 
+def test_requests_go_to_the_5_6_models_with_a_shape_they_take():
+    # The owner, 2026-12-22: "Make sure the script now works with the latest models".
+    assert (jb.SONNET, jb.OPUS) == ("claude-sonnet-5-6", "claude-opus-5-6")
+    for pass_ in jb.PASSES:
+        request = jb.params(jb.OPUS, pass_, [item("j1")])
+        # On 5.6 thinking disabled, between_tools or with a budget is a 400, and forced
+        # tool_choice too: neither is sent. Effort defaults to medium there, so it is set.
+        assert "thinking" not in request and "tool_choice" not in request
+        assert "tools" not in request and "temperature" not in request
+        assert request["output_config"]["effort"] == jb.EFFORT[pass_]
+    assert jb.EFFORT == {"first": "medium", "review": "medium", "tiebreak": "high"}
+
+
+def test_the_5_6_and_5_5_models_are_priced():
+    from types import SimpleNamespace
+
+    use = usage(inp=1_000_000, out=0)
+    use.cache_read_input_tokens = 0
+    assert jb.cost(jb.SONNET, use, batch=False) == pytest.approx(2.0)
+    assert jb.cost(jb.OPUS, use, batch=False) == pytest.approx(4.0)
+    assert jb.cost(jb.OPUS, use) == pytest.approx(2.0)  # batch: half
+    for older, newer in ((jb.SONNET_55, jb.SONNET), (jb.OPUS_55, jb.OPUS)):
+        assert jb.PRICES[older] == jb.PRICES[newer]
+        assert jb.answered_by(SimpleNamespace(model=older), jb.SONNET) == older
+    assert jb.answered_by(SimpleNamespace(model="claude-sonnet-5-6"), jb.OPUS) == jb.SONNET
+
+
 def test_complex_kinds_go_to_opus_and_requests_hold_one_model(tmp_path):
     folder = _folder(tmp_path, [item(f"j{k}") for k in range(1, 4)] +
                      [item("j9", ramp_meets_surface=True)])  # fmt: skip
@@ -265,6 +292,37 @@ def test_a_declined_request_is_asked_again_outside_the_batch_with_the_fallback(t
     assert done.refused == 1 and done.accepted == 1
     (params,) = client.asked_now
     assert params["fallbacks"] == "default" and params["betas"]
+    assert params["betas"] == ["server-side-fallback-2026-07-01"]
+    assert params["model"] == jb.SONNET and "thinking" not in params
+
+
+@db
+def test_an_answer_off_the_schema_is_discarded_and_asked_again(tmp_path):
+    # 5.6: structured output can stop with schema_enforcement_failed (HTTP 200); its text is
+    # not kept, even where it parses, and each junction gets one try counted.
+    folder = _folder(tmp_path, [item("j1"), item("j2")])
+    client = Client()
+    jb.submit(client, folder, jb.asks(jb.candidates(folder, "first", jb.state(), {}), "first"))
+    client.replies = {"r00000": message([answer("j1"), answer("j2")], stop=jb.SCHEMA_FAILED)}
+    done = jb.collect(client, folder)
+    assert (done.accepted, done.failed, done.schema_failed) == (0, 2, 1)
+    assert "1 answers off the schema discarded" in done.line()
+    assert jb.read_answers(folder) == {} and done.usd > 0
+    found = jb.state()
+    assert found["tries"] == {"first:j1": 1, "first:j2": 1}
+    again = jb.candidates(folder, "first", found, {})
+    assert [i["id"] for _, i, _ in again] == ["j1", "j2"]
+
+
+@db
+def test_a_declined_request_asked_again_off_the_schema_is_asked_again_later(tmp_path):
+    folder = _folder(tmp_path, [item("j1")])
+    client = Client(now=message([answer("j1")], stop=jb.SCHEMA_FAILED))
+    jb.submit(client, folder, jb.asks(jb.candidates(folder, "first", jb.state(), {}), "first"))
+    client.replies = {"r00000": message([], stop="refusal")}
+    done = jb.collect(client, folder)
+    assert (done.refused, done.accepted, done.schema_failed) == (1, 0, 1)
+    assert jb.read_answers(folder) == {} and jb.state()["tries"] == {"first:j1": 1}
 
 
 @db
@@ -367,7 +425,7 @@ def test_an_answer_is_priced_by_the_model_that_wrote_it():
 
     from core import junction_batch as jb
 
-    assert jb.answered_by(SimpleNamespace(model="claude-opus-5-5"), jb.SONNET) == jb.OPUS
+    assert jb.answered_by(SimpleNamespace(model="claude-opus-5-6"), jb.SONNET) == jb.OPUS
     assert jb.answered_by(SimpleNamespace(model=None), jb.SONNET) == jb.SONNET
     assert jb.answered_by(SimpleNamespace(model="some-other-model"), jb.SONNET) == jb.SONNET
 
@@ -632,6 +690,23 @@ def test_take_hands_out_the_end_of_the_order_and_the_api_skips_it(tmp_path):
     assert jb.take(folder, jb.state(), 2, tmp_path / "slice-02.jsonl") == ["j3", "j2"]
     assert jb.release(folder, "slice-01.jsonl.gz") == 2
     assert sorted(jb.read_taken(folder)) == ["j2", "j3"]
+
+
+@db
+def test_take_from_the_top_hands_out_the_head_of_the_order(tmp_path):
+    # The owner, 2026-12-22: tier 1 is rated in interactive sessions, from the top.
+    folder = _ranked(tmp_path)
+    assert jb.take(folder, jb.state(), 2, tmp_path / "s1.jsonl", from_top=True) == ["j1", "j2"]
+    # Again from the top skips those; the default still starts at the end.
+    assert jb.take(folder, jb.state(), 2, tmp_path / "s2.jsonl", from_top=True) == ["j3", "j4"]
+    assert jb.take(folder, jb.state(), 1, tmp_path / "s3.jsonl") == ["j6"]
+    chosen = jb.candidates(folder, "first", jb.state(), {})
+    assert [i["id"] for _, i, _ in chosen] == ["j5"]
+    out = io.StringIO()
+    call_command("junction_batch", "take", "--dir", str(folder), "--limit", "1", "--from-top",
+                 "--out", str(tmp_path / "s4.jsonl"), stdout=out)  # fmt: skip
+    assert jb.read_taken(folder)["j5"]["slice"] == "s4.jsonl"
+    assert "from the top of the priority order" in out.getvalue()
 
 
 @db
