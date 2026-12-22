@@ -256,6 +256,45 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Records: the download's README; `fixtures/pavement/overrides.json` for the owner's
   corrections; the rebuild's `dc-pavement-pci.csv` report.
 
+## DDOT Bus Lanes
+
+- Credit: `DDOT Bus Lanes (DC GIS)`
+- Dataset: **Bus Lanes** ("Bus lanes in the District as of Dec 30, 2025"), ArcGIS item
+  `d6fda75b60964b36b3363f3a5858d6d5`, feature layer
+  <https://services.arcgis.com/neT9SoYxizqTHZPH/arcgis/rest/services/Bus_Lanes/FeatureServer/0>
+  (layer name `Existing_Bus_Lanes_20230216`), in the City of Washington, DC's ArcGIS
+  organization (DC GIS), owned by a dc.gov account, public. It is the layer DDOT's bus
+  priority page draws (<https://buspriority.ddot.dc.gov/pages/buslanes>, through the web map
+  `37906ceb0a374268b14436ca2f664b63` and the "Active Bus Lanes" dashboard
+  `c26fc86cddf84796a9f3c93acbab73d7`). Not on opendata.dc.gov or maps2.dcgis.dc.gov (searched
+  2026-12-21). 12 polylines, read 2026-12-21, with three fields of their own: `Corridor`,
+  `Extents` and `Hours` (some hours name a direction, "Southbound: ..."). No side of the street
+  and no bike field. H St NW: Penn Ave NW to 13th St NW, 7 am - 7 pm Mon - Sat; 13th St to 4th
+  St NW and 2nd St NW to North Capitol St, 7 - 9:30 am and 4 - 6:30 pm Mon - Fri.
+  Direction is only in the free text: a `Hours` (or `Extents`) segment starting "Westbound
+  only:" or "Southbound:" holds only for the ways carrying traffic that way.
+- Bikes: DDOT's own rule on the bus priority page, verified 2026-12-21 in the JSON of the hub
+  page it renders (ArcGIS Hub page item `62d2488047b24affb11602cf0333f922`, "Bus Lanes", slug
+  `buslanes`, of the bus priority site `63a719bc933b4c119a2d48784de6f821`):
+  <https://www.arcgis.com/sharing/rest/content/items/62d2488047b24affb11602cf0333f922/data?f=json>.
+  Its text, verbatim: "Authorized vehicles include the following: Public transit buses, tour
+  buses, school buses, and streetcars; Bikes, e-bikes, and scooters; Maintenance vehicles (DC
+  or WMATA vehicles that are actively making repairs); Emergency vehicles (while responding to
+  an emergency); and Accessible transportation service vehicles [...]". Every record is stored
+  as bikes allowed on that rule, credited to DDOT's page. The same page's hours table gives some
+  directions the layer leaves out (H St NW Penn Ave to 13th St "Eastbound", I St NW
+  "Westbound", Columbia Rd NW "Eastbound"); the rebuild reads the layer only.
+- Use: facts for the road panel and the raters only (`pipeline.bus_lanes`,
+  `segment.ddot_bus_lane`, `core.segment_info` "Bus lane"), labeled "DDOT bus lanes", with
+  OSM's reading beside it where the two disagree (the owner, 2026-12-21). Never a level, a
+  price or a graph tag. Fetched with `scripts/fetch_agency_layer.py --slug ddot-bus-lanes` and
+  installed with `scripts/install_reference_data.py --ddot-bus-lanes`; not yet downloaded for a
+  rebuild, so no size or sha256 yet.
+- Publisher: District Department of Transportation, DC GIS.
+- License: No license stated on the layer; used under the District's open data terms, pending
+  confirmation. The item's `licenseInfo` and `accessInformation` are empty (read 2026-12-21).
+  **For the owner to confirm.**
+
 ## VDOT traffic volume
 
 - Credit: `VDOT`
@@ -770,6 +809,13 @@ No credit: nothing from these is used.
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
+- Dataset: **2023 cartographic boundary files, 1:500,000**: places for Florida, Maryland, Virginia
+  and West Virginia (`cb_2023_<12, 24, 51, 54>_place_500k`), county subdivisions for Pennsylvania
+  (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
+  for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
+  `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
+  <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
+  `frontend/src/lib/report311Sites.ts`.
 - Dataset: **TIGER/Line 2020 blocks** (`TABBLOCK20`, one file per state:
   `tl_2020_<state FIPS>_tabblock20.zip` from <https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/>),
   read for each block's 2020 Census people (`POP20`), homes (`HOUSING20`) and internal point,
@@ -780,7 +826,9 @@ No credit: nothing from these is used.
   road panel's Setting line (remote, rural, suburban, urban, dense core) with the people and
   jobs near the road; the owner, 2026-11-13. A label only, never a stress input. Checked
   reachable 2026-11-13 (`tl_2020_11_tabblock20.zip`, 4,694,165 bytes; `dc_wac_S000_JT00_2023.csv.gz`,
-  113,247 bytes); the full set is not yet downloaded, so no sizes or sha256 yet.
+  113,247 bytes); the full set is not yet downloaded, so no sizes or sha256 yet. A cloud run with
+  `--census` downloads each state's pair and logs its sha256 (OPERATIONS.md, "The Census setting
+  file on the box").
 
 ## Photon
 
@@ -1493,6 +1541,8 @@ its live values instead):
   (2026-12-18, below).
 - Credit: Data: WMATA. Shown with every live value (v0.7.0, below): a Metro station card's next
   trains, an elevator out, a rail incident, and a plan's live lines.
+- Credit: "Data: " and the agency, with a stop's live arrivals from its GTFS-realtime (v0.46.0,
+  below).
 
 ### WMATA live data (v0.7.0; Metrobus and vehicle positions v0.9.0)
 
@@ -1553,19 +1603,90 @@ its live values instead):
   `src/core/wmata_trains.py`; fixtures shaped as WMATA documents the answers in
   `tests/data/wmata/`.
 
-### MDOT MTA and VRE real-time feeds (checked 2026-10-15, not used)
+### Live arrivals on a stop's card: the agencies' GTFS-realtime (v0.46.0)
 
-Public GTFS-Realtime feeds exist, but the build environment cannot reach them and their terms are
-not yet checked, and reading Protocol Buffers needs a dependency the project does not declare. Not
-built in v0.7.0; listed so they can be added:
+The owner, 2026-12-20: "When pressing the bus stop, look up the live data". When a station's or
+bus stop's card opens, the server reads the TripUpdates feed of each system there that has one
+(systems.json `live`; `src/core/live_arrivals.py`, `src/core/gtfs_rt.py`) and the card says the
+next arrivals by line and way, "live", with the feed's credit; every other line keeps its
+timetable times, "scheduled". Predictions are matched by GTFS stop id: the static GTFS each
+system is built from (above) uses the same stop ids as its realtime feed for every feed checked
+on 2026-12-20 (PRT, HRT, GRTC, Fairfax Connector, ART, Breeze, WATA, Anne Arundel, MMVTA, FACT,
+IndiGO, CamTran, MCAT, MARC: all or nearly all stop ids matched). Each feed is read at most every
+30 s per worker, only while a card is open; nothing about the stop asked for is kept or logged.
+Found by the Mobility Database catalog (<https://mobilitydatabase.org>) and Transitland's atlas,
+then each URL checked against the agency's own page where it has one.
 
-- MARC trip updates and vehicle positions:
-  `https://mdotmta-gtfs-rt.s3.amazonaws.com/MARC+RT/marc-tu.pb` and `.../marc-vp.pb` (no key).
-- MDOT MTA service alerts, every mode: `https://feeds.mta.maryland.gov/alerts.pb`.
-- MTA Light RailLink, Metro SubwayLink and buses: real-time is published through MTA's developer
-  page (<https://www.mta.maryland.gov/developer-resources>); the URLs were not listed publicly.
-- VRE trip updates: `https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed`
-  (Mobility Database `tld-1127-tu`).
+Credit shown with the live times: "Data: " and the agency's name, as each `live.credit` says
+(Fairfax Connector's adds "Visit fairfaxconnector.com for more information", as its static
+credit does). Terms, per feed (none sets a fee for our use; none forbids showing arrivals in an
+app; where no terms are published, the agency publishes the feed openly for apps):
+
+- **Metrobus (WMATA):** `https://api.wmata.com/gtfs/bus-gtfsrt-tripupdates.pb`, key
+  `WMATA_API_KEY` in the `api_key` header. WMATA Transit Data Terms of Use,
+  <https://developer.wmata.com/license>. Metro's trains stay on WMATA's own predictions (above).
+- **MARC (MDOT MTA):** `https://mdotmta-gtfs-rt.s3.amazonaws.com/MARC%20RT/marc-tu.pb`, no key.
+  MDOT MTA developer resources, <https://www.mta.maryland.gov/developer-resources>.
+- **MDOT MTA Light RailLink, Metro SubwayLink, LocalLink, Commuter Bus, and RTA Central
+  Maryland (Swiftly):** `https://api.goswift.ly/real-time/mta-maryland-light-rail/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/mta-maryland-metro/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/mta-maryland/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/mta-maryland-commuter-bus/gtfs-rt-trip-updates`,
+  `https://api.goswift.ly/real-time/rtamaryland/gtfs-rt-trip-updates`; key `SWIFTLY_API_KEY`
+  in the `Authorization` header. Swiftly API License Agreement,
+  <https://www.goswift.ly/api-license>: display in an app is allowed, no fee may be charged for
+  the data, and it asks for end-user terms as protective as its own (section 6): the owner
+  reviews this before setting the key. Off until then.
+- **VRE:** `https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed`, no key (VRE's own feed
+  host, the same as its static GTFS). No published terms.
+- **Fairfax Connector:** `https://www.fairfaxcounty.gov/gtfsrt/trips`, no key. Fairfax County.
+- **ART (Arlington Transit):** `https://realtime.arlingtontransit.com/gtfsrt/trips`, no key.
+  ART's developer tools page,
+  <https://www.arlingtontransit.com/riding-art/rider-tools/tools-for-developers/>. Its trip ids
+  differ from the static feed's; its stop ids match.
+- **Hampton Roads Transit:** `https://gtfs.gohrt.com/gtfs-rt/TripUpdates.pb`, no key (HRT's own
+  GTFS host).
+- **Pittsburgh Regional Transit:** buses `https://truetime.rideprt.org/gtfsrt-bus/trips`, the T
+  `https://truetime.rideprt.org/gtfsrt-train/trips`, no key. PRT's Developer License Agreement,
+  linked from <https://rideprt.org/business-resources/web-developer-resources/>. The inclines
+  have no feed.
+- **Passio-hosted agencies** (their static GTFS is Passio's too): Frederick County TransIT
+  `https://passio3.com/frederick/passioTransit/gtfs/realtime/tripUpdates`, Anne Arundel Transit
+  `https://passio3.com/AnneC/passioTransit/gtfs/realtime/tripUpdates`, Towson Loop
+  `https://passio3.com/towson/passioTransit/gtfs/realtime/tripUpdates`, Charm City Circulator
+  `https://passio3.com/charmcity/passioTransit/gtfs/realtime/tripUpdates` (Baltimore's static
+  GTFS has Passio's stop ids), Harford Transit LINK
+  `https://passio3.com/harford/passioTransit/gtfs/realtime/tripUpdates`, Calvert Transit
+  `https://passio3.com/calvertmd/passioTransit/gtfs/realtime/tripUpdates`, HDPT
+  `https://passio3.com/harrisonburg/passioTransit/gtfs/realtime/tripUpdates`; no key, no
+  published terms.
+- **Availtec InfoPoint agencies** (static GTFS from the same InfoPoint host): BCTA
+  `https://bcta.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, BTA
+  `https://butlerivl.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, NCATA
+  `https://ncata.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, Westmoreland
+  Transit `https://wcta.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, MMVTA
+  `https://mmvta.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, Freedom Transit
+  `https://freedom.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, FACT
+  `https://fact.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, IndiGO
+  `https://indigobus.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, CamTran
+  `https://live.camtranbus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`, MCAT
+  `https://realtimemcat.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`; no key, no
+  published terms.
+- **WATA:** `https://gtfsrt.wata.cadavl.com/ProfilGtfsRt2_0RSProducer-WATA/TripUpdate.pb`, no
+  key (the same CAD/AVL vendor as its static GTFS).
+- **Collier Area Transit:** `https://cat.cadavl.com:4435/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb`,
+  no key; port 4435 (not reachable from the build environment: unchecked).
+- **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
+  no key (the same TripSpark host as its static GTFS).
+
+No feed found (scheduled times only): Ride On (realtime only through its own app and a
+third-party aggregator), DASH (its feed is given out by request:
+<https://www.dashbus.com/tracker-data>), CUE, Loudoun County Transit, OmniRide, Annapolis
+Transit, Carroll Transit, VanGO, STS, Washington County Transit, Allegany County Transit,
+PanTran, FXBGO, WinTran, VRT, PAT, FAB, Mountain Line, LeeTran, the PRT inclines. Found but
+not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and CAT
+Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
+a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 

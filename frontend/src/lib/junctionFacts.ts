@@ -673,7 +673,7 @@ export function movementWords(move: RatedMove["move"], road: string): string {
 /** The busiest road's short name, where it has one: the movements are rated against it. */
 function busiestRoad(roads: readonly JunctionRoad[]): string | null {
   const main = roads[0];
-  return main && !main.path && main.name && main.name !== "Unnamed road" ? shortRoadName(main.name) : null;
+  return main && !main.path && main.name && !/^Unnamed /.test(main.name) ? shortRoadName(main.name) : null;
 }
 
 /**

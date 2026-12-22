@@ -714,8 +714,9 @@ of your own from place to place, at the ride type's own settings (not transit, a
 distance, or a moved stress slider or load). With no signal, the search finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
 area's streets and named places. Each is downloaded again when the map is rebuilt: with a signal, the phone checks
-in the background about twice a day (our default), and downloads only an area that changed; never on mobile data or
-with a data saver on, where the browser says so, though opening Settings still updates them. The maps hold map data only, nothing about you.</li>
+in the background about twice a day (our default), and downloads only an area that changed, on Wi-Fi or a computer.
+On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
+instead, with Update; Close hides it until a newer map. The maps hold map data only, nothing about you.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
@@ -1157,7 +1158,7 @@ its nearest point ahead, as it does after Keep going and on a fixed route. The
 roads within about a mile [1.6 km] of the route are fetched at Start ride too and kept for the ride only, so with no
 signal the phone finds a rough way back with its turns ("No signal: a rough way back to your route, found
 offline."); it is planned again properly once the signal returns. The rough way back is drawn stretch by stretch
-in each one's stress color, so a calm path stays calm up to a busy crossing, and from the next map update a sidewalk ridden as one is drawn as gray concrete, as on a planned route. From the same rebuild, an area downloaded in
+in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. An area downloaded in
 <strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you
 have arrived, and Roam after 10 minutes without moving; in a browser, either also pauses after 10 minutes out of
@@ -1332,8 +1333,8 @@ list names all the water and restrooms near your route, and Repair, in Go's More
 stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and from the next timetable update
-names its line, such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops are rings.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type). MARC and VRE cards have a <strong>Timetable</strong> of today's
+names its line, such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops show a bus.
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). From the next map update, live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
 at each, and POGOH's in Pittsburgh.</li>
@@ -1429,7 +1430,7 @@ limit, traffic, through lanes, bike lane, shoulder, bike lane width, parking bes
 as "Suburban: about 1,600 people and about 390 jobs within half a mile of a spot here" (from the 2020 Census and the
 Census Bureau's job counts, once loaded). The band is a label only; whether the road is urban or rural, from Census
 urban areas, is what the level reads, and until the counts are loaded the line says just Urban or Rural. In DC, pavement from DDOT's survey
-shows too; it does not change the level either. Paths and trails have no facts.</li>
+shows too; it does not change the level either. From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only. Paths and trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one, and <strong>Edit in
@@ -1845,17 +1846,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.45.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.46.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.45.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.45.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.46.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.45.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.46.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

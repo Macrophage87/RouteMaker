@@ -570,6 +570,14 @@ fi
 if [ "$update_data" = 1 ]; then
 	# --- the new-data update: staged beside the served tables, then one short rename ---
 	[ "$existing" = t ] || die "--update-data needs a database restored once already; run db without it first"
+	# The re-rate agent's changes live only here until home loads them: this update replaces them
+	# with home's. A warning, not a stop: the agent puts back what home did not change (OPERATIONS.md,
+	# "The re-rate agent on the worker").
+	unexported=0
+	if [ "$(psql_q "select to_regclass('public.rerate_draft') is not null")" = t ]; then
+		unexported=$(psql_q "select count(*) from public.rerate_draft where status = 'applied'") || unexported=0
+	fi
+	[ "${unexported:-0}" = 0 ] || note "WARNING: $unexported re-rate change(s) not exported to home yet; export them first (manage.py rerate_drafts --export)"
 	# The api and worker keep running: the served tables are not touched until the rename.
 	lock_timeout_ms=${RECEIVE_DATA_LOCK_TIMEOUT_MS:-3000}
 	swap_tries=${RECEIVE_DATA_SWAP_TRIES:-5}

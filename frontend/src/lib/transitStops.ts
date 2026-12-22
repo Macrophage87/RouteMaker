@@ -15,8 +15,9 @@
  * capitals are said as the name is written by the server, core.transit plain_case).
  *
  * Loaded the first time either rail switch is on (MapView), so the first load does not grow. Shapes, not colour alone: a station is a solid
- * diamond (Metro's are round, the Penn Line's square), a bus stop a small ring; each dark on the light map and light
- * on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`). A station whose lines the agency's feed
+ * diamond (Metro's are round, the Penn Line's square), a bus stop a bus on a rounded tile (the owner, 2026-12-21: "add a
+ * bus icon at the bus stops instead of a circle, so it's not confused with intersections"); each dark on the light map
+ * and light on the dark one, redrawn when the map's flavour changes (`setStopsFlavour`). A station whose lines the agency's feed
  * gives colours (the owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors") is a
  * diamond of its lines' colours, one wedge each as Metro's circles, ringed dark on the light map and light on the dark;
  * one whose lines have none is the same diamond in the one other-rail colour (OTHER_RAIL; the owner, 2026-12-20: "Pick
@@ -33,6 +34,7 @@ import { t } from "./i18n.ts";
 export const STOPS_SOURCE = "transit-stops";
 export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES] = STOP_LAYERS;
 export const STOP_ICON = "transit-rail-stop";
+export const BUS_ICON = "transit-bus-stop";
 /** As the server's (core.transit MAP_RAIL_MIN_ZOOM, MAP_BUS_MIN_ZOOM). */
 export const RAIL_MIN_ZOOM = 10;
 export const BUS_MIN_ZOOM = 15;
@@ -46,7 +48,8 @@ export const BUS_GRID = 0.05;
 export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
-/** A stop a bike may not board at: its icon or ring, and its name, this opaque; the name still 4.5:1 or more on the light map. */
+export const BUS_ICON_PX = 16;
+/** A stop a bike may not board at: its icon, and its name, this opaque; the name still 4.5:1 or more on the light map. */
 export const FADED_ICON = 0.4;
 export const FADED_NAME = 0.7;
 
@@ -109,6 +112,35 @@ export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly str
     let angle = Math.atan2(dx, -dy);
     if (angle < 0) angle += 2 * Math.PI;
     return lines[Math.min(lines.length - 1, Math.floor(angle / wedge))];
+  });
+}
+
+/**
+ * A bus stop: a bus seen from the front (windshield, headlights, wheels) on a rounded tile, so it reads as a bus and
+ * not as a junction's dot. The bus white on a near-black tile on the light map; dark on a light tile on the dark one.
+ */
+export function busIcon(pixelRatio = 2, dark = false): Raster {
+  const size = Math.round(BUS_ICON_PX * pixelRatio);
+  const u = size / 16;
+  const tile = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
+  const bus = hexToRgb(dark ? OUTLINE : "#ffffff");
+  /** Inside the rectangle [x0, x1] by [y0, y1] (in sixteenths) with corners rounded by r. */
+  const inRound = (x: number, y: number, x0: number, y0: number, x1: number, y1: number, r: number) => {
+    const [ax, ay, bx, by, rr] = [x0 * u, y0 * u, x1 * u, y1 * u, r * u];
+    if (x < ax || x > bx || y < ay || y > by) return false;
+    const cx = Math.min(Math.max(x, ax + rr), bx - rr);
+    const cy = Math.min(Math.max(y, ay + rr), by - rr);
+    return Math.hypot(x - cx, y - cy) <= rr;
+  };
+  return rasterise(size, pixelRatio, (x, y) => {
+    if (!inRound(x, y, 0, 0, 16, 16, 3.5)) return null;
+    const wheel = inRound(x, y, 4.2, 11, 6.2, 13.6, 0.6) || inRound(x, y, 9.8, 11, 11.8, 13.6, 0.6);
+    const body = inRound(x, y, 3.4, 2.4, 12.6, 12, 1.4);
+    if (!body) return wheel ? bus : tile;
+    const windshield = inRound(x, y, 4.6, 4.4, 11.4, 7.8, 0.5);
+    const destination = inRound(x, y, 5.6, 3.1, 10.4, 3.8, 0.2);
+    const lights = Math.hypot(x - 5.4 * u, y - 9.9 * u) <= 0.8 * u || Math.hypot(x - 10.6 * u, y - 9.9 * u) <= 0.8 * u;
+    return windshield || destination || lights ? tile : bus;
   });
 }
 
@@ -178,18 +210,17 @@ export function stopLayers(dark = darkMapOn()) {
   return [
     {
       id: BUS_STOPS,
-      type: "circle",
+      type: "symbol",
       source: STOPS_SOURCE,
       minzoom: BUS_MIN_ZOOM,
       filter: bus,
-      paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], BUS_MIN_ZOOM, 3.5, 18, 6],
-        "circle-color": dark ? OUTLINE : "#ffffff",
-        "circle-stroke-color": dark ? OUTLINE_DARK_MAP : OUTLINE,
-        "circle-stroke-width": 2,
-        "circle-opacity": fade(FADED_ICON),
-        "circle-stroke-opacity": fade(FADED_ICON),
+      layout: {
+        "icon-image": BUS_ICON,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], BUS_MIN_ZOOM, 0.8, 18, 1.2],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
       },
+      paint: { "icon-opacity": fade(FADED_ICON) },
     },
     {
       id: RAIL_STOPS,
@@ -245,6 +276,10 @@ export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boole
     const { width, height, data } = diamondIcon(pixelRatio, dark, colours);
     map.updateImage(id, { width, height, data });
   }
+  if (map.hasImage(BUS_ICON)) {
+    const { width, height, data } = busIcon(pixelRatio, dark);
+    map.updateImage(BUS_ICON, { width, height, data });
+  }
   for (const layer of stopLayers(dark)) {
     if (!layer.paint || !map.getLayer(layer.id)) continue;
     for (const [name, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, name, value);
@@ -287,6 +322,10 @@ export function attachTransitStops(
   if (!map.hasImage(STOP_ICON)) {
     const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn());
     map.addImage(STOP_ICON, { width, height, data }, { pixelRatio });
+  }
+  if (!map.hasImage(BUS_ICON)) {
+    const { width, height, data, pixelRatio } = busIcon(ratio, darkMapOn());
+    map.addImage(BUS_ICON, { width, height, data }, { pixelRatio });
   }
   if (!map.getSource(STOPS_SOURCE)) map.addSource(STOPS_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;

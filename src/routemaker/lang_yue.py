@@ -256,6 +256,9 @@ CATALOG: dict[str, str] = {
     "the protected bike lane on {street}": "{street}的分隔單車徑",
     "the bike lane on {street}": "{street}的單車徑",
     "{way} beside {road}": "{road}旁的{way}",
+    "Unnamed Trail": "無名山徑",
+    "Unnamed Path": "無名小徑",
+    "Unnamed Road": "無名道路",
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "共享單車站資料而家攞唔到，所以揀唔到站。遲啲再試吓。",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "起點附近有普通單車嘅站喺目的地附近都冇空位，兩頭都冇行路或者踩共享單車去到嘅公共交通。",

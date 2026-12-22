@@ -256,6 +256,9 @@ CATALOG: dict[str, str] = {
     "the protected bike lane on {street}": "liy bisiklèt pwoteje {street} la",
     "the bike lane on {street}": "liy bisiklèt {street} la",
     "{way} beside {road}": "{way} bò kote {road}",
+    "Unnamed Trail": "santye san non an",
+    "Unnamed Path": "chemen san non an",
+    "Unnamed Road": "wout san non an",
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "Done estasyon bisiklèt pataje yo pa disponib kounye a, kidonk ou pa ka chwazi okenn estasyon. Eseye ankò talè.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Okenn estasyon ki gen bisiklèt klasik toupre depa a pa gen plas lib toupre destinasyon an, epi pa gen transpò piblik ou ka rive a pye oswa ak bisiklèt pataje nan de bout yo.",
