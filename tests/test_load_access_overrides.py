@@ -1580,6 +1580,96 @@ class TestWalkersOnlyRows:
         with pytest.raises(CommandError, match="road panel"):
             load(write_rows(tmp_path, [self.row(WALKERS_ONLY)]), "--actor", "881001")
 
+    def retire(self, value: dict, way: int = 100) -> dict:
+        return {"kind": "stress", "osm_way_id": way, "value": value, "reason": "withdrawn"}
+
+    def test_retiring_the_walkers_takes_them_off_the_row_and_keeps_it(
+        self, admin, tmp_path
+    ) -> None:
+        from core.models import AuditLogEntry, Override
+
+        old = self.existing({**EXISTING[1], "walkers": "steady"})
+        out = load(
+            write_file(tmp_path, [], [self.retire(WALKERS_ONLY)]),
+            "--actor",
+            "881001",
+            "--confirm",
+        )
+        assert "unwalk: way 100" in out and "absent" not in out
+        (after,) = Override.objects.all()
+        assert (after.pk, after.value, after.reason) == (old.pk, EXISTING[1], "rated")
+        change = AuditLogEntry.objects.get(action="change")
+        assert "walkers only" in change.detail and "withdrawn" in change.detail
+
+    def test_retiring_other_walkers_leaves_the_row(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[1], "walkers": "few"})
+        out = load(
+            write_file(tmp_path, [], [self.retire(WALKERS_ONLY)]), "--actor", "881001", "--confirm"
+        )
+        assert "absent: way 100" in out
+        assert Override.objects.get().value == {**EXISTING[1], "walkers": "few"}
+
+    def test_retiring_the_walkers_only_floor_row_deletes_it(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing(WALKERS_ONLY)
+        load(
+            write_file(tmp_path, [], [self.retire(WALKERS_ONLY)]), "--actor", "881001", "--confirm"
+        )
+        assert not Override.objects.exists()
+
+    def test_retiring_the_row_as_loaded_retires_it_with_its_walkers(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[2], "walkers": "steady"})
+        out = load(
+            write_file(tmp_path, [], [self.retire(EXISTING[2])]), "--actor", "881001", "--confirm"
+        )
+        assert "retired 1 rows" in out and "absent" not in out
+        assert not Override.objects.exists()
+
+    def test_a_re_rate_that_retires_the_row_is_not_refused_and_keeps_the_walkers(
+        self, admin, tmp_path
+    ) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[2], "walkers": "crowded"})
+        rerate = {**EXISTING[2], "tier": 2, "adjustment_id": "rerated-2"}
+        load(
+            write_file(tmp_path, [self.row(rerate)], [self.retire(EXISTING[2])]),
+            "--actor",
+            "881001",
+            "--confirm",
+        )
+        assert Override.objects.get().value == {**rerate, "walkers": "crowded"}
+
+    def test_reloading_the_original_rating_keeps_the_walkers(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[1], "walkers": "steady"})
+        path = write_rows(tmp_path, [self.row(EXISTING[1])])
+        assert "present: way 100" in load(path, "--actor", "881001", "--confirm")
+        assert Override.objects.get().value == {**EXISTING[1], "walkers": "steady"}
+
+    def test_a_same_tier_note_edit_keeps_the_walkers(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[1], "walkers": "steady"})
+        edited = {**EXISTING[1], "public_note": "A narrow path by the water."}
+        out = load(write_rows(tmp_path, [self.row(edited)]), "--actor", "881001", "--confirm")
+        assert "update: way 100" in out
+        assert Override.objects.get().value == {**edited, "walkers": "steady"}
+
+    def test_an_update_that_names_walkers_sets_them(self, admin, tmp_path) -> None:
+        from core.models import Override
+
+        self.existing({**EXISTING[1], "walkers": "steady"})
+        edited = {**EXISTING[1], "walkers": "few", "public_note": "A narrow path."}
+        load(write_rows(tmp_path, [self.row(edited)]), "--actor", "881001", "--confirm")
+        assert Override.objects.get().value == edited
+
     def test_a_half_step_floor_of_1_is_not_walkers_only(self) -> None:
         from pipeline.overrides import walkers_only
 
