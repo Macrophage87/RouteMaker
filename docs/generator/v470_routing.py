@@ -181,9 +181,9 @@ def _ice_fig() -> str:
 
 # ---- Section texts ------------------------------------------------------------------------
 
-LEAD_OLD = "RouteMaker turns the stress ratings into a route"
-LEAD_NEW = ("RouteMaker turns the stress ratings (Level of Traffic Stress, LTS: 1 is calmest, 4 busiest) into a"
-            " route")
+LEAD = """<p class="lead">RouteMaker gives every road, junction and closure a cost from its stress rating (Level of
+Traffic Stress, LTS: 1 is calmest, 4 busiest), then picks the cheapest route for your ride type. This page lists the
+costs; <a href="/about/stress.html">Stress ratings</a> explains the levels.</p>"""
 
 GLANCE_OLD = "<li>Every stretch costs its length times its level's cost, in calm miles: a mile of quiet street counts as 1.</li>"
 GLANCE_NEW = "<li>Every stretch costs its length times its level's cost.</li>"
@@ -210,7 +210,7 @@ up to 90 (our defaults).</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, or did not run on a trip that long, the
 route shows at once and a later look carries on at the lowest priority, for up to 90 seconds (our default). If it
 finds a route calmer by the search's own ranking and no busier, the route sheet says <strong>Calmer route
-found</strong> with a <strong>Use it</strong> button{c("rm_routing")}. Not on Fast, and not for a plan round roads
+found</strong> with a <strong>Use it</strong> button{c("rm_routing")}. Not on Fast, and not for a plan around roads
 you marked closed. Nothing of the look is kept past two minutes from the plan, or about five where every point is a
 typed or map-picked place.</li>
 <li><strong>Corridors first.</strong> On a trip over 19 mi [30 km] the later look first tries a few calm corridors
@@ -411,9 +411,9 @@ UTURN_OLD = """<p>A route no longer U-turns round the end of a median. Where a r
 a median is mapped as two one-way carriageways of the same name meeting at the median's nose, the router once took
 the U-turn from one onto the other as an ordinary turn, across the oncoming lanes; each such U-turn is now closed
 to it, except where it is the only way on, or where a carriageway is open to bikes both ways.</p>"""
-UTURN_NEW = """<p>A route does not U-turn round the end of a median. Where a road with a median is mapped as two one-way
-carriageways of the same name meeting at the median's nose, the U-turn from one onto the other, across the oncoming
-lanes, is closed to the router, except where it is the only way on, or where a carriageway is open to bikes both
+UTURN_NEW = """<p>A route does not U-turn around the end of a median. Where a road with a median is mapped as two one-way
+roadways of the same name meeting at the median's nose, the U-turn from one onto the other, across the oncoming
+lanes, is closed to the router, except where it is the only way on, or where a roadway is open to bikes both
 ways.</p>"""
 SIDEPATH_OLD = """traffic does, and riding straight on back into the road is no give-way (the owner, 2026-12-12: a cycle track runs
 "with the same light cycle" as its road). Crossing that road, a park trail, and a path whose road RouteMaker cannot
@@ -431,28 +431,28 @@ hills never makes a route busier. Not sure? Leave the slider where your ride typ
 
 # The rest of the old plain paragraph, kept as a subsection of the box.
 STEEP_PITCHES = """<h3 id="steep-pitches">Very steep pitches</h3>
-<p><strong>Asked round.</strong> Where the Hills slider is at about 5% or lower (where Cargo Bike, Tandem, Group Ride,
+<p><strong>Asked to go around.</strong> Where the Hills slider is at about 5% or lower (where Cargo Bike, Tandem, Group Ride,
 Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep
-pitch, past 8% for 330 ft [100 m] or more, is asked round up to three times. The way round is taken where it climbs
+pitch, past 8% for 330 ft [100 m] or more, is asked around up to three times. The way around is taken where it climbs
 less of such pitch, is worth its length at your hill cost, and is no busier. A pitch at the very start or end of a
-trip is asked round too, to within 160 ft [50 m] of the point: a place on a hill can often be reached from its other
+trip is asked around too, to within 160 ft [50 m] of the point: a place on a hill can often be reached from its other
 side. The 5%, the three tries and the 160 ft are our defaults, not measured.</p>
 <p><strong>Steep descents.</strong> On Cargo Bike, Tandem, E-bike and Novice and Nervous, a very steep descent of 10%
-or more is asked round the same way, at any Hills setting: those bikes brake hard on one. Where a very steep climb
+or more is asked around the same way, at any Hills setting: those bikes brake hard on one. Where a very steep climb
 comes within about 0.9 mi [1.5 km] after a descent that dropped at least half its height, the descent and the low
-street between are kept out too, so the way round stays high.</p>
+street between are kept out too, so the way around stays high.</p>
 <p><strong>Near the start or end.</strong> Where the pitch is within 1,000 ft [300 m] of the start or the end, a way
-round that starts or ends up to 1,000 ft [300 m] away is taken, its walk counted at walking pace, and you walk the
-rest. Where a pitch that close has no way round, the route is asked for once more to anywhere within 1,000 ft [300 m]
+around that starts or ends up to 1,000 ft [300 m] away is taken, its walk counted at walking pace, and you walk the
+rest. Where a pitch that close has no way around, the route is asked for once more to anywhere within 1,000 ft [300 m]
 of that point, and taken where it is better with its walk counted and the walk does not itself climb at more than 5%.
-Where a way round loses only because it crosses a very high stress junction your route does not, it is asked for
+Where a way around loses only because it crosses a very high stress junction your route does not, it is asked for
 once more without that junction too. A very steep stretch still on the route is said with the route's notes. The 10%,
 0.9 mi, half and 1,000 ft are our defaults, not measured.</p>
 <p><strong>Pushing a cargo bike.</strong> On Cargo Bike without a motor, a very steep climb the rider cannot hold at
 5 mph [8 km/h] for as long as it lasts, at the bike's loaded weight and your Hills setting, counts as pushed when a
-way round it is weighed: its time on foot beside the bike, and four seconds more for each second pushed, the price
-pushing has everywhere else. So 850 ft [258 m] at 11% with passengers counts about 21 minutes, and a level way round
-wins unless it is far longer or crosses a very high stress junction. A way round may then be busier, by as much LTS 3
+way around it is weighed: its time on foot beside the bike, and four seconds more for each second pushed, the price
+pushing has everywhere else. So 850 ft [258 m] at 11% with passengers counts about 21 minutes, and a level way around
+wins unless it is far longer or crosses a very high stress junction. A way around may then be busier, by as much LTS 3
 as the pushing it saves is worth in flat riding. The pitch counts in part from where it is just past the rider and in
 full where it takes half again what the rider can hold; that half, and counting it on Cargo Bike only, are our
 defaults, not measured.</p>
@@ -479,7 +479,7 @@ descents only, but none of the three adds this price: their climbs and descents 
 assist and braking grade. On those three a very steep descent also counts when two routes are weighed for their
 distance: nothing at 8%, rising to about 0.46 seconds of flat riding per foot [1.5 s per meter] at 11% and beyond, so
 700 ft [210 m] at 12% counts like about 1.3 mi [2.1 km] more on an E-bike, and two short pitches at 8% count for
-almost nothing. A price, never a rule: a route with such a descent is still chosen where the way round is too far.
+almost nothing. A price, never a rule: a route with such a descent is still chosen where the way around is too far.
 Which ride types, which way, and the 0.46 seconds are our defaults, not measured.</p>
 """
 
@@ -498,7 +498,7 @@ RT_ROWS = [
 RIDE_TYPES = f"""<h2 id="ride-types">How a ride type changes the costs</h2>
 <p>A ride type changes these costs, never the ratings{c(3)}: where the traffic slider starts, what each level costs,
 your pace, and how hills, waits and turns count. Fast prices a mile of LTS 4 at about 2 calm miles, Default at 13 to
-16, so Fast takes a shorter busy way. Novice and Nervous reads every road one level busier.</p>
+16. Novice and Nervous reads every road one level busier.</p>
 {more("How a ride type changes the costs", f'''
 {common.table("Some ride types side by side, at their own slider start (calm miles per mile)", ["Ride type", "Slider starts", "LTS 3", "LTS 4", "Waits count", "Turn", "Sharp-turn weight"], RT_ROWS)}
 <p>"-" where the page on <a href="/about/ride-types.html">Ride types</a> gives the start. The per-mile costs are at
@@ -737,7 +737,7 @@ the same ice cost.</p>
 worth extra distance; snow on an unpaved way always counts in full.</li>
 <li>Where a route rides more than about 1.2 mi [2 km] of unpaved way under snow, the route that leans to pavement is
 asked for once and weighed the same way; it may be a little busier where the dirt's snow pays for that.</li>
-<li>A way round an unpaved stretch under snow may be busier by no more than that stretch's snow price, and a route
+<li>A way around an unpaved stretch under snow may be busier by no more than that stretch's snow price, and a route
 that adds one is taken only where the busy road and junctions it removes, with any distance saved, are worth at
 least that price.</li>
 <li>Novice and Nervous reads every street one level busier, but a trail's snow is set aside only against a street
@@ -747,20 +747,20 @@ takes off, foot for foot.</li>
 </ul>
 <h3>Narrow tires: Road Bike, Fast and Group Ride</h3>
 <p>Every snow price is doubled, and a trail or side path under snow counts as busy as an LTS 3 street when a way
-round it is weighed, so a plowed LTS 3 street beside a snowed trail is not turned down as the busier route; LTS 4,
+around it is weighed, so a plowed LTS 3 street beside a snowed trail is not turned down as the busier route; LTS 4,
 Avoid and worse junctions still count in full. Where a route rides more than about 1.2 mi [2 km] of trail under
 snow, a route that keeps off it is asked for once and taken only where it is better with the snow counted. If that
 one is turned down, one more is asked for that also keeps off the busy road, or the further snowed trail, that the
-first came back on; once a route has left a snowed trail, a later way round a steep descent may be as much busier as
+first came back on; once a route has left a snowed trail, a later way around a steep descent may be as much busier as
 that trail's snow pays for.</p>
 <h3>Junctions and descents on ice</h3>
-<p>A way round the ice counts each higher or very high stress junction it crosses, half a minute each at likely and a
+<p>A way around the ice counts each higher or very high stress junction it crosses, half a minute each at likely and a
 minute at expected, since drivers stop worst there on ice. After the route is chosen, a very high stress crossing
-still on it is asked round, and where the only way round has a descent of 8% or more, once more without that descent.
+still on it is asked around, and where the only way around has a descent of 8% or more, once more without that descent.
 A descent of 8% or more is paid for in the ice cost wherever two routes are compared; it never rules a route out. A
 red junction a route takes off still buys its own price, about 25 minutes. A Mass Ride counts the ice cost when it
 chooses among routes by road capacity, and in climb search when it weighs a climb against its descent; neither looks
-for a way round after that.</p>
+for a way around after that.</p>
 <h3>Plowed streets in DC</h3>
 <p>During a snow storm the city's plows go out for (not salting or training alone), and for two days after it, a
 steep descent on a street the plows have finished costs nothing; a bridge still costs, since a plowed deck can still
@@ -801,7 +801,6 @@ def _slice(html: str, start: str, end: str, new: str) -> str:
 
 def _patches() -> list[tuple[str, str, int]]:
     return [
-        (LEAD_OLD, LEAD_NEW, 1),
         (GLANCE_OLD, GLANCE_NEW, 1),
         (TOC_OLD, TOC_NEW, 1),
         (PARK_WALK_OLD, PARK_WALK_NEW, 1),
@@ -857,6 +856,7 @@ def _routing(html: str) -> str:
     assert html.count(jb) == 1, html.count(jb)
     html = html.replace(jb, _junction_box(rated), 1)
     html = _slice(html, HILLS_OLD_START, HILLS_OLD_END, HILLS_PLAIN)
+    html = _slice(html, '<p class="lead">', "\n\n<div class=\"glance\">", LEAD)
     html = _slice(html, STEEP_OLD_START, STEEP_OLD_END, STEEP_NEW)
     html = _slice(html, RIDE_TYPES_OLD_START, RIDE_TYPES_OLD_END, RIDE_TYPES + "\n")
     html = _slice(html, CLOSURES_OLD_START, CLOSURES_OLD_END, CLOSURES_PLAIN)
@@ -879,7 +879,14 @@ def _routing(html: str) -> str:
 
 
 # page name -> [(old, new, count)], applied in order after v470 (the routing page's are in `_routing`).
-PATCHES: dict[str, list[tuple[str, str, int]]] = {}
+PATCHES: dict[str, list[tuple[str, str, int]]] = {
+    "routing": [
+        ("""are park-wide notices, shown as a note
+on a route through the park, never as closures.</li>""", """are park-wide notices, shown as a note
+on a route through the park. Where the hourly closure agent can place a closure an alert names, that stretch is closed
+like any other.</li>""", 1),
+    ],
+}
 
 
 def apply(name: str, html: str) -> str:

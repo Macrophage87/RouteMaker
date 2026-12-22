@@ -1,6 +1,6 @@
 """v0.47.0 docs audit fixes (2026-12-22, Stephen: "Send a team to fix all of them"), area: arch.
 
-Accuracy fixes from /mnt/project-files/reports/docs-code-audit-2026-12-22/ and the owner's writing
+Accuracy fixes from the 2026-12-22 docs audit's reports and the owner's writing
 standard: each section a short plain paragraph, a diagram where it helps, and an expand box with full
 technical detail and numbered citations.
 
@@ -144,7 +144,7 @@ def _who_sees() -> str:
     return figure(
         fid, "Who sees what",
         "Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the"
-        " points you send while it plans, and holds its answers in memory for 2 minutes at most; it keeps saved and"
+        " points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places); it keeps saved and"
         " shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the"
         " server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station's id, the street"
         " photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or"
@@ -245,10 +245,10 @@ def _gaps() -> str:
 
 
 # ---- architecture -------------------------------------------------------------------------
-ARCH_LEAD = f"""<p class="lead">RouteMaker is a web app backed by one server. A regular map rebuild turns
-OpenStreetMap and public agency data into rated roads and routing graphs; the server plans routes on them and adds
-live data such as closures, bikeshare and transit. Roads are rated by Level of Traffic Stress (LTS), from LTS 1,
-calm enough for most children, to LTS 4, for confident riders only. Everything is open source {_c(1)}.</p>
+ARCH_LEAD = f"""<p class="lead">RouteMaker is a web app on one server. A regular map rebuild turns OpenStreetMap
+and agency data into rated roads and routing graphs; the server plans routes on them and adds live data such as
+closures, bikeshare and transit. Roads are rated by Level of Traffic Stress (LTS): 1 is calmest, 4 busiest. It is all
+open source {_c(1)}.</p>
 
 """
 
@@ -259,7 +259,8 @@ Android shell.</li>
 search, behind one web server.</li>
 <li><strong>Data:</strong> a map rebuilt from OpenStreetMap and agency data, weekly when scheduled or by hand;
 live feeds read every few minutes.</li>
-<li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes at most and never written to
+<li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes, or 5 while it looks for a
+calmer route between typed places, and never written to
 disk unless you save or share it. Sign-in keeps no password or token. Live ride sharing is end-to-end encrypted
 (<a href="#apps">how</a>).</li>
 </ul>
@@ -274,7 +275,7 @@ ARCH_RUNTIME_BOX = f"""<details class="more"><summary>More: The running system</
 <div class="more-body">
 
 <ul>
-<li><strong>Web server:</strong> Caddy {_c(12)} (2.10) in the standard setup. It handles encryption (TLS),
+<li><strong>Web server:</strong> Caddy {_c(12)} (2.10) in the standard setup (the beta uses nginx). It handles encryption (TLS),
 serves the app's files and the map archives, and passes everything else to the app server. It refuses to be framed
 by other sites and sends a strict content security policy.</li>
 <li><strong>App server:</strong> Django and Django Ninja {_c(10)} under gunicorn: 7 worker processes unless set
@@ -366,7 +367,7 @@ and the search goes on when the planner is free; a calmer route found is offered
 about 19 mi [30 km] it first tries a few calm corridors, such as long trails, and stops while others are planning.
 Plan lists any other corridor that works to choose from. When the planner is busy, a long trip waits behind shorter
 ones.</li>
-<li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes at most (5 for the
+<li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes (5 for the
 later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
 opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
 share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. Each
@@ -395,7 +396,7 @@ ARCH_MAP_BOX = f"""<details class="more"><summary>More: Drawing the map</summary
 merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
 14 and draws 15 and 16 from it.</li>
 <li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
-browser that has a tile gets "not modified" until the next map. Every tile from zoom 7 to 14 over the region is drawn
+browser that has a tile gets "not modified" until the map is rebuilt. Every tile from zoom 7 to 14 over the region is drawn
 ahead after each new map and kept in the database; tiles past 14, asked for only by other clients, are drawn on
 request and kept up to 256 MB, oldest out first (our default).</li>
 <li><strong>Trail names.</strong> Each stress tile holds a second layer of the long trails' names, one joined and
@@ -635,13 +636,14 @@ ARCH_PATCHES: list[tuple[str, str, int]] = [
     # The plan figure: budgets 40 / 50 / 90 s, answers held in memory.
     ("The whole plan has a 40-second budget and an answer is cached for 2 minutes.",
      "An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory"
-     " for 2 minutes at most.", 2),
+     " for 2 minutes (5 for a calmer look between typed places).", 2),
     (">A 40-second budget for the whole plan; an answer is cached for 2 minutes.<",
      ">A 40 s budget (up to 90 s on long rides); answers held in memory 2 min.<", 1),
     (">A 40-second budget for the whole plan;<", ">A 40 s budget (90 s for long rides);<", 1),
     (">an answer is cached for 2 minutes.<", ">answers held in memory 2 minutes.<", 1),
     ("Solid arrows are requests; dashed arrows are answers. Signed-out plans are never stored.",
-     "Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes at most and never"
+     "Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes (5 for a calmer"
+     " look between typed places) and never"
      " written to disk unless you save or share it.", 1),
     (ARCH_LIVE_TAIL_OLD, ARCH_LIVE_TAIL_NEW, 1),
     (">The rebuild runs weekly, or on a rented cloud machine when needed",
@@ -688,10 +690,22 @@ def _architecture(html: str) -> str:
 
 
 # ---- assistants ---------------------------------------------------------------------------
-AS_LEAD_OLD = """look at it in the app, changes it when you ask, and saves it when you say so: to My routes on the web, or as a GPX file on your own computer.</p>"""
-AS_LEAD_NEW = """look at it in the app, changes it when you ask, and saves it when you say so: to My routes on the web, or as a
-GPX file on your own computer. Roads are rated by Level of Traffic Stress (LTS), from LTS 1, calm enough for most
-children, to LTS 4, for confident riders only.</p>"""
+# The whole lead, shorter (the simplicity review, 2026-12-22).
+AS_LEAD = """<p class="lead">Plan RouteMaker routes from an AI assistant such as Claude. Describe the ride in your own
+words. The assistant plans it, sends a link to check it in the app, changes it when you ask, and saves it when you
+say so. Roads are rated by Level of Traffic Stress (LTS): 1 is calmest, 4 busiest.</p>"""
+# At a glance: rider bullets only; test plans and admin posts are under "What it can and cannot see".
+AS_GLANCE_START = "<li>Ask for a route in your own words"
+AS_GLANCE = """<li>Ask for a route in your own words, for example a 100 mile loop around DC on low-stress roads that
+never strays more than 5 miles from Metro.</li>
+<li>The assistant plans through the same route request as the app, so the route is exactly what the app
+would plan.</li>
+<li>Every route is a draft with a link to open it in the app. Nothing is saved until you say so; drafts are kept a
+week in Load route.</li>
+<li>It can add, read, tag, archive and restore your routes when you ask, but never renames or deletes them on its
+own.</li>
+"""
+
 
 AS_GLANCE_ADMIN_OLD = "Instance admins can also have it write draft Featured routes and Network and advocacy posts.</li>"
 AS_GLANCE_ADMIN_NEW = "Site admins can also have it write draft posts for the site's two blogs.</li>"
@@ -813,7 +827,7 @@ its very-high-stress junctions; and small detours where it leaves a road and com
 route rides through one (a blocked bike lane is listed, not warned about), naming any stop or via point on a closed
 stretch; the notices to check at the ride's time, such as park alerts and deer-management closures; and the permits
 and planned work along it (DDOT permits, DDOT ProTrack+, DC Water, WSSC Water) that may close the road or bike lane in
-their window, with miles, source and link. Those are never routed round.</td></tr>
+their window, with miles, source and link. Those are never routed around.</td></tr>
 <tr><th scope="row">Metro</th><td>Can check the distance from Metro and add stations where the route strays.</td></tr>
 <tr><th scope="row">Training</th><td>Where efforts can run with no stop, signal, busy crossing, sharp turn, descent or
 LTS 4 road; how many sets fit in one session; and which climbs suit up-and-back repeats.</td></tr>
@@ -884,6 +898,8 @@ archive or replace them (a save to a full account is then refused rather than de
 disconnect it and connect again.</li>
 <li><strong>On your own computer</strong>, the server does not sign in, so it cannot save to My routes: it plans
 and writes GPX files. To keep a route, open its link and press Save in the app.</li>
+<li><strong>Test plans.</strong> Plans an assistant makes only to test the app are archived and left out of Load
+route.</li>
 <li><strong>Site admins</strong> can also have the connector write a Featured routes post, always as a draft that
 only admins see. Publishing it is still an admin's choice in the admin, and the connector cannot change a post once
 it has left draft.</li>
@@ -943,7 +959,17 @@ AS_RIDE_CONDITIONS_NEW = ("through the site's own weather check (points rounded 
                           " memory 2 minutes, never written to disk).</td></tr>")
 
 AS_PATCHES: list[tuple[str, str, int]] = [
-    (AS_LEAD_OLD, AS_LEAD_NEW, 1),
+    ("""<p>Most riders want the connector: on claude.ai or a Claude phone app, add RouteMaker as a
+connector and sign in, and it plans routes and saves the ones you ask for to My routes. Running the
+server on your own computer, from a copy of the code, plans the same routes but only writes GPX files.
+The table compares the two.</p>""", """<p>Most riders want the connector: add RouteMaker on claude.ai or the Claude app, sign in, and it
+plans routes and saves the ones you ask for. Running the server yourself plans the same routes but only writes GPX
+files. The table compares the two.</p>""", 1),
+    # The list is the same for everyone: the app leaves out the spots answered on that device.
+    ("""Lists the survey spots near a point, nearest first,
+leaving out those you have answered: each one's road,""", """Lists the survey spots near a point, nearest first,
+the same list for everyone: each one's road,""", 1),
+    ("Lists the categorised climbs near a point", "Lists the categorized climbs near a point", 1),
     (AS_GLANCE_ADMIN_OLD, AS_GLANCE_ADMIN_NEW, 1),
     (AS_SETTINGS_OLD, AS_SETTINGS_NEW, 1),
     (AS_SPUR_OLD, AS_SPUR_NEW, 1),
@@ -971,6 +997,8 @@ def _assistants(html: str) -> str:
     for old, new, n in AS_PATCHES:
         assert html.count(old) == n, ("assistants", old[:60], html.count(old))
         html = html.replace(old, new)
+    html = _between(html, '<p class="lead">', '\n\n<div class="glance">', AS_LEAD)
+    html = _between(html, AS_GLANCE_START, '</ul>\n<p class="find">', AS_GLANCE)
     html = _between(html, '<h2 id="what">What it is</h2>', '<figure id="fig-mcp-paths"', AS_WHAT)
     html = _between(html, "<details class=\"more\"><summary>More: What it is</summary>", '<h2 id="asking">', AS_WHAT_BOX)
     html = _between(html, AS_ASKING_PLAIN_OLD_START, '<figure id="fig-mcp-drafts"', AS_ASKING_PLAIN)

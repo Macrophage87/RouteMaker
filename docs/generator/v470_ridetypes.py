@@ -344,8 +344,8 @@ transit</strong> adds a train or bus between walks. Both take up to 3 stops and 
 Pittsburgh's light rail, its inclines or a bus between, and walks the whole way where that is quickest or the
 trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
-<li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignalled crossing of a
-main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignalled slip lane
+<li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignaled crossing of a
+main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignaled slip lane
 counts a minute more. Walking along a main road with no sidewalk mapped counts more the busier the road is. A quiet
 street is crossed anywhere. These are our defaults, not measured. Each crosswalk and busy crossing is said, such as
 "Cross Pratt Street at the signal."</li>
@@ -430,10 +430,10 @@ RT_TRANSPORTATION_PLAIN = f"""<h2 id="transportation">Transportation ride types<
 <li><strong>Default:</strong> everyday riding. It prefers paths and quiet streets, even when a busier road is
 faster.</li>
 <li><strong>Novice and Nervous:</strong> for riders new to traffic. It treats every road as one level busier and
-goes far round busy roads.</li>
+goes far around busy roads.</li>
 <li><strong>E-bike:</strong> for assisted riding. It times trips at 15 mph and minds hills less.</li>
 <li><strong>Cargo Bike:</strong> for a long, heavy bike. It keeps to gentle grades and smooth surfaces and plans
-round narrow gaps.</li>
+around narrow gaps.</li>
 </ul>
 {fig_detour()}
 """
@@ -459,17 +459,17 @@ beside it as well. A footpath beside a busy road that the map does not mark as a
 own rating, and is not part of a long run.</li>
 <li>On Gravel, Mountain Goat and Mountain Bike the limit is longer by the unpaved distance the route rides (on
 Mountain Bike, by what its trail saves when routes are compared: about half a mile for a mile of mountain-bike trail
-and a quarter for a mile of unpaved path or track), so a long way round with no dirt or trail is held like any
+and a quarter for a mile of unpaved path or track), so a long way around with no dirt or trail is held like any
 other.</li>
 <li>On Tandem, Cargo Bike with passengers and Novice and Nervous each mile of LTS 4 or Avoid a longer route avoids
 counts as those ride types count it when choosing a route (as 8 miles of LTS 3), not as 2, so a shorter route is
 not kept for a long run beside fast traffic.</li>
 <li><strong>Half steps:</strong> a road at LTS 3.5 counts half as LTS 3 and half as LTS 4 wherever a longer route
-is weighed; what a longer route saves of it is set against any LTS 3 it adds, so a route does not go miles round a
+is weighed; what a longer route saves of it is set against any LTS 3 it adds, so a route does not go miles around a
 road at LTS 3.5 only to ride more plain LTS 3. LTS 4, Avoid roads and very high stress junctions it avoids still
 count in full.</li>
 <li><strong>Long runs:</strong> each foot past 1 mi [1.6 km] of LTS 3 or worse in one unbroken run, and past 0.25
-mi [400 m] of LTS 4 or worse, counts twice, so a longer route can be worth going round one long run where it would
+mi [400 m] of LTS 4 or worse, counts twice, so a longer route can be worth going around one long run where it would
 not be for the same length in short pieces. The long-run count for LTS 3 follows the slider: nothing at 70 and
 below (a Road Bike or a Group Ride goes out to ride miles of LTS 3 country road), all of it at 80 and up, and a
 straight line between; the count for LTS 4 is the same at every setting. A long run of LTS 4 is weighed against a
@@ -485,13 +485,13 @@ as each other the trail route can be the longer one; a busier route is never kep
 the router's own costing, not new numbers.</li>
 <li><strong>One more look:</strong> where the router's own longer route is kept and the nearest shorter route found
 is half a mile [800 m] or more shorter, the route is planned once more with the longer route's detour left out, and
-weighed with the others by the same rule, so a street route between a busy direct road and a long way round is not
+weighed with the others by the same rule, so a street route between a busy direct road and a long way around is not
 missed. Not on Gravel, Mountain Goat or Mountain Bike. The half mile is our default, not measured.</li>
 <li><strong>Easy MTB trails:</strong> with Surface set to <strong>Easy MTB trails</strong> (it starts at Paved and
 gravel), routes may also use mountain-bike trails rated Green (IMBA 0 or 1 {c(13)}) and unrated ones, timed at no
 more than 6.2 mph [10 km/h] there (MTB trails up to Level 2, 3 or 4 any trail up to that level, on Mountain Bike's
 map); see <a href="/about/trails.html#easy-mtb">Easy MTB trails</a>.</li>
-<li>Private drives and rough unpaved paths are planned round on every ride type
+<li>Private drives and rough unpaved paths are planned around on every ride type
 (<a href="#options">Options for any ride type</a>).</li>
 </ul>
 """
@@ -500,14 +500,14 @@ RT_NOVICE = f"""<h3>Novice and Nervous</h3>
 <ul>
 <li><strong>Read one level busier:</strong> every road and junction is read one level busier than it is, so LTS 3
 is treated as LTS 4, and busy roads are avoided hard.</li>
-<li><strong>No distance limit:</strong> there is no limit on how far a route may go round a busy road (owner's
+<li><strong>No distance limit:</strong> there is no limit on how far a route may go around a busy road (owner's
 choice: unlike Trailmaxxing, this ride type is for riders who can't accept busier stretches). The calm search keeps
 looking for a calmer way for as long as the plan's time allows. A target distance you set still holds it to 1.25
 times that.</li>
 <li><strong>Heavy traffic as Avoid:</strong> real LTS 4 and 4.5 roads count as Avoid roads do (owner's choice; real
-LTS 3 keeps its own price): a way round them is always taken, however much longer, and each time a route turns onto
+LTS 3 keeps its own price): a way around them is always taken, however much longer, and each time a route turns onto
 one and rides it, it pays the same large charge as entering an Avoid road. Nothing is closed: where there is no
-other way the road is still used, and flagged. A longer way round a busy road (real LTS 3) is taken only where the
+other way the road is still used, and flagged. A longer way around a busy road (real LTS 3) is taken only where the
 busy road it avoids is worth the extra miles, by the same rule as Trailmaxxing.</li>
 <li><strong>The direct route, read too:</strong> where the calm route comes out more than 1.5 times the most direct
 one, the direct route is read too, with its walks. It is used where it leaves no heavy-traffic road to ride and the
@@ -528,14 +528,14 @@ before any busy road without, however long).</li>
 says so ahead, the walk is drawn on the map, and the route's time counts it at walking pace. A busy stretch and the
 next one less than a block on are walked as one. A stretch ridden along the busy road itself counts from about 80 ft
 [25 m]; a shorter one, or one that only crosses the road, is a crossing. The 80 ft is our default, not measured.</li>
-<li><strong>Where no walk can be made</strong>, the plan looks once for a way round that stretch and takes it where it
-rides at least a block less of such road and is no worse otherwise. A busier crossing on the way round counts
+<li><strong>Where no walk can be made</strong>, the plan looks once for a way around that stretch and takes it where it
+rides at least a block less of such road and is no worse otherwise. A busier crossing on the way around counts
 against the busy road it takes off, at twice that road's weight plus, for each stretch no longer ridden, the charge
-for entering an Avoid road. No junction rules a way round out by itself: a very high stress junction it adds counts
+for entering an Avoid road. No junction rules a way around out by itself: a very high stress junction it adds counts
 for what such a junction costs on this ride (about 25 minutes of quiet riding; owner's choice, from a range of 20 to
-30), and an Avoid-rated one for its 30 minutes, each against that same charge. A way round a very high stress
+30), and an Avoid-rated one for its 30 minutes, each against that same charge. A way around a very high stress
 crossing that is looked for after this is not taken where, after its own walks, it leaves more such road to ride.
-Where there is no way round, a road with no sidewalk is still ridden.</li>
+Where there is no way around, a road with no sidewalk is still ridden.</li>
 <li><strong>Steep grades:</strong> grades past 5%, uphill or downhill, are marked on the map and avoided where they
 can be, as on Mass Ride (<a href="/about/routing.html#steep">Steep grades</a>).</li>
 </ul>
@@ -552,8 +552,8 @@ does not fit the island, so the crossing counts in full (see <a href="/about/rou
 <li><strong>Grades:</strong> gentle grades; grades past 5%, uphill or downhill, are marked on the map, not avoided
 (<a href="/about/routing.html#steep">Steep grades</a>).</li>
 <li><strong>Gates:</strong> few gates or barriers (each counts about 15 minutes when choosing a route, though only
-30 seconds of it shows in the time; from the next map update a plain, open gate not mapped narrower than 4.9 ft [1.5 m] costs nothing), and stronger avoidance of rough surfaces. It plans round stiles, kissing gates, turnstiles, steps and gaps too
-narrow to pass, and marks them on the map, once the list of barriers is filled in
+30 seconds of it shows in the time; from the next map update a plain, open gate not mapped narrower than 4.9 ft [1.5 m] costs nothing), and stronger avoidance of rough surfaces. It plans around stiles, kissing gates, turnstiles, steps and gaps too
+narrow to pass, and marks them on the map
 (<a href="/about/routing.html#barriers">Barriers</a>).</li>
 <li><strong>Load:</strong> choose carrying cargo or with passengers; passengers start the slider at 80 and count
 LTS 2 streets a little, so routes lean toward LTS 1. Electric assist switches to the e-bike map and a faster pace,
@@ -616,17 +616,17 @@ one that saves more beyond what its busy road costs is used.</li>
 <li><strong>Ice:</strong> on a plan for ice, the more direct route's extra ice cost comes off the time it saves; a
 descent of 8% or more is in that cost, by its grade and by how likely the ice is, and does not rule the route out by
 itself.</li>
-<li><strong>Very high stress junctions:</strong> a way round one is kept on Fast only where it adds no more than a
+<li><strong>Very high stress junctions:</strong> a way around one is kept on Fast only where it adds no more than a
 minute, or 3% of the trip, and on every ride type, up to 80 on the slider, only where it adds no more than 330 ft
 [100 m] of LTS 4 (our defaults). The stress-averse ride types (Trailmaxxing and those like it) keep their own rule
 instead: LTS 4 only in trade for such a junction.</li>
 <li>A moved slider, Go's quick first route and a followed line are planned once.</li>
 <li><strong>Winding trails:</strong> where the route rides 0.25 mi [400 m] or more of winding trail (our default),
 that trail counts as an LTS 3 street, as on Road Bike. A winding trail bends through a total of 40 degrees or more
-per 330 ft [100 m]. The route is then planned once more without it, and the better of the two is kept. The way round
+per 330 ft [100 m]. The route is then planned once more without it, and the better of the two is kept. The way around
 may add a short stretch of LTS 4 road, up to a twentieth of the winding trail it takes off the route (our default,
-not measured), and never an Avoid road. Where the way round every winding trail on the route is refused, the
-longest winding stretch is planned round once more by itself.</li>
+not measured), and never an Avoid road. Where the way around every winding trail on the route is refused, the
+longest winding stretch is planned around once more by itself.</li>
 <li><strong>Waits and turns:</strong> a wait at a junction counts as the real seconds it is, and each change of
 street 15 seconds, as on Default, plus the time lost braking for it, so a fast ride is chosen as close to real time
 as it can be (owner's choice) (<a href="/about/routing.html#route-time">How a route's time is worked out</a>).</li>
@@ -634,7 +634,7 @@ as it can be (owner's choice) (<a href="/about/routing.html#route-time">How a ro
 """
 
 RT_ROAD = """<h3>Road Bike</h3>
-<p>For a road bike: keeps off gravel, dirt and winding trails where there is a paved way round, makes fewer turns,
+<p>For a road bike: keeps off gravel, dirt and winding trails where there is a paved way around, makes fewer turns,
 and times the ride at a road bike's pace, 15.5 mph [25 km/h]. The traffic slider starts at 40, Balanced, and the
 hills slider in the middle.</p>
 <ul>
@@ -680,8 +680,8 @@ as on Group Ride, and descents steeper than 5% cost too, with two riders' weight
 counts about 15 minutes when RouteMaker chooses a route, though only 30 seconds of it shows in the time, and its
 routes keep out of them where there is another way. From the next map update a plain, open gate
 not mapped narrower than 4.9 ft [1.5 m] costs nothing, so a tandem route can use a trail with one. Like Cargo Bike,
-it plans round stiles, kissing gates, turnstiles, steps and gaps too narrow to pass, and marks them on the map, once
-the list of barriers is filled in (<a href="/about/routing.html#barriers">Barriers</a>).</li>
+it plans around stiles, kissing gates, turnstiles, steps and gaps too narrow to pass, and marks them on the map
+(<a href="/about/routing.html#barriers">Barriers</a>).</li>
 <li><strong>Turns, surfaces and waits:</strong> each change of street costs 30 seconds, as on Road Bike, because a
 long bike swings wide at every corner. Rough surfaces cost as much as on Cargo Bike. When it chooses between routes,
 a wait at a junction counts twice, because both riders stop and start together, and a sharp turn's extra and the
@@ -701,7 +701,7 @@ within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more).<
 corridors through the trip's middle, such as long trails, and Plan lists any other corridor that works to choose
 from (<a href="/about/architecture.html">Architecture</a>).</li>
 <li><strong>Busy road left:</strong> where the route still rides more than 330 ft [100 m] of heavy-traffic road (LTS
-4 or Avoid) that it could not get round, it is flagged in one line with the warnings, naming the road and its length
+4 or Avoid) that it could not get around, it is flagged in one line with the warnings, naming the road and its length
 (the 330 ft is our default, not measured).</li>
 <li>Surface set to Easy MTB trails lets it use Green and unrated mountain-bike trails too, as on Default, and MTB
 trails up to Level 2, 3 or 4 harder ones.</li>
@@ -745,7 +745,7 @@ RT_GROUP = f"""<h2 id="group">Group ride types</h2>
 <li><strong>Turns and waits:</strong> each change of street counts 30 seconds when choosing a route, against 15 on
 Default. A wait at a junction counts twice when it chooses between routes, because a red light splits the group,
 which then waits to regroup (our default, unmeasured).</li>
-<li><strong>Avoid junctions:</strong> like Mass Ride, it skips a junction rated Avoid where a way round adds no new
+<li><strong>Avoid junctions:</strong> like Mass Ride, it skips a junction rated Avoid where a way around adds no new
 LTS 4 or Avoid road and is at most 1 mi [1.6 km] or 25% longer, whichever is more (our default, not measured).</li>
 <li><strong>Shared paths and dirt:</strong> winding trails count as an LTS 3 street, as on Fast (see Fast for the 0.25
 mi [400 m] minimum and the one re-plan). On Group Ride so does every path shared with people on foot and every
@@ -758,10 +758,10 @@ the whole step, since road tires do not fit dirt (our defaults, not measured).</
 busier one) and takes it by the same rules. It may add a short stretch of LTS 4 road, up to a tenth of the path and
 unpaved distance it takes off the route (our default, not measured), and never an Avoid road. A road at LTS 3.5 is
 not counted as LTS 4 in that trade; it is weighed with the rest of the route.</li>
-<li>Where the first way round still rides over half of those paths and unpaved stretches it is asked once more from
+<li>Where the first way around still rides over half of those paths and unpaved stretches it is asked once more from
 there, and where it cannot leave every path it is asked once more to leave the unpaved ones. Where the first way
-round is taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.
-Where an earlier step had already changed the route, the way round is checked against that route with its paths and
+around is taken and still rides 0.25 mi [400 m] or more of unpaved way, the second ask is for that unpaved way first.
+Where an earlier step had already changed the route, the way around is checked against that route with its paths and
 unpaved stretches counted at these same prices, not as calm trail (Road Bike and Fast: its winding trails). Turns
 count in that choice too.</li>
 <li>The map has no path widths, so wide and narrow paths count alike. With a dirt surface turned on, unpaved
@@ -809,26 +809,26 @@ own setting stays as it was.</li>
 <h3>Private drives and rough paths</h3>
 <ul>
 <li><strong>Private drives:</strong> on every ride type, a driveway or an unnamed service road ridden from end to end
-for 0.2 mi [320 m] or more, with none of your points on it, is treated as a private drive, closed where a way round
-exists. The route is planned once more without it, and a way round that rides no such drive is ridden even where it
-is busier, slower or longer (the answer says how much), up to the ride's own distance limit; where the way round
+for 0.2 mi [320 m] or more, with none of your points on it, is treated as a private drive, closed where a way around
+exists. The route is planned once more without it, and a way around that rides no such drive is ridden even where it
+is busier, slower or longer (the answer says how much), up to the ride's own distance limit; where the way around
 only moves to the next drive along, the route is planned once more without both. Only where neither finds a way
-without one is the drive ridden, at 10 minutes more, as a school's grounds cost, and the answer says so. No way round
+without one is the drive ridden, at 10 minutes more, as a school's grounds cost, and the answer says so. No way around
 anything else adds one. A climb search does not add one. A loop's way back that adds one is not ridden, not even to
 avoid an out-and-back: the way back is planned once more without it, and where that finds none, the route comes back
 by a way without it, even if that is the way it went.</li>
 <li><strong>Rough paths:</strong> on every ride type but Gravel, Mountain Bike and Mountain Goat, and unless Surface
 is set to Easy MTB trails or harder, a rough unpaved path (dirt, grass and the like) counts as about LTS 2.5; where a
 route rides 0.25 mi [400 m] or more of it, the route is planned once more without it and the better kept. The way
-round is also kept where it avoids as much busy road and rough path as it adds in miles, a very high stress junction
+around is also kept where it avoids as much busy road and rough path as it adds in miles, a very high stress junction
 counted once at the weight the longer-route comparison gives it.</li>
 <li><strong>Any unpaved path, at speed:</strong> a ride planned faster than 12.4 mph [20 km/h] (E-bike, Tandem, or
 your own speed set above it) or on a bike that minds its surface (Fast, Cargo Bike, Tandem, Bikeshare, or All paved
 on) also counts each stretch of unpaved path the map knows of, gravel included, as twice its length, and plans once
 more without it from 0.25 mi [400 m]. The 12.4 mph is the router's own pace for a gravel bike.</li>
-<li>A way round any of these is kept only where the route then rides less of what it was planned round, by 0.25 mi
-[400 m] or by half; where the first way round only moves to the next such stretch, the route is planned once more
-without both. A longer way round must also be worth its extra miles, as every longer route must: the busy road it
+<li>A way around any of these is kept only where the route then rides less of what it was planned around, by 0.25 mi
+[400 m] or by half; where the first way around only moves to the next such stretch, the route is planned once more
+without both. A longer way around must also be worth its extra miles, as every longer route must: the busy road it
 avoids weighed against the distance it adds, the 10 minutes of a private drive counting as about that much riding
 already paid for.</li>
 <li>The 0.2 mi, the 0.25 mi, LTS 2.5, the twice and the half are our defaults, not measured.</li>
@@ -1044,8 +1044,7 @@ PATCHES: dict[str, list[tuple]] = {
     "ride-types": [
         ("""ratings</a>.</p>
 """, f"""ratings</a>.</p>
-<p>Roads are rated for Level of Traffic Stress (LTS), from 1, calm enough for most children, to 4, busy fast
-traffic {c(11)}.</p>
+<p>Roads are rated by Level of Traffic Stress (LTS): 1 is calmest, 4 busiest {c(11)}.</p>
 """, 1),
         ("<li>Go shows the four most common first: Default, Novice and Nervous, Bikeshare, and Own Bike +\ntransit.</li>",
          "<li>Go lists your favorites first, then the four most common: Default, Novice and Nervous, Bikeshare, and Own"
@@ -1087,8 +1086,8 @@ minute and how long the group holds each crossing.</p>""", 1),
          "<td>Measured by us in one clip. Probably low.</td>", 1),
         ("<td>The owner's experience. Not measured.</td>", "<td>Our riding experience. Not measured.</td>", 1),
         ("Superseded in the app by the owner's counts.", "Superseded in the app by our counts.", 1),
-        ("A proposal. The range, 100 to 2,000, is the owner's.", "A proposal. The range, 100 to 2,000, is owner's"
-         " choice.", 1),
+        ("A proposal. The range, 100 to 2,000, is the owner's.", "A proposal. The range, 100 to 2,000, is the"
+         " owner's choice.", 1),
         ("<td>Defaults, open for the owner.</td>", "<td>Our defaults, not measured.</td>", 1),
         ("<td>The owner's counts were taken at turns,", "<td>Our counts were taken at turns,", 1),
         ("<td>PRIMARY (Wierbos 2019). Not used by the app.</td>",

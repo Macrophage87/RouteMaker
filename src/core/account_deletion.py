@@ -87,8 +87,8 @@ KEPT = [
     "succeeds if that is later",
 ]
 ON_DEVICE = (
-    "Routes kept for offline use, your settings, your rider and bike weight and the survey spots "
-    "you answered stay in each browser or app you used until you clear its storage."
+    "Offline routes, settings, weight and the survey spots you answered stay in each browser or "
+    "app until you clear its storage."
 )
 BANNED = (
     "A banned account cannot sign in, so it cannot use this page: ask the map's admin on Discord "

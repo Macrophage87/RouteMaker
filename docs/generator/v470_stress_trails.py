@@ -235,7 +235,7 @@ def _cost_fig() -> str:
         "and 2.3 for LTS 4; Group Ride and Mountain Goat 2.9 and 6.3; Default, Gravel, E-bike and Cargo 5.8 and 16; "
         "Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Novice and Nervous 6 and 11; Mass Ride 1 and 1.",
         640, 260, chart(250, 600, 40, 34, False),
-        "The calmer the ride type, the more a busy mile costs, so the longer the way round it will take.",
+        "The calmer the ride type, the more a busy mile costs, so the longer the way around it will take.",
         narrow=(390, narrow),
     )
 
@@ -298,6 +298,19 @@ LITERATURE = sources.repo("docs/stress/literature.md")
 
 
 def _stress(html: str) -> str:
+    # Who may suggest, and when ratings change (the review of 2026-12-22).
+    html = rep(html, "<p>Ratings are updated with each weekly map data update.</p>",
+               "<p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>")
+    html = rep(html, """<p>Signed-in riders can suggest a rating from the road panel, with Suggest a
+    change. Suggestions are reviewed and never applied automatically.</p>""",
+               """<p>Anyone, signed in or not, can suggest a rating from the road panel, with Suggest a
+    change. A person reviews each suggestion; none is applied automatically.</p>""")
+    html = rep(html, """<strong>The data is right but the rating feels wrong</strong>: if you are
+      signed in, use <strong>Suggest a change</strong> in the road panel. Otherwise, tell the
+      person who gave you access to RouteMaker, or use the Discord link in the beta
+      notice""", """<strong>The data is right but the rating feels wrong</strong>: use
+      <strong>Suggest a change</strong> in the road panel, signed in or not, or use the Discord link in the beta
+      notice""")
     # At a glance: LTS spelled out once; two bullets trimmed.
     html = rep(html, "<li>Six levels: LTS 1, which suits children,",
                f"<li>Six levels of traffic stress, on the {LTS_NAME} scale: LTS 1, which suits children,")
@@ -500,7 +513,7 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     html = restructure(
         html, "hazards", "Cobblestones and rails in the road",
         """<p>Some roads have cobblestones or old rails set in the road, such as Georgetown's O and P Streets NW
-    or H Street NE. Routes price them like a busy LTS 4 road, so they use one only when the way round is as
+    or H Street NE. Routes price them like a busy LTS 4 road, so they use one only when the way around is as
     bad. The road keeps its own stress rating.</p>""",
         box_top="""    <ul>
       <li><strong>What counts:</strong> cobbles are OpenStreetMap's <code>surface=sett</code>,
@@ -551,13 +564,13 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
 <tbody>
 <tr><th scope="row">0 to 70</th><td>The router's road weight (Valhalla's <code>use_roads</code>) falls in a straight line from 1.0 to 0.10, so busy roads cost more and more. Default starts at 70.</td></tr>
 <tr><th scope="row">70 to 80</th><td><code>use_roads</code> falls on from 0.10 to 0, the router's strongest setting.</td></tr>
-<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.5 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. There is no cap; the route says how much longer it is.</td></tr>
+<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Novice and Nervous have no such limit. The route says how much longer it is.</td></tr>
 <tr><th scope="row">100</th><td>Routes are ranked by stress first, as described above.</td></tr>
 </tbody>
 </table>
 </div>
     <p>The positions and rates are our defaults, not measured.</p>""")
-    html = rep(html, "it goes round a busy road (the owner's rule).", "it goes round a busy road (owner's choice).")
+    html = rep(html, "it goes round a busy road (the owner's rule).", "it goes around a busy road (owner's choice).")
 
     # Junction warnings: a short plain paragraph and a chart; the detail moves to the box as tables.
     junction_box = f"""    <h3>The cost model</h3>
@@ -606,7 +619,7 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
 </table>
 </div>
     <p>"Giving way" means a stop sign or nothing on your side, a crosswalk alone included, so a signal or an
-    all-way stop nearby can be worth a short way round.</p>
+    all-way stop nearby can be worth a short way around.</p>
     <h3>Time of day</h3>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Junction costs by ride time">
 <table>
@@ -728,6 +741,14 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
 </div>
     <p>The full list, with a link to each source and the reason for each difference, is in
     <a href="{LITERATURE}">Traffic stress: our sources and where we differ</a> (on GitHub).</p>""")
+    html = rep(html, """<p>The scale is Level of Traffic Stress (LTS), a widely used four-level scale for
+    bike riding""", """<p>The scale is Level of Traffic Stress (LTS), a widely used four-level scale""")
+    html = rep(html, """, plus a fifth level of RouteMaker's own called Avoid. Each level below
+    gives the words the road panel and the map legend use.
+    On the map, each level also has its own line width and dash pattern, so the
+    levels can be told apart without color.</p>""", """, plus RouteMaker's own fifth level, Avoid. Below are the words
+    the road panel and legend use. On the map each level also has its own line width and dash, so it reads without
+    color.</p>""")
     return html
 
 
@@ -737,6 +758,10 @@ IMBA_N = 13
 
 
 def _trails(html: str) -> str:
+    html = rep(html, """<li>Gravel and Mountain Goat may also ride unrated trails and the easiest rated ones (Green). So do Default, Trailmaxxing and the other ride types with
+Surface's <a href="#easy-mtb">Easy MTB trails</a>, and up to a harder level with MTB trails up to Level 2, 3 or 4. Other ride types never plan onto a trail, and most route to a point you put on an unrated dirt trail.</li>""",
+               """<li>Gravel and Mountain Goat also ride unrated and Green trails. Other ride types stay off trails unless you
+turn on Surface's <a href="#easy-mtb">Easy MTB trails</a> or MTB trails up to Level 2, 3 or 4.</li>""")
     html = rep(html, 'type, see <a href="/about/ride-types.html#adventure">Adventure ride types</a>.</p>',
                'type, see <a href="/about/ride-types.html">Ride types</a>.</p>')
 
@@ -780,7 +805,8 @@ def _trails(html: str) -> str:
     body = html.index('<div class="more-body">\n', start) + len('<div class="more-body">\n')
     html = html[:body] + "<h3>Trail levels and trail seeking</h3>\n" + html[body:]
     html = rep(html, "<li><strong>Connecting roads:</strong> LTS 1 and 2 freely.",
-               "</ul>\n<h3>Roads between trails</h3>\n<ul>\n<li><strong>Connecting roads:</strong> LTS 1 and 2 freely.")
+               "</ul>\n<h3>Roads between trails</h3>\n<ul>\n<li><strong>Connecting roads:</strong> Level of Traffic Stress"
+               " (LTS) 1 and 2 freely.")
     html = rep(html, "<li><strong>Loop:</strong> plans a loop from your start,",
                "</ul>\n<h3>Loops, wet trails and ending early</h3>\n<ul>\n<li><strong>Loop:</strong> plans a loop from your start,")
     html = rep(html, "<p>In Mountain Bike, trails up to your hardest level are drawn",

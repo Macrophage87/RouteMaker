@@ -113,10 +113,9 @@ HOSTING_TAIL = ", which stores the data only to run the site."
 GARMIN_NO_AI = "Nothing from Garmin is sold, shared, given to AI services, or used to train AI."
 WAHOO_NO_AI = "Nothing from Wahoo is sold, shared, given to AI services, or used to train AI."
 WHERE_YOU_ARE = (
-    "Your location is used on your phone or computer to plan and guide your ride. The server "
-    "keeps no record of where you are, only places you choose to save or share (Home, favorites, "
-    "saved and shared routes, a 311 problem’s spot) and, while you share on a Group or Mass "
-    "Ride, your encrypted dot and alerts for 2 minutes."
+    "Your location is used on your device to plan and guide your ride. The server keeps no "
+    "record of where you are, only places you choose to save or share and, while you share a "
+    "Group or Mass Ride, your encrypted dot and alerts for 2 minutes."
 )
 
 
@@ -136,7 +135,26 @@ def _details(summary: str, items: list[str]) -> str:
 # The encryption in full (Stephen 2026-10-29: "Put the full technical specification in the expand,
 # since nothing is secret except the key"). The code is frontend/src/lib/rideSeal.ts (rides) and
 # config.procrastinate perform_backup (backups); test_privacy_policy checks the numbers against it.
-RIDE_CRYPTO_SUMMARY = "How the encryption works (technical details)"
+RIDE_CRYPTO_SUMMARY = "How sharing and its encryption work (technical details)"
+# Group and Mass Ride: how a ride works, in the technical box with the cryptography.
+RIDE_DETAILS = [
+    "A ride post's Group or Mass Ride link carries its key too, so anyone who can read the post "
+    "can see the dots and alerts of that ride. The server keeps that key with the post, and the "
+    "post keeps it when its route changes; a post changed between Group Ride and Mass Ride gets a "
+    "new one.",
+    "Share ride and Share live make you the ride leader, shown as a dot from the start of your "
+    "ride. On a shared ride, you and anyone who chooses to be shown are shown on or off the route, "
+    "so riders who get separated can find each other. When the ride ends, so does your dot, and "
+    "the next ride asks again (a ride leader is shown again when they ride on).",
+    "Your dot is sent again as soon as you move on from Home or from a spot you stayed in. The "
+    "leader's route and path go about every 2 minutes, and only those with the link see them.",
+    "Speak, the microphone at the top of Send alert, uses your browser's speech recognition: the "
+    "browser's maker (Google for Chrome, Apple for Safari) turns the recording into text. In the "
+    "Android app, the phone's own speech input (Google's on most phones) does. The words stay in "
+    "the box until you tap Send. The microphone in Go's Where to? box works the same way: what "
+    "you say is turned into text there and searched like typed words.",
+]
+
 RIDE_CRYPTO = [
     "The ride's key: 16 random bytes from the browser's cryptographic random source "
     "(crypto.getRandomValues), or, for a ride post's link, from the server's (Python's secrets "
@@ -203,8 +221,8 @@ SECTIONS: list[tuple[str, str]] = [
     (
         "Your location",
         _p(
-            "RouteMaker uses your location only when you ask: Use my location, Ride mode (turn "
-            "by turn directions), and sharing your dot on a Group or Mass Ride."
+            "RouteMaker uses your location only when you ask: Use my location, Ride mode (turn-by-turn "
+            "directions), and sharing your dot on a Group or Mass Ride."
         )
         + _p(
             "In the Android app, location is used while the app is on screen when you ask for "
@@ -259,30 +277,15 @@ SECTIONS: list[tuple[str, str]] = [
                 "read. It still sees when a phone on the ride sends or asks, as for any page.",
                 "The server can read a ride only when it keeps that ride’s key: a ride post’s "
                 "ride, or a ride that an AI assistant app you connected planned or opened.",
-                "A ride post's Group or Mass Ride link carries its key too, so anyone who can "
-                "read the post can see the dots and alerts of that ride. The server keeps that "
-                "key with the post, and the post keeps it when its route changes; a post changed "
-                "between Group Ride and Mass Ride gets a new one.",
-                "Share ride and Share live make you the ride leader, shown as a dot from the start "
-                "of your ride. On a shared ride, you and anyone who chooses to be shown are shown "
-                "on or off the route, so riders who get separated can find each other.",
-                "When the ride ends, so does your dot, and the next ride asks again (a ride leader "
-                "is shown again when they ride on).",
-                "Your dot is not sent while you are within 500 ft (150 m) of the Home you saved, "
-                "or once you have stayed in one spot for over an hour; it is sent again as soon "
-                "as you move on.",
-                "As leader, your phone also sends the route you are riding and the path you have "
-                "ridden, without its first 650 ft (200 m), about every 2 minutes. The server keeps "
-                "each only in memory, for 2 minutes. Only those with your link see it.",
-                "Speak, the microphone at the top of Send alert, uses your browser's speech "
-                "recognition: the browser's maker (Google for Chrome, Apple for Safari) turns the "
-                "recording into text. In the Android app, the phone's own speech input (Google's "
-                "on most phones) does. The words stay in the box until you tap Send.",
-                "The microphone in Go's Where to? box works the same way: what you say is turned "
-                "into text there and searched like typed words.",
+                "Your dot is not sent within 500 ft (150 m) of the Home you saved, or after an "
+                "hour in one spot.",
+                "As leader, your phone also sends your route and the path you have ridden, less "
+                "its first 650 ft (200 m). The server keeps each in memory for 2 minutes.",
+                "Speaking a message or a search uses your browser's or phone's speech "
+                "recognition (Google's or Apple's), not RouteMaker's.",
             ]
         )
-        + _details(RIDE_CRYPTO_SUMMARY, RIDE_CRYPTO),
+        + _details(RIDE_CRYPTO_SUMMARY, RIDE_DETAILS + RIDE_CRYPTO),
     ),
     (
         "If you sign in",
@@ -448,20 +451,15 @@ SECTIONS: list[tuple[str, str]] = [
                 "as a one-way code, deleted within 2 days.",
                 "A survey spot is a road riders are asked to check. An answer keeps the spot, the "
                 "day, your answers and a time range such as AM rush, never the time or your "
-                "account.",
-                "One answer per spot a day: a one-way code of your account and the spot, deleted "
-                "within 2 days, stops a second answer.",
+                "account. A one-way code of your account and the spot, deleted within 2 days, "
+                "stops a second answer the same day.",
                 "Each night an AI rater (Anthropic's Claude) reads a spot's recent answers, with "
                 "no account, and may re-rate the road. Where a second check agrees, the new "
                 "rating goes on the map.",
                 "A snow or ice report keeps the spot (to about 3 ft, 1 m), the day (never the "
                 "time) and the level you picked, and no account, signed in or not.",
-                "For a week, every rider sees a report on the map, to about 36 ft (11 m), with its "
-                "level and its age in days. Routes near it cost more, less each day; a report from "
-                "today or yesterday plans a route through it for ice.",
-                "For two years, a spot reported on several days counts a little as a place that "
-                "ices; then the reports are deleted. A report that the spot is clear marks it "
-                "cleared and takes it off the map.",
+                "For a week, every rider sees a report on the map, to about 36 ft (11 m). Reports "
+                "are deleted after two years.",
                 "Opening the report menu sends your spot once, to see whether there is a report "
                 "to clear; it is not kept.",
                 "The 311 log keeps each problem you log: what it is, the road’s name, its GPS "
@@ -479,8 +477,14 @@ SECTIONS: list[tuple[str, str]] = [
             ]
         )
         + _details(
-            "How repeat snow and ice reports are counted (technical details)",
+            "Snow and ice reports (technical details)",
             [
+                "A report shows with its level and its age in days. Routes near it cost more, "
+                "less each day; a report from today or yesterday plans a route through it for "
+                "ice.",
+                "For two years, a spot reported on several days counts a little as a place that "
+                "ices; then the reports are deleted. A report that the spot is clear marks it "
+                "cleared and takes it off the map.",
                 "The app sends a random mark it makes each time it opens, so that two reports "
                 "of one spot from one phone on one day count once.",
                 "The server keeps only a one-way digest of that mark and the report's own "
@@ -563,7 +567,7 @@ SECTIONS: list[tuple[str, str]] = [
             [
                 "your settings, Home, weight, offline routes, 311 log and which survey spots you "
                 "answered;",
-                "your last location, to about 0.6 mi (1 km), so the map opens there; it is never "
+                "your last location, to about 0.7 mi (1.1 km), so the map opens there; it is never "
                 "sent;",
                 "the last few places you picked in search, for 30 days after each was last picked;",
                 "while you are signed in, a copy of your account's Home, Work and favorites, for "

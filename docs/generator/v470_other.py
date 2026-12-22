@@ -1,6 +1,6 @@
 """v0.47.0 docs audit fixes (2026-12-22, Stephen: "Send a team to fix all of them"), area: other.
 
-Accuracy fixes from /mnt/project-files/reports/docs-code-audit-2026-12-22/ and the owner's writing
+Accuracy fixes from the 2026-12-22 docs audit's reports and the owner's writing
 standard: each section a short plain paragraph, a diagram where it helps, and an expand box with full
 technical detail and numbered citations.
 
@@ -244,8 +244,9 @@ by a reviewer.</li>
 the Fairfax County Park Authority's park alerts, county public works pages, FDOT District One RoadWatch in Southwest
 Florida, WV511 and PennDOT District 9 detours. Only a page whose text changed is read again. Each closure it finds is
 placed on the map with OpenStreetMap's place search; one it cannot place is left out, never guessed {c(8)}.</li>
-<li><strong>Never move a route</strong>: DC's TOPS permits and planned work (Plan's Potential closures layer) and
-National Park Service alerts, which are shown as notes.</li>
+<li><strong>Never move a route</strong>: DC's TOPS permits and planned work (Plan's Potential closures layer), and
+National Park Service alerts, shown as park-wide notes. Where the hourly agent can place a closure an alert names,
+that stretch is closed like any other.</li>
 <li>Closed sites, such as military bases and secured federal compounds, are shaded on the map and marked "No public
 access". A route to a point inside one goes to the site's nearest gate.</li>
 <li>More: <a href="/about/routing.html#closures">closures</a>.</li>
@@ -396,6 +397,10 @@ def _ride_groups() -> list[tuple[str, str, int]]:
 
 
 ACCESSIBILITY = [
+    ("""<p>High contrast makes the map and the panels stronger, and the stress map never relies on color
+alone: each level has its own dash pattern and width.</p>""",
+     """<p>High contrast makes the map and the panels stronger. The stress map, which shows each road's Level of Traffic
+Stress (LTS), never relies on color alone: each level has its own dash pattern and width.</p>""", 1),
     ("""<li>All the settings are on the Settings page: in Plan, the last button in the bar at the bottom of the
 planner; in Go, the Settings gear on the top bar.</li>
 <li><strong>Accessibility mode</strong> turns on <strong>High contrast</strong> (stronger lines, text and
