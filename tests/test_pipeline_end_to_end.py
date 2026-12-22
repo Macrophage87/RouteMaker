@@ -181,8 +181,10 @@ def run_pipeline(
     skip: frozenset[Stage] = frozenset(),
     build_id: str | None = None,
     disk_usage=roomy_disk,
+    release: bool = False,
 ):
-    """The weekly task's call, with the binaries stood in for."""
+    """The weekly task's call, with the binaries stood in for. `release`: let go of the
+    classification's data as the worker does (`release_after_classification`)."""
     reference = write_reference_data(
         root,
         urban=urban,
@@ -202,6 +204,7 @@ def run_pipeline(
         reference_dir=reference,
         tiles_dir=root / "tiles",
         elevation_dir=root / "elevation",
+        release_after_classification=release,
         **({"build_id": build_id} if build_id else {}),
     )
     handlers = build_handlers(
@@ -5014,6 +5017,35 @@ def test_baltimore_s_one_way_and_lanes_reach_neither_graph_nor_classifier(states
     assert _segment_traits(context.staging_schema)[100][:3] == (30, 2, False)
     assert any("not used (OWNER-DECISIONS 222)" in d for d in context.road_disagreements[100])
     _assert_graph_and_traits_agree(context, graph)
+
+
+def test_the_worker_lets_go_of_what_no_later_stage_reads_and_stages_the_same_map(states) -> None:
+    """The standing-set lens (2026-12-22): with the worker's release on, the counts before
+    smoothing, the sources and disagreements map and the DC rows go at the end of the stage
+    that last reads them, and the rest after VALIDATE_SEGMENTS; the staged rows and every
+    graph's extract are the ones a run that keeps everything writes."""
+    road = _one_road("primary", name="Test Road", lanes="4")
+    block = street_block(
+        "bal-1",
+        {
+            "agency": "baltimore-centerline",
+            "way": "one",
+            "oneway_with": True,
+            "lanes": {"total": 4},
+            "speed_mph": {"centerline": 30},
+        },
+    )
+    kept, _ = run_pipeline(road, road.parent, roadway=[block], skip=NOT_SWAPPED)
+    assert kept.road_disagreements and kept.road_attr_sources, "the fixture reaches them"
+    traits = _segment_traits(kept.staging_schema)
+    extracts = {v: kept.variant_pbf(v).read_bytes() for v in Variant}
+
+    released, _ = run_pipeline(road, road.parent, roadway=[block], skip=NOT_SWAPPED, release=True)
+    assert _segment_traits(released.staging_schema) == traits
+    assert {v: released.variant_pbf(v).read_bytes() for v in Variant} == extracts
+    for name in ("aadt_raw_by_way", "road_attr_sources", "road_disagreements", "formula_by_way"):
+        assert getattr(released, name) == {}, name
+    assert released.dc_report_rows == [] and released.ways == []
 
 
 @pytest.mark.parametrize(

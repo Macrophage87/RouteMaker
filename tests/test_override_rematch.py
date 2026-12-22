@@ -745,7 +745,13 @@ def test_load_approved_attaches_the_fixtures_fingerprints() -> None:
             return self
 
         def order_by(self, *args):
-            return self.rows
+            return self
+
+        def only(self, *fields):
+            return self
+
+        def iterator(self, chunk_size=None):
+            return iter(self.rows)
 
     class Model:
         objects = Query([Row("stress", 424993005), Row("access", 50426889), Row("stress", 1)])

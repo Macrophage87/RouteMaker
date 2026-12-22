@@ -297,6 +297,30 @@ def test_slices_cover_the_range_in_order_without_gaps() -> None:
             assert len(parts) == min(pieces, count)
 
 
+def test_run_apart_runs_the_task_in_a_child_and_hands_its_answer_back(monkeypatch) -> None:
+    # Even on a host of one core: the point is the child's memory, not its speed.
+    monkeypatch.setattr(forked, "RUN_APART", True)
+    parent = os.getpid()
+    answer = forked.run_apart(lambda: (os.getpid(), {"facts": [1, 2.5, None]}))
+    assert answer[0] != parent
+    assert answer[1] == {"facts": [1, 2.5, None]}
+
+
+def test_run_apart_passes_a_childs_error_on(monkeypatch) -> None:
+    monkeypatch.setattr(forked, "RUN_APART", True)
+
+    def fails():
+        raise ValueError("no facts")
+
+    with pytest.raises(ValueError, match="no facts"):
+        forked.run_apart(fails)
+
+
+def test_run_apart_runs_here_when_turned_off(monkeypatch) -> None:
+    monkeypatch.setattr(forked, "RUN_APART", False)
+    assert forked.run_apart(os.getpid) == os.getpid()
+
+
 def _fails(start: int, stop: int) -> None:
     raise ValueError(f"slice {start}-{stop}")
 
