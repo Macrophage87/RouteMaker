@@ -1215,8 +1215,9 @@ def run_closure_agent(timestamp: int) -> None:
 @app.task(name="run_rerate_agent", queue="maintenance", queueing_lock="run_rerate_agent")
 def run_rerate_agent(timestamp: int) -> None:
     """Rate again, with Claude, the pinned roads whose facts changed and the survey spots riders
-    answered, and keep each answer as a draft (core.rerate_agent). Off, with a run row that says
-    so, where the worker has no Claude credentials. Not retried: the next night is the retry. No
+    answered, keep each answer as a draft, and apply the agreed ones to the map, logged
+    (core.rerate_agent). Off, with a run row that says so, where the worker has no Claude
+    credentials (agreed drafts are still applied). Not retried: the next night is the retry. No
     credential is written to the run row or the log."""
     from core.rerate_agent import run
     from core.runs import record, run_with_deadline
@@ -1226,10 +1227,11 @@ def run_rerate_agent(timestamp: int) -> None:
         row.save(update_fields=["detail"])
 
 
-def facts_check_off() -> bool:
-    """The nightly facts checks fill Review's queue, which lives at home only; the beta sets
-    RATED_FACTS_CHECK_OFF=1 (compose.beta.yaml) so its re-rate agent never spends on them."""
-    return os.environ.get("RATED_FACTS_CHECK_OFF", "") == "1"
+def facts_check_off(switch: str = "RATED_FACTS_CHECK_OFF") -> bool:
+    """A nightly facts check turned off by its switch. The beta runs the road check, which feeds
+    its re-rate agent (the owner, 2026-12-22: agreed drafts go on the map that night), and sets
+    JUNCTION_FACTS_CHECK_OFF=1 (compose.beta.yaml): junction re-rates are run at home."""
+    return os.environ.get(switch, "") == "1"
 
 
 @app.periodic(cron=RATED_FACTS_CHECK_CRON)
@@ -1243,7 +1245,7 @@ def check_rated_facts(timestamp: int) -> None:
 
     with record("check_rated_facts") as row:
         if facts_check_off():
-            row.detail = {"off": "Review lives at home"}
+            row.detail = {"off": "RATED_FACTS_CHECK_OFF"}
             row.save(update_fields=["detail"])
             return
         row.detail = run_with_deadline(check, RATED_FACTS_CHECK_TIMEOUT_S, "check_rated_facts")
@@ -1260,8 +1262,8 @@ def check_junction_facts(timestamp: int) -> None:
     from core.runs import record, run_with_deadline
 
     with record("check_junction_facts") as row:
-        if facts_check_off():
-            row.detail = {"off": "Review lives at home"}
+        if facts_check_off("JUNCTION_FACTS_CHECK_OFF"):
+            row.detail = {"off": "junction re-rates run at home"}
             row.save(update_fields=["detail"])
             return
         row.detail = run_with_deadline(

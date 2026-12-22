@@ -18,8 +18,8 @@ import {
   crossingWords,
   crossWords,
   inSentence,
-  isUnnamed,
   lineAlong,
+  saysNothing,
   snap,
   startState,
   step,
@@ -99,7 +99,7 @@ export function walkTurnWords(turn: WalkTurn): string {
  * after it.
  */
 export function walkCrossingWords(turn: Pick<WalkTurn, "street" | "control" | "busy" | "slip">): string {
-  const named = turn.street && !isUnnamed(turn.street) ? turn.street : null;
+  const named = turn.street && !saysNothing(turn.street) ? turn.street : null;
   const road = named ? wayWords(named) : null;
   let words: string;
   if (turn.control === "signal") words = road ? t("Cross {road} at the signal.", { road }) : t("Cross at the signal.");

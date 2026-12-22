@@ -125,6 +125,10 @@ ALLOWED_KEYS = frozenset(
         # members with no name, so an agency closure "between" two roads could not be drawn).
         # Only added to a way that has none; never changed or removed.
         "name",
+        # A trail's blaze seen on the spot (the owner's rule, v0.46.0). The map
+        # draws the name in it (trail_routes.own_blaze). Way only; never removed.
+        "trailblazed",
+        "trailblazed:colour",
     }
 )
 # The keys a linked agency page (`source` an https link) may change: who may ride or drive,
@@ -138,6 +142,10 @@ ONEWAY_VALUES = frozenset({"yes", "-1", "no"})
 FOOTWAY_VALUES = frozenset({"sidewalk", "crossing"})
 # A restroom's kind, in OSM's common values (wiki Key:toilets:disposal).
 TOILET_DISPOSAL_VALUES = frozenset({"flush", "chemical", "pitlatrine"})
+# The map's blaze colors (pipeline.schema.BLAZE_COLORS, repeated: this script is stdlib only).
+BLAZE_VALUES = frozenset(
+    {"red", "orange", "yellow", "green", "blue", "purple", "white", "black", "brown", "pink"}
+)
 MAX_KEYS = 4
 
 
@@ -240,6 +248,16 @@ def edit_problem(edit: object) -> str | None:
             return "name may only be added to a way"
         if expect["name"] is not None or changes["name"] is None:
             return "name may only be added where the way has none (expect null, set a name)"
+    blaze_keys = {"trailblazed", "trailblazed:colour"} & set(changes)
+    if blaze_keys:
+        if edit["element"] != "way":
+            return "a blaze may only be set on a way"
+        if any(changes[key] is None for key in blaze_keys):
+            return "a blaze may only be set, never removed"
+        if changes.get("trailblazed", "yes") != "yes":
+            return "trailblazed may only be set to yes"
+        if changes.get("trailblazed:colour", "red") not in BLAZE_VALUES:
+            return f"trailblazed:colour may only be set to one of {sorted(BLAZE_VALUES)}"
     if "toilets:disposal" in changes and changes["toilets:disposal"] not in TOILET_DISPOSAL_VALUES:
         return (
             "a restroom's toilets:disposal may only be set to one of "

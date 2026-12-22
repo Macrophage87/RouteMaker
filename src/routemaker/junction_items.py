@@ -30,10 +30,10 @@ The rules, the export's where it wrote them down (our defaults, unmeasured, othe
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from routemaker.gap_wait import CAR_CLASSES, item_gap_wait_s
+from routemaker.gap_wait import CAR_CLASSES, LANE_FT, item_gap_wait_s
 
 MERGE_M = 30.0
 LINK_M = 60.0
@@ -48,6 +48,39 @@ LINK_CLASSES = {c for c in ROAD_CLASSES if c.endswith("_link")}
 RAMP_CLASSES = {"motorway_link", "trunk_link"}
 MAJOR_CLASSES = {"trunk", "primary", "secondary", "trunk_link", "primary_link", "secondary_link"}
 ROUNDABOUT = {"roundabout", "circular"}
+# Blind entry (Furth et al. 2026, Table 5): a path beside a road crossing a side street. Our
+# defaults, unmeasured: the most a path's bearing may differ from the road's, the most its edge may
+# sit from the road's edge, how far from the road's centerline it crosses, how far back along the
+# path it is read, and a parking lane's width.
+BLIND_PARALLEL_DEG = 20.0
+BLIND_SETBACK_M = 2.5
+BLIND_REACH_M = 30.0
+BLIND_LOOK_M = 10.0
+PARKING_FT = 8.0
+PATH_CLASSES = {"cycleway", "footway", "path"}
+# Car road classes from calmest to busiest (a link as its road). The road a blind-entry path runs
+# beside is tertiary or busier, or rated level BLIND_MAIN_LEVEL or more on the live map; the road
+# it crosses is of a lower class, or of the same class with a level at least 1 lower or a count
+# at most BLIND_COUNT_SHARE of the other's.
+ROAD_RANK = (
+    "living_street",
+    "residential",
+    "unclassified",
+    "tertiary",
+    "secondary",
+    "primary",
+    "trunk",
+)
+BLIND_MAIN_LEVEL = 3
+BLIND_COUNT_SHARE = 0.5
+PARKING_KEYS = (
+    "parking:lane:both",
+    "parking:lane:left",
+    "parking:lane:right",
+    "parking:both",
+    "parking:left",
+    "parking:right",
+)
 # The node tags the raters read (the export's `node_tags` and `approach_tags`).
 NODE_KEYS = (
     "highway",
@@ -79,7 +112,14 @@ WAY_KEYS = (
     "lanes:forward",
     "maxspeed",
     "bicycle",
+    # Read only for `blind_entry`, which no other field uses.
+    "crossing",
+    "crossing:signals",
+    "traffic_calming",
+    *PARKING_KEYS,
 )
+# Node tags kept for `blind_entry` only: the items' `node_tags` and `approach_tags` keep NODE_KEYS.
+BLIND_NODE_KEYS = ("traffic_calming",)
 
 
 @dataclass
@@ -378,6 +418,169 @@ def _rideable_level(leg: dict) -> float | None:
     return max(levels) if levels else None
 
 
+# --- Blind entry ------------------------------------------------------------------------------
+
+
+def _xy(p: tuple[float, float], o: tuple[float, float]) -> tuple[float, float]:
+    """`p` in metres east and north of `o`."""
+    return (p[0] - o[0]) * math.cos(math.radians(o[1])) * 111_320, (p[1] - o[1]) * 110_540
+
+
+def _from_line(p: tuple[float, float], way: Way) -> tuple[float, int, str]:
+    """Metres from `p` to the way's line, the bearing of its nearest stretch, and the way's side
+    ("left" or "right", along the way) `p` is on."""
+    best = (math.inf, 0, "right")
+    for a, b in zip(way.coords, way.coords[1:], strict=False):
+        (ax, ay), (bx, by) = _xy(a, p), _xy(b, p)
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) or 1.0)))
+        side = "left" if dy * ax - dx * ay > 0 else "right"
+        best = min(best, (math.hypot(ax + t * dx, ay + t * dy), bearing(a, b), side))
+    return best
+
+
+def _half_width_m(way: Way, side: str) -> float:
+    """From the road's centerline to its edge on `side`: half its lanes (`lanes`, else the live
+    map's each way, else one each way) at LANE_FT, and PARKING_FT where parking is tagged on that
+    side."""
+    one = _oneway(way.tags) != 0
+    try:
+        lanes = int(way.tags.get("lanes", ""))
+    except ValueError:
+        each = next((v["lanes_each_way"] for v in way.live.values() if v.get("lanes_each_way")), 1)
+        lanes = each * (1 if one else 2)
+
+    def parks(side: str) -> bool:
+        value = way.tags.get(f"parking:{side}") or way.tags.get(f"parking:lane:{side}")
+        return bool(value) and value not in ("no", "no_parking", "no_stopping", "separate")
+
+    parked = parks("both") or parks(side)
+    return (lanes * LANE_FT / 2 + parked * PARKING_FT) * 0.3048
+
+
+def _parallel(a: float, b: float) -> bool:
+    """Bearings within `BLIND_PARALLEL_DEG` of each other, either way along."""
+    d = _apart(a, b)
+    return min(d, 180 - d) <= BLIND_PARALLEL_DEG
+
+
+def _look_back(way: Way, i: int, step: int) -> tuple[float, float] | None:
+    """The path's first node at least `BLIND_LOOK_M` back along it from node index `i` (its end
+    where it is shorter), or None where the path ends at `i`."""
+    k, run = i, 0.0
+    while 0 <= k + step < len(way.nodes) and (k == i or run < BLIND_LOOK_M):
+        run += metres(way.coords[k], way.coords[k + step])
+        k += step
+    return None if k == i else way.coords[k]
+
+
+def _live(way: Way, key: str) -> float | None:
+    values = [v[key] for v in way.live.values() if v.get(key) is not None]
+    return max(values) if values else None
+
+
+def _rank(way: Way) -> int:
+    cls = way.cls.removesuffix("_link")
+    return ROAD_RANK.index(cls) if cls in ROAD_RANK else -1
+
+
+def _busy(main: Way) -> bool:
+    """The road is busy enough for a path beside it to be flagged."""
+    level = _live(main, "level")
+    return _rank(main) >= ROAD_RANK.index("tertiary") or (level or 0) >= BLIND_MAIN_LEVEL
+
+
+def _quieter(crossed: Way, main: Way) -> bool:
+    """`crossed` is the side street of the two: a lower class, or the same class and clearly
+    quieter on the live map."""
+    if _rank(crossed) != _rank(main):
+        return _rank(crossed) < _rank(main)
+    lo, hi = _live(crossed, "level"), _live(main, "level")
+    if lo is not None and hi is not None and lo <= hi - 1:
+        return True
+    lo, hi = _live(crossed, "count"), _live(main, "count")
+    return lo is not None and hi is not None and lo <= hi * BLIND_COUNT_SHARE
+
+
+def _blind_skip(node: int, paths: list[Way], node_tags: Mapping[int, Mapping[str, str]]) -> bool:
+    """A signal for the crossing itself (a pedestrian or bike phase) or a raised crossing."""
+    for tags in [node_tags.get(node) or {}, *(w.tags for w in paths)]:
+        if _signal(tags) or tags.get("crossing:signals") == "yes":
+            return True
+        if tags.get("traffic_calming") == "table":
+            return True
+    return False
+
+
+def blind_entry(
+    nodes: Sequence[int],
+    found: Mapping[int, list[tuple[Way, int]]],
+    node_tags: Mapping[int, Mapping[str, str]],
+    banned_turns: Collection[tuple[int, int]] = (),
+) -> list[dict]:
+    """Bike-open paths that cross a quieter side street (`_quieter`) right beside a busy road
+    (`_busy`; parallel, setback under `BLIND_SETBACK_M` at the crossing and `BLIND_LOOK_M` back)
+    that drivers may turn off into it (no one-way or `no_*` ban against it), unsignalled and not
+    raised (Furth et al. 2026, Table 5). Each {"path_way", "crosses", "beside"}: the path's way and
+    the crossed and parallel roads' names (else ref, else "way <id>")."""
+    drive = CAR_CLASSES - {"motorway", "motorway_link"}
+    roads = {w.id: w for n in nodes for w, _ in found[n] if w.cls in drive and _busy(w)}
+    out: dict[tuple, dict] = {}
+    for node in nodes:
+        here = found[node][0][0].coords[found[node][0][1]]
+        paths = [
+            (w, i) for w, i in found[node] if w.rideable and not w.road and w.cls in PATH_CLASSES
+        ]
+        if not paths or _blind_skip(node, [w for w, _ in paths], node_tags):
+            continue
+        arms = [(w, back) for w, i in paths for s in (1, -1) if (back := _look_back(w, i, s))]
+        # Crossing: the path goes on past the road on both sides, in line.
+        if not any(
+            _apart(bearing(here, a), bearing(here, b)) >= 140
+            for k, (_, a) in enumerate(arms)
+            for _, b in arms[k + 1 :]
+        ):
+            continue
+        for crossed in {w.key() for w, _ in found[node] if w.cls in drive}:
+            sides = [
+                (w, i, s)
+                for w, i in found[node]
+                if w.cls in drive and w.key() == crossed
+                for s in (1, -1)
+                if 0 <= i + s < len(w.nodes)
+            ]
+            if len(sides) < 2:
+                continue  # the road ends at the path: no crossing
+            for main in roads.values():
+                if main.key() == crossed or any(x.id == main.id for x, _ in found[node]):
+                    continue
+                apart, heading, flank = _from_line(here, main)
+                if apart > BLIND_REACH_M:
+                    continue
+                half = _half_width_m(main, flank)
+                # The crossed road's side away from `main`: cars turning off it go that way.
+                side, i, s = max(sides, key=lambda a: _from_line(a[0].coords[a[1] + a[2]], main)[0])
+                if not _quieter(side, main):
+                    continue
+                if _oneway(side.tags) == -s:
+                    continue  # one-way toward the main road
+                if any((main.id, r.id) in banned_turns for r, _, _ in sides):
+                    continue
+                beside = [
+                    w
+                    for w, back in arms
+                    if _parallel(bearing(here, back), heading)
+                    and max(apart, _from_line(back, main)[0]) - half < BLIND_SETBACK_M
+                ]
+                if beside:
+                    name = main.tags.get("name") or main.tags.get("ref") or f"way {main.id}"
+                    tags = side.tags
+                    crossing = tags.get("name") or tags.get("ref") or f"way {side.id}"
+                    entry = {"path_way": beside[0].id, "crosses": crossing, "beside": name}
+                    out.setdefault((entry["path_way"], crossed, name.lower()), entry)
+    return [out[k] for k in sorted(out, key=str)]
+
+
 def item_of(
     nodes: Sequence[int],
     found: Mapping[int, list[tuple[Way, int]]],
@@ -386,9 +589,10 @@ def item_of(
     beacon: bool = False,
     state: str | None = None,
     area: str | None = None,
+    banned_turns: Collection[tuple[int, int]] = (),
 ) -> dict:
     """One junction's rater item, in the 2026-11-14 export's shape (its README), with the
-    Florida run's `through_lanes_each_way` and `gap_wait_s`."""
+    Florida run's `through_lanes_each_way`, `gap_wait_s` and `blind_entry`."""
     inside = set(nodes)
     arms = [
         _arm(way, node, direction, heading, approach, inside)
@@ -447,6 +651,7 @@ def item_of(
         "legs_count_all": len(legs),
     }
     item["gap_wait_s"] = item_gap_wait_s(item)
+    item["blind_entry"] = blind_entry(nodes, found, node_tags, banned_turns)
     return item
 
 
