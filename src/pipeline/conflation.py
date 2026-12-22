@@ -32,10 +32,13 @@ from __future__ import annotations
 
 import functools
 import math
+import pickle
 import re
+from array import array
 from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import chain
 
 from pipeline import forked
 from routemaker import agency_roads, ddot_projects, divided
@@ -108,6 +111,129 @@ def set_workers(count: int, deadline: float | None = None) -> None:
 def _as_sequence(ways):
     """`ways` as something that can be indexed: the list or tuple itself, else a list."""
     return ways if isinstance(ways, (list, tuple)) else list(ways)
+
+
+class _WayView:
+    """The way entries, and what a matcher looks up about each way, as the forked workers
+    read them: way by way, by its number in `ways` (`view[number]`, `view.has`,
+    `view.get`).
+
+    Measured on the rebuild box, four workers took the conflate_volume stage from 11.8 GB
+    to 26.7 GB of anon memory (memory lens, 2026-12-22): fork shares the parent's pages,
+    but a child reading a Python object writes its reference count, and so copies the page
+    the object is on. A way's line is a list of shared (lon, lat) tuples of float objects
+    built as the extract was read, strewn across nearly every page of the ~11 GB heap
+    among the ways' node ids and tags, so each child copied the pages of every way it
+    measured - all of the heap between the children, and more for the pages two children
+    both touched. A lookup of a way's id in a set or dict built from the ways' own ids
+    copies its page too (CPython increfs the stored key it compares an equal one with).
+    `gc.freeze` (`pipeline.forked`) keeps the collector off those pages; it cannot keep
+    the reference counts off them.
+
+    So when the slices will be forked (`forked.will_fork`), the parent packs what the
+    children read into flat arrays first, holding no Python object per way: the ids
+    (`array('q')`), the trail flags and each set's membership (`bytearray`), the lines'
+    coordinates (`array('d')`, doubles, which hold a float exactly) and, for a mapping,
+    each way's value as an index into one fresh copy of its distinct values. A child
+    builds each way's entry from them, in its own memory, as it measures it, and reads
+    nothing of the extract's ways at all. The answers are the same values - the same
+    floats, the same ids, equal names - measured by the same code, so the result is the
+    serial one bit for bit (`tests/test_conflation_parallel.py`). Without a fork the view
+    reads `ways` and the lookups as they are, the code path the serial tests run.
+    """
+
+    __slots__ = ("_flags", "_ids", "_offsets", "_packed", "_trail", "_values", "_ways", "_xy")
+
+    def __init__(
+        self,
+        ways: Sequence[WayEntry],
+        packed: bool,
+        sets: Mapping[str, Collection[int]] | None = None,
+        maps: Mapping[str, Mapping[int, object] | None] | None = None,
+    ) -> None:
+        self._ways = ways
+        self._packed = packed
+        self._flags: dict[str, object] = dict(sets or {})
+        self._values: dict[str, object] = dict(maps or {})
+        if not packed:
+            return
+        ids = array("q")
+        trail = bytearray()
+        offsets = array("q", [0])
+        xy = array("d")
+        for way_id, coordinates, *rest in ways:
+            ids.append(way_id)
+            trail.append(bool(rest and rest[0]))
+            xy.extend(chain.from_iterable(coordinates))
+            if len(xy) - offsets[-1] != 2 * len(coordinates):
+                raise ValueError(f"way {way_id}: a coordinate is not a (lon, lat) pair")
+            offsets.append(len(xy))
+        self._ids, self._trail, self._offsets, self._xy = ids, trail, offsets, xy
+        for key, members in self._flags.items():
+            self._flags[key] = self._pack_set(members)
+        for key, mapping in self._values.items():
+            self._values[key] = self._pack_map(mapping)
+
+    def _pack_set(self, members: Collection[int]) -> bytearray:
+        return bytearray(way_id in members for way_id in self._ids)
+
+    def _pack_map(self, mapping: Mapping[int, object] | None):
+        if mapping is None:
+            return None
+        slots: dict[object, int] = {}
+        distinct: list[object] = []
+        numbers = array("l")
+        for way_id in self._ids:
+            value = mapping.get(way_id)
+            slot = slots.get(value)
+            if slot is None:
+                slot = slots[value] = len(distinct)
+                distinct.append(value)
+            numbers.append(slot)
+        # A fresh copy, laid out together: the children read these, not the originals.
+        return pickle.loads(pickle.dumps(distinct, pickle.HIGHEST_PROTOCOL)), numbers
+
+    def with_sets(self, **sets: Collection[int]) -> _WayView:
+        """This view with more sets to look ways up in, the lines packed once."""
+        view = _WayView.__new__(_WayView)
+        view._ways, view._packed = self._ways, self._packed
+        view._values = self._values
+        view._flags = dict(self._flags)
+        if self._packed:
+            view._ids, view._trail = self._ids, self._trail
+            view._offsets, view._xy = self._offsets, self._xy
+            for key, members in sets.items():
+                view._flags[key] = self._pack_set(members)
+        else:
+            view._flags.update(sets)
+        return view
+
+    def __len__(self) -> int:
+        return len(self._ways)
+
+    def __getitem__(self, number: int):
+        """The way's entry: (id, line, is a trail) packed, else `ways[number]` itself."""
+        if not self._packed:
+            return self._ways[number]
+        xy = self._xy[self._offsets[number] : self._offsets[number + 1]]
+        line = list(zip(xy[0::2], xy[1::2], strict=True))
+        return self._ids[number], line, bool(self._trail[number])
+
+    def has(self, key: str, number: int, way_id: int) -> bool:
+        """Whether way `number` (id `way_id`) is in the set named `key`."""
+        if self._packed:
+            return bool(self._flags[key][number])  # type: ignore[index]
+        return way_id in self._flags[key]  # type: ignore[operator]
+
+    def get(self, key: str, number: int, way_id: int):
+        """Way `number`'s (id `way_id`) value in the mapping named `key`, else None."""
+        mapping = self._values[key]
+        if mapping is None:
+            return None
+        if self._packed:
+            distinct, numbers = mapping  # type: ignore[misc]
+            return distinct[numbers[number]]
+        return mapping.get(way_id)  # type: ignore[attr-defined]
 
 
 @dataclass(frozen=True)
@@ -702,6 +828,14 @@ def conflate(
 
     nameless = frozenset(name_required)
     ways = _as_sequence(ways)
+    # What the workers read of the ways, packed when they are forked (`_WayView`).
+    freeways = frozenset(freeway)
+    packed = forked.will_fork(len(ways), WORKERS)
+    view = _WayView(
+        ways, packed, sets={"nameless": nameless, "freeway": freeways}, maps={"names": names}
+    )
+    # And the lines' own coordinates, by position, which the workers prepare (`_WayView`).
+    lines = _WayView([(position, f.coordinates) for position, f in enumerate(features)], packed)
 
     # The ways `ways[start:stop]`' candidates, in way order and then the index's, a
     # feature by its position in `features`: a pure measure of each way, so the slices can
@@ -709,9 +843,9 @@ def conflate(
     def measure_ways(start: int, stop: int) -> list:
         found = []
         for number in range(start, stop):
-            way_id, coordinates, *rest = ways[number]
+            way_id, coordinates, *rest = view[number]
             is_trail = rest[0] if rest else False
-            if is_trail or way_id in nameless:
+            if is_trail or view.has("nameless", number, way_id):
                 continue
             way_bearing = _mean_bearing(coordinates)
             if way_bearing is None:
@@ -728,7 +862,7 @@ def conflate(
                 if min(delta, 180.0 - delta) > bearing_tolerance_deg:
                     continue
                 if prepared[position] is None:
-                    prepared[position] = _PreparedFeature(feature.coordinates, max_separation_m)
+                    prepared[position] = _PreparedFeature(lines[position][1], max_separation_m)
                 if probes is None:
                     probes = _probes(coordinates, max_separation_m)
                     box = _bounds(coordinates)
@@ -737,7 +871,7 @@ def conflate(
                 )
                 if overlap < min_overlap:
                     continue
-                if names is not None and not same_road(names.get(way_id), feature):
+                if names is not None and not same_road(view.get("names", number, way_id), feature):
                     continue
                 found.append((overlap, way_id, position, span, mean_distance, ranked))
         return found
@@ -749,7 +883,6 @@ def conflate(
         )
 
     # A freeway's count line goes to the freeway only (FREEWAY_LINES_FREEWAY_ONLY).
-    freeways = frozenset(freeway)
     # A line is a freeway's where a freeway way is its nearest candidate: a street's own line
     # beside a freeway stays the street's.
     nearest: dict[str, tuple[float, bool]] = {}
@@ -849,16 +982,17 @@ def conflate(
     # A feature by its position, for the answers that come back from a forked worker:
     # the same objects there as here, inherited by the fork.
     position_of = {id(feature): position for position, feature in enumerate(features)}
+    along_view = view.with_sets(contested=contested)
 
     # The ways `ways[start:stop]`' counts from the lines they run along, in way order; a
     # pure measure of each way, as `measure_ways` is.
     def along_ways(start: int, stop: int) -> list:
         found = []
         for number in range(start, stop):
-            way_id, coordinates, *rest = ways[number]
+            way_id, coordinates, *rest = along_view[number]
             if (
-                way_id in contested
-                or way_id in nameless
+                along_view.has("contested", number, way_id)
+                or along_view.has("nameless", number, way_id)
                 or (rest and rest[0])
                 or len(coordinates) < 2
             ):
@@ -872,8 +1006,11 @@ def conflate(
                 bearing_tolerance_deg,
                 min_overlap,
                 max_separation_m,
-                skip=frozenset() if way_id in freeways else freeway_lines,
-                keep=None if names is None else functools.partial(same_road, names.get(way_id)),
+                skip=frozenset() if along_view.has("freeway", number, way_id) else freeway_lines,
+                lines=lines,
+                keep=None
+                if names is None
+                else functools.partial(same_road, along_view.get("names", number, way_id)),
             )
             if along is not None:
                 chosen, coverage, distance, spans = along
@@ -994,11 +1131,14 @@ def _along_counts(
     max_separation_m: float,
     skip: Collection[str] = frozenset(),
     keep: Callable[[AgencyFeature], bool] | None = None,
+    lines: Sequence[WayEntry] | None = None,
 ) -> tuple[AgencyFeature, float, float, list[tuple[str, tuple[float, float]]]] | None:
     """The count a way left without a candidate would take from the lines it runs along:
     the line, how much of the way they cover, the mean probe distance, and each line's
     stretch to claim; or None. Claims nothing (`conflate` ranks the ways first). `keep`
-    says which lines may count for this way (`conflate`'s `names`)."""
+    says which lines may count for this way (`conflate`'s `names`). `lines` is the lines'
+    coordinates by position as (position, coordinates), as the forked workers read them
+    (`_WayView`); None reads each feature's own."""
     near = [
         position
         for position in index.near(coordinates)
@@ -1015,7 +1155,8 @@ def _along_counts(
     positions: list[list[float]] = [[] for _ in probes]
     for position in near:
         if prepared[position] is None:
-            prepared[position] = _PreparedFeature(features[position].coordinates, max_separation_m)
+            line = features[position].coordinates if lines is None else lines[position][1]
+            prepared[position] = _PreparedFeature(line, max_separation_m)
         measured = prepared[position].measure(probes, box)
         if measured is None:
             continue
@@ -1258,6 +1399,11 @@ def conflate_blocks(
     lines_by_id: dict[int, Sequence[tuple[float, float]]] = {}
 
     ways = _as_sequence(ways)
+    # What the workers read of the ways, packed when they are forked (`_WayView`).
+    packed = forked.will_fork(len(ways), WORKERS)
+    view = _WayView(ways, packed, sets={"required": required, "free": free}, maps={"names": names})
+    # And the blocks' own coordinates, by position, which the workers prepare (`_WayView`).
+    lines = _WayView([(position, f.coordinates) for position, f in enumerate(features)], packed)
 
     # The ways `ways[start:stop]` that match, in way order, as (way number, shares,
     # coverage): a pure measure of each way, so the slices can be measured in forked
@@ -1265,22 +1411,22 @@ def conflate_blocks(
     def measure_ways(start: int, stop: int) -> list:
         found = []
         for number in range(start, stop):
-            way_id, coordinates, *rest = ways[number]
+            way_id, coordinates, *rest = view[number]
             if rest and rest[0]:
                 continue
             if len(coordinates) < 2:
                 continue
-            match = _block_shares(way_id, coordinates)
+            match = _block_shares(number, way_id, coordinates)
             if match is not None:
                 found.append((number, *match))
         return found
 
-    def _block_shares(way_id: int, coordinates: Sequence[tuple[float, float]]):
+    def _block_shares(number: int, way_id: int, coordinates: Sequence[tuple[float, float]]):
         near = index.near(coordinates)
         if not near:
             return None
-        way_name = names.get(way_id)
-        vetoed = veto and way_id not in free
+        way_name = view.get("names", number, way_id)
+        vetoed = veto and not view.has("free", number, way_id)
         probes, headings = _probes_with_headings(coordinates, max_separation_m)
         box = _bounds(coordinates)
 
@@ -1295,13 +1441,14 @@ def conflate_blocks(
         for position in near:
             feature = features[position]
             if prepared[position] is None:
-                prepared[position] = _PreparedFeature(feature.coordinates, max_separation_m)
+                prepared[position] = _PreparedFeature(lines[position][1], max_separation_m)
             measured = prepared[position].measure(probes, box)
             if measured is None:
                 continue
             agrees = names_agree(way_name, feature.facts.name)
             if agrees is not True and (
-                way_id in required or feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+                view.has("required", number, way_id)
+                or feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
             ):
                 continue
             if veto and agrees is False and (vetoed or not _freeway_block(feature)):
@@ -1679,19 +1826,24 @@ def _covered_blocks(
     index = _FeatureIndex([_Line(lines[way_id]) for way_id in ids], tolerance_m)  # type: ignore[list-item]
     prepared: dict[int, _PreparedFeature] = {}
     spacing = max(tolerance_m / 4.0, 1.0)
+    # The matched ways' lines by their position in `ids`, and the blocks' own, packed when
+    # the blocks are measured in forked workers (`_WayView`).
+    packed = forked.will_fork(len(blocks), WORKERS)
+    matched_lines = _WayView([(way_id, lines[way_id]) for way_id in ids], packed)
+    block_lines = _WayView([(n, block.coordinates) for n, block in enumerate(blocks)], packed)
 
     # The covered blocks among `blocks[start:stop]`: each block measured alone, so the
     # slices can be measured in forked workers (`pipeline.forked`).
     def measure_blocks(start: int, stop: int) -> list[str]:
         found = []
         for number in range(start, stop):
-            block = blocks[number]
-            probes, headings = _probes_with_headings(block.coordinates, spacing)
-            box = _bounds(block.coordinates)
+            coordinates = block_lines[number][1]
+            probes, headings = _probes_with_headings(coordinates, spacing)
+            box = _bounds(coordinates)
             along = [False] * len(probes)
-            for position in index.near(block.coordinates):
+            for position in index.near(coordinates):
                 if position not in prepared:
-                    prepared[position] = _PreparedFeature(lines[ids[position]], tolerance_m)
+                    prepared[position] = _PreparedFeature(matched_lines[position][1], tolerance_m)
                 measured = prepared[position].measure(probes, box)
                 if measured is None:
                     continue
@@ -1702,7 +1854,7 @@ def _covered_blocks(
                     if min(delta, 180.0 - delta) <= bearing_tolerance_deg:
                         along[slot] = True
             if sum(along) / len(probes) >= min_coverage:
-                found.append(block.feature_id)
+                found.append(blocks[number].feature_id)
         return found
 
     covered: set[str] = set()
