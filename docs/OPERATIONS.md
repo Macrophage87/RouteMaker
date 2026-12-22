@@ -37,6 +37,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -4220,7 +4221,8 @@ A joined area is more of the home map beyond the home box (`config.settings.COVE
 `routemaker.coverage.joined`): Virginia, pass 1 (the owner, 2026-11-14 and 2026-12-08: with the
 home box, west to -78.76 and south to 37.1: Richmond, Williamsburg, Charlottesville, Winchester,
 Luray; north of 38.2 west to -79.49, Maryland's western tip, since 2026-12-17: Harrisonburg; the
-rest of the state later). It is turned
+rest of the state is its own area, `virginia-rest`, from 2026-12-22: see "Joined areas: all of
+Virginia, West Virginia and the Delmarva"). It is turned
 on like any area, `RM_COVERAGE_AREAS=dc-baltimore,virginia` (with `southwest-florida` too where
 served), the same on the rebuild box, the PC and beta, and only once its first map is built.
 Unlike Southwest Florida its roads join the home area's: its boxes count as the home area, so a
@@ -4330,6 +4332,39 @@ and counts:
             --volume-source penndot --aadt-property CUR_AADT
 
 Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-year` says.
+
+## Joined areas: all of Virginia, West Virginia and the Delmarva
+
+The 2026-12-22 extent (the owner: "the rest of Virginia, including the parts of the map that
+would share a square with West Virginia and the Delmarva peninsula", "All of the delmarva
+peninsula", and of all of West Virginia "Let's do that then"; coverage map
+/mnt/project-files/plans/virginia-rest/coverage-all-wv.png). Three files, each off until its
+first map is built:
+
+- `virginia-rest.json` (VA): the rest of Virginia, four boxes (the strip below 37.1 from
+  Cumberland Gap to Virginia Beach, Southwest Virginia west of -78.76, Highland and Bath west of
+  -79.49, the Eastern Shore). Its own file, not more boxes in `virginia.json`: Virginia is served
+  on the beta already, and growing it would serve this ground before its map is built. Packs:
+  Southwest Virginia, Hampton Roads and Southside, and the Delmarva's Virginia part.
+- `west-virginia.json` (WV): the state west of -79.4 below the Mason-Dixon line and the northern
+  panhandle; its outline is less `western-md-pittsburgh`'s and the two Virginia outlines; the
+  first keeps the counties it holds. Pack: West Virginia.
+- `maryland-delaware.json` (MD, DE): all of Delaware, Maryland's Eastern Shore east of the home
+  box and southern St. Mary's below 38.2. Delaware's extract (`delaware`) is the one download it
+  adds; its law is `state_law` "DE" (21 Del. C. 4169(a)). Packs: Delmarva, and St. Mary's tip in
+  Baltimore and Southern Maryland.
+
+Turned on together, by name, only with a map built from them:
+`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware`
+(with `southwest-florida` too where served). Until then the code changes nothing served. The outlines are drawn by
+/mnt/project-files/plans/virginia-rest/draw_outlines.py from the Census 2023 state file, each
+less the ones before it, so none overlap. As for the other joined areas, rerun
+`install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
+contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
+Not yet built: the DelDOT and WVDOH road adapters, MD SHA counts over the new boxes, closure
+sources and the rest of their 311 sites (plans/virginia-rest/RESEARCH.md). North Carolina,
+Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
+Huntington).
 
 ## When the map grows to a new area
 
@@ -11329,7 +11364,8 @@ Since 2026-12-20 (the owner: "We might want to use larger chunks") the packs, `c
 Virginia (the Beltway and south of the Potomac), Baltimore and Southern Maryland (the home box less
 the others), Frederick to Cumberland (the northwest exurbs, and Western Maryland and West Virginia
 where served), Greater Pittsburgh and Central Virginia and Shenandoah Valley where their joined
-areas are served, and Southwest Florida where served: six at most, each about 15 to 35 MB to
+areas are served, West Virginia, Southwest Virginia, Delmarva, and Hampton Roads and Southside where
+theirs are (2026-12-22), and Southwest Florida where served: ten at most, each about 15 to 35 MB to
 download. A ride opens one pack whole, so none is made larger. Each pack's area is its parts less
 the packs listed before it, so no two overlap; each pack also takes the roads within a mile of
 its border. Each lists the packs of earlier builds it `replaces`, for phones that kept them.

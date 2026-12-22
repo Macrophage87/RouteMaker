@@ -807,10 +807,14 @@ No credit: nothing from these is used.
   and cut to each area's boxes less the home box (`src/config/areas/*-outline.geojson`): the
   state file for Virginia, and the county file for Western Maryland and Pittsburgh (Garrett,
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
-  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built). Pennsylvania's
+  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
+  again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
+  (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
+  /mnt/project-files/plans/virginia-rest/draw_outlines.py). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
-- Dataset: **2023 cartographic boundary files, 1:500,000**: places for Florida, Maryland, Virginia
-  and West Virginia (`cb_2023_<12, 24, 51, 54>_place_500k`), county subdivisions for Pennsylvania
+- Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
+  Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
+  2026-12-22), county subdivisions for Pennsylvania
   (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
@@ -2213,3 +2217,10 @@ boundaries; core/report_log.py).
   Chesterfield, Hanover, Albemarle, Charlottesville, Harrisonburg, Williamsburg, Newport News and
   other parks), placed by their OpenStreetMap outlines as above, read 2026-12-20;
   `src/core/geodata/land-managers-virginia.json`. Links only.
+- **First land managers for the 2026-12-22 areas** (off until built): New River Trail State Park
+  (Virginia State Parks, <https://www.dcr.virginia.gov/state-parks/new-river-trail>) for
+  `virginia-rest`, New River Gorge (NPS, <https://www.nps.gov/neri/planyourvisit/biking.htm>) for
+  `west-virginia`, Tuckahoe State Park (Maryland DNR,
+  <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
+  each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
+  Links only.
