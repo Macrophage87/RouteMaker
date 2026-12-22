@@ -277,6 +277,16 @@
    "file": "2026-12-21-dc-bus-lane-rerate.json",
    "state": "live",
    "note": "45 items of the 2026-12-20 DC note-fact re-rate that lie along DDOT bus lanes, re-rated with DDOT's bus lanes data (hours and direction), plus one New York Ave NW way whose lane is only paint: 61 ways in 46 groups, each retiring its 2026-12-20 row, so it loads after that file. Loaded on the PC with the owner's go (2026-12-21), override ids 1918083-1918143."
+  },
+  {
+   "file": "2026-12-21-dc-bus-lane-followup.json",
+   "state": "live",
+   "note": "Follow-up to the bus-lane re-rate: 11th St NW re-rated with DDOT's January 2025 bus lane camera list (lane both ways), M St SE three-lane ways re-rated without the hold at 4, two H St NW ways in DDOT's bus-lane gap lose the bus-lane claim, notes shortened: 57 rows in 43 groups, each retiring its 2026-12-21 bus-lane row, so it loads after that file. Loaded on the PC with the owner's go (2026-12-22), override ids 1918144-1918200."
+  },
+  {
+   "file": "2026-12-22-moco-five-roads-rerate.json",
+   "state": "live",
+   "note": "Brookville Rd, Georgia Ave in Olney, Woodmont Ave, Tuckerman Lane and Old Georgetown Rd in Montgomery County, re-rated from corrected lane, speed and count facts: 57 ways in 27 groups (23 change level), each retiring its live row, so it loads after the 2026-11-13 md re-rates. Loaded on the PC with the owner's go (2026-12-22), override ids 1918201-1918257."
   }
  ]
 }

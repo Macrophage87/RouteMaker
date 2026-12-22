@@ -243,6 +243,7 @@ finish() { # word message
 		# A held, waiting or failed newer tag leaves the deployed one live: its notes are still due.
 		# A release shipped by hand is nearly always followed by such a tag.
 		case "$word" in deployed | up-to-date | held | waiting | failed) release_notes "$cd_dir/bin/alert.sh" ;; esac
+		case "$word" in deployed | up-to-date | held | waiting | failed) map_notes "$cd_dir/bin/alert.sh" ;; esac
 		case "$word" in deployed | up-to-date) reports_live ;; esac
 	fi
 }
@@ -335,6 +336,67 @@ release_notes() { # alert
 			"$1" clear release-notes "the release notes for $tag are posted"
 		else
 			"$1" send release-notes "$tag" "the release notes for $tag were not posted; tried again at the next pass"
+		fi
+	} >>"$run_log" 2>&1 </dev/null
+	return 0
+}
+# A map release (the owner, 2026-12-22: "for map releases post those to changelog too", "map
+# releases also should trigger data releases", "on github", "with a link between the two"): once
+# per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
+# deployed release: with a token, scripts/beta/data-release.sh first (detached; passes wait for it,
+# a failed one is retried a day later), then the bot's changelog post linking it. The first pass
+# records every map already on disk as posted, but the live one if its notes are here. Missing
+# notes or a failed data release are reported once a day. Never fails the pass.
+map_notes() { # alert
+	local link="$RM_DATA/tiles/standard/current" posted="$RM_STATE/alerts/map-posted"
+	local discord="$RM_STATE/discord" script="$RM_SRC/scripts/discord_reports.py"
+	local dr="$RM_STATE/data-release" build notes day data="" since
+	[ -L "$link" ] || return 0
+	build=$(basename "$(readlink "$link")")
+	[[ $build =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || return 0
+	if [ ! -f "$posted" ]; then
+		mkdir -p "$RM_STATE/alerts"
+		find "$RM_DATA/tiles/standard" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort |
+			{ if [ -f "$RM_SRC/docs/releases/maps/$build.md" ]; then grep -vxF "$build"; else cat; fi; } >"$posted.new"
+		mv "$posted.new" "$posted"
+	fi
+	! grep -qxF "$build" "$posted" || return 0
+	[ -s "$discord/bot-token" ] && [ -s "$discord/changelog-channel" ] && [ -f "$script" ] || return 0
+	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
+	notes="$RM_SRC/docs/releases/maps/$build.md"
+	if [ ! -f "$notes" ]; then
+		[ ! -x "$1" ] || "$1" send map-notes "$build" \
+			"map $build is live on beta, but docs/releases/maps/$build.md is not in the deployed release; its changelog post and data release follow once a release brings it" \
+			>>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	if [ -s "$RM_STATE/github/data-release-token" ]; then
+		data=$(sed -n "s/^$build //p" "$dr/released" 2>/dev/null | tail -n 1)
+		if [ -z "$data" ]; then
+			mkdir -p "$dr"
+			# Running: wait for it. Failed: tell the owner, and try again a day later.
+			flock -n "$dr/lock" true 2>/dev/null || return 0
+			since=$(sed -n "s/^$build //p" "$dr/failed" 2>/dev/null)
+			if [ -n "$since" ]; then
+				[ ! -x "$1" ] || "$1" send data-release "$build" \
+					"the data release for map $build failed; tried again a day later (log: $dr/log)" >>"$run_log" 2>&1 </dev/null
+				[ $(($(date +%s) - since)) -ge 86400 ] || return 0
+			fi
+			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
+			say "map $build: publishing its data release on GitHub (in the background: $dr/log)"
+			RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
+			return 0
+		fi
+		# Says so only after a failure was reported (alert.sh clear).
+		[ ! -x "$1" ] || "$1" clear data-release "the data release for map $build is on GitHub: $data" >>"$run_log" 2>&1 </dev/null
+	fi
+	day=$(TZ=America/New_York date -d "@$(stat -c %Y -- "$link")" +%F)
+	{
+		if timeout 120 "$py" "$script" --dir "$discord" map-changelog "$build" "$notes" --live-date "$day" ${data:+--data "$data"}; then
+			echo "$build" >>"$posted"
+			[ ! -x "$1" ] || "$1" clear map-notes "the map notes for $build are posted"
+		else
+			[ ! -x "$1" ] || "$1" send map-notes "$build" "the map notes for $build were not posted; tried again at the next pass"
 		fi
 	} >>"$run_log" 2>&1 </dev/null
 	return 0

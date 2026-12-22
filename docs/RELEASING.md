@@ -48,7 +48,12 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    says. No dry run first: ship-held makes every check before it changes anything. No tmux
    needed, except with `--map`: a dropped connection never leaves the site down, but with `--map`
    it rolls the deploy back (docs/BETA-RUNBOOK.md, ship-held).
-7. **After.** Make the next release branch from main; open pull requests target it. Once a map
+7. **A map.** The data pull request that follows a map build adds the map's notes,
+   `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
+   is deployed and the map is live on the beta, the agent publishes the map's data release on
+   GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
+   releases").
+8. **After.** Make the next release branch from main; open pull requests target it. Once a map
    swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
    update" sentences it carries are said plainly.
