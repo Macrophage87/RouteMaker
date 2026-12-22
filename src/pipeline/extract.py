@@ -171,6 +171,11 @@ class WayTagTable:
             return self._tags[self._index[at]]
         return default
 
+    def items(self):
+        """(way id, tags) for every way, in id order, as the dict's `items` gave them."""
+        tags, index = self._tags, self._index
+        return ((way_id, tags[index[at]]) for at, way_id in enumerate(self._ids))
+
     def __getstate__(self):
         return self._ids, self._index, self._tags
 
