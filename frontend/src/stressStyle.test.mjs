@@ -17,6 +17,8 @@ import {
   ringLayers,
   mtbTrailLayers,
   mtbOverviewLayers,
+  mtbAreaLayers,
+  MTB_AREA_SOURCE_ID,
   mtbLabelLayers,
   mtbSignLayers,
   trailLabelLayers,
@@ -275,13 +277,17 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const signs = mtbSignLayers("s").map((l) => l.id);
   assert.deepEqual(signs, ["mtb-trail-signs"]);
   assert.deepEqual(ids.slice(-mass.length - 2, -mass.length - 1), signs);
+  // The trail areas' badges (2026-12-20, z7-11) just under the signs.
+  const areas = mtbAreaLayers("s").map((l) => l.id);
+  assert.deepEqual(areas, ["mtb-trail-areas"]);
+  assert.deepEqual(ids.slice(-mass.length - 3, -mass.length - 2), areas);
   // The major trails' names (2026-10-21) over every line, under the mountain-bike signs and names.
   const trailNames = trailLabelLayers("s").map((l) => l.id);
   assert.deepEqual(trailNames, ["trail-name"]);
-  assert.deepEqual(ids.slice(-mass.length - 3, -mass.length - 2), trailNames);
+  assert.deepEqual(ids.slice(-mass.length - 4, -mass.length - 3), trailNames);
   const overview = mtbOverviewLayers("s").map((l) => l.id);
   assert.deepEqual(ids.slice(mtb.length, mtb.length + 1), overview, "Mountain Bike's zoomed-out line (2026-10-28), over the trail layer's and under every routable line");
-  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...signs, ...names, ...mass].sort(), "each layer once");
+  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...areas, ...signs, ...names, ...mass].sort(), "each layer once");
   // A half step's outline under its dash, both over every tier line (458).
   for (let tier = 1; tier <= 4; tier++) assert.ok(ids.indexOf(`stress-half-outline-${tier}`) < ids.indexOf(`stress-half-${tier}`));
   // The mountain-bike layer under everything, so every routable line draws over it.
@@ -310,8 +316,10 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const busyIds = [...busyRails, ...casings, ...tiers, ...marks, ...halves].filter((id) => busyRails.includes(id) || tierOf(id) >= 3);
   const calmIds = [...calmRails, ...casings, ...tiers, ...marks, ...halves].filter((id) => calmRails.includes(id) || tierOf(id) < 3);
   assert.ok(Math.max(...at(busyIds)) < Math.min(...at(calmIds)), "every busy road's layer under every calm way's: a path is not cut by the road it crosses");
-  // Every stress-map layer reads the source it is given; the Mass Ride layers read their own tiles (core/mass_tiles.py), and the hazards' rails their own GeoJSON (part 3).
-  for (const layer of stressOverlayLayers("s")) assert.equal(layer.source, mass.includes(layer.id) ? (layer.id.startsWith("mass-hazard-") ? "mass-hazards" : "mass") : "s");
+  // Every stress-map layer reads the source it is given; the Mass Ride layers read their own tiles (core/mass_tiles.py), and the hazards' rails their own GeoJSON (part 3);
+  // the trail areas' badges their own GeoJSON too (lib/mtbAreas.ts).
+  const own = (id) => (id === MTB_AREA_SOURCE_ID ? MTB_AREA_SOURCE_ID : mass.includes(id) ? (id.startsWith("mass-hazard-") ? "mass-hazards" : "mass") : "s");
+  for (const layer of stressOverlayLayers("s")) assert.equal(layer.source, own(layer.id));
 });
 
 test("the ring (OWNER-DECISIONS 371) is drawn on paved and unknown-surface roads only, never on an unpaved one", () => {
@@ -477,6 +485,8 @@ test("stressFilters covers every overlay layer, and a style with them validates"
       mass: { type: "vector", tiles: ["https://example.test/mass/{z}/{x}/{y}.pbf"] },
       // The approved rider-marked hazards (massStyle.js hazardLayers): a GeoJSON source of their own.
       "mass-hazards": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      // The trail areas' badges (lib/mtbAreas.ts).
+      [MTB_AREA_SOURCE_ID]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     },
     layers: stressOverlayLayers("stress", "weekday_rush"),
   };

@@ -327,7 +327,7 @@ test("Detour's rows: each Ride here is described by its row, so the nearest wate
 });
 
 test("Roam outside the map says so, not a road or Start riding; blocked, it ends and Go says why (P11)", async () => {
-  assert.equal(OUTSIDE_MAP, "Outside the map (DC to Baltimore)");
+  assert.equal(OUTSIDE_MAP, "Outside the map");
   const { readFileSync } = await import("node:fs");
   const roam = readFileSync(new URL("../RoamMode.tsx", import.meta.url), "utf8");
   assert.match(roam, /\{outside \? OUTSIDE_MAP : roads === null \? NO_ROAD_YET : on \? on\.name : NO_NAMED_ROAD\}/);

@@ -353,6 +353,15 @@ export function goFollowTo(start: GoStart, fix: { point: [number, number]; accur
 }
 
 /**
+ * Whether Go looks its start up again because the last fix was outside the map (the owner, 2026-12-21: "Says outside
+ * the region when I'm in Florida", the first fix after a flight). It keeps looking, back in view and every
+ * GO_FOLLOW_MS, so the start (and the notice) follow once the rider is inside an area.
+ */
+export function goOutsideLooksAgain(start: GoStart): boolean {
+  return start.kind === "none" && start.why === "outside";
+}
+
+/**
  * Whether Go looks its start up again when the app comes back into view (the owner, 2026-12-18: "If you travel away from
  * the spot and close the app, it still keeps it"). The follow look-up (GO_FOLLOW_MS) keeps a start's time fresh while
  * Go is in view, so a start older than one follow interval means the app was away and the rider may have moved.

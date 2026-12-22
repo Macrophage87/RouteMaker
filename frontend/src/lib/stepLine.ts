@@ -6,7 +6,7 @@
 import type { DescriptionEntry } from "./api.ts";
 import { cardDistance } from "./format.ts";
 import { t } from "./i18n.ts";
-import { isUnnamed, turnWords, wayWords } from "./navigate.ts";
+import { saysNothing, turnWords, wayWords } from "./navigate.ts";
 import { stressSegments, type BarKey } from "./stressBar.ts";
 
 /** A level's key in the stress bar: "2.5" is the half step after 2. */
@@ -40,7 +40,7 @@ export function stepLine(entry: DescriptionEntry): StepLine | null {
     words = noStop(turnWords(turn.movement, street, turn.stay === true, turn.exit ?? null, turn.toward ?? null));
   } else if (street && !/^this part of the route$/i.test(street.trim())) {
     // "The path" for a path with no name, as a sentence starts.
-    const way = isUnnamed(street) && /path/i.test(street) ? wayWords("path") : wayWords(street);
+    const way = saysNothing(street) && /path/i.test(street) ? wayWords("path") : wayWords(street);
     words = way.charAt(0).toLocaleUpperCase() + way.slice(1);
   }
   if (!words) return null;
