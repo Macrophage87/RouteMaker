@@ -8040,6 +8040,26 @@ TOOLS = [
                             "place": {"type": "integer", "minimum": 0, "default": 0},
                             "alt_text": {"type": "string", "minLength": 1, "maxLength": 300},
                             "caption": {"type": "string", "maxLength": 300},
+                            "data_file": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "description": (
+                                    "Optional: one of this post's files to draw live, with"
+                                    " view. The picture stays as the Image choice."
+                                ),
+                            },
+                            "view": {
+                                "type": "object",
+                                "description": (
+                                    'How to draw data_file. "areas" (GeoJSON polygons) or'
+                                    ' "points": {kind, name, value, bins (ascending lower'
+                                    ' edges), colors ("#rrggbb", one per bin), labels?,'
+                                    ' extra? (up to 4 more properties), unit?}, points also'
+                                    ' size?. "bars" (CSV or JSON rows): {kind, category,'
+                                    ' series: [{key, label, color}], unit?}. At most 8 bins'
+                                    " or series."
+                                ),
+                            },
                         },
                         "required": ["alt_text"],
                     },
