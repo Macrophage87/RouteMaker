@@ -8693,7 +8693,7 @@ export function App() {
                       onChange: changeSurveyOn,
                       status: surveyShown && survey.status === "unavailable" ? SURVEY_UNAVAILABLE : "",
                       // Go: the switch alone (one control per feature); the count and the list are Plan's.
-                      count: !surveyShown || mode === "go" ? "" : me.signed_in ? (surveyMine ? surveyCountText(surveyMine.done.length, surveyMine.count) : "") : SURVEY_SIGN_IN,
+                      count: !surveyShown || mode === "go" ? "" : me.signed_in ? (surveyMine ? surveyCountText(surveyMine.answered, surveyMine.count) : "") : SURVEY_SIGN_IN,
                       near: surveyShown && survey.spots && mode !== "go"
                         ? () => {
                             const c = getMap()?.getCenter();

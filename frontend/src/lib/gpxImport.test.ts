@@ -98,3 +98,46 @@ test("Android's picker gets no filter, so a GPX file labelled application/octet-
   assert.equal(gpxAccept("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36"), GPX_ACCEPT);
   assert.equal(gpxAccept("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"), GPX_ACCEPT);
 });
+
+// A ride recorded on a bike computer and exported: a time, heart rate and cadence on every point, the device and the
+// rider in its metadata, and a link to the ride's page.
+const RECORDED = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="${GPX_NS_11}" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" version="1.1" creator="Edge 530">
+  <metadata>
+    <name>Morning loop</name>
+    <author><name>A Rider</name><email id="rider" domain="example.com"/></author>
+    <link href="https://example.com/activities/123"><text>Ride</text></link>
+    <time>2026-12-20T13:05:00Z</time>
+  </metadata>
+  <wpt lat="38.905" lon="-77.025"><name>Coffee</name><time>2026-12-20T13:30:00Z</time></wpt>
+  <trk>
+    <name>Morning loop</name>
+    <extensions><gpxtpx:Device>Edge</gpxtpx:Device></extensions>
+    <trkseg>
+      <trkpt lat="38.90" lon="-77.03"><ele>12.5</ele><time>2026-12-20T13:05:00Z</time><sat>9</sat><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr><gpxtpx:cad>88</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="38.91" lon="-77.02"><ele>14</ele><time>2026-12-20T13:06:00Z</time><speed>6.1</speed></trkpt>
+      <trkpt lat="38.92" lon="-77.03"><!-- a note --><ele>15</ele><time>2026-12-20T13:07:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
+`;
+
+test("an opened file keeps its line, heights, names and waypoints, and not its times, heart rate or author", async () => {
+  const got = await readGpx(new Blob([RECORDED]));
+  assert.ok(got.ok);
+  const kept = got.plan.verbatim?.text ?? "";
+  for (const gone of ["<time>", "2026-12-20", "hr>", "cad>", "142", "A Rider", "<email", "activities/123", "<sat>", "<speed>", "Device"]) {
+    assert.ok(!kept.includes(gone), gone);
+  }
+  for (const stays of ['<trkpt lat="38.90" lon="-77.03"><ele>12.5</ele></trkpt>', "<name>Coffee</name>", "<name>Morning loop</name>", "<ele>15</ele>"]) {
+    assert.ok(kept.includes(stays), stays);
+  }
+  // Opened again, the kept text is the same route.
+  const again = await readGpx(new Blob([kept]));
+  assert.ok(again.ok);
+  assert.deepEqual(again.plan.verbatim?.track, got.plan.verbatim?.track);
+  assert.deepEqual(again.plan.points, got.plan.points);
+  // A file with nothing to take out is kept byte for byte.
+  const plain = await readGpx(GOOD);
+  assert.ok(plain.ok && plain.plan.verbatim?.text === (await GOOD.text()));
+});

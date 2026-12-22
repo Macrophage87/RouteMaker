@@ -13,7 +13,7 @@ from test_stress_edits import LAT, LON, WAY, addr, make_user, sign_in
 from test_suggestions import live, router
 
 from core import report_log, reviewed_closures, survey_spots, workzones
-from core.models import ReviewedClosure, StressSuggestion, SurveyAnswer, SurveyDone
+from core.models import ReviewedClosure, StressSuggestion, SurveyAnswer, SurveyTally
 from routemaker import workzones as wz
 
 FIXTURES = (live, router)
@@ -150,18 +150,19 @@ def test_a_riders_yes_is_a_report_for_an_admin(permits, client) -> None:
     assert report.suggester is None and "TN1" in report.reason
     assert reviewed_closures.open_reports() == [report]
     assert SurveyAnswer.objects.get().answers == {"road_closed": "closed"}
-    assert shown(rider) == [] and shown(client) == ["permit-TN1"]
+    assert shown(rider) == ["permit-TN1"], "the rider's page, not the server, hides it for them"
     other, other_csrf = client_for(admin=False)
     answer(other, other_csrf, "closed")
     assert StressSuggestion.objects.count() == 1, "one open report a road"
 
 
 @db
-def test_a_riders_no_hides_it_for_them_only(permits, client) -> None:
+def test_a_riders_no_hides_it_on_their_device_only(permits, client) -> None:
     rider, csrf = client_for(admin=False)
     assert answer(rider, csrf, "no").status_code == 200
-    assert shown(rider) == [] and shown(client) == ["permit-TN1"]
-    assert answer(rider, csrf, "no").status_code == 409
+    # The server keeps no list of who answered which spot: the rider's page leaves it out.
+    assert shown(rider) == ["permit-TN1"] and shown(client) == ["permit-TN1"]
+    assert SurveyTally.objects.get().answered == 1
     assert not StressSuggestion.objects.exists() and not ReviewedClosure.objects.exists()
 
 
@@ -170,7 +171,7 @@ def test_an_admins_no_hides_it_for_everyone_for_a_while(permits, client) -> None
     admin, csrf = client_for(admin=True)
     assert answer(admin, csrf, "no").status_code == 200
     assert shown(client) == []
-    assert not SurveyDone.objects.exists()
+    assert not SurveyTally.objects.exists()
     # The hold counts Washington's days (`report_log.today`), not UTC's: a run in the evening
     # there would else still be inside it.
     SurveyAnswer.objects.update(

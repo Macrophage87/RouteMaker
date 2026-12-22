@@ -5,10 +5,11 @@ import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { SurveyCard } from "./SurveyCard.tsx";
 import { SurveySection } from "./app/SurveySection.tsx";
+import { useSurveySpots } from "./app/SurveyOverlay.tsx";
 import { RideSummaryCard } from "./RideSummaryCard.tsx";
 import { statsStart } from "./lib/rideStats.ts";
 import { setLanguageForTest } from "./lib/i18n.ts";
-import { spotsNear, spotsPassed, surveyIcon, type SurveyMine, type SurveySpot } from "./lib/surveySpots.ts";
+import { spotsNear, spotsPassed, surveyIcon, SURVEY_DONE_KEY, type SurveyMine, type SurveySpot } from "./lib/surveySpots.ts";
 
 const spot: SurveySpot = { id: "s101", road: "Ohio Drive Southwest", lon: -77.03, lat: 38.87 };
 const QUESTIONS = [
@@ -16,7 +17,7 @@ const QUESTIONS = [
   { key: "traffic", text: "How busy was it?", options: [{ value: "quiet", label: "Quiet: a car now and then" }, { value: "not_sure", label: "Not sure" }] },
 ];
 
-function server(answer: { status: number; body?: unknown } = { status: 200, body: { done: ["s101"], count: 1 } }) {
+function server(answer: { status: number; body?: unknown } = { status: 200, body: { answered: 1, count: 1, done: [] } }) {
   const sent: { url: string; body: unknown }[] = [];
   const fetcher = async (url: string, init?: RequestInit) => {
     if (url.endsWith("/questions")) return new Response(JSON.stringify({ questions: QUESTIONS }), { status: 200 });
@@ -86,14 +87,14 @@ test("a sent answer says thanks and hands back the rider's count; skipped questi
   await click(screen.button("Send"));
   await settle();
   assert.deepEqual(sent[0].body, { spot: "s101", answers: { when: "today" } });
-  assert.deepEqual(got, [{ done: ["s101"], count: 1 }]);
+  assert.deepEqual(got, [{ answered: 1, count: 1, done: [] }]);
   assert.match(screen.text(), /Thanks\. Your answers will help rate this road\./);
   assert.equal(screen.all("button", "Send").length, 0, "answered once");
   await click(screen.button("Done"));
   assert.deepEqual(closed, [true], "Done after a send lets the next spot passed follow");
 });
 
-async function permitCard(reply: { done: string[]; count: number; closed?: boolean }) {
+async function permitCard(reply: SurveyMine & { done?: string[] }) {
   const permit: SurveySpot = { id: "permit-TN1", road: "Oak Street", lon: -77.03, lat: 38.9 };
   const sent: unknown[] = [];
   const fetcher = async (url: string, init?: RequestInit) => {
@@ -123,7 +124,7 @@ async function answerPermit(screen: Awaited<ReturnType<typeof render>>, said: Pe
 }
 
 test("a long road-closure permit's spot asks only whether the road is closed, and needs an answer", async () => {
-  const { screen, sent } = await permitCard({ done: ["permit-TN1"], count: 0 });
+  const { screen, sent } = await permitCard({ answered: 1, count: 0, done: [] });
   assert.match(screen.text(), /Is this road closed\?/);
   assert.doesNotMatch(screen.text(), /When were you last here\?/);
   await click(screen.button("Send"));
@@ -136,7 +137,7 @@ test("a long road-closure permit's spot asks only whether the road is closed, an
 });
 
 test("a permit spot's thanks: an admin's Fully closed says the road is closed now; an open road just thanks", async () => {
-  const admin = await permitCard({ done: [], count: 0, closed: true });
+  const admin = await permitCard({ answered: 0, count: 0, done: [], closed: true });
   await answerPermit(admin.screen, "Fully closed");
   assert.match(admin.screen.text(), /Thanks\. It's closed for routing now\./);
   await admin.screen.unmount();
@@ -145,7 +146,7 @@ test("a permit spot's thanks: an admin's Fully closed says the road is closed no
     ["Debris, no delays", "debris"],
     ["Open, with delays", "delays"],
   ] as const) {
-    const open = await permitCard({ done: ["permit-TN1"], count: 0 });
+    const open = await permitCard({ answered: 1, count: 0, done: [] });
     await answerPermit(open.screen, said);
     assert.deepEqual(open.sent, [{ spot: "permit-TN1", answers: { road_closed: value } }]);
     assert.match(open.screen.text(), /Thanks\./);
@@ -155,7 +156,7 @@ test("a permit spot's thanks: an admin's Fully closed says the road is closed no
 });
 
 test("the permit question offers its four short answers, in order", async () => {
-  const { screen } = await permitCard({ done: [], count: 0 });
+  const { screen } = await permitCard({ answered: 1, count: 0, done: [] });
   assert.deepEqual(
     screen.all("radio").map((r) => r.closest("label")?.textContent),
     ["Fully open", "Debris, no delays", "Open, with delays", "Fully closed"],
@@ -174,6 +175,38 @@ test("a spot already answered says so", async () => {
   await click(screen.button("Send"));
   await settle();
   assert.match(screen.text(), /You've already answered this spot\./);
+});
+
+function SpotList() {
+  const { spots } = useSurveySpots(true, "", "in");
+  return <ul>{spots?.map((s) => <li key={s.id}>{s.road}</li>)}</ul>;
+}
+
+test("an answered spot leaves the map on this device; the answer sends only the spot and the answers", async () => {
+  localStorage.removeItem(SURVEY_DONE_KEY);
+  const other: SurveySpot = { id: "s202", road: "4th Street Northeast", lon: -77.0, lat: 38.93 };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ spots: [spot, other] }), { status: 200 })) as typeof fetch;
+  try {
+    const before = await render(<SpotList />);
+    await settle();
+    assert.match(before.text(), /Ohio Drive Southwest/);
+    assert.match(before.text(), /4th Street Northeast/);
+    await before.unmount();
+    const { screen, sent } = await card();
+    await click(screen.get("radio", "Today"));
+    await click(screen.button("Send"));
+    await settle();
+    assert.deepEqual(sent[0].body, { spot: "s101", answers: { when: "today" } });
+    await screen.unmount();
+    const after = await render(<SpotList />);
+    await settle();
+    assert.doesNotMatch(after.text(), /Ohio Drive Southwest/, "answered here: no longer marked");
+    assert.match(after.text(), /4th Street Northeast/);
+  } finally {
+    globalThis.fetch = real;
+    localStorage.removeItem(SURVEY_DONE_KEY);
+  }
 });
 
 test("signed out, the card asks the rider to sign in and has no questions", async () => {
@@ -330,7 +363,7 @@ test("no Skip while an answer is on its way, and a late reply for the last spot 
   await settle();
   assert.ok(screen.dialog("Survey: 4th Street Northeast"));
   assert.ok(screen.button("Skip"), "the next spot can be skipped");
-  await act(async () => reply(new Response(JSON.stringify({ done: ["s101"], count: 1 }), { status: 200 })));
+  await act(async () => reply(new Response(JSON.stringify({ answered: 1, count: 1, done: [] }), { status: 200 })));
   await settle();
   assert.deepEqual(got, ["s101"], "the answer kept still takes the first spot off the map");
   assert.ok(screen.get("radio", "Today"), "the next spot still asks its questions");
