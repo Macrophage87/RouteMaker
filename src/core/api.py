@@ -12292,7 +12292,7 @@ class CategoryOut(Schema):
 class CurrentOut(Schema):
     step: float = Field(description="The road's level now, half steps included.")
     words: str
-    source: Literal["classifier", "file", "admin", "panel"]
+    source: Literal["classifier", "file", "admin", "panel", "agent"]
     at_least: bool
     category: str | None = None
     public_note: str | None = None

@@ -451,6 +451,8 @@ services:
       # by the owner's bot: its token (a secret; empty, nothing is posted) and the channel.
       CLOSURE_FEED_BOT_TOKEN: ${CLOSURE_FEED_BOT_TOKEN:-}
       CLOSURE_FEED_CHANNEL: ${CLOSURE_FEED_CHANNEL:-closure-feed}
+      # The re-rate agent's rating changes, by the same bot (v0.46.0, core.rating_feed).
+      RATING_CHANGES_CHANNEL: ${RATING_CHANGES_CHANNEL:-rating-changes}
       # The public site's address for the feed's map links (the api's own, not a secret).
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
     volumes:
