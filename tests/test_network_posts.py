@@ -662,22 +662,68 @@ def test_a_body_has_subheadings_bullets_and_paragraphs_all_escaped() -> None:
     assert network_posts._body("") == ""
 
 
-def test_a_body_links_to_posts_and_https_pages_and_leaves_other_targets_as_text() -> None:
-    body = (
-        "See [DC <b>gaps</b>](/network/dc-low-stress-network-barriers#calvert-st)."
-        "\n- [MoCo](https://example.org/a?b=1&c=2)\n"
-        "- [x](javascript:alert(1)) [y](http://example.org) [z](/routes/r) [w](network/a)"
+@pytest.mark.parametrize(
+    ("body", "html"),
+    [
+        (
+            "See [DC <b>gaps</b>](/network/dc-low-stress-network-barriers#calvert-st).",
+            '<p>See <a href="/network/dc-low-stress-network-barriers#calvert-st">'
+            "DC &lt;b&gt;gaps&lt;/b&gt;</a>.</p>",
+        ),
+        (
+            "- [MoCo](https://example.org/a?b=1&c=2)",
+            '<ul><li><a href="https://example.org/a?b=1&amp;c=2" rel="noopener">MoCo</a></li></ul>',
+        ),
+        (
+            '[a](https://x.org/"onmouseover=1)',
+            '<p><a href="https://x.org/&quot;onmouseover=1" rel="noopener">a</a></p>',
+        ),
+        # A subheading's link is a link too.
+        (
+            "## See [DC](/network/dc-gaps)",
+            '<h3>See <a href="/network/dc-gaps">DC</a></h3>',
+        ),
+        # One level of balanced parentheses stays in the address.
+        (
+            "[Foo](https://en.wikipedia.org/wiki/Foo_(bar))",
+            '<p><a href="https://en.wikipedia.org/wiki/Foo_(bar)" rel="noopener">Foo</a></p>',
+        ),
+        # Any other target stays as typed.
+        ("[x](javascript:alert(1))", "<p>[x](javascript:alert(1))</p>"),
+        ("[x](JavaScript:alert(1))", "<p>[x](JavaScript:alert(1))</p>"),
+        ("[y](http://example.org)", "<p>[y](http://example.org)</p>"),
+        ("[z](/routes/r)", "<p>[z](/routes/r)</p>"),
+        ("[w](network/a)", "<p>[w](network/a)</p>"),
+        ("[e](//evil.com)", "<p>[e](//evil.com)</p>"),
+        ("[a](/network/../admin)", "<p>[a](/network/../admin)</p>"),
+        ("[a](/network//evil.com)", "<p>[a](/network//evil.com)</p>"),
+        ("[a](/network/a\\b)", "<p>[a](/network/a\\b)</p>"),
+        ("[a](https://x.org/((a)))", "<p>[a](https://x.org/((a)))</p>"),
+        # Nested brackets: only the inner pair is a link.
+        ("[a [b](/network/c)]", '<p>[a <a href="/network/c">b</a>]</p>'),
+        # A newline inside the brackets ends the line first: no link.
+        ("[a\nb](/network/c)", "<p>[a<br>b](/network/c)</p>"),
+    ],
+)
+def test_a_body_links_to_posts_and_https_pages_and_leaves_other_targets_as_text(
+    body: str, html: str
+) -> None:
+    assert network_posts._body(body) == html
+
+
+def test_a_detour_links_but_a_card_s_level_chips_and_trips_stay_text() -> None:
+    section = NetworkPostSection(
+        heading="Calvert St",
+        level="[Busy](/network/a)",
+        chips=["[c](/network/b)"],
+        trips="[t](/network/c)",
+        detour="Via [Woodley Rd](/network/woodley)",
     )
-    assert network_posts._body(body) == (
-        '<p>See <a href="/network/dc-low-stress-network-barriers#calvert-st">'
-        "DC &lt;b&gt;gaps&lt;/b&gt;</a>.</p>"
-        '<ul><li><a href="https://example.org/a?b=1&amp;c=2" rel="noopener">MoCo</a></li>'
-        "<li>[x](javascript:alert(1)) [y](http://example.org) [z](/routes/r)"
-        " [w](network/a)</li></ul>"
-    )
-    assert network_posts._body('[a](https://x.org/"onmouseover=1)') == (
-        '<p><a href="https://x.org/&quot;onmouseover=1" rel="noopener">a</a></p>'
-    )
+    card = network_posts._card(section, "calvert-st", "")
+    assert 'Via <a href="/network/woodley">Woodley Rd</a></p>' in card
+    assert '<span class="fact level">[Busy](/network/a)</span>' in card
+    assert '<span class="fact">[c](/network/b)</span>' in card
+    assert '<span class="trips">[t](/network/c)</span>' in card
 
 
 @db

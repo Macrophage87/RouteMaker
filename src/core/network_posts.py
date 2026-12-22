@@ -14,8 +14,7 @@ draft (instance admins only), published (listed), unlisted (link only, noindex) 
 (410). Bodies are plain text, escaped, with two marks (`_body`): a line "## X" is a subheading
 and lines starting "- " a bulleted list. In bodies, the summary and a card's detour,
 `[text](target)` is a link when the target is /network/... or https:// (`_inline`); elsewhere
-(the list, the feed, the link preview, a card's chips) only its text shows (`_words`). Each
-section has an anchor made from its heading (`section_ids`).
+only its text shows (`_words`). Each section has an anchor made from its heading (`section_ids`).
 
 The headline map (the owner, 2026-12-13: "Have the headline show all the sections, but make it a
 zoomable, clickable map that will take you to that particular section's info") and its ranked
@@ -68,6 +67,7 @@ from .route_posts import (
     WITHDRAWN,
     _date,
     _frame,
+    _paragraphs,
     _plain,
     _respond,
     _text,
@@ -361,9 +361,13 @@ def keep_file(item, data: bytes, *, only_if=None) -> bool:
 # ---- Sections: words, anchors and map shapes ----
 
 
-# An inline link (`_inline`): `[text](target)`, the target a post's path (/network/..., #anchor
-# allowed) or an https:// address; any other is left as typed.
-LINK_RE = re.compile(r"\[([^\[\]\n]+)\]\((/network/[^\s()]*|https://[^\s()]+)\)")
+# An inline link (`_inline`): `[text](target)`, the target a post's path (/network/<slug>, an
+# #anchor allowed) or an https:// address, with at most one level of balanced parentheses (as
+# Wikipedia's Foo_(bar)); any other is left as typed.
+LINK_RE = re.compile(
+    r"\[([^\[\]\n]+)\]"
+    r"\((/network/[a-z0-9-]*(?:#[a-z0-9-]+)?|https://(?:[^\s()]|\([^\s()]*\))+)\)"
+)
 
 
 def _inline(text: str) -> str:
@@ -382,14 +386,6 @@ def _inline(text: str) -> str:
 def _words(text: str) -> str:
     """Plain text with each `[text](target)` link (LINK_RE) as its text alone."""
     return LINK_RE.sub(r"\1", text)
-
-
-def _summary(text: str) -> str:
-    """The summary as paragraphs (route_posts._paragraphs), with its links (`_inline`)."""
-    blocks = [b.strip() for b in re.split(r"\n\s*\n", (text or "").replace("\r\n", "\n"))]
-    return "".join(
-        "<p>" + "<br>".join(_inline(line) for line in b.split("\n")) + "</p>" for b in blocks if b
-    )
 
 
 def _body(text: str) -> str:
@@ -960,7 +956,7 @@ def post_html(request, post) -> str:
     html = (
         f"<article>{notes}<h1>{escape(post.title)}</h1>"
         f'<p class="meta">{escape(date_line(post))}</p>'
-        f"{_summary(post.summary)}"
+        f"{_paragraphs(post.summary, line=_inline)}"
         f"{_overview(sections, ids, shapes, places, by_place, lead)}"
         f"{body}{data}{byline}{admin}</article>"
     )
@@ -985,13 +981,8 @@ def _card(section, anchor: str, words: str) -> str:
     <details> as the server draws it, which works without script; networkPage.ts makes each a
     button that opens the place beside the map. The parts are
     spaced, as a screen reader runs a button's words together otherwise ("1Florida Ave")."""
-    # In the card's button, links show as their words (`_words`): a link can't sit in a button.
-    chips = (
-        [f'<span class="fact level">{escape(_words(section.level))}</span>']
-        if section.level
-        else []
-    )
-    chips += [f'<span class="fact">{escape(_words(chip))}</span>' for chip in section.chips or ()]
+    chips = [f'<span class="fact level">{escape(section.level)}</span>'] if section.level else []
+    chips += [f'<span class="fact">{escape(chip)}</span>' for chip in section.chips or ()]
     parts = [
         _mark(section.marker),
         '<span class="place-main"><span class="place-title">'
@@ -999,7 +990,7 @@ def _card(section, anchor: str, words: str) -> str:
         + "</span>"
         + (f' <span class="facts">{" ".join(chips)}</span>' if chips else "")
         + "</span>",
-        f'<span class="trips">{escape(_words(section.trips))}</span>' if section.trips else "",
+        f'<span class="trips">{escape(section.trips)}</span>' if section.trips else "",
     ]
     detour = (
         f'<p class="detour"><strong>{DETOUR_LABEL}</strong> {_inline(section.detour)}</p>'
