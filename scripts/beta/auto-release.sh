@@ -1095,6 +1095,9 @@ deploy() { # tag new-sha gate-file
 	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
 	step "migrations check" bc exec -T api ./manage.py migrate --check </dev/null || return 1
 	step "collectstatic" bc exec -T api ./manage.py collectstatic --noinput </dev/null || return 1
+	# A new tile format leaves every tile cold: the smoke test's tile is drawn first (it can run
+	# past the api's draw timeout). Never a failure here; the smoke test judges the tile.
+	[ "$(kv predraw "$gate_file")" != 1 ] || bc exec -T worker ./manage.py predraw_stress_tiles --tile 12/1171/1566 </dev/null >>"$run_log" 2>&1 || :
 	smoke || { say "FAILED: the smoke tests"; return 1; }
 	# Live and smoke-tested: recorded before the pre-draw, so a pass stopped during the pre-draw
 	# leaves a deployed release, not a half-done one.
