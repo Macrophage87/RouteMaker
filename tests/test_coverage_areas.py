@@ -275,9 +275,14 @@ LURAY = (-78.4597, 38.6654)
 # West to Maryland's western tip north of 38.2 (the owner, 2026-12-17).
 HARRISONBURG = (-78.8689, 38.4496)
 PASS_1 = (RICHMOND, PETERSBURG, WILLIAMSBURG, CHARLOTTESVILLE, WINCHESTER, LURAY, HARRISONBURG)
-# Pass 2, not yet (the owner, 2026-12-08: "not the whole state just yet").
+# The rest of the state, from 2026-12-22 (the owner: "the rest of Virginia").
 NORFOLK = (-76.2859, 36.8508)
 STAUNTON = (-79.0717, 38.1496)  # south of 38.2 and west of -78.76
+BRISTOL = (-82.1885, 36.5960)
+CHINCOTEAGUE = (-75.3810, 37.9332)
+# Outside every area: across the North Carolina and Tennessee lines.
+GREENSBORO = (-79.7920, 36.0726)
+BRISTOL_TN = (-82.1880, 36.5600)
 
 
 @pytest.fixture
@@ -302,7 +307,9 @@ def test_virginia_is_off_until_named() -> None:
 def test_virginia_pass_1_reaches_richmond_williamsburg_and_charlottesville(with_virginia) -> None:
     for place in PASS_1:
         assert coverage.area_of(*place) == coverage.HOME, place
-    for place in (NORFOLK, STAUNTON):
+    for place in (NORFOLK, STAUNTON, BRISTOL, CHINCOTEAGUE):
+        assert coverage.area_of(*place) == coverage.HOME, place
+    for place in (GREENSBORO,):
         assert coverage.area_of(*place) is None, place
 
 
@@ -316,7 +323,7 @@ def test_virginia_is_named_after_the_home_area(with_virginia) -> None:
 
 
 def test_the_home_area_is_one_rectangle_with_virginia_pass_1(with_virginia) -> None:
-    assert coverage.areas()[coverage.HOME] == (-79.49, 37.1, -76.02, 39.72)
+    assert coverage.areas()[coverage.HOME] == (-83.7, 36.52, -75.22, 39.72)
 
 
 def test_the_home_area_is_one_ring_with_virginia(with_virginia) -> None:
@@ -373,7 +380,15 @@ def test_virginia_has_its_pack(with_virginia) -> None:
     from core import offline_packs
 
     found = {r.id: r for r in offline_packs.regions()}
-    assert list(found) == ["dc-nova", "baltimore-somd", "frederick-cumberland", "va-central-valley"]
+    assert list(found) == [
+        "dc-nova",
+        "baltimore-somd",
+        "frederick-cumberland",
+        "va-central-valley",
+        "va-southwest",
+        "delmarva",
+        "hampton-roads",
+    ]
     assert found["va-central-valley"].name == "Central Virginia and Shenandoah Valley"
     # Western Maryland is not served: the northwest exurbs are their pack alone, so named.
     assert len(found["frederick-cumberland"].parts) == 1

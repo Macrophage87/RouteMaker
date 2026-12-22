@@ -196,8 +196,55 @@ _PITTSBURGH = (
     (-79.49, 39.72), (-78.60, 39.72), (-78.60, 41.18), (-80.53, 41.18),
 )  # fmt: skip
 
+# The 2026-12-22 extent (Stephen: the rest of Virginia, all of West Virginia, the whole Delmarva).
+# Our defaults, unmeasured, as the packs' other edges; a pack over about 35 MB is split once built.
+# West Virginia, coarse (about 2 to 3 km, from the Census state line): the packs before it keep
+# the panhandles and the counties Frederick to Cumberland and Pittsburgh already hold.
+_WEST_VIRGINIA = (
+    (-82.66, 38.18), (-82.59, 38.27), (-82.61, 38.44), (-82.34, 38.46), (-82.31, 38.59),
+    (-82.19, 38.62), (-82.24, 38.79), (-82.05, 39.04), (-81.92, 39.0), (-81.88, 38.9),
+    (-81.8, 38.96), (-81.83, 39.08), (-81.76, 39.11), (-81.77, 39.19), (-81.69, 39.29),
+    (-81.59, 39.29), (-81.57, 39.35), (-81.46, 39.43), (-81.38, 39.36), (-81.23, 39.41),
+    (-80.89, 39.64), (-80.86, 39.72), (-80.89, 39.77), (-80.62, 40.32), (-80.65, 40.39),
+    (-80.62, 40.47), (-80.69, 40.58), (-80.63, 40.64), (-80.5, 40.64), (-80.5, 39.74),
+    (-79.47, 39.74), (-79.47, 39.23), (-79.11, 39.49), (-78.97, 39.47), (-78.77, 39.67),
+    (-78.68, 39.56), (-78.49, 39.54), (-78.44, 39.64), (-78.1, 39.7), (-78.0, 39.62),
+    (-77.82, 39.62), (-77.81, 39.51), (-77.75, 39.51), (-77.77, 39.45), (-77.72, 39.4),
+    (-77.7, 39.31), (-77.83, 39.11), (-78.33, 39.43), (-78.39, 39.15), (-78.59, 38.95),
+    (-78.77, 38.87), (-78.86, 38.75), (-78.99, 38.82), (-79.27, 38.4), (-79.49, 38.44),
+    (-79.55, 38.53), (-79.64, 38.57), (-79.77, 38.26), (-79.9, 38.17), (-79.98, 37.98),
+    (-80.23, 37.75), (-80.27, 37.68), (-80.2, 37.62), (-80.3, 37.56), (-80.29, 37.49),
+    (-80.47, 37.4), (-80.55, 37.45), (-80.77, 37.35), (-80.84, 37.4), (-80.83, 37.33),
+    (-80.94, 37.28), (-81.23, 37.21), (-81.36, 37.31), (-81.55, 37.19), (-81.68, 37.18),
+    (-81.86, 37.27), (-82.01, 37.45), (-81.97, 37.51), (-82.07, 37.52), (-82.31, 37.66),
+    (-82.66, 38.18),
+)  # fmt: skip
+# Southwest Virginia: west of Central Virginia's -78.76 (Lynchburg, Roanoke, Blacksburg, Bristol)
+# and of Danville's -79.9 below 37.1, with Highland and Bath north of 38.2 (West Virginia's pack,
+# before it, keeps its own ground).
+_VA_SOUTHWEST = (
+    (-83.7, 36.5), (-79.9, 36.5), (-79.9, 37.1), (-78.76, 37.1), (-78.76, 38.2), (-79.49, 38.2),
+    (-79.49, 38.65), (-83.7, 38.65), (-83.7, 36.5),
+)  # fmt: skip
+# The Delmarva east of the home box: Delaware, Maryland's Eastern Shore and Virginia's. Smith
+# Island, west of -76.02 inside Central Virginia's box, stays in that pack.
+_DELMARVA = (
+    (-76.1, 37.05), (-75.0, 37.05), (-75.0, 39.86), (-76.02, 39.86), (-76.02, 38.2),
+    (-76.1, 38.2), (-76.1, 37.05),
+)  # fmt: skip
+# Hampton Roads and Southside: Virginia below 37.1 east of -79.9 (Norfolk, Virginia Beach,
+# Suffolk, Emporia, South Hill, Danville, Martinsville).
+_HAMPTON_ROADS = _box_outline((-79.9, 36.5, -75.8, 37.1))
+# Southern St. Mary's County below the home box's 38.2 (Point Lookout), from the Census line.
+_ST_MARYS_TIP = (
+    (-76.32, 38.03), (-76.54, 38.13), (-76.58, 38.21), (-76.36, 38.21), (-76.31, 38.14),
+    (-76.31, 38.04), (-76.32, 38.03),
+)  # fmt: skip
+
 VIRGINIA = "virginia"
 WESTERN_MD_PITTSBURGH = "western-md-pittsburgh"
+WEST_VIRGINIA = "west-virginia"
+MARYLAND_DELAWARE = "maryland-delaware"
 
 # The packs, in the popout's order, each a few of the old riding areas put together (the owner,
 # 2026-12-20: "We might want to use larger chunks"). A ride opens the one pack that covers the
@@ -221,7 +268,7 @@ REGIONS: tuple[Region, ...] = (
         # The home box's Maryland side east of the northwest exurbs, outside the Beltway:
         # Baltimore and its suburbs, Bowie and Laurel, the Eastern Shore across the Bay Bridge,
         # and Charles, Calvert and St. Mary's Counties.
-        parts=(Part(None),),
+        parts=(Part(None), Part(_ST_MARYS_TIP, MARYLAND_DELAWARE)),
         replaces=("baltimore", "rest", "all"),
     ),
     Region(
@@ -244,6 +291,18 @@ REGIONS: tuple[Region, ...] = (
         name="Central Virginia and Shenandoah Valley",
         parts=(Part(_VA_CENTRAL, VIRGINIA), Part(_VA_VALLEY, VIRGINIA)),
         replaces=("va-central", "va-valley"),
+    ),
+    Region(id="west-virginia", name="West Virginia", parts=(Part(_WEST_VIRGINIA, WEST_VIRGINIA),)),
+    Region(id="va-southwest", name="Southwest Virginia", parts=(Part(_VA_SOUTHWEST, VIRGINIA),)),
+    Region(
+        id="delmarva",
+        name="Delmarva",
+        parts=(Part(_DELMARVA, MARYLAND_DELAWARE), Part(_DELMARVA, VIRGINIA)),
+    ),
+    Region(
+        id="hampton-roads",
+        name="Hampton Roads and Southside",
+        parts=(Part(_HAMPTON_ROADS, VIRGINIA),),
     ),
 )
 

@@ -291,12 +291,18 @@ COVERAGE_AREA_LABELS = {
 # and Morgantown WV, joined to the home box along the Mason-Dixon line west of Hancock. Stephen,
 # 2026-12-17: "go to the western tip of Maryland and all the way down to the current box": north
 # of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
-# western Maryland area.
+# western Maryland area. Stephen, 2026-12-22: "the rest of Virginia, including the parts of the
+# map that would share a square with West Virginia and the Delmarva peninsula", then "All of the
+# delmarva peninsula" and, of all of West Virginia, "Let's do that then": Virginia's area takes the
+# whole state, West Virginia's the rest of that state, and Maryland and Delaware's all of Delaware
+# and the Maryland still outside the map (the Eastern Shore, southern St. Mary's).
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
-KNOWN_JOINED_AREAS = ("virginia", "western-md-pittsburgh")
+KNOWN_JOINED_AREAS = ("virginia", "western-md-pittsburgh", "west-virginia", "maryland-delaware")
 JOINED_AREA_LABELS = {
     "virginia": "Virginia",
     "western-md-pittsburgh": "Western Maryland and Pittsburgh",
+    "west-virginia": "West Virginia",
+    "maryland-delaware": "Maryland and Delaware",
 }
 _area_names = [
     n.strip()

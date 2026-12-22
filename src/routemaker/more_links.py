@@ -452,6 +452,28 @@ LAND_MANAGERS: dict[str, tuple[LandManager, ...]] = {
             ((-81.9739, 26.7989, -81.7597, 26.9468),),
         ),
     ),
+    # The 2026-12-22 areas: a first manager each, read 2026-12-22 from its own page (each says
+    # where its trails allow bikes), placed by name. More as their mountain-bike trails are
+    # found on the map; West Virginia State Parks', Delaware State Parks' and the Monongahela
+    # National Forest's pages refused this reader and are left out until read.
+    "west-virginia": (
+        LandManager(
+            "New River Gorge",
+            "NPS",
+            "https://www.nps.gov/neri/planyourvisit/biking.htm",
+            ("new river gorge",),
+            (),
+        ),
+    ),
+    "maryland-delaware": (
+        LandManager(
+            "Tuckahoe State Park",
+            "Maryland DNR",
+            "https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx",
+            ("tuckahoe",),
+            (),
+        ),
+    ),
 }
 
 

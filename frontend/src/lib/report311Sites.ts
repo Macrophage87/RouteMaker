@@ -135,6 +135,11 @@ export const JURISDICTIONS = {
   wv: { name: "West Virginia state roads", site: "WVDOT", url: "https://webapps.transportation.wv.gov/swat/", note: "The state keeps most roads outside cities." },
   morgantown: { name: "Morgantown", site: "Morgantown 311", url: "https://seeclickfix.com/morgantown", note: null },
   "charles-town": { name: "Charles Town", site: "Request Public Service", url: "https://www.charlestownwv.us/how_do_i/request_public_service.php", note: null },
+  // Delaware and Maryland's Eastern Shore (read 2026-12-22; the rest of the new areas' towns come with their sweep)
+  de: { name: "Delaware (DelDOT roads)", site: "DelDOT", url: "https://deldot.gov/Traffic/ReportRoadCondition/", note: "DelDOT keeps the roads outside towns." },
+  "newark-de": { name: "Newark", site: "Request Tracker", url: "https://newarkde.gov/RequestTracker.aspx", note: null },
+  "salisbury-md": { name: "Salisbury", site: "Report an Issue", url: "https://survey123.arcgis.com/share/d1d30fe8cad84e9ea30095882a3a050b", note: null },
+  "ocean-city-md": { name: "Ocean City", site: "Report a Problem", url: "https://tocgis.maps.arcgis.com/apps/instant/reporter/index.html?appid=a8873c42aca449228d9c4a622b09db4b", note: null },
   // Florida
   fl: { name: "Florida state roads", site: "FDOT", url: "https://www.fdot.gov/info/ects/general-inquiry", note: "District 1; Monroe 6; Broward, Palm Beach 4." },
   "sarasota-county": { name: "Sarasota County", site: "Sarasota County 311", url: "https://sarasotacountyfl.qscend.com/311/request/add", note: null },

@@ -37,6 +37,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -4330,6 +4331,37 @@ and counts:
             --volume-source penndot --aadt-property CUR_AADT
 
 Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-year` says.
+
+## Joined areas: all of Virginia, West Virginia and the Delmarva
+
+The 2026-12-22 extent (the owner: "the rest of Virginia, including the parts of the map that
+would share a square with West Virginia and the Delmarva peninsula", "All of the delmarva
+peninsula", and of all of West Virginia "Let's do that then"; coverage map
+/mnt/project-files/plans/virginia-rest/coverage-all-wv.png). Three files, each off until its
+first map is built:
+
+- `virginia.json` grows to the whole state: four more boxes (the strip below 37.1 from
+  Cumberland Gap to Virginia Beach, Southwest Virginia west of -78.76, Highland and Bath west of
+  -79.49, the Eastern Shore). Packs: Southwest Virginia, Hampton Roads and Southside, and the
+  Delmarva's Virginia part.
+- `west-virginia.json` (WV): the state west of -79.4 below the Mason-Dixon line and the northern
+  panhandle; its outline is less `western-md-pittsburgh`'s and Virginia's, which keep the counties
+  they hold. Pack: West Virginia.
+- `maryland-delaware.json` (MD, DE): all of Delaware, Maryland's Eastern Shore east of the home
+  box and southern St. Mary's below 38.2. Delaware's extract (`delaware`) is the one download it
+  adds; its law is `state_law` "DE" (21 Del. C. 4169(a)). Packs: Delmarva, and St. Mary's tip in
+  Baltimore and Southern Maryland.
+
+Turned on by name, `RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,west-virginia,maryland-delaware`
+(with `southwest-florida` too where served). The outlines are drawn by
+/mnt/project-files/plans/virginia-rest/draw_outlines.py from the Census 2023 state file, each
+less the ones before it, so none overlap. As for the other joined areas, rerun
+`install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
+contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
+Not yet built: the DelDOT and WVDOH road adapters, MD SHA counts over the new boxes, closure
+sources and 311 sites for the new places (plans/virginia-rest/RESEARCH.md). North Carolina,
+Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
+Huntington).
 
 ## When the map grows to a new area
 

@@ -1,9 +1,45 @@
 {
- "_about": "Virginia beyond the home box, as part of the home map (config.settings.COVERAGE_JOINED). Pass 1 (the owner, 2026-11-14, and again 2026-12-08: 'stick to the previous bounds', 'not the whole state just yet'): with the home box, the rectangle west -78.76, south 37.1, east -76.02, north 39.72 (Richmond, Petersburg, Williamsburg, Charlottesville, Winchester, Front Royal, Luray). North of 38.2 the west edge moved to -79.49, Maryland's western tip, on 2026-12-17 (the owner: 'On the next map rebuild, let's go to the western tip of Maryland and all the way down to the current box'): Harrisonburg, the western Shenandoah Valley and the George Washington National Forest's north end. The boxes say where points are taken and which layers (base map, places, elevation) are fetched. The road clip takes the outline (US Census Bureau 2023 cartographic state boundary, public domain, 2 km buffer, cut to the boxes less the home box), so the boxes' corners of West Virginia and Maryland bring no roads in.",
- "states": ["VA"],
+ "_about": "Virginia beyond the home box, as part of the home map (config.settings.COVERAGE_JOINED). Pass 1 (the owner, 2026-11-14, and again 2026-12-08: 'stick to the previous bounds', 'not the whole state just yet'): with the home box, the rectangle west -78.76, south 37.1, east -76.02, north 39.72 (Richmond, Petersburg, Williamsburg, Charlottesville, Winchester, Front Royal, Luray). North of 38.2 the west edge moved to -79.49, Maryland's western tip, on 2026-12-17 (the owner: 'On the next map rebuild, let's go to the western tip of Maryland and all the way down to the current box'): Harrisonburg, the western Shenandoah Valley and the George Washington National Forest's north end. The whole state from 2026-12-22 (the owner: 'the rest of Virginia, including the parts of the map that would share a square with West Virginia and the Delmarva peninsula', then 'All of the delmarva peninsula', and on all of West Virginia 'Let's do that then'; West Virginia and the rest of the Delmarva are areas of their own, west-virginia and maryland-delaware): the strip south of 37.1 from Cumberland Gap to Virginia Beach, Southwest Virginia, Roanoke and Lynchburg west of -78.76, Highland and Bath Counties west of -79.49, and the Eastern Shore. The boxes say where points are taken and which layers (base map, places, elevation) are fetched. The road clip takes the outline (US Census Bureau 2023 cartographic state boundary, public domain, 2 km buffer, cut to the boxes less the home box and less western-md-pittsburgh's outline), so the boxes' corners of North Carolina, Tennessee, Kentucky, West Virginia and Maryland bring no roads in. Drawn by /mnt/project-files/plans/virginia-rest/draw_outlines.py.",
+ "states": [
+  "VA"
+ ],
  "outline": "virginia-outline.geojson",
  "boxes": [
-  [-78.76, 37.1, -76.02, 38.2],
-  [-79.49, 38.2, -78.05, 39.72]
+  [
+   -78.76,
+   37.1,
+   -76.02,
+   38.2
+  ],
+  [
+   -79.49,
+   38.2,
+   -78.05,
+   39.72
+  ],
+  [
+   -83.7,
+   36.52,
+   -75.22,
+   37.1
+  ],
+  [
+   -83.7,
+   37.1,
+   -78.76,
+   38.2
+  ],
+  [
+   -79.91,
+   38.2,
+   -79.49,
+   38.62
+  ],
+  [
+   -76.02,
+   37.1,
+   -75.22,
+   38.05
+  ]
  ]
 }
