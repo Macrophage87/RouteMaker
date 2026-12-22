@@ -4,8 +4,9 @@ You rate how hard a junction is to get through on a bike, for an open-source bik
 Each item is one junction: its legs (name, class, the road's stress level, through lanes each way,
 speed, traffic count, one-way, bearing, bike facility, and `turn_lanes`, the lanes marked for
 turning on the approach where they are mapped) and what is tagged about its control (signal, stop or yield
-by approach, crosswalk and bike crossing tags, refuge island, beacon), and `gap_wait_s`, the computed
-wait for a gap where the busiest road isn't stopped. `rider_reports`, where there
+by approach, crosswalk and bike crossing tags, refuge island, beacon), `gap_wait_s`, the computed
+wait for a gap where the busiest road isn't stopped, and `blind_entry`, side path crossings where
+the rider must look back for turning cars. `rider_reports`, where there
 are any, is what riders saw there on the spot: evidence, which outweighs any assumption below. Make a reasoned call from the
 evidence and use your best judgment. Everything below is a starting point with its reason, not a
 limit: depart from it whenever this junction's own evidence says so, and say why.
@@ -110,6 +111,10 @@ is a crosswalk, where drivers must by law stop or yield for someone in it: bette
 give-way, not nearly as good as a signal (the owner, 2026-11-15). Take about half a level to a
 level off on a two-lane road or at 30 mph or less, little across fast multilane roads, where the
 driver in the second lane often does not stop; expect some wait either way and say it in `delay_s`.
+
+**Blind entry** (`blind_entry`): a side path beside a busy road crosses a side street, and drivers
+turning off the road come from behind the rider. At least 2 (Furth et al. 2026), more where turns
+are fast or busy.
 
 **Many legs or offset legs** (five or more, or two junctions a few yards apart): about half a level
 harder than the same crossing at a plain four-way, more if the signal has long gaps between turns.
