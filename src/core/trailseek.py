@@ -922,3 +922,21 @@ def midline_corridors(
         if all(abs(corridor.across_m - other) >= CORRIDOR_GAP_M for other in taken):
             chosen.append(corridor)
     return chosen
+
+
+def crosses_middle_near(
+    route: Sequence[LonLat],
+    start: Sequence[float],
+    end: Sequence[float],
+    across_m: float,
+    gap_m: float = CORRIDOR_GAP_M,
+) -> bool:
+    """Whether `route` crosses the trip's middle within `gap_m` across of `across_m` (a
+    corridor's, `MidCorridor.across_m`): the route takes that corridor."""
+    plane = Plane(start, end)
+    if plane.span <= 0:
+        return False
+    return any(
+        abs(plane.across(x, y) - across_m) < gap_m
+        for x, y in _mid_crossings([plane.xy(*p[:2]) for p in route], plane)
+    )

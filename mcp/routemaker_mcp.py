@@ -108,7 +108,8 @@ THINK: contextvars.ContextVar[dict | None] = contextvars.ContextVar("THINK", def
 THOUGHT = {
     "looking": "a longer look for a calmer route has started: send the same call again after"
     " retry_after_s",
-    "found": "found a calmer route: use this draft, not the first; don't send again",
+    "found": "found a calmer route: use this draft, not the first (other calm corridors, if"
+    " any, are in alternatives); don't send again",
     "replanned": "the calmer route was re-planned to add a station or drop an out-and-back;"
     " use this draft",
     "none": "no calmer route: the first call's draft stands; don't send again",
@@ -9006,6 +9007,9 @@ class Server:
                 "figures": fig,
                 "main_roads": [r["road"] for r in longest],
             }
+            if found.get("corridor"):
+                # The later look's other corridor, by its way through the trip's middle.
+                row["corridor"] = found["corridor"].get("name") or "unnamed"
             if check is not None:
                 row["metro_check_ok"] = check["ok"]
             mtb = mtb_said(found.get("mtb"))
@@ -10215,6 +10219,16 @@ class Server:
             return {"think": THOUGHT["none"]}
         finally:
             THINK.reset(thinking)
+        if (
+            think is not None
+            and think.get("state") == "found"
+            and plan.answer is think.get("route")
+            and plan.answer.get("candidates")
+        ):
+            # The look's other calm corridors through a long trip's middle (Stephen,
+            # 2026-12-22: "Possibly show the different corridors if they exist"), each a draft of
+            # its own, as alternatives are.
+            alternatives = self._alternatives(plan, options, limit)
         if avoided:
             notes.append("left out of the plan (not ridden along or across): " + "; ".join(avoided))
         if ordered:
@@ -10256,7 +10270,9 @@ class Server:
             if think.get("state") == "looking":
                 out["retry_after_s"] = THINK_RETRY_S
         if alternatives is not None:
-            out["alternatives"] = self._alternatives_said(alternatives, plan is not first)
+            out["alternatives"] = self._alternatives_said(
+                alternatives, first is not None and plan is not first
+            )
         why = self._why(call, plan, options)
         if why is not None:
             out["why"] = why

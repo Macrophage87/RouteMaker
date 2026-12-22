@@ -1066,3 +1066,12 @@ def test_the_band_and_the_count_are_held() -> None:
     assert all(abs(c.across_m) <= ts.corridor_band_m(0.5 * KX) for c in found)
     far = run_east(0.05, 0.45, 9_000.0)
     assert ts.midline_corridors(far, START, FAR_END) == []
+
+
+def test_a_route_through_a_corridor_crosses_the_middle_near_it() -> None:
+    start, end = (-77.0, 38.8), (-77.0, 39.4)
+    plane = ts.Plane(start, end)
+    east = plane.across(*plane.xy(-76.9, 39.1))
+    route = [(-77.0, 38.8), (-76.9, 39.0), (-76.9, 39.2), (-77.0, 39.4)]
+    assert ts.crosses_middle_near(route, start, end, east)
+    assert not ts.crosses_middle_near(route, start, end, -east)

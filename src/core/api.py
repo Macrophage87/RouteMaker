@@ -4300,6 +4300,12 @@ class LoopOut(Schema):
     )
 
 
+class CorridorOut(Schema):
+    name: str | None = Field(
+        default=None, description="The way it takes through the middle, or null unnamed."
+    )
+
+
 class CandidateOut(RouteBody):
     """Another route to choose from (OWNER-DECISIONS 265): a whole route body of its own,
     so the client draws and describes it as it does the answer."""
@@ -4310,6 +4316,13 @@ class CandidateOut(RouteBody):
         description=(
             "How far past the rider's target distance this route is, in metres (0 within it;"
             " null with no target), OWNER-DECISIONS 271."
+        ),
+    )
+    corridor: CorridorOut | None = Field(
+        default=None,
+        description=(
+            "Only on the later look's route: another calm corridor through a long trip's"
+            " middle (Stephen, 2026-12-22); null on the routes to choose from."
         ),
     )
 

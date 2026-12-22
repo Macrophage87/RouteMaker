@@ -7,7 +7,8 @@ possible, the gray dashed arrow and its cross (frontend/src/lib/junctionFacts.ts
 
 Corridor first (core/refine.py corridor_first; Stephen, 2026-12-22): on a trip over about 19 mi
 [30 km] the later look first tries a few calm corridors through the trip's middle, and only while
-the planner is free ("longer trips get lower priority during busy times").
+the planner is free ("longer trips get lower priority during busy times"). Where more than one
+works, Plan lists the others to choose from ("Possibly show the different corridors if they exist").
 """
 
 import common
@@ -31,7 +32,8 @@ R_CORRIDOR_FIRST = {
             "found is offered with one button.",
             "found is offered with one button. On a trip over about 19 mi [30 km] it first tries a"
             " few calm corridors, such as long trails, through the trip's middle; this extra work"
-            " stops whenever someone else is planning.",
+            " stops whenever someone else is planning. Where more than one works, Plan lists the"
+            " others beside it to choose from.",
             1,
         )
     ],

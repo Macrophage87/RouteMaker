@@ -473,6 +473,9 @@ class Context:
     # answer's own first, then up to ALT_MAX - 1 others (`pick_candidates`); set by
     # `refine` and `refine_long` where `options` is collected.
     candidates: list = field(default_factory=list)
+    # The later look's workable corridors (`corridor_first`): (trip, MidCorridor) each no
+    # busier than the router's own and not too long, for `other_corridors`.
+    corridors: list = field(default_factory=list)
     # The hold's reference they were picked against (`pick_candidates`), for picking
     # them again where the answer changes after the search (`dedodge.settle`).
     candidate_reference: list = field(default_factory=list)
@@ -6469,6 +6472,7 @@ def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = N
         return trip, info
     info["corridors"] = len(corridors)
     kept = trip
+    first = best
     for corridor in corridors:
         if busy is not None and busy():
             info["limited"] = "busy"
@@ -6484,12 +6488,59 @@ def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = N
         if read is None or too_long(read.length_m, ctx, read):
             continue
         exposure = read.rated_exposure_m + read.avoid_junction_m + read.red_m
+        if exposure > first.rated_exposure_m + first.avoid_junction_m + first.red_m:
+            continue
+        # Workable, to show beside the route found (`other_corridors`).
+        ctx.corridors.append((candidate, corridor))
         if exposure > best.rated_exposure_m + best.avoid_junction_m + best.red_m:
             continue
         if better(read, best, ctx):
             kept, best = candidate, read
             info["chosen"] = round(corridor.run_m)
     return kept, info
+
+
+# The most other corridors shown beside the route found (with it, at most three).
+CORRIDOR_ROUTES_MAX = 2
+
+
+def other_corridors(trip: dict, ctx: Context) -> list[tuple[dict, str | None]]:
+    """The workable corridors (`corridor_first`) whose way through the trip's middle is not
+    the final `trip`'s, each with the name of the way at its through point (None unnamed), at
+    most CORRIDOR_ROUTES_MAX: shown beside the route found (Stephen, 2026-12-22: "Possibly show
+    the different corridors if they exist")."""
+    if not ctx.corridors:
+        return []
+    start, end = ctx.points[0][:2], ctx.points[-1][:2]
+    shape = [
+        p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg.get("shape", ""))
+    ]
+    out = []
+    for found, corridor in ctx.corridors:
+        if found is trip or trailseek.crosses_middle_near(shape, start, end, corridor.across_m):
+            continue
+        out.append((found, corridor_name(found, corridor.via)))
+    return out[:CORRIDOR_ROUTES_MAX]
+
+
+def corridor_name(trip: dict, via) -> str | None:
+    """The name of the way `trip` rides where it passes nearest `via`, from its maneuvers."""
+    best: tuple[float, str] | None = None
+    for leg in trip.get("legs") or []:
+        shape = routing.decode_polyline6(leg.get("shape", ""))
+        if not shape:
+            continue
+        gaps = [haversine(Point(*p[:2]), Point(*via[:2])) for p in shape]
+        at = min(range(len(gaps)), key=gaps.__getitem__)
+        if best is not None and gaps[at] >= best[0]:
+            continue
+        for maneuver in leg.get("maneuvers") or []:
+            if maneuver.get("begin_shape_index", 0) <= at <= maneuver.get("end_shape_index", -1):
+                names = maneuver.get("street_names") or []
+                if names:
+                    best = (gaps[at], str(names[0]))
+                break
+    return None if best is None else best[1]
 
 
 @_timed

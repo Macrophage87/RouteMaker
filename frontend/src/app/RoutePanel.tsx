@@ -4,7 +4,7 @@
 // each note, Start with GPX, Share and Keep for offline beside it, then one closed line for each fold. Go shows the same
 // route in a few lines: the time, the distance, the stress bar, the warning line and Start. App.tsx keeps
 // the state and the effects; the questions, the errors and Start ride are as they were.
-import { choiceColours } from "../lib/routeChoice.ts";
+import { choiceColours, choicesShownFor } from "../lib/routeChoice.ts";
 import { useId, useMemo, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { GROUP_RIDE_NO_TRAILS, routeErrorShown, type BikeshareOption, type RouteError, type RouteResponse } from "../lib/api.ts";
 import { placeLetter } from "../lib/letteredPlaces.ts";
@@ -488,7 +488,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           onScrub={setScrubPoint}
           picker={
             pickerRows === null ? null : (
-              <CandidatePicker answer={pickable} choice={choice} onChoose={choose} colours={goMode ? choiceColours(pickable) : null} />
+              <CandidatePicker answer={pickable} choice={choice} onChoose={choose} colours={choicesShownFor(goMode, pickable) ? choiceColours(pickable) : null} />
             )
           }
           pickerCount={pickerRows?.length ?? 0}

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextvars
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -1026,3 +1027,43 @@ def test_a_look_says_busy_once_another_plan_wants_the_router(monkeypatch) -> Non
     assert look.busy()
     # The plan answered at once is never held back by it.
     assert not calmer_later.FollowUp().busy()
+
+
+def _corridor(name: str, busy: float) -> dict:
+    return {"stress_m": {"1": 60_000.0, "3": busy}, "rank": 2, "corridor": {"name": name}}
+
+
+def test_the_route_found_keeps_only_corridors_no_busier_than_the_route_answered() -> None:
+    # Stephen, 2026-12-22: "Possibly show the different corridors if they exist".
+    route = {
+        "stress_m": {"1": 60_000.0, "3": 500.0},
+        "candidates": [_corridor("W&OD Trail", 800.0), _corridor("US 50", 3_000.0)],
+        "rank": 1,
+    }
+    before = (1_000.0, 0, 0)
+    kept = calmer_later.with_corridors(route, before)
+    assert [c["corridor"]["name"] for c in kept["candidates"]] == ["W&OD Trail"]
+    # None no busier: the route found alone, as before.
+    alone = calmer_later.with_corridors(route, (700.0, 0, 0))
+    assert alone["candidates"] is None and alone["rank"] is None
+
+
+def test_corridors_are_kept_as_long_as_the_route_found_and_dropped_where_too_large(
+    monkeypatch,
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    until = clock.now + calmer_later.keep_s(False)
+    route = {"points": "x", "candidates": [_corridor("W&OD Trail", 0.0)], "rank": 1}
+    calmer_later.keep("token-for-test-04", {"state": "found", "route": route}, until)
+    assert calmer_later.read("token-for-test-04")["route"]["candidates"][0]["corridor"] == {
+        "name": "W&OD Trail"
+    }
+    clock.now = until
+    assert calmer_later.read("token-for-test-04") == {"state": "none"}
+    # Too large with them: the route found is kept without them, never lost for them.
+    clock.now = until - calmer_later.keep_s(False)
+    big = {**route, "candidates": [{**_corridor("Big", 0.0), "pad": os.urandom(1_200_000).hex()}]}
+    calmer_later.keep("token-for-test-05", {"state": "found", "route": big}, until)
+    said = calmer_later.read("token-for-test-05")
+    assert said["state"] == "found" and said["route"]["candidates"] is None

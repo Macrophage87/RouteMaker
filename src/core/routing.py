@@ -13441,6 +13441,24 @@ def _plan(
             continue
         except (DeadlineExceeded, RouterUnavailable, NoRoute):
             break
+    # The later look's other calm corridors through a long trip's middle, each a whole route
+    # of its own after the routes to choose from, named for the way it takes there
+    # (`refine.other_corridors`; Stephen, 2026-12-22: "Possibly show the different corridors
+    # if they exist"). Only in the look (`refine.corridor_first`).
+    for found, name in refine.other_corridors(trip, refine_context):
+        if deadline.at - clock() < ALTERNATE_MIN_S:
+            break
+        try:
+            refine.analyse(found, refine_context, deadline)
+            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)
+            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)
+            candidate["walk_in"] = walk_in_for(candidate, body)
+            candidate["corridor"] = {"name": name}
+            candidates.append({**candidate, "rank": len(candidates) + 2})
+        except StraySideRoute:
+            continue
+        except (DeadlineExceeded, RouterUnavailable, NoRoute):
+            break
     body["candidates"] = candidates or None
     body["rank"] = 1 if candidates else None
     timing.mark("more")

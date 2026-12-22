@@ -99,9 +99,9 @@ test("the route list carries the same colours as swatches the screen reader skip
   assert.doesNotMatch(plain, /candidate-swatch/, "Plan: no swatches, the map draws one route");
 });
 
-test("App draws them in Go only, off the ride, and a press on one chooses it", () => {
+test("App draws them in Go and for Plan's other corridors, off the ride, and a press on one chooses it", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const choicesDrawn = mode === "go" && !riding && !reviewing && !stale && !planEdited && !aroundAvoid/);
+  assert.match(app, /const choicesDrawn = choicesShownFor\(mode === "go", picked\) && !riding && !reviewing && !stale && !planEdited && !aroundAvoid/);
   assert.match(app, /onPickRoute=\{choicesDrawn \? choose : undefined\}/);
   const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
   assert.match(map, /queryRenderedFeatures\(box, \{ layers: \[CHOICE_LINE_LAYER\] \}\)/);

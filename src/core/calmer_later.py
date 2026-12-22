@@ -33,7 +33,10 @@ calls on the router pool are settled before its slot is given back.
 the trip through each of a few calm corridors through its middle, one call at a time, and
 searches the calmest (`refine.corridor_first`; Stephen, 2026-12-22). Before each call it looks
 whether another plan wants the router (`FollowUp.busy`), and asks no more where one does: a
-longer trip's extra calls come after everyone else's.
+longer trip's extra calls come after everyone else's. Up to two other corridors that worked, no
+busier than the route answered, come with the route found as its routes to choose from, each
+named for its way through the middle (`corridor`; Stephen, 2026-12-22: "Possibly show the
+different corridors if they exist"), kept as long as it is.
 
 **Privacy.** Nothing of it outlives two minutes from the plan's arrival (`KEEP_S`; the owner's
 rule for a "from my location" start), or about five where every point is a typed or map-picked
@@ -191,6 +194,24 @@ def calmer(new, old, ctx) -> bool:
     return refine.better(new, old, ctx)
 
 
+def with_corridors(route: dict, before: tuple[float, int, int]) -> dict:
+    """The route found, its other corridors (`corridor` candidates, `refine.other_corridors`)
+    kept only where no busier than the route answered (`answered_busier`), and none where
+    fewer than one is left."""
+    candidates = route.get("candidates") or []
+    kept = [c for c in candidates if not c.get("corridor") or not answered_busier(c, before)]
+    return {**route, "candidates": kept or None, "rank": 1 if kept else None}
+
+
+def without_corridors(said: dict) -> dict:
+    """`said`, its route's other corridors left out (too large to keep with them)."""
+    route = said.get("route")
+    if not isinstance(route, dict) or not route.get("candidates"):
+        return said
+    kept = [c for c in route["candidates"] if not c.get("corridor")]
+    return {**said, "route": {**route, "candidates": kept or None, "rank": 1 if kept else None}}
+
+
 def busy_m(answered: dict) -> float:
     """An answer's own busy metres: stress 3, 4 and Avoid ("5")."""
     stress = answered.get("stress_m") or {}
@@ -241,6 +262,11 @@ def keep(token: str, said: dict, until: float, space: str = "calmer-later") -> N
             shared.delete(_name(token, space))
             return
         stored = zlib.compress(json.dumps(said, separators=(",", ":")).encode(), 1)
+        if len(stored) > route_cache.MAX_SHARED_BYTES:
+            # The route found alone, its other corridors left out, before nothing.
+            stored = zlib.compress(
+                json.dumps(without_corridors(said), separators=(",", ":")).encode(), 1
+            )
         if len(stored) > route_cache.MAX_SHARED_BYTES:
             stored = zlib.compress(b'{"state":"none"}')
         shared.set(_name(token, space), stored, ttl)
@@ -362,7 +388,7 @@ def _run(
         ):
             search = answered.get("calm_search") or {}
             route = {**answered, "calm_search": {**search, "limited": None, "later": None}}
-            said = {"state": FOUND, "route": route}
+            said = {"state": FOUND, "route": with_corridors(route, before)}
     except routing.PlanCancelled:
         logger.info("a later look for a calmer route gave way")
     except Exception:  # noqa: BLE001 - a look that fails found nothing
