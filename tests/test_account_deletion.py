@@ -175,6 +175,34 @@ class TestDeletion:
         assert StressSuggestion.objects.filter(pk=theirs.pk).exists()
         assert not StressSuggestionReview.objects.exists()
 
+    def test_the_audit_log_keeps_no_account_with_their_suggestions(self) -> None:
+        from core import audit
+
+        client, user, _csrf = signed_in()
+        admin = make_user(is_instance_admin=True)
+        decided = suggestion(user, "approved", 3)
+        hazard = MassHazard.objects.create(reporter=user, reporter_user_id=user.pk, osm_way_id=6,
+                                           level="warning", reason="sand",
+                                           status="approved")  # fmt: skip
+        allowed = AuditLogEntry.Outcome.ALLOWED
+        audit.record(user, "stress_suggest", "stress_suggestion", decided.pk, allowed)
+        audit.record(user, "mass_hazard_report", "mass_hazard", hazard.pk, allowed)
+        audit.record(user, "junction_suggest", "junction_suggestion", 9, allowed)
+        audit.record(user, "stress_suggest_review", "stress_suggestion", 8, allowed, "agree")
+        audit.record(admin, "stress_suggest_approve", "stress_suggestion", decided.pk, allowed)
+        # Before: each row names the account behind the suggestion.
+        assert AuditLogEntry.objects.filter(actor_user_id=user.pk).count() == 4
+        delete(client, page_csrf(client))
+        # After: no row ties the account's number to a suggestion, hazard or review.
+        assert not AuditLogEntry.objects.filter(actor_user_id=user.pk).exists()
+        review = AuditLogEntry.objects.get(action="stress_suggest_review")
+        assert review.detail == f"agree; {account_deletion.BY_DELETED}"
+        made = AuditLogEntry.objects.get(action="stress_suggest")
+        assert made.object_id == str(decided.pk) and made.detail == account_deletion.BY_DELETED
+        # An admin's decision keeps its admin.
+        approve = AuditLogEntry.objects.get(action="stress_suggest_approve")
+        assert approve.actor_user_id == admin.pk
+
     def test_the_bots_cached_roles_go(self) -> None:
         client, user, _csrf = signed_in()
         guild = ConfiguredGuild.objects.create(guild_id=4242, name="Club")

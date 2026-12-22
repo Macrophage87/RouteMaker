@@ -3118,8 +3118,8 @@ class SurveyAnswer(models.Model):
 
     Evidence the next re-rate gives its rater, never a rating by itself. Keeps the spot, the day
     and the answers (a time of day only as a range the rider picks, never the time), and no
-    account: who answered is not kept here. Its key is random, and it is written apart from the
-    rider's `SurveyDone`, so the two rows cannot be matched by id order or by transaction.
+    account: who answered is not kept here. Its key is random. The rider's account keeps only a
+    count (`SurveyTally`), never which spots: the list of answered spots stays on their device.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -3170,25 +3170,25 @@ class WinterReport(models.Model):
         return f"winter report level {self.level} on {self.day}"
 
 
-class SurveyDone(models.Model):
-    """A spot one rider has answered (core.survey_spots): the map stops marking it for them, and
-    `counted` spots (answered "Today", the honor system) make their Freezing Saddles count.
+class SurveyTally(models.Model):
+    """A rider's survey count (core.survey_spots): how many spots they answered, and how many
+    `counted` (answered "Today", the honor system) for their Freezing Saddles count.
 
-    Only the spot id and whether it counted: no day, no ride, no point. Deleted with the account.
+    Two numbers and nothing else: no spot, no day, no ride, no point. Which spots a rider answered
+    is kept on their device, which stops marking them there. Deleted with the account.
     """
 
-    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="+")
-    spot_id = models.CharField(max_length=32)
-    counted = models.BooleanField(default=False)
+    user = models.OneToOneField(
+        "User", on_delete=models.CASCADE, primary_key=True, related_name="+"
+    )
+    answered = models.PositiveIntegerField(default=0)
+    counted = models.PositiveIntegerField(default=0)
 
     class Meta:
-        db_table = "survey_done"
-        constraints = [
-            models.UniqueConstraint(fields=("user", "spot_id"), name="survey_done_one_per_spot")
-        ]
+        db_table = "survey_tally"
 
     def __str__(self) -> str:
-        return f"survey {self.spot_id} done by account {self.user_id}"
+        return f"{self.answered} survey spots ({self.counted} counted) by account {self.user_id}"
 
 
 class RerateDraft(models.Model):

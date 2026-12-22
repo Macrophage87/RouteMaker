@@ -178,7 +178,7 @@ class TestPage:
         for claim in (
             "never on disk or in a log",  # core.ride_presence
             "2 minutes",  # ride_presence.DOT_TTL_S
-            "Nothing about a ride is kept longer",  # ride_presence.KEEP_S
+            "No position or alert is kept longer",  # ride_presence.KEEP_S
             "Discord account number",  # core.models.User: discord_user_id only
             "Riding with RouteMaker",  # the app's foreground-service notification
             "keeps going with the screen locked",  # the app's foreground service, Start to End
@@ -187,7 +187,7 @@ class TestPage:
             "A note that an account was deleted, and when",  # account_deletion.KEPT
             "never asks for location all the time",  # no ACCESS_BACKGROUND_LOCATION
             "a year after it was last opened",  # shared_routes.KEEP
-            "24 hours",  # signed_out_suggestions: SignedOutSend
+            "deleted within 2 days",  # signed_out_suggestions.KEEP, pruned at sends and nightly
             "about 30 hours",  # ratelimit.RETENTION and the sweep
             "the last seven kept",  # procrastinate.BACKUP_KEEP
             "leaves them within a week",  # procrastinate.BACKUP_MAX_AGE
@@ -200,6 +200,51 @@ class TestPage:
             privacy_policy.CONTACT,
         ):
             assert escape(claim) in body or claim in text, claim
+
+    @override_settings(PRIVACY_CONTACT="")
+    def test_what_else_is_sent_and_kept_is_named(self, client) -> None:
+        _, body, _ = get(client)
+        text = re.sub(r"<[^>]+>", " ", body).replace("&#x27;", "'").replace("’", "'")
+        for claim in (
+            "The Census Bureau, when an AI assistant app asks who lives along a route: up to 20",
+            "Some voices run online",  # rideOutput.ts: the browser's speechSynthesis
+            "may be kept up to 5 minutes",  # calmer_later.KEEP_TYPED_S
+            "2 minutes at most",  # route_cache
+            "shown to everyone on the Mass Ride map",  # mass_hazards.approved_layer
+            "posts what you type to the project's Discord",  # core.feedback
+            "Your survey count",  # models.SurveyTally
+            "that list stays on your device",  # surveySpots.ts SURVEY_DONE_KEY
+            "less its times, heart rate and other device data",  # gpxStrip.ts
+            "in the audit log too",  # account_deletion.CONTRIBUTIONS
+            "Roam's Share live is not",  # App.tsx broadcastRoam keeps no shared route
+            "deleted after 30 days",  # membership.PURGE_NEVER_SIGNED_IN_AFTER
+            "Map tile requests are logged without which part of the map",  # config.access_log
+            "Where a second check agrees, the new rating goes on the map",  # apply_agreed
+        ):
+            assert claim in text, claim
+        assert "Map tile requests show which area" not in text
+        assert "done list" not in text and "e-mail" not in text
+        assert privacy_policy.LAST_UPDATED == ("2026-12-22", "December 22, 2026")
+
+    def test_paragraphs_are_short(self) -> None:
+        # Plain and concise: every paragraph and list item outside a details box is short.
+        html = privacy_policy.body()
+        html = re.sub(r"<details>.*?</details>", "", html, flags=re.S)
+        for _, block in re.findall(r"<(p|li)>(.*?)</\1>", html, flags=re.S):
+            words = len(re.sub(r"<[^>]+>", " ", block).split())
+            assert words <= 60, block[:80]
+
+    def test_the_sent_and_kept_numbers_are_the_code_s(self) -> None:
+        import importlib.util
+
+        from core import calmer_later, membership, signed_out_suggestions
+
+        assert calmer_later.KEEP_TYPED_S == 300
+        assert membership.PURGE_NEVER_SIGNED_IN_AFTER == timedelta(days=30)
+        assert signed_out_suggestions.KEEP == timedelta(hours=24)
+        spec = importlib.util.spec_from_file_location("mcp_rm", ROOT / "mcp/routemaker_mcp.py")
+        source = spec.loader.get_source("mcp_rm")
+        assert "ACS_MAX_POINTS = 20" in source and "tigerweb.geo.census.gov" in source
 
     def test_the_numbers_are_the_code_s(self) -> None:
         from datetime import timedelta
@@ -239,8 +284,10 @@ class TestPage:
         text = re.sub(r"<[^>]+>", " ", ride).replace("&#x27;", "'").replace("’", "'")
         assert "Every ride link carries a key" in text
         assert "anyone who can read the post can see the dots and alerts of that ride" in text
-        assert "only as scrambled text it cannot read, unless the server keeps" in text
-        assert "a ride post's ride, or a ride an AI assistant app you connected planned" in text
+        assert "only as scrambled text it cannot read" in text
+        assert (
+            "only when it keeps that ride's key: a ride post's ride, or a ride that an AI" in text
+        )
         assert "not encrypted this way" not in text and "rounded" not in text
         # The server's own ride links (a ride post's) carry a key as the phone's do.
         assert len(route_posts.new_ride_key()) == 22

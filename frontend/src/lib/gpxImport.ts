@@ -1,10 +1,12 @@
 /**
  * Opening a GPX file: read in this browser, in a Web Worker where there is
- * one, and never uploaded. Signed out there is nowhere to upload it to, and a
- * track is a record of where someone rides.
+ * one, and never uploaded as it came: what is kept leaves out its times,
+ * device data and author (gpxStrip.ts). Signed out there is nowhere to upload
+ * it to, and a track is a record of where someone rides.
  */
 import { GpxError, MAX_GPX_BYTES, parseGpx } from "./gpx.ts";
 import { ImportError, planFromGpx, verbatimTrack, type ImportedPlan } from "./gpxPlan.ts";
+import { stripGpx } from "./gpxStrip.ts";
 
 export type ImportOutcome = { ok: true; plan: ImportedPlan } | { ok: false; message: string };
 
@@ -41,8 +43,9 @@ export async function readGpx(file: Blob): Promise<ImportOutcome> {
   try {
     const text = await file.text();
     const parsed = parseGpx(text);
-    // The file itself is kept beside the plan, for a verbatim export and a saved route.
-    return { ok: true, plan: { ...planFromGpx(parsed), verbatim: { text, track: verbatimTrack(parsed) } } };
+    // The file itself is kept beside the plan, for a verbatim export and a saved route: less its times, device data
+    // and author (gpxStrip.ts), before anything can save or share it.
+    return { ok: true, plan: { ...planFromGpx(parsed), verbatim: { text: stripGpx(text), track: verbatimTrack(parsed) } } };
   } catch (error) {
     return failure(error);
   }

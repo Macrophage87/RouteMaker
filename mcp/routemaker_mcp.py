@@ -816,8 +816,7 @@ class Api:
         return payload.get("intervals", [])
 
     def survey_spots_near(self, near: tuple[float, float], miles: float) -> list[dict]:
-        """GET /api/survey/near: the survey spots near a point, nearest first (the signed-in
-        rider's answered ones left out)."""
+        """GET /api/survey/near: the survey spots near a point, nearest first."""
         params = {"lon": near[0], "lat": near[1], "miles": miles}
         status, payload, _ = patient_request(
             self,
@@ -6848,10 +6847,9 @@ TOOLS = [
             " lane, traffic, speed sign) help rate the road, and long DDOT permits that allow"
             " closing a road, which ask only whether it is closed (permit: its link,"
             " permit_until: its last day; level null). Each has road, county, its level"
-            " now (low and high), [lon, lat], the questions it asks and away_mi. Spots the rider"
-            " has answered are left out. To ride past them, plan_route through their points as"
-            " via points (or a loop from home through them); answers are given in the app, on"
-            " the spot's card."
+            " now (low and high), [lon, lat], the questions it asks and away_mi. To ride past"
+            " them, plan_route through their points as via points (or a loop from home"
+            " through them); answers are given in the app, on the spot's card."
         ),
         "inputSchema": {
             "type": "object",
@@ -8083,9 +8081,9 @@ TOOLS = [
                                     'How to draw data_file. "areas" (GeoJSON polygons) or'
                                     ' "points": {kind, name, value, bins (ascending lower'
                                     ' edges), colors ("#rrggbb", one per bin), labels?,'
-                                    ' extra? (up to 4 more properties), unit?}, points also'
+                                    " extra? (up to 4 more properties), unit?}, points also"
                                     ' size?. "bars" (CSV or JSON rows): {kind, category,'
-                                    ' series: [{key, label, color}], unit?}. At most 8 bins'
+                                    " series: [{key, label, color}], unit?}. At most 8 bins"
                                     " or series."
                                 ),
                             },

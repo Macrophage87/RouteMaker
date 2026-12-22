@@ -12,8 +12,9 @@ the live segment table once per map (the table's oid changes when a rebuild swap
 What is kept:
 - An answer (`SurveyAnswer`): the spot, the day, the answers (a time of day only as a range such
   as "AM rush", never the time). No account.
-- A rider's done list (`SurveyDone`): the spot ids they answered and whether each counted, so the
-  layer hides them on every device and the count can be shown. No day, no ride, no point.
+- A rider's count (`SurveyTally`): how many spots they answered and how many counted. No spot, no
+  day, no ride, no point. Which spots a rider answered is kept on their device only
+  (frontend/src/lib/surveySpots.ts), which leaves them off its map.
 Answers are evidence for the next re-rate, never a rating by themselves.
 
 Permit spots (the owner, 2026-12-14): a DDOT TOPS permit that allows closing the road is flagged,
@@ -25,8 +26,8 @@ read from the closure feed's copy each time (`core.workzones.snapshot`), so they
 the permits. An answer keeps no account, so one rider's Yes never closes a road by itself: an
 instance admin's Yes enters a reviewer closure at once, through the permit's last day, with the
 permit as its source; anyone else's Yes is a closure report for an admin to confirm
-(`core.reviewed_closures.open_reports`). A No hides the spot for that rider; an admin's No hides
-it for everyone for `PERMIT_NO_DAYS`. A spot with a reviewer closure on it is not shown.
+(`core.reviewed_closures.open_reports`). A No hides the spot on that rider's device; an admin's
+No hides it for everyone for `PERMIT_NO_DAYS`. A spot with a reviewer closure on it is not shown.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ from functools import cache
 from pathlib import Path
 
 from django.conf import settings
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db import DatabaseError, connection, transaction
 
 from pipeline.schema import validate_schema_name
 from routemaker import workzones as rules
@@ -403,30 +404,35 @@ def questions_for(spot_id: str) -> list[dict]:
     return [_q(q) for q in (WHEN, TIME, *(QUESTIONS[k] for k in s.questions))]
 
 
-def done_ids(user) -> frozenset[str]:
-    from .models import SurveyDone
-
-    if user is None or not user.is_authenticated:
-        return frozenset()
-    return frozenset(SurveyDone.objects.filter(user=user).values_list("spot_id", flat=True))
-
-
 def mine(user) -> dict:
-    from .models import SurveyDone
+    """The rider's count: spots answered, and those that counted ("Today"). `done` stays an empty
+    list for an older page that reads it: which spots were answered is kept on the device."""
+    from .models import SurveyTally
 
-    rows = SurveyDone.objects.filter(user=user)
-    return {
-        "done": sorted(rows.values_list("spot_id", flat=True)),
-        "count": rows.filter(counted=True).count(),
-    }
+    row = SurveyTally.objects.filter(user=user).first()
+    answered, counted = (row.answered, row.counted) if row else (0, 0)
+    return {"answered": answered, "count": counted, "done": []}
+
+
+def _tally(user, counted: bool) -> None:
+    """One more answered spot on the rider's count (and one more counted, when it counts)."""
+    from django.db.models import F
+
+    from .models import SurveyTally
+
+    SurveyTally.objects.get_or_create(user=user)
+    SurveyTally.objects.filter(user=user).update(
+        answered=F("answered") + 1, counted=F("counted") + (1 if counted else 0)
+    )
 
 
 def record(spot_id: str, answers: object, user, day) -> tuple[str | None, dict | None]:
     """Keep one rider's answers at a spot. (problem, None) when refused, else (None, mine(user)).
 
-    A rider answers a spot once: a second answer is refused, so the count cannot be run up.
+    The page keeps the spots its rider answered and does not offer one again; the account keeps
+    only the count (`SurveyTally`).
     """
-    from .models import SurveyAnswer, SurveyDone
+    from .models import SurveyAnswer
 
     if spot_id.startswith(PERMIT_PREFIX):
         return record_permit(spot_id, answers, user, day)
@@ -440,15 +446,9 @@ def record(spot_id: str, answers: object, user, day) -> tuple[str | None, dict |
     problems = answer_problems(table[spot_id].questions, answers)
     if problems:
         return "; ".join(problems), None
-    try:
-        with transaction.atomic():
-            SurveyDone.objects.create(
-                user=user, spot_id=spot_id, counted=answers[WHEN.key] == COUNTS_WHEN
-            )
-    except IntegrityError:
-        return "you have already answered this spot", None
-    # Its own transaction and a random key: nothing ties this row to the rider's done row but the
-    # spot (the privacy policy says so).
+    with transaction.atomic():
+        _tally(user, answers[WHEN.key] == COUNTS_WHEN)
+    # Its own transaction and a random key; the count keeps no spot.
     with transaction.atomic():
         SurveyAnswer.objects.create(spot_id=spot_id, day=day, answers=answers)
     return None, mine(user)
@@ -549,7 +549,7 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
     admin's closure); "open", "debris" and "delays" are a No. See the module's notes. The answer
     is `closed` when it closed the road (an admin's Yes)."""
     from . import reviewed_closures, stress_edits
-    from .models import SurveyAnswer, SurveyDone
+    from .models import SurveyAnswer
 
     permits = _permits_or_none()
     if permits is None:
@@ -568,11 +568,7 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
         return "road_closed: not one of the choices", None
     if not reviewed_closures.may_review(user):
         with transaction.atomic():
-            try:
-                with transaction.atomic():
-                    SurveyDone.objects.create(user=user, spot_id=spot_id, counted=False)
-            except IntegrityError:
-                return "you have already answered this spot", None
+            _tally(user, False)
             SurveyAnswer.objects.create(spot_id=spot_id, day=day, answers={ROAD_CLOSED.key: said})
             if said == ROAD_SHUT:
                 _report(s)
