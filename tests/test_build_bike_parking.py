@@ -99,7 +99,9 @@ def test_file_round_trip_keeps_the_other_source(tmp_path: Path):
 
 def test_committed_file_is_ddot_and_in_the_box(monkeypatch):
     # The committed file is built for every served area (the 2026-12-11 Virginia build).
-    monkeypatch.setenv("RM_COVERAGE_AREAS", "dc-baltimore,virginia,southwest-florida")
+    monkeypatch.setenv(
+        "RM_COVERAGE_AREAS", "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida"
+    )
     data = json.loads(mod.OUT.read_text())
     assert "CC BY 4.0" in data["source"]
     assert len(data["points"]) > 3500

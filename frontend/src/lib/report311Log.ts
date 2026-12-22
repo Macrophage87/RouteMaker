@@ -36,6 +36,7 @@ import { useSyncExternalStore } from "react";
 import { inDc } from "./dcBoundary.ts";
 import type { LonLat } from "./geo.ts";
 import { REPORT_KINDS, gpsWords, isUnnamed, type ReportKind, type ReportPlace } from "./report311.ts";
+import { JURISDICTIONS, STATE_SITES, type Jurisdiction, type WhereId } from "./report311Sites.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 import { t } from "./i18n.ts";
 
@@ -51,74 +52,6 @@ export const NOTE_MAX = 500;
 export const LOG_MAX_BYTES = 160 * 1024;
 /** How long a change waits before it is saved, so a note is saved once typing stops, not at each key. */
 export const SAVE_WAIT_MS = 2_000;
-
-/** A jurisdiction's id (core/report_log.py JURISDICTION_IDS); "none": looked up, and none the log names. */
-export type WhereId =
-  | "dc"
-  | "moco"
-  | "pg"
-  | "baltimore-city"
-  | "baltimore-county"
-  | "howard"
-  | "anne-arundel"
-  | "frederick"
-  | "carroll"
-  | "harford"
-  | "charles"
-  | "arlington"
-  | "alexandria"
-  | "fairfax-city"
-  | "falls-church"
-  | "manassas"
-  | "manassas-park"
-  | "md"
-  | "va"
-  | "none";
-
-export interface Jurisdiction {
-  /** Where it is, as the checklist's heading says it. */
-  name: string;
-  /** The site's own name, for the button ("Open MC311"). */
-  site: string;
-  url: string;
-  /** One short line under the heading, where the site needs saying (whose roads), else null. */
-  note: string | null;
-}
-
-/**
- * The websites, each read 2026-10-20 (the county's or city's own page linking it: DC ouc.dc.gov/page/311-about;
- * Montgomery's road repair page; PG princegeorgescountymd.gov PGC311; Baltimore City baltimorecity.gov/311services;
- * Baltimore County baltimorecountymd.gov/report-problem; Howard's pothole repair page; Anne Arundel's potholes
- * page; Frederick's FCG FixIt; Carroll's See Click Report; Harford's Report a Concern; Charles's See Click
- * Report; Arlington's Online Service Request Tool page; Alexandria alexandriava.gov/Potholes (Alex311 replaced
- * Call.Click.Connect in 2020); City of Fairfax's Report Road Problems; Falls Church's Public Works; Manassas's
- * Public Works; MDOT SHA roads.maryland.gov "Contact Us"; My VDOT). Maryland's counties and Baltimore City
- * take reports for their own roads; Virginia's counties other than Arlington have their roads kept by VDOT
- * (fairfaxcounty.gov/transportation/roads-conditions-maintenance, loudoun.gov/3919), so a spot there is
- * VDOT's ("va"), and Virginia's cities keep their own. Calvert County has no online form (phone only), so a
- * spot there is the state's.
- */
-export const JURISDICTIONS: Record<Exclude<WhereId, "none">, Jurisdiction> = {
-  dc: { name: "Washington, DC", site: "DC 311", url: "https://311.dc.gov/citizen/s/", note: null },
-  moco: { name: "Montgomery County", site: "MC311", url: "https://www.montgomerycountymd.gov/department-transportation/request-road-repairs", note: null },
-  pg: { name: "Prince George's County", site: "PGC311", url: "https://www.pgc311.com/customer/s/", note: null },
-  "baltimore-city": { name: "Baltimore City", site: "Baltimore 311", url: "https://balt311.baltimorecity.gov/citizen/s/", note: null },
-  "baltimore-county": { name: "Baltimore County", site: "BaltCo 311", url: "https://www.baltimorecountymd.gov/report-problem", note: "Streetlights go to BGE." },
-  howard: { name: "Howard County", site: "Tell HoCo", url: "https://www.howardcountymd.gov/tell-hoco", note: null },
-  "anne-arundel": { name: "Anne Arundel County", site: "AA County 311", url: "https://www.aacounty.org/public-works/highways/road-maintenance-services/potholes", note: null },
-  frederick: { name: "Frederick County", site: "FCG FixIt", url: "https://www.frederickcountymd.gov/8235/FCG-FixIT", note: null },
-  carroll: { name: "Carroll County", site: "See Click Report", url: "https://www.carrollcountymd.gov/scr", note: "Its app takes the report." },
-  harford: { name: "Harford County", site: "You Click We Fix", url: "https://harfordcountymd.gov/139/Report-a-Concern", note: null },
-  charles: { name: "Charles County", site: "SeeClickReport", url: "https://www.charlescountymd.gov/services/e-services/see-click-report", note: null },
-  arlington: { name: "Arlington County", site: "Arlington's Report a Problem", url: "https://arlingtonva.qscend.com/311/request/add", note: null },
-  alexandria: { name: "Alexandria", site: "Alex311", url: "https://alex311.alexandriava.gov/", note: null },
-  "fairfax-city": { name: "City of Fairfax", site: "City of Fairfax", url: "https://fairfaxva.gov/government/public-works/streets-division/report-road-problems", note: "By phone: the page has the number." },
-  "falls-church": { name: "Falls Church", site: "RequestTracker", url: "https://www.fallschurchva.gov/requesttracker.aspx", note: null },
-  manassas: { name: "Manassas", site: "Report a Concern", url: "https://user.govoutreach.com/manassascityva/support.php?cmd=shell", note: null },
-  "manassas-park": { name: "Manassas Park", site: "Manassas Park", url: "https://www.manassasparkva.gov/how_do_i/report_request/submit_a_public_works_request.php", note: null },
-  md: { name: "Maryland state roads", site: "MDOT SHA", url: "https://mdotsha.my.salesforce-sites.com/customercare", note: "Numbered state roads, and counties with no site here." },
-  va: { name: "Virginia (VDOT roads)", site: "My VDOT", url: "https://my.vdot.virginia.gov/", note: "VDOT keeps the roads in Fairfax, Loudoun and Prince William counties." },
-};
 
 /** The heading for entries with no website yet (logged with no signal) or none the log names. */
 export const WHERE_PENDING = t("Website not looked up yet");
@@ -302,7 +235,7 @@ export function jurisdictionOf(entry: LogEntry): Jurisdiction | null {
  */
 export function entryText(entry: LogEntry): string {
   const area = jurisdictionOf(entry);
-  const areaName = entry.where === "dc" ? "Washington, DC" : area && entry.where !== "md" && entry.where !== "va" ? area.name : null;
+  const areaName = entry.where === "dc" ? "Washington, DC" : area && !STATE_SITES.has(entry.where ?? "") ? area.name : null;
   const where = [entry.place, areaName].filter(Boolean).join(", ");
   const note = entry.note.replace(/\s+/g, " ").trim();
   const seen = `Seen ${whenWords(entry.at)}.`;

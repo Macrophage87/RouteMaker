@@ -87,11 +87,13 @@ from django.utils import timezone
 from pipeline.schema import (
     HAZARD_COLUMN,
     MASS_WIDTH_COLUMN,
+    MTB_NAME_COLUMN,
     ROADSIDE_COLUMN,
     ROUGH_COLUMN,
     SCENIC_COLUMN,
     SIDEPATH_NAME_COLUMN,
     STRESS_HALF_COLUMN,
+    TRAIL_BLAZE_COLUMN,
     TRAIL_NAME_COLUMN,
     TRAIL_RUN_COLUMN,
     WALKERS_COLUMN,
@@ -123,6 +125,7 @@ from routemaker import (
     time_marks,
     trace_junctions,
     trace_match,
+    unnamed,
     walk_shared,
     zoo,
 )
@@ -163,6 +166,7 @@ from . import (
     segment_info,
     street_front,
     timing,
+    trail_blazes,
     trail_touch,
     trail_words,
     walk_turns,
@@ -6412,6 +6416,32 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
         return {}
 
 
+def way_blazes_of(pieces: list[Piece]) -> dict[int, str]:
+    """The blaze color of each of the route's ways that has one (`segment.trail_blaze`,
+    `core.trail_blazes`), by way id; a way whose segments record two, none. Empty where the
+    live table has no such column yet (a table built before it) or the query fails: the
+    directions then show no blaze."""
+    ids = sorted({p.way_id for p in pieces if p.way_id})
+    if not ids:
+        return {}
+    try:
+        schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+        if not segment_info.has_columns(schema, TRAIL_BLAZE_COLUMN):
+            return {}
+        with plan_cursor() as cursor:
+            cursor.execute(
+                f"SELECT osm_way_id, min({TRAIL_BLAZE_COLUMN}), "
+                f"count(DISTINCT {TRAIL_BLAZE_COLUMN}) FROM {schema}.segment "
+                f"WHERE osm_way_id = ANY(%s) AND {TRAIL_BLAZE_COLUMN} IS NOT NULL "
+                "GROUP BY osm_way_id",
+                [ids],
+            )
+            return {int(way): str(blaze) for way, blaze, count in cursor.fetchall() if count == 1}
+    except Exception:  # noqa: BLE001 - the directions show no blaze without them
+        logger.warning("the trails' blaze colors could not be read", exc_info=True)
+        return {}
+
+
 def _way_names_of(pieces: list[Piece]) -> dict[int, str]:
     """The names the description gives the route's unnamed ways: the rebuild's street-side
     and trail names (`sidepath_names_of`), then, for an unnamed service road, path or
@@ -6422,6 +6452,38 @@ def _way_names_of(pieces: list[Piece]) -> dict[int, str]:
     except Exception:  # noqa: BLE001 - the ways are then just "service road" or "path"
         logger.warning("the roads beside the route's unnamed ways could not be read", exc_info=True)
     return names
+
+
+def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> dict[int, str]:
+    """The name shown ("Unnamed Trail"; `routemaker.unnamed`, Stephen, 2026-12-22), with its blaze,
+    for each of the route's blazed ways (`way_blazes_of`) with no name of its own, none in `names`
+    and none stored. Empty where there is none or the query fails: the ways are then "path"."""
+    ids = sorted({p.way_id for p in pieces if not p.names and p.way_id in blazes} - set(names))
+    if not ids:
+        return {}
+    columns = ("is_trail_class", "mtb_only", "is_unpaved", "facility", "stress_rule")
+    try:
+        schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+        with plan_cursor() as cursor:
+            cursor.execute(
+                f"SELECT DISTINCT ON (osm_way_id) osm_way_id, {', '.join(columns)} "
+                f"FROM {schema}.segment WHERE osm_way_id = ANY(%s) "
+                f"AND {TRAIL_NAME_COLUMN} IS NULL AND {MTB_NAME_COLUMN} IS NULL "
+                "ORDER BY osm_way_id, ordinal",
+                [ids],
+            )
+            return {
+                int(way): unnamed.UnnamedName(
+                    unnamed.unnamed_name(
+                        {**dict(zip(columns, row, strict=True)), "trail_blaze": blazes[way]}
+                    ),
+                    blazes[way],
+                )
+                for way, *row in cursor.fetchall()
+            }
+    except Exception:  # noqa: BLE001 - the description says "path" without them
+        logger.warning("the unnamed blazed ways could not be read", exc_info=True)
+        return {}
 
 
 def _piece_names(piece: Piece, side_names: dict[int, str]) -> tuple[str, ...]:
@@ -12496,6 +12558,9 @@ def _plan(
             None if mass_ride else _calm_pieces(leg_runs, pieces, classes),
         )
         profile_s = clock() - profiled_from
+        way_names = _way_names_of(pieces)
+        blazes = {} if over_budget else way_blazes_of(pieces)
+        way_names.update(unnamed_blazed_names(pieces, blazes, way_names))
         described = describe_route(
             leg_runs,
             pieces,
@@ -12503,7 +12568,7 @@ def _plan(
             events,
             trip.get("summary") or {},
             walks,
-            _way_names_of(pieces),
+            way_names,
             via_boundaries(len(points), dials.vias, len(leg_runs)),
         )
         described_full, described_overview = described if described else (None, None)
@@ -12536,6 +12601,24 @@ def _plan(
                 )
             except Exception:  # noqa: BLE001 - the route is answered without the words
                 logger.warning("the natural-surface words could not be added", exc_info=True)
+        # A stretch on a blazed trail carries its blaze color, which Go's steps and Ride's card
+        # show beside its name (`core.trail_blazes`; Stephen, 2026-12-21). Never the words.
+        if not over_budget and (described_full or described_overview):
+            try:
+                blaze_spans = trail_blazes.piece_spans(
+                    leg_runs,
+                    pieces,
+                    lambda piece: _piece_names(piece, way_names),
+                    blazes,
+                )
+                total = float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0 or None
+                measured = trail_words.traced_m(leg_runs, pieces)
+                described_full, described_overview = (
+                    trail_blazes.say_blazes(part, blaze_spans, measured, total)
+                    for part in (described_full, described_overview)
+                )
+            except Exception:  # noqa: BLE001 - the route is answered without its blazes
+                logger.warning("the trails' blazes could not be added", exc_info=True)
         # The Avoid-rated junctions it passes (307, 335), at their distance along the
         # route as the router measures it; each also an entry of the description.
         # Read from the traces: a bridge over or a tunnel under one is no pass (J6).
@@ -13859,6 +13942,8 @@ ATTRIBUTION = (
     # DDOT's Pavement Condition Index (DC-PCI): District streets' smoothness reading.
     # District data terms (CC0 1.0 or CC BY 4.0, credited), owner-confirmed 2026-10-16.
     "DDOT Pavement Condition Index (DC GIS)",
+    # DDOT's bus lanes (#1822): shown in the road panel and to raters, never priced.
+    "DDOT Bus Lanes (DC GIS)",
     "Open Baltimore",
     # Alexandria's posted speeds where OSM has none (PLAN.md item 183), CC0 from the
     # city's OpenData portal; credited as every source is (OWNER-DECISIONS 301).

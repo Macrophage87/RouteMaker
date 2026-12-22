@@ -376,6 +376,9 @@ class System:
     # and its card show them (the owner, 2026-12-20: "Pittsburgh has colored lines on its light
     # rail. Use those colors").
     colors: tuple[tuple[str, str], ...] = ()
+    # Its kept routes by GTFS route id and name ("7": "46"): a realtime prediction names its route
+    # by id (core.live_arrivals). Empty in a file built before v0.46.0.
+    route_ids: tuple[tuple[str, str], ...] = ()
 
     def color(self, route: str) -> str | None:
         """`route`'s colour, "#RRGGBB", or None where the schedule gives it none."""
@@ -428,6 +431,9 @@ class Stop:
     # Every entrance a bike may use, `bike_entrance` (the map's) first; a bike leg takes the
     # one on its rider's side (`_bike_entrance`). Empty: `bike_entrance` alone.
     bike_entrances: tuple[tuple[float, float], ...] = ()
+    # Its GTFS stop ids (a station's platforms and parent): a realtime feed names a stop by them
+    # (core.live_arrivals). Empty in a file built before v0.46.0: nothing live there.
+    ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -519,6 +525,14 @@ class Schedule:
         self.grid: dict[tuple[int, int], list[int]] = {}
         for stop in self.stops:
             self.grid.setdefault(_cell(stop.point), []).append(stop.index)
+        self._by_id: dict[tuple[int, str], int] | None = None
+
+    def stop_by_id(self, system: int, stop_id: str) -> Stop | None:
+        """A system's stop by one of its GTFS stop ids (`Stop.ids`), or None."""
+        if self._by_id is None:
+            self._by_id = {(s.system, i): s.index for s in self.stops for i in s.ids}
+        index = self._by_id.get((system, stop_id))
+        return None if index is None else self.stops[index]
 
     @property
     def last_day(self) -> date:
@@ -722,6 +736,9 @@ def parse(doc: dict) -> Schedule:
                 for name, colour in (s.get("colors") or {}).items()
                 if isinstance(colour, str) and _COLOUR.match(colour)
             ),
+            route_ids=tuple(
+                (str(rid), str(name)) for rid, name in (s.get("route_ids") or {}).items()
+            ),
         )
         for i, s in enumerate(doc["systems"])
     ]
@@ -743,6 +760,7 @@ def parse(doc: dict) -> Schedule:
             systems[int(s["system"])].mode != BUS,
             bool(s["bike"]),
             bike_entrances=tuple(tuple(e) for e in s.get("bike_entrances") or ()),
+            ids=tuple(str(x) for x in s.get("ids") or ()),
         )
         for i, s in enumerate(doc["stops"])
     ]
@@ -2788,6 +2806,27 @@ def _every_min(times: list[float]) -> int | None:
     return max(1, round((seen[-1] - seen[0]) / (len(seen) - 1)))
 
 
+def card_stops(schedule: Schedule, point, bus: bool = False) -> dict[int, list[Stop]]:
+    """The stops a card at `point` speaks for, by system in the schedule's order: each system's
+    nearest rail stop within `STATION_NEAR_M` (a bus stop within `BUS_STOP_NEAR_M` with `bus`),
+    first, and its other platforms of that name within `PLATFORM_M`."""
+    reach = BUS_STOP_NEAR_M if bus else STATION_NEAR_M
+    nearby = [stop for _distance_m, stop in schedule.near(point, reach) if stop.rail != bus]
+    nearest: dict[int, Stop] = {}
+    for stop in nearby:
+        nearest.setdefault(stop.system, stop)
+    return {
+        system_index: [
+            s
+            for s in nearby
+            if s.system == system_index
+            and s.name == nearest[system_index].name
+            and _distance(s.point, nearest[system_index].point) <= PLATFORM_M
+        ]
+        for system_index in sorted(nearest)
+    }
+
+
 def station_times(
     schedule: Schedule, point, when: datetime, bus: bool = False, timetable: bool = False
 ) -> list[LineTime]:
@@ -2805,22 +2844,10 @@ def station_times(
     morning = None
     if moment.service_day != moment.date and schedule.covers(moment.date):
         morning = (schedule.active(moment.date), moment.date)
-    reach = BUS_STOP_NEAR_M if bus else STATION_NEAR_M
-    nearby = [stop for _distance_m, stop in schedule.near(point, reach) if stop.rail != bus]
-    nearest: dict[int, Stop] = {}
-    for stop in nearby:
-        nearest.setdefault(stop.system, stop)
     out: list[LineTime] = []
-    for system_index in sorted(nearest):
-        stop = nearest[system_index]
+    for system_index, platforms in card_stops(schedule, point, bus).items():
+        stop = platforms[0]
         system = schedule.systems[system_index]
-        platforms = [
-            s
-            for s in nearby
-            if s.system == system_index
-            and s.name == stop.name
-            and _distance(s.point, stop.point) <= PLATFORM_M
-        ]
         leaving = sorted(
             (p_index, pos)
             for platform in platforms

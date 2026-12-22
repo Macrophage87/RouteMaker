@@ -1092,7 +1092,8 @@ in the map, the points list, the route description and the road panel. All of it
   inside the NPS layer's polygon of that parkway (only those inside the District are in
   that layer). Unnamed means the API's own words, `describe.py` `UNNAMED_ROAD` ("unnamed
   road") and `UNTRACED_STREET` ("this part of the route"), which `federalStops.ts` repeats
-  and `tests/test_describe.py` holds equal. A path is never a federal road, by name or by
+  and `tests/test_describe.py` holds equal, and "Unnamed Road", a blazed road with no name
+  (`unnamed.py` `UNNAMED_ROAD`). A path is never a federal road, by name or by
   polygon: a stretch with `facility` "path" or the street "unnamed path" is skipped
   (Rock Creek's trail is inside the parkway's polygon, and a "Suitland Parkway Trail"
   matches the parkway's name).

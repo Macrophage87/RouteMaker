@@ -11,6 +11,8 @@ owner made, does three things and nothing else:
     python scripts/discord_reports.py live v0.11.0 [--dry-run]
     python scripts/discord_reports.py changelog v0.11.0 docs/releases/v0.11.0.md \\
         [--live-date 2026-10-31] [--dry-run]
+    python scripts/discord_reports.py map-changelog 20261218T135804Z \\
+        docs/releases/maps/20261218T135804Z.md [--live-date 2026-12-20] [--dry-run]
 
 `fetch` writes the forums' posts to a Markdown file for Claude to read: titles, tags, links
 and the messages' words, with no tester's name (a message is "tester", "owner", "bot" or
@@ -35,6 +37,13 @@ own message: the image attached, the caption as its words and its alt text. The 
 its own recent messages in the channel first and posts only the messages not there yet, so a
 retried pass never posts twice and one that stopped part-way finishes. The beta's release
 agent runs it once per deployed tag.
+
+`map-changelog BUILD NOTES` posts a map release the same way (the owner, 2026-12-22: "for map
+releases post those to changelog too, as they are different from the main set"): the title
+"RouteMaker map of <the build's day> is on beta", then docs/releases/maps/<BUILD>.md, then
+`--data URL`, the map's data release on GitHub, in place of the full-notes link. The beta's
+release agent runs it once per map, when the map is live, its notes are in the deployed release
+and its data release is published (scripts/beta/data-release.sh).
 
 The settings live outside the repo, in --dir (default ~/.config/routemaker-discord):
 
@@ -183,10 +192,14 @@ def changelog_channel(where: Path) -> str:
 
 
 def changelog_messages(
-    version: str, notes: str, limit: int = MAX_CHARS, live: str | None = None
+    version: str,
+    notes: str,
+    limit: int = MAX_CHARS,
+    live: str | None = None,
+    title: str | None = None,
 ) -> list[str]:
     """The title, then the notes, cut at line ends into messages of at most `limit` characters."""
-    lines = [CHANGELOG_TITLE.format(version=version)]
+    lines = [title or CHANGELOG_TITLE.format(version=version)]
     if live:
         lines.append(live_line(live))
     if notes.strip():
@@ -209,10 +222,11 @@ def undated(text: str) -> str:
     lines = text.split("\n")
     if len(lines) > 1 and lines[1].startswith("Live on beta "):
         del lines[1]
-    return "\n".join(line for line in lines if not line.startswith(FULL_NOTES))
+    return "\n".join(line for line in lines if not line.startswith((FULL_NOTES, DATA_LINK)))
 
 
 FULL_NOTES = "Full release notes: "
+DATA_LINK = "Download the map's data: "
 GITHUB_REPO = "Macrophage87/RouteMaker"
 
 
@@ -248,7 +262,11 @@ def live_line(day: str) -> str:
 
 
 def changelog_posts(
-    version: str, notes: str, base: Path | None, live: str | None = None
+    version: str,
+    notes: str,
+    base: Path | None,
+    live: str | None = None,
+    title: str | None = None,
 ) -> list[Post]:
     """The changelog's messages in order. The notes' picture lines (`![caption](file.png)`, a
     path inside the notes file's folder) are pulled out, every one checked before anything is
@@ -269,13 +287,18 @@ def changelog_posts(
         blocks.append((text, image))
         text = []
     blocks.append((text, None))
-    words = changelog_messages(version, "\n".join(sum((b for b, _ in blocks), [])), live=live)
+    words = changelog_messages(
+        version, "\n".join(sum((b for b, _ in blocks), [])), live=live, title=title
+    )
     if len(words) == 1 and len(images) <= MAX_FILES:
         return [(words[0], tuple(images))]
     posts: list[Post] = []
     for n, (lines, image) in enumerate(blocks):
         if n == 0:
-            posts.extend((m, ()) for m in changelog_messages(version, "\n".join(lines), live=live))
+            posts.extend(
+                (m, ())
+                for m in changelog_messages(version, "\n".join(lines), live=live, title=title)
+            )
         elif "\n".join(lines).strip():
             posts.extend((m, ()) for m in split_text(lines))
         if image:
@@ -286,8 +309,12 @@ def changelog_posts(
 def with_full_notes(posts: list[Post], url: str) -> list[Post]:
     """The link to the full notes at the end of the last message, or after it when that one is
     full, so the link never changes how the notes and pictures are laid out."""
+    return with_link(posts, FULL_NOTES, url)
+
+
+def with_link(posts: list[Post], label: str, url: str) -> list[Post]:
     # <...> keeps Discord from adding a link preview under the pictures.
-    line = f"{FULL_NOTES}<{url}>"
+    line = f"{label}<{url}>"
     text, images = posts[-1]
     if len(text) + 1 + len(line) <= MAX_CHARS:
         return [*posts[:-1], (f"{text}\n{line}", images)]
@@ -589,19 +616,21 @@ def cmd_live(forums: Forums, version: str, dry_run: bool) -> int:
     return 1 if failed else 0
 
 
-def already_posted(api: Discord, channel: str, version: str) -> list[tuple[str, tuple]]:
-    """What the bot has posted for this version: its messages from this version's title on, up
-    to its next title (the newest 100 messages of the channel)."""
+def already_posted(
+    api: Discord, channel: str, version: str, title: str | None = None
+) -> list[tuple[str, tuple]]:
+    """What the bot has posted for this version (or map): its messages from its title on, up
+    to its next title, a release's or a map's (the newest 100 messages of the channel)."""
     me = api.get("/users/@me")["id"]
     recent = api.get(f"/channels/{channel}/messages?limit=100") or []
-    title = CHANGELOG_TITLE.format(version=version)
+    title = title or CHANGELOG_TITLE.format(version=version)
     out: list[tuple[str, tuple]] = []
     inside = False
     for m in sorted(recent, key=lambda m: int(m["id"])):
         if m.get("author", {}).get("id") != me:
             continue
         content = m.get("content") or ""
-        if content.startswith("**RouteMaker v") and " is on beta**" in content.split("\n", 1)[0]:
+        if content.startswith("**RouteMaker ") and " is on beta**" in content.split("\n", 1)[0]:
             inside = content.startswith(title + "\n") or content == title
         if inside:
             names = tuple(a.get("filename", "") for a in m.get("attachments") or [])
@@ -628,9 +657,56 @@ def cmd_changelog(
         full_notes = full_notes_url(version)
     if full_notes:
         posts = with_full_notes(posts, full_notes)
+    return post_changelog(api, channel, version, posts, dry_run)
+
+
+BUILD_RE = re.compile(r"^\d{8}T\d{6}Z$")
+MAP_TITLE = "**RouteMaker map of {day} is on beta**"
+
+
+def map_title(build: str) -> str:
+    """A map's title, from its build id (20261218T135804Z, UTC): the day it was built."""
+    if not BUILD_RE.match(build):
+        raise DiscordError(f"not a map build id like 20261218T135804Z: {build!r}")
+    when = datetime.strptime(build, "%Y%m%dT%H%M%SZ")
+    return MAP_TITLE.format(day=f"{when:%B} {when.day}, {when.year}")
+
+
+def cmd_map_changelog(
+    api: Discord,
+    channel: str,
+    build: str,
+    notes_file: Path,
+    dry_run: bool,
+    live: str | None = None,
+    data: str | None = None,
+) -> int:
+    """A map release's notes (docs/releases/maps/<build>.md), posted like a release's: the
+    title names the map, and the last line links the map's data release on GitHub (`data`)."""
+    title = map_title(build)
+    if not notes_file.is_file():
+        raise DiscordError(f"no map notes at {notes_file}")
+    lines = notes_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    # A first line naming the map ("RouteMaker map ...") repeats the title.
+    if lines and lines[0].strip().strip("*").strip().startswith("RouteMaker map"):
+        lines = lines[1:]
+    posts = changelog_posts(build, "\n".join(lines), notes_file.parent, live, title=title)
+    if data:
+        posts = with_link(posts, DATA_LINK, data)
+    return post_changelog(api, channel, build, posts, dry_run, title=title)
+
+
+def post_changelog(
+    api: Discord,
+    channel: str,
+    version: str,
+    posts: list[Post],
+    dry_run: bool,
+    title: str | None = None,
+) -> int:
     # A message the bot already posted for this version is skipped, so a pass that stopped
     # part-way posts only the rest and a repeated pass posts nothing.
-    done = already_posted(api, channel, version)
+    done = already_posted(api, channel, version, title)
     todo = []
     for text, images in posts:
         key = (undated(text), tuple(path.name for path, _ in images))
@@ -696,8 +772,24 @@ def main(argv: list[str] | None = None, api: Discord | None = None) -> int:
         metavar="URL",
         help="link to the full notes (default: the release's merged pull request; '' for none)",
     )
+    map_log = sub.add_parser("map-changelog")
+    map_log.add_argument("build")
+    map_log.add_argument("notes", type=Path)
+    map_log.add_argument("--dry-run", action="store_true")
+    map_log.add_argument("--live-date", metavar="YYYY-MM-DD", help="the day it went live")
+    map_log.add_argument("--data", metavar="URL", help="the map's data release on GitHub")
     args = parser.parse_args(argv)
     try:
+        if args.command == "map-changelog":
+            return cmd_map_changelog(
+                api or Discord(load_token(args.dir)),
+                changelog_channel(args.dir),
+                args.build,
+                args.notes,
+                args.dry_run,
+                args.live_date,
+                args.data,
+            )
         if args.command == "changelog":
             token = load_token(args.dir)
             return cmd_changelog(

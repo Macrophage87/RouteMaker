@@ -26,6 +26,8 @@ from __future__ import annotations
 import math
 import unicodedata
 
+from routemaker import unnamed
+
 from . import (
     cue_glyphs_head,
     cue_glyphs_miles,
@@ -109,7 +111,7 @@ def abbreviate(street: str) -> str:
 
 def _named(street) -> str:
     s = str(street or "").strip()
-    return "" if s.lower().startswith("unnamed") else s
+    return "" if s.lower().startswith("unnamed") and s not in unnamed.NAMES else s
 
 
 def _crossed(road) -> str:

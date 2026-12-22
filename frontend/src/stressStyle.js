@@ -1247,12 +1247,13 @@ export const TRAIL_NAME_TILE_LAYER = "trail_names";
 // From zoom 10 (the owner, 2026-10-21: "And futher out obviously label the long ones" ... "Basically
 // anything long"): the zoomed-out tiles carry the long trails' names too (core/stress_tiles.py).
 export const TRAIL_LABEL_MIN_ZOOM = 10;
+// A trail with no blaze is named as a street is (the owner, 2026-12-21: "No blaze should get the standard black on
+// white"); a blaze colors the name (BLAZE_LABEL). Until then trail names were violet.
 export const TRAIL_LABEL = {
-  color: "#4c1d95",
-  strongColor: "#2e1065",
-  /** On the dark map, on the street names' dark halo: a light violet (the owner, 2026-11-01: battery audit). */
-  darkColor: "#c4b5fd",
-  darkStrongColor: "#f5f3ff",
+  color: ROAD_LABEL.color,
+  strongColor: ROAD_LABEL.strongColor,
+  darkColor: ROAD_LABEL.darkColor,
+  darkStrongColor: ROAD_LABEL.darkStrongColor,
   // MapLibre's own spacing, so a name finds a place between the street and station names; MapLibre's own bend, so a
   // name can follow a creek trail's curves (2026-11-04: 30 placed almost none).
   spacing: 250,
@@ -1266,11 +1267,65 @@ function trailLabelColor(strong, dark) {
   return strong ? TRAIL_LABEL.strongColor : TRAIL_LABEL.color;
 }
 
+/**
+ * THE BLAZES. Stephen, 2026-12-21: "the trails have names and blazes ... Is there an easy way to show the blaze color for
+ * navigation, but also keep difficulty shown", then "make the text of the trail in the blaze color". A named trail's
+ * tile feature carries `blaze`, one of these words, where OpenStreetMap records its paint (core/stress_tiles.py,
+ * BLAZE_PROPERTY; pipeline/trail_routes.py, way_blaze), and its name is drawn in that color; the line and the mountain-bike
+ * signs stay as they are. With no blaze the name is a street name's (TRAIL_LABEL). Each shade is 4.5:1 or more on its halo (the
+ * mountain-bike names' bar): the normal white halo, a dark one under a light blaze (white, yellow); on the dark map,
+ * lighter shades on its dark halo, and a black blaze on a light one (the shades: our default). The switch widens the halo,
+ * as for every name.
+ */
+export const BLAZE_LABEL = {
+  light: {
+    red: "#c62828",
+    orange: "#c2410c",
+    yellow: "#facc15",
+    green: "#15803d",
+    blue: "#1d4ed8",
+    purple: "#7e22ce",
+    white: "#ffffff",
+    black: "#1c1917",
+    brown: "#8b4513",
+    pink: "#be185d",
+  },
+  dark: {
+    red: "#f87171",
+    orange: "#fb923c",
+    yellow: "#facc15",
+    green: "#4ade80",
+    blue: "#60a5fa",
+    purple: "#c084fc",
+    white: "#ffffff",
+    black: "#1c1917",
+    brown: "#d2a679",
+    pink: "#f472b6",
+  },
+  /** The light map's halo under a light blaze. */
+  darkHalo: "#3f3a33",
+  lightBlazes: ["white", "yellow"],
+  /** The dark map's halo under a black blaze. */
+  lightHalo: "#d6d3d1",
+};
+
+/** A name's color: its blaze's shade (BLAZE_LABEL), else `fallback`, the name's own color or expression. */
+export function blazeTextColor(fallback, dark = false) {
+  const shades = dark ? BLAZE_LABEL.dark : BLAZE_LABEL.light;
+  return ["match", ["get", "blaze"], ...Object.entries(shades).flat(), fallback];
+}
+
+/** A name's halo: `halo`, the dark one under a light blaze on the light map, the light one under black on the dark. */
+export function blazeHaloColor(halo, dark = false) {
+  if (dark) return ["match", ["get", "blaze"], "black", BLAZE_LABEL.lightHalo, halo];
+  return ["match", ["get", "blaze"], BLAZE_LABEL.lightBlazes, BLAZE_LABEL.darkHalo, halo];
+}
+
 /** The trail names' paint, plain or with the accessibility switch on, on the street names' halo for the map. */
 export function trailLabelPaint(strong = accessibilityOn(), dark = darkMapOn()) {
   return {
-    "text-color": trailLabelColor(strong, dark),
-    "text-halo-color": dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo,
+    "text-color": blazeTextColor(trailLabelColor(strong, dark), dark),
+    "text-halo-color": blazeHaloColor(dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo, dark),
     "text-halo-width": strong ? ROAD_LABEL.strongHaloWidth : ROAD_LABEL.haloWidth,
     "text-halo-blur": ROAD_LABEL.haloBlur,
   };
@@ -1729,7 +1784,7 @@ export function mtbOverviewPaint(strong = accessibilityOn()) {
   const [low, high] = strong ? MTB_OVERVIEW.strongWidth : MTB_OVERVIEW.width;
   return {
     // The darker brown in both strengths: the plain one is the contour lines' (lib/topoLines.ts), which Mountain Bike turns on.
-    "line-color": mtbLabelColor(true),
+    "line-color": mtbLevelColor(true),
     "line-width": ["interpolate", ["linear"], ["zoom"], MTB_MODE_MIN_ZOOM, low, MTB_MIN_ZOOM - 1, high],
   };
 }
@@ -1844,8 +1899,115 @@ export const MTB_LABEL_MIN_ZOOM = 15;
 // The street names' size and halo (the owner, 2026-10-21: "All into stret name style"); its face is already theirs (lib/mapGlyphs.ts).
 export const MTB_LABEL = { font: "Noto Sans Medium", size: 15, halo: "#ffffff", haloWidth: 3.5, padding: 8, spacing: 300, maxAngle: 45 };
 
-/** Every layer of the mountain-bike trail map layer (454): its lines, the Mountain Bike ride type's zoomed-out line, its signs, then its names. */
-export const MTB_LAYER_IDS = [...MTB_LINE_LAYER_IDS, MTB_OVERVIEW_LAYER_ID, MTB_SIGN_LAYER_ID, MTB_LABEL_LAYER_ID];
+/**
+ * THE TRAIL AREAS ZOOMED OUT (the owner, 2026-12-20: "When zoomed out and mtb is shown, maybe put an icon where the
+ * trails are, so people can zoom to them."; then "Given the sparsity, maybe something to indicate the number and
+ * difficulty of trails in the area too."). Below MTB_MIN_ZOOM, where no trail's line or sign draws (but in Mountain
+ * Bike's thin overview line), a badge marks each trail area: the trails the tiles carry in view, measured within their
+ * own tile and joined into areas by distance (lib/mtbAreas.ts, `joinM`, our default), so a park's trails are one badge
+ * whatever the zoom. The badge is a brown rounded square with two white peaks, and under it, in the same white outline,
+ * a bar split by the area's trail length at each difficulty in the levels' colours (an unrated trail's brown first),
+ * wider for a longer area (Stephen, 2026-12-20: "Also make the bar wider if there's more trails. If the area is named,
+ * include that."); beside it the area's park's name, where the base map names one, over its length ("14 mi", "23 km"
+ * in metric). Darker and larger with the accessibility switch.
+ * The badges are drawn from a GeoJSON source of their own (MTB_AREA_SOURCE_ID) over the base map's labels, which give
+ * way to them, and never hide each other: where two would overlap at the zoom shown, the longer area's stays
+ * (lib/mtbAreas.ts thinAreas); an area under `minM` is left out below `smallZoom` (our defaults). A tap on a badge
+ * fits the map to its area, from `zoom` (where the trails and their signs draw) to `maxZoom` (lib/mapGlue.ts
+ * zoomToMtbArea). Same trails as the signs; every one in Mountain Bike.
+ */
+export const MTB_AREA_LAYER_ID = "mtb-trail-areas";
+export const MTB_AREA_SOURCE_ID = "mtb-trail-areas";
+export const MTB_AREA = {
+  px: 20,
+  radius: 5,
+  // The bar under the badge, in CSS px from the badge's middle: its coloured part `width` by `height`, `top` down, with
+  // a white `gap` between two levels (their colours are all dark). Its width grows with the area's length on a log
+  // scale, from `width` at `fromM` (2 mi) or less to `maxWidth` at `toM` (40 mi) or more, in even pixels so it stays
+  // centred under the badge (lib/mtbAreas.ts mtbAreaBarWidth). Our defaults, unmeasured.
+  bar: { width: 20, maxWidth: 48, fromM: 3219, toM: 64374, height: 5, top: 13, radius: 2, minPx: 2, gap: 1 },
+  // The words: the park's name wrapped at `nameChars` letters a line, at most `nameLines` lines, over the length.
+  text: { size: 13, strongSize: 15, haloWidth: 2, gap: 3, nameChars: 20, nameLines: 2 },
+  // An area is named for the smallest named park, reserve or forest the base map has that holds this share of its trails.
+  nameShare: 0.5,
+  joinM: 600,
+  minM: 805,
+  smallZoom: 10,
+  zoom: MTB_MIN_ZOOM + 1,
+  maxZoom: 15,
+};
+
+/** The trails the areas count, for the tiles' query: the ones the signs mark, or in Mountain Bike every one, as the overview line. */
+export function mtbAreaTrailFilter(when = fadeWhen, routable = routableMtb ?? MTB_TRAILS_ROUTABLE) {
+  const off = typeof routable === "number" ? [] : routable ? [["boolean", false]] : [];
+  return ["all", drawnAt(when), isMtbTrail, ...off];
+}
+
+/**
+ * The badges' layout, plain or with the accessibility switch: each badge's own image (`image`), its words (`label`: a
+ * name's lines, then the length) and its image's half-width in CSS px (`half`: the wider of the badge and its bar), the
+ * words starting `text.gap` past it.
+ */
+export function mtbAreaLayout(strong = accessibilityOn()) {
+  const scale = strong ? MTB_SIGN.strongScale : 1;
+  const { bar, text } = MTB_AREA;
+  const half = MTB_AREA.px / 2 + MTB_SIGN.outline;
+  const size = strong ? text.strongSize : text.size;
+  // The words' offset in ems, [x, 0], from the feature's `half`: an interpolation is how an expression makes an array.
+  const ems = ["/", ["+", ["*", ["coalesce", ["get", "half"], half], scale], text.gap], size];
+  return {
+    "icon-image": ["get", "image"],
+    // The image runs from the badge's top to the bar's foot: moved down so the badge's middle is on the trail.
+    "icon-offset": [0, ((bar.top + bar.height + MTB_SIGN.outline - half) / 2) * scale],
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": false,
+    "icon-rotation-alignment": "viewport",
+    "icon-pitch-alignment": "viewport",
+    "text-field": ["get", "label"],
+    "text-font": [MTB_LABEL.font],
+    "text-size": size,
+    "text-anchor": "left",
+    "text-offset": ["interpolate", ["linear"], ems, 0, ["literal", [0, 0]], 100, ["literal", [100, 0]]],
+    "text-justify": "left",
+    // Wide enough that MapLibre never wraps again what lib/mtbAreas.ts wrapped (mtbAreaName).
+    "text-max-width": 30,
+    "text-allow-overlap": true,
+    "text-ignore-placement": false,
+    "text-pitch-alignment": "viewport",
+    "text-rotation-alignment": "viewport",
+  };
+}
+
+/** The badges' text: the trails' brown (darker with the switch) on a white halo, 4.5:1 or more (mtbAreas.test.ts). */
+export function mtbAreaTextPaint(strong = accessibilityOn()) {
+  return {
+    "text-color": strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color,
+    "text-halo-color": "#ffffff",
+    "text-halo-width": MTB_AREA.text.haloWidth * (strong ? MTB_SIGN.strongScale : 1),
+  };
+}
+
+/** The badges' features only: every one carries its image. */
+const MTB_AREA_FILTER = ["has", "image"];
+
+/** The trail areas' layer: z7-11, a badge per area (lib/mtbAreas.ts fills its source). */
+export function mtbAreaLayers(_sourceId = "stress", _when = DEFAULT_WHEN, strong = accessibilityOn()) {
+  return [
+    {
+      id: MTB_AREA_LAYER_ID,
+      type: "symbol",
+      source: MTB_AREA_SOURCE_ID,
+      minzoom: MTB_MODE_MIN_ZOOM,
+      maxzoom: MTB_MIN_ZOOM,
+      filter: MTB_AREA_FILTER,
+      layout: mtbAreaLayout(strong),
+      paint: mtbAreaTextPaint(strong),
+    },
+  ];
+}
+
+/** Every layer of the mountain-bike trail map layer (454): its lines, the Mountain Bike ride type's zoomed-out line, the trail areas' badges, its signs, then its names. */
+export const MTB_LAYER_IDS = [...MTB_LINE_LAYER_IDS, MTB_OVERVIEW_LAYER_ID, MTB_AREA_LAYER_ID, MTB_SIGN_LAYER_ID, MTB_LABEL_LAYER_ID];
 
 /** Whether a layer id is one of the mountain-bike trail layer's (MTB_LAYER_IDS). */
 export function isMtbLayerId(id) {
@@ -1862,9 +2024,18 @@ export function mtbLevelPaint(level, strong = accessibilityOn()) {
   };
 }
 
-/** The names' text colour: the level's colour, or the unrated trails' grey (darker with the accessibility switch). */
-export function mtbLabelColor(strong = accessibilityOn()) {
+/** A trail's level colour, or the unrated trails' brown (darker with the accessibility switch): the overview line's. */
+export function mtbLevelColor(strong = accessibilityOn()) {
   return ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, l.color]), strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color];
+}
+
+/**
+ * The names' text colour: the trail's blaze (BLAZE_LABEL), else the street names' color (darker with the accessibility
+ * switch, as theirs). Not the level's colour: the levels are green, blue, black and red like the blazes, so an unblazed
+ * blue trail's name would read as a blue blaze. The line and sign still show the level.
+ */
+export function mtbLabelColor(strong = accessibilityOn()) {
+  return blazeTextColor(strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
 }
 
 /** The names' layer (2026-10-10): along each named mountain-bike trail, from zoom 15, thinned by collision. */
@@ -1886,7 +2057,7 @@ export function mtbLabelLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
         "text-max-angle": MTB_LABEL.maxAngle,
         "text-padding": MTB_LABEL.padding,
       },
-      paint: { "text-color": mtbLabelColor(strong), "text-halo-color": MTB_LABEL.halo, "text-halo-width": MTB_LABEL.haloWidth },
+      paint: { "text-color": mtbLabelColor(strong), "text-halo-color": blazeHaloColor(MTB_LABEL.halo), "text-halo-width": MTB_LABEL.haloWidth },
     },
   ];
 }
@@ -2012,6 +2183,8 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
   filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
   filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
+  // The trail areas' badges: their own features (lib/mtbAreas.ts), the trails' filter having picked what they count.
+  filters[MTB_AREA_LAYER_ID] = MTB_AREA_FILTER;
   filters[MTB_TRAIL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
   filters[MTB_TRAIL_CASING_LAYER_ID] = filters[MTB_TRAIL_LAYER_ID];
   for (const { level } of MTB_LEVELS) {
@@ -2741,19 +2914,24 @@ function fadedIn(id, state = levelFilter, routable = routableMtb ?? MTB_TRAILS_R
   if (mtbLevel) return state.mtb.includes(Number(mtbLevel)) || null;
   if (id === MTB_TRAIL_LAYER_ID || id === MTB_TRAIL_CASING_LAYER_ID) return state.mtb.includes(MTB_UNRATED_KEY) || null;
   if (id === MTB_SIGN_LAYER_ID || id === MTB_OVERVIEW_LAYER_ID || id === MTB_LABEL_LAYER_ID) return mtbFaded;
+  // A trail area's badge stands for its trails: faded when every difficulty it has is (lib/mtbAreas.ts `has_` properties).
+  if (id === MTB_AREA_LAYER_ID) return state.mtb.length > 0 ? ["all", ...FILTER_KEYS.mtb.filter((k) => !state.mtb.includes(k)).map((k) => ["!", ["get", `has_${k}`]])] : null;
   if (id === TRAIL_LABEL_LAYER_ID) return state.levels.includes(1) || state.facilities.includes("path") || null;
   return undefined;
 }
 
 /** The opacity property the key fades in a layer: a line's, a sign's icon, or a name's text. */
 export const opacityProperty = (layer) => (layer.type !== "symbol" ? "line-opacity" : layer.layout?.["icon-image"] ? "icon-opacity" : "text-opacity");
+/** Every opacity property the key fades in a layer: as opacityProperty, and a badge's text with its icon. */
+export const opacityProperties = (layer) => (layer.type === "symbol" && layer.layout?.["icon-image"] && layer.layout?.["text-field"] ? ["icon-opacity", "text-opacity"] : [opacityProperty(layer)]);
 
 /** An overlay layer with what the key faded in it at FADED_OPACITY (paint opacity only); the same layer while nothing is. */
 export function fadeOverlayLayer(layer, state = levelFilter) {
   const faded = fadedIn(layer.id, state);
   if (!faded) return layer;
-  const name = opacityProperty(layer);
-  return { ...layer, paint: { ...layer.paint, [name]: fadedOpacity(layer.paint?.[name], faded) } };
+  const paint = { ...layer.paint };
+  for (const name of opacityProperties(layer)) paint[name] = fadedOpacity(layer.paint?.[name], faded);
+  return { ...layer, paint };
 }
 
 /**
@@ -2763,7 +2941,7 @@ export function fadeOverlayLayer(layer, state = levelFilter) {
 export function overlayOpacities(when = DEFAULT_WHEN) {
   return stressOverlayLayers("stress", when)
     .filter((layer) => fadedIn(layer.id) !== undefined)
-    .map((layer) => [layer.id, opacityProperty(layer), layer.paint?.[opacityProperty(layer)]]);
+    .flatMap((layer) => opacityProperties(layer).map((name) => [layer.id, name, layer.paint?.[name]]));
 }
 
 /** Off unless the rider turned it on: the default hides painted lanes on LTS 4 and Avoid. */
@@ -2796,7 +2974,8 @@ export function subscribeHighStressLanes(listener) {
 /**
  * The "Mountain-bike trails" map layer (OWNER-DECISIONS 454): one of the optional layers every
  * ride type has, signed in or out, off until the rider turns it on. It shows or hides the
- * not-for-routes line (`mtb-trail`, 452a) and nothing else: the routable layers never draw these
+ * not-for-routes line (`mtb-trail`, 452a), its signs and names, and the zoomed-out badges where trails are
+ * (`mtb-trail-areas`, 2026-12-20), and nothing else: the routable layers never draw these
  * trails either way, and routing is unchanged. Kept per browser like the lane switch: "on" or "off".
  */
 export const MTB_TRAILS_STORAGE_KEY = "routemaker.mtbTrails";
@@ -2980,6 +3159,7 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     ...trailLabelLayers(sourceId, when),
     // The mountain-bike trails' signs (v0.45.0), then their names (2026-10-10), over every routable line, so a route
     // does not hide them; a name, the higher, wins a place over a sign.
+    ...mtbAreaLayers(sourceId, when),
     ...mtbSignLayers(sourceId, when),
     ...mtbLabelLayers(sourceId, when),
     // The Mass Ride map's own layers, over these, from its own tiles (core/mass_tiles.py): drawn

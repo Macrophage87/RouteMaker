@@ -1387,3 +1387,39 @@ def test_an_unrouted_later_ride_is_still_named_and_one_ride_says_nothing_more() 
     answer["transit"]["steps"][-1]["mode"] = "walk"
     out = mcp.summary(answer)["transit"]
     assert "later_rides" not in out and "figures_cover" not in out
+
+
+def test_blazed_ways_with_no_name_are_nameless_and_two_colors_are_two_trails() -> None:
+    from routemaker import unnamed
+
+    assert mcp.SHOWN_UNNAMED == unnamed.NAMES and set(unnamed.NAMES) <= set(mcp.NAMELESS)
+
+    def blazed(a, b, color, name="Unnamed Trail"):
+        return {**stretch(name, a, b, 1), "blaze": color}
+
+    def rows(*entries):
+        found = mcp.road_list(answer_of(list(entries)))["roads"]
+        return [(r["road"], r["miles"]) for r in found]
+
+    trail = "Unnamed Trail"
+    assert rows(blazed(0, 1, "blue"), blazed(1, 2, "red")) == [(trail, 1.0), (trail, 1.0)]
+    assert rows(blazed(0, 1, "blue"), blazed(1, 2, "blue")) == [(trail, 2.0)]
+    # Nor joined over a short break; a named trail is one, whatever its blazes.
+    gap = stretch("path", 1, 1.1, 1, "path")
+    assert len(rows(blazed(0, 1, "blue"), gap, blazed(1.1, 2, "red"))) == 3
+    assert rows(blazed(0, 1, "blue"), gap, blazed(1.1, 2, "blue")) == [(trail, 2.0)]
+    named = [blazed(0, 1, "blue", "Red Trail"), blazed(1, 2, None, "Red Trail")]
+    assert rows(*named) == [("Red Trail", 2.0)]
+    at = mcp._street_finder(answer_of([blazed(0, 1, "blue"), blazed(1, 2, "red")]))
+    assert at(0.5) != at(1.5)
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("Unnamed Trail", "path"), ("Unnamed Path", "path"), ("Unnamed Road", "road")],
+)
+def test_a_blazed_way_with_no_name_is_its_kind_and_its_turns_are_sharp(name, kind) -> None:
+    assert mcp._way_kind(stretch(name, 0.0, 0.2, 1)) == kind
+    before, after = stretch(name, 0.0, 1.0, 1), stretch(name, 1.0, 2.0, 1)
+    after["turn"] = {"movement": "left", "onto": name}
+    assert mcp._breaks(answer_of([before, after]))[1] == {"sharp turn": 1}
