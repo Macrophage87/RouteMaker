@@ -94,8 +94,10 @@
 #      next pass acts on (step 1).
 #
 # Never touches nginx, sudo, the data bundle, or anything outside the beta's own checkout,
-# $RM_DATA/frontend and $RM_STATE. Holds no token. Logs (in $RM_STATE/cd) carry no secret and no
-# rider's data: commit ids, file names, step names, and the smoke tests' PASS/FAIL lines.
+# $RM_DATA/frontend, $RM_DATA/exports (a map's data release) and $RM_STATE. Holds no token; the
+# data release it starts (scripts/beta/data-release.sh) reads $RM_STATE/github/data-release-token.
+# Logs (in $RM_STATE/cd) carry no secret and no rider's data: commit ids, file names, step names,
+# and the smoke tests' PASS/FAIL lines.
 #
 # Settings, read from $RM_STATE/vars.sh (section 0 of the runbook; RM_VARS names another file):
 #   RM_STATE RM_SRC RM_DATA      required (section 0)
@@ -379,7 +381,7 @@ map_notes() { # alert
 			since=$(sed -n "s/^$build //p" "$dr/failed" 2>/dev/null)
 			if [ -n "$since" ]; then
 				[ ! -x "$1" ] || "$1" send data-release "$build" \
-					"the data release for map $build failed; tried again a day later (log: $dr/log)" >>"$run_log" 2>&1 </dev/null
+					"the data release for map $build failed; it is tried again a day after the failure (log: $dr/log)" >>"$run_log" 2>&1 </dev/null
 				[ $(($(date +%s) - since)) -ge 86400 ] || return 0
 			fi
 			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
