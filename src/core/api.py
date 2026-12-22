@@ -4321,8 +4321,8 @@ class CandidateOut(RouteBody):
     corridor: CorridorOut | None = Field(
         default=None,
         description=(
-            "Only on the later look's route: another calm corridor through a long trip's"
-            " middle (Stephen, 2026-12-22); null on the routes to choose from."
+            "Another calm corridor the later look found, named for its way through the middle;"
+            " null on other routes."
         ),
     )
 

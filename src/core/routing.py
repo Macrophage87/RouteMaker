@@ -13441,11 +13441,18 @@ def _plan(
             continue
         except (DeadlineExceeded, RouterUnavailable, NoRoute):
             break
+    follow_up = _follow_up.get()
+    if follow_up is not None:
+        # The final route, for the calmer-route search's later look (`core.calmer_later`),
+        # read before the other corridors below so that they can never cost it the route.
+        follow_up.final(variant, trip, refine_context, deadline)
     # The later look's other calm corridors through a long trip's middle, each a whole route
     # of its own after the routes to choose from, named for the way it takes there
     # (`refine.other_corridors`; Stephen, 2026-12-22: "Possibly show the different corridors
-    # if they exist"). Only in the look (`refine.corridor_first`).
-    for found, name in refine.other_corridors(trip, refine_context):
+    # if they exist"). Only in the look (`refine.corridor_first`), and only where it found a
+    # calmer route.
+    found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
+    for found, name in refine.other_corridors(trip, refine_context) if found_calmer else ():
         if deadline.at - clock() < ALTERNATE_MIN_S:
             break
         try:
@@ -13462,10 +13469,6 @@ def _plan(
     body["candidates"] = candidates or None
     body["rank"] = 1 if candidates else None
     timing.mark("more")
-    follow_up = _follow_up.get()
-    if follow_up is not None:
-        # The final route, for the calmer-route search's later look (`core.calmer_later`).
-        follow_up.final(variant, trip, refine_context, deadline)
     slot = _ranking_slot.get()
     if slot is not None and slot.get("gate"):
         # `_plan_twice` with no weekend closure round the ride's points: the route's own box

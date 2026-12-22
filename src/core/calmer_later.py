@@ -194,13 +194,19 @@ def calmer(new, old, ctx) -> bool:
     return refine.better(new, old, ctx)
 
 
+def _corridors_kept(route: dict, keep) -> dict:
+    """`route`, its other corridors (`corridor` candidates) kept only where `keep` says, its
+    routes to choose from ranked again in order, and none where none is left."""
+    kept = [c for c in route.get("candidates") or [] if not c.get("corridor") or keep(c)]
+    ranked = [{**c, "rank": i + 2} for i, c in enumerate(kept)]
+    return {**route, "candidates": ranked or None, "rank": 1 if ranked else None}
+
+
 def with_corridors(route: dict, before: tuple[float, int, int]) -> dict:
-    """The route found, its other corridors (`corridor` candidates, `refine.other_corridors`)
-    kept only where no busier than the route answered (`answered_busier`), and none where
-    fewer than one is left."""
-    candidates = route.get("candidates") or []
-    kept = [c for c in candidates if not c.get("corridor") or not answered_busier(c, before)]
-    return {**route, "candidates": kept or None, "rank": 1 if kept else None}
+    """The route found, its other corridors (`refine.other_corridors`) kept only where no
+    busier than the route answered (`answered_busier`, their red junctions as the picker
+    counts them)."""
+    return _corridors_kept(route, lambda c: not answered_busier(c, before, candidate=True))
 
 
 def without_corridors(said: dict) -> dict:
@@ -208,8 +214,7 @@ def without_corridors(said: dict) -> dict:
     route = said.get("route")
     if not isinstance(route, dict) or not route.get("candidates"):
         return said
-    kept = [c for c in route["candidates"] if not c.get("corridor")]
-    return {**said, "route": {**route, "candidates": kept or None, "rank": 1 if kept else None}}
+    return {**said, "route": _corridors_kept(route, lambda _c: False)}
 
 
 def busy_m(answered: dict) -> float:
@@ -226,16 +231,24 @@ def reds(answered: dict) -> int:
     return int(count or 0)
 
 
-def exposure_of(answered: dict) -> tuple[float, int, int]:
+def candidate_reds(candidate: dict) -> int:
+    """A route to choose from's red junctions, as the picker counts them: it has no
+    red-crossing pass of its own, only its `intersections`."""
+    return sum(1 for j in candidate.get("intersections") or [] if j.get("severity") == "red")
+
+
+def exposure_of(answered: dict, candidate: bool = False) -> tuple[float, int, int]:
     """What the final guard compares of an answer (`answered_busier`): its busy metres, its
-    Avoid junctions and its red junctions."""
-    return busy_m(answered), len(answered.get("avoid_junctions") or []), reds(answered)
+    Avoid junctions and its red junctions (a route to choose from's `candidate_reds`)."""
+    red = candidate_reds(answered) if candidate else reds(answered)
+    return busy_m(answered), len(answered.get("avoid_junctions") or []), red
 
 
-def answered_busier(new: dict, before: tuple[float, int, int]) -> bool:
-    """Whether the answer `new` is busier than the one answered (`before`, its `exposure_of`)
-    by any of the three: more busy metres, more Avoid junctions or more red junctions."""
-    return any(a > b for a, b in zip(exposure_of(new), before, strict=True))
+def answered_busier(new: dict, before: tuple[float, int, int], candidate: bool = False) -> bool:
+    """Whether the answer `new` (a route to choose from where `candidate`) is busier than the
+    one answered (`before`, its `exposure_of`) by any of the three: more busy metres, more
+    Avoid junctions or more red junctions."""
+    return any(a > b for a, b in zip(exposure_of(new, candidate), before, strict=True))
 
 
 # --- What a look found, for two minutes at most (five for typed places) -------------------

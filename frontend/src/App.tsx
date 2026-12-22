@@ -101,7 +101,7 @@ import { skipToPlanner, SKIP_LINK_TEXT, SKIP_TO_RIDE_TEXT } from "./lib/skipLink
 import { BetaChip, betaReportUrl, isBetaBuild } from "./lib/betaBanner.ts";
 import { MtbMapKey } from "./lib/stressLegend.ts";
 import { useHideBusyClimbs, useTrailClimbs } from "./lib/climbsLegend.ts";
-import { announceHow, candidateRoute, candidateRows, withoutCorridors } from "./lib/candidates.ts";
+import { announceHow, candidateRoute, candidateRows, routesOf, withoutCorridors } from "./lib/candidates.ts";
 import { canReverse, LOOP_ENDED_BY_SEARCH, loopStops, loopView, loopWay, loopWays, withLoopWay, planStartDials, plansFromStart, reversedPoints, withLoop } from "./lib/loop.ts";
 import { FINDING_ORDER_SAID, STILL_FINDING_ORDER_SAID, applyAnswer, bestOrderOffered, requestStopOrder } from "./lib/stopOrder.ts";
 import {
@@ -816,7 +816,13 @@ export function App() {
     [neighbours, answer],
   );
   const neighboursGo = neighbours?.go === true;
-  const picked = useMemo(() => withNeighbours(answer, kept, neighboursGo), [answer, kept, neighboursGo]);
+  // Go takes the one route found, without the later look's other calm corridors that Plan lists (Stephen, 2026-12-22).
+  const goAnswer = useMemo(() => (mode === "go" && answer ? withoutCorridors(answer) : answer), [mode, answer]);
+  const picked = useMemo(() => withNeighbours(goAnswer, kept, neighboursGo), [goAnswer, kept, neighboursGo]);
+  // A corridor chosen in Plan is not among Go's routes: Go shows the route found.
+  useEffect(() => {
+    if (goAnswer !== answer && choice >= routesOf(picked).length) setChoice(0);
+  }, [goAnswer, answer, choice, picked]);
   // The rider's own route stays the same object when the options come, so nothing keyed on it (the map's fit, its
   // sentence) runs again for them.
   const route = choice === 0 ? shownRoute(answer, 0, aroundAvoid) : shownRoute(picked, choice, aroundAvoid);
@@ -2109,10 +2115,8 @@ export function App() {
   // does (refinedHeld), the route region says one line, "Calmer route shown.", not the whole new route.
   const takeCalmer = useCalmerOffer(calmerFound, choice === 0 && !aroundAvoid, announce, (next, said) => {
     if (shownNow.current.riding) return;
-    // Go takes the one route found; Plan its other calm corridors too, to choose from (Stephen, 2026-12-22).
-    const taken = mode === "go" ? withoutCorridors(next) : next;
-    setRefinedHeld({ route: taken, said });
-    showInPlace(taken);
+    setRefinedHeld({ route: next, said });
+    showInPlace(next);
   });
   // Extra narration (lib/announceLevel.ts): said only at Full; Brief, Go's default, keeps to the essentials.
   const announceLevelNow = useRef<AnnounceLevel>("full");

@@ -5,6 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
 import type { RouteResponse } from "./lib/api.ts";
+import { RouteSection, type RouteActionsProps, type RouteSectionProps } from "./app/RoutePanel.tsx";
+import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 import { CandidatePicker } from "./lib/candidatePicker.ts";
 import { hasCorridors, withoutCorridors } from "./lib/candidates.ts";
 import { choiceColours, choicesShownFor } from "./lib/routeChoice.ts";
@@ -51,4 +53,37 @@ test("Go takes the one route found, without the other corridors", () => {
   // A route with none is the same route.
   const alone = route(40 * MI, 0);
   assert.equal(withoutCorridors(alone), alone);
+});
+
+/** The route section as App passes it, the route found and its choice. */
+function section(mode: "go" | "plan", answer: RouteResponse) {
+  const noop = () => {};
+  const actions: Omit<RouteActionsProps, "shown" | "routedPoints" | "federalRoute"> = {
+    routedLoop: false, linkNote: "", shareImage: noop,
+    keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
+    share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
+  };
+  const props = {
+    stale: false, routeHeadingRef: { current: null }, status: { kind: "ok" }, announcement: "", slow: false, preset: "default", dials: {},
+    points: [[-77.0, 38.9], [-76.6, 39.3]], cancelLong: noop, planButtonRef: { current: null }, confirmLong: noop, errorRef: { current: null }, retry: noop,
+    shown: answer, answer, choice: 0, aroundAvoid: false, setAroundAvoid: noop, routedPoints: [], federalRoute: [], narrow: true,
+    setJunctionFocus: noop, setScrubPoint: noop, choose: noop, startRide: noop, startChoice: noop, startBusy: false, broadcastRide: null, startRideRef: { current: null },
+    rideSize: undefined, setDials: noop, waterStatus: "off", waterAlong: null, addWaterStop: noop, climbsOn: false, climbsStatus: "loading", climbsAlong: null,
+    mode, actions, stations: null, go: { onGroupRideNoTrails: noop, peek: false, full: false, options: null },
+    transitControls: { onPick: noop, announce: noop, onMissed: noop, onRideRest: noop }, light: [], arriveMs: null, weather: null, edited: null,
+  } as unknown as RouteSectionProps;
+  return render(<RouteSection {...props} />);
+}
+
+test("Plan's route section lists the corridors as radios with their colors; Go drops them", async () => {
+  const plan = await section("plan", found);
+  assert.equal(plan.all("radio").length, 3);
+  assert.ok(plan.get("radio", /^Route 2, via W&OD Trail:/));
+  assert.equal(document.querySelectorAll(".candidate-swatch").length, 3);
+});
+
+test("Go's route section takes the one route found", async () => {
+  const go = await section("go", found);
+  assert.equal(go.all("radio").length, 0);
+  assert.equal(document.querySelectorAll(".candidate-swatch").length, 0);
 });

@@ -6459,7 +6459,7 @@ def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = N
             avoid_winding=ctx.avoid_gravel,
         )
         corridors = trailseek.midline_corridors(
-            segments, start, end, shape, band, stop_at=stop_at, clock=routing.clock
+            segments, start, end, shape, band, stop_at=stop_at, clock=_cancellable_clock
         )
     except routing.PlanCancelled:
         raise
@@ -6498,6 +6498,13 @@ def corridor_first(trip: dict, ctx: Context, busy: Callable[[], bool] | None = N
             kept, best = candidate, read
             info["chosen"] = round(corridor.run_m)
     return kept, info
+
+
+def _cancellable_clock() -> float:
+    """`routing.clock`, raising PlanCancelled where the look was cancelled or gave way
+    (`routing.check_cancel`), so a corridor search the seek times stops with it."""
+    routing.check_cancel(poll=False)
+    return routing.clock()
 
 
 # The most other corridors shown beside the route found (with it, at most three).

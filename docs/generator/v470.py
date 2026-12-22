@@ -31,9 +31,8 @@ R_CORRIDOR_FIRST = {
         (
             "found is offered with one button.",
             "found is offered with one button. On a trip over about 19 mi [30 km] it first tries a"
-            " few calm corridors, such as long trails, through the trip's middle; this extra work"
-            " stops whenever someone else is planning. Where more than one works, Plan lists the"
-            " others beside it to choose from.",
+            " few calm corridors, such as long trails, and stops while others are planning. Plan"
+            " lists any other corridor that works to choose from.",
             1,
         )
     ],
