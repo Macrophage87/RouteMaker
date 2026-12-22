@@ -271,9 +271,74 @@ def test_the_arms_a_bike_may_not_ride_in_or_out_by(
     # A contraflow (`oneway:bicycle=no`): the router lets bicycles in, so nothing is blocked.
     router.answers = {"bicycle": [*two_way, leaving(103, 0), arriving(103, 180)]}
     assert get(client).json()["roads"][1]["no_entry"] == []
-    # A silent router says nothing, so the card claims nothing.
+    # As Valhalla answers it: the closed direction's edge is simply not among the bicycle edges.
+    router.answers = {"bicycle": [*two_way, leaving(103, 0)]}
+    side = get(client).json()["roads"][1]
+    assert (side["no_entry"], side["no_exit"]) == ([0], [])
+    # A silent router says nothing, so the card claims nothing, and is asked only once.
     router.down = True
+    router.calls.clear()
     assert get(client).json()["roads"][1]["no_entry"] == []
+    assert len(router.calls) == 1
+
+
+def named(edge, name, at):
+    """`edge` named `name`, at the spot `at`."""
+    return {
+        **edge,
+        "edge_info": {**edge["edge_info"], "names": [name]},
+        "correlated_lon": at[0],
+        "correlated_lat": at[1],
+    }
+
+
+@db
+def test_a_divided_road_s_two_one_way_carriageways_do_not_close_each_other(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    """The carriageways, alike in name but not in facts, are two roads: each one-way, together
+    open both ways, so no arm of either is closed."""
+    live, _ = segment_schemas
+    far = east(NODE, 15)
+    rater(node=1, control="none")
+    rater(node=2, at=far, control="none")
+    insert(live, 101, [east(NODE, -100), NODE, far, east(far, 100)], stress_tier=2)
+    # The northbound carriageway through the first node, the southbound through the second.
+    insert(live, 201, [north(NODE, -100), NODE, north(NODE, 100)], stress_tier=3, road_lanes=2)
+    insert(live, 202, [north(far, 100), far, north(far, -100)], stress_tier=3, road_lanes=3)
+    road = "Connecticut Avenue Northwest"
+    router.answers = {
+        "bicycle": [
+            named(arriving(201, 0), road, NODE),
+            named(leaving(201, 0), road, NODE),
+            named(arriving(202, 180), road, far),
+            named(leaving(202, 180), road, far),
+        ]
+    }
+    roads = [r for r in get(client).json()["roads"] if r["name"] == road]
+    assert len(roads) == 2
+    for r in roads:
+        assert (sorted(r["arms"]), r["no_entry"], r["no_exit"]) == ([0, 180], [], [])
+
+
+@db
+def test_a_junction_of_more_than_four_nodes_claims_no_closed_arm(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    """Too many nodes to be sure of every carriageway's edges: nothing is said closed."""
+    live, _ = segment_schemas
+    for node in range(1, 6):
+        rater(node=node, at=north(NODE, -10 * (node - 1)), control="none")
+    insert(live, 101, [east(NODE, -100), NODE, east(NODE, 100)], stress_tier=3)
+    insert(live, 103, [NODE, north(NODE, 100)], stress_tier=1)
+    two_way = [arriving(101, 90), leaving(101, 270), arriving(101, 270), leaving(101, 90)]
+    router.answers = {"bicycle": [*two_way, leaving(103, 0)]}
+    side = get(client).json()["roads"][1]
+    assert (side["arms"], side["no_entry"], side["no_exit"]) == ([0], [], [])
 
 
 @db

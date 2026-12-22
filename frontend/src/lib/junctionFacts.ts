@@ -146,8 +146,10 @@ function nearestWay(ways: readonly number[], bearing: number): number | null {
 
 export interface JunctionArrow {
   move: RatedMove["move"];
-  /** Its rated level; null where it is unrated and its way in or out cannot be ridden that way (it cannot be made). */
+  /** Its rated level; null where the raters left it unrated. */
   level: number | null;
+  /** Its way in cannot be ridden in by, or its way out ridden out along (a one-way): it cannot be made there. */
+  blocked: boolean;
   /** The way in and the way out, degrees from north (the arms'). */
   from: number;
   to: number;
@@ -231,51 +233,26 @@ export function junctionWays(roads: readonly JunctionRoad[], froms: readonly num
 }
 
 /**
- * Whether the raters filed a T's turn as a crossing: the shape has nothing across (a T, a trail ending at a road), yet
- * the rating has `cross` and no `left`. That rating is then the left.
- */
-function crossIsLeft(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): boolean {
-  const { quiet } = junctionArms(roads);
-  return (
-    quiet.length > 0 &&
-    quiet.every((q) => mostOpposite(quiet, q) === null) &&
-    moves.some((m) => m.move === "cross") &&
-    !moves.some((m) => m.move === "left")
-  );
-}
-
-/** The moves as the card shows them: at a T, a rated `cross` is the left (crossIsLeft). */
-export function readMoves(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): RatedMove[] {
-  return crossIsLeft(roads, moves) ? moves.map((m) => (m.move === "cross" ? { ...m, move: "left" } : m)) : [...moves];
-}
-
-/**
- * Each rated movement from every approach where it can be made: riding along the busiest road from each of its arms
+ * Each rated movement, and each a one-way rules out (`blocked`), from every approach the shape allows: riding along the busiest road from each of its arms
  * straight on; crossing it from each quieter arm straight over to the opposite arm (none at a T);
  * a left from each quieter arm onto it and from each of its arms off it, where an arm lies to the left.
  */
-export function junctionArrows(roads: readonly JunctionRoad[], rated: readonly RatedMove[]): JunctionArrow[] {
-  return shapeArrows(roads, rated).filter((a): a is JunctionArrow => a.level !== undefined);
+export function junctionArrows(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): JunctionArrow[] {
+  // Unrated is not impossible: the router prices it all the same, so an unrated movement is drawn only where a one-way
+  // rules it out (the owner, 2026-12-09: "make it clear when a particular manuver isn't possible").
+  return shapeArrows(roads, moves).filter((a) => a.level !== null || a.blocked);
 }
 
-/** Every movement the shape allows, `level` undefined where it is unrated yet can be ridden (not drawn). */
-function shapeArrows(
-  roads: readonly JunctionRoad[],
-  rated: readonly RatedMove[],
-): (Omit<JunctionArrow, "level"> & { level: number | null | undefined })[] {
+/** Every movement the shape allows, rated or not. */
+function shapeArrows(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): JunctionArrow[] {
   const { main, quiet } = junctionArms(roads);
-  const moves = readMoves(roads, rated);
   const level = (name: RatedMove["move"]) => moves.find((m) => m.move === name)?.level;
   const noEntry = roads.flatMap((r) => r.no_entry ?? []);
   const noExit = roads.flatMap((r) => r.no_exit ?? []);
   const blocked = (from: number, to: number) => noEntry.some((a) => apart(a, from) < 1) || noExit.some((a) => apart(a, to) < 1);
-  const out: ReturnType<typeof shapeArrows> = [];
+  const out: JunctionArrow[] = [];
   const add = (move: RatedMove["move"], from: number, to: number) => {
-    const rating = level(move);
-    // Unrated is not impossible: the router prices it all the same. Only a way in or out a bike may not ride that way
-    // (a one-way) makes it so, drawn and said (the owner, 2026-12-09: "make it clear when a particular manuver isn't
-    // possible"); any other unrated movement is left out.
-    out.push({ move, level: rating ?? (blocked(from, to) ? null : undefined), from, to, d: arrowPath(move, from, to) });
+    out.push({ move, level: level(move) ?? null, blocked: blocked(from, to), from, to, d: arrowPath(move, from, to) });
   };
   for (const a of main) {
     const to = mostOpposite(main, a);
@@ -338,7 +315,7 @@ export function junctionDiagramSvg(
     (a, b) => Number(lifted(a)) - Number(lifted(b)) || (a.level ?? 0) - (b.level ?? 0),
   );
   for (const arrow of arrows) {
-    if (arrow.level === null) {
+    if (arrow.blocked || arrow.level === null) {
       // Not possible: a grey dashed line ending in a cross, no colour.
       const end = at(at([CX, CY], arrow.to, reach(arrow.move) - END_GAP), arrow.to + 90, OFFSET[arrow.move]);
       const k = 6;
@@ -461,8 +438,6 @@ export function junctionDiagram(
   const figure = document.createElement("div");
   figure.className = "junction-diagram-box";
   const arrows = junctionArrows(roads, moves);
-  // At a T the route's `cross` is drawn as the left (readMoves).
-  const lit = highlight === "cross" && crossIsLeft(roads, moves) ? "left" : highlight;
   // On a route (the owner, 2026-12-09: "A route drawn would show that manuver and starting point like before"): its
   // own way in is picked, and the arrow it rides from there drawn bold, the rest from that way faded.
   const routeFrom = route ? nearestWay(arrows.map((a) => a.from), route.from) : null;
@@ -470,7 +445,7 @@ export function junctionDiagram(
     route && routeFrom !== null
       ? (arrows.filter((a) => a.from === routeFrom && apart(a.to, route.to) <= ROUTE_MATCH_DEG).sort((a, b) => apart(a.to, route.to) - apart(b.to, route.to))[0] ?? null)
       : null;
-  figure.innerHTML = junctionDiagramSvg(roads, moves, routeFrom !== null ? null : lit, routeArrow);
+  figure.innerHTML = junctionDiagramSvg(roads, moves, routeFrom !== null ? null : highlight, routeArrow);
   const groups = [...figure.querySelectorAll<SVGGElement>(".junction-arrow")];
   const ways = junctionWays(roads, arrows.map((arrow) => arrow.from));
   const wayOf = (from: number) => ways.find((way) => way.all.includes(from)) ?? null;
@@ -500,7 +475,7 @@ export function junctionDiagram(
           arrows
             .filter((arrow) => arrow.from === way)
             .map((arrow) =>
-              arrow.level === null
+              arrow.blocked || arrow.level === null
                 ? t("{move}: not possible here", { move: words(arrow.move) })
                 : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
             ),
@@ -521,8 +496,9 @@ export function junctionDiagram(
   figure.append(group);
   // On a route, its own way in; else, with a movement to show, the first way in it can be made from.
   // With neither, the way in of the hardest movement, so the drawing never opens bare (simplicity review, v0.37.0).
-  const hardest = arrows.filter((a) => a.level !== null).sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0]?.from ?? null;
-  const highlighted = lit ? (arrows.find((a) => a.move === lit && a.level !== null)?.from ?? null) : null;
+  const possible = arrows.filter((a) => !a.blocked && a.level !== null);
+  const hardest = possible.sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0]?.from ?? null;
+  const highlighted = highlight ? (possible.find((a) => a.move === highlight)?.from ?? null) : null;
   const first = routeFrom ?? highlighted ?? hardest;
   if (first !== null) show(first);
   return figure;
@@ -750,18 +726,18 @@ export async function attachJunctionFacts(
     const list = body.querySelector(".junction-card-moves");
     const main = busiestRoad(facts.roads);
     // The list's rows, one a movement in the raters' order, named by the road instead of "Crossing" and the like.
-    // At a T, a rated `cross` is named as the left (readMoves).
-    const read = readMoves(facts.roads, moves);
     if (list && main) {
       [...list.children].forEach((row, i) => {
         const move = moves[i]?.move;
         const plain = move ? t(RATED_MOVE_WORDS[move]) : "";
-        if (move && row.textContent?.startsWith(plain)) row.textContent = movementWords(read[i].move, main) + row.textContent.slice(plain.length);
+        if (move && row.textContent?.startsWith(plain)) row.textContent = movementWords(move, main) + row.textContent.slice(plain.length);
       });
     }
-    // Each movement that cannot be made from any way in (a one-way's wrong way), said in the list too.
+    // Each unrated movement no way in allows (a one-way's wrong way), said in the list too.
     const all = shapeArrows(facts.roads, moves);
-    const shapes = new Set(all.filter((a) => a.level === null && all.every((b) => b.move !== a.move || b.level === null)).map((a) => a.move));
+    const shapes = new Set(
+      all.filter((a) => a.level === null && all.every((b) => b.move !== a.move || b.blocked)).map((a) => a.move),
+    );
     if (list) {
       for (const move of ["cross", "left", "along"] as const) {
         if (!shapes.has(move)) continue;

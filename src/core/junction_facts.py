@@ -50,6 +50,8 @@ SAME_ARM_DEG = 25.0
 # when its heading is within ARM_MATCH_DEG of it (our default, unmeasured).
 DIRECTION_NODES = 4
 ARM_MATCH_DEG = 45.0
+# `located`'s mark that the router did not answer: no more is asked of it for the card.
+SILENT = "silent"
 
 # The control the map tags (the run's `control_tagged`), strongest first.
 CONTROL_ORDER = ("signal", "stop", "yield", "crosswalk only", "none", "")
@@ -243,10 +245,28 @@ def _add_arm(arms: list[float], bearing: float | None) -> None:
 
 def _edges_at(node: tuple[float, float], located: dict) -> list[dict]:
     """The router's edges at a node, asked once for the card (`located` keeps them); raises
-    `RouterSilent` as `locate_edges` does."""
+    `RouterSilent` as `locate_edges` does, and again without asking once it has (`SILENT`)."""
+    if located.get(SILENT):
+        raise info.RouterSilent("the router did not answer this card")
     if node not in located:
-        located[node] = info.locate_edges(node[1], node[0], "bicycle")
+        try:
+            located[node] = info.locate_edges(node[1], node[0], "bicycle")
+        except info.RouterSilent:
+            located[SILENT] = True
+            raise
     return located[node]
+
+
+def _locate(nodes: list[tuple[float, float]], located: dict) -> None:
+    """Ask the router for every node `located` lacks in one request; a silent router is
+    remembered (`SILENT`), so nothing asks it again."""
+    missing = [n for n in nodes if n not in located]
+    if not missing or located.get(SILENT):
+        return
+    try:
+        located.update(zip(missing, info.locate_edges_many(missing, "bicycle"), strict=True))
+    except info.RouterSilent:
+        located[SILENT] = True
 
 
 def stop_nodes(nodes: list[tuple[float, float]], controls: list[str]) -> list[tuple[float, float]]:
@@ -292,9 +312,10 @@ def _blocked(
 ) -> None:
     """Set each road's `no_entry` and `no_exit`: its arms a bike may not ride in by toward the
     junction, and out along away from it, as the router's bicycle edges at the nodes say. An
-    arm is judged only where the router lists one of its road's edges there, the other way's
-    edge then missing or closed to bicycles; with no word (a silent router, too many nodes)
-    nothing is said, and the card claims nothing is impossible."""
+    arm is judged only where the router lists an edge there; it is closed one way only where no
+    road with an arm at that bearing (within SAME_ARM_DEG) is open that way, so a divided road's
+    two one-way carriageways, two roads here, do not close each other's arms. With no word (a
+    silent router, too many nodes) nothing is said, and the card claims nothing is impossible."""
     if len(nodes) > DIRECTION_NODES:
         return
     from .junctions import AT_END, AT_START
@@ -311,8 +332,9 @@ def _blocked(
                 continue
             if abs(lon - node[0]) <= APPROACH_DEG and abs(lat - node[1]) <= APPROACH_DEG:
                 edges.append(e)
+    # (arm, "in" or "out", whether a bike may ride it that way), from every road.
+    marks: list[tuple[float, str, bool]] = []
     for road, ways in roads:
-        seen: dict[float, dict[str, bool]] = {}
         for e in edges:
             if (e.get("edge_info") or {}).get("way_id") not in ways:
                 continue
@@ -328,10 +350,15 @@ def _blocked(
                 continue
             access = (e.get("edge") or {}).get("access")
             ok = access.get("bicycle", True) is not False if isinstance(access, dict) else True
-            mark = seen.setdefault(min(near, key=lambda a: _apart(a, arm)), {})
-            mark[way] = mark.get(way, False) or ok
-        road["no_entry"] = [a for a, m in seen.items() if not m.get("in", False)]
-        road["no_exit"] = [a for a, m in seen.items() if not m.get("out", False)]
+            marks.append((min(near, key=lambda a: _apart(a, arm)), way, ok))
+
+    def closed(arm: float, way: str) -> bool:
+        here = [m for m in marks if _apart(m[0], arm) <= SAME_ARM_DEG]
+        return bool(here) and not any(m[1] == way and m[2] for m in here)
+
+    for road, _ in roads:
+        road["no_entry"] = [a for a in road["arms"] if closed(a, "in")]
+        road["no_exit"] = [a for a in road["arms"] if closed(a, "out")]
 
 
 def _names(
@@ -401,6 +428,9 @@ def junction_facts(lon: float, lat: float) -> dict:
         }
     nodes, controls, loaded_at, junction = found
     located: dict = {}
+    # The router asked once for all the nodes where `_blocked` reads them all.
+    if len(nodes) <= DIRECTION_NODES:
+        _locate(nodes, located)
     all_way = _all_way_at(nodes, controls, located, junction)
     control = _control_fact(controls, all_way)
     try:

@@ -23,16 +23,15 @@ ordinary case of each movement:
 - `cross`: riding straight across the busiest road here, from the quieter legs.
 - `left`: turning left off or onto the busiest road.
 - `along`: what the junction adds for a rider going straight through on the main road, or on a
-  path beside it: 1 when it adds nothing, however stressful the road. A trail going on across a
-  road is `cross`; one that ends at it is `left` (below). When two roads are alike, rate the
-  harder and name it.
+  path beside it: 1 when it adds nothing, however stressful the road. A trail crossing a road is
+  `cross`, plus `left` for riders joining or leaving the road there; a trail ending at a road (a
+  T) is `left` only. When two roads are alike, rate the harder and name it.
 
-Leave out a movement that cannot be made. Leaving one out does not ban it: the planner then
-prices it without your judgment. Levels mean what they mean for roads (Furth): 1 a child
-can do it, 2 easy for most adults, 3 takes confidence, 4 hard even for confident riders, 4.5 very
-hard but sometimes the only way, 5 not a real option. The planner turns a level into a cost in
-quiet riding: about 100 ft for 1.5, 500 ft for 2, a third of a mile for 3, three quarters of a
-mile for 4, two miles for 5.
+Leave out a movement that cannot be made; leaving it out does not ban it. Levels mean what they
+mean for roads (Furth): 1 a child can do it, 2 easy for most adults, 3 takes confidence, 4 hard
+even for confident riders, 4.5 very hard but sometimes the only way, 5 not a real option. The
+planner turns a level into a cost in quiet riding: about 100 ft for 1.5, 500 ft for 2, a third of
+a mile for 3, three quarters of a mile for 4, two miles for 5.
 
 ## Lane counts
 
@@ -113,11 +112,6 @@ is a crosswalk, where drivers must by law stop or yield for someone in it: bette
 give-way, not nearly as good as a signal (the owner, 2026-11-15). Take about half a level to a
 level off on a two-lane road or at 30 mph or less, little across fast multilane roads, where the
 driver in the second lane often does not stop; expect some wait either way and say it in `delay_s`.
-
-A trail or path that ends at a road (a T, nothing across) is turned onto and off, not crossed:
-rate it as `left`, the left onto or off the road, and leave `cross` out. Where a trail crosses a
-road, rate `left` too for riders joining or leaving the road there, unless the legs show it
-cannot be made. Depart from this where the junction's evidence says so, and say why.
 
 **Blind entry** (`blind_entry`): a side path beside a busy road crosses a side street, and drivers
 turning off the road come from behind the rider. Its `along` is at least 2 (Furth et al. 2026), more
