@@ -3419,6 +3419,53 @@ def test_the_trails_smoke_test_skips_a_stopped_road_bike_router(tmp_path: Path) 
     assert "FAIL  a road-bike route is planned on the paved graph" in asked.stdout
 
 
+@needs_sh
+@pytest.mark.parametrize("warms", [True, False])
+def test_the_local_smoke_test_warms_a_cold_stress_tile_and_asks_again(
+    tmp_path: Path, warms: bool
+) -> None:
+    """v0.46.0's deploy rolled back: its new tile format left the z12 tile cold, and a cold draw
+    answered 503 past the api's 2 s. With --local the worker draws that tile and it is asked
+    again; a second 503 is still a failure."""
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    drawn = tmp_path / "drawn"
+    # A curl whose tile answers 503 until the compose stub has drawn it; everything else passes.
+    curl = stubs / "curl"
+    curl.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "$*" in\n'
+        f'  *tiles/stress*) [ -f "{drawn}" ] && echo 200 || echo 503 ;;\n'
+        "  *http_code*) echo 200 ;;\n"
+        '  *) echo \'ok "distance_m" "geometry" Union\' ;;\n'
+        "esac\n"
+    )
+    curl.chmod(0o755)
+    calls = tmp_path / "calls"
+    compose = stubs / "compose"
+    compose.write_text(
+        f'#!/bin/sh\necho "$*" >>"{calls}"\n' + (f': >"{drawn}"\n' if warms else "exit 1\n")
+    )
+    compose.chmod(0o755)
+    env = {
+        "PATH": f"{stubs}:{os.environ['PATH']}",
+        "RM_SMOKE_COMPOSE": str(compose),
+        "RM_BETA_HOST": "beta.test",
+    }
+    done = run("bash", "scripts/beta/smoke-test.sh", "--local", "--port", "1", env=env)
+    assert calls.read_text() == (
+        "exec -T worker ./manage.py predraw_stress_tiles --tile 12/1171/1566\n"
+    )
+    if warms:
+        assert done.returncode == 0, done.stdout
+        assert "NOTE  the stress tile was cold (503) and is now drawn" in done.stdout
+        assert "PASS  a stress tile (z12, central DC) (200)" in done.stdout
+    else:
+        assert done.returncode == 1, done.stdout
+        assert "NOTE  the stress tile was cold" not in done.stdout
+        assert "FAIL  a stress tile (z12, central DC): expected 200, got 503" in done.stdout
+
+
 def test_the_v0_7_0_server_steps_start_with_the_betas_name() -> None:
     """Review round 2, S1: without RM_BETA_HOST in .env nothing else in the list can run."""
     text = (REPO / "docs" / "BETA-RUNBOOK.md").read_text()
