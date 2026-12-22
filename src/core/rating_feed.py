@@ -19,21 +19,31 @@ from django.db import connection
 
 from pipeline.schema import validate_schema_name
 
-from . import closure_feed
+from . import closure_feed, stress_edits
+from .models import StressEdit
 
 logger = logging.getLogger(__name__)
 
 GAP_S = 1.0  # between messages: Discord takes about five in five seconds on one channel
+RETRY_MAX_S = 10.0  # the longest wait before the one retry Discord's 429 gets
 
 
 def _level(step: float) -> str:
     return "Avoid" if step >= 5 else f"LTS {step:g}"
 
 
-def entry(draft, site: str = "", point: tuple | None = None) -> str:
+def _before(draft) -> list[float]:
+    """The levels the change replaced, over all the draft's ways (`old_step` is one way's)."""
+    edit = StressEdit.objects.filter(pk=draft.applied_edit).first()
+    if edit is None:
+        return [] if draft.old_step is None else [draft.old_step]
+    return sorted({float(stress_edits.current_step(row)) for row in edit.before.values()})
+
+
+def entry(draft, before: list[float], site: str = "", point: tuple | None = None) -> str:
     """One change's lines: the road and its levels, why, and the spot on the map."""
     new = _level(float(draft.level))
-    levels = new if draft.old_step is None else f"{_level(draft.old_step)} → {new}"
+    levels = f"{' and '.join(map(_level, before))} → {new}" if before else new
     lines = [f"**{draft.name or 'Unnamed road'}**: {levels}", draft.why]
     if site and point:
         d = closure_feed.LINK_DECIMALS
@@ -58,18 +68,27 @@ def _points(schema: str, ways: list[int]) -> dict[int, tuple]:
 def post(drafts: list, schema: str, sleep=time.sleep) -> int:
     """Posts the drafts whose level changed, several in a message; how many were not posted (0
     where the feed is off). Stops at the first failure."""
-    changed = [d for d in drafts if d.old_step is None or float(d.level) != d.old_step]
-    if not changed or not closure_feed.enabled():
+    if not drafts or not closure_feed.enabled():
         return 0
+    changed = drafts
     sent = 0
     try:
+        before = {d.pk: _before(d) for d in drafts}
+        changed = [d for d in drafts if before[d.pk] != [float(d.level)]]
         site = closure_feed._site()
-        points = _points(schema, [d.osm_way_id for d in changed])
-        entries = [entry(d, site, points.get(d.osm_way_id)) for d in changed]
+        try:
+            points = _points(schema, [d.osm_way_id for d in changed])
+        except Exception as failed:  # noqa: BLE001 - posted without the map links
+            logger.warning("rating feed: no map links (%s)", type(failed).__name__)
+            points = {}
+        entries = [entry(d, before[d.pk], site, points.get(d.osm_way_id)) for d in changed]
         for i, body in enumerate(closure_feed.messages(entries)):
             if i:
                 sleep(GAP_S)
             status = closure_feed._post(body, settings.RATING_CHANGES_CHANNEL)
+            if status == 429:
+                sleep(min(closure_feed._wait.get("s", 1.0), RETRY_MAX_S))
+                status = closure_feed._post(body, settings.RATING_CHANGES_CHANNEL)
             if status >= 300:
                 logger.warning("rating feed: Discord answered %s", status)
                 break
