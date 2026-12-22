@@ -316,7 +316,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `mdgeodata.md.gov` (v0.17.0, Maryland's Road Closure Reporter), `www7.montgomerycountymd.gov`
   (v0.26.0, Montgomery County DOT's road closures); and
   (`refresh_work_zones`, every 5 minutes) `filter.ritis.org` (Maryland) and
-  `data.511-atis-ttrip-prod.iteriscloud.com` (Virginia, with `SMARTERROADS_TOKEN`). It also reaches
+  `data.511-atis-ttrip-prod.iteriscloud.com` (Virginia, with `SMARTERROADS_TOKEN`), and once
+  `maryland-delaware` is served `wzdx.e-dot.com` (Delaware). It also reaches
   Photon and the Valhalla containers on the compose network, as the api does.
 - **worker** (`run_closure_agent`, every hour, with the `ANTHROPIC_*` variables;
   docs/OPERATIONS.md, "The closure agent on the worker"): `api.anthropic.com`,
@@ -329,7 +330,10 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
   `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
-  `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`.
+  `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`; `www.fws.gov` (Blackwater, from
+  v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
+  `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
+  `www.montgomerycountyva.gov`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 

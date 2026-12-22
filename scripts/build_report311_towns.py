@@ -43,6 +43,7 @@ FILES = {
 TOWNS: dict[str, dict[str, str]] = {
     "DE": {
         "newark-de": "Newark",
+        "dover-de": "Dover",
     },
     "FL": {
         "sarasota-city": "Sarasota",
@@ -124,6 +125,7 @@ TOWNS: dict[str, dict[str, str]] = {
         "danville": "Danville",
         "bristol-va": "Bristol",
         "christiansburg": "Christiansburg",
+        "roanoke-city": "Roanoke",
         "newport-news": "Newport News",
         "hampton": "Hampton",
         "poquoson": "Poquoson",
@@ -146,6 +148,10 @@ TOWNS: dict[str, dict[str, str]] = {
     "WV": {
         "morgantown": "Morgantown",
         "charles-town": "Charles Town",
+        "huntington-wv": "Huntington",
+        "wheeling": "Wheeling",
+        "parkersburg": "Parkersburg",
+        "beckley": "Beckley",
     },
 }
 

@@ -79,9 +79,27 @@ FEEDS = {
         "https://data.511-atis-ttrip-prod.iteriscloud.com/smarterRoads/workzone/"
         "workZoneJSON/current/workZone.json"
     ),
+    # DelDOT's work zones (WZDx v4.1, published by HaulHub, CC0 in its feed_info; checked
+    # 2026-12-22: every zone a LineString, nearly all with `vehicle_impact` "unknown", read as
+    # "lane closures not stated").
+    "de": "https://wzdx.e-dot.com/del_dot_feed_wzdx_v4.1.geojson",
 }
 NEEDS_TOKEN = frozenset({"va"})
-PUBLIC = frozenset(FEEDS) - NEEDS_TOKEN
+# A feed whose state the home box does not reach, read only once the map serves its joined
+# area (`coverage.joined`), so the worker asks nothing of a host before its area is built and no
+# plan is told that feed is down.
+FEED_AREAS = {"de": "maryland-delaware"}
+
+
+def wanted_here(source: str) -> bool:
+    """Whether the map serves `source`'s area (`FEED_AREAS`; the home area's always)."""
+    return source not in FEED_AREAS or FEED_AREAS[source] in coverage.joined()
+
+
+def public() -> frozenset[str]:
+    """The feeds read without a key, where their area is served."""
+    return frozenset(s for s in FEEDS if s not in NEEDS_TOKEN and wanted_here(s))
+
 
 CURRENT, STALE, UNAVAILABLE = "current", "stale", "unavailable"
 
@@ -100,6 +118,8 @@ def configured() -> dict[str, str]:
     """The feeds to read, with their URLs (the key added where one is needed)."""
     out = {}
     for source, url in FEEDS.items():
+        if not wanted_here(source):
+            continue
         if source in NEEDS_TOKEN:
             key = token()
             if not key:
@@ -452,7 +472,7 @@ def _load(now: datetime) -> Snapshot:
         feeds = payload.get("feeds") or {}
         # The feeds the worker reads: Maryland always, Virginia where the worker has the
         # key (the API does not hold it, so it goes by what the worker stored).
-        for source in sorted(set(feeds) | PUBLIC):
+        for source in sorted(set(feeds) | public()):
             feed = feeds.get(source) or {}
             when = rules._when(feed.get("read_at"))
             read_at[source] = feed.get("read_at")
@@ -537,7 +557,7 @@ def snapshot(now: datetime | None = None) -> Snapshot:
         found = _load(now or _now())
     except Exception:  # noqa: BLE001 - a plan is answered without work zones
         logger.warning("work zones could not be read", exc_info=True)
-        found = Snapshot(status=dict.fromkeys(PUBLIC, UNAVAILABLE))
+        found = Snapshot(status=dict.fromkeys(public(), UNAVAILABLE))
     with _lock:
         _cached = (clock, found)
     return found
@@ -1333,6 +1353,7 @@ def no_source_text() -> str:
 NAMES = {
     "md": "Maryland's feed",
     "va": "Virginia's feed",
+    "de": "Delaware's feed",
     "dc": "DDOT's permits",
     "protrack": "DDOT's capital projects",
     "dcwater": "DC Water's work zones",
