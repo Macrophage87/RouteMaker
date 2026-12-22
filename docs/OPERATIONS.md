@@ -10536,9 +10536,13 @@ the defaults, so build those here.
    accounts and Homes for a restore here, is never sent. It tars that as `db.tar`
    (`read_at` is when the dump began), tars `reference/`, `elevation/` and `extracts/` with
    their owner kept, writes `MANIFEST.txt` (run, commit, backup, `read_at`) and
-   `SHA256SUMS`, and uploads them with the checksums last. A file is retried when the
-   network drops (8 tries, 30 s to 5 min apart: our default, unmeasured) and checked by
-   sha256 once there; run again, it skips files already sent. It refuses a checkout with
+   `SHA256SUMS`, and uploads them with the checksums last. A big file goes in 16 MiB parts;
+   each call is retried when the network drops (8 tries, 30 s to 5 min apart: our default,
+   unmeasured) and each file is checked by sha256 once there. Run again (after a drop or a
+   PC restart), it keeps the stage if it still matches its `SHA256SUMS` (no new dump, so
+   the freeze and the ratings fingerprint stay the first dump's), skips files already in S3
+   with the same sha256, and carries a part-sent file on from its last part. A stage that is
+   unfinished or no longer matches is dumped again, and it says so. It refuses a checkout with
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
@@ -10922,6 +10926,10 @@ default run name is the day's, and the same command without the URL after midnig
 (UTC) would start a new run. A box it did not start is not stopped by the launcher.
 `--no-send` also skips sending for a run whose inputs are already in S3.
 
+**After a drop or a PC restart during the send**, run the line the launcher printed before
+it ("carry on with: ..."): the same launch, with the run's URL. It keeps the dump and sends
+only what S3 lacks, `SHA256SUMS` last; the box starts only once all of it is there.
+
 **When this end dies but the box carries on** (the terminal closed, this host rebooted,
 the launcher was killed during the wait), do not launch again: `--no-send` would send a
 second command to a box that is still rebuilding. Instead
@@ -11004,7 +11012,10 @@ The first statement is `aws login` itself (the same two actions as AWS's managed
 `SignInLocalDevelopmentAccess`, which can be attached instead).
 `DescribeInstances`, `DescribeInstanceInformation` and `GetCommandInvocation` cannot be
 limited to one instance, so they name `*`; they only read. `AbortMultipartUpload` lets
-an upload of a large tar that stopped part way be cleaned up. If the box's disk is
+`send-inputs.sh` abort its own part-sent upload of a file the stage no longer has. It never
+lists or aborts other uploads: add a lifecycle rule on `rebuild-checkpoints/transfer/` that
+deletes incomplete multipart uploads after 7 days (S3, the bucket, Management). An upload it
+ended is begun again by the next send. If the box's disk is
 encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on that key.
 
 ```json

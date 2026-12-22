@@ -20,6 +20,8 @@
 #      times in a row, and sudo (asked for once, here, and kept fresh for the run, so the
 #      install at the end never waits for a password); then send-inputs.sh (skipped with
 #      --no-send, to carry on a run whose inputs are sent; it retries and checks each file).
+#      A send that stopped (a drop, a PC restart) carries on with the same command and the
+#      run's URL, printed before the send: the same dump, only what S3 lacks sent.
 #      The whole run's output is kept in
 #      ~/cloud-runs/<run>/logs/launch-<utc>.log; its last line says PASSED or FAILED and
 #      names that log
@@ -296,6 +298,9 @@ done
 resume() {
 	quoted scripts/cloud/launch.sh --no-send "${kept[@]}" "$@" "$url"
 }
+# The same launch again, for a send that stopped (a drop, a PC restart): send-inputs.sh keeps
+# the stage and what arrived, and carries a part-sent file on.
+again() { quoted scripts/cloud/launch.sh "${kept[@]}" "$url"; }
 # On the spot box, where else the run can go when spot room is short.
 more_room() {
 	[ "$box_kind" = spot ] && [ -n "$ondemand_instance" ] || return 0
@@ -620,10 +625,11 @@ fi
 if [ "$attach" = 1 ]; then
 	:
 elif [ "$send" = 1 ]; then
-	note "sending the inputs (send-inputs.sh)"
+	note "sending the inputs (send-inputs.sh). If this stops (a PC restart), carry on with: $(again)"
 	sargs=("${passed[@]}")
 	[ "$allow_dirty" = 0 ] || sargs+=(--allow-dirty)
-	script "$SEND" "${sargs[@]}" "$url" || fail "send-inputs.sh failed; the box was not started"
+	script "$SEND" "${sargs[@]}" "$url" ||
+		fail "send-inputs.sh failed; the box was not started. Carry on with: $(again)"
 else
 	note "--no-send: using the inputs already in $url/in/"
 fi
@@ -664,7 +670,7 @@ if [ "$dry_run" = 1 ]; then
 	aws_s3api head-object --bucket "<bucket>" --key "<each file it names>" --query Metadata.sha256 --output text
 elif [ "$attach" = 0 ]; then
 	why=$(inputs_arrived) ||
-		fail "not every input has arrived: $why. The box was not started. Send them again: $(quoted scripts/cloud/launch.sh "${kept[@]}" "$url")"
+		fail "not every input has arrived: $why. The box was not started. Send them again: $(again)"
 	note "every input has arrived in $url/in/ (checked against SHA256SUMS)"
 fi
 

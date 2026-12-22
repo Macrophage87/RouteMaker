@@ -1261,6 +1261,21 @@ def test_an_upload_that_fails_for_good_leaves_no_box_running(fake) -> None:
     assert "walk away" not in done.stdout
 
 
+def test_a_send_that_stops_names_the_same_launch_to_carry_it_on(fake) -> None:
+    """2026-12-22: the PC restarted mid-send. The line printed before the send, run again,
+    carries it on (send-inputs.sh keeps the dump and sends only what S3 lacks)."""
+    (fake.dir / "send-inputs.sh.fails").touch()
+
+    done = fake.run("--bucket", "my-bucket", "--profile", "home", "--beta")
+
+    assert done.returncode == 1
+    url = re.search(r"run (cloud-\d{8}) at (s3://\S+);", done.stdout).group(2)
+    line = f"scripts/cloud/launch.sh --profile home --beta {url}"
+    assert f"If this stops (a PC restart), carry on with: {line}" in done.stdout
+    assert f"the box was not started. Carry on with: {line}" in done.stderr
+    assert not fake.called("start-instances")
+
+
 def test_a_network_that_does_not_answer_stops_before_anything_is_sent(fake) -> None:
     (fake.dir / "net_down").touch()
 
