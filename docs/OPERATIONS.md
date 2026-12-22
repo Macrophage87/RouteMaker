@@ -4435,7 +4435,7 @@ area goes on, add its closure sources:
 - **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
   The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
-  out, with why.
+  out, with why. Give the page's final address: the agent follows no redirect to another host.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
   owner (docs/SOURCES.md, "Work zones").
@@ -10332,6 +10332,7 @@ place; nothing is kept as history, and the row is excluded from the nightly dump
 that table. The planner reads it at most once a minute a process. Nothing needs the rebuild.
 
 - **Maryland** is read as soon as the release is up: no key.
+- **Delaware**: no key, read once `maryland-delaware` is served (`FEED_AREAS`).
 - **Virginia** needs the owner's SmarterRoads key. Put it in `.env` as `SMARTERROADS_TOKEN=<key>`
   (never in a commit, never printed), then `docker compose up -d worker` (not `restart`: compose
   reads `.env` when it creates the container). Only `worker` holds it, and it is never logged or

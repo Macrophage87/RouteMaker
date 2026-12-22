@@ -134,6 +134,7 @@ UNITS = (
     NpsUnit("blri", "Blue Ridge Parkway", VIRGINIA_REST, "Virginia"),
     NpsUnit("cuga", "Cumberland Gap National Historical Park", VIRGINIA_REST, "Virginia"),
     # The rest of Virginia, West Virginia and the Delmarva (2026-12-22): read once served.
+    # Assateague's Virginia end (Chincoteague) is read with Maryland's: one area a unit.
     NpsUnit("asis", "Assateague Island National Seashore", MARYLAND_DELAWARE, "Maryland"),
     NpsUnit("frst", "First State National Historical Park", MARYLAND_DELAWARE, "Delaware"),
     NpsUnit("neri", "New River Gorge National Park and Preserve", WEST_VIRGINIA, "West Virginia"),

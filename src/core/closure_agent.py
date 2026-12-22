@@ -145,13 +145,9 @@ class Source:
     map_area: str | None = None
 
 
-# The pages whose places lie wholly outside their area's boxes as built: western Maryland and
-# Pittsburgh's Allegheny Portage Railroad, east of its western box, and Southwest Florida's De
-# Soto, north of its box. Not read, so no ask is spent on them, until an area's boxes take them
-# in (tests/test_closure_agent.py holds each one's place outside them). Virginia's southern ones
-# (the New River Trail, Roanoke County, Cumberland Gap, the Blue Ridge Parkway, Booker T.
-# Washington, Appomattox, Fort Monroe) are in `virginia-rest` from 2026-12-22, read once it is
-# served.
+# Pages whose places lie outside every area's boxes, not read until a box takes them in
+# (tests/test_closure_agent.py): alpo (east of western Maryland and Pittsburgh), deso (north of
+# Southwest Florida).
 BEYOND_BOXES = frozenset({"alpo", "deso"})
 
 
@@ -532,21 +528,21 @@ SOURCES = (
             (
                 "danville",
                 "City of Danville",
-                "https://www.danville-va.gov/CivicAlerts.aspx",
+                "https://www.danvilleva.gov/CivicAlerts.aspx",
                 "Danville, Virginia",
                 "virginia-rest",
             ),
             (
                 "bristol",
                 "City of Bristol, Virginia",
-                "https://www.bristolva.org/CivicAlerts.aspx",
+                "https://www.bristolva.gov/CivicAlerts.aspx",
                 "Bristol, Virginia",
                 "virginia-rest",
             ),
             (
                 "montva",
                 "Montgomery County, Virginia",
-                "https://www.montva.com/CivicAlerts.aspx",
+                "https://www.montgomerycountyva.gov/CivicAlerts.aspx",
                 "Montgomery County, Virginia",
                 "virginia-rest",
             ),

@@ -1164,8 +1164,9 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       USFWS refuges Chincoteague, Back Bay, Great Dismal Swamp and Eastern Shore of Virginia,
       <https://www.fws.gov/refuge/chincoteague> and the like (`chinco`, `backbay`, `dismal`, `esva`);
       Virginia Beach Public Works, <https://pw.virginiabeach.gov/> (`vbpw`); news flash pages of
-      Norfolk, Suffolk, Danville, Bristol, Montgomery County and Christiansburg,
-      `https://<site>/CivicAlerts.aspx` (`norfolk`, `suffolk`, `danville`, `bristol`, `montva`, `cburg`)
+      Norfolk, Suffolk, Danville (www.danvilleva.gov), Bristol (www.bristolva.gov), Montgomery County
+      (www.montgomerycountyva.gov) and Christiansburg, `https://<site>/CivicAlerts.aspx` (`norfolk`,
+      `suffolk`, `danville`, `bristol`, `montva`, `cburg`)
     - Delaware and Maryland's Eastern Shore (`maryland-delaware`, not read until served): USFWS Prime
       Hook and Bombay Hook (`primehk`, `bombay`); Maryland DNR, Assateague State Park,
       <https://dnr.maryland.gov/publiclands/Pages/eastern/assateague.aspx> (`asisp`); City of Newark

@@ -332,8 +332,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
   `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`; `www.fws.gov` (Blackwater, from
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
-  `www.norfolk.gov`, `www.suffolkva.us`, `www.danville-va.gov`, `www.bristolva.org`,
-  `www.montva.com`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`.
+  `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
+  `www.montgomerycountyva.gov`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 
