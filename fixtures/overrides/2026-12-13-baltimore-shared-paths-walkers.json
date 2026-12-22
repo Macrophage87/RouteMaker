@@ -1,0 +1,1027 @@
+{
+ "version": 1,
+ "decided": "2026-12-13",
+ "decided_by": "the deployment owner",
+ "status": "PENDING: the owner's pick 2026-12-13 \"Next rebuild\"; held out of the 2026-12-22 map and not loaded. Redone 2026-12-22 so it adds walkers to the ways' existing rows instead of replacing them. Loads only with the owner's go for this file, dry run first.",
+ "annotations": "Walker loads on Baltimore's shared paths: the Jones Falls Trail downtown (Pratt Street to the Fallsway) and every OSM way named Baltimore Waterfront Promenade (West Shore to Canton, with Tide Point), 114 ways. Walkers only: each row is a floor of 1 (`at_least`) that every way meets, so the way keeps the level our rules give it and only the walker load is added; walkers few/steady/crowded from OSM's attractions, eating places, shops and stations within 100 m, and the brief's default (steady) on a downtown or waterfront stretch with no walker facts. Left out: the trail's 15 cycleway crossing and island pieces (crossings are junctions), footway=crossing ways named Promenade (607193548, 277742957: they belong to the street they cross), steps 1463810099 and footway 1464874074 (no bicycle access). Walkers-only rows (`pipeline.overrides.walkers_only`): where a way already has an approved stress row (the build thread of 2026-12-22 reported one on all 114 ways in the live table; no file under fixtures/overrides names any of them), the loader adds this row's `walkers` to that row and changes nothing else of it (its tier, half step, floor, adjustment, note, reason and evidence stay); the dry run lists those as `walkers`. On a way with no row, the floor row is created as written. Nothing is retired. Method: report baltimore-shared-paths-2026-12-13/SUMMARY.md.",
+ "groups": [
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-jft-pratt-street",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Shared path beside Pratt Street, separated by a kerb, with a few driveways. Steady foot traffic from the harbour attractions: ride slowly.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Pratt Street, Light Street to Market Place, 7 ways, 0.42 mi (684 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Side path on the harbour side of East Pratt Street (5 to 6 one-way lanes, 30 mph posted), kerb-separated; driveways cross it at Light Street and Gunther Circle, so 1.5. Steady walkers: Harborplace, the visitor center, the 9/11 memorial and the National Aquarium front it. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    132521415,
+    1389869789,
+    1389869787,
+    1026621085,
+    132521413,
+    185320046,
+    452550376
+   ],
+   "fingerprints": {
+    "132521415": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 298.0,
+     "line": "-76.612902,39.284364 -76.612935,39.284489 -76.612913,39.284641 -76.612920,39.284738 -76.613018,39.284969 -76.613027,39.285031 -76.613017,39.285214 -76.612886,39.285496 -76.612736,39.285645 -76.612534,39.285777 -76.611841,39.286352 -76.611729,39.286412 -76.611456,39.286492"
+    },
+    "1389869789": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 48.9,
+     "line": "-76.611255,39.286511 -76.611045,39.286491 -76.610821,39.286503 -76.610696,39.286536"
+    },
+    "1389869787": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 41.9,
+     "line": "-76.610488,39.286545 -76.610002,39.286556"
+    },
+    "1026621085": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 4.8,
+     "line": "-76.610002,39.286556 -76.609945,39.286556"
+    },
+    "132521413": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 108.5,
+     "line": "-76.609945,39.286556 -76.608686,39.286603"
+    },
+    "185320046": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 153.4,
+     "line": "-76.608686,39.286603 -76.608584,39.286584 -76.608208,39.286598 -76.608106,39.286623 -76.607567,39.286645 -76.607286,39.286621 -76.606918,39.286642"
+    },
+    "452550376": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 28.3,
+     "line": "-76.606791,39.286647 -76.606503,39.286661 -76.606506,39.286691"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-jft-market-place-lombard",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Shared path beside Market Place and Lombard Street, with a driveway. Steady foot traffic downtown: ride slowly.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Market Place and Lombard Street, 2 ways, 0.12 mi (201 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Side path along Market Place (1 lane, 25 mph) and East Lombard Street (5 one-way lanes, 30 mph), 5 to 6 m wide (OSM width); a driveway crosses it on Lombard, so 1.5 like the Pratt Street piece it continues. Steady walkers: 7 to 12 eating places within 100 m (OSM), Shot Tower Metro station and the Aquarium close by. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    242968640,
+    252513753
+   ],
+   "fingerprints": {
+    "242968640": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 102.5,
+     "line": "-76.606542,39.286886 -76.606618,39.287805"
+    },
+    "252513753": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 98.3,
+     "line": "-76.606631,39.287978 -76.606562,39.287994 -76.606090,39.288020 -76.605848,39.288066 -76.605523,39.288159"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-jft-president-street",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Shared path beside President Street, separated by a kerb. Steady foot traffic near Shot Tower Metro: ride slowly.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): President Street, Lombard Street to Fayette Street, 3 ways, 0.07 mi (117 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Side path beside North President Street (3 to 4 one-way lanes, 35 mph posted), kerb-separated with no driveway mapped along it: 1. Steady walkers: Shot Tower/Market Place Metro station and Port Discovery are at its Baltimore Street crossing. Signalled crossings at Baltimore Street and Fayette Street are junctions. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    1087560655,
+    1087560652,
+    1099965106
+   ],
+   "fingerprints": {
+    "1087560655": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 40.0,
+     "line": "-76.606179,39.289840 -76.606092,39.289805 -76.606006,39.289529"
+    },
+    "1087560652": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 5.4,
+     "line": "-76.606239,39.289986 -76.606271,39.289983 -76.606266,39.289960"
+    },
+    "1099965106": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 71.2,
+     "line": "-76.606149,39.290633 -76.606170,39.290564 -76.605799,39.290095 -76.605820,39.290088"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-jft-fallsway",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Shared path beside the Fallsway, separated by a kerb, with few walkers.",
+    "walkers": "few",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Fallsway, Fayette Street to Gay Street, 4 ways, 0.25 mi (403 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Side path beside the Fallsway (4 lanes, 30 mph posted) and the expressway ramps, kerb-separated, no driveway mapped along it: 1. Few walkers: no shop, eating place or attraction within 100 m in OSM (at most one), away from the harbour and stations. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    951603068,
+    1389433868,
+    252513601,
+    1389304015
+   ],
+   "fingerprints": {
+    "951603068": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 102.3,
+     "line": "-76.606808,39.291648 -76.606623,39.291371 -76.606312,39.290813"
+    },
+    "1389433868": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 13.0,
+     "line": "-76.606941,39.291793 -76.606846,39.291702"
+    },
+    "252513601": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 167.4,
+     "line": "-76.608495,39.292671 -76.608426,39.292661 -76.608316,39.292615 -76.607987,39.292414 -76.607357,39.291938 -76.607184,39.291790 -76.607067,39.291762 -76.607040,39.291733 -76.607024,39.291743"
+    },
+    "1389304015": {
+     "name": "Jones Falls Trail",
+     "highway": "cycleway",
+     "length_m": 120.6,
+     "line": "-76.609675,39.293503 -76.609313,39.293208 -76.608636,39.292779"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-inner-harbor",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free harbour promenade shared with walkers. Walkers fill it at most hours by the harbour attractions: expect walking pace.",
+    "walkers": "crowded",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Inner Harbor: West Shore, Harborplace, the piers, Pier 5, 29 ways, 1.69 mi (2724 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water (cycleway, foot designated, segregated=no; a few service vehicles by permit on the West Shore): 1. Crowded: the tourist waterfront of the Inner Harbor, with Harborplace, the National Aquarium, the Science Center, the historic ships, four ferry landings and Pier 5 along it (OSM). The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    277742959,
+    5999448,
+    277742940,
+    452550386,
+    452550387,
+    277742941,
+    277742948,
+    109484016,
+    6004397,
+    440963973,
+    440963974,
+    138501449,
+    109484022,
+    452550388,
+    1243850664,
+    441510458,
+    441510459,
+    45091357,
+    277742937,
+    277742947,
+    441501014,
+    441501015,
+    277742944,
+    277742966,
+    109484020,
+    452550390,
+    109484019,
+    277742956,
+    277742954
+   ],
+   "fingerprints": {
+    "277742959": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 187.6,
+     "line": "-76.611876,39.283716 -76.611765,39.282031"
+    },
+    "5999448": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 414.3,
+     "line": "-76.611765,39.282031 -76.611396,39.281792 -76.611258,39.281758 -76.611156,39.281761 -76.611035,39.281787 -76.610069,39.281819 -76.609976,39.281845 -76.607693,39.281915 -76.607670,39.281894 -76.607150,39.281916 -76.607147,39.281875"
+    },
+    "277742940": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 543.3,
+     "line": "-76.608693,39.286031 -76.609399,39.286011 -76.609468,39.286216 -76.609858,39.286203 -76.609970,39.285991 -76.611615,39.285930 -76.611971,39.285627 -76.611876,39.283716"
+    },
+    "452550386": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 52.6,
+     "line": "-76.608693,39.286031 -76.608740,39.286503"
+    },
+    "452550387": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 59.9,
+     "line": "-76.608120,39.286581 -76.608074,39.286044"
+    },
+    "277742941": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 53.2,
+     "line": "-76.608074,39.286044 -76.608693,39.286031"
+    },
+    "277742948": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 121.2,
+     "line": "-76.608074,39.286044 -76.607962,39.284957"
+    },
+    "109484016": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 43.6,
+     "line": "-76.608038,39.286044 -76.607531,39.286053"
+    },
+    "6004397": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 3.2,
+     "line": "-76.608038,39.286044 -76.608074,39.286044"
+    },
+    "440963973": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 6.4,
+     "line": "-76.607962,39.284957 -76.607959,39.284899"
+    },
+    "440963974": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 279.8,
+     "line": "-76.607959,39.284899 -76.607937,39.284380 -76.608567,39.284557 -76.608693,39.286031"
+    },
+    "138501449": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 5.1,
+     "line": "-76.607531,39.286053 -76.607472,39.286056"
+    },
+    "109484022": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 27.9,
+     "line": "-76.607472,39.286056 -76.607467,39.285962 -76.607424,39.285922 -76.607413,39.285818"
+    },
+    "452550388": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 61.6,
+     "line": "-76.607472,39.286056 -76.607514,39.286609"
+    },
+    "1243850664": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "path",
+     "length_m": 1.4,
+     "line": "-76.607413,39.285179 -76.607401,39.285171"
+    },
+    "441510458": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 67.7,
+     "line": "-76.607409,39.285776 -76.607400,39.285685 -76.607427,39.285623 -76.607401,39.285171"
+    },
+    "441510459": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 4.6,
+     "line": "-76.607413,39.285818 -76.607409,39.285776"
+    },
+    "45091357": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 66.1,
+     "line": "-76.607413,39.285179 -76.607995,39.285567"
+    },
+    "277742937": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 10.7,
+     "line": "-76.607401,39.285171 -76.607391,39.285075"
+    },
+    "277742947": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 58.5,
+     "line": "-76.607391,39.285075 -76.606713,39.285104"
+    },
+    "441501014": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 50.5,
+     "line": "-76.607350,39.284622 -76.607391,39.285075"
+    },
+    "441501015": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 13.3,
+     "line": "-76.607338,39.284503 -76.607350,39.284622"
+    },
+    "277742944": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 7.1,
+     "line": "-76.606713,39.285104 -76.606631,39.285107"
+    },
+    "277742966": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 213.4,
+     "line": "-76.606713,39.285104 -76.606680,39.284987 -76.606587,39.284146 -76.606716,39.284021 -76.607309,39.284201 -76.607338,39.284503"
+    },
+    "109484020": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 41.0,
+     "line": "-76.606631,39.285107 -76.606155,39.285126"
+    },
+    "452550390": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 172.2,
+     "line": "-76.606260,39.286672 -76.606103,39.285129"
+    },
+    "109484019": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "path",
+     "length_m": 4.5,
+     "line": "-76.606155,39.285126 -76.606103,39.285129"
+    },
+    "277742956": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 13.6,
+     "line": "-76.606103,39.285129 -76.606090,39.285006"
+    },
+    "277742954": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 139.4,
+     "line": "-76.606090,39.285006 -76.605985,39.283755"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-federal-hill-key-highway",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free waterfront promenade shared with walkers. Steady foot traffic: ride slowly.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Rash Field to Key Highway and Harborview, 6 ways, 0.82 mi (1313 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water's south shore: 1. Steady walkers: Rash Field Park, the American Visionary Art Museum and marinas along it; no walker count, so the brief's waterfront default. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    180009752,
+    180009753,
+    1243850660,
+    1243850661,
+    1463810108,
+    1463810104
+   ],
+   "fingerprints": {
+    "180009752": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 57.8,
+     "line": "-76.607147,39.281875 -76.606619,39.281554"
+    },
+    "180009753": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 534.7,
+     "line": "-76.606619,39.281554 -76.605761,39.281050 -76.605234,39.280534 -76.605154,39.280263 -76.605078,39.280176 -76.604958,39.280097 -76.604912,39.280024 -76.604928,39.279943 -76.604983,39.279896 -76.605727,39.279661 -76.605828,39.279618 -76.605874,39.279577 -76.605894,39.279527 -76.605882,39.279323 -76.605861,39.279287 -76.605619,39.277774"
+    },
+    "1243850660": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 37.7,
+     "line": "-76.605619,39.277774 -76.605241,39.277819 -76.605231,39.277777"
+    },
+    "1243850661": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 668.8,
+     "line": "-76.605231,39.277777 -76.603939,39.277909 -76.603834,39.277330 -76.604702,39.277241 -76.604583,39.276573 -76.604670,39.276564 -76.604518,39.275790 -76.604487,39.275768 -76.604446,39.275767 -76.604381,39.275389 -76.604257,39.275388 -76.603508,39.275461 -76.603412,39.274911 -76.603322,39.274907 -76.602725,39.274971"
+    },
+    "1463810108": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 9.9,
+     "line": "-76.604642,39.276906 -76.604757,39.276896"
+    },
+    "1463810104": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 3.8,
+     "line": "-76.604603,39.276011 -76.604558,39.276015"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-harbor-east",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free waterfront promenade shared with walkers. Steady foot traffic: ride slowly.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Harbor East, Pier 5 to Harbor East Marina, 14 ways, 0.63 mi (1011 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water: 1. Steady walkers: Harbor East's shops and eating places (up to 6 shops within 100 m in OSM), its marina, a ferry landing and the Katyn memorial; no walker count, so the brief's waterfront default. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    6004848,
+    1243850666,
+    277742986,
+    45091353,
+    45091354,
+    405899587,
+    277742965,
+    369602752,
+    972580998,
+    202412223,
+    972580999,
+    1387874811,
+    277742955,
+    1387874812
+   ],
+   "fingerprints": {
+    "6004848": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 232.9,
+     "line": "-76.605985,39.283755 -76.605129,39.283321 -76.605321,39.284365 -76.605003,39.284405"
+    },
+    "1243850666": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 96.8,
+     "line": "-76.605003,39.284405 -76.604687,39.284448 -76.604577,39.284323 -76.604539,39.284312 -76.604239,39.284346 -76.604134,39.284258 -76.604106,39.284177"
+    },
+    "277742986": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 12.0,
+     "line": "-76.605003,39.284405 -76.605008,39.284512"
+    },
+    "45091353": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 36.3,
+     "line": "-76.604106,39.284177 -76.603685,39.284194"
+    },
+    "45091354": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 4.4,
+     "line": "-76.603685,39.284194 -76.603634,39.284197"
+    },
+    "405899587": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 9.9,
+     "line": "-76.603634,39.284197 -76.603602,39.284111"
+    },
+    "277742965": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 143.6,
+     "line": "-76.603602,39.284111 -76.603244,39.283022 -76.603154,39.282870"
+    },
+    "369602752": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 13.2,
+     "line": "-76.603154,39.282870 -76.603002,39.282885"
+    },
+    "972580998": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 62.2,
+     "line": "-76.603154,39.282870 -76.602848,39.282458 -76.602845,39.282374"
+    },
+    "202412223": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 66.6,
+     "line": "-76.602845,39.282374 -76.602865,39.282255 -76.602831,39.282195 -76.602774,39.282159 -76.602678,39.282146 -76.602546,39.282170 -76.602322,39.282180"
+    },
+    "972580999": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 35.2,
+     "line": "-76.602322,39.282180 -76.601913,39.282188"
+    },
+    "1387874811": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 33.0,
+     "line": "-76.602068,39.282459 -76.601913,39.282188"
+    },
+    "277742955": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 244.6,
+     "line": "-76.601913,39.282188 -76.599073,39.282274"
+    },
+    "1387874812": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 20.7,
+     "line": "-76.600963,39.282345 -76.601061,39.282309 -76.601102,39.282213"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-harbor-point-fells-point",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free waterfront promenade shared with walkers. Steady foot traffic: ride slowly.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Harbor Point to Fells Point west of Broadway, 22 ways, 0.91 mi (1461 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water: 1. Steady walkers: the Frederick-Douglass Maritime Museum (OSM), the Fell's Point-Maritime Park ferry landing and Fells Point's west end; no walker count, so the brief's waterfront default. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    967979724,
+    1390429746,
+    971247736,
+    465787391,
+    1360754776,
+    972580991,
+    277742967,
+    465787383,
+    1087560672,
+    277742953,
+    277742960,
+    277742946,
+    1390429748,
+    277742950,
+    277742964,
+    277742949,
+    115223204,
+    115223201,
+    277742963,
+    80317949,
+    972879812,
+    261467052
+   ],
+   "fingerprints": {
+    "967979724": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 57.6,
+     "line": "-76.598878,39.282275 -76.598210,39.282306"
+    },
+    "1390429746": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 1.5,
+     "line": "-76.598795,39.282282 -76.598796,39.282296"
+    },
+    "971247736": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 258.7,
+     "line": "-76.598343,39.279116 -76.598710,39.279214 -76.598907,39.279247 -76.599156,39.279266 -76.599525,39.279365 -76.599708,39.279568 -76.599861,39.279524 -76.600109,39.279509 -76.600206,39.279596 -76.600471,39.280004 -76.600411,39.280093 -76.600278,39.280175"
+    },
+    "465787391": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 130.3,
+     "line": "-76.598210,39.282306 -76.596698,39.282357"
+    },
+    "1360754776": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 46.0,
+     "line": "-76.597943,39.279086 -76.598063,39.279074 -76.598343,39.279116 -76.598321,39.279214"
+    },
+    "972580991": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 28.1,
+     "line": "-76.596698,39.282357 -76.596676,39.282104"
+    },
+    "277742967": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 59.4,
+     "line": "-76.596676,39.282104 -76.596633,39.281571"
+    },
+    "465787383": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 142.2,
+     "line": "-76.596633,39.281571 -76.596604,39.281360 -76.596271,39.280534 -76.596240,39.280444 -76.596245,39.280366 -76.596217,39.280349"
+    },
+    "1087560672": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 204.1,
+     "line": "-76.596380,39.279643 -76.596543,39.279639 -76.596576,39.279615 -76.596741,39.278961 -76.597192,39.278961 -76.597181,39.279024 -76.597943,39.279086"
+    },
+    "277742953": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 42.2,
+     "line": "-76.596371,39.279795 -76.596064,39.280084"
+    },
+    "277742960": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 60.6,
+     "line": "-76.596296,39.279160 -76.596200,39.279490 -76.596380,39.279643"
+    },
+    "277742946": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 11.7,
+     "line": "-76.596286,39.279695 -76.596275,39.279685 -76.596380,39.279643"
+    },
+    "1390429748": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 13.0,
+     "line": "-76.596149,39.280332 -76.596091,39.280226"
+    },
+    "277742950": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 8.3,
+     "line": "-76.596121,39.280144 -76.596064,39.280084"
+    },
+    "277742964": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 95.5,
+     "line": "-76.595815,39.279409 -76.595687,39.279308 -76.596129,39.278993 -76.596236,39.279063 -76.596318,39.279085 -76.596296,39.279160"
+    },
+    "277742949": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 7.1,
+     "line": "-76.595752,39.279451 -76.595815,39.279409"
+    },
+    "115223204": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 55.6,
+     "line": "-76.595255,39.279765 -76.595339,39.279738 -76.595501,39.279612 -76.595752,39.279451"
+    },
+    "115223201": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 18.6,
+     "line": "-76.595129,39.279889 -76.595160,39.279812 -76.595255,39.279765"
+    },
+    "277742963": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 65.5,
+     "line": "-76.594668,39.280342 -76.594853,39.280175 -76.595088,39.280006 -76.595129,39.279889"
+    },
+    "80317949": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 2.9,
+     "line": "-76.594544,39.280406 -76.594515,39.280421"
+    },
+    "972879812": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 12.9,
+     "line": "-76.594544,39.280406 -76.594668,39.280342"
+    },
+    "261467052": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 139.0,
+     "line": "-76.594091,39.280609 -76.593804,39.280226 -76.594163,39.280037 -76.594515,39.280421"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-fells-point-broadway",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free waterfront promenade at Fells Point. Walkers fill it at most hours by the bars, shops and landing: expect walking pace.",
+    "walkers": "crowded",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Fells Point, Broadway and Thames Street, 3 ways, 0.35 mi (564 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water: 1. Crowded: Fells Point's Broadway square and Thames Street, with 14 to 28 eating and drinking places and 6 to 18 shops within 100 m (OSM), and the Fell's Point ferry landing. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    277742968,
+    221350777,
+    109485078
+   ],
+   "fingerprints": {
+    "277742968": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 180.1,
+     "line": "-76.594091,39.280609 -76.593182,39.281048 -76.593037,39.281057 -76.593067,39.281703 -76.593028,39.281702"
+    },
+    "221350777": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 162.5,
+     "line": "-76.593028,39.281702 -76.591142,39.281764"
+    },
+    "109485078": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 221.2,
+     "line": "-76.591142,39.281764 -76.591108,39.281140 -76.590996,39.281143 -76.590991,39.280996 -76.590934,39.280933 -76.590886,39.280842 -76.590495,39.280489 -76.590466,39.280414 -76.590100,39.280115"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-tide-point",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free waterfront promenade shared with walkers. Ride slowly near them.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Locust Point, Tide Point, 3 ways, 0.23 mi (374 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water at Tide Point: 1. Steady by the brief's waterfront default, with no walker facts; OSM shows no shop or eating place within 100 m, so it may be few. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    258585701,
+    258585705,
+    258585708
+   ],
+   "fingerprints": {
+    "258585701": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 7.5,
+     "line": "-76.592068,39.276038 -76.592041,39.276102"
+    },
+    "258585705": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 134.4,
+     "line": "-76.592068,39.276038 -76.592688,39.274930"
+    },
+    "258585708": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 232.4,
+     "line": "-76.590008,39.275437 -76.590778,39.275664 -76.590634,39.275940 -76.591998,39.276169 -76.592041,39.276102"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "adjustment_id": "shared-paths-20261213-balt-promenade-canton",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Car-free waterfront promenade shared with walkers, narrow in places. Ride slowly near them.",
+    "walkers": "steady",
+    "at_least": true
+   },
+   "reason": "Rated 2026-12-13 (draft, not loaded) under the lean rater brief's paragraph 'Walkers on shared paths are not stress' (branch claude/project-thread-qkchw4): walkers are recorded alone, as `walkers`, a speed cap that leaves the colour alone, and the path keeps the level our rules give it (the side-path step beside a busy road included). The row is a floor of 1 (`at_least`), which every way meets, so it sets no level and only adds the load. The owner, 2026-12-13, of the Jones Falls Trail along President Street and the Inner Harbor promenade: \"Jones Falls for much of it is just an extended sidewalk and should be deprioritized\". Road crossings are junctions, so the trail's crossing pieces carry no row.",
+   "evidence": "Rated from OSM tags and geometry (API 0.6, read 2026-12-13): Fells Point east to Canton Waterfront Park, 21 ways, 1.86 mi (2993 m). Eating/drinking places and shops within 100 m counted from OSM. Road beside it: OSM highway, lanes and maxspeed. No Street View, no other map, no agency LTS. Car-free promenade on the water past marinas to Canton Waterfront Park: 1. Steady by the brief's waterfront default, with no walker count; 2 m wide where OSM gives a width. The traffic reading above is context only: this row sets no level.",
+   "ways": [
+    277742962,
+    277742958,
+    277742951,
+    277742952,
+    370486027,
+    791811241,
+    370486030,
+    370486028,
+    109485077,
+    370486031,
+    819492882,
+    819492883,
+    124127814,
+    177421808,
+    109485114,
+    177420490,
+    109485119,
+    380515507,
+    177576303,
+    277742961,
+    277742936
+   ],
+   "fingerprints": {
+    "277742962": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 153.0,
+     "line": "-76.590100,39.280115 -76.589379,39.279492 -76.588923,39.279804 -76.588957,39.279867"
+    },
+    "277742958": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 15.6,
+     "line": "-76.589089,39.280188 -76.588955,39.280283"
+    },
+    "277742951": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 447.0,
+     "line": "-76.588955,39.280283 -76.588853,39.280278 -76.588771,39.280238 -76.588466,39.280157 -76.587787,39.280177 -76.587423,39.280199 -76.587359,39.280226 -76.587316,39.280271 -76.587297,39.280341 -76.587362,39.281376 -76.587411,39.281407 -76.588438,39.281361 -76.588564,39.281447 -76.588602,39.281906 -76.588734,39.281903 -76.588737,39.281951"
+    },
+    "277742952": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 39.3,
+     "line": "-76.588957,39.279867 -76.589079,39.280058 -76.589113,39.280168 -76.589089,39.280188"
+    },
+    "370486027": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 26.5,
+     "line": "-76.588737,39.281951 -76.588671,39.281953 -76.588680,39.282061 -76.588604,39.282113"
+    },
+    "791811241": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 153.7,
+     "line": "-76.588604,39.282113 -76.587724,39.282142 -76.587743,39.282417 -76.588291,39.282390"
+    },
+    "370486030": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 86.3,
+     "line": "-76.588319,39.282763 -76.588012,39.282778 -76.588046,39.283299 -76.588025,39.283297"
+    },
+    "370486028": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 41.6,
+     "line": "-76.588291,39.282390 -76.588319,39.282763"
+    },
+    "109485077": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 27.2,
+     "line": "-76.588025,39.283297 -76.587711,39.283275"
+    },
+    "370486031": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 78.5,
+     "line": "-76.587711,39.283275 -76.586873,39.283235 -76.586815,39.283270"
+    },
+    "819492882": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 16.1,
+     "line": "-76.586628,39.283270 -76.586815,39.283270"
+    },
+    "819492883": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 12.8,
+     "line": "-76.586515,39.283345 -76.586628,39.283270"
+    },
+    "124127814": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 57.2,
+     "line": "-76.585876,39.283374 -76.586013,39.283398 -76.586451,39.283389 -76.586515,39.283345"
+    },
+    "177421808": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 633.2,
+     "line": "-76.585876,39.283374 -76.585659,39.283229 -76.585785,39.283090 -76.584272,39.282165 -76.584087,39.282075 -76.582784,39.281281 -76.582498,39.280838 -76.582304,39.280718 -76.581979,39.280716 -76.581565,39.280464 -76.581568,39.280394 -76.581322,39.280252 -76.581246,39.280259 -76.580579,39.279874"
+    },
+    "109485114": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 41.4,
+     "line": "-76.580579,39.279874 -76.580097,39.279864"
+    },
+    "177420490": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 344.6,
+     "line": "-76.580312,39.277878 -76.579956,39.277808 -76.579889,39.277744 -76.579779,39.277568 -76.579519,39.277661 -76.579245,39.277640 -76.579151,39.277711 -76.578915,39.277578 -76.578443,39.277635 -76.578308,39.277584 -76.577998,39.277410 -76.576770,39.277134"
+    },
+    "109485119": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 54.6,
+     "line": "-76.580097,39.279864 -76.580034,39.279866 -76.580018,39.279818 -76.579795,39.279729 -76.579680,39.279717 -76.579541,39.279730"
+    },
+    "380515507": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 203.6,
+     "line": "-76.579791,39.279006 -76.580323,39.279090 -76.580380,39.279058 -76.580431,39.278551 -76.580148,39.278433 -76.580136,39.278366 -76.580342,39.277884 -76.580312,39.277878"
+    },
+    "177576303": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 87.7,
+     "line": "-76.579541,39.279730 -76.579632,39.279150 -76.579667,39.279069 -76.579740,39.279015 -76.579791,39.279006"
+    },
+    "277742961": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 152.3,
+     "line": "-76.576770,39.277134 -76.576873,39.276888 -76.575929,39.276691 -76.575801,39.277032"
+    },
+    "277742936": {
+     "name": "Baltimore Waterfront Promenade",
+     "highway": "cycleway",
+     "length_m": 320.9,
+     "line": "-76.575801,39.277032 -76.575726,39.277057 -76.575683,39.277051 -76.575622,39.277223 -76.575515,39.277208 -76.575503,39.277246 -76.574194,39.277007 -76.574162,39.276938 -76.573953,39.276902 -76.573881,39.276936 -76.573615,39.276889 -76.573589,39.276847 -76.573369,39.276804 -76.572675,39.277085 -76.572555,39.277049"
+    }
+   }
+  }
+ ]
+}

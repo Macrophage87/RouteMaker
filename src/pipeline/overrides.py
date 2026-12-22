@@ -156,6 +156,23 @@ STRESS_KEYS = STRESS_REQUIRED_KEYS | {"public_note", "at_least", "half", "walker
 # (OWNER-DECISIONS 445a-c: "at least an LTS3", "Bump it up if it would be lower").
 # Absent or false, the row sets the tier, up or down, as before.
 STRESS_TIER_MIN, STRESS_TIER_MAX = 1, 5
+
+
+def walkers_only(value: object) -> bool:
+    """A row that records a walker load and no level: a floor of 1 (`"tier": 1,
+    "at_least": true`, no half step) with `walkers`. Every way meets a floor of 1, so the row
+    changes no level (`apply_stress`). The loader adds its `walkers` to the way's approved
+    stress row where there is one, keeping that row's level and everything else
+    (`load_access_overrides.plan`), instead of replacing it."""
+    return (
+        isinstance(value, dict)
+        and value.get("tier") == STRESS_TIER_MIN
+        and value.get("at_least") is True
+        and value.get("half") is not True
+        and "walkers" in value
+    )
+
+
 # Stable, readable, and safe in a URL, a tile attribute and a CSS selector.
 ADJUSTMENT_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 ADJUSTMENT_ID_MAX = 64
