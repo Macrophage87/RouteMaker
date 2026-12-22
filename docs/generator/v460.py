@@ -16,6 +16,9 @@ intersections"): close in, a bus stop is a small bus on a tile, not a ring.
 
 v0.46.0 (Stephen, 2026-12-21: "make the text of the trail in the blaze color"): a trail's name is drawn in its blaze
 color where OpenStreetMap records one (frontend/src/stressStyle.js BLAZE_LABEL), from the next map update.
+
+v0.46.0 (Stephen, 2026-12-22: "a regionwide summary for all these gaps, with links to the jurisdiction levels"): a
+Network and advocacy post's text can link to another post or an https page, written [text](target).
 """
 
 import common
@@ -90,6 +93,18 @@ R_BLAZES = {
 }
 
 
+R_POST_LINKS = {
+    "assistants": [
+        (
+            """starting <code>- </code> a bulleted list. Each section's link comes from its heading.</li>""",
+            """starting <code>- </code> a bulleted list; <code>[text](/network/slug)</code> or
+<code>[text](https://...)</code> is a link. Each section's link comes from its heading.</li>""",
+            1,
+        )
+    ],
+}
+
+
 def _replace(name: str, html: str, table: dict) -> str:
     for old, new, n in table.get(name, []):
         assert html.count(old) == n, (name, old[:60], html.count(old))
@@ -100,6 +115,6 @@ def _replace(name: str, html: str, table: dict) -> str:
 def apply(name: str, html: str) -> str:
     if not common.V460:
         return html
-    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES):
+    for table in (R_LIVE, R_MTB_AREAS, R_BUS_ICON, R_BLAZES, R_POST_LINKS):
         html = _replace(name, html, table)
     return html

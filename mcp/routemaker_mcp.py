@@ -7914,9 +7914,10 @@ TOOLS = [
             " instance admin on the site's own connector. To revise it, send the same slug with"
             " replace: true (sections are replaced); a post that has left draft is refused."
             " Bodies are plain text: a blank line starts a paragraph, a line '## X' a"
-            " subheading, lines starting '- ' a bulleted list. A section with a marker or map"
-            " shape is a place: a card in the ranked list beside the headline map (level,"
-            " chips, trips), which opens it with its body; a shape is drawn on the map."
+            " subheading, lines starting '- ' a bulleted list; in bodies and the summary,"
+            " [text](/network/slug#anchor) or [text](https://...) is a link. A section with a"
+            " marker or map shape is a place: a card in the ranked list beside the headline map"
+            " (level, chips, trips), which opens it with its body; a shape is drawn on the map."
             " Write short, for a newcomer who just clicked the link: what the post is first;"
             " calm (streets most people, kids and nervous riders included, would ride) and busy"
             " explained once, no LTS numbers or half levels in the main text; one plain number"
@@ -7958,7 +7959,8 @@ TOOLS = [
                                 "type": "string",
                                 "description": (
                                     "Plain text: a blank line starts a paragraph, '## X' a"
-                                    " subheading, '- ' a bullet. Short bullets, no walls of"
+                                    " subheading, '- ' a bullet, [text](/network/...) or"
+                                    " [text](https://...) a link. Short bullets, no walls of"
                                     " text."
                                 ),
                             },

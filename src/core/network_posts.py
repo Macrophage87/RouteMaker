@@ -12,8 +12,10 @@ only a new label), and `/network/feed.xml` is their Atom feed.
 The page frame, styles, states, notes and sign-in hint are Featured routes' (core.route_posts):
 draft (instance admins only), published (listed), unlisted (link only, noindex) and withdrawn
 (410). Bodies are plain text, escaped, with two marks (`_body`): a line "## X" is a subheading
-and lines starting "- " a bulleted list. Each section has an anchor made from its heading
-(`section_ids`).
+and lines starting "- " a bulleted list. In bodies, the summary and a card's detour,
+`[text](target)` is a link when the target is /network/... or https:// (`_inline`); elsewhere
+(the list, the feed, the link preview, a card's chips) only its text shows (`_words`). Each
+section has an anchor made from its heading (`section_ids`).
 
 The headline map (the owner, 2026-12-13: "Have the headline show all the sections, but make it a
 zoomable, clickable map that will take you to that particular section's info") and its ranked
@@ -66,7 +68,6 @@ from .route_posts import (
     WITHDRAWN,
     _date,
     _frame,
-    _paragraphs,
     _plain,
     _respond,
     _text,
@@ -360,22 +361,53 @@ def keep_file(item, data: bytes, *, only_if=None) -> bool:
 # ---- Sections: words, anchors and map shapes ----
 
 
+# An inline link (`_inline`): `[text](target)`, the target a post's path (/network/..., #anchor
+# allowed) or an https:// address; any other is left as typed.
+LINK_RE = re.compile(r"\[([^\[\]\n]+)\]\((/network/[^\s()]*|https://[^\s()]+)\)")
+
+
+def _inline(text: str) -> str:
+    """A line of plain text as HTML, escaped, with its `[text](target)` links (LINK_RE); a link
+    off the site gets rel="noopener"."""
+    out, at = [], 0
+    for m in LINK_RE.finditer(text):
+        words, target = m.groups()
+        rel = ' rel="noopener"' if target.startswith("https://") else ""
+        out.append(escape(text[at : m.start()]))
+        out.append(f'<a href="{escape(target)}"{rel}>{escape(words)}</a>')
+        at = m.end()
+    return "".join(out) + escape(text[at:])
+
+
+def _words(text: str) -> str:
+    """Plain text with each `[text](target)` link (LINK_RE) as its text alone."""
+    return LINK_RE.sub(r"\1", text)
+
+
+def _summary(text: str) -> str:
+    """The summary as paragraphs (route_posts._paragraphs), with its links (`_inline`)."""
+    blocks = [b.strip() for b in re.split(r"\n\s*\n", (text or "").replace("\r\n", "\n"))]
+    return "".join(
+        "<p>" + "<br>".join(_inline(line) for line in b.split("\n")) + "</p>" for b in blocks if b
+    )
+
+
 def _body(text: str) -> str:
     """A section's plain text as HTML, escaped: a blank line ends a paragraph, a line "## X" is a
     subheading (h3, under the section's h2), lines starting "- " make a bulleted list, and any
-    other single line break stays."""
+    other single line break stays; `[text](target)` is a link (`_inline`)."""
     out: list[str] = []
     para: list[str] = []
     items: list[str] = []
 
     def end_para() -> None:
         if para:
-            out.append("<p>" + "<br>".join(escape(line) for line in para) + "</p>")
+            out.append("<p>" + "<br>".join(_inline(line) for line in para) + "</p>")
             para.clear()
 
     def end_list() -> None:
         if items:
-            out.append("<ul>" + "".join(f"<li>{escape(i)}</li>" for i in items) + "</ul>")
+            out.append("<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + "</ul>")
             items.clear()
 
     for raw in (text or "").replace("\r\n", "\n").split("\n"):
@@ -383,7 +415,7 @@ def _body(text: str) -> str:
         if line.startswith("## ") and line[3:].strip():
             end_para()
             end_list()
-            out.append(f"<h3>{escape(line[3:].strip())}</h3>")
+            out.append(f"<h3>{_inline(line[3:].strip())}</h3>")
         elif line.startswith("- ") and line[2:].strip():
             end_para()
             items.append(line[2:].strip())
@@ -772,6 +804,7 @@ def by_region(posts) -> list[tuple[str, list]]:
 def summary_line(post) -> str:
     """The summary's first line, for the list, the link preview and the feed."""
     line = next((s.strip() for s in (post.summary or "").splitlines() if s.strip()), "")
+    line = _words(line)
     return line if len(line) <= 200 else line[:199].rstrip() + "…"
 
 
@@ -927,7 +960,7 @@ def post_html(request, post) -> str:
     html = (
         f"<article>{notes}<h1>{escape(post.title)}</h1>"
         f'<p class="meta">{escape(date_line(post))}</p>'
-        f"{_paragraphs(post.summary)}"
+        f"{_summary(post.summary)}"
         f"{_overview(sections, ids, shapes, places, by_place, lead)}"
         f"{body}{data}{byline}{admin}</article>"
     )
@@ -952,8 +985,13 @@ def _card(section, anchor: str, words: str) -> str:
     <details> as the server draws it, which works without script; networkPage.ts makes each a
     button that opens the place beside the map. The parts are
     spaced, as a screen reader runs a button's words together otherwise ("1Florida Ave")."""
-    chips = [f'<span class="fact level">{escape(section.level)}</span>'] if section.level else []
-    chips += [f'<span class="fact">{escape(chip)}</span>' for chip in section.chips or ()]
+    # In the card's button, links show as their words (`_words`): a link can't sit in a button.
+    chips = (
+        [f'<span class="fact level">{escape(_words(section.level))}</span>']
+        if section.level
+        else []
+    )
+    chips += [f'<span class="fact">{escape(_words(chip))}</span>' for chip in section.chips or ()]
     parts = [
         _mark(section.marker),
         '<span class="place-main"><span class="place-title">'
@@ -961,10 +999,10 @@ def _card(section, anchor: str, words: str) -> str:
         + "</span>"
         + (f' <span class="facts">{" ".join(chips)}</span>' if chips else "")
         + "</span>",
-        f'<span class="trips">{escape(section.trips)}</span>' if section.trips else "",
+        f'<span class="trips">{escape(_words(section.trips))}</span>' if section.trips else "",
     ]
     detour = (
-        f'<p class="detour"><strong>{DETOUR_LABEL}</strong> {escape(section.detour)}</p>'
+        f'<p class="detour"><strong>{DETOUR_LABEL}</strong> {_inline(section.detour)}</p>'
         if section.detour
         else ""
     )

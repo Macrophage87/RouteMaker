@@ -5157,7 +5157,10 @@ region, built around maps, charts and data files rather than one route. Instance
    link say so (410).
 
 **Sections (v0.41.0).** A body is plain text: a blank line starts a paragraph, a line `## X` is a
-subheading and lines starting `- ` a bulleted list. Each section's anchor comes from its heading
+subheading and lines starting `- ` a bulleted list. **Links (v0.46.0):** in a body, the summary and
+a card's detour, `[text](/network/<slug>)` (with `#anchor` if wanted) or `[text](https://...)` is a
+link; any other target stays as typed. The list, the feed and the link preview show only the
+text. Each section's anchor comes from its heading
 (`#calvert-st-nw-bridge`), so renaming a heading changes its link. A section can carry a **shape**
 (a GeoJSON Point, LineString or MultiLineString, at most 500 positions) and a **marker** (up to 3
 characters, as `1` or `A`): when any section has one, the page shows a zoomable map under the summary

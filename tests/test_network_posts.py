@@ -662,6 +662,35 @@ def test_a_body_has_subheadings_bullets_and_paragraphs_all_escaped() -> None:
     assert network_posts._body("") == ""
 
 
+def test_a_body_links_to_posts_and_https_pages_and_leaves_other_targets_as_text() -> None:
+    body = (
+        "See [DC <b>gaps</b>](/network/dc-low-stress-network-barriers#calvert-st)."
+        "\n- [MoCo](https://example.org/a?b=1&c=2)\n"
+        "- [x](javascript:alert(1)) [y](http://example.org) [z](/routes/r) [w](network/a)"
+    )
+    assert network_posts._body(body) == (
+        '<p>See <a href="/network/dc-low-stress-network-barriers#calvert-st">'
+        "DC &lt;b&gt;gaps&lt;/b&gt;</a>.</p>"
+        '<ul><li><a href="https://example.org/a?b=1&amp;c=2" rel="noopener">MoCo</a></li>'
+        "<li>[x](javascript:alert(1)) [y](http://example.org) [z](/routes/r)"
+        " [w](network/a)</li></ul>"
+    )
+    assert network_posts._body('[a](https://x.org/"onmouseover=1)') == (
+        '<p><a href="https://x.org/&quot;onmouseover=1" rel="noopener">a</a></p>'
+    )
+
+
+@db
+def test_the_summary_links_on_the_page_and_shows_only_its_words_in_the_list_and_feed() -> None:
+    make_post(summary="By county: [Montgomery](/network/moco-gaps) and more.")
+    html = Client().get("/network/dc-barriers").content.decode()
+    assert '<p>By county: <a href="/network/moco-gaps">Montgomery</a> and more.</p>' in html
+    assert '<meta property="og:description" content="By county: Montgomery and more.">' in html
+    assert "<p>By county: Montgomery and more.</p>" in Client().get("/network/").content.decode()
+    xml = Client().get("/network/feed.xml").content.decode()
+    assert "<summary>By county: Montgomery and more.</summary>" in xml
+
+
 def test_anchors_come_from_headings_once_each_and_never_the_page_s_own() -> None:
     sections = [
         NetworkPostSection(heading=h)
