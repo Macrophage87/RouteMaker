@@ -62,6 +62,20 @@ def test_rows_are_start_turns_stops_and_finish_in_order() -> None:
     assert unnamed[2]["turn"] == "Stop 1" and unnamed[2]["reason"] == ""
 
 
+def test_a_blazed_trail_with_no_name_is_named_unnamed_trail_and_an_unnamed_road_is_not() -> None:
+    """Stephen, 2026-12-22: "If the trail is unnamed, then call it Unnamed Trail/Path/Road"."""
+    rows = cue_cards.cue_rows(
+        _answer(
+            [
+                _stretch(0, "K Street Northwest"),
+                _stretch(400, "Unnamed Trail", "right"),
+                _stretch(800, "unnamed road", "left"),
+            ]
+        )
+    )
+    assert [r["road"] for r in rows] == ["K St NW", "Unnamed Trl", "", ""]
+
+
 def test_a_jog_is_one_row_and_one_arrow_through_its_turns() -> None:
     answer = _answer(
         [

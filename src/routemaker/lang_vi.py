@@ -256,6 +256,9 @@ CATALOG: dict[str, str] = {
     "the protected bike lane on {street}": "làn xe đạp có bảo vệ trên {street}",
     "the bike lane on {street}": "làn xe đạp trên {street}",
     "{way} beside {road}": "{way} cạnh {road}",
+    "Unnamed Trail": "đường mòn không tên",
+    "Unnamed Path": "lối đi không tên",
+    "Unnamed Road": "con đường không tên",
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "Dữ liệu trạm xe đạp chia sẻ hiện không có, nên không thể chọn trạm. Hãy thử lại sau ít phút.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Không trạm nào có xe đạp thường gần điểm xuất phát mà có chỗ trống gần điểm đến, và không có phương tiện công cộng nào đi bộ hay đạp xe chia sẻ tới được ở cả hai đầu.",
