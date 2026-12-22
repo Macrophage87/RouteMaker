@@ -206,6 +206,9 @@ OSM = """<?xml version='1.0' encoding='UTF-8'?>
     <tag k="highway" v="primary"/><tag k="name" v="Big Rd"/><tag k="surface" v="asphalt"/></way>
   <way id="9"><nd ref="2"/><nd ref="8"/><tag k="highway" v="motorway_link"/></way>
   <way id="7"><nd ref="1"/><nd ref="3"/><tag k="building" v="yes"/></way>
+  <relation id="5"><member type="way" ref="1" role="from"/><member type="node" ref="2" role="via"/>
+    <member type="way" ref="9" role="to"/>
+    <tag k="type" v="restriction"/><tag k="restriction" v="no_right_turn"/></relation>
 </osm>
 """
 
@@ -215,7 +218,7 @@ def test_the_extract_is_read_into_the_runs_tables(tmp_path):
     path = tmp_path / "tiny.osm"
     path.write_text(OSM)
     counts = je.load_extract(path)
-    assert counts == {"ways": 2, "nodes": 1, "car-only ways": 1}
+    assert counts == {"ways": 2, "nodes": 1, "turn restrictions": 1, "car-only ways": 1}
     with connection.cursor() as cursor:
         cursor.execute("SELECT way, tags FROM je_way ORDER BY way")
         ways = {w: je._json(t) for w, t in cursor.fetchall()}
@@ -223,10 +226,13 @@ def test_the_extract_is_read_into_the_runs_tables(tmp_path):
         nodes = {n: je._json(t) for n, t in cursor.fetchall()}
         cursor.execute("SELECT way, node_ids, ST_NPoints(geometry) FROM je_car")
         car = cursor.fetchall()
+        cursor.execute("SELECT from_way, to_way FROM je_turn")
+        turns = cursor.fetchall()
     # Only the tags the raters read are kept.
     assert ways[1] == {"highway": "primary", "name": "Big Rd"}
     assert nodes == {2: {"highway": "traffic_signals"}}
     assert car == [(9, [2, 8], 2)]
+    assert turns == [(1, 9)]
 
 
 @db

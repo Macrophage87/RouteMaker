@@ -261,10 +261,12 @@ database initialised with the old one. The required values and what is optional:
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | **no** | Planning works signed out. Leave empty and there is no sign-in. To enable it the owner adds `https://beta.example.org/auth/callback` to the Discord application and gives you the id and secret; edit `.env`, rerun the gate (`"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env`, which must print "beta compose: ok"), then `beta-compose.sh up -d api`. From v0.7.0 sign-in is on by itself once both keys are set (the Settings line "Sign in with Discord to save routes and sync settings across devices." appears); migration 0020 adds saved settings and routes. Ride links keep anonymous rider dots in the api container's `/dev/shm` (a tmpfs, memory only), so the api needs no volume for them. |
 | `BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID` | no | The beta's database carries **no accounts** (the dump strips them, OWNER-DECISIONS 367.3), so the owner claims instance admin afresh. Set this to the owner's Discord user id only if Discord sign-in is turned on, and have the owner sign in once promptly after the api starts. Otherwise leave it empty. |
 | `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api`. Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
+| `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; docs/SOURCES.md has Swiftly's license, which the owner reviews first). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
 | `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
-| `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta it re-rates survey spots only (Review's "Facts changed" queue lives at home). The re-rate agent writes only drafts; nothing reaches the map until its export is loaded (OPERATIONS, "The re-rate agent on the worker"). |
+| `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's rating changes to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages there. |
+| `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta the nightly facts check (07:11 UTC) fills its "Facts changed" queue; the junction check is off there (`JUNCTION_FACTS_CHECK_OFF=1`). Since v0.46.0 the re-rate agent applies the drafts its skeptic agrees with to the map, logged as stress edits; export them before each map update (OPERATIONS, "The re-rate agent on the worker"). |
 | `DC311_API_KEY` | no | v0.7.0 Ride mode's 311 sent from the server (`core/dc311.py`), read by the api. The owner pastes it himself, only once DC issues one; then `beta-compose.sh up -d api`. Empty (as on beta): the problem stays in the rider's 311 log. Before setting it, put the DC 311 lines back in the privacy policy (`core/privacy_policy.py`, removed 2026-10-29 while the send is off). Allow outbound `app.311.dc.gov` from the api. Sending is for signed-in riders (signed out, the problem stays in the 311 log): each send needs a 15-minute ticket for that account from `GET /api/report311`, each account sends at most 10 an hour, and at most 60 reports an hour leave the server in all. |
 | `NPS_API_KEY` | no | v0.7.0 National Park Service closure alerts, read by the **worker** (`refresh_dc_closures`). The owner pastes it himself; then `beta-compose.sh up -d worker`. Empty: the NPS feed is skipped, the DC feeds still run. Allow outbound `developer.nps.gov` from the worker, beside the DC closure hosts below. |
 | `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_REDIRECT_URI` | no | Garmin Connect (`core/garmin.py`): the Connect Developer Program app's client id and secret from Garmin's developer portal, and `https://beta.example.org/auth/garmin/callback`, which must match the portal's redirect exactly. Empty: Settings offers no Garmin connection. The host must reach `diauth.garmin.com` and `apis.garmin.com` (443). In the portal, point the deregistration notice at `https://beta.example.org/garmin/deregistrations`. Then `beta-compose.sh up -d api`. |
@@ -298,7 +300,16 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `api.tidesandcurrents.noaa.gov` (v0.36.0, tides for Ride weather, `core/tides.py`: station id
   only, no key; blocked, tides are simply left out); `maps2.dcgis.dc.gov` (v0.37.0, DC's plow
   layers for plans on ice, `core/plowed_streets.py`, fetched in the background; blocked, plans
-  price ice as if no street were plowed).
+  price ice as if no street were plowed); the transit agencies' live arrival feeds (v0.46.0,
+  `core/live_arrivals.py`, only while a stop's card is open; blocked, the card says scheduled
+  times): MARC's feed bucket at Amazon S3 (its host in systems.json `live`), `gtfs.vre.org`, `www.fairfaxcounty.gov`,
+  `realtime.arlingtontransit.com`, `passio3.com`, `gtfs.gohrt.com`, `truetime.rideprt.org`,
+  `gtfsrt.wata.cadavl.com`, `breezerider.tripsparkhost.com`, `bcta.rideralerts.com`,
+  `butlerivl.availtec.com`, `ncata.rideralerts.com`, `wcta.rideralerts.com`,
+  `mmvta.rideralerts.com`, `freedom.rideralerts.com`, `fact.rideralerts.com`,
+  `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
+  `cat.cadavl.com` (TCP 4435, not 443), and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
+  `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),
@@ -1001,7 +1012,9 @@ so if that ship used another `--report-url`, the agent's next front-end build ke
 A rebuild run on the cloud box with `--beta-bundle` brings the tiles and database by S3
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
-pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). Pause
+pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
+owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review;
+OPERATIONS.md, "Box straight to beta"). Pause
 continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
 time, home's or a cloud run's: the download replaces the one there, deleting files the run's
 `beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
@@ -1010,6 +1023,9 @@ bundle sent from home before downloading a cloud run, or send it again after. It
 that holds files but no bundle (no `MANIFEST.txt`, `SHA256SUMS`, `.cloud-run`, `.rsync-partial/` or
 its own mark `.routemaker-incoming`).
 
+0. On the beta, first: export the re-rate agent's applied drafts (`rerate_drafts --export`), check the file in
+   and load it at home before the rebuild (OPERATIONS.md, "The re-rate agent on the worker"). `db --update-data`
+   warns when some are not exported.
 1. At home: `ship-data.sh ...` as before; `--without` leaves out parts that did not change
    (`--without photon --without basemap --without elevation` for a new tile build and database). It sends only
    what differs, because rsync compares.
@@ -1711,6 +1727,23 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 "$RM_SRC/scripts/beta/auto-release.sh" install                         # once, so the agent's copy has this
 ```
 
+**Map releases.** When a new map is live and the deployed release holds
+`docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
+(`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
+`$RM_STATE/data-release/log`; Arlington is left out of its comparison), then the bot posts the
+notes to the changelog ending with a link to it. The release links back to the notes file. With
+no token, the post has no link. A failure or missing notes is reported once a day; a failed data
+release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
+
+The token, once: on GitHub, Settings, Developer settings, Fine-grained tokens, Generate new token;
+repository access "Only select repositories", Macrophage87/RouteMaker; permission Contents "Read
+and write"; nothing else. On the server, paste it where the prompt waits (it is not echoed):
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+(umask 077; mkdir -p "$RM_STATE/github" && read -rs -p 'token: ' t && printf '%s\n' "$t" >"$RM_STATE/github/data-release-token"); echo
+```
+
 Without `changelog-channel` the agent falls back to the old release webhook
 (`alert.sh release-notes`, `$RM_STATE/release-webhook`) while one is stored; with neither, nothing
 is posted there, and the alerts channel is unchanged. Once the bot posts, the old webhook can be
@@ -1798,8 +1831,10 @@ secret like the webhooks: never in chat, the repo or a command line.
   for a slot, up to about 50 seconds. That is a consequence of the memory budget, not a fault. `compose.beta.yaml` explains
   the arithmetic.
 - **Overrides:** the beta's `override` table comes from home. `db --update-data` replaces it with home's, so an
-  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Curate overrides at home.
-- **Review is home's only:** its lists are never shipped and the beta has no rebuild reports to compute them, and a
+  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Curate overrides at home;
+  the re-rate agent's changes are exported to home before each rebuild (step 0 above).
+- **Review is home's only:** its lists are never shipped and the beta has no rebuild reports to compute them (only the
+  nightly facts check's "Facts changed" list, for the re-rate agent), and a
   ruling made here would go with the next data update like any override. Rule at home (OPERATIONS.md, "Review mode:
   shipping and its lists").
 - **Link previews are inert here** while the basic auth covers `/s/`: a chat app's fetcher is refused, so a shared link

@@ -84,7 +84,8 @@ Owner decisions are cited by number (OWNER-DECISIONS, kept outside the repositor
 ## Data sources credited
 
 The model reads OpenStreetMap (© OpenStreetMap contributors, ODbL); DC Open Data
-(DDOT 2024 Traffic Volume, DC Roadway Block; CC BY 4.0, adapted); VDOT traffic
+(DDOT 2024 Traffic Volume, DC Roadway Block; CC BY 4.0, adapted); DDOT's Bus Lanes
+(DC GIS; the District's data terms), shown to the road panel and the raters only; VDOT traffic
 volume (Virginia Roads); Montgomery County Planning Department (Bicycle Level of
 Traffic Stress, its LTS 5 used as Avoid); Open Baltimore (City of Baltimore, bike
 facilities); and the U.S. Census Bureau (TIGER/Line Shapefiles (2024), 2020 Urban

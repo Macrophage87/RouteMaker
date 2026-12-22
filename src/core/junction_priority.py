@@ -97,12 +97,28 @@ def _speed_band(speed: int | None) -> str:
     return ">35"
 
 
+# Our default: a quiet group's junctions share a band of the busiest road's cars a day. Without
+# it, 10% of 600 members rated on their own were a level or more from their group (2026-12-22).
+COUNT_BANDS = (1_000, 3_000, 6_000, 10_000, 15_000)
+
+
+def _count_band(count: int | None) -> str:
+    if not count:
+        return "count?"
+    for top in COUNT_BANDS:
+        if count < top:
+            return f"count<{top}"
+    return f"count>={COUNT_BANDS[-1]}"
+
+
 def signature(item: Mapping) -> str:
     """The traits a quiet junction's rating rests on: its control, how many car legs, each
     road leg's class, the hardest level, the most lanes each way, the fastest speed band,
-    whether a road is one-way or divided, and whether a path meets it. Two quiet junctions
-    alike in all of these get one rating (the first run's quiet groups, F2 of the token trial)."""
-    classes, lanes, speeds, oneway, divided, path = [], [0], [], False, False, False
+    the band of the busiest road's traffic count, whether a road is one-way or divided, and
+    whether a path meets it. Two quiet junctions alike in all of these get one rating (the first
+    run's quiet groups, F2 of the token trial, which had no count band)."""
+    classes, lanes, speeds, counts = [], [0], [], []
+    oneway, divided, path = False, False, False
     level = 0.0
     for leg in item.get("legs") or []:
         arms = leg.get("arms") or []
@@ -113,6 +129,7 @@ def signature(item: Mapping) -> str:
         classes.append(roads[0]["class"])
         lanes += [a.get("through_lanes_each_way") or 0 for a in roads]
         speeds += [a["speed_mph"] for a in roads if a.get("speed_mph") is not None]
+        counts += [a["aadt"] for a in roads if a.get("aadt")]
         level = max([level] + [a["level"] for a in roads if a.get("level") is not None])
         oneway = oneway or any(a.get("oneway") for a in roads)
         divided = divided or bool(leg.get("divided"))
@@ -124,6 +141,7 @@ def signature(item: Mapping) -> str:
             f"L{level:g}",
             f"lanes{max(lanes)}",
             _speed_band(max(speeds) if speeds else None),
+            _count_band(max(counts, default=0)),
             "oneway" if oneway else "twoway",
             "divided" if divided else "",
             "path" if path else "",

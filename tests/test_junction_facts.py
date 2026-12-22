@@ -15,6 +15,7 @@ from test_segment_info_api import east, edge, fresh_client, insert, north, route
 db = pytest.mark.django_db
 
 FACTS = "/api/junctions/facts"
+PANEL = "/api/segment-info"
 # A junction near Dupont Circle, roughly.
 NODE = (-77.0434, 38.9125)
 
@@ -161,8 +162,33 @@ def test_a_divided_roads_nodes_read_the_strongest_control(
     router.down = True
     body = get(client).json()
     assert body["control"]["value"] == "Stop sign"
-    assert [r["name"] for r in body["roads"]] == ["Unnamed road"]
+    assert [r["name"] for r in body["roads"]] == ["Unnamed Road"]
     assert body["roads"][0]["arms"] == [270]
+
+
+@db
+def test_an_unnamed_way_is_called_what_the_road_panel_calls_it(
+    client,
+    segment_schemas,
+    router,  # noqa: F811
+) -> None:
+    """The router's `use` tells a track and a footway from a road on both."""
+    live, _ = segment_schemas
+    rater(control="none")
+    # (the way's `use`, the spot its far end is at, a spot on it, its name)
+    ways = [
+        ("track", north(NODE, 100), north(NODE, 60), "Unnamed Trail"),
+        ("footway", east(NODE, 100), east(NODE, 60), "Unnamed Path"),
+        ("driveway", north(NODE, -100), north(NODE, -60), "Unnamed Road"),
+    ]
+    for way, (use, end, _spot, _name) in enumerate(ways, 301):
+        insert(live, way, [NODE, end], is_unpaved=use != "footway", facility="none")
+    router.answers = {"bicycle": [edge(way, use=w[0]) for way, w in enumerate(ways, 301)]}
+    card = get(client).json()
+    assert sorted(r["name"] for r in card["roads"]) == sorted(w[3] for w in ways)
+    for _use, _end, spot, name in ways:
+        panel = client.get(PANEL, {"lon": spot[0], "lat": spot[1]}, **fresh_client()).json()
+        assert panel["title"] == name
 
 
 def arriving(way, heading, stop=True, at=NODE, use="road", car=True):

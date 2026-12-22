@@ -30,6 +30,7 @@ from django.conf import settings
 from django.core.signals import request_finished, request_started
 from django.db import connection
 
+from pipeline import bus_lanes
 from pipeline.schema import TRAIL_TAGS_COLUMN, validate_schema_name
 from routemaker import (
     agency_lts,
@@ -45,7 +46,6 @@ from routemaker import (
     singletrack,
     trail_facts,
 )
-from routemaker.describe import UNNAMED_PATH, UNNAMED_ROAD
 from routemaker.facility import SHARED_PREFIXES
 from routemaker.stress import (
     BESIDE_BUSY_ROAD_RULE,
@@ -58,6 +58,7 @@ from routemaker.stress import (
     USE_SIDEPATH_RULE,
     VERY_BUSY_STREET_RULE,
 )
+from routemaker.unnamed import unnamed_name
 
 # How far from the spot a way may be and still be the one the rider meant: a
 # right-click on a drawn road lands within a few metres of its centre line at
@@ -74,11 +75,6 @@ CANDIDATES = 24
 # How far around the spot on the way `/locate` looks for its edges.
 LOCATE_RADIUS_M = 8
 LOCATE_TIMEOUT_S = 3.0
-# The panel's title for a way with no name: the route description's words (`describe`),
-# capitalised. The front end reads the same titles (frontend/src/lib/roadInfo.ts
-# UNNAMED_TITLES; tests/test_segment_info_api.py ties the two).
-UNNAMED_ROAD_TITLE = UNNAMED_ROAD[:1].upper() + UNNAMED_ROAD[1:]
-UNNAMED_PATH_TITLE = UNNAMED_PATH[:1].upper() + UNNAMED_PATH[1:]
 # The live table's columns are kept by its oid (review CH-1, speed-11): a swap or a
 # rollback puts another table under the same name from another process (the `rebuild`
 # container), and each check reads the name's oid first, so another table is seen at once,
@@ -357,6 +353,8 @@ OPTIONAL_COLUMNS = (
     "setting_sq_mi",
     "pavement_pci",
     "pavement_surveyed",
+    "ddot_bus_lane",
+    "trail_blaze",
 )
 REQUIRED_COLUMNS = (
     "osm_way_id",
@@ -702,7 +700,7 @@ def _rule_words(rule: str) -> str:
         # The county's 5 is very high stress, our 4.5 (`agency_lts.READ_AS`).
         return f"Montgomery County rates it LTS 5, {COUNTY_FIVE_WORDS}"
     if rule.startswith("override: stress adjustment") or rule.startswith("named corridor:"):
-        return "Rated from this road's own evidence"
+        return OWN_EVIDENCE_WORDS
     if "curated lane at" in rule:
         return "Owner-rated: a bike lane on a road this busy is LTS 4"
     if rule.startswith(BESIDE_BUSY_ROAD_RULE):
@@ -831,7 +829,81 @@ def override_note(row: dict) -> str | None:
     return str(note)
 
 
-def stress_rows(row: dict) -> list[dict]:
+OWN_EVIDENCE_WORDS = "Rated from this road's own evidence"
+_LANE_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight"}
+
+
+def own_evidence_words(row: dict, kind: str | None = None) -> str | None:
+    """What a rating row with no public note rests on, from the road's own facts, in place of
+    "Rated from this road's own evidence" (the owner, 2026-12-21, of a rural road: "There
+    needs to be more, is this area sparse from census data, etc"), kept short (the owner: "We
+    don't want a novel on a routing app"): its setting, lanes and kind, then the speed limit and
+    count where they are records, and what is missing as missing ("Rural minor road; no traffic
+    count or posted limit"). The people and jobs are the Setting line's. Speeds are mph with
+    km/h after, which the panel turns round for metric riders (`unitsFirstDeep`). None where
+    the rule is not such a row's (`_rule_words`); the old words on a path or trail, which has
+    no traffic facts, and where nothing at all is known (no setting, no record, the kind only
+    "Road")."""
+    rule = re.sub(r"\s*\(Furth: [^)]*\)", "", str(row.get("stress_rule") or "").strip())
+    if not rule.startswith(("override: stress adjustment", "named corridor:")):
+        return None
+    if _rule_words(rule) != OWN_EVIDENCE_WORDS:
+        return None  # Montgomery County's 5 keeps its own words.
+    if row.get("is_trail_class"):
+        return OWN_EVIDENCE_WORDS
+    recorded = {f["id"] for f in road_facts(row) if f["kind"] == RECORD}
+    kind = kind or road_kind({}, row)[0]
+    head = []
+    sq_mi = row.get("setting_sq_mi")
+    people, jobs = row.get("setting_people"), row.get("setting_jobs")
+    band = (
+        setting.band(people, jobs, float(sq_mi))
+        if sq_mi and people is not None and jobs is not None
+        else None
+    )
+    if band:
+        head.append(setting.BAND_WORDS[band])
+    elif row.get("road_urban") is not None:
+        head.append("Urban" if row["road_urban"] else "Rural")
+    if not head and kind == "Road" and not recorded & {"lanes", "speed", "traffic"}:
+        return OWN_EVIDENCE_WORDS
+    if "lanes" in recorded:
+        lanes = int(row["road_lanes"])
+        fewer = row.get("road_lanes_fewer")
+        if row.get("road_oneway") is not True:
+            lanes += int(fewer) if fewer is not None and int(fewer) < lanes else lanes
+        count = _LANE_COUNT_WORDS.get(lanes, str(lanes))
+        head.append(f"{count}-lane" + (" one-way" if row.get("road_oneway") is True else ""))
+    head.append(kind.lower())
+    head_words = " ".join(head)
+    parts = [head_words[:1].upper() + head_words[1:]]
+    if "speed" in recorded:
+        how = "posted" if _speed_how(row) == "posted" else "limit"
+        parts.append(f"{how} {mph_and_kmh(float(row['road_speed_mph']))}")
+    if "traffic" in recorded:
+        parts.append(f"{setting.about(float(row['volume_aadt']))} cars a day")
+    missing = [
+        words
+        for id_, words in (("traffic", "traffic count"), ("speed", "posted limit"))
+        if id_ not in recorded
+    ]
+    text = ", ".join(parts)
+    if missing:
+        text += "; no " + " or ".join(missing)
+    return text
+
+
+def why_words(row: dict, kind: str | None = None) -> str:
+    """The Why line: the row's approved public note, else what a noteless rating row rests
+    on (`own_evidence_words`), else the rule's words."""
+    return (
+        override_note(row)
+        or own_evidence_words(row, kind)
+        or rule_words(str(row.get("stress_rule") or ""))
+    )
+
+
+def stress_rows(row: dict, kind: str | None = None) -> list[dict]:
     tier = int(row["stress_tier"])
     half = row.get("stress_half") is True
     adjusted = row.get("stress_adjustment_id") is not None or str(
@@ -840,7 +912,7 @@ def stress_rows(row: dict) -> list[dict]:
     source = override_source(row) if adjusted else CLASSIFIER
     whose = agency_lts.adjustment_source(row.get("stress_adjustment_id")) if adjusted else None
     county = whose == "moco"
-    why = override_note(row) or rule_words(row["stress_rule"])
+    why = why_words(row, kind)
     rows = [
         _row("Level", LAST_RESORT_LEVEL if is_last_resort(row) else tier_text(tier, half), source),
         _row("Why", why, source),
@@ -1187,6 +1259,7 @@ def riding_rows(row: dict) -> list[dict]:
                 OSM if row.get("is_trail_class") else None,
             )
         )
+    rows.extend(bus_lane_rows(row))
     rows.append(_row("Surface", surface_words(row), OSM))
     hazard = hazards.words(row.get("hazard"))
     if hazard:
@@ -1214,6 +1287,30 @@ def riding_rows(row: dict) -> list[dict]:
         rows.extend(_row(label, words, OSM) for _id, label, words in trail_rows(row))
     if row.get("walk_bike"):
         rows.append(_row("Walk your bike", "Yes: a short stretch where riding is not allowed", OSM))
+    return rows
+
+
+BUS_LANE_LABEL = "Bus lane"
+BUS_LANE_DETAIL = (
+    f"Source: DDOT's bus lanes layer ({bus_lanes.LAYER_URL}). Bikes, e-bikes and scooters may "
+    f"use DC bus lanes ({bus_lanes.RULE_URL}). DDOT's bike lane record leaves bus lanes out, so "
+    "Bike lane can say none. A one-direction lane shows only on ways going that way. "
+    "Information only: the level is unchanged."
+)
+
+
+def bus_lane_rows(row: dict) -> list[dict]:
+    """DDOT's bus lane on the way (`segment.ddot_bus_lane`; `pipeline.bus_lanes`), labeled by its
+    source, and OSM's reading beside it where the two disagree (the owner's rule: the rater gets
+    both). None off DDOT's bus lanes or from an older table."""
+    record = _json(row.get("ddot_bus_lane"))
+    ddot = bus_lanes.ddot_words(record if isinstance(record, dict) else None)
+    if ddot is None:
+        return []
+    rows = [_row(BUS_LANE_LABEL, ddot, bus_lanes.SOURCE)]
+    osm = bus_lanes.osm_words(record)
+    if osm:
+        rows.append(_row(BUS_LANE_LABEL, osm, OSM))
     return rows
 
 
@@ -1570,7 +1667,11 @@ def _summary_rows(row: dict, router: dict, open_: bool | None) -> list[dict]:
     def add(id_: str, label: str, value: str) -> None:
         rows.append({"id": id_, "label": label, "value": value})
 
-    why = override_note(row) or why_short(str(row.get("stress_rule") or ""))
+    why = (
+        override_note(row)
+        or own_evidence_words(row, road_kind(router, row)[0])
+        or why_short(str(row.get("stress_rule") or ""))
+    )
     if why:
         add("why", "Why", why)
     if not path:
@@ -1959,6 +2060,18 @@ def road_facts(row: dict) -> list[dict]:
                 detail=f"Source: {long}. {FACT_USE['facility']}",
             )
         )
+    for line in bus_lane_rows(row):
+        facts.append(
+            fact(
+                "bus_lane" if line["source"] == bus_lanes.SOURCE else "bus_lane_osm",
+                line["label"],
+                line["value"],
+                RECORD,
+                line["source"],
+                detail=BUS_LANE_DETAIL if line["source"] == bus_lanes.SOURCE else None,
+                input_=False,
+            )
+        )
     for name, id_, label, value in ESTIMATED_EXTRAS:
         if name in assumed and (id_ not in ("lane_width", "parking") or facility == "lane"):
             facts.append(
@@ -2132,7 +2245,9 @@ def _road_details(facts: list[dict], row: dict) -> str:
     return " and ".join(p for p in (head, traffic) if p)
 
 
-def narrative(row: dict, facts: list[dict], evidence: dict | None) -> str | None:
+def narrative(
+    row: dict, facts: list[dict], evidence: dict | None, kind: str | None = None
+) -> str | None:
     """Why the road has its level, in plain words; None on a mountain-bike trail."""
     if is_mtb_trail(row):
         return None
@@ -2144,10 +2259,10 @@ def narrative(row: dict, facts: list[dict], evidence: dict | None) -> str | None
         # A rating row's own public note, on any level, Avoid included (the review of 24a31628).
         reason = note.rstrip(".")
     elif tier == 5:
-        words = rule_words(rule)
+        words = why_words(row, kind)
         reason = words if words.lower().startswith("avoid") else f"Avoid: {words}"
     elif row.get("stress_adjustment_id") is not None:
-        reason = rule_words(rule)
+        reason = why_words(row, kind)
     elif rule.startswith("trail-class way") and not rule.startswith(BESIDE_BUSY_ROAD_RULE):
         reason = "A path away from traffic: no cars to share it with"
     elif rule.startswith("mixed traffic") and details:
@@ -2156,7 +2271,7 @@ def narrative(row: dict, facts: list[dict], evidence: dict | None) -> str | None
         reason = "A painted bike lane beside " + details
     else:
         # Every other rule, and a road whose facts are too thin to say more: the rule's words.
-        reason = rule_words(rule)
+        reason = why_words(row, kind)
     text = reason[:1].upper() + reason[1:] + "."
     if evidence and evidence["strength"] == "thin":
         text += (
@@ -2202,9 +2317,9 @@ def describe(row: dict, router: dict) -> dict:
         name = name[0].upper() + name[1:]
     name_source = ROUTER if router.get("name") else (OSM if name else None)
     kind, kind_source = road_kind(router, row)
-    title = name or (
-        UNNAMED_PATH_TITLE if path or router.get("use") in PATH_USES else UNNAMED_ROAD_TITLE
-    )
+    # "Unnamed Trail", "Unnamed Path" or "Unnamed Road" (Stephen, 2026-12-22). The front end reads
+    # the same titles as no name (roadInfo.ts UNNAMED_TITLES; tests/test_segment_info_api.py).
+    title = name or unnamed_name(row, router.get("use"), router.get("use") in PATH_USES)
     open_, access = access_rows(row, router.get("bicycle"))
     facts = road_facts(row)
     evidence = evidence_of(facts, row)
@@ -2218,7 +2333,7 @@ def describe(row: dict, router: dict) -> dict:
                 *scenic_rows(row),
             ],
         },
-        {"id": "stress", "heading": "Traffic stress", "rows": stress_rows(row)},
+        {"id": "stress", "heading": "Traffic stress", "rows": stress_rows(row, kind)},
         {"id": "traffic", "heading": "Traffic", "rows": traffic_rows(row)},
         {"id": "riding", "heading": "Riding", "rows": riding_rows(row)},
         {"id": "access", "heading": "Bike access", "rows": access},
@@ -2252,7 +2367,7 @@ def describe(row: dict, router: dict) -> dict:
         "evidence": evidence,
         # The plain sentence where the narrative does not already say it.
         "plain": None if narrative_says_details(row, facts) else plain_sentence(facts),
-        "narrative": narrative(row, facts, evidence),
+        "narrative": narrative(row, facts, evidence, kind),
         "sections": sections,
         "more": more_link(row, router),
         # A mountain-bike trail the layer draws: the panel asks for its elevation profile

@@ -41,7 +41,7 @@ export const ROAM_GPS_WEAK = t("GPS is weak: road names paused.");
 /** No named road near: on an unnamed path, or off the map's roads. */
 export const NO_NAMED_ROAD = t("No named road here");
 /** The rider outside the area the map covers (P11): no roads to read, and nothing to start riding for. */
-export const OUTSIDE_MAP = t("Outside the map (DC to Baltimore)");
+export const OUTSIDE_MAP = t("Outside the map");
 /**
  * Roam's Nearby button and menu (the owner: "bathroom food water"): named Nearby, not Detour, since Roam has no route to
  * detour from (the audit's P13, approved 2026-10-28); its results say Ride here.

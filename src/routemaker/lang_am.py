@@ -256,6 +256,9 @@ CATALOG: dict[str, str] = {
     "the protected bike lane on {street}": "የ{street} የተጠበቀ የብስክሌት መስመር",
     "the bike lane on {street}": "የ{street} የብስክሌት መስመር",
     "{way} beside {road}": "ከ{road} አጠገብ ያለው {way}",
+    "Unnamed Trail": "ስም የሌለው ዱካ",
+    "Unnamed Path": "ስም የሌለው የእግር መንገድ",
+    "Unnamed Road": "ስም የሌለው መንገድ",
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "የጋራ ብስክሌት ጣቢያዎች መረጃ አሁን አይገኝም፣ ስለዚህ ጣቢያ መምረጥ አይቻልም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "በመነሻው አቅራቢያ ተራ ብስክሌት ያለው የትኛውም ጣቢያ በመድረሻው አቅራቢያ ባዶ ቦታ የለውም፣ በሁለቱም ጫፎች በእግር ወይም በጋራ ብስክሌት የሚደረስ የሕዝብ ትራንስፖርትም የለም።",
