@@ -714,3 +714,73 @@ def test_an_accept_keeps_the_road_from_the_beta_until_its_facts_move(changed) ->
     assert WAY not in rated_facts_live.changed(changed)[0]
     stress_review.undo(admin, made[0].pk)
     assert live_override().facts is None
+
+
+@db
+def test_a_new_level_is_posted_to_the_rating_changes_channel(changed, settings, monkeypatch):
+    """The owner, 2026-12-22: "Anytime this happens, have it push to rating-changes"."""
+    from core import closure_feed
+
+    posts = []
+    answers = {
+        "/users/@me/guilds": [{"id": "1"}],
+        "/guilds/1/channels": [{"id": "9", "type": 0, "name": "rating-changes"}],
+    }
+    monkeypatch.setattr(closure_feed, "_channel", {})
+    monkeypatch.setattr(
+        closure_feed,
+        "_call",
+        lambda method, path, body=None: (
+            posts.append((path, body)) if method == "POST" else answers[path]
+        ),
+    )
+    settings.CSRF_TRUSTED_ORIGINS = ["https://beta.example.org"]
+    settings.CLOSURE_FEED_BOT_TOKEN = "token"
+    agreed(changed)
+    assert agent.apply_agreed(changed, NOW) == "applied 1 to the map"
+    [(path, body)] = posts
+    assert path == "/channels/9/messages" and body["allowed_mentions"] == {"parse": []}
+    road, why, spot = body["content"].splitlines()
+    assert road == "**Oak Street**: LTS 2 → LTS 3" and why == RATED["why"]
+    assert spot.startswith("Map: <https://beta.example.org/#at=-7")
+    # Nothing new the next night, nor when a map update's dropped change is put back.
+    home_update(changed)
+    assert "1 again" in agent.apply_agreed(changed, NOW + timedelta(days=1))
+    assert len(posts) == 1
+
+
+@db
+def test_a_failed_post_leaves_the_change_and_is_said(changed, settings, monkeypatch, caplog):
+    from core import closure_feed
+
+    settings.CLOSURE_FEED_BOT_TOKEN = "token-secret"
+
+    def down(body, channel):
+        raise OSError("token-secret")
+
+    monkeypatch.setattr(closure_feed, "_post", down)
+    agreed(changed)
+    line = agent.apply_agreed(changed, NOW)
+    assert line == "applied 1 to the map; 1 not posted to Discord"
+    assert live_row(changed, WAY)["stress_tier"] == 3
+    assert "token-secret" not in caplog.text
+
+
+@db
+def test_an_unchanged_level_posts_nothing_and_many_share_messages(changed, settings, monkeypatch):
+    from core import closure_feed, rating_feed
+
+    settings.CLOSURE_FEED_BOT_TOKEN = "token"
+    sent, naps = [], []
+    monkeypatch.setattr(
+        closure_feed, "_post", lambda body, channel: sent.append((channel, body)) or 200
+    )
+    same = agreed(changed, key="same", level="2")
+    assert rating_feed.post([same], changed) == 0 and not sent
+    many = [agreed(changed, key=f"k{i}", level="5", why="x" * 190) for i in range(20)]
+    assert rating_feed.post(many, changed, sleep=naps.append) == 0
+    assert 1 < len(sent) < 5 and len(naps) == len(sent) - 1
+    assert {channel for channel, _ in sent} == {"rating-changes"}
+    assert sum(b["content"].count("→ Avoid") for _, b in sent) == 20
+    monkeypatch.setattr(closure_feed, "_post", lambda body, channel: 403)
+    assert rating_feed.post(many, changed) == 20

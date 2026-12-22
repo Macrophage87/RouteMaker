@@ -63,10 +63,12 @@ def _call(method: str, path: str, body: dict | None = None):
         return json.loads(answer.read() or b"null")
 
 
-def channel_id() -> str:
-    """CLOSURE_FEED_CHANNEL as an id, or the id of the text channel of that name in the bot's
-    servers. Raises LookupError where there is none, or more than one."""
-    wanted = str(getattr(settings, "CLOSURE_FEED_CHANNEL", "") or "closure-feed").strip()
+def channel_id(wanted: str = "") -> str:
+    """`wanted` (default CLOSURE_FEED_CHANNEL) as an id, or the id of the text channel of that
+    name in the bot's servers. Raises LookupError where there is none, or more than one."""
+    wanted = (
+        wanted or str(getattr(settings, "CLOSURE_FEED_CHANNEL", "") or "closure-feed")
+    ).strip()
     if wanted.isdigit():
         return wanted
     if wanted not in _channel:
@@ -142,9 +144,9 @@ def _middle(lines) -> list | None:
     return line[len(line) // 2] if line else None
 
 
-def _post(body: dict) -> int:
+def _post(body: dict, channel: str = "") -> int:
     try:
-        _call("POST", f"/channels/{channel_id()}/messages", body)
+        _call("POST", f"/channels/{channel_id(channel)}/messages", body)
         return 200
     except urllib.error.HTTPError as error:
         return error.code

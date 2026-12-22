@@ -7166,6 +7166,11 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   it was rated. To reverse one, set the level in the road panel (the 30-minute undo is past by
   morning). The run line ends "applied N to the map" and, when any were held, "; held M (why)";
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
+- **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22: "Anytime this happens, have
+  it push to rating-changes, a private channel in discord"): each new level, with the rater's note
+  and a map link, by the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`) to `RATING_CHANGES_CHANNEL`
+  (default `rating-changes`, or its id). A level kept the same, or put back after a map update,
+  posts nothing. A failed post is not tried again; the run line says "N not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail

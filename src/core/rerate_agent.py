@@ -32,7 +32,8 @@ read by hand.
 - **Applied.** The owner, 2026-12-22: "Let's have it change when that's the case, but be
   logged". Agreed drafts go on the live map as stress edits with no person (`apply_agreed`),
   unless the road's facts or level changed since; a beta map update that drops one is answered
-  the next night (`_safety_net`). `manage.py rerate_drafts --export` takes them to home.
+  the next night (`_safety_net`). Each new level is posted to Discord (core.rating_feed).
+  `manage.py rerate_drafts --export` takes them to home.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
   said in the run line. A road whose asks fail is tried again the next night, at most
@@ -57,7 +58,7 @@ from pathlib import Path
 
 from django.utils import timezone
 
-from . import closure_agent, rated_facts_live, stress_edits, stress_review
+from . import closure_agent, rated_facts_live, rating_feed, stress_edits, stress_review
 from .models import BikeshareFeedCache, Override, RerateDraft, ReviewItem, ReviewRuling
 
 log = logging.getLogger(__name__)
@@ -903,6 +904,7 @@ class Tally:
 
         self.applied = 0
         self.again = 0
+        self.unposted = 0  # changes Discord did not take (core.rating_feed)
         self.held: Counter = Counter()
 
     def line(self) -> str:
@@ -911,6 +913,7 @@ class Tally:
             f"applied {self.applied} to the map"
             + (f", {self.again} again after a map update" if self.again else "")
             + (f"; held {sum(self.held.values())} ({why})" if self.held else "")
+            + (f"; {self.unposted} not posted to Discord" if self.unposted else "")
         )
 
 
@@ -1008,6 +1011,7 @@ def apply_agreed(
     if not stress_review._table_exists(schema) or not stress_edits.edit_columns(schema):
         return "applied 0 (no live map)"
     _safety_net(schema, now, tally)
+    applied: list[RerateDraft] = []
     for draft in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("id"):
         if tally.applied >= APPLY_PER_NIGHT:
             tally.held["the nightly cap"] += 1
@@ -1021,6 +1025,7 @@ def apply_agreed(
             edit = mine.edits.order_by("-id").first()
             _mark_applied(draft, edit.pk if edit else None, now)
             tally.applied += 1
+            applied.append(draft)
             continue
         changed = _changed_ways(draft)
         if changed:
@@ -1056,4 +1061,6 @@ def apply_agreed(
             edit.pk,
         )
         tally.applied += 1
+        applied.append(draft)
+    tally.unposted += rating_feed.post(applied, schema)
     return tally.line()
