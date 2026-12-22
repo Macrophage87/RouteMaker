@@ -549,6 +549,10 @@ REGISTRY: dict[str, Source] = {
                                    title="Trail Solutions: IMBA's Guide to Building Sweet Singletrack", year="2004",
                                    version="Trail Difficulty Rating System, pages 72 to 75",
                                    url="https://www.imba.com/sites/default/files/resource_1/IMBA_Trail%20Solutions%20Book.pdf"),
+    # v0.47.0 audit: ridetypes
+    "cfr36_796": Source(author="National Park Service", title="36 CFR 7.96: National Capital Region, demonstrations and special events",
+                        year="2023", publisher="Code of Federal Regulations, via GovInfo", license=PD, accessed="2026-12-22",
+                        url="https://www.govinfo.gov/content/pkg/CFR-2023-title36-vol1/xml/CFR-2023-title36-vol1-sec7-96.xml"),
 }
 
 
