@@ -1527,7 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "볼거리를 불러오는 중…",
   "Planning a {ride} route…": "{ride} 경로 계산 중…",
   "The planner is busy; trying again in {time}.": "플래너가 바쁩니다. {time} 후 다시 시도합니다.",
-  "Busy; planning your long trip shortly.": "혼잡합니다. 장거리 경로를 곧 계획합니다.",
+  "Busy; long trips wait their turn.": "혼잡합니다. 장거리 경로는 순서를 기다립니다.",
   "Choose a station": "역 고르기",
   "Clear the plan": "계획 지우기",
   "Route planner": "경로 플래너",

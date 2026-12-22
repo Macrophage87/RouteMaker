@@ -22,7 +22,9 @@
  *   its time budget (`noAutoResend`): resent, it would most likely hold the
  *   one long slot for its whole budget again;
  * - a long trip told to wait its turn (`queued`; Stephen, 2026-12-22) is resent after each Retry-After for up to
- *   QUEUE_PATIENCE_S, not counted against MAX_WAITS, its wait said as such;
+ *   QUEUE_PATIENCE_S, not counted against MAX_WAITS, its wait said as such, and each resend says how long it has
+ *   waited (`send`'s `queuedS`), so the API plans it once it has waited long enough; a 429 or 503 after it (a full
+ *   pool refusing before the plan is read) is part of that wait;
  * - once shown, a refusal's Retry-After still holds: "Try again", or any new
  *   plan, waits until it has passed instead of being refused once more;
  * - a wait the rider has been told about counts down, a second at a time;
@@ -80,8 +82,9 @@ export interface SchedulerOptions<P, A extends AfterResult = AfterResult> {
   /**
    * `replaces`: the id of a full plan this request replaces, cancelled already (`cancel`). `planId`: where the API can
    * stop a request (`cancel`), this one's id, to send as X-Plan-Id, so Cancel (`clear`) stops it on the server too.
+   * `queuedS`: a long trip resent while it waits its turn, the seconds it has waited (X-Queued-S).
    */
-  send: (plan: P, replaces?: string, planId?: string) => Promise<RouteResult>;
+  send: (plan: P, replaces?: string, planId?: string, queuedS?: number) => Promise<RouteResult>;
   onResult: (plan: P, result: RouteResult) => void;
   onState?: (state: SchedulerState) => void;
   timers?: Timers;
@@ -309,11 +312,13 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     const token = this.sendToken;
     this.state({ kind: "in-flight" });
     const sent =
-      id !== null
-        ? this.options.send(plan, replaces ?? undefined, id)
-        : replaces === null
-          ? this.options.send(plan)
-          : this.options.send(plan, replaces);
+      this.queued
+        ? this.options.send(plan, replaces ?? undefined, id ?? undefined, this.queueWaitedS)
+        : id !== null
+          ? this.options.send(plan, replaces ?? undefined, id)
+          : replaces === null
+            ? this.options.send(plan)
+            : this.options.send(plan, replaces);
     sent.then(
       (result) => this.settle(plan, generation, result, token),
       () => this.settle(plan, generation, null, token),
@@ -330,7 +335,9 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     const retryAfterS = error && (error.status === 429 || error.status === 503) ? error.retryAfterS : undefined;
     // At most the cap; at least a second, since the first tick is a second away.
     if (retryAfterS !== undefined) this.holdFor(Math.min(RETRY_AFTER_CAP_S, retryAfterS));
-    this.queued = retryAfterS !== undefined && error?.queued === true;
+    const current = generation === this.generation;
+    // Once told to wait its turn, a long trip's 429s and 503s are all part of that wait.
+    if (current) this.queued = retryAfterS !== undefined && !error?.noAutoResend && (this.queued || error?.queued === true);
     // A plan replacing a cancelled full plan: until an answer other than a 429 or 503, the old plan may still
     // hold the slot, so what is sent next still names it (and the API still lets it wait a moment).
     let replacing = false;
@@ -342,7 +349,6 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
         this.replaced = null;
       }
     }
-    const current = generation === this.generation;
     if (!current) {
       // The plan changed while this was computing: its answer is not shown,
       // and the newer plan goes now that the slot is free.
@@ -360,13 +366,13 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
       this.pump();
       return;
     }
-    if (this.queued && retryAfterS !== undefined && this.queueWaitedS < QUEUE_PATIENCE_S) {
+    if (this.queued && this.queueWaitedS < QUEUE_PATIENCE_S) {
       // A long trip waiting its turn while short plans go first: resent, not one of MAX_WAITS.
-      this.queueWaitedS += Math.min(RETRY_AFTER_CAP_S, retryAfterS);
+      this.queueWaitedS += this.holdLeft;
       this.pump();
       return;
     }
-    if (retryAfterS !== undefined && !error?.noAutoResend && this.waitsForLatest < this.maxWaits) {
+    if (retryAfterS !== undefined && !error?.noAutoResend && !this.queued && this.waitsForLatest < this.maxWaits) {
       // Waited out: pump() says so, and the hold sends the plan when it ends.
       this.waitsForLatest += 1;
       this.pump();

@@ -1527,7 +1527,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loading places to see…": "দর্শনীয় জায়গা লোড হচ্ছে…",
   "Planning a {ride} route…": "{ride} পথ হিসাব হচ্ছে…",
   "The planner is busy; trying again in {time}.": "পরিকল্পক ব্যস্ত; {time} পরে আবার চেষ্টা।",
-  "Busy; planning your long trip shortly.": "ব্যস্ত; আপনার দীর্ঘ যাত্রা শীঘ্রই পরিকল্পনা করা হবে।",
+  "Busy; long trips wait their turn.": "ব্যস্ত; দীর্ঘ যাত্রাগুলো তাদের পালার অপেক্ষায় থাকে।",
   "Choose a station": "একটি স্টেশন বাছুন",
   "Clear the plan": "পরিকল্পনা মুছুন",
   "Route planner": "পথ পরিকল্পক",

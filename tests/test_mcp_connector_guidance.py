@@ -533,6 +533,28 @@ def test_a_long_trip_waiting_its_turn_is_busy_at_once_with_retry_after_s(pauses)
     api = Scripted([queued])
     with pytest.raises(mcp.Busy) as refused:
         mcp.Api.route(api, {"points": [], "preset": "default"})
-    assert refused.value.retry_after_s == 5
-    assert "long trips wait their turn" in str(refused.value)
+    assert refused.value.retry_after_s == mcp.QUEUE_RETRY_S
+    assert "is busy; long trips wait their turn" in str(refused.value)
     assert pauses == [] and len(api.asked) == 1
+
+
+def test_a_long_trip_resent_says_how_long_it_has_waited(pauses, monkeypatch):
+    """The site plans a long trip that has waited long enough however busy (X-Queued-S)."""
+
+    class Heard(Scripted):
+        def _request(self, method, path, body=None, headers=None, timeout=30):
+            self.headers.append(dict(headers or {}))
+            return super()._request(method, path, body, headers, timeout)
+
+    queued = (503, {"error": "busy", "code": "long_queued"}, {"Retry-After": "5"})
+    api = Heard([queued, (200, {"ok": 1}, {})])
+    api.headers = []
+    clock = [1000.0]
+    monkeypatch.setattr(mcp.time, "monotonic", lambda: clock[0])
+    body = {"points": [], "preset": "default"}
+    with pytest.raises(mcp.Busy):
+        mcp.Api.route(api, body)
+    clock[0] += 40
+    assert mcp.Api.route(api, body) == {"ok": 1}
+    assert api.headers == [{}, {"X-Queued-S": "40"}]
+    assert api._queued == {}

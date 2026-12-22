@@ -1572,13 +1572,27 @@ def test_no_far_look_for_a_loop_or_a_search_that_could_not_run(limited, loop, he
     assert offered is answered and held_threads == []
 
 
+@pytest.mark.django_db
 @pytest.mark.parametrize(("points", "far"), [([US, FREDERICK], True), (None, False)])
-def test_the_plan_says_whether_its_trip_is_far(monkeypatch, points, far) -> None:
-    seen: list = []
+def test_the_plan_says_whether_its_trip_is_far(client, monkeypatch, points, far) -> None:
+    from django.http import JsonResponse
+
+    planned: list = []
+
+    def plan(request, body, response, long_ride, long_calm=False, far=False):
+        planned.append(far)
+        return JsonResponse({"error": "stop"}, status=422)
+
+    monkeypatch.setattr(ratelimit, "routing_crowded", lambda request=None: False)
+    monkeypatch.setattr(api, "_plan", plan)
+    asked = {**good_body(), **({"points": points} if points else {})}
+    client.post("/api/route", data=json.dumps(asked), content_type="application/json")
+    assert planned == [far]
+    offered: list = []
     monkeypatch.setattr(
-        calmer_later, "offer", lambda answered, *a, **k: (seen.append(k["far"]), answered)[1]
+        calmer_later, "offer", lambda answered, *a, **k: (offered.append(k["far"]), answered)[1]
     )
     monkeypatch.setattr(routing, "plan_onward", lambda *a, **k: {"variant": "standard"})
-    body = api.RouteIn(**{**good_body(), **({"points": points} if points else {})})
-    api._planned(body, routing.Dials(), None, False, False, later=True)
-    assert seen == [far]
+    body = api.RouteIn(**asked)
+    api._planned(body, routing.Dials(), None, False, False, later=True, far=far)
+    assert offered == [far]

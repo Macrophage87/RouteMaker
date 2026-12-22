@@ -1576,7 +1576,7 @@ export function App() {
       typedPlaces(points, { isPicked: VIA_MARKS.isPicked, located: fromHereRef.current, home: myGoRef.current.home?.point ?? null, follows });
     scheduler.current = new RouteScheduler<Plan, AfterAnswer>({
       // `planId`: this request's own id, so Cancel stops it on the server too (the 2026-12-02 review, PL-03).
-      send: async (plan, replaces, planId) => {
+      send: async (plan, replaces, planId, queuedS) => {
         // A shared route's link: its line first (openSaved sets savedShown), then this plan.
         if (SHARED_WAIT) await SHARED_WAIT;
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
@@ -1615,6 +1615,9 @@ export function App() {
           followExact,
           typedPlaces: placesTyped(plan.points, follow !== undefined),
         };
+        // Go's plans are ridden right away (Stephen, 2026-12-22: "Go uses live locations, while Plan does not"): never
+        // told to wait their turn behind shorter trips.
+        const go = modeRef.current === "go";
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
         // That request is the one running for this plan: Cancel stops it by its own id.
@@ -1624,9 +1627,9 @@ export function App() {
           ? await early.answer.catch(() => {
               // The early request failed: the fallback runs under this plan's own id again, so Cancel stops it.
               if (planId) scheduler.current?.adopt(early.planId, planId);
-              return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
+              return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
             })
-          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
+          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;
@@ -1646,7 +1649,7 @@ export function App() {
       },
       onState: (state: SchedulerState) => {
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
-        else if (state.kind === "waiting") setStatus(state.queued ? { kind: "waiting", seconds: state.seconds, queued: true } : { kind: "waiting", seconds: state.seconds });
+        else if (state.kind === "waiting") setStatus(state);
       },
       onResult: (plan: Plan, result: RouteResult) => {
         if (result.ok) {
@@ -1711,6 +1714,8 @@ export function App() {
                 vias: viaIndices(plan.points, VIA_MARKS.isVia),
                 straight: drawnLegs(plan.points),
                 planId,
+                // Only Go asks for a first route (`quick`), so this full plan is Go's.
+                go: true,
                 typedPlaces: placesTyped(plan.points, followLine(importBase.current, plan.points, plan.dials.loop) !== undefined),
               })
           : null,

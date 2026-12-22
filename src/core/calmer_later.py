@@ -4,20 +4,21 @@ route").
 A plan whose calm search ran out of time (`calm_search.limited` "time"), or did not run on a trip
 this long ("span", "long_ride"; the owner, 2026-12-19: "But longer rides are where people want a
 calmer search"), or is a trip past `refine.LONG_CALM_SPAN_M` (Stephen, 2026-12-22: "on a longer
-distance taking time to think would make more sense"), is answered at once, as before. Where Go
-asked for it (the `X-Calmer-Later: 1` header on its full plan), the same plan is then made again on
-a thread of the same worker, at the lowest priority and with a longer budget (`BUDGET_S`; the calm
-search's and the loop's own budgets grow with it, `routing.search_scale`). A trip whose search did
-not run for its length is searched leg by leg in it, as a long calm plan is (`FollowUp.long`,
-`refine.refine_long`), on any ride type but a loop. Its route is offered only where it is calmer
-than the one answered by the search's own ranking (`refine.better`, in the later plan's context) and
-no busier (the Traffic-wins guard's exposure: rated busy metres, Avoid junctions and red junctions;
-and, of the two answers, the metres at stress 3, 4 and Avoid, the Avoid junctions and the red
-junctions they pass, `answered_busier`). Not for Fast, whose answer may be one of its more direct
-candidates on the same graph rather than the route compared, nor for a plan round roads the rider
-marked closed, whose answer may be another plan's (`routing.plan_onward`). Go asks for it (GET
-/api/route/calmer/<token>, the token in `calm_search.later`) while the route sheet shows and no ride
-has started, and offers it with one button.
+distance taking time to think would make more sense"), is answered at once, as before.
+Where Go asked for it (the `X-Calmer-Later: 1`
+header on its full plan), the same plan is then made again on a thread of the same worker, at
+the lowest priority and with a longer budget (`BUDGET_S`; the calm search's and the loop's own
+budgets grow with it, `routing.search_scale`). A trip this long is searched leg by leg in it, as
+a long calm plan is (`FollowUp.long`, `refine.refine_long`), on any ride type but a loop. Its
+route is offered only where it is calmer than the one answered by
+the search's own ranking (`refine.better`, in the later plan's context) and no busier (the
+Traffic-wins guard's exposure: rated busy metres, Avoid junctions and red junctions; and, of the
+two answers, the metres at stress 3, 4 and Avoid, the Avoid junctions and the red junctions
+they pass, `answered_busier`). Not for Fast, whose answer may be one of its more direct
+candidates on the same graph rather than the route compared, nor for a plan round roads the
+rider marked closed, whose answer may be another plan's (`routing.plan_onward`). Go asks
+for it (GET /api/route/calmer/<token>, the token in `calm_search.later`) while the route sheet
+shows and no ride has started, and offers it with one button.
 
 **Low priority.** The look takes one of routing's deployment slots only while the pool is idle
 enough that the route options could too (`ratelimit.CALMER_LATER_IN_FLIGHT`: `ROOM_FOR_OTHERS`

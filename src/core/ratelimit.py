@@ -690,17 +690,37 @@ def deployment_free(limit: InFlight) -> int:
         return limit.total - _held_in_class(cursor, limit.total_class)
 
 
-def routing_crowded() -> bool:
-    """Whether no routing slot is free beside the plan's own (the calmer-route look, which gives
-    way at once, counted free): a long trip then waits its turn (api `_long_queued`). Never on a
-    pool of one."""
+def routing_crowded(request=None) -> bool:
+    """Whether no routing slot is free beside the plan's own: a long trip then waits its turn
+    (api `_long_queued`). Counted free: the lower-priority work (the calmer-route look, which
+    gives way at once, and the route options), and the slot of the plan `request` replaces
+    (`replaces_plan`), cancelled already, while that plan still holds it. Never on a pool of
+    one."""
     limit = ROUTING_IN_FLIGHT
     if limit.total <= 1:
         return False
     with connection.cursor() as cursor:
         taken = _held_in_class(cursor, limit.total_class)
-        taken -= _held_in_class(cursor, _client_class(CALMER_LATER_IN_FLIGHT))
+        for lower in (CALMER_LATER_IN_FLIGHT, NEIGHBOURS_IN_FLIGHT):
+            taken -= _held_in_class(cursor, _client_class(lower))
+        if request is not None and getattr(request, "replaces_plan", False):
+            client = _client_lock_id(client_key(client_address(request)))
+            # The client's routing plans beside this one: the replaced plan's at most.
+            taken -= max(0, min(1, _held_by_client(cursor, limit, client) - 1))
     return limit.total - taken < 1
+
+
+def _held_by_client(cursor, limit: InFlight, client: int) -> int:
+    """How many of `limit`'s client slots `client` holds now (`_take`'s client locks)."""
+    classes = [_client_class(limit) + slot for slot in range(limit.per_client)]
+    cursor.execute(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted "
+        "AND objsubid = 2 AND classid = ANY(%s::oid[]) AND objid = %s::bigint::oid "
+        "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+        # The lock's second key as pg_locks shows it: unsigned.
+        [classes, client & 0xFFFFFFFF],
+    )
+    return int(cursor.fetchone()[0])
 
 
 def running(limit: InFlight) -> int:

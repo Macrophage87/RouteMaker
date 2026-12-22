@@ -1578,7 +1578,7 @@ function wait(retryAfterS: number | undefined, fallback: string): string {
 
 /** What the route panel says while a plan waits out a Retry-After: a long trip waiting its turn says so. */
 export function waitingSaid(seconds: number, queued: boolean): string {
-  if (queued) return t("Busy; planning your long trip shortly.");
+  if (queued) return t("Busy; long trips wait their turn.");
   return t("The planner is busy; trying again in {time}.", { time: formatSeconds(seconds) });
 }
 
@@ -1913,6 +1913,10 @@ export interface PlanIds {
   planId?: string;
   /** The id of the plan this one replaces, cancelled already (X-Plan-Replaces): the API lets it wait for its slot. */
   replaces?: string;
+  /** A long trip resent while it waits its turn: the seconds it has waited (X-Queued-S), so the API plans it in time. */
+  queuedS?: number;
+  /** Go's plan (X-Go-Plan), ridden right away: never told to wait its turn behind shorter trips. */
+  go?: boolean;
 }
 
 export function requestRoute(
@@ -1951,6 +1955,8 @@ async function sendRoute(
         Accept: "application/json",
         ...(options.planId ? { "X-Plan-Id": options.planId } : {}),
         ...(options.replaces ? { "X-Plan-Replaces": options.replaces } : {}),
+        ...(options.queuedS ? { "X-Queued-S": String(Math.round(options.queuedS)) } : {}),
+        ...(options.go ? { "X-Go-Plan": "1" } : {}),
         // A full plan whose calm search runs out of time goes on looking, at low priority (core/calmer_later.py): kept up
         // to five minutes where no point is the rider's location ("typed"), else two.
         ...(!options.quick && !options.routeOnly && !options.rideReplan ? { "X-Calmer-Later": options.typedPlaces ? "typed" : "1" } : {}),

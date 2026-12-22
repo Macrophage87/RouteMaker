@@ -53,15 +53,16 @@ const ROUTE = { distance_m: 1 } as RouteResponse;
 
 /** A fake API: each call waits for the test to answer it. */
 function fakeApi() {
-  const calls: Array<{ plan: number; answer: (r: RouteResult) => void }> = [];
+  const calls: Array<{ plan: number; queuedS?: number; answer: (r: RouteResult) => void }> = [];
   let inFlight = 0;
   let maxInFlight = 0;
-  const send = (plan: number) =>
+  const send = (plan: number, _replaces?: string, _planId?: string, queuedS?: number) =>
     new Promise<RouteResult>((resolve) => {
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       calls.push({
         plan,
+        queuedS,
         answer: (r) => {
           inFlight -= 1;
           resolve(r);
@@ -703,6 +704,35 @@ test("a long trip's wait has a ceiling: after QUEUE_PATIENCE_S the busy answer i
 });
 
 test("the rider reads a long trip's wait as busy, not an error", () => {
-  assert.equal(waitingSaid(5, true), "Busy; planning your long trip shortly.");
+  assert.equal(waitingSaid(5, true), "Busy; long trips wait their turn.");
   assert.equal(waitingSaid(5, false), "The planner is busy; trying again in 5 seconds.");
+});
+
+const fullPool = (): RouteResult => ({ ok: false, error: describeError(503, { error: "The planner is busy; try again in a few seconds." }, "2") });
+
+test("a long trip waiting its turn says how long it has waited, and a full pool's 503 meanwhile is part of the wait", async () => {
+  const ctx = setup();
+  ctx.scheduler.request(1);
+  await ctx.timers.advance(DEBOUNCE_MS);
+  assert.equal(ctx.api.calls[0].queuedS, undefined, "the first send has not waited");
+  ctx.api.calls[0].answer(queuedRefusal());
+  await flush();
+  await ctx.timers.advance(5000);
+  assert.equal(ctx.api.calls[1].queuedS, 5);
+  // Refused before the plan is read (the API's in-flight slots), more times than MAX_WAITS: still waiting its turn.
+  for (let i = 0; i < MAX_WAITS + 2; i += 1) {
+    ctx.api.calls.at(-1)!.answer(fullPool());
+    await flush();
+    await ctx.timers.advance(2000);
+  }
+  assert.equal(ctx.shown.length, 0, "not given up after MAX_WAITS");
+  assert.equal(ctx.api.calls.at(-1)!.queuedS, 5 + 2 * (MAX_WAITS + 2));
+  const last = ctx.states.at(-2);
+  assert.ok(last?.kind === "waiting" && last.queued === true, JSON.stringify(ctx.states.slice(-3)));
+  // A new plan starts its own count.
+  ctx.api.calls.at(-1)!.answer(ok);
+  await flush();
+  ctx.scheduler.request(2, { now: true });
+  await flush();
+  assert.equal(ctx.api.calls.at(-1)!.queuedS, undefined);
 });
