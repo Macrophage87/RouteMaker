@@ -268,8 +268,7 @@ if [ "$reuse" = 1 ]; then
 	grep -qx "commit=$commit" "$stage/MANIFEST.txt" && grep -qx "areas=$areas" "$stage/MANIFEST.txt" ||
 		die "the stage in $stage was dumped at another commit or for other areas; check that commit out to carry the run on, or name a new run"
 	note "keeping the stage dumped at $read_at (it matches its SHA256SUMS): no new dump"
-fi
-if [ "$reuse" = 0 ]; then
+else
 	mkdir -p "$stage"
 	rm -rf "$stage/db-bundle"
 	rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SHA256SUMS"
@@ -386,21 +385,25 @@ finish() { # name id
 	! grep -qE 'InvalidPart|BadDigest|EntityTooSmall' "$uploads/err" || refused=1
 	[ "$rc" = 0 ] || [ "$gone" = 1 ] || [ "$refused" = 1 ]
 }
+abort() { # name id: ours, so ours to end; the state goes either way
+	aws_ s3api abort-multipart-upload --bucket "$bucket" --key "$key/$1" --upload-id "$2" ||
+		note "$1: could not abort its upload; the bucket's lifecycle rule ends it"
+	rm -f "$uploads/$1"
+}
 sent_parts() { # whole records only (a power cut can leave half a line)
 	awk '$1 == "part" && NF == 4 && $2 ~ /^[0-9]+$/ && $3 ~ /^".+"$/ && length($4) == 44 && $4 ~ /^[A-Za-z0-9+\/]+=$/' "$1" |
 		sort -k2,2n -u
 }
 mpu() { # name size sha256: a multipart upload, carried on from $uploads/<name>
 	local name=$1 size=$2 sum=$3 st=$uploads/$1 part=$PART_BYTES id="" new=0 n count
+	local -A had=()
 	while [ $(((size + part - 1) / part)) -gt 10000 ]; do part=$((part * 2)); done # S3's limit
 	count=$(((size + part - 1) / part))
 	if [ -s "$st" ]; then
 		id=$(sed -n 's/^id=//p' "$st")
 		if [ "$(sed -n 's/^file=//p' "$st")" != "$size $sum $part" ]; then
 			note "$name: aborting the upload begun for an older copy of it"
-			aws_ s3api abort-multipart-upload --bucket "$bucket" --key "$key/$name" --upload-id "$id" ||
-				note "$name: could not abort it; the bucket's lifecycle rule ends it"
-			rm -f "$st"
+			abort "$name" "$id"
 			id=""
 		else
 			note "$name: carrying on its upload ($(sent_parts "$st" | wc -l) of $count parts sent before)"
@@ -412,8 +415,9 @@ mpu() { # name size sha256: a multipart upload, carried on from $uploads/<name>
 		new=1
 	fi
 	gone=0
+	while read -r _ n _; do had[$n]=1; done < <(sent_parts "$st")
 	for ((n = 1; n <= count && gone == 0; n++)); do
-		! grep -q "^part $n " < <(sent_parts "$st") || continue
+		[ -z "${had[$n]:-}" ] || continue
 		dd if="$stage/$name" of="$uploads/part" bs=1M iflag=skip_bytes,count_bytes \
 			skip=$(((n - 1) * part)) count="$part" status=none || return 1
 		retried "sending $name part $n of $count" part_put "$name" "$id" "$n" "$uploads/part" \
@@ -427,8 +431,7 @@ mpu() { # name size sha256: a multipart upload, carried on from $uploads/<name>
 			END {print "]}"}' >"$uploads/$name.json"
 		retried "finishing $name" finish "$name" "$id" || return 1
 		if [ "$refused" = 1 ]; then
-			aws_ s3api abort-multipart-upload --bucket "$bucket" --key "$key/$name" --upload-id "$id" || true
-			rm -f "$st"
+			abort "$name" "$id"
 			note "$name: S3 refused its parts; run again to send it from the start"
 			return 1
 		fi
