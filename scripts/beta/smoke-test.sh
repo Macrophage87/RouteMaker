@@ -2,7 +2,9 @@
 # Smoke test for the beta: health, a route, place search and reverse lookup, a stress tile,
 # and (public mode) the gate: robots.txt, basic auth, noindex, the base map's same-origin rule
 # and byte ranges, and Django's static files.
-# Read-only: it only sends GET and POST /api/route (one short ride, five with --trails), saving nothing.
+# Read-only: it only sends GET and POST /api/route (one short ride, five with --trails), saving nothing,
+# except that with --local a stress tile answered 503 (cold) is drawn into the tile cache by the
+# worker and asked again (a new tile format leaves every tile cold).
 #
 #   scripts/beta/smoke-test.sh --local [--port 8087] [--host NAME]
 #       Straight to the api on 127.0.0.1, before nginx is involved. No credentials. The Host
@@ -205,7 +207,14 @@ else
 fi
 check_body "place search finds Union Station" 'Union' "$base/api/geocode?q=union%20station&limit=5&lat=38.9&lon=-77.03"
 check_status "a place name for a point (reverse)" 200 "$base/api/reverse?lat=38.8895&lon=-77.0353"
-check_status "a stress tile (z12, central DC)" 200 "$base/tiles/stress/12/1171/1566.pbf"
+tile="$base/tiles/stress/12/1171/1566.pbf"
+# --local, on a 503: a new tile FORMAT_VERSION leaves every tile cold, and a cold draw can run past
+# the api's 2 s; the worker draws this one under the pre-draw's longer timeout, then it is asked again.
+if [ "$mode" = local ] && [ "$(status "$tile")" = 503 ] &&
+	"${RM_SMOKE_COMPOSE:-$here/beta-compose.sh}" exec -T worker ./manage.py predraw_stress_tiles --tile 12/1171/1566 </dev/null >/dev/null 2>&1; then
+	printf 'NOTE  %s\n' "the stress tile was cold (503) and is now drawn; asking again"
+fi
+check_status "a stress tile (z12, central DC)" 200 "$tile"
 
 echo
 if [ "$fails" = 0 ]; then echo "smoke-test: all checks passed"; else echo "smoke-test: $fails check(s) FAILED"; fi
