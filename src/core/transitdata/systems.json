@@ -1057,7 +1057,7 @@
       "mode": "bus",
       "words": "CAT {route}",
       "idle_notes": false,
-      "feed": {"file": "collier-cat-gtfs.zip", "url": "https://cat.cadavl.com:4431/CAT/GTFS/GTFS_CAT.zip"},
+      "feed": {"file": "collier-cat-gtfs.zip", "url": "https://gtfs.cat.cadavl.com/CAT/GTFS/GTFS_CAT.zip"},
       "bike": {
         "vehicle": "all",
         "station": "any",
@@ -1065,7 +1065,7 @@
         "source": "https://www.ridecat.com/rider-info/bike-n-ride/"
       },
       "credit": "Collier Area Transit GTFS (scheduled times)",
-      "live": {"url": "https://cat.cadavl.com:4435/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb", "credit": "Data: Collier Area Transit", "terms": "https://www.ridecat.com/"}
+      "live": {"url": "https://gtfsrt.cat.cadavl.com/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb", "credit": "Data: Collier Area Transit", "terms": "https://www.ridecat.com/"}
     }
   ]
 }

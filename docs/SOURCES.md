@@ -1746,8 +1746,11 @@ app; where no terms are published, the agency publishes the feed openly for apps
   published terms.
 - **WATA:** `https://gtfsrt.wata.cadavl.com/ProfilGtfsRt2_0RSProducer-WATA/TripUpdate.pb`, no
   key (the same CAD/AVL vendor as its static GTFS).
-- **Collier Area Transit:** `https://cat.cadavl.com:4435/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb`,
-  no key; port 4435 (not reachable from the build environment: unchecked).
+- **Collier Area Transit:** `https://gtfsrt.cat.cadavl.com/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb`,
+  no key, port 443 (the vendor's current host pattern, as for WATA; the old
+  `cat.cadavl.com:4435` and `:4431` no longer resolve, December 2026). Checked 2026-12-22: it answers
+  with a current feed whose trip ids all match `gtfs.cat.cadavl.com`'s `GTFS_CAT.zip`, which carries
+  the same routes as the Mobility Database's copy of CAT's feed (mdb-2259).
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
@@ -1903,7 +1906,7 @@ plan names its source. No key is needed for any of them.
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
 | LeeTran | leegov.com `leetran/Documents/GTFS.zip` | <https://www.leegov.com/leetran/Pages/Bicycles.aspx>: all buses |
-| Collier Area Transit | cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
+| Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
   and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and

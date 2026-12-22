@@ -308,7 +308,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `butlerivl.availtec.com`, `ncata.rideralerts.com`, `wcta.rideralerts.com`,
   `mmvta.rideralerts.com`, `freedom.rideralerts.com`, `fact.rideralerts.com`,
   `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
-  `cat.cadavl.com` (TCP 4435, not 443), and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
+  `gtfsrt.cat.cadavl.com`, and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
