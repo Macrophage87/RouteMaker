@@ -15,6 +15,9 @@
 #   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL),
 #             plus each extra's scratch (--contours, --photon); one without room is skipped
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
+#   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
+#             out/, beta/, after/ and extras/; all in S3) deleted before this run builds; the
+#             dumps wait for step prune
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
 #   env       the box's own .env, fresh random secrets, never sent anywhere, and the
@@ -39,7 +42,8 @@
 #             (pipeline.census_setting), and writes DATA_ROOT/rebuild/setting.json; that is sent
 #             home in out/. A failure is a warning: the map is built without it (the Setting line
 #             says urban or rural alone)
-#   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
+#   restore   the earlier runs' graphs under DATA_ROOT/tiles deleted (never after this run has
+#             fired), and send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
 #             as receive-data.sh does on the beta
@@ -563,6 +567,65 @@ backup=$(manifest backup)
 [[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
 done_already restore || [ -f "$work/in/$backup" ] || die "MANIFEST.txt names $backup, which is not in $work/in"
 
+# --- prune-early -------------------------------------------------------------------------
+# The older finished runs' bulk on this box (prune_box_bulk, below: a result, a beta bundle
+# and inputs' tars, tens of GB, every byte of it in S3) goes now, before this run's build
+# writes its own, rather than after this run has uploaded: the disk is fullest mid-run, and
+# 2026-12-18's run ended at 105.8 of 155 GB with the next build ~40% larger
+# (reports/build-memory-2026-12-22). The dumps stay until step prune, as before.
+parent=${url%/*}
+prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
+other_read_at() {
+	local m="${work%/*}/$1/in/MANIFEST.txt"
+	if ! [ -s "$m" ]; then
+		m="$state/other-MANIFEST.txt"
+		rm -f "$m"
+		"$AWS" s3 cp "$parent/$1/in/MANIFEST.txt" "$m" --only-show-errors 2>/dev/null || return 0
+	fi
+	sed -n 's/^read_at=//p' "$m" | tail -n1
+}
+# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
+# the same inputs, so they stay.
+other_finished() {
+	[ -e "${work%/*}/$1/state/upload.done" ] ||
+		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
+}
+prunable() {
+	local at
+	at=$(other_read_at "$1")
+	if ! [[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || ! [[ "$at" < "$read_at" ]]; then
+		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
+		return 1
+	fi
+	other_finished "$1" || {
+		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
+		return 1
+	}
+}
+# On the box, a finished older run's bulk: its inputs' tars, its result, beta bundle, after-build
+# files and extras' output, all in S3 (its result was uploaded), so the disk does not fill run by
+# run. Its MANIFEST.txt, state and logs stay. Its dump (db.tar, routemaker-*.dump) is the end-of-
+# run prune's alone, after this run has finished (the owner's rule, 2026-10-16).
+prune_box_bulk() {
+	local f
+	for f in "$1/in"/*.tar "$1/out" "$1/beta" "$1/after" "$1/extras"; do
+		[ -e "$f" ] || continue
+		[ "$f" != "$1/in/db.tar" ] || continue
+		note "deleting an older finished run's files on the box: $f"
+		rm -rf "$f" || prune_warn "could not delete $f"
+	done
+}
+
+if ! done_already prune-early; then
+	for other in "${work%/*}"/*/; do
+		other=${other%/}
+		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
+		prunable "${other##*/}" >/dev/null || continue
+		prune_box_bulk "$other"
+	done
+	mark prune-early
+fi
+
 # --- checkout ----------------------------------------------------------------------------
 if ! done_already checkout; then
 	if [ ! -d "$build_dir/.git" ]; then
@@ -896,6 +959,14 @@ if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
 	$SUDO rm -rf "${data_root:?}/postgres"
+	# The earlier runs' graphs go with their database: the box serves nothing, their results
+	# are in S3, and this run's first fire is --fresh, which deletes the checkpoints that could
+	# have resumed them. Left, the last run's set (17.5 GB on 2026-12-18) stayed through this
+	# whole run as `current` and then `previous`. Never after this run has fired: a --refire
+	# resumes the graphs it finished. prepare_data_root.sh puts tiles/<variant>/current back.
+	if [ ! -e "$state/fired-before" ] && ! done_already fire; then
+		$SUDO rm -rf "${data_root:?}/tiles"
+	fi
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
 	compose up -d --wait postgis
 	rm -rf "$work/in/db" && (umask 077 && tar -C "$work/in" -xf "$work/in/$backup")
@@ -1501,36 +1572,7 @@ fi
 # one (read_at, from its MANIFEST.txt on the box or in S3) that has finished loses its dump: a
 # newer run's dump is the newest, and a run not yet built still needs its inputs. A run whose
 # read_at cannot be read is kept.
-prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
-other_read_at() {
-	local m="${work%/*}/$1/in/MANIFEST.txt"
-	if ! [ -s "$m" ]; then
-		m="$state/other-MANIFEST.txt"
-		rm -f "$m"
-		"$AWS" s3 cp "$parent/$1/in/MANIFEST.txt" "$m" --only-show-errors 2>/dev/null || return 0
-	fi
-	sed -n 's/^read_at=//p' "$m" | tail -n1
-}
-# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
-# the same inputs, so they stay.
-other_finished() {
-	[ -e "${work%/*}/$1/state/upload.done" ] ||
-		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
-}
-prunable() {
-	local at
-	at=$(other_read_at "$1")
-	if ! [[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || ! [[ "$at" < "$read_at" ]]; then
-		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
-		return 1
-	fi
-	other_finished "$1" || {
-		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
-		return 1
-	}
-}
 if ! done_already prune; then
-	parent=${url%/*}
 	for other in "${work%/*}"/*/; do
 		other=${other%/}
 		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
@@ -1540,14 +1582,9 @@ if ! done_already prune; then
 			note "deleting an older run's dump: $f"
 			rm -rf "$f" || prune_warn "could not delete $f"
 		done
-		# On the box, the rest of a finished older run's bulk goes too (its inputs' tars, its
-		# result, beta bundle and after-build files: all are in S3), or the disk fills run by run. Its
-		# MANIFEST.txt, state and logs stay.
-		for f in "$other/in"/*.tar "$other/out" "$other/beta" "$other/after" "$other/extras"; do
-			[ -e "$f" ] || continue
-			note "deleting an older finished run's files on the box: $f"
-			rm -rf "$f" || prune_warn "could not delete $f"
-		done
+		# On the box, the rest of a finished older run's bulk goes too (prune_box_bulk); most of
+		# it went already, before this run's build (step prune-early).
+		prune_box_bulk "$other"
 	done
 	runs=$("$AWS" s3 ls "$parent/" 2>/dev/null | sed -n 's|^ *PRE \([a-z0-9][a-z0-9-]*\)/$|\1|p') ||
 		prune_warn "could not list $parent/ to find older runs' dumps"

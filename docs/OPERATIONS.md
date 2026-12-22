@@ -10598,8 +10598,11 @@ the defaults, so build those here.
    dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
    `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
    run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
-   does not fill run by run, and before it fetches, a run checks the box has room (four times its
-   inputs; a numbered FAIL line says how much is missing). A failed run deletes nothing. A failure to delete is a warning in the log:
+   does not fill run by run: that bulk, but not the dump, goes as soon as the new run has fetched
+   its inputs (step prune-early), not after its upload, and the restore deletes the earlier runs'
+   graphs under `DATA_ROOT/tiles` with their database (the box serves nothing; build memory,
+   2026-12-22). Before it fetches, a run checks the box has room (four times its
+   inputs; a numbered FAIL line says how much is missing). A failed run deletes no dump. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
    a new run the newest copy in S3 is gone too; the box's copy stays. To keep it in S3, the
