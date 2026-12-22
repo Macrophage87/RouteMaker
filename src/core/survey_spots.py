@@ -15,6 +15,9 @@ What is kept:
 - A rider's count (`SurveyTally`): how many spots they answered and how many counted. No spot, no
   day, no ride, no point. Which spots a rider answered is kept on their device only
   (frontend/src/lib/surveySpots.ts), which leaves them off its map.
+- One answer per spot per day (`SurveyAnswerCode`): a one-way code of the account and the spot,
+  keyed with that day's random salt (`SurveyDaySalt`); a second answer the same day is refused.
+  The code names neither, and codes and salts are deleted once their day is over (`prune`).
 Answers are evidence for the next re-rate, never a rating by themselves.
 
 Permit spots (the owner, 2026-12-14): a DDOT TOPS permit that allows closing the road is flagged,
@@ -32,17 +35,20 @@ No hides it for everyone for `PERMIT_NO_DAYS`. A spot with a reviewer closure on
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import math
+import secrets
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import cache
 from pathlib import Path
 
 from django.conf import settings
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 
 from pipeline.schema import validate_schema_name
 from routemaker import workzones as rules
@@ -426,11 +432,53 @@ def _tally(user, counted: bool) -> None:
     )
 
 
+ANSWERED_TODAY = "you have already answered this spot today"
+
+
+def prune(day: date | None = None) -> int:
+    """Delete the one-answer-a-day codes and salts of days before `day` (today); how many codes.
+    Run at every answer, and nightly by the backup task, so a quiet server drops them too."""
+    from . import report_log
+    from .models import SurveyAnswerCode, SurveyDaySalt
+
+    day = day or report_log.today()
+    deleted, _ = SurveyAnswerCode.objects.filter(day__lt=day).delete()
+    SurveyDaySalt.objects.filter(day__lt=day).delete()
+    return deleted
+
+
+def answer_code(user, spot_id: str, day: date) -> str:
+    """The one-way code for this account at this spot on this day: HMAC of the day's random salt
+    over the two. It names neither, and once the day's salt is deleted it cannot be worked out."""
+    from .models import SurveyDaySalt
+
+    salt, _ = SurveyDaySalt.objects.get_or_create(
+        day=day, defaults={"salt": secrets.token_hex(32)}
+    )
+    return hmac.new(
+        bytes.fromhex(salt.salt), f"{user.pk}|{spot_id}".encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def _once_today(user, spot_id: str, day: date) -> bool:
+    """Note this account's answer at this spot today; False when it has answered it today
+    already. Call inside a transaction, so a refused answer leaves nothing."""
+    from .models import SurveyAnswerCode
+
+    prune(day)
+    try:
+        with transaction.atomic():
+            SurveyAnswerCode.objects.create(code=answer_code(user, spot_id, day), day=day)
+    except IntegrityError:
+        return False
+    return True
+
+
 def record(spot_id: str, answers: object, user, day) -> tuple[str | None, dict | None]:
     """Keep one rider's answers at a spot. (problem, None) when refused, else (None, mine(user)).
 
-    The page keeps the spots its rider answered and does not offer one again; the account keeps
-    only the count (`SurveyTally`).
+    One answer per spot per day (`_once_today`). The page keeps the spots its rider answered and
+    does not offer one again; the account keeps only the count (`SurveyTally`).
     """
     from .models import SurveyAnswer
 
@@ -447,6 +495,8 @@ def record(spot_id: str, answers: object, user, day) -> tuple[str | None, dict |
     if problems:
         return "; ".join(problems), None
     with transaction.atomic():
+        if not _once_today(user, spot_id, day):
+            return ANSWERED_TODAY, None
         _tally(user, answers[WHEN.key] == COUNTS_WHEN)
     # Its own transaction and a random key; the count keeps no spot.
     with transaction.atomic():
@@ -568,6 +618,8 @@ def record_permit(spot_id: str, answers: object, user, day) -> tuple[str | None,
         return "road_closed: not one of the choices", None
     if not reviewed_closures.may_review(user):
         with transaction.atomic():
+            if not _once_today(user, spot_id, day):
+                return ANSWERED_TODAY, None
             _tally(user, False)
             SurveyAnswer.objects.create(spot_id=spot_id, day=day, answers={ROAD_CLOSED.key: said})
             if said == ROAD_SHUT:

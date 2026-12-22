@@ -163,6 +163,8 @@ def test_a_riders_no_hides_it_on_their_device_only(permits, client) -> None:
     # The server keeps no list of who answered which spot: the rider's page leaves it out.
     assert shown(rider) == ["permit-TN1"] and shown(client) == ["permit-TN1"]
     assert SurveyTally.objects.get().answered == 1
+    assert answer(rider, csrf, "no").status_code == 409, "one answer per spot per day"
+    assert SurveyTally.objects.get().answered == 1 and SurveyAnswer.objects.count() == 1
     assert not StressSuggestion.objects.exists() and not ReviewedClosure.objects.exists()
 
 

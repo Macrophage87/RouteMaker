@@ -217,7 +217,11 @@ export async function sendSurveyAnswers(
       headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRFToken": csrf } : {}) },
       body: JSON.stringify({ spot, answers }),
     });
-    if (r.status === 409) return { ok: false, said: SURVEY_ALREADY };
+    if (r.status === 409) {
+      // One answer per spot per day: answered today already, so it leaves this device's map too.
+      keepSurveyDone(spot);
+      return { ok: false, said: SURVEY_ALREADY };
+    }
     if (r.status === 401 || r.status === 403) return { ok: false, said: SURVEY_SIGN_IN };
     if (!r.ok) return { ok: false, said: SURVEY_FAILED };
     const mine = (await r.json()) as SurveyMine;

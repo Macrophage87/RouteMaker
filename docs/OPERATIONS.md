@@ -303,6 +303,7 @@ declining every week with "grow the volume" as the only remedy.
 | `shared_route_gone` rows (the id and time of a shared link whose route was deleted, nothing else) | 2 years, so an old link's id is never reused for another route | Written whenever a `shared_route` row is deleted (pruned, cascaded or by hand); `core.shared_routes.prune` drops them after 2 years. A rollback past migration 0056 drops the table, and links pruned before v0.21.0 have no row |
 | `connector_draft` rows (an assistant app's unsaved routes, with their points) | 7 days (`ConnectorDraft.KEPT`, our default; 24 hours before v0.24.0, so rolling back to an older release deletes the drafts and their links 1 to 7 days old at its next sweep), and none once the app is disconnected, the rider signs out everywhere, or the account is banned or deleted | `core.connector.drop_stale_drafts`, at every new draft and by the five-minute degraded-guild sweep; deleting a `connector_grant` deletes its drafts. The GPX link (`/mcp/gpx/<draft id>.<keyed digest>`) works only while its draft is kept and its app connected |
 | `signed_out_send` rows (a device's salted daily hash and the road, for the signed-out suggestion limits) | 24 hours | `core.signed_out_suggestions.prune`, at every signed-out send, and nightly by the backup task |
+| `survey_answer_code` and `survey_day_salt` rows (one answer per survey spot per day: HMAC of the day's random salt over the account and the spot, and that salt) | Until their day (Washington's) is over, so within 2 days | `core.survey_spots.prune`, at every survey answer, and nightly by the backup task |
 
 Three rules are load-bearing rather than incidental:
 
@@ -2816,8 +2817,9 @@ re-route rows first: their p95 is how long a rider waits for one of the two rout
 `<DATA_ROOT>/backups/routemaker-<UTC instant>.dump.age`, excluding
 the data of every table in `BACKUP_EXCLUDED_TABLES` (`config/procrastinate.py`):
 `cached_membership`, `app_session`, `django_session`, `rate_limit_window`,
-`stress_tile_cache`, `bikeshare_feed_cache`, `signed_out_send`, `garmin_link` and
-`wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
+`stress_tile_cache`, `bikeshare_feed_cache`, `signed_out_send`, `survey_answer_code` and
+`survey_day_salt` (one answer per survey spot per day: one-way daily codes and the day's salt,
+kept until their day is over), `garmin_link` and `wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
 again), and leaving out the spare copies of the segment tables entirely (`--exclude-schema`):
 `live_old`, which a swap keeps for its rollback, the rebuild's `staging`, the beta's staged
 update `live_next` and the `live_bad` its rollback by rename sets aside. Each is a whole copy of
@@ -9723,7 +9725,7 @@ README, and commit. It reads only and is safe to re-run.
 
 The owner, 2026-11-25: highlight the roads whose rating was a low-confidence call so riders can tap
 one (or answer the ones a ride passed) and say what it is like there; a spot answered once no longer
-shows for that rider; the count of spots answered "Today" (the honor system, any ride) is for a
+shows on that rider's device, and the server takes one answer per spot per account a day; the count of spots answered "Today" (the honor system, any ride) is for a
 Freezing Saddles side prize. Layers has one switch, "Survey spots" (off until turned on, kept per
 browser as `routemaker.surveyLayer`; not on the Mass Ride map). The connector's `survey_spots_near`
 lists spots near a point; a plan goes through them as via points.
@@ -9741,14 +9743,20 @@ lists spots near a point; a plan goes through them as via points.
   scripts are in the project's reports folder (fairfax-comfort-compare), not the repository. Each
   stretch's ways that hold no low-confidence spot become a spot of kind `bike_lane_gap` asking
   about the bike lane and traffic; a stretch wholly inside low-confidence spots adds the bike lane
-  question to them instead (a rider who already answered such a spot is not asked again). The
+  question to them instead (a rider who already answered such a spot is not asked again on that device). The
   agency map is never OSM evidence by itself: a rider's answer from the spot is.
 - **Points** are the middle of each spot's longest segment on the live map, worked out once per
   live segment table (a map swap is picked up by the table's oid); a spot whose way left the map is
   not shown.
-- **Kept** (migration 0069): `survey_answer` (spot, day, answers, a time of day only as a range such as AM rush; a random key, no account) and
-  `survey_done` (account, spot, counted; deleted with the account). Answers are evidence for the
-  next re-rate's rater, never a rating by themselves.
+- **Kept** (migrations 0069 and 0084): `survey_answer` (spot, day, answers, a time of day only as a range such as AM rush; a random key, no account),
+  `survey_tally` (account, answered, counted: two counts, no spot; deleted with the account) and, for
+  one answer per spot per day, `survey_answer_code` (a one-way code, HMAC of the day's random salt
+  over the account and the spot, and its day) with `survey_day_salt` (the day's salt); both are
+  deleted once their day is over and left out of backups. Which spots a rider answered is kept on
+  their device only (`routemaker.surveyDone`, `frontend/src/lib/surveySpots.ts`). Answers are
+  evidence for the next re-rate's rater, never a rating by themselves. Migration 0084 turned the
+  old `survey_done` (account, spot, counted) rows into counts and dropped the table: roll it back
+  with the database restored (`--restore-db`), not `--keep-db`.
 
 ## The rebuild bundle (wip/rebuild-bundle)
 

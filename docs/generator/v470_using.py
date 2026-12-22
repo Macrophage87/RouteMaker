@@ -9,7 +9,8 @@ now; Plan's Other routes lists a long trip's other calm corridors (core/calmer_l
 waits its turn when the planner is busy (lib/routeScheduler.ts QUEUE_PATIENCE_S); the Layers figure
 names Survey spots; Map for no signal names no count of areas (offline_packs.py REGIONS grows as areas
 open); the store app carries its own site address (mobile SetupActivity.java); a survey's finished spots
-are kept on the device, and the account keeps only the Freezing Saddles count.
+are kept on the device, and the account keeps only two counts (answered, and answered Today); one answer per spot a
+day is checked with a one-way daily code (core.survey_spots).
 
 New sources go after the page's six (v430.PAGE_SOURCES["using"]), numbered 7 on, in NEW_SOURCES order.
 """
@@ -398,6 +399,9 @@ zoom 17 a couple of blocks.</p>
 <li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride,""", 1),
         ("""also has Scenic and Potential closures, and Mass Ride has federal land.""",
          """also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.""", 2),
+        ("""<li><strong>Open GPX…</strong> reads a file in your browser; it is never uploaded.""",
+         """<li><strong>Open GPX…</strong> reads a file in your browser. It is uploaded only if you save or share the
+route, and then as it came, with any times or heart rate in it.""", 1),
         ("""and from the next timetable update
 names its line, such as Penn Line.""", """and names its line,
 such as Penn Line.""", 1),
@@ -414,7 +418,9 @@ at each, and POGOH's in Pittsburgh, from each system's live feed""" + c("cabi_gb
         ("""no account; your account keeps only which spots you answered and whether you said Today, for your count, which
 Layers shows.""",
          """not with your account. Which spots you have answered is kept on this device, so they leave your map; your account
-keeps only your Freezing Saddles count (spots answered Today), which Layers shows.""", 1),
+keeps only two counts, the spots you answered and those you answered Today (your Freezing Saddles count), which Layers
+shows. One answer per spot a day: a one-way code of your account and the spot, deleted within 2 days, stops a second
+one.""", 1),
         ("""DDOT's permits and planned work by DDOT, DC Water and WSSC Water show only with""",
          """DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
 (the Washington Suburban Sanitary Commission)""" + c("protrack") + """ show only with""", 1),

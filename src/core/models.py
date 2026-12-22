@@ -3191,6 +3191,39 @@ class SurveyTally(models.Model):
         return f"{self.answered} survey spots ({self.counted} counted) by account {self.user_id}"
 
 
+class SurveyDaySalt(models.Model):
+    """The day's random salt for `SurveyAnswerCode` (core.survey_spots): a new one each day, in
+    Washington's day, and deleted once that day is over (`survey_spots.prune`), so a code from an
+    earlier day can no longer be worked out from an account and a spot."""
+
+    day = models.DateField(primary_key=True)
+    salt = models.CharField(max_length=64)
+
+    class Meta:
+        db_table = "survey_day_salt"
+
+    def __str__(self) -> str:
+        return f"survey salt for {self.day}"
+
+
+class SurveyAnswerCode(models.Model):
+    """One answer per spot per day (core.survey_spots): a one-way code, HMAC of the day's salt
+    (`SurveyDaySalt`) over the account and the spot, so a second answer that day is refused.
+
+    The code and its day only: no account, no spot. Deleted once its day is over, at the next
+    answer and nightly (`survey_spots.prune`, by the backup task), so within 2 days.
+    """
+
+    code = models.CharField(max_length=64, primary_key=True)
+    day = models.DateField(db_index=True)
+
+    class Meta:
+        db_table = "survey_answer_code"
+
+    def __str__(self) -> str:
+        return f"survey answer code for {self.day}"
+
+
 class RerateDraft(models.Model):
     """A road the re-rate agent rated again (core.rerate_agent; the owner, 2026-12-03, brainstorm
     item 11): its facts changed since it was rated, or riders answered a survey on it.

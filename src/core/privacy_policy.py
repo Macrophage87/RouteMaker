@@ -21,7 +21,7 @@ comes from:
   Discord id and dates only); the bot's role cache: core.membership.
 - What an account keeps: core.models MyGo, AccountSettings (frontend/src/lib/accountSettings.ts,
   weight included), Report311Log, SavedRoute and SavedRouteVersion (an opened GPX file's text as
-  frontend/src/lib/gpxStrip.ts leaves it), SurveyTally (a count only; the answered spots are
+  it came, frontend/src/lib/gpxImport.ts), SurveyTally (two counts only; the answered spots are
   frontend/src/lib/surveySpots.ts SURVEY_DONE_KEY, on the device), and ConnectorGrant and
   ConnectorDraft (core.connector).
 - Shared links: core.shared_routes (keeping, no weight, owner only) and core.share_preview (Home
@@ -31,7 +31,9 @@ comes from:
   core.suggestion_post (the Discord poll names nobody), approved hazards public on the Mass Ride
   map without the reporter (core.mass_hazards.approved_layer), the audit log's rows for a
   rider's own contributions unlinked on deletion (core.account_deletion.CONTRIBUTIONS),
-  core.survey_spots and core.rerate_agent (answers with no account; an agreed re-rate applied
+  core.survey_spots and core.rerate_agent (answers with no account; one answer per spot per day by
+  SurveyAnswerCode, a one-way code under the day's SurveyDaySalt, both pruned once their day is
+  over, at each answer and nightly, so within 2 days; an agreed re-rate applied
   by `apply_agreed`), core.winter_reports (a spot, a day and
   a level; no account, no time; a per-row digest of the page's random token),
   core.signed_out_suggestions (a salted daily hash, kept 24 hours and pruned at each send and
@@ -313,16 +315,16 @@ SECTIONS: list[tuple[str, str]] = [
                 "earlier versions. When My routes is full, a new save deletes the route archived "
                 "longest ago.",
                 "Saved routes are checked against new road closures, so My routes can warn you.",
-                "A route from a GPX file you opened also keeps the file, less its times, heart "
-                "rate and other device data, which are taken out when you open it.",
+                "A route from a GPX file you opened also keeps the file as it came, with any "
+                "times, heart rate or other data in it.",
                 "Settings: favorite ride types, ride type and dials, map layers, and your rider "
                 "and bike weight.",
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
                 "Your 311 log (below).",
-                "Your survey count: how many survey spots you answered, and how many you said you "
-                "rode that day. Not which spots: that list stays on your device.",
+                "Your survey count: two numbers, the spots you answered and those you answered "
+                "Today. Not which spots: that list stays on your device.",
                 "The AI assistant apps you connected, with the routes each one planned that you "
                 "have not saved (drafts), for a week.",
             ]
@@ -414,8 +416,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "Share keeps the route under a random link. Anyone with the link can open it.",
                 "Shared signed in, the link records your account, so only you can turn it off. "
                 "Shared signed out, it records nothing of you.",
-                "Your weight is taken out. A route from a GPX file keeps the file, less its times "
-                "and device data.",
+                "Your weight is taken out. A route from a GPX file you opened keeps the file as "
+                "it came, with any times, heart rate or other data in it, and anyone with the "
+                "link can download it.",
                 "When a route starts, ends or stops at your Home, the preview a chat app shows "
                 "leaves out the part near it.",
                 "A link is kept a year after it was last opened, unless, signed in, you choose "
@@ -443,9 +446,11 @@ SECTIONS: list[tuple[str, str]] = [
                 "road you found closed), a suggestion keeps the road and the day, never the time "
                 "or your path, and no account. Your device's count for the day keeps the road only "
                 "as a one-way code, deleted within 2 days.",
-                "A survey spot is a road riders are asked to check. Its answers keep the spot, the "
-                "day, your answers and the time of day only as a range, such as AM rush (never "
-                "the time), and no account.",
+                "A survey spot is a road riders are asked to check. An answer keeps the spot, the "
+                "day, your answers and a time range such as AM rush, never the time or your "
+                "account.",
+                "One answer per spot a day: a one-way code of your account and the spot, deleted "
+                "within 2 days, stops a second answer.",
                 "Each night an AI rater (Anthropic's Claude) reads a spot's recent answers, with "
                 "no account, and may re-rate the road. Where a second check agrees, the new "
                 "rating goes on the map.",
@@ -606,7 +611,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "Group and Mass Ride positions, alerts and a leader's path: 2 minutes. No "
                 "position or alert is kept longer.",
                 "Shared links: as above.",
-                "Survey answers: kept, as the map's evidence. They hold no account.",
+                "Survey answers: kept, as the map's evidence. They hold no account. The one-way "
+                "code that stops a second answer the same day: within 2 days.",
                 "Snow and ice reports: two years.",
                 "Daily totals of how often each tool is used: kept. They hold no route, place, "
                 "account or time of day.",

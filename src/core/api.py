@@ -10320,7 +10320,8 @@ def survey_answer(request):
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     if problem:
-        return _stress_error(400, problem, field="answers")
+        status = 409 if problem == survey_spots.ANSWERED_TODAY else 400
+        return _stress_error(status, problem, field="answers")
     return _private(JsonResponse(out))
 
 

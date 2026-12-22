@@ -214,7 +214,7 @@ class TestPage:
             "posts what you type to the project's Discord",  # core.feedback
             "Your survey count",  # models.SurveyTally
             "that list stays on your device",  # surveySpots.ts SURVEY_DONE_KEY
-            "less its times, heart rate and other device data",  # gpxStrip.ts
+            "keeps the file as it came, with any times, heart rate or other data in it",  # gpxImport.ts
             "in the audit log too",  # account_deletion.CONTRIBUTIONS
             "Roam's Share live is not",  # App.tsx broadcastRoam keeps no shared route
             "deleted after 30 days",  # membership.PURGE_NEVER_SIGNED_IN_AFTER

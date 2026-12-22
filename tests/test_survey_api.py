@@ -15,7 +15,7 @@ from test_accounts import addr, send, signed_in
 from test_segment_info_api import insert
 
 from core import survey_spots
-from core.models import SurveyAnswer, SurveyTally, User
+from core.models import SurveyAnswer, SurveyAnswerCode, SurveyDaySalt, SurveyTally, User
 
 db = pytest.mark.django_db
 
@@ -136,6 +136,47 @@ class TestAnswers:
         r = answer(client, csrf, spot="s202", when="today", bike_lane="painted")
         assert r.json() == {"answered": 2, "count": 1, "done": []}
         assert client.get("/api/me/survey", **addr()).json()["count"] == 1
+
+    def test_one_answer_per_spot_per_day(self, spots) -> None:
+        client, user, csrf = signed_in()
+        assert answer(client, csrf, when="today", traffic="quiet").status_code == 200
+        r = answer(client, csrf, when="today", traffic="heavy")
+        assert r.status_code == 409
+        assert SurveyAnswer.objects.count() == 1
+        assert SurveyTally.objects.values("answered", "counted").get() == {
+            "answered": 1,
+            "counted": 1,
+        }
+        # Another spot, and another rider at the same spot, are answered as usual.
+        assert answer(client, csrf, spot="s202", when="today").status_code == 200
+        other, _u, other_csrf = signed_in()
+        assert answer(other, other_csrf, when="today").status_code == 200
+
+    def test_the_day_s_code_names_no_account_or_spot(self, spots) -> None:
+        client, user, csrf = signed_in()
+        answer(client, csrf, when="today", traffic="quiet")
+        (row,) = SurveyAnswerCode.objects.values()
+        assert set(row) == {"code", "day"}, "a one-way code and its day, nothing else"
+        assert "s101" not in row["code"] and str(user.pk) != row["code"]
+        assert len(row["code"]) == 64
+
+    def test_codes_and_salts_go_once_their_day_is_over(self, spots) -> None:
+        from datetime import timedelta
+
+        from core import report_log
+
+        client, user, csrf = signed_in()
+        answer(client, csrf, when="today", traffic="quiet")
+        today = report_log.today()
+        yesterday = today - timedelta(days=1)
+        SurveyAnswerCode.objects.update(day=yesterday)
+        SurveyDaySalt.objects.update(day=yesterday)
+        assert survey_spots.prune(today) == 1
+        assert not SurveyAnswerCode.objects.exists() and not SurveyDaySalt.objects.exists()
+        # A new day, a new salt: the same rider may answer the spot again.
+        assert answer(client, csrf, when="today", traffic="heavy").status_code == 200
+        assert SurveyTally.objects.get().answered == 2
+        assert SurveyDaySalt.objects.get().day == today
 
     @pytest.mark.parametrize(
         "answers",

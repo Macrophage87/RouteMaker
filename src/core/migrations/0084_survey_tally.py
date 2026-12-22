@@ -1,4 +1,7 @@
-# Keep finished survey spots on the device: the account keeps only the count.
+# Keep finished survey spots on the device: the account keeps only the count, and one answer per
+# spot per day is checked with a one-way daily code (core.survey_spots).
+#
+# Reversing recreates an empty survey_done and drops the counts and codes.
 
 import django.db.models.deletion
 from django.conf import settings
@@ -40,6 +43,22 @@ class Migration(migrations.Migration):
                 ("counted", models.PositiveIntegerField(default=0)),
             ],
             options={"db_table": "survey_tally"},
+        ),
+        migrations.CreateModel(
+            name="SurveyDaySalt",
+            fields=[
+                ("day", models.DateField(primary_key=True, serialize=False)),
+                ("salt", models.CharField(max_length=64)),
+            ],
+            options={"db_table": "survey_day_salt"},
+        ),
+        migrations.CreateModel(
+            name="SurveyAnswerCode",
+            fields=[
+                ("code", models.CharField(max_length=64, primary_key=True, serialize=False)),
+                ("day", models.DateField(db_index=True)),
+            ],
+            options={"db_table": "survey_answer_code"},
         ),
         migrations.RunPython(to_counts, migrations.RunPython.noop),
         migrations.DeleteModel(name="SurveyDone"),
