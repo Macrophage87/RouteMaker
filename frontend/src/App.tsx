@@ -25,7 +25,7 @@ import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
 import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
-import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
+import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
@@ -101,7 +101,7 @@ import { skipToPlanner, SKIP_LINK_TEXT, SKIP_TO_RIDE_TEXT } from "./lib/skipLink
 import { BetaChip, betaReportUrl, isBetaBuild } from "./lib/betaBanner.ts";
 import { MtbMapKey } from "./lib/stressLegend.ts";
 import { useHideBusyClimbs, useTrailClimbs } from "./lib/climbsLegend.ts";
-import { announceHow, candidateRoute, candidateRows } from "./lib/candidates.ts";
+import { announceHow, candidateRoute, candidateRows, routesOf, withoutCorridors } from "./lib/candidates.ts";
 import { canReverse, LOOP_ENDED_BY_SEARCH, loopStops, loopView, loopWay, loopWays, withLoopWay, planStartDials, plansFromStart, reversedPoints, withLoop } from "./lib/loop.ts";
 import { FINDING_ORDER_SAID, STILL_FINDING_ORDER_SAID, applyAnswer, bestOrderOffered, requestStopOrder } from "./lib/stopOrder.ts";
 import {
@@ -816,7 +816,13 @@ export function App() {
     [neighbours, answer],
   );
   const neighboursGo = neighbours?.go === true;
-  const picked = useMemo(() => withNeighbours(answer, kept, neighboursGo), [answer, kept, neighboursGo]);
+  // Go takes the one route found, without the later look's other calm corridors that Plan lists (Stephen, 2026-12-22).
+  const goAnswer = useMemo(() => (mode === "go" && answer ? withoutCorridors(answer) : answer), [mode, answer]);
+  const picked = useMemo(() => withNeighbours(goAnswer, kept, neighboursGo), [goAnswer, kept, neighboursGo]);
+  // A corridor chosen in Plan is not among Go's routes: Go shows the route found.
+  useEffect(() => {
+    if (goAnswer !== answer && choice >= routesOf(picked).length) setChoice(0);
+  }, [goAnswer, answer, choice, picked]);
   // The rider's own route stays the same object when the options come, so nothing keyed on it (the map's fit, its
   // sentence) runs again for them.
   const route = choice === 0 ? shownRoute(answer, 0, aroundAvoid) : shownRoute(picked, choice, aroundAvoid);
@@ -7504,7 +7510,8 @@ export function App() {
   };
   // Go's routes to choose from, all on the map in their colours, a press on one choosing it (lib/routeChoice.ts; the
   // owner, 2026-10-19). Not while riding, in Review, on a stale route, or while the way round an Avoid junction shows.
-  const choicesDrawn = mode === "go" && !riding && !reviewing && !stale && !planEdited && !aroundAvoid && shown !== null;
+  // Plan draws them too where they are the later look's other calm corridors (Stephen, 2026-12-22).
+  const choicesDrawn = choicesShownFor(mode === "go", picked) && !riding && !reviewing && !stale && !planEdited && !aroundAvoid && shown !== null;
   // The palette too: the rider's own route is drawn in the route's colour for it (routeColours.ts, routeCasing).
   const choices = useMemo(() => (choicesDrawn ? choiceFeatures(picked, choice) : null), [choicesDrawn, picked, choice, palette]);
   const routeColour = choicesDrawn && choice > 0 && picked ? choiceColour(candidateRoute(picked, choice) ?? picked, choice) : null;

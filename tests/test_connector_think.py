@@ -97,6 +97,22 @@ class TestThink:
         plan(token, think=True)
         assert len(planner) == 2 and planner[-1][1] == THINK_LOCATED
 
+    def test_a_calmer_route_with_other_corridors_answers_each_as_an_alternative(
+        self, planner
+    ) -> None:
+        # Stephen, 2026-12-22: "Possibly show the different corridors if they exist".
+        token = tokens_for()[1]["access_token"]
+        plan(token, think=True)
+        found = calmer_route()
+        other = {**straight_answer({"points": POINTS}), "rank": 2, "corridor": {"name": "W&OD"}}
+        found |= {"candidates": [other], "rank": 1}
+        calmer_later.keep(TOKEN, {"state": "found", "route": found}, routing.clock() + 120)
+        again = plan(token, think=True)
+        (row,) = again["alternatives"]["routes"]
+        assert row["corridor"] == "W&OD" and row["draft_id"] != again["draft_id"]
+        assert "note" not in again["alternatives"]
+        assert "found a calmer route" in again["think"]
+
     def test_a_look_that_found_none_plans_nothing_again(self, planner) -> None:
         # A plan again would not come from the answer cache (a time-limited plan is not kept)
         # and could overrun the call's budget: the first call's draft stands.

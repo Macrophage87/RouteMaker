@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextvars
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -995,3 +996,138 @@ def test_what_a_typed_look_found_is_gone_five_minutes_after_the_plan_arrived(
     assert calmer_later.read("token-for-test-03")["state"] == "found"
     clock.now = arrived + 300
     assert calmer_later.read("token-for-test-03") == {"state": "none"}
+
+
+# --- Corridor first on a long trip (Stephen, 2026-12-22) -----------------------------------
+
+US, FREDERICK = [-77.0063, 38.8973], [-77.4105, 39.4143]  # about 67 km
+
+
+def test_corridors_are_asked_for_only_in_a_look_at_a_long_trip() -> None:
+    near = [US, [-77.05, 38.92]]
+    assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+    with routing.following_up(calmer_later.FollowUp()):
+        # The plan answered at once (the one followed up) asks for none.
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+    with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+        assert routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+        assert not routing.corridor_first_wanted(near, loop=False, fixed=False)
+        assert not routing.corridor_first_wanted([US, FREDERICK, US], loop=True, fixed=False)
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=True)
+
+
+def test_a_look_says_busy_once_another_plan_wants_the_router(monkeypatch) -> None:
+    look = calmer_later.FollowUp(90.0, {}, long=True)
+    # The look's own slot alone, or with route options beside it: not busy.
+    _pool(monkeypatch, total=4, free=3, options=0)
+    assert not look.busy()
+    _pool(monkeypatch, total=4, free=2, options=1)
+    assert not look.busy()
+    _pool(monkeypatch, total=4, free=2, options=0)
+    assert look.busy()
+    # The plan answered at once is never held back by it.
+    assert not calmer_later.FollowUp().busy()
+
+
+def _corridor(name: str, busy: float) -> dict:
+    return {"stress_m": {"1": 60_000.0, "3": busy}, "rank": 2, "corridor": {"name": name}}
+
+
+def test_the_route_found_keeps_only_corridors_no_busier_than_the_route_answered() -> None:
+    # Stephen, 2026-12-22: "Possibly show the different corridors if they exist".
+    route = {
+        "stress_m": {"1": 60_000.0, "3": 500.0},
+        "candidates": [_corridor("W&OD Trail", 800.0), _corridor("US 50", 3_000.0)],
+        "rank": 1,
+    }
+    before = (1_000.0, 0, 0)
+    kept = calmer_later.with_corridors(route, before)
+    assert [c["corridor"]["name"] for c in kept["candidates"]] == ["W&OD Trail"]
+    # None no busier: the route found alone, as before.
+    alone = calmer_later.with_corridors(route, (700.0, 0, 0))
+    assert alone["candidates"] is None and alone["rank"] is None
+    # A corridor's red junctions are its own `intersections` (it has no red-crossing pass), and
+    # the routes kept are ranked again in order.
+    red = {**_corridor("MacArthur Blvd", 0.0), "intersections": [{"severity": "red"}]}
+    other = {"stress_m": {"1": 60_000.0}, "rank": 2}
+    route = {**route, "candidates": [other, red, _corridor("C&O Canal", 0.0)]}
+    kept = calmer_later.with_corridors(route, (1_000.0, 0, 0))
+    assert [(c.get("corridor") or {}).get("name") for c in kept["candidates"]] == [
+        None,
+        "C&O Canal",
+    ]
+    assert [c["rank"] for c in kept["candidates"]] == [2, 3]
+    assert calmer_later.with_corridors(route, (1_000.0, 0, 1))["candidates"][1]["corridor"] == {
+        "name": "MacArthur Blvd"
+    }
+
+
+def test_corridors_are_kept_as_long_as_the_route_found_and_dropped_where_too_large(
+    monkeypatch,
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    until = clock.now + calmer_later.keep_s(False)
+    route = {"points": "x", "candidates": [_corridor("W&OD Trail", 0.0)], "rank": 1}
+    calmer_later.keep("token-for-test-04", {"state": "found", "route": route}, until)
+    assert calmer_later.read("token-for-test-04")["route"]["candidates"][0]["corridor"] == {
+        "name": "W&OD Trail"
+    }
+    clock.now = until
+    assert calmer_later.read("token-for-test-04") == {"state": "none"}
+    # Too large with them: the route found is kept without them, never lost for them.
+    clock.now = until - calmer_later.keep_s(False)
+    big = {**route, "candidates": [{**_corridor("Big", 0.0), "pad": os.urandom(1_200_000).hex()}]}
+    calmer_later.keep("token-for-test-05", {"state": "found", "route": big}, until)
+    said = calmer_later.read("token-for-test-05")
+    assert said["state"] == "found" and said["route"]["candidates"] is None
+
+
+@db
+def test_a_looks_other_corridors_are_kept_with_the_route_found(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    held_threads,
+    monkeypatch,
+) -> None:
+    # Look -> its other corridors as routes to choose from -> kept with the route found, each
+    # named for its way through the middle (Stephen, 2026-12-22).
+    import copy
+
+    from core import trailseek
+
+    router(standard_router())
+    real = routing.plan_onward
+
+    def plan(*args, **kwargs):
+        answered = real(*args, **kwargs)
+        if routing._follow_up.get().budget_s is None:
+            answered["calm_search"] = {**TIMED_OUT, "limited": "time"}
+        return answered
+
+    def corridor_first(trip, ctx, busy=None):
+        # One other corridor that worked, far across the middle from the route kept.
+        shape = routing.decode_polyline6(trip["legs"][0]["shape"])
+        via = shape[len(shape) // 2][:2]
+        ctx.corridors.append((copy.deepcopy(trip), trailseek.MidCorridor(via, 5_000.0, 20_000.0)))
+        return trip, {"corridors": 1, "asked": 1, "chosen": None, "limited": None}
+
+    monkeypatch.setattr(routing, "plan_onward", plan)
+    monkeypatch.setattr(routing, "corridor_first_wanted", lambda points, loop, fixed: True)
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(calmer_later, "calmer", lambda new, old, ctx: True)
+    answered = plan_asking(
+        client, {**good_body("trailmaxxing"), "stress": 100}, HTTP_X_CALMER_LATER="1"
+    )
+    token = answered.json()["calm_search"]["later"]
+    assert token
+    monkeypatch.setattr(calmer_later, "_slot", lambda until, min_s: [])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    run_look(held_threads)
+    said = calmer_later.read(token)
+    assert said["state"] == "found"
+    corridors = [c for c in said["route"]["candidates"] if c.get("corridor")]
+    assert len(corridors) == 1
+    assert set(corridors[0]["corridor"]) == {"name"}
+    assert said["route"]["rank"] == 1 and corridors[0]["rank"] >= 2

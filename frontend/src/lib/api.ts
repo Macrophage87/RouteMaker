@@ -1233,6 +1233,8 @@ export interface RouteResponse {
   candidates?: RouteResponse[] | null;
   /** On a candidate: how far past the rider's target distance it is (OWNER-DECISIONS 271). */
   over_target_m?: number | null;
+  /** On a candidate of the later look's calmer route: another calm corridor, named for its way through the middle. */
+  corridor?: { name: string | null } | null;
   /**
    * Set by the page, never by the API: a candidate that is one of the options (lib/neighbours.ts), the
    * traffic setting it was planned at and its tradeoff against the rider's own route in one line; `start` where Go

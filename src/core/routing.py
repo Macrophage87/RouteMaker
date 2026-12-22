@@ -5539,6 +5539,25 @@ def _early_alternates_wanted(
     )
 
 
+def corridor_first_wanted(points: list, loop: bool, fixed: bool) -> bool:
+    """Whether a plan asks for its trip through a few corridors before it searches
+    (`refine.corridor_first`): only in the calmer-route search's later look
+    (`core.calmer_later`, at the lowest priority, so the route answered at once is never
+    slowed), on a start and an end past `refine.LONG_CALM_SPAN_M` of straight line, where the
+    router's alternatives are not asked (`alternates_span_ok`), not a loop or a line followed."""
+    from . import refine
+
+    follow_up = _follow_up.get()
+    return bool(
+        follow_up is not None
+        and getattr(follow_up, "against", None) is not None
+        and len(points) == 2
+        and not loop
+        and not fixed
+        and straight_span_m(points) > refine.LONG_CALM_SPAN_M
+    )
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -11821,10 +11840,19 @@ def _plan(
                 "limited": "target_distance",
                 "no_fit": True,
             }
-        elif long_calm:
-            trip, refined = refine.refine_long(trip, refine_context)
         else:
-            trip, refined = refine.refine(trip, refine_context)
+            # In the later look at a long trip, the calmest of a few corridors through its
+            # middle first (`refine.corridor_first`; Stephen, 2026-12-22), which the search
+            # then starts from. Never in the plan answered at once.
+            if corridor_first_wanted(points, loop, fixed):
+                trip, corridors = refine.corridor_first(
+                    trip, refine_context, getattr(_follow_up.get(), "busy", None)
+                )
+                logger.info("corridor first: %s", corridors)
+            if long_calm:
+                trip, refined = refine.refine_long(trip, refine_context)
+            else:
+                trip, refined = refine.refine(trip, refine_context)
     elif refine_context.rate > 0 and not quick and not fixed:
         # A calm search was asked for and could not run: say so.
         refined = {
@@ -13413,13 +13441,34 @@ def _plan(
             continue
         except (DeadlineExceeded, RouterUnavailable, NoRoute):
             break
+    follow_up = _follow_up.get()
+    if follow_up is not None:
+        # The final route, for the calmer-route search's later look (`core.calmer_later`),
+        # read before the other corridors below so that they can never cost it the route.
+        follow_up.final(variant, trip, refine_context, deadline)
+    # The later look's other calm corridors through a long trip's middle, each a whole route
+    # of its own after the routes to choose from, named for the way it takes there
+    # (`refine.other_corridors`; Stephen, 2026-12-22: "Possibly show the different corridors
+    # if they exist"). Only in the look (`refine.corridor_first`), and only where it found a
+    # calmer route.
+    found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
+    for found, name in refine.other_corridors(trip, refine_context) if found_calmer else ():
+        if deadline.at - clock() < ALTERNATE_MIN_S:
+            break
+        try:
+            refine.analyse(found, refine_context, deadline)
+            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)
+            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)
+            candidate["walk_in"] = walk_in_for(candidate, body)
+            candidate["corridor"] = {"name": name}
+            candidates.append({**candidate, "rank": len(candidates) + 2})
+        except StraySideRoute:
+            continue
+        except (DeadlineExceeded, RouterUnavailable, NoRoute):
+            break
     body["candidates"] = candidates or None
     body["rank"] = 1 if candidates else None
     timing.mark("more")
-    follow_up = _follow_up.get()
-    if follow_up is not None:
-        # The final route, for the calmer-route search's later look (`core.calmer_later`).
-        follow_up.final(variant, trip, refine_context, deadline)
     slot = _ranking_slot.get()
     if slot is not None and slot.get("gate"):
         # `_plan_twice` with no weekend closure round the ride's points: the route's own box
