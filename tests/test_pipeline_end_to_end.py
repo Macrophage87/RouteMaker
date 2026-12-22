@@ -3543,6 +3543,108 @@ def test_a_rebuild_without_reference_data_refuses_to_run(workspace, states) -> N
     assert caught.value.stage is Stage.LOAD_REFERENCE_DATA
 
 
+def _census_files(directory: Path, states=("DC", "MD", "VA", "WV")) -> Path:
+    """Each state's Census blocks and jobs files, as box-rebuild.sh --census downloads them:
+    one block of 120 people and 60 homes beside Test Road, 30 jobs in it."""
+    import gzip
+    import zipfile
+
+    from test_setting import FIELDS, dbf
+
+    from pipeline.chunks import STATE_FIPS
+    from routemaker import setting
+
+    directory.mkdir(parents=True, exist_ok=True)
+    for state in states:
+        geoid = f"{STATE_FIPS[state]:02d}0010001001000"
+        rows = [(geoid, "+38.9010000", "-077.0000000", 120, 60)] if state == "DC" else []
+        with zipfile.ZipFile(directory / setting.blocks_file_name(STATE_FIPS[state]), "w") as out:
+            out.writestr("blocks.dbf", dbf(FIELDS, rows))
+        with gzip.open(directory / setting.wac_file_name(state), "wt") as out:
+            out.write(f"w_geocode,C000\n{geoid},30\n")
+    return directory
+
+
+def _reference_stages_only(workspace, census_dir):
+    source, root = workspace
+    reference = write_reference_data(root, urban=(100, 200, 300, 400, 500))
+    # The installed file the PC sent: one stale count, for a way of its own extract.
+    (reference / "setting.json").write_text(json.dumps({"100": [1, 1, 1, 0.5]}))
+    context = RebuildContext(
+        source_pbf=source,
+        work_dir=root / "work",
+        reference_dir=reference,
+        tiles_dir=root / "tiles",
+        elevation_dir=root / "elevation",
+        census_dir=census_dir,
+    )
+    handlers = build_handlers(
+        context, run=FakeBinaries(), fetch_elevation=fake_fetch, disk_usage=roomy_disk
+    )
+    keep = {Stage.FETCH_EXTRACT, Stage.LOAD_REFERENCE_DATA}
+    report = run_rebuild(handlers, skip=frozenset(s for s in Stage if s not in keep))
+    assert report.completed
+    return context, root
+
+
+def test_the_rebuild_counts_its_own_roads_setting_from_the_census_files(
+    workspace, states, caplog
+) -> None:
+    """box-rebuild.sh --census counted the PC's old extract, the home box alone, so every
+    road of the other areas had no Setting (Triumph Rd, Greene County PA). The rebuild now
+    counts the ways it read from its own extract of every area, before LOAD_REFERENCE_DATA."""
+    census = _census_files(workspace[1] / "census")
+    with caplog.at_level(logging.INFO, logger="pipeline.census_setting"):
+        context, root = _reference_stages_only(workspace, census)
+
+    counted = context.reference.setting_by_way
+    assert counted[100][:3] == [120, 60, 30], "this run's count, not the installed file's"
+    assert 300 in counted, "the farm track is a road"
+    assert 200 not in counted, "the trail has no Setting line"
+    written = json.loads((root / "work" / "setting.json").read_text())
+    assert written == {str(k): v for k, v in counted.items()}, "for the box to send home"
+    roads = len(counted)
+    assert f"dc-baltimore: {roads} of {roads} roads counted, 1 with people, homes or jobs" in (
+        caplog.text
+    )
+
+
+def test_a_census_folder_missing_a_state_is_a_warning_and_the_installed_file_is_read(
+    workspace, states, caplog
+) -> None:
+    census = _census_files(workspace[1] / "census", states=("DC", "MD", "VA"))
+    (workspace[1] / "work").mkdir(parents=True, exist_ok=True)
+    (workspace[1] / "work" / "setting.json").write_text('{"9": [0, 0, 0, 1]}')
+    with caplog.at_level(logging.WARNING, logger="pipeline.census_setting"):
+        context, root = _reference_stages_only(workspace, census)
+
+    assert context.reference.setting_by_way == {100: [1, 1, 1, 0.5]}
+    assert "tl_2020_54_tabblock20.zip, wv_wac_S000_JT00_2023.csv.gz missing" in caplog.text
+    assert not (root / "work" / "setting.json").exists(), "last run's file never goes home"
+
+
+def test_failing_area_shapes_still_keep_the_counts_and_setting_json(
+    workspace, states, caplog, monkeypatch
+) -> None:
+    """The areas feed the per-area report alone: their error is a warning, and the counts
+    and the file the box sends home are kept."""
+    from pipeline import census_setting
+
+    def broken(*args, **kwargs):
+        raise ValueError("a bad outline")
+
+    monkeypatch.setattr(census_setting, "area_shapes", broken)
+    census = _census_files(workspace[1] / "census")
+    with caplog.at_level(logging.WARNING):
+        context, root = _reference_stages_only(workspace, census)
+
+    counted = context.reference.setting_by_way
+    assert counted[100][:3] == [120, 60, 30]
+    written = json.loads((root / "work" / "setting.json").read_text())
+    assert written == {str(k): v for k, v in counted.items()}
+    assert "no per-area report" in caplog.text
+
+
 def test_the_command_runner_hands_back_both_streams_kept_apart() -> None:
     """Run for real, against a shell, because this is the one function in the
     pipeline that nothing can fake for itself.

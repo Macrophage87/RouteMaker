@@ -78,8 +78,9 @@
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
-#                        homes and jobs near each road) before the build (downloads the Census
-#                        files of the build's states; only after the owner's yes)
+#                        homes and jobs near each road; downloads the Census files of the
+#                        build's states before it, which the build counts against its own roads;
+#                        only after the owner's yes)
 #   --notes              passed to box-rebuild.sh: Claude writes the noteless ratings' notes on
 #                        the box, signed in as the box (billed to the owner's organization;
 #                        only after the owner's yes). Its ids come from CLOUD_NOTES_RULE_ID,

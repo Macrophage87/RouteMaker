@@ -87,6 +87,7 @@ from . import (
     bikeshare_corridors,
     borders,
     bus_lanes,
+    census_setting,
     checkpoint,
     chunks,
     conflation,
@@ -632,6 +633,7 @@ class ReferenceData:
         require_agency_lts: bool = False,
         min_volume_rows: int = 0,
         require_ncr_roads: bool = False,
+        setting_by_way: dict[int, list] | None = None,
     ) -> ReferenceData:
         """Read the three files; with `checked_in_crossings`, refuse a stale copy.
 
@@ -654,6 +656,9 @@ class ReferenceData:
         it the NPS rule reads only OSM's tags for which park roads are open to cars, and a
         road OSM shows gated closes. The weekly task passes it unless `RM_ALLOW_NO_NCR` is set
         (`settings.REBUILD_ALLOW_NO_NCR`).
+
+        `setting_by_way`, the Census counts the rebuild made from its own ways
+        (`pipeline.census_setting`), is taken in place of the installed `setting.json`.
         """
         urban = directory / urban_areas.FILE_NAME
         if not urban.exists():
@@ -771,7 +776,11 @@ class ReferenceData:
                 )
             ),
             agency_signal_list=agency_signals.load(directory / agency_signals.FILE_NAME),
-            setting_by_way=cls.load_setting(directory / setting.FILE_NAME),
+            setting_by_way=(
+                setting_by_way
+                if setting_by_way is not None
+                else cls.load_setting(directory / setting.FILE_NAME)
+            ),
             **dict(
                 zip(
                     ("scenic_features", "scenic_labels"),
@@ -897,6 +906,9 @@ class RebuildContext:
     # Refuse the rebuild without the NPS NCR road data (`nps-roads.json`). False, the default,
     # only warns; the weekly task passes `not settings.REBUILD_ALLOW_NO_NCR` (RM_ALLOW_NO_NCR).
     require_ncr_roads: bool = False
+    # The Census files the rebuild counts its roads' setting from (`pipeline.census_setting`,
+    # `settings.REBUILD_CENSUS_DIR`); None reads the installed `setting.json`.
+    census_dir: Path | None = field(default_factory=lambda: _setting("REBUILD_CENSUS_DIR"))
     staging_schema: str = field(default_factory=lambda: _setting("SEGMENT_SCHEMA_STAGING"))
     tiles_dir: Path = field(default_factory=lambda: _setting("TILES_DIR"))
     elevation_dir: Path = field(default_factory=lambda: _setting("ELEVATION_DIR"))
@@ -926,6 +938,10 @@ class RebuildContext:
             Path(area["outline"]) for area in _setting("COVERAGE_JOINED").values()
         )
     )
+    # The same areas by name, for the census setting's per-area report alone
+    # (`pipeline.census_setting.area_shapes`).
+    joined_by_name: dict = field(default_factory=lambda: dict(_setting("COVERAGE_JOINED")))
+    areas_by_name: dict = field(default_factory=lambda: dict(_setting("COVERAGE_AREAS")))
 
     @property
     def coverage_areas(self) -> tuple[tuple[float, float, float, float], ...]:
@@ -3045,6 +3061,8 @@ def build_handlers(
             return None if context.coverage_polygon is None else str(context.coverage_polygon)
         if name == "SEGMENT_SCHEMA_STAGING":
             return context.staging_schema
+        if name == "REBUILD_CENSUS_DIR":
+            return None if context.census_dir is None else str(context.census_dir)
         if name == "REBUILD_CROSSINGS_FIXTURE":
             return (
                 None if context.checked_in_crossings is None else str(context.checked_in_crossings)
@@ -3416,7 +3434,42 @@ def build_handlers(
         # loop over every border node inside a loop over every variant.
         context.ways_by_id = {way.osm_id: way for way in context.ways}
 
+    def census_setting_now() -> dict[int, list] | None:
+        """People, homes and jobs around each road this rebuild read, from the Census files
+        in `context.census_dir` (`pipeline.census_setting`): every area it builds, from its
+        own fresh extract. None, with a warning on any failure, reads the installed file."""
+        out = context.work_dir / setting.FILE_NAME
+        # Never last run's: the box sends home what is here after the build.
+        out.unlink(missing_ok=True)
+        if context.census_dir is None:
+            return None
+        # The areas are for the per-area report alone: an error there is a warning and the
+        # counts are made without it, never thrown away.
+        try:
+            areas = census_setting.area_shapes(
+                context.coverage_bbox, context.joined_by_name, context.areas_by_name
+            )
+        except Exception:  # noqa: BLE001 - a diagnostic, never a reason to lose the counts
+            logger.warning("census setting: no per-area report, its shapes failed", exc_info=True)
+            areas = ()
+        try:
+            return census_setting.make(
+                context.ways,
+                Path(context.census_dir),
+                states.required_states(),
+                out,
+                areas,
+            )
+        except Exception:  # noqa: BLE001 - a label for riders, never a reason to fail
+            logger.exception(
+                "census setting: not made; the Setting line says urban or rural alone where "
+                "the installed setting.json has no count"
+            )
+            out.unlink(missing_ok=True)
+            return None
+
     def load_reference_data() -> None:
+        counted = census_setting_now()
         # Given the ways, because the crossings fixture resolves by name against
         # the extract. FETCH_EXTRACT runs first for exactly this reason.
         context.reference = ReferenceData.load(
@@ -3426,6 +3479,7 @@ def build_handlers(
             require_agency_lts=context.require_agency_lts,
             min_volume_rows=context.min_volume_rows,
             require_ncr_roads=context.require_ncr_roads,
+            setting_by_way=counted,
         )
 
     def ensure_elevation() -> None:

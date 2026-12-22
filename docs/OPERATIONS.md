@@ -11021,16 +11021,27 @@ rebuild.
 
 `--census` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
 owner's yes to the downloads**) makes `setting.json`, the people, homes and jobs near each road
-for the Setting line, on the box before the fire.
+for the Setting line. The box downloads the files before the fire; the rebuild counts them
+against the ways of its own fresh extract of every area it builds, each road once, right before
+LOAD_REFERENCE_DATA (`pipeline.census_setting`; `REBUILD_CENSUS_DIR=/census`, mounted read-only).
 
-- **Files:** each state's TIGER/Line 2020 blocks and LODES jobs file
+- **Files:** each state of the run's areas (`pipeline.source.AREA_STATES`: DC, MD, VA, WV, PA,
+  FL, DE as of 2026-12-22), its TIGER/Line 2020 blocks and LODES jobs file
   (`scripts/cloud/census_files.py`; SOURCES.md, "U.S. Census Bureau"), about 2 GB for six
   states (our guess). Kept in `~/cloud-runs/.census` and in
   `s3://<bucket>/rebuild-checkpoints/cache/census/`, each with a `SHA256SUMS`; a file is
   downloaded only when neither copy matches its checksum. The bucket's copy expires with the
   14-day rule on `rebuild-checkpoints/` unless the owner narrows that rule to `transfer/`.
-- **Warning-only:** a failure, or a short disk (3 GB more), and the map is built without it.
-- **Home:** `out/setting.json`; `import-result.sh` prints the `cp` for builds made here.
+- **Warning-only:** a failure or a short disk (3 GB more), and the map is built without it (the
+  installed `setting.json`, if any, is read instead). One state's file missing means nothing is
+  counted, on purpose: that state's roads would read zero, which the Setting line shows as remote.
+- **Check:** the `census setting:` log lines: roads counted per area, a warning for any with none.
+- **Memory:** measured on 1 million synthetic roads only (about 0.5 GB more, 1 minute); the
+  box's ~2.5 million are unmeasured (rough guess 1 to 1.5 GB more at peak, a few minutes). The
+  first box run shows it: the `census setting:` line's seconds, the LOAD_REFERENCE_DATA stage
+  line's memory.
+- **Home:** `out/setting.json` (the rebuild's `DATA_ROOT/rebuild/setting.json`);
+  `import-result.sh` prints the `cp` for builds made here.
 
 ### The noteless ratings list from the box
 
