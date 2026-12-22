@@ -732,6 +732,8 @@ case "$*" in
     # STUB_KILL_AT_*: the whole process group is signalled, as systemd stops a unit's cgroup
     [ -n "${STUB_KILL_AT_MIGRATE:-}" ] && kill -"$STUB_KILL_AT_MIGRATE" 0 ;;
   *sync_upstreams*) exit "${STUB_SYNC_RC:-0}" ;;
+  # the smoke test's one tile, warmed before it on a tile-format release
+  *"predraw_stress_tiles --tile"*) ;;
   *predraw_stress_tiles*) [ -n "${STUB_KILL_AT_PREDRAW:-}" ] && kill -"$STUB_KILL_AT_PREDRAW" 0
     exit "${STUB_PREDRAW_RC:-0}" ;;
 esac
@@ -1457,13 +1459,16 @@ def test_a_tile_format_release_deploys_and_then_runs_the_predraw(
     assert "deployed: v0.2.0" in beta.status(), done.stdout
     assert not (beta.cd / "hold" / "v0.2.0").exists()
     assert git(beta.src, "rev-parse", "HEAD") == sha
+    # v0.46.0's deploy rolled back: its smoke test's tile was cold under the new format and
+    # answered 503. That one tile is drawn before the smoke test, the rest after it.
     _order(
         beta.calls(),
         "up -d api worker",
+        "exec -T worker ./manage.py predraw_stress_tiles --tile 12/1171/1566\n",
         "smoke --local",
-        "exec -T worker ./manage.py predraw_stress_tiles",
+        "exec -T worker ./manage.py predraw_stress_tiles\n",
     )
-    assert beta.calls().count("predraw_stress_tiles") == 1
+    assert beta.calls().count("predraw_stress_tiles\n") == 1
     assert "predraw exit 0" in (beta.state / "predraw.log").read_text()
 
 
@@ -1477,7 +1482,7 @@ def test_a_release_with_predraw_sh_runs_the_predraw_through_it(beta: Beta) -> No
     assert done.returncode == 0, done.stdout + done.stderr
     log = (beta.state / "predraw.log").read_text()
     assert "predraw: no running worker found" in log and "predraw exit 1" in log
-    assert beta.calls().count("predraw_stress_tiles") == 1
+    assert beta.calls().count("predraw_stress_tiles\n") == 1
 
 
 # --- predraw.sh: the worker's cap raised for the pre-draw ---
