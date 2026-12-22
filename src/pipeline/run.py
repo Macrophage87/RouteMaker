@@ -5217,9 +5217,14 @@ def build_handlers(
             else None
         )
 
+        # One shared dict for every way whose changes are the same, across the eight
+        # variants (`extract.TagSets`): the same extracts, a fraction of the memory in
+        # this process, in each pickled argument and in each writer process.
+        tag_sets = extract.TagSets()
+
         def write_variant(variant: variants.Variant, writes: extract.ExtractWriters) -> None:
             hazard_ways = 0
-            per_way_tags: dict[int, dict[str, str]] = {}
+            per_way_tags: dict[int, extract.SharedTags] = {}
             node_lists: dict[int, list[int]] = {}
             dropped: set[int] = set()
 
@@ -5420,7 +5425,7 @@ def build_handlers(
                 if variant in variants.PAVED_GRAPHS and way.osm_id in winding_trails:
                     derived["winding"] = True
 
-                per_way_tags[way.osm_id] = {**changes, **extract.derived_tags(derived)}
+                per_way_tags[way.osm_id] = tag_sets({**changes, **extract.derived_tags(derived)})
 
             nodes_for_variant = [
                 node
@@ -5441,6 +5446,12 @@ def build_handlers(
                 node_lists.setdefault(way_id, list(context.ways_by_id[way_id].node_ids))
 
             logger.info("%s: ways priced for a known hazard: %d", variant.value, hazard_ways)
+            logger.info(
+                "%s: %d ways' extract tags, %d distinct sets so far",
+                variant.value,
+                len(per_way_tags),
+                len(tag_sets),
+            )
             # No U-turn round the end of a median, from one carriageway of a divided
             # road onto the other (`divided.median_uturns`; the owner, 2026-10-24,
             # Frederick Road at the Beltway: "Which wasn't possible"), as a restriction
@@ -5453,7 +5464,7 @@ def build_handlers(
             writes.submit(
                 context.source_pbf,
                 context.variant_pbf(variant),
-                per_way_tags,
+                extract.WayTagTable(per_way_tags),
                 [(n.node_id, n.lon, n.lat, n.tags) for n in nodes_for_variant],
                 node_lists,
                 drop_ways=dropped,

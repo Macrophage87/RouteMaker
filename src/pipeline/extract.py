@@ -16,7 +16,9 @@ import logging
 import pickle
 import shutil
 import time
-from collections.abc import Callable, Iterator, Sequence
+from array import array
+from bisect import bisect_left
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -81,6 +83,99 @@ class SourceTags(dict[str, str]):
     def __reduce__(self):
         # pickle and copy rebuild through the constructor, not item by item.
         return (type(self), (dict(self),))
+
+
+class SharedTags(dict[str, str]):
+    """One way's tag changes for a variant extract (`write_extract`'s `way_tags`), as
+    handed out by `TagSets`: read-only, because one object stands for every way whose
+    changes are the same. Reads, equality and iteration are a plain dict's."""
+
+    __slots__ = ()
+
+    def _read_only(self, *_args, **_kwargs):
+        raise TypeError("a way's extract tags are shared with other ways; build a new dict")
+
+    __setitem__ = __delitem__ = __ior__ = _read_only
+    clear = pop = popitem = setdefault = update = _read_only
+
+    def __reduce__(self):
+        # pickle and copy rebuild through the constructor, not item by item; pickle's
+        # memo still writes one shared object once, and the reader gets one back.
+        return (type(self), (dict(self),))
+
+
+class TagSets:
+    """Hands every way whose extract tag changes are the same, in the same order, one
+    shared read-only dict (`SharedTags`), and every equal key or value one string.
+
+    `run.inject_tags` builds a `way_tags` mapping per variant for millions of ways,
+    and nearly all of them carry one of a few thousand combinations
+    (`rm:trail_class=no`, `rm:stress_tier=2`, a facility...). As a fresh dict per
+    way, with fresh `rm:` key strings, each variant's mapping was about half a
+    kilobyte a way in the rebuild, again in the pickled copy sent to a writer, and
+    again in each writer process that unpickled it. Shared, pickle's memo writes
+    each combination once and the writer reads it back once.
+
+    The extract is the same: `write_extract` only reads a way's changes, applying
+    them over the source's tags in their own order, and order is part of the key
+    here, so a way gets back exactly the pairs, in the order, it was built with
+    (tests/test_extract_writer_equivalence.py compares the files' SHA-256)."""
+
+    def __init__(self) -> None:
+        self._sets: dict[tuple[tuple[str, str], ...], SharedTags] = {}
+        self._strings: dict[str, str] = {}
+
+    def __len__(self) -> int:
+        return len(self._sets)
+
+    def __call__(self, tags: dict[str, str]) -> SharedTags:
+        key = tuple(tags.items())
+        shared = self._sets.get(key)
+        if shared is None:
+            strings = self._strings
+            key = tuple((strings.setdefault(k, k), strings.setdefault(v, v)) for k, v in key)
+            shared = self._sets[key] = SharedTags(key)
+        return shared
+
+
+class WayTagTable:
+    """A `way_tags` mapping for `write_extract`, packed for the trip to a writer process:
+    the way ids sorted in one `array('q')`, beside an `array('I')` of indexes into the
+    distinct tag dicts. A dict of millions of ways costs a hash slot and an int object
+    for each, once pickled and once more unpickled in each writer; this is 12 bytes a
+    way in both. `get` answers as the dict did (`bisect` over the ids)."""
+
+    __slots__ = ("_ids", "_index", "_tags")
+
+    def __init__(self, way_tags: Mapping[int, dict[str, str]]) -> None:
+        tags: list[dict[str, str]] = []
+        numbers: dict[int, int] = {}
+        ids = array("q", sorted(way_tags))
+        index = array("I")
+        for way_id in ids:
+            value = way_tags[way_id]
+            number = numbers.get(id(value))
+            if number is None:
+                number = numbers[id(value)] = len(tags)
+                tags.append(value)
+            index.append(number)
+        self._ids, self._index, self._tags = ids, index, tags
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+    def get(self, way_id: int, default=None):
+        ids = self._ids
+        at = bisect_left(ids, way_id)
+        if at < len(ids) and ids[at] == way_id:
+            return self._tags[self._index[at]]
+        return default
+
+    def __getstate__(self):
+        return self._ids, self._index, self._tags
+
+    def __setstate__(self, state) -> None:
+        self._ids, self._index, self._tags = state
 
 
 @dataclass(slots=True)
@@ -563,7 +658,7 @@ def _highest_node_id_in_python(source: str | Path) -> int:
 def write_extract(
     source: str | Path,
     destination: str | Path,
-    way_tags: dict[int, dict[str, str]],
+    way_tags: Mapping[int, dict[str, str]] | WayTagTable,
     new_nodes: list[tuple[int, float, float, dict[str, str]]],
     way_node_ids: dict[int, list[int]],
     drop_ways: set[int] | None = None,
@@ -572,6 +667,9 @@ def write_extract(
     highest_source_node_id: int | None = None,
 ) -> None:
     """Write a new extract with derived tags, inserted nodes, and ways dropped.
+
+    `way_tags` is read only through `.get`: a dict, or the same mapping packed as a
+    `WayTagTable`, writes the same file.
 
     `node_tags` adds derived tags to source nodes by id (`pipeline.signals`'
     `rm:crossing_signal`), merged over the node's own; its ids and location are

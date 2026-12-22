@@ -3452,9 +3452,13 @@ being eight slow passes:
   in the rebuild's own process, as before.
 
 More writers is more memory. With N writers, N+1 variants' arguments are in flight
-at once (N being written and one being worked out), each about 1.2 KB per way of the
-source as a dict in the rebuild plus a pickled copy handed to its writer. That figure
-is an estimate, not measured on a box.
+at once (N being written and one being worked out). Ways whose tag changes are the
+same share one dict (`extract.TagSets`, a few thousand distinct sets for millions of
+ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
+(`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
+writers, the whole write step adds about 0.35 KB a way over what the rebuild already
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22,
+reports/build-memory-2026-12-22/inject-tags); not yet measured on a box.
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
