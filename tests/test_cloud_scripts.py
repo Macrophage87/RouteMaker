@@ -45,6 +45,18 @@ if [ "$1" = sts ]; then
   echo "eyJhbGciOiJSUzI1NiJ9.eyJuIjo$n.c2ln"; exit 0
 fi
 map() { case "$1" in s3://*) echo "$FAKE_S3/${1#s3://}" ;; *) echo "$1" ;; esac; }
+# head-object: the size, and the sha256 kept with the object by `cp --metadata sha256=...`
+# (in FAKE_DIR/meta, beside the bucket so listings never show it), else None.
+if [ "$1 $2" = "s3api head-object" ]; then
+  shift 2; b="" k=""
+  while [ $# -gt 0 ]; do
+    case "$1" in --bucket) b=$2; shift ;; --key) k=$2; shift ;; esac; shift
+  done
+  [ -f "$FAKE_S3/$b/$k" ] || exit 254
+  sha=$(cat "$FAKE_DIR/meta/$b/$k" 2>/dev/null || echo None)
+  printf '%s\t%s\n' "$(stat -c %s "$FAKE_S3/$b/$k")" "$sha"
+  exit 0
+fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
@@ -98,12 +110,13 @@ case "$2" in
       done
     fi ;;
   cp)
-    src=$(map "$3"); dst=$(map "$4"); shift 4
-    recursive=0 excludes=" "
+    src=$(map "$3"); dst=$(map "$4"); to=$4; shift 4
+    recursive=0 excludes=" " sha=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --recursive) recursive=1 ;;
         --exclude) excludes="$excludes$2 "; shift ;;
+        --metadata) sha=${2#sha256=}; shift ;;
       esac; shift
     done
     if [ "$recursive" = 1 ]; then
@@ -120,7 +133,20 @@ case "$2" in
       done
     else
       [ -f "$src" ] || exit 1
+      # FAKE_DIR/cp_fails: every upload fails (the network is down); FAKE_DIR/cp_fail_n: the
+      # next n uploads do (a network that drops, then comes back)
+      case "$to" in s3://*)
+        [ ! -e "$FAKE_DIR/cp_fails" ] || exit 1
+        n=$(cat "$FAKE_DIR/cp_fail_n" 2>/dev/null || echo 0)
+        if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$FAKE_DIR/cp_fail_n"; exit 1; fi ;;
+      esac
       mkdir -p "$(dirname "$dst")" 2>/dev/null; cp "$src" "$dst" 2>/dev/null || exit 1
+      # FAKE_DIR/cp_cut_n: the next n uploads arrive cut short, though aws says they went
+      n=$(cat "$FAKE_DIR/cp_cut_n" 2>/dev/null || echo 0)
+      if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$FAKE_DIR/cp_cut_n"; head -c 1 "$src" >"$dst"; fi
+      meta="$FAKE_DIR/meta/${dst#"$FAKE_S3"/}"
+      rm -f "$meta"
+      [ -z "$sha" ] || { mkdir -p "$(dirname "$meta")"; echo "$sha" >"$meta"; }
       echo "${dst#"$FAKE_S3"/}" >>"$FAKE_DIR/s3-order.log"
     fi ;;
 esac
@@ -364,6 +390,7 @@ def fake(tmp_path):
         "CLOUD_BOOT_GRACE_S": "0",
         "CLOUD_FIRE_PROBE_WAIT_S": "0",
         "CLOUD_LAUNCH_MARKER": str(state / "launch-marker"),
+        "CLOUD_SEND_BACKOFF_S": "0",
         "AWS_DEFAULT_REGION": "us-west-2",
     }
 
@@ -497,6 +524,55 @@ def test_send_clears_an_earlier_send_so_a_stopped_upload_leaves_no_checksums(fak
 
     assert done.returncode != 0
     assert not sent.exists() or not list(sent.iterdir()), "nothing the box would build from"
+
+
+def test_send_tries_again_after_a_dropped_network_and_checks_what_arrived(fake, home) -> None:
+    """2026-12-22: the Wi-Fi dropped part way and the AWS CLI gave up. Now each file is tried
+    again, and one that arrived cut short is sent again."""
+    (fake.dir / "cp_fail_n").write_text("3")
+    (fake.dir / "cp_cut_n").write_text("0")
+
+    done = send(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "sending db.tar: try 3 of 8 failed" in done.stdout
+    sent = fake.in_bucket("in")
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=sent).returncode == 0
+
+    (fake.dir / "cp_cut_n").write_text("1")
+    (fake.dir / "s3-order.log").unlink()
+    again = send(fake, home)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "try 1 of 8 failed" in again.stdout, "the cut-short file is caught by its size"
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=sent).returncode == 0
+
+
+def test_send_again_skips_what_arrived_and_resends_what_differs(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "s3-order.log").unlink()
+    # extracts.tar's copy in the bucket is not the file it says it is
+    meta = fake.dir / "meta" / "bucket/rebuild-checkpoints/transfer/cloud-20261011/in"
+    (meta / "extracts.tar").write_text("0" * 64 + "\n")
+
+    again = send(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    resent = [line.rsplit("/", 1)[1] for line in (fake.dir / "s3-order.log").read_text().split()]
+    assert "extracts.tar" in resent
+    assert "elevation.tar" not in resent and "reference.tar" not in resent
+    assert "elevation.tar: already in the bucket with the same sha256" in again.stdout
+    assert resent[-1] == "SHA256SUMS"
+
+
+def test_send_that_cannot_upload_fails_with_no_checksums_and_its_log(fake, home) -> None:
+    (fake.dir / "cp_fails").touch()
+
+    done = send(fake, home)
+
+    assert done.returncode == 2
+    assert "db.tar did not arrive" in done.stderr and "after 8 tries" in done.stderr
+    assert not (fake.in_bucket("in") / "SHA256SUMS").exists()
+    assert done.stderr.rstrip().splitlines()[-1].startswith("send-inputs: FAILED. Log: ")
 
 
 def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home) -> None:
@@ -2068,6 +2144,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         IMPORT,
         REPO / "scripts" / "cloud" / "box-extra.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
+        REPO / "scripts" / "cloud" / "box-idle-stop.sh",
     ],
     ids=lambda p: p.name,
 )
@@ -4377,3 +4454,221 @@ def test_census_files_names_each_state_of_the_areas_once() -> None:
     assert "tl_2020_42_tabblock20.zip" in names and "tl_2020_11_tabblock20.zip" in names
     assert len(names) == len(set(names)) == 12, "FL, MD, PA, WV, DC, VA: each once"
     assert all(line.split()[0] in ("blocks", "wac") for line in listed)
+
+
+# --- box-idle-stop.sh -------------------------------------------------------------------
+
+IDLE = REPO / "scripts" / "cloud" / "box-idle-stop.sh"
+NOW = 1_800_000_000
+
+# pgrep -f PATTERN: a match among the "box's" processes, FAKE_DIR/procs, one command line
+# a line; FAKE_DIR/pgrep_broken: it cannot tell (exit 3).
+FAKE_PGREP = r"""#!/usr/bin/env bash
+[ ! -e "$FAKE_DIR/pgrep_broken" ] || exit 3
+[ "$1" = -f ] && shift; [ "$1" = -- ] && shift
+[ -e "$FAKE_DIR/procs" ] || exit 1
+grep -Eq -- "$1" "$FAKE_DIR/procs"
+"""
+FAKE_WHO = r"""#!/usr/bin/env bash
+cat "$FAKE_DIR/who" 2>/dev/null; true
+"""
+# flock -n FILE true: held when FAKE_DIR/held names the file
+FAKE_FLOCK = r"""#!/usr/bin/env bash
+! grep -qxF -- "$2" "$FAKE_DIR/held" 2>/dev/null
+"""
+# aws s3 ls --recursive WATCH/: FAKE_DIR/listing, or exit FAKE_DIR/aws_rc
+FAKE_IDLE_AWS = r"""#!/usr/bin/env bash
+echo "aws $*" >>"$FAKE_DIR/calls.log"
+[ ! -e "$FAKE_DIR/aws_rc" ] || exit "$(cat "$FAKE_DIR/aws_rc")"
+cat "$FAKE_DIR/listing" 2>/dev/null || exit 1
+"""
+
+
+@pytest.fixture
+def idle(tmp_path):
+    bin_dir = tmp_path / "idle-bin"
+    bin_dir.mkdir()
+    for name, body in (
+        ("pgrep", FAKE_PGREP),
+        ("who", FAKE_WHO),
+        ("flock", FAKE_FLOCK),
+        ("aws", FAKE_IDLE_AWS),
+        ("poweroff", '#!/usr/bin/env bash\necho poweroff >>"$FAKE_DIR/calls.log"\n'),
+        ("systemctl", '#!/usr/bin/env bash\necho "systemctl $*" >>"$FAKE_DIR/calls.log"\n'),
+    ):
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    state = tmp_path / "idle-fake"
+    state.mkdir()
+    runs = tmp_path / "cloud-runs"
+    (runs / "cloud-x" / "state").mkdir(parents=True)
+    watch = tmp_path / "idle-stop.watch"
+    watch.write_text("WATCH=s3://bucket/rebuild-checkpoints/transfer\nREGION=us-west-2\n")
+    conf = tmp_path / "idle-stop.conf"
+    env = {
+        **os.environ,
+        "TZ": "UTC",
+        "FAKE_DIR": str(state),
+        "CLOUD_IDLE_CONF": str(conf),
+        "CLOUD_IDLE_WATCH_FILE": str(watch),
+        "CLOUD_IDLE_STATE": str(tmp_path / "run-state"),
+        "CLOUD_IDLE_RUNS": str(runs),
+        "CLOUD_IDLE_LOG": str(tmp_path / "idle-stop.log"),
+        "CLOUD_AWS": str(bin_dir / "aws"),
+        "CLOUD_PGREP": str(bin_dir / "pgrep"),
+        "CLOUD_WHO": str(bin_dir / "who"),
+        "CLOUD_FLOCK": str(bin_dir / "flock"),
+        "CLOUD_POWEROFF": str(bin_dir / "poweroff"),
+        "CLOUD_SYSTEMCTL": str(bin_dir / "systemctl"),
+    }
+
+    class Idle:
+        dir = state
+        root = tmp_path
+
+        def check(self, minutes: int, **more: str):
+            """One timer check, `minutes` after the first."""
+            return subprocess.run(
+                ["bash", str(IDLE)],
+                env={**env, "CLOUD_IDLE_NOW": str(NOW + minutes * 60), **more},
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+
+        def stopped(self) -> bool:
+            log = state / "calls.log"
+            return log.exists() and "poweroff" in log.read_text().split("\n")
+
+        def reason(self) -> str:
+            return (tmp_path / "run-state" / "reason").read_text()
+
+    return Idle()
+
+
+def test_idle_stop_stops_a_box_that_never_got_its_job(idle) -> None:
+    """The 2026-12-22 box: started, no command ever came, idle for two hours."""
+    assert idle.check(0).returncode == 0
+    assert not idle.check(40).returncode and not idle.stopped()
+
+    done = idle.check(45)
+
+    assert done.returncode == 0 and idle.stopped()
+    (line,) = (idle.root / "idle-stop.log").read_text().splitlines()
+    assert "stopping the box (a stop, never a terminate): idle 45 min, limit 45 min" in line
+    assert "no job since the boot" in line
+
+
+@pytest.mark.parametrize(
+    "procs",
+    [
+        "/bin/bash scripts/cloud/box-rebuild.sh s3://bucket/x",
+        "bash /home/ubuntu/RouteMaker/scripts/cloud/box-extra.sh photon b a d",
+        "/usr/bin/ssm-document-worker 1111-2222",
+        "/usr/bin/ssm-session-worker owner-abc",
+        "/snap/aws-cli/current/bin/aws s3 cp /home/ubuntu/cloud-runs/x/out/a s3://b/out/a",
+    ],
+)
+def test_idle_stop_never_stops_while_something_runs(idle, procs) -> None:
+    (idle.dir / "procs").write_text(procs + "\n")
+    idle.check(0)
+    for minutes in (30, 60, 120, 600):
+        assert idle.check(minutes).returncode == 0
+    assert not idle.stopped(), idle.reason()
+
+
+def test_idle_stop_never_stops_while_a_lock_is_held_or_someone_is_logged_in(idle) -> None:
+    lock = idle.root / "cloud-runs" / ".box-rebuild.lock"
+    lock.touch()
+    (idle.dir / "held").write_text(f"{lock}\n")
+    idle.check(0)
+    assert idle.check(120).returncode == 0 and not idle.stopped()
+    assert ".box-rebuild.lock is held" in idle.reason()
+
+    (idle.dir / "held").write_text("")
+    (idle.dir / "who").write_text("ubuntu   pts/0  2026-12-22 12:00\n")
+    assert idle.check(600).returncode == 0 and not idle.stopped()
+    assert "logged in" in idle.reason()
+
+
+@pytest.mark.parametrize("unknown", ["pgrep_broken", "aws_rc", "no_watch"])
+def test_idle_stop_never_stops_when_it_cannot_tell(idle, unknown) -> None:
+    if unknown == "aws_rc":
+        (idle.dir / "aws_rc").write_text("255")
+    elif unknown == "no_watch":
+        (idle.root / "idle-stop.watch").unlink()
+    else:
+        (idle.dir / unknown).touch()
+    idle.check(0)
+    assert idle.check(600).returncode == 0
+    assert not idle.stopped()
+    assert "cannot" in idle.reason() or "no WATCH" in idle.reason()
+
+
+def test_idle_stop_waits_for_inputs_arriving_in_s3(idle) -> None:
+    idle.check(0)
+    # extracts.tar arrived 40 minutes in: the idle time counts from then
+    arrived = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(NOW + 40 * 60))
+    (idle.dir / "listing").write_text(
+        f"2026-12-01 10:00:00 9 rebuild-checkpoints/transfer/cloud-old/out/SHA256SUMS\n"
+        f"{arrived} 9 rebuild-checkpoints/transfer/cloud-20261222/in/extracts.tar\n"
+    )
+    assert idle.check(60).returncode == 0 and not idle.stopped()
+    assert idle.check(84).returncode == 0 and not idle.stopped()
+    assert idle.check(85).returncode == 0 and idle.stopped()
+    assert (
+        "--recursive s3://bucket/rebuild-checkpoints/transfer/"
+        in (idle.dir / "calls.log").read_text()
+    )
+
+
+def test_idle_stop_after_a_finished_job_and_its_overrides(idle) -> None:
+    (idle.dir / "procs").write_text("/usr/bin/ssm-document-worker 1111\n")
+    idle.check(0)
+    idle.check(100)  # the job's last check
+    (idle.dir / "procs").write_text("")
+    assert not idle.check(129).returncode and not idle.stopped()
+    assert idle.check(130).returncode == 0 and idle.stopped()
+    assert "limit 30 min (its job has ended" in (idle.root / "idle-stop.log").read_text()
+
+    # The owner's overrides: other limits, or never.
+    (idle.dir / "calls.log").unlink()
+    (idle.root / "idle-stop.conf").write_text("IDLE_AFTER_JOB_MIN=90\n")
+    assert idle.check(189).returncode == 0 and not idle.stopped()
+    assert idle.check(190).returncode == 0 and idle.stopped()
+    (idle.dir / "calls.log").unlink()
+    (idle.root / "idle-stop.conf").write_text("IDLE_STOP_OFF=1\n")
+    assert idle.check(900).returncode == 0 and not idle.stopped()
+
+
+def test_idle_stop_is_a_power_off_never_a_terminate(idle) -> None:
+    script = IDLE.read_text()
+    assert "POWEROFF=${CLOUD_POWEROFF:-poweroff}" in script
+    assert "terminate-instances" not in script and "ec2 " not in script
+    launch = (REPO / "scripts" / "cloud" / "launch.sh").read_text()
+    assert "terminate-instances" not in launch
+
+
+def test_idle_stop_installs_a_timer_that_survives_a_reboot(idle) -> None:
+    root = idle.root / "box-root"
+    done = subprocess.run(
+        ["bash", str(IDLE), "install", "s3://bucket/rebuild-checkpoints/transfer", "us-west-2"],
+        env={
+            **os.environ,
+            "FAKE_DIR": str(idle.dir),
+            "CLOUD_IDLE_ROOT": str(root),
+            "CLOUD_SYSTEMCTL": str(idle.root / "idle-bin" / "systemctl"),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert (root / "usr/local/sbin/routemaker-idle-stop").read_text() == IDLE.read_text()
+    timer = (root / "etc/systemd/system/routemaker-idle-stop.timer").read_text()
+    assert "OnBootSec=5min" in timer and "WantedBy=timers.target" in timer
+    assert (
+        "WATCH=s3://bucket/rebuild-checkpoints/transfer"
+        in (root / "etc/routemaker/idle-stop.watch").read_text()
+    )
+    calls = (idle.dir / "calls.log").read_text()
+    assert "systemctl enable --now routemaker-idle-stop.timer" in calls
