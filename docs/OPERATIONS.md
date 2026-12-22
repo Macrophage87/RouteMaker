@@ -11232,7 +11232,9 @@ The beta can take the box's map before home's live map does. The PC only reviews
    checksums, and whether home's ratings (`override`, `junction_override`, `avoid_junction`;
    Review's reopenings aside) changed since the box read them. It compares the fingerprint
    send-inputs.sh wrote at launch (`in/MANIFEST.txt`, `ratings=`), or, for an older run,
-   the newest change against `read_at`. The command is the go; it asks nothing.
+   the newest change against `read_at`. A launch fingerprint made another way (v0.46.0's,
+   before `fp=2`) is not compared either: the go then checks times only. The command is the
+   go; it asks nothing.
 3. On the beta: `auto-release.sh ship-held vX.Y.Z --map "$RUN_URL"`. It checks the go
    before any code ships (`import-result.sh --beta --check-go`), and `--swap` checks it
    again against the downloaded bundle.

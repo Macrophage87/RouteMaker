@@ -2901,6 +2901,28 @@ def test_approve_beta_marks_ratings_changed_after_the_box_read_them(
     assert "--accept-later-overrides" in done.stdout
 
 
+@pytest.mark.parametrize(
+    ("newest", "late"), [("20261010T000000Z", "no"), ("20261011T090000Z", "yes")]
+)
+def test_approve_beta_compares_times_only_with_a_fingerprint_made_another_way(
+    fake, result, newest, late
+) -> None:
+    # A launch fingerprint from before fp=2 (v0.46.0's one-string hash) never equals one
+    # made now, so the go falls back to read_at rather than always marking ratings late.
+    _approvable(
+        fake, "override=2:aa junction_override=1:bb avoid_junction=0:- newest=20261010T000000Z"
+    )
+    assert importing(fake, result).returncode == 0
+    now = f"fp=2 override=2:dd junction_override=1:ee avoid_junction=0:- newest={newest}"
+    (fake.dir / "ratings").write_text(now + "\n")
+
+    done = importing(fake, result, "--approve-beta")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "made another way" in done.stdout and "comparing times only" in done.stdout
+    assert _go(fake)["late_ratings"] == late and _go(fake)["ratings_launch"] == "none"
+
+
 def test_the_go_written_at_home_lets_the_beta_swap_run(fake, result, beta) -> None:
     fake.in_bucket("beta-go.txt").unlink()
     in_dir = fake.in_bucket("in")
