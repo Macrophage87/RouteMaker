@@ -299,6 +299,8 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
+// Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
+const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 import { YourRoutes } from "./YourRoutes.tsx";
@@ -326,7 +328,7 @@ import { announceLevel, readAnnounceChoice, saysExtra, writeAnnounceChoice, type
 import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from "./lib/letteredPlaces.ts";
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
 import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
-import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
+import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goOutsideLooksAgain, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
 // The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
 // first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
 type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
@@ -575,7 +577,7 @@ const NO_LEGS: number[] = [];
 const ignore = () => undefined;
 
 // In the page's language (the language is read once at load: lib/i18n.ts), as Go shows it.
-const OUTSIDE_NOTICE = t("That point is outside the area this map covers (the DC region to Baltimore).");
+const OUTSIDE_NOTICE = t("That point is outside the area this map covers.");
 
 export function App() {
   // The parts loaded on first use start arriving once the first screen is up (app/later.tsx).
@@ -699,18 +701,26 @@ export function App() {
   }, []);
   // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
   // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
+  // A kept map for no signal out of date and not updated by itself (on mobile data, or an iPhone): Go and Plan ask.
+  const [packOutOfDate, setPackOutOfDate] = useState(false);
   useEffect(() => {
     let live = true;
     let stop: (() => void) | undefined;
+    let stopOffer: (() => void) | undefined;
     void import("./lib/regionPack.ts").then(
       (m) => {
-        if (live) stop = m.watchPackUpdates(window);
+        if (!live) return;
+        stop = m.watchPackUpdates(window);
+        const read = () => setPackOutOfDate(m.packOffer() !== null);
+        stopOffer = m.onPackOffer(read);
+        read();
       },
       () => {}, // not loaded (offline with no service worker): the next opening checks again
     );
     return () => {
       live = false;
       stop?.();
+      stopOffer?.();
     };
   }, []);
   // Run's pace (lib/runPace.ts), kept on this device and sent with Run alone: changing it plans the run again.
@@ -3095,6 +3105,18 @@ export function App() {
   const roughTries = useRef(0);
   // Look-ups running (rough, follow, back in view): busy while not 0, so one ending never clears another's.
   const roughBusy = useRef(0);
+  // A fix inside the map after one outside it (goOutsideLooksAgain; the owner, 2026-12-21, the first fix after a flight):
+  // the location becomes Go's start, the outside notice goes, and the map opens on the rider as on Go's first look-up.
+  const insideAfterOutside = (fix: { point: LonLat; accuracyM: number }): boolean => {
+    if (!goOutsideLooksAgain(goStartRef.current) || pointsRef.current.length > 0 || !insideCoverage(fix.point)) return false;
+    roughTries.current = 0;
+    setHere(fix);
+    setGoStart(goHereStart(fix.point));
+    setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
+    flyToInView(fix.point, 15);
+    announce(goStartSaid(fix.accuracyM));
+    return true;
+  };
   // Back in view after being away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18): Go's start is looked up
   // again with no cached fix; if the rider moved (goFollowTo) and the old dot was in view, the map follows. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
   // looks it up itself (goPickAction).
@@ -3104,7 +3126,9 @@ export function App() {
       // Also a Rebalance Ride planned from the location by itself (rebalanceFollows): it follows the fresh fix.
       if (document.visibilityState !== "visible" || modeRef.current !== "go" || (pointsRef.current.length > 0 && !rebalanceFollows.current())) return;
       const was = goStartRef.current;
-      if (!goBackInViewLooks(was)) return;
+      if (!goBackInViewLooks(was) && !goOutsideLooksAgain(was)) return;
+      // Outside, the follow tick may be looking already; one look-up at a time, so the map flies once.
+      if (goOutsideLooksAgain(was) && roughBusy.current) return;
       // Quiet: the rider did not ask, so nothing is said (a pick meanwhile says its own words). The follow and rough
       // look-ups wait meanwhile, so neither moves the start first.
       roughBusy.current += 1;
@@ -3114,7 +3138,7 @@ export function App() {
         goSettleRef.current(result);
         return;
       }
-      if (!result.ok || !insideCoverage(result.fix.point)) return;
+      if (!result.ok || insideAfterOutside(result.fix) || !insideCoverage(result.fix.point)) return;
       const follows = rebalanceFollows.current();
       if (goStartRef.current.kind === "here" && (pointsRef.current.length === 0 || follows)) {
         const fly = was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
@@ -3169,13 +3193,23 @@ export function App() {
       const inGo = () => modeRef.current === "go" && !onBikeNow.current && pointsRef.current.length === 0;
       if (document.visibilityState !== "visible" || !inGo() || roughBusy.current) return;
       const was = goStartRef.current;
-      if (was.kind !== "here" || goRough(hereRef.current?.accuracyM ?? 0)) return;
+      const outside = goOutsideLooksAgain(was);
+      if (!outside && (was.kind !== "here" || goRough(hereRef.current?.accuracyM ?? 0))) return;
+      // Outside, at most GO_ROUGH_TRIES looks, so the GPS rests; back in view and Locate look again.
+      if (outside) {
+        if (roughTries.current >= GO_ROUGH_TRIES) return;
+        roughTries.current += 1;
+      }
       roughBusy.current += 1;
       void locate(geoEnv, undefined, undefined, true).then((result) => {
         roughBusy.current -= 1;
         if (!result.ok) return;
         // Anything else that set the start meanwhile (Locate, a pick, a typed start) wins.
         if (!inGo() || goStartRef.current !== was) return;
+        if (outside || was.kind !== "here") {
+          insideAfterOutside(result.fix);
+          return;
+        }
         const to = goFollowTo(was, result.fix);
         if (to === null) {
           // A sure fix where the dot is: the start stays fresh (goStartStale), so a pick routes at once.
@@ -3544,9 +3578,14 @@ export function App() {
     }
     setHere(result.fix);
     // Go's start (the location, before a destination) moves with it.
-    if (goStartRef.current.kind === "here" && pointsRef.current.length === 0 && insideCoverage(result.fix.point)) setGoStart(goHereStart(result.fix.point));
+    // A start missing because the last fix was outside the map takes this one too (goOutsideLooksAgain).
+    const startFollows = goStartRef.current.kind === "here" || goOutsideLooksAgain(goStartRef.current);
+    if (startFollows && pointsRef.current.length === 0 && insideCoverage(result.fix.point)) setGoStart(goHereStart(result.fix.point));
     if (!insideCoverage(result.fix.point)) setNotice(LOCATION_OUTSIDE);
-    else announceExtra(t("The map is at your location."));
+    else {
+      setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
+      announceExtra(t("The map is at your location."));
+    }
     flyToInView(result.fix.point, 15);
   };
   // A ride type chip (Go's quick three, or the Ride sheet's): as the ride type dialog picks one.
@@ -8536,6 +8575,7 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
               <h2 id="home-offer-heading" className="visually-hidden">

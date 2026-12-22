@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { StationLineTime, StationLive, StationTimes } from "./api.ts";
 import {
   SCHEDULED_WORD,
+  ARRIVALS_TTL_MS,
   TIMES_TTL_MS,
   cachedStationTimes,
   clearStationTimes,
@@ -106,6 +107,23 @@ test("a station's times are asked for once a minute, and none where the server h
   clearStationTimes();
   const odd = async () => new Response(JSON.stringify({ lines: [{ kind: "soon" }] }), { status: 200 });
   assert.equal(await requestStationTimes(point, { fetchImpl: odd, nowMs: 0 }), null);
+  clearStationTimes();
+});
+
+test("an answer with live arrivals is asked for again after 15 s, as the server lets the browser keep it", async () => {
+  clearStationTimes();
+  const asked: string[] = [];
+  const answer = { service_day: "2026-10-12", source: "scheduled", lines: [line({})], arrivals: [{ system: "Ride On", line: "46", toward: null, minutes: [3], at: [1000], times: ["5:42 pm"], credit: "Data: Ride On" }] };
+  const ok = async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify(answer), { status: 200 });
+  };
+  const point: [number, number] = [-77.12, 39.05];
+  await requestStationTimes(point, { fetchImpl: ok, nowMs: 0, bus: true });
+  assert.notEqual(cachedStationTimes(point, ARRIVALS_TTL_MS - 1, true), undefined);
+  assert.equal(cachedStationTimes(point, ARRIVALS_TTL_MS + 1, true), undefined);
+  await requestStationTimes(point, { fetchImpl: ok, nowMs: ARRIVALS_TTL_MS + 1, bus: true });
+  assert.equal(asked.length, 2);
   clearStationTimes();
 });
 

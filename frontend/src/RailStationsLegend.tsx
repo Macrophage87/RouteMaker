@@ -71,8 +71,17 @@ export function RailStationsLegend() {
         <Row label={t("Several lines: one slice each")}>
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
         </Row>
-        <Row label={t("Bus stop (ring)")}>
-          <circle cx="8" cy="8" r="4" style={{ ...RING, fill: "var(--bg)" }} strokeWidth="2" />
+        <Row label={t("Bus stop")}>
+          {/* The map's bus tile (transitStops.ts busIcon), its tile the theme's ring and its bus the panel. */}
+          <rect x="0" y="0" width="16" height="16" rx="3.5" style={{ fill: "var(--rail-ring)" }} />
+          <g style={{ fill: "var(--bg)" }}>
+            <path
+              fillRule="evenodd"
+              d="M4.8 2.4h6.4a1.4 1.4 0 0 1 1.4 1.4V12H3.4V3.8a1.4 1.4 0 0 1 1.4-1.4ZM4.6 4.4h6.8v3.4H4.6ZM5.6 3.1h4.8v.7H5.6ZM5.4 9.1a.8.8 0 1 0 0 1.6.8.8 0 1 0 0-1.6ZM10.6 9.1a.8.8 0 1 0 0 1.6.8.8 0 1 0 0-1.6Z"
+            />
+            <rect x="4.2" y="11" width="2" height="2.6" rx="0.6" />
+            <rect x="9.8" y="11" width="2" height="2.6" rx="0.6" />
+          </g>
         </Row>
         <Row label={t("Elevator, the way in with a bike (street zoom)")}>
           <rect x="0.5" y="0.5" width="15" height="15" fill={OUTLINE} stroke="#fff" />

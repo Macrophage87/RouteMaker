@@ -192,6 +192,13 @@ R_PACKS = {
 Maryland, Central Virginia, Shenandoah Valley, Western Maryland and West
 Virginia, Greater Pittsburgh and Southwest Florida), where you download or delete one area or all of them.""",
          """opens a map of the six areas, where you download, update or delete one area or all of them.""", 1),
+        # Updating by itself on Wi-Fi, asking elsewhere (the owner, 2026-12-20: "We should automatically update over
+        # wifi, or at least prompt for an update if out of date"; frontend/src/lib/regionPack.ts packUpdateWay).
+        ("""in the background about twice a day (our default), and downloads only an area that changed; never on mobile data or
+with a data saver on, where the browser says so, though opening Settings still updates them.""",
+         """in the background about twice a day (our default), and downloads only an area that changed, on Wi-Fi or a computer.
+On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
+instead, with Update; Close hides it until a newer map.""", 1),
     ],
 }
 

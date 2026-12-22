@@ -645,3 +645,68 @@ def test_the_full_notes_are_the_merged_release_pr_else_the_file_at_the_tag(monke
 
     monkeypatch.setattr(fresh.urllib.request, "urlopen", down)
     assert fresh.full_notes_url("v0.22.0") == at_tag
+
+
+# --- a map release's notes (map-changelog; the owner, 2026-12-22) ---
+
+MAP_BUILD = "20261218T135804Z"
+
+
+def test_a_maps_notes_post_once_with_its_day_and_data_link(changelog_dir, monkeypatch) -> None:
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    notes = changelog_dir / f"{MAP_BUILD}.md"
+    notes.write_text("RouteMaker map, December 18, 2026\n- The map reaches Pittsburgh\n")
+    data = "https://github.com/Macrophage87/RouteMaker/releases/tag/data-2026-12-18"
+    args = ("map-changelog", MAP_BUILD, str(notes), "--live-date", "2026-12-20", "--data", data)
+    fake = FakeChannel()
+    assert run(changelog_dir, fake, *args) == 0
+    assert fake.posted() == [
+        "**RouteMaker map of December 18, 2026 is on beta**\n"
+        "Live on beta Sunday, December 20, 2026\n"
+        "- The map reaches Pittsburgh\n"
+        f"Download the map's data: <{data}>"
+    ]
+    # Posted already (on another day): nothing again.
+    again = FakeChannel([{"id": "1", "author": {"id": BOT}, "content": fake.posted()[0]}])
+    assert run(changelog_dir, again, "map-changelog", MAP_BUILD, str(notes)) == 0
+    assert again.posted() == []
+
+
+def test_a_release_post_and_a_map_post_never_count_for_each_other(
+    changelog_dir, monkeypatch
+) -> None:
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    notes = changelog_dir / f"{MAP_BUILD}.md"
+    notes.write_text("- A quieter map\n")
+    history = [
+        {"id": "1", "author": {"id": BOT}, "content": "**RouteMaker v0.45.0 is on beta**\n- x"},
+        {"id": "2", "author": {"id": BOT}, "content": "- A quieter map"},
+    ]
+    fake = FakeChannel(history)
+    assert run(changelog_dir, fake, "map-changelog", MAP_BUILD, str(notes)) == 0
+    assert len(fake.posted()) == 1
+    # The release's own post stops at the map's title.
+    release = changelog_dir / "v0.46.0.md"
+    release.write_text("- A quieter map\n")
+    history = [
+        {"id": "1", "author": {"id": BOT}, "content": "**RouteMaker v0.46.0 is on beta**"},
+        {"id": "2", "author": {"id": BOT}, "content": fake.posted()[0]},
+    ]
+    later = FakeChannel(history)
+    assert run(changelog_dir, later, "changelog", "v0.46.0", str(release), "--full-notes", "") == 0
+    assert later.posted() == ["**RouteMaker v0.46.0 is on beta**\n- A quieter map"]
+
+
+@pytest.mark.parametrize("build", ["v0.45.0", "2026-12-18", "20261218T135804"])
+def test_a_map_is_named_by_its_build_id(changelog_dir, build, capsys) -> None:
+    notes = changelog_dir / "map.md"
+    notes.write_text("- x\n")
+    assert run(changelog_dir, FakeChannel(), "map-changelog", build, str(notes)) == 2
+    assert "build id" in capsys.readouterr().err
+
+
+def test_a_map_without_its_notes_posts_nothing(changelog_dir, capsys) -> None:
+    fake = FakeChannel()
+    missing = str(changelog_dir / "none.md")
+    assert run(changelog_dir, fake, "map-changelog", MAP_BUILD, missing) == 2
+    assert fake.posted() == [] and "no map notes" in capsys.readouterr().err

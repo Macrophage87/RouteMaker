@@ -14,7 +14,7 @@
     {"name": "Sugarloaf Mountain", "setting": "rural", "lon": -77.3950, "lat": 39.2620, "dc": false, "names": {"state": "Maryland", "county": "Frederick County", "city": ""}, "report311": "frederick"},
     {"name": "Jug Bay, Patuxent River Park", "setting": "rural", "lon": -76.7080, "lat": 38.7730, "dc": false, "names": {"state": "Maryland", "county": "Prince George's County", "city": ""}, "report311": "pg"},
     {"name": "Purcellville", "setting": "rural", "lon": -77.7150, "lat": 39.1370, "dc": false, "names": {"state": "Virginia", "county": "Loudoun County", "city": "Purcellville"}, "report311": "va"},
-    {"name": "Harpers Ferry", "setting": "rural", "lon": -77.7400, "lat": 39.3250, "dc": false, "names": {"state": "West Virginia", "county": "Jefferson County", "city": "Harpers Ferry"}, "report311": null}
+    {"name": "Harpers Ferry", "setting": "rural", "lon": -77.7400, "lat": 39.3250, "dc": false, "names": {"state": "West Virginia", "county": "Jefferson County", "city": "Harpers Ferry"}, "report311": "wv"}
   ],
   "outside": [
     {"name": "Philadelphia", "lon": -75.1652, "lat": 39.9526},
