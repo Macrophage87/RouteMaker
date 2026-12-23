@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { KeptRange, PrefetchResult } from "./corridor.ts";
+import { fakeLockManager } from "../testSupport/lockManager.ts";
 import { LAST_RIDE_ID, type KeptRoute } from "./offlineRoutes.ts";
-import { keepLastRide, keepRoute, keptLocks, lastRideAdopter, removeKept, setKeptDeps, sweepKept, type KeptStore, type LockManagerLike, type MapKeeping } from "./offlineKeep.ts";
+import { keepLastRide, keepRoute, keptLocks, lastRideAdopter, removeKept, setKeptDeps, sweepKept, type KeptStore, type MapKeeping } from "./offlineKeep.ts";
 
 function memoryStore() {
   const records = new Map<string, KeptRoute>();
@@ -30,41 +31,6 @@ function memoryStore() {
     hasBucket: async () => tiles.size > 0,
   };
   return { store, records, tiles, ranges };
-}
-
-/** Web Locks for one name: shared holders together, an exclusive one alone, granted in request order. */
-function fakeLockManager(): LockManagerLike {
-  let shared = 0;
-  let exclusive = false;
-  const queue: { mode: "shared" | "exclusive"; start: () => void }[] = [];
-  const pump = () => {
-    while (queue.length) {
-      const next = queue[0];
-      if (next.mode === "exclusive" ? shared > 0 || exclusive : exclusive) return;
-      if (next.mode === "exclusive") exclusive = true;
-      else shared += 1;
-      queue.shift();
-      next.start();
-    }
-  };
-  return {
-    request<T>(_name: string, { mode }: { mode: "shared" | "exclusive" }, callback: () => Promise<T>): Promise<T> {
-      return new Promise<T>((resolve, reject) => {
-        queue.push({
-          mode,
-          start: () =>
-            void callback()
-              .then(resolve, reject)
-              .finally(() => {
-                if (mode === "exclusive") exclusive = false;
-                else shared -= 1;
-                pump();
-              }),
-        });
-        pump();
-      });
-    },
-  };
 }
 
 const RESULT: PrefetchResult = { kept: 2, failed: 0, total: 2, stress: { kept: 2, total: 2 }, base: { kept: 0, total: 0 }, capped: false, stopped: false };

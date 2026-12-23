@@ -4950,7 +4950,8 @@ prints one on every run once the pin is more than 45 days old, which is the cue
 for the refresh above. A day named with `--build` that is gone still fails. Caddy reads
 the files per request, so nothing is restarted: the next request gets the new
 archive, and `Cache-Control: no-cache` on it means browsers revalidate rather
-than mixing old and new byte ranges. The glyphs and sprites change only when
+than mixing old and new byte ranges. A route a rider kept for offline shows the old
+archive with no signal until it is kept again. The glyphs and sprites change only when
 `ASSETS_COMMIT` is bumped. There is no lock: two runs at once over the same
 directory delete each other's work directory, which the future worker job has
 to prevent.

@@ -3,8 +3,9 @@
  * the pure part is lib/offlineRoutes.ts, the keeping itself lib/offlineKeep.ts):
  *
  * - IndexedDB, database OFFLINE_DB: `routes` (one record per kept route: the plan, its API answer,
- *   the tiles and ranges it uses) and `ranges` (the base map's byte ranges, keyed "offset:length",
- *   with the archive's ETag, as the ride's corridor keeps them).
+ *   the tiles and ranges it uses) and `ranges` (the base map's byte ranges, keyed "offset:length" and
+ *   the archive's ETag, so routes kept before and after the file was replaced each have their own; those
+ *   kept before v0.49.0 are keyed "offset:length" alone).
  * - Cache Storage, bucket OFFLINE_BUCKET: the stress tiles, the style's glyphs and its sprite, by URL.
  *   The service worker reads the glyphs and sprite from it (src/sw/swCore.mjs, the "kept" rule); the
  *   page's stress protocol reads the tiles (corridorStore.ts `corridorStress`).
@@ -104,13 +105,34 @@ export function anyKept(): boolean {
 
 // ---- The base map's ranges -------------------------------------------------------------------------
 
-/** The kept ranges, for the archive's source when the network fails (corridor.ts CorridorSource `fallback`). */
+/** The base map file's first piece, which every reader of it asks for first (pmtiles). */
+const HEADER = "0:16384";
+
+/** A range as this store keeps it: its key names the file (its ETag) too. */
+export function ofFile(range: KeptRange): KeptRange {
+  return { ...range, key: `${range.key} ${range.etag}` };
+}
+
+/** The header of each base map file a kept route has pieces of, the last kept first. */
+export async function keptHeaders(): Promise<KeptRange[]> {
+  if (!anyKept()) return [];
+  const all = await run<(KeptRange & { at?: number })[]>("ranges", "readonly", (s) => s.getAll(IDBKeyRange.bound(HEADER, `${HEADER} \uffff`)));
+  return all.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+}
+
+/**
+ * The kept ranges, for the archive's source when the network fails (corridor.ts CorridorSource `fallback`): of the file
+ * with this ETag, or, for the header asked with none, of the file kept last.
+ */
 export const keptRanges: Pick<RangeStore, "get"> = {
-  async get(key: string): Promise<KeptRange | undefined> {
+  async get(key: string, etag?: string): Promise<KeptRange | undefined> {
     // With nothing kept, the database is not opened: a first open takes about a second, and a base map
     // refusal held back that long keeps MapLibre's style from loading (DEVELOPMENT, N5).
     if (!anyKept()) return undefined;
-    return run<KeptRange | undefined>("ranges", "readonly", (s) => s.get(key) as IDBRequest<KeptRange | undefined>);
+    if (etag === undefined) return (await keptHeaders())[0];
+    const read = (name: string) => run<KeptRange | undefined>("ranges", "readonly", (s) => s.get(name) as IDBRequest<KeptRange | undefined>);
+    const kept = (await read(`${key} ${etag}`)) ?? (await read(key));
+    return kept?.etag === etag ? kept : undefined;
   },
 };
 
@@ -135,7 +157,7 @@ export async function hasBucket(): Promise<boolean> {
 }
 
 export async function putRange(range: KeptRange): Promise<void> {
-  await run("ranges", "readwrite", (s) => s.put(range));
+  await run("ranges", "readwrite", (s) => s.put({ ...range, at: Date.now() }));
 }
 
 export async function deleteRanges(keys: readonly string[]): Promise<void> {

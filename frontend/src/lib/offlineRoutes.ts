@@ -45,7 +45,7 @@ export interface KeptRoute<Answer = unknown> {
   answer: Answer;
   /** The Cache Storage entries it uses (stress tiles, glyphs, sprite), by URL. */
   tiles: string[];
-  /** The base map's byte ranges it uses, by key ("offset:length"). */
+  /** The base map's byte ranges it uses, by key ("offset:length" and the file's ETag). */
   ranges: string[];
   /** About how many bytes its own fetches added. */
   bytes: number;

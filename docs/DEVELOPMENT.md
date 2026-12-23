@@ -10066,8 +10066,8 @@ ride and Settings' Open use the same key (Open keeps the ride size set now). The
 tile and range before it is written (`progressSaver` writes the record every 2 s and at the end), and
 keeping a plan again starts from what its record named (`keptRecord`). Tiles are shared between routes,
 so the Web Locks lock `routemaker-kept` orders every tab: a keep and a hand-on hold it shared for their
-whole run, the final record write included; Remove's freeing, the last ride's replacement and
-`sweepKept` (what no record names, after a Remove and 20 s after load) take it exclusive and work out
+whole run, the final record write included; Remove's freeing, a keep's of its older ranges, the last
+ride's replacement and `sweepKept` (what no record names, after a Remove and 20 s after load) take it exclusive and work out
 what to free only once they hold it. Remove deletes the record at once and frees later; Remove of the
 route being kept stops that keep and waits for it first (and that keep's press stays quiet). Whatever
 decides what to free reads the list strictly (`listKeptOrThrow`): iOS drops the IndexedDB connection
@@ -10081,8 +10081,15 @@ In the installed app (465a) the last ride's route is kept automatically: at End 
 ride stops keeping at once and runs the hand-on inside the clears' chain, so a quick Start ride waits for
 it and is never stopped by the old ride's clear. The hand-on is bound to its ride's record (the savedAt
 taken at Start ride) and adopts nothing into a next ride's record that got there first.
+Each range is kept under its place and the archive's ETag, so routes kept before and after `region.pmtiles`
+is replaced each keep their own file's (v0.49.0; before, the new file's header took the old one's place and the
+older routes' base map was blank with no signal; ranges kept then, keyed by place alone, are still read). A route
+moves to the new file when it is kept again, or ridden (the last ride). Once a keep has got all it asked for,
+`freeOlder` frees the ranges of its record that it did not use and no other route names, in the same exclusive lock
+as Remove, with or without Web Locks.
 Reading back: `CorridorSource` takes a read-only `fallback` (the kept ranges), consulted only when the
-network fails; `corridorStress.kept` reads the ride's copy and then the kept routes'. When a plan
+network fails, and `basemapArchive` then asks the other files the kept routes have pieces of
+(`KeptRoutesArchive`); `corridorStress.kept` reads the ride's copy and then the kept routes'. When a plan
 request fails with a network error, App's scheduler answers from the kept route with a notice that it
 may be out of date (`offlineRouteNotice`); a planner error is shown as usual. Settings lists them
 (`KeptRoutes`) with Open and Remove; Remove frees only the tiles and ranges no other kept route uses
