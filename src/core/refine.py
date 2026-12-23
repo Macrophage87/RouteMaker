@@ -6450,7 +6450,7 @@ def corridor_first(
         info["limited"] = "memory"
         return trip, info
     if not _corridor_read.acquire(blocking=False):
-        info["limited"] = "busy"
+        info["limited"] = "corridor_read"
         return trip, info
     try:
         corridors, best = _corridors(trip, ctx, start, end, stop_at)
@@ -6520,7 +6520,7 @@ def _corridors(trip: dict, ctx: Context, start, end, stop_at: float):
         timeout_s=min(CORRIDOR_TABLE_TIMEOUT_S, max(0.1, stop_at - routing.clock())),
         avoid_winding=ctx.avoid_gravel,
     )
-    stats = {"ways": len(lines), "capped": getattr(lines, "capped", False)}
+    stats = {"ways": len(lines), "capped": lines.capped}
     try:
         corridors = trailseek.midline_corridors(
             lines, start, end, shape, band, stop_at=stop_at, clock=_cancellable_clock, stats=stats

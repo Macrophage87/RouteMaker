@@ -5856,7 +5856,7 @@ class TestCorridorFirst:
         asked: list = []
         monkeypatch.setattr(refine, "analyse", lambda trip, ctx, deadline, **kw: reads["o"])
         monkeypatch.setattr(routing, "decode_polyline6", lambda shape: [])
-        monkeypatch.setattr(trailseek, "midline_segments", lambda *a, **kw: [])
+        monkeypatch.setattr(trailseek, "midline_segments", lambda *a, **kw: trailseek.MidLines([]))
         monkeypatch.setattr(refine.ratelimit, "memory_tight", lambda: False)
         found = [
             trailseek.MidCorridor(via, 0.0, 20_000.0 - i)
@@ -5931,7 +5931,7 @@ class TestCorridorFirst:
         monkeypatch.setattr(refine.ratelimit, "memory_tight", lambda: False)
         with refine._corridor_read:
             _kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
-        assert asked == [] and info["limited"] == "busy"
+        assert asked == [] and info["limited"] == "corridor_read"
         # Given back after a read that failed too.
         monkeypatch.setattr(trailseek, "midline_segments", lambda *a, **kw: 1 / 0)
         _kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))

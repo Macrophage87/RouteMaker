@@ -680,8 +680,11 @@ MEMORY_FILES = (
         "total_rss",
     ),
 )
-# Past this share of its limit the container's memory is tight (our default, unmeasured).
-MEMORY_TIGHT_SHARE = 0.75
+# Past this share of its limit the container's memory is tight (our default, unmeasured). The
+# OOM killer acts on the container's total, so that is what is read. Not lower: beta's api sat
+# near 76% with its six workers holding memory from earlier plans (2026-12-23), so 75% would
+# have kept the corridor read and the far look off most of the time.
+MEMORY_TIGHT_SHARE = 0.9
 
 
 def memory_tight() -> bool:

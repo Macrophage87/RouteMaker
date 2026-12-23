@@ -853,7 +853,9 @@ CORRIDOR_GAP_M = 1_000.0
 CORRIDOR_MAX = 3
 # - the table read: only the middle's window, this far along the line either side of it, and at
 #   most this many ways, the nearest the middle first (the whole band held 30,000 ways in a
-#   pure-Python graph of about 190 MB, measured on synthetic ways);
+#   pure-Python graph of about 190 MB, measured on synthetic ways; the window's rows and graph
+#   take about 150 bytes a vertex, about 60 MB at this cap for ways of 35 vertices on average,
+#   measured on synthetic ways, `tests/test_trailseek.py`);
 CORRIDOR_READ_RUN_M = 12_000.0
 CORRIDOR_MAX_SEGMENTS = 12_000
 # - a calm way's vertices kept as nodes of the search: its ends, where it meets another way, and
@@ -973,7 +975,7 @@ class _MidNetwork:
     """The calm ways as a compact graph (int nodes at the ways' ends, where they meet and every
     CORRIDOR_NODE_M), with links from each dead end to the nearest node of a few other networks
     ahead of it within CORRIDOR_LINK_M (CORRIDOR_LINK_COST a metre), and `crossings` of the
-    middle: (x, y, via, ends), `ends` the (node, metres) either side."""
+    middle: (x, y, via, ends), `ends` the (node, cost, link metres) either side."""
 
     def __init__(
         self,
@@ -1017,14 +1019,18 @@ class _MidNetwork:
                             self.adj[node].append((key, since))
                             self.adj[key].append((node, since))
                         for cx, cy, s in pending:
-                            self.crossings.append((cx, cy, (cx, cy), ((node, s), (key, since - s))))
+                            ends = ((node, s, 0.0), (key, since - s, 0.0))
+                            self.crossings.append((cx, cy, (cx, cy), ends))
                     node, since, pending = key, 0.0, []
                 px, py, pa = x, y, a
+        # Freed before the links' grid is built: about a quarter of the peak (measured).
         del seen
         self.root: dict[int, int] = {}
         for n in self.xy:
             for m, _length in self.adj.get(n, ()):
                 self._join(n, m)
+        # The links' node pairs (smaller first): their edges' metres are link metres.
+        self.linked: set[tuple[int, int]] = set()
         self.links = self._link(mid)
 
     def find(self, n: int) -> int:
@@ -1082,8 +1088,8 @@ class _MidNetwork:
                 if pair not in made:
                     made.add(pair)
                     joins.append((n, m, d))
-        del grid, roots
         for n, m, d in joins:
+            self.linked.add((min(n, m), max(n, m)))
             cost = d * CORRIDOR_LINK_COST
             self.adj[n].append((m, cost))
             self.adj[m].append((n, cost))
@@ -1094,7 +1100,8 @@ class _MidNetwork:
             if f is not None:
                 via = (ax, ay) if abs(sa) <= abs(sb) else (bx, by)
                 point = (ax + (bx - ax) * f, ay + (by - ay) * f)
-                self.crossings.append((*point, via, ((n, cost * f), (m, cost * (1 - f)))))
+                ends = ((n, cost * f, d * f), (m, cost * (1 - f), d * (1 - f)))
+                self.crossings.append((*point, via, ends))
         return len(joins)
 
 
@@ -1114,10 +1121,11 @@ def midline_corridors(
 
     One search from every crossing of the middle at once (each node of the calm ways is the
     nearest crossing's), over the calm ways and the short links between them (`_MidNetwork`),
-    kept to the cone CORRIDOR_CONE: a crossing's run is how far toward the start and toward the
-    end the nodes reached from it, or from another crossing of the same network within
-    CORRIDOR_GAP_M across, lie. `stats` is filled with how many each rule removed (counts
-    only). Past `stop_at` it raises SeekOutOfTime."""
+    kept to the cone CORRIDOR_CONE: a crossing's run (`run_m`) is how far toward the start and
+    toward the end, up to CORRIDOR_READ_RUN_M each way, the nodes reached from it lie. Its run
+    pooled with those of the same network's crossings within CORRIDOR_GAP_M across must give
+    CORRIDOR_MIN_RUN_M. `stats` is filled with how many each rule removed (counts only). Past
+    `stop_at` it raises SeekOutOfTime."""
     counts = stats if stats is not None else {}
     plane = Plane(start, end)
     if plane.span <= 0:
@@ -1131,37 +1139,50 @@ def midline_corridors(
         if abs(plane.across(x, y)) <= width:
             crossings.append((x, y, via, ends))
     counts["outside_band"] = len(network.crossings) - len(crossings)
-    heap: list[tuple[float, int, int]] = []
+    # Runs are counted only to the read's window (`midline_segments`), so the long ones tie at
+    # its edge and the one with fewer link metres (more of it calm way) goes first.
+    reach = min(mid, CORRIDOR_READ_RUN_M)
+    heap: list[tuple[float, int, int, float]] = []
     for index, (_x, _y, _via, ends) in enumerate(crossings):
-        for node, metres in ends:
-            heap.append((metres, index, node))
+        for node, metres, linked in ends:
+            heap.append((metres, index, node, linked))
     heapq.heapify(heap)
     toward_end = [0.0] * len(crossings)
     toward_start = [0.0] * len(crossings)
+    # The link metres on the way to each side's farthest node.
+    links_end = [0.0] * len(crossings)
+    links_start = [0.0] * len(crossings)
     settled: set[int] = set()
     while heap:
-        metres, index, node = heapq.heappop(heap)
+        metres, index, node, linked = heapq.heappop(heap)
         if node in settled:
             continue
         settled.add(node)
         if len(settled) % CLOCK_EVERY == 0:
             _check_time(stop_at, clock)
         gone = plane.along(*network.xy[node]) - mid
-        if gone > 0:
-            toward_end[index] = max(toward_end[index], min(gone, mid))
-        else:
-            toward_start[index] = max(toward_start[index], min(-gone, mid))
+        far, links = (toward_end, links_end) if gone > 0 else (toward_start, links_start)
+        got = min(abs(gone), reach)
+        if got > far[index]:
+            far[index], links[index] = got, linked
+        elif got == far[index]:
+            links[index] = min(links[index], linked)
         for other, length in network.adj[node]:
             reached = metres + length
             progress = abs(plane.along(*network.xy[other]) - mid)
             if other not in settled and reached <= CORRIDOR_CONE * progress + CORRIDOR_CONE_SLACK_M:
-                heapq.heappush(heap, (reached, index, other))
-    # Crossings of one network this close across are one corridor: each has the runs of all.
+                link = (min(node, other), max(node, other)) in network.linked
+                more = length / CORRIDOR_LINK_COST if link else 0.0
+                heapq.heappush(heap, (reached, index, other, linked + more))
+    # Each crossing is ranked by its own run (a calm stub linked to a trail is not the trail);
+    # crossings of one network this close across pool their runs only to pass the `short` test.
     across = [plane.across(x, y) for x, y, _via, _ends in crossings]
     roots = [network.find(ends[0][0]) for _x, _y, _via, ends in crossings]
     order = sorted(range(len(crossings)), key=across.__getitem__)
-    found = []
+    ranked = []
     for k, i in enumerate(order):
+        if k % CLOCK_EVERY == 0:
+            _check_time(stop_at, clock)
         near = []
         for step in (-1, 1):
             j = k
@@ -1169,17 +1190,18 @@ def midline_corridors(
                 if roots[order[j]] == roots[i]:
                     near.append(order[j])
                 j += step
-        run = max(toward_end[j] for j in near) + max(toward_start[j] for j in near)
-        found.append(MidCorridor(plane.lonlat(*crossings[i][2]), across[i], run))
-    del network, heap, settled
-    found.sort(key=lambda c: (-c.run_m, abs(c.across_m)))
+        pooled = max(toward_end[j] for j in near) + max(toward_start[j] for j in near)
+        own_run = toward_end[i] + toward_start[i]
+        corridor = MidCorridor(plane.lonlat(*crossings[i][2]), across[i], own_run)
+        ranked.append(((-own_run, links_end[i] + links_start[i], abs(across[i])), corridor, pooled))
+    ranked.sort(key=lambda r: r[0])
     own = [plane.across(x, y) for x, y in _mid_crossings([plane.xy(*p[:2]) for p in route], plane)]
     least = min(CORRIDOR_MIN_RUN_M, plane.span / 2)
     for name in ("short", "own_route", "same_corridor", "over_max"):
         counts[name] = 0
     chosen: list[MidCorridor] = []
-    for corridor in found:
-        if corridor.run_m < least:
+    for _rank, corridor, pooled in ranked:
+        if pooled < least:
             counts["short"] += 1
         elif any(abs(corridor.across_m - other) < CORRIDOR_GAP_M for other in own):
             counts["own_route"] += 1

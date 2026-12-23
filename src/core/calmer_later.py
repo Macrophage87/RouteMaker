@@ -347,7 +347,7 @@ def offer(
     if _store() is None:
         # Go's asks would reach other workers, which never see this one's memory.
         return answered
-    if far and not (limited == "time" or long) and ratelimit.memory_tight():
+    if far and ratelimit.memory_tight():
         # A far trip's extra look only where the container has memory to spare.
         logger.info("a later look for a far trip skipped: memory tight")
         return answered
