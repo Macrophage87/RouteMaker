@@ -28,8 +28,6 @@
 #                                  says "Updating" until done (see "The riders' status line")
 #   alert.sh send KEY ID MESSAGE   post MESSAGE unless KEY last posted the same ID (within a day)
 #   alert.sh note MESSAGE          post MESSAGE (no repeat check)
-# Alerts (send and failing checks) tag @everyone; $RM_STATE/alert-tag changes that ("none", or
-# a user as <@ID>). The daily post, clears and notes are untagged.
 #   alert.sh clear KEY MESSAGE     KEY is fine: post MESSAGE if KEY had posted, and forget it
 #   alert.sh heartbeat             ping HEALTHCHECK_PING_URL from the beta's .env (an off-host
 #                                  uptime check, such as Healthchecks.io), only while the api's
@@ -55,6 +53,9 @@
 #                                  posts "RouteMaker TAG is on beta" and FILE's text (the release's
 #                                  docs/releases/TAG.md), split at line ends to fit; once per tag,
 #                                  resuming where a failed pass stopped (exit 1 until all posted)
+#
+# Alerts tag @everyone; $RM_STATE/alert-tag changes that ("none", or a user as <@ID>). Routine
+# posts (QUIET_KEYS, a deploy that is only waiting or held), the daily post, clears and notes don't.
 #
 # With no webhook set, nothing is posted and every command still succeeds, so the release
 # agent's calls never fail a pass. Messages carry no secret and no rider's data: release tags,
@@ -162,13 +163,16 @@ post() { # text [tag]
 # GiB free" are the same failure at the next check, not a new one to post.
 same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16; }
 
-# Who an alert (send, or a failing check) tags: $RM_STATE/alert-tag's first line, else @everyone
-# (the owner, 2026-12-23: @everyone so a night alert reaches his phone). "none" tags no one; a
-# user is <@ID>. Daily posts, clears and notes never tag.
-alert_tag() {
+# Who an alert tags: $RM_STATE/alert-tag's first line, else @everyone (the owner, 2026-12-23, so
+# a night alert reaches his phone). "none" tags no one; a user is <@ID>.
+QUIET_KEYS=" scorecard scorecard-failed kept-db reports-live slow-plans "
+alert_tag() { # key id
 	local t=@everyone
-	[ -f "$RM_STATE/alert-tag" ] && t=$(head -n 1 "$RM_STATE/alert-tag" | tr -d '\r')
-	[ "$t" = none ] || printf '%s' "$t"
+	case "$QUIET_KEYS" in *" $1 "*) return 0 ;; esac
+	[ "$1" != deploy ] || case "$2" in waiting* | held* | interrupted* | disk) return 0 ;; esac
+	[ -f "$RM_STATE/alert-tag" ] && t=$(head -n 1 "$RM_STATE/alert-tag" | tr -d '\r' | xargs)
+	case "$t" in none) ;; @everyone | @here | "<@"[0-9!]*">") printf '%s' "$t" ;;
+	*) echo "alert: $RM_STATE/alert-tag holds an unknown tag; posting untagged" >&2 ;; esac
 }
 
 key_ok() { [[ $1 =~ ^[a-z0-9-]+$ ]] || die "a key is lower-case letters, digits and dashes ('$1')"; }
@@ -181,7 +185,7 @@ cmd_send() { # key id message
 	if [ -f "$file" ] && [ "$(head -n 1 "$file")" = "$2" ] && [ -z "$(find "$file" -mmin +"$REPEAT_MIN" 2>/dev/null)" ]; then
 		return 0
 	fi
-	if post "$3" "$(alert_tag)"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
+	if post "$3" "$(alert_tag "$1" "$2")"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
 	return 0
 }
 cmd_clear() { # key message

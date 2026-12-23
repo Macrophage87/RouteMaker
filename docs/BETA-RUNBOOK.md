@@ -1666,7 +1666,8 @@ What is posted, each as one short message starting "RouteMaker beta:":
   kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).
   No post means the timers or the webhook stopped.
 - **Tags**: alerts tag @everyone (the owner, 2026-12-23, so a night alert reaches his phone); the
-  daily post, clears and notes don't. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.
+  daily post, routine posts (scorecard, a deploy only waiting or held), clears and notes
+  don't. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.
 - **The riders' status line** (the owner, 2026-11-12: one line in Go and Plan, only while
   degraded). The release agent writes `$RM_DATA/status/status.json` as `{"state": "updating"}`
   from the moment it stops the api until its pass ends; the same check writes

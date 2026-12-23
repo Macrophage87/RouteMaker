@@ -230,6 +230,17 @@ def test_an_alert_tags_everyone_and_a_clear_does_not(box: Box) -> None:
     assert "@everyone" not in clear["content"] and clear["allowed_mentions"] == {"parse": []}
 
 
+def test_routine_posts_do_not_tag(box: Box) -> None:
+    box.hook()
+    box.run("send", "scorecard", "a", "what moved tonight")
+    box.run("send", "deploy", "waiting x", "waiting: for the backup")
+    box.run("send", "deploy", "failed x", "failed: smoke tests")
+    box.run("note", "deployed v1")
+    quiet1, quiet2, loud, note = (b["content"] for b in box.bodies())
+    assert not quiet1.startswith("@") and not quiet2.startswith("@") and not note.startswith("@")
+    assert loud.startswith("@everyone ")
+
+
 def test_the_alert_tag_can_be_a_user_or_none(box: Box) -> None:
     box.hook()
     (box.state / "alert-tag").write_text("<@31670787>\n")
@@ -1061,6 +1072,7 @@ def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
     assert box.run("daily", **env).returncode == 0
     (post,) = box.posts()
     assert post.startswith("RouteMaker beta: daily, last 24 h: OK\n"), post
+    assert box.bodies()[0]["content"] == post  # untagged
     assert "memory kills: none; api workers lost: 0 killed, 0 timed out" in post
     assert "backup: routemaker-20261223T070012Z.dump.age, 5 h old, 3 MB" in post
     assert "disk free: / 48 GiB" in post and "watch: 130 runs" in post
