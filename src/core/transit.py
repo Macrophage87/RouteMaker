@@ -62,11 +62,12 @@ elapsed time from GTFS's zero (noon less 12 hours), so times are right across da
 A pattern (one stop order of one route) has the median run time from its first stop to each
 later one per band of the service day (`BANDS`), and every trip's departure from its first stop.
 At a stop, the next departures of every pattern going on to the stop wanted are merged (same
-minute counted once). Where at least three come and every gap is at most `FREQUENT_MIN`, the wait
-is half the mean gap (a rider who does not time the trip); otherwise (a near pair before a long
-gap included) the wait is the time to the actual next departure, and the step says when the one
-after it leaves. A rider who would miss it is planned on the next one that can be caught; with
-none within the hour the trip is left out. A departure more than `MAX_WAIT_MIN` off is not offered.
+minute counted once). Where at least three come and every gap is at most `FREQUENT_MIN`, the wait is
+half the mean gap (a rider who does not time the trip); otherwise (a near pair before a long gap, or
+a first departure more than one gap away, included) the wait is the time to the actual next
+departure, and the step says when the one after it leaves. A rider who would miss it is planned on
+the next one that can be caught; with none within the hour the trip is left out. A departure more
+than `MAX_WAIT_MIN` off is not offered.
 On a long trip the cap grows with what riding the whole way costs (`wait_cap_min`), and so does
 how far a station may be from either end with your own bike (`station_reach_m`).
 
@@ -1616,6 +1617,14 @@ def headway(times) -> float:
     return sum(gaps) / len(gaps)
 
 
+def running_headway(minute: float, times) -> float:
+    """`headway` where the first of `times` is within one interval of `minute` (and a minute's
+    grace), as the station card has it (`_line_times`); else infinity: the service has not started
+    yet, and its first departure is waited for."""
+    every = headway(times)
+    return every if every < math.inf and min(times) - minute <= every + 1 else math.inf
+
+
 def typical_wait_min(minute: float, times) -> tuple[float, float | None]:
     """The wait on Metro's typical timetable, and the minutes between its trains: half the
     interval (the mean gap of the next few), or, before the first train or for the last, the
@@ -1683,7 +1692,7 @@ def _hop(minute: float, entries, typical: bool = False) -> Hop:
     best = None
     for group in _ride_groups(entries):
         times = sorted(t for deps, *_rest in group for t in deps)
-        every = headway(times)
+        every = running_headway(minute, times)
         if typical or every <= FREQUENT_MIN:
             wait = typical_wait_min(minute, times)[0] if typical else every / 2.0
             cost = wait + _expected_ride(group, times) / 60.0
@@ -1696,7 +1705,7 @@ def _hop(minute: float, entries, typical: bool = False) -> Hop:
     first = min(entries, key=lambda e: (e[0][0] + e[1] / 60.0, e[2].index))
     deps, ride, pattern, pos, later = first
     path = pattern.stops[pos : later + 1]
-    every = headway(times)
+    every = running_headway(minute, times)
     if typical or every <= FREQUENT_MIN:
         routes = tuple(sorted({e[2].route for e in entries}))
         ride = _expected_ride(entries, times)
