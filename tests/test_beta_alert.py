@@ -132,7 +132,8 @@ class Box:
         return [json.loads(line) for line in path.read_text().splitlines() if line]
 
     def posts(self) -> list[str]:
-        return [body["content"] for body in self.bodies()]
+        """Posted texts without the leading @everyone tag (tag tests read bodies)."""
+        return [body["content"].removeprefix("@everyone ") for body in self.bodies()]
 
 
 @pytest.fixture
@@ -214,6 +215,43 @@ def test_watch_posts_a_failure_seen_twice_then_the_recovery(box: Box) -> None:
     (box.tmp / "smoke-fails").unlink()
     box.run("watch")
     assert box.posts()[-1] == "RouteMaker beta: working again: the local smoke tests pass"
+
+
+def test_an_alert_tags_everyone_and_a_clear_does_not(box: Box) -> None:
+    box.hook()
+    (box.tmp / "ops-fails").write_text("transit: the schedule runs out on 2026-11-27\n")
+    box.run("watch")
+    box.run("watch")
+    (box.tmp / "ops-fails").unlink()
+    box.run("watch")
+    alert, clear = box.bodies()
+    assert alert["content"].startswith("@everyone RouteMaker beta: check_operations reports:")
+    assert alert["allowed_mentions"] == {"parse": ["everyone"]}
+    assert "@everyone" not in clear["content"] and clear["allowed_mentions"] == {"parse": []}
+
+
+def test_routine_posts_do_not_tag(box: Box) -> None:
+    box.hook()
+    box.run("send", "scorecard", "a", "what moved tonight")
+    box.run("send", "deploy", "waiting x", "waiting: for the backup")
+    box.run("send", "deploy", "failed x", "failed: smoke tests")
+    box.run("note", "deployed v1")
+    quiet1, quiet2, loud, note = (b["content"] for b in box.bodies())
+    assert not quiet1.startswith("@") and not quiet2.startswith("@") and not note.startswith("@")
+    assert loud.startswith("@everyone ")
+
+
+def test_the_alert_tag_can_be_a_user_or_none(box: Box) -> None:
+    box.hook()
+    (box.state / "alert-tag").write_text("<@31670787>\n")
+    box.run("send", "disk", "a", "disk low")
+    (box.state / "alert-tag").write_text("none\n")
+    box.run("send", "cert", "b", "cert soon")
+    user, untagged = box.bodies()
+    assert user["content"] == "<@31670787> RouteMaker beta: disk low"
+    assert user["allowed_mentions"] == {"parse": [], "users": ["31670787"]}
+    assert untagged["content"] == "RouteMaker beta: cert soon"
+    assert untagged["allowed_mentions"] == {"parse": []}
 
 
 def test_watch_posts_what_check_operations_reports(box: Box) -> None:
@@ -1034,6 +1072,7 @@ def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
     assert box.run("daily", **env).returncode == 0
     (post,) = box.posts()
     assert post.startswith("RouteMaker beta: daily, last 24 h: OK\n"), post
+    assert box.bodies()[0]["content"] == post  # untagged
     assert "memory kills: none; api workers lost: 0 killed, 0 timed out" in post
     assert "backup: routemaker-20261223T070012Z.dump.age, 5 h old, 3 MB" in post
     assert "disk free: / 48 GiB" in post and "watch: 130 runs" in post

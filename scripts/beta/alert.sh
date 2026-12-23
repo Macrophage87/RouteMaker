@@ -54,6 +54,9 @@
 #                                  docs/releases/TAG.md), split at line ends to fit; once per tag,
 #                                  resuming where a failed pass stopped (exit 1 until all posted)
 #
+# Alerts tag @everyone; $RM_STATE/alert-tag changes that ("none", or a user as <@ID>). Routine
+# posts (QUIET_KEYS, a deploy that is only waiting or held), the daily post, clears and notes don't.
+#
 # With no webhook set, nothing is posted and every command still succeeds, so the release
 # agent's calls never fail a pass. Messages carry no secret and no rider's data: release tags,
 # step names, the smoke tests' PASS/FAIL lines and check_operations' own report. Release notes are
@@ -125,13 +128,20 @@ post_to() { # file setter text
 	[ -n "$url" ] || { echo "alert: no webhook set (alert.sh $2); not posted: ${3%%$'\n'*}"; return 3; }
 	good_webhook "$url" || { echo "alert: $1 does not hold a plain https:// address; not posted" >&2; return 3; }
 	body=$(mktemp)
-	# allowed_mentions: no @everyone or role ping, whatever a message happens to contain.
-	ALERT_TEXT=$3 ALERT_MAX=$MAX_CHARS PYTHONUTF8=1 "$py" -c '
-import json, os, sys
-text, limit = os.environ["ALERT_TEXT"], int(os.environ["ALERT_MAX"])
+	# allowed_mentions: only the tag put in front here pings, whatever a message happens to contain.
+	ALERT_TEXT=$3 ALERT_TAG=${4:-} ALERT_MAX=$MAX_CHARS PYTHONUTF8=1 "$py" -c '
+import json, os, re, sys
+text, tag, limit = os.environ["ALERT_TEXT"], os.environ["ALERT_TAG"], int(os.environ["ALERT_MAX"])
 if len(text) > limit:
     text = text[:limit] + "..."
-json.dump({"content": text, "allowed_mentions": {"parse": []}}, sys.stdout)' >"$body" ||
+allowed = {"parse": []}
+if tag in ("@everyone", "@here"):
+    allowed = {"parse": ["everyone"]}
+elif re.fullmatch(r"<@!?[0-9]+>", tag):
+    allowed = {"parse": [], "users": [re.sub(r"[^0-9]", "", tag)]}
+else:
+    tag = ""
+json.dump({"content": (tag + " " + text) if tag else text, "allowed_mentions": allowed}, sys.stdout)' >"$body" ||
 		{ rm -f "$body"; echo "alert: could not build the message" >&2; return 3; }
 	code=$(printf 'url = "%s"\n' "$url" | "${CURL:-curl}" -K - -sS --max-time 20 -o /dev/null -w '%{http_code}' \
 		-H 'Content-Type: application/json' --data-binary "@$body" 2>/dev/null) || code=000
@@ -142,9 +152,9 @@ json.dump({"content": text, "allowed_mentions": {"parse": []}}, sys.stdout)' >"$
 }
 # The owner's channel: a message that cannot be sent at all (no webhook yet) counts as done, so
 # the repeat checks and the agent behave as they did before alerts were set up.
-post() {
+post() { # text [tag]
 	local rc
-	post_to "$hook_file" set-webhook "RouteMaker beta: $1"; rc=$?
+	post_to "$hook_file" set-webhook "RouteMaker beta: $1" "${2:-}"; rc=$?
 	[ "$rc" != 3 ] || return 0
 	return "$rc"
 }
@@ -152,6 +162,18 @@ post() {
 # A failure's repeat-check id: its words without their numbers, so "running for 610s" and "12
 # GiB free" are the same failure at the next check, not a new one to post.
 same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16; }
+
+# Who an alert tags: $RM_STATE/alert-tag's first line, else @everyone (the owner, 2026-12-23, so
+# a night alert reaches his phone). "none" tags no one; a user is <@ID>.
+QUIET_KEYS=" scorecard scorecard-failed kept-db reports-live slow-plans "
+alert_tag() { # key id
+	local t=@everyone
+	case "$QUIET_KEYS" in *" $1 "*) return 0 ;; esac
+	[ "$1" != deploy ] || case "$2" in waiting* | held* | interrupted* | disk) return 0 ;; esac
+	[ -f "$RM_STATE/alert-tag" ] && t=$(head -n 1 "$RM_STATE/alert-tag" | tr -d '\r' | xargs)
+	case "$t" in none) ;; @everyone | @here | "<@"[0-9!]*">") printf '%s' "$t" ;;
+	*) echo "alert: $RM_STATE/alert-tag holds an unknown tag; posting untagged" >&2 ;; esac
+}
 
 key_ok() { [[ $1 =~ ^[a-z0-9-]+$ ]] || die "a key is lower-case letters, digits and dashes ('$1')"; }
 
@@ -163,7 +185,7 @@ cmd_send() { # key id message
 	if [ -f "$file" ] && [ "$(head -n 1 "$file")" = "$2" ] && [ -z "$(find "$file" -mmin +"$REPEAT_MIN" 2>/dev/null)" ]; then
 		return 0
 	fi
-	if post "$3"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
+	if post "$3" "$(alert_tag "$1" "$2")"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
 	return 0
 }
 cmd_clear() { # key message
