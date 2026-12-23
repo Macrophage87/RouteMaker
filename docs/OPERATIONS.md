@@ -4457,6 +4457,10 @@ area goes on, add its closure sources:
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
 
+Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
+`tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
+fails is a rule that still has only the older areas in mind.
+
 The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
 mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
 managers of the places its mountain-bike trails lie in (`tests/test_more_links.py` fails on an
