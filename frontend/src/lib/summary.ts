@@ -14,7 +14,7 @@ function ceilingTimes(ceilingM: number, targetM: number): number {
 }
 import { detour, pathLengthM, type LonLat } from "./geo.ts";
 import { LOOP_START_NAME, loopNote } from "./loop.ts";
-import { VIA_MARKS, namePoints, type PointNaming } from "./pointKinds.ts";
+import { VIA_MARKS, namePoints, pointNoted } from "./pointKinds.ts";
 import { mtbSaid } from "./mtbMode.ts";
 import { roadBikeNote } from "./roadBike.ts";
 import { barrierNote } from "./barriers.ts";
@@ -416,14 +416,6 @@ export function movedPointsNote(route: Pick<RouteResponse, "moved_points" | "poi
   // Each point as the points list and the map name it.
   const names = namePoints(points, VIA_MARKS.isVia, !!route.loop);
   return noted.map(({ index, note }) => pointNoted(names[index], index, note)).join(" ");
-}
-
-/** "End: <note>", "Stop 2: <note>", "Start: <note>", in the app's language (the v0.15.0 end review). */
-function pointNoted(point: PointNaming | undefined, index: number, note: string): string {
-  if (point?.role === "start") return t("Start: {note}", { note });
-  if (point?.role === "end") return t("End: {note}", { note });
-  if (point?.role === "via") return t("Via point: {note}", { note });
-  return t("Stop {number}: {note}", { number: point?.number ?? index, note });
 }
 
 /**

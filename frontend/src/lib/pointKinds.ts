@@ -336,6 +336,14 @@ export function namePoints(points: readonly LonLat[], isVia: (p: LonLat) => bool
   });
 }
 
+/** "End: <note>", "Stop 2: <note>", "Start: <note>", in the app's language (the v0.15.0 end review). */
+export function pointNoted(point: PointNaming | undefined, index: number, note: string): string {
+  if (point?.role === "start") return t("Start: {note}", { note });
+  if (point?.role === "end") return t("End: {note}", { note });
+  if (point?.role === "via") return t("Via point: {note}", { note });
+  return t("Stop {number}: {note}", { number: point?.number ?? index, note });
+}
+
 /**
  * The points between the ends counted by kind, for Go's route card (Stephen 2026-10-27: a saved commute read
  * "4 stops" when its middle points were via points, which are handled differently): "1 stop · 3 via points",

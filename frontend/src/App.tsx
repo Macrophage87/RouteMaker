@@ -1886,10 +1886,10 @@ export function App() {
       const own = ownHashOpen.current;
       ownHashOpen.current = false;
       const linked = own ? null : secretFrom(window.location.hash);
-      if (!own) forgetOpenRoute();
       groupSecretOwn.current = linked === null;
       setGroupSecret(linked ?? newRideSecret());
       ownSecrets.current!.forget();
+      if (!own) forgetOpenRoute();
       editedFrom.current = null;
       setConfirmedKm(null);
       // Another plan: undo does not reach back into the one before it.
