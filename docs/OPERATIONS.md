@@ -2510,7 +2510,8 @@ last refresh. If it is three days old, or there is none (the first night after a
 restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
 own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
 `transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
-31 s for 51 feeds on 2026-12-23, with the largest process at 172 MB; the stored schedule is 2.3 MB.
+31 s for 51 feeds on 2026-12-23, without WMATA's; the largest process, Metrobus' build, takes 178 MB
+(both measured on a cloud machine); the stored schedule is 2.8 MB with them.
 WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
 schedule within a minute.
 

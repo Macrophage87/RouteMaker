@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import sys
+import tracemalloc
 import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -611,6 +612,28 @@ def test_a_script_cannot_take_more_than_its_memory(tmp_path) -> None:
     script.write_text("import sys\nbytearray(int(sys.argv[1]))\n")
     assert transit_refresh._run(script, 400 * 1024**2, timeout=20) is None
     assert transit_refresh._run(script, transit_refresh.MEMORY_BYTES, timeout=20) == "MemoryError"
+
+
+def test_a_build_holds_its_stop_times_as_numbers(tmp_path) -> None:
+    """Metrobus' 2.5 million stop times took 474 MB as Python objects, 178 MB as numbers."""
+    trips, stops = 150, 200
+    rows = [
+        f"t{t},{6 + s // 60:02}:{s % 60:02}:{t % 60:02},{'ab'[s % 2]},{s},{s * 100.5}"
+        for t in range(trips)
+        for s in range(stops)
+    ]
+    head = "trip_id,departure_time,stop_id,stop_sequence,shape_dist_traveled"
+    zipped = tmp_path / "feed.zip"
+    span = date(2026, 1, 1), date(2027, 6, 1)
+    zipped.write_bytes(feed(*span, trips=trips, times="\n".join([head, *rows])))
+    tracemalloc.start()
+    try:
+        doc, _report = build.build({"mcat": zipped}, TODAY)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert len(doc["patterns"][0]["stops"]) == stops
+    assert peak / len(rows) < 140, "bytes a stop time"
 
 
 # --- the stored rows -----------------------------------------------------------------------------
