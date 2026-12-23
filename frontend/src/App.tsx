@@ -1886,6 +1886,7 @@ export function App() {
       const own = ownHashOpen.current;
       ownHashOpen.current = false;
       const linked = own ? null : secretFrom(window.location.hash);
+      if (!own) forgetOpenRoute();
       groupSecretOwn.current = linked === null;
       setGroupSecret(linked ?? newRideSecret());
       ownSecrets.current!.forget();
@@ -1904,6 +1905,8 @@ export function App() {
       setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
       // And its start or end asked for exactly where it is (`ex`, 2026-12-14), on the same pairs, before they are drawn.
       VIA_MARKS.markExact(plan.points, plan.exact);
+      // Its points stay where they are, at a station too.
+      plan.points.forEach((point) => wayInKept.current.add(lonLatKey(point)));
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -2737,7 +2740,7 @@ export function App() {
   // A point at a station's way in moves to the one quickest to ride to (lib/stationWayIn.ts; Stephen 2026-10-20 at
   // Shady Grove: "Somehow it missed one of the metro entrances"): asked once for each point and where its leg comes
   // from, with a bike only, never during a ride. The moves of one change are one edit and one sentence, so Undo puts
-  // them back. Kept as they are: the plan's points when the page opened (a link, a saved plan), an elevator the
+  // them back. Kept as they are: the points of a plan opened (a link, a saved plan, a file), an elevator the
   // rider tapped, and a way in a move left (so an Undo of it stands).
   const wayInAsked = useRef(new Set<string>());
   const wayInKept = useRef(new Set<string>(initialPlan.points.map(lonLatKey)));
@@ -2751,7 +2754,7 @@ export function App() {
     });
     if (asking.length === 0) return;
     const asked = points;
-    void Promise.all(asking.map((check) => requestNearest(check.from, wayInPlaces(check), preset, dials))).then((results) => {
+    void Promise.all(asking.map((check) => requestNearest(check.from, wayInPlaces(check), preset, planDials))).then((results) => {
       // Only onto the plan as it was asked about: a later edit has its own question.
       const current = pointsRef.current;
       if (ridingNow.current || rideRef.current.preset !== preset || current.length !== asked.length || current.some((p, i) => p !== asked[i])) {
@@ -2949,7 +2952,8 @@ export function App() {
         stations: RAIL_STATIONS,
         closedReason: (station) => closedReason(station, { metro: true, marc: false }, railClosures),
         onFoot: () => endsOnFoot(ride.preset),
-        request: (from, places) => requestNearest(from, places, ride.preset, ride.dials),
+        // With what the plan adds to its request (planDials): the rider's speed and closure choices.
+        request: (from, places) => requestNearest(from, places, ride.preset, planDialsNow.current),
         route: nearestRoute.current,
       });
       if (outcome.fix) {
@@ -3856,7 +3860,7 @@ export function App() {
     orderingRef.current = true;
     setOrdering(true);
     announce(FINDING_ORDER_SAID);
-    const result = await requestStopOrder(stops.points, ride.preset, ride.dials);
+    const result = await requestStopOrder(stops.points, ride.preset, planDialsNow.current);
     orderingRef.current = false;
     setOrdering(false);
     const now = rideRef.current;
@@ -3905,6 +3909,7 @@ export function App() {
     const opened = plan.points.slice(0, MAX_POINTS);
     const kinds = importedKinds(plan.pointNames, opened.length);
     VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names);
+    opened.forEach((point) => wayInKept.current.add(lonLatKey(point)));
     // A file is a new plan: the notes of the one before do not come with it (Undo brings them back, notesCleared).
     notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
     setNotes([]);
@@ -4610,6 +4615,7 @@ export function App() {
     // The kept plan carries its own Mass Ride ride size (keptPlanKey): the route was chosen for it.
     const hash = kept.plan;
     if (window.location.hash !== hash) {
+      forgetOpenRoute();
       ownHashOpen.current = true;
       window.location.hash = hash;
     }
@@ -4681,13 +4687,19 @@ export function App() {
   const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true } | null>(null);
   const [myRoutesVersion, setMyRoutesVersion] = useState(0);
   // The saved route on screen (opened from My routes, or saved last): in Plan, saved again under its own name it
-  // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a shared route or Clear forget it.
+  // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a link, a kept or shared route or Clear forget it.
   const openSavedRoute = useRef<OpenSaved | null>(null);
   // A fixed saved route's line (the owner, 2026-11-10), while it is the route shown: a ride on it is never re-routed
   // (lib/rideTrip.ts fixedRide), off it the way back. Matched by the line's own array, which no re-plan reuses.
   const fixedLine = useRef<RouteResponse["geometry"]["coordinates"] | null>(null);
   // The assistant's draft on screen, if one was opened (lib/drafts.ts).
   const draftOpen = useRef<OpenDraft | null>(null);
+  /** Another plan opened in its place: the next save is a new saved route. */
+  const forgetOpenRoute = () => {
+    openSavedRoute.current = null;
+    draftOpen.current = null;
+    fixedLine.current = null;
+  };
   // A full account's question (FullAccountDialog): the save waiting on it, sent again with make_room on Delete.
   const [roomAsk, setRoomAsk] = useState<{ propose: RoomProposal; body: SaveBody; name: string } | null>(null);
   // After a save (here, or after a full account's Delete): the route on screen is that saved route in Plan, and saved
@@ -4803,6 +4815,7 @@ export function App() {
       retry();
       return;
     }
+    const asked = pointsRef.current;
     const stretches = closedStretches(pending.line, pending.closures, pending.index);
     announce(t("Finding a way round the closures."));
     const detours = await Promise.all(
@@ -4819,6 +4832,10 @@ export function App() {
         return result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null;
       }),
     );
+    // Onto the plan it was asked for alone: not one changed or opened meanwhile (a fitting round's points are the
+    // file's own). The file is checked again on its next download or ride.
+    const now = pointsRef.current;
+    if (rideRef.current.imported !== file || (now !== asked && now !== importBase.current?.points)) return;
     const failed = detours.filter((d) => d === null).length;
     announce(reroutedSaid(stretches.length, failed));
     if (failed === stretches.length) return;
@@ -4841,6 +4858,8 @@ export function App() {
     const { matched: _snapped, ...unsnapped } = file;
     const next: ImportedPlan = { ...unsnapped, verbatim: { text: null, track }, reference: track.map(([lon, lat]) => [lon, lat] as LonLat) };
     commit(kept, { ...rideRef.current, imported: next });
+    // Planned at once, as an opened file is: one press, no Update route after it.
+    setRouteAsk((n) => n + 1);
     pending.afterGpx?.(track);
   };
   // Check a route's Use this way (CheckRoute.tsx, the owner's pick 2026-11-13): the calmer way goes into the file's

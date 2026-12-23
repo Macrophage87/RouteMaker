@@ -22,6 +22,8 @@ export interface Page extends Screen {
   map: any;
   /** Lets the page run for a while: its requests are answered and its timers fire. */
   wait(ms?: number): Promise<void>;
+  /** Lets it run until `look` finds something, and returns that; fails after 10 seconds. */
+  until<T>(look: () => T | undefined | null | false): Promise<T>;
 }
 
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -36,12 +38,20 @@ for (const name of ["setTimeout", "setInterval"] as const) {
 // The page's own long timers do not keep the test's process waiting.
 after(() => timers.forEach((timer) => clearTimeout(timer)));
 
+// happy-dom would leave the page for a download's file.
+const follow = HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click = function () {
+  if (!this.hasAttribute("download")) follow.call(this);
+};
+
 let opened = 0;
 
-export async function openApp({ hash = "", stored = {}, answer }: { hash?: string; stored?: Record<string, string>; answer: Answer }): Promise<Page> {
+/** `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses). */
+export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; answer: Answer }): Promise<Page> {
   const { act } = await import("react");
   localStorage.clear();
   sessionStorage.clear();
+  if (mode) sessionStorage.setItem("routemaker.tab-mode", mode);
   for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
   window.history.replaceState(null, "", `/${hash}`);
   const asked: Page["asked"] = [];
@@ -62,5 +72,32 @@ export async function openApp({ hash = "", stored = {}, answer }: { hash?: strin
   const wait = (ms = 50) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   await act(async () => map.fire("load"));
   await wait();
-  return Object.assign(screen, { asked, map, wait });
+  const until: Page["until"] = async (look) => {
+    for (let waited = 0; waited < 10_000; waited += 50) {
+      const found = look();
+      if (found) return found;
+      await wait(50);
+    }
+    throw new Error(`still not there after 10 seconds: ${look}`);
+  };
+  return Object.assign(screen, { asked, map, wait, until });
+}
+
+/** A planned route as POST /api/route answers it, straight through its points. */
+export function plannedRoute(points: number[][], extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    geometry: { type: "LineString", coordinates: points },
+    distance_m: 5000,
+    duration_s: 1200,
+    climb_m: 30,
+    stress_spans: [{ from_m: 0, to_m: 5000, tier: 1, facility: null }],
+    stress_m: { "1": 5000 },
+    facility_m: { none: 5000 },
+    attribution: [],
+    description: [],
+    junctions: [],
+    preset: "default",
+    dials: { stress: 70, hills: 0 },
+    ...extra,
+  };
 }
