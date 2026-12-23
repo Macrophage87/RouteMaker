@@ -61,8 +61,9 @@ Country traffic is fast when it comes, so country roads start at 2.
 
 **Estimated traffic:** "Not counted; about ..." is an estimate, weaker than a count. Weigh its range
 against what the road does. An area average says little about any one road: a cut-through or a road
-linking towns can carry far more, a dead end far less. Estimates from Census data or similar roads come from counted roads,
-often the busier ones, and are roughest on small streets.
+linking towns can carry far more, a dead end far less. Estimates from
+Census data or similar roads come from counted roads, often the busier ones, and are roughest on
+small streets.
 
 **No count:** judge the traffic from what the road does. As a start: residential 1 in town and 2 in
 the country; minor road 2; collector (tertiary) 2.5; secondary 3 in town and 3.5 in the country;
