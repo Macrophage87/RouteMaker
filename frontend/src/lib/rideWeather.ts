@@ -636,12 +636,15 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
   return { title, cells };
 }
 
-/** Whether the lead's hazard is anywhere on a ride leaving at `startMs`. */
-function hazardOn(kind: IssueKind, rank: number, report: HoursReport, points: LinePoint[], startMs: number, paceMph: number, riding: boolean): boolean | null {
-  const ms = moments(report, points, startMs);
-  if (ms.length < points.length) return null; // past the forecast's end
-  // The same hazard at the lead's level or worse (a lead of "rain possible" is cleared only by no rain line at all).
-  return findIssues(ms, startMs, paceMph, riding).some((f) => f.kind === kind && f.rank <= rank);
+/**
+ * Whether the words of `CLEAR` are true over these moments. "Dry", "No thunder" and the like need the hazard gone at
+ * any rank; "Milder" and "Calmer" only compare with the lead's rank.
+ */
+function clearOver(kind: IssueKind, rank: number, ms: Moment[], startMs: number, paceMph: number, riding: boolean): boolean {
+  // Freezing air with no moisture on record has no ice line, but is not "above 34°F".
+  if (kind === "ice" && ms.some((m) => (val(m.cell.temp_f, m.i) ?? 0) <= ICE_AIR_F)) return false;
+  const kinds: IssueKind[] = kind === "rain" || kind === "coldwet" ? ["rain", "coldwet"] : kind === "cold" ? ["cold", "frostbite"] : [kind];
+  return !findIssues(ms, startMs, paceMph, riding).some((f) => kinds.includes(f.kind) && ((kind !== "cold" && kind !== "wind") || f.rank <= rank));
 }
 
 const CLEAR: Partial<Record<IssueKind, () => string>> = {
@@ -666,14 +669,16 @@ function easierWindow(lead: Issue | undefined, report: HoursReport, points: Line
   const clearOf = CLEAR[lead.kind];
   if (!clearOf) return null;
   const clear = clearOf();
-  if (lead.at - startMs >= 15 * 60_000) return t("{clear} until {time}", { clear, time: lightClock(lead.at) });
+  const { kind, rank, at } = lead;
+  const before = at - startMs >= 15 * 60_000 ? moments(report, points, startMs).filter((m) => m.atMs < at) : [];
+  if (before.length > 0 && clearOver(kind, rank, before, startMs, paceMph, riding)) return t("{clear} until {time}", { clear, time: lightClock(at) });
   const hour = 3_600_000;
   // Up to 12 hours later (OUR DEFAULT: the same day's ride).
   for (let later = Math.ceil(startMs / hour) * hour; later <= startMs + 12 * hour; later += hour) {
     if (later <= startMs) continue;
-    const on = hazardOn(lead.kind, Math.max(lead.rank, 0), report, points, later, paceMph, riding);
-    if (on === null) return null;
-    if (!on) return t("{clear} leaving at {time}", { clear, time: lightClock(later) });
+    const ms = moments(report, points, later);
+    if (ms.length < points.length) return null; // past the forecast's end
+    if (clearOver(kind, rank, ms, later, paceMph, riding)) return t("{clear} leaving at {time}", { clear, time: lightClock(later) });
   }
   return null;
 }

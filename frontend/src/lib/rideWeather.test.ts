@@ -295,3 +295,30 @@ test("a damp cell does not hide a soaked one further along (v0.35.1 re-check)", 
   const sheet = rideWeather({ cells: [damp, soaked], at: [0, 0, 1, 1, 1], checked: START / 1000, unchecked: [] }, POINTS, START, PACE);
   assert.match(sheet.issues.find((i) => i.kind === "wet")?.text ?? "", /^Dirt trails may be soft: 0\.3 in/);
 });
+
+test("an hour is called clear only when the hazard is gone at any level, not merely milder", () => {
+  // The hazard at its worst on a ride leaving now, milder but still there on every later one.
+  const windowOf = (now: Parameters<typeof cell>[0], later: Parameters<typeof cell>[0]) => rideWeather(report(cell((h) => (h < 3 ? now(h) : later(h)))), POINTS, START, PACE).window;
+  assert.equal(windowOf(() => ({ temp_f: 95, wbgt_f: 91 }), () => ({ temp_f: 95, wbgt_f: 85 })), null);
+  assert.equal(windowOf(() => ({ code: 95 }), () => ({ thunder_pct: 60 })), null);
+  assert.equal(windowOf(() => ({ rain_in: 0.2, rain_pct: 90 }), () => ({ rain_in: 0.05, rain_pct: 80 })), null);
+  assert.equal(windowOf(() => ({ temp_f: -10, wind_mph: 15 }), () => ({ temp_f: 5, wind_mph: 15 })), null);
+  assert.equal(windowOf(() => ({ temp_f: 31, code: 66, rain_in: 0.05 }), () => ({ temp_f: 30 })), null);
+  // Cold and wet, then a warmer rain: not dry.
+  assert.equal(windowOf(() => ({ temp_f: 48, rain_in: 0.05 }), () => ({ temp_f: 55, rain_in: 0.05 })), null);
+  // Gone altogether: the window is said.
+  assert.match(windowOf(() => ({ code: 95 }), () => ({})) ?? "", /^No thunder leaving at /);
+});
+
+test("the hours before a hazard are called clear only when a milder one is not already there", () => {
+  const long = POINTS.map((p, i) => ({ ...p, seconds: i * 3600 }));
+  const windowOf = (at: Parameters<typeof cell>[0]) => rideWeather(report(cell(at)), long, START, PACE).window;
+  assert.doesNotMatch(windowOf((h) => ({ rain_in: h >= 3 ? 0.2 : 0.05, rain_pct: 80 })) ?? "", /^Dry until/);
+  assert.doesNotMatch(windowOf((h) => ({ code: h >= 3 ? 95 : 3, thunder_pct: 60 })) ?? "", /^No thunder until/);
+  assert.match(windowOf((h) => ({ rain_in: h >= 3 ? 0.2 : 0 })) ?? "", /^Dry until/);
+});
+
+test("above 34°F is said only of air above it, not of a freezing hour with no moisture left", () => {
+  // Rain 20 hours before the start: it no longer counts 5 hours on, and the air is still 30°F.
+  assert.equal(rideWeather(report(cell((h) => ({ temp_f: 30, dew_f: 10, rain_in: h === -20 ? 0.1 : 0 }))), POINTS, START, PACE).window, null);
+});
