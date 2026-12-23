@@ -7284,7 +7284,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
-  is tried again the next night, three times at most.
+  is tried again the next night, after three failures behind the others (the run line says how
+  many: "failed 3 times or more"). An outage, a refused sign-in or a rate limit is not counted
+  against the road.
 - **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
   level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
 - **Keeping them through a map update.** A beta map update replaces the override table and the
@@ -11479,6 +11481,9 @@ Python 3.11 or later, standard library only.
   passes), and the changeset must be closed holding exactly the upload's changes. A failure, or a check
   that could not run, exits 3 with what differs.
   `python3 scripts/osm_edit.py check edit.json` runs it again later.
+- **A new path whose answer never came** (a timeout) is looked up in its own changeset before
+  the tool says whether it went in. Where OSM cannot say yet it exits 3 with the changeset's
+  address, and the same command later looks there again before it sends anything.
 
 ## Off-grid way back: the offline road network
 
