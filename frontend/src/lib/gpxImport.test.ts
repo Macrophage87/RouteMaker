@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GPX_NS_11, MAX_GPX_BYTES } from "./gpx.ts";
-import { GPX_ACCEPT, OPENS_WHAT, gpxAccept, importGpx, readGpx, type ImportOutcome } from "./gpxImport.ts";
+import { GPX_ACCEPT, OPENS_WHAT, gpxAccept, importGpx, readGpx, type ImportJob, type ImportOutcome } from "./gpxImport.ts";
 
 const GOOD = new Blob([
   `<gpx xmlns="${GPX_NS_11}" version="1.1" creator="t"><trk><trkseg>` +
@@ -51,15 +51,15 @@ test("a file over 20 MB is refused before it is read", async () => {
   assert.equal(made, 0);
 });
 
-function fakeWorker(answer: (file: Blob) => Promise<ImportOutcome> | "error") {
+function fakeWorker(answer: (job: ImportJob) => Promise<ImportOutcome> | "error") {
   const made = { posted: 0, terminated: 0 };
   const make = () => {
     const w = {
       onmessage: null as ((e: MessageEvent<ImportOutcome>) => void) | null,
       onerror: null as ((e: unknown) => void) | null,
-      postMessage: (file: Blob) => {
+      postMessage: (job: ImportJob) => {
         made.posted += 1;
-        const result = answer(file);
+        const result = answer(job);
         if (result === "error") setTimeout(() => w.onerror?.({}), 0);
         else void result.then((data) => w.onmessage?.({ data } as MessageEvent<ImportOutcome>));
       },
@@ -89,6 +89,28 @@ test("a worker that fails, or cannot be made, falls back to reading on the page"
   });
   assert.ok(unmade.ok);
   assert.ok((await importGpx(GOOD, null)).ok);
+});
+
+test("a file in any area the site serves opens: before the site has said which, and in the worker after", async () => {
+  const pittsburgh = new Blob([(await GOOD.text()).replaceAll("38.9", "40.4").replaceAll("-77.0", "-79.9")]);
+  assert.ok((await readGpx(pittsburgh)).ok, "kept until the areas are known");
+  const { COVERAGE_BBOX, setCoverageAreas } = await import("./geo.ts");
+  const { importJob } = await import("./gpxImport.ts");
+  setCoverageAreas([COVERAGE_BBOX]);
+  try {
+    assert.equal((await readGpx(pittsburgh)).ok, false);
+    setCoverageAreas([COVERAGE_BBOX, [-80.6, 39.4, -78.05, 41]]);
+    // The worker has its own copy of the map's areas: the page sends them with the file.
+    let sent: ImportJob | null = null;
+    await importGpx(pittsburgh, fakeWorker(async (job) => {
+      sent = structuredClone(job);
+      return { ok: false, message: "" };
+    }).make);
+    setCoverageAreas([COVERAGE_BBOX]);
+    assert.ok((await importJob(sent!)).ok, "the worker reads it with them");
+  } finally {
+    setCoverageAreas([COVERAGE_BBOX]);
+  }
 });
 
 test("Android's picker gets no filter, so a GPX file labelled application/octet-stream can be picked", () => {

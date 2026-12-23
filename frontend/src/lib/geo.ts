@@ -74,7 +74,7 @@ export function coverageAreas(): readonly Box[] {
 
 /** Take the areas as boxes; an empty list keeps the ones held. */
 export function setCoverageAreas(next: readonly Box[]): void {
-  if (next.length > 0) areas = next.map(boxRing);
+  setCoverageRings(next.map(boxRing));
 }
 
 /**
@@ -86,10 +86,15 @@ export function addKeptRings(kept: readonly (readonly number[])[][]): void {
 }
 
 /** Take the areas' rings GET /api/coverage served; an empty list keeps the ones held. */
-export function setCoverageRings(next: readonly (readonly number[])[][]): void {
+export function setCoverageRings(next: readonly (readonly (readonly number[])[])[]): void {
   if (next.length === 0) return;
   areas = next.map((ring) => ring.map((p) => [p[0], p[1]] as LonLat));
   served = true;
+}
+
+/** The areas GET /api/coverage served; null until it has answered. */
+export function servedRings(): readonly (readonly LonLat[])[] | null {
+  return served ? areas : null;
 }
 
 export function holdLinked(points: readonly LonLat[]): void {
