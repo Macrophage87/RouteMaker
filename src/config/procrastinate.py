@@ -111,11 +111,11 @@ ALERTDC_CRON = "* * * * *"
 ALERTDC_TIMEOUT_S = 55
 
 # The closure agent (v0.31.0, core.closure_agent): every hour, day and night (the owner,
-# 2026-11-28: "why not 1 hr", "Plenty of people ride then"), at 38 past so it misses the
-# quarter-hour closures' refresh and starts after the 07:00 UTC backup's half hour (23 past
-# until 2026-12-23, when an OOM kill cut that backup off). Its pages, Claude's reading and the
-# map look-ups are budgeted well inside this deadline.
-CLOSURE_AGENT_CRON = "38 * * * *"
+# 2026-11-28: "why not 1 hr", "Plenty of people ride then"), at 23 past so it misses the
+# quarter-hour closures' refresh and stays 18 minutes from the re-rate agent's 07:41: the two
+# share a token file that takes one exchange a 10-minute refresh (core.junction_batch). Its
+# pages, Claude's reading and the map look-ups are budgeted well inside this deadline.
+CLOSURE_AGENT_CRON = "23 * * * *"
 CLOSURE_AGENT_TIMEOUT_S = 15 * 60
 
 # The re-rate agent (v0.34.0, core.rerate_agent): once a night, 07:41 UTC (2:41 AM in
@@ -125,9 +125,8 @@ RERATE_AGENT_CRON = "41 7 * * *"
 RERATE_AGENT_TIMEOUT_S = 55 * 60
 
 # Facts changed since rated, checked against the live map (core.rated_facts_live; the owner,
-# 2026-12-10): once a night, 06:05 UTC, done (20 minutes at most) well before the 07:00 UTC
-# backup, which it shared the worker's memory with at 07:11 until 2026-12-23, and before the
-# re-rate agent reads the list at 07:41.
+# 2026-12-10): once a night, 06:05 UTC, done before the 07:00 UTC backup (it ran beside it at
+# 07:11 until 2026-12-23) and before the re-rate agent reads the list at 07:41.
 RATED_FACTS_CHECK_CRON = "5 6 * * *"
 RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
 # The rated junctions' facts check (core.junction_rated_facts; 2026-12-10): some 760,000

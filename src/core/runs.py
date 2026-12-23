@@ -832,16 +832,12 @@ def missing_backup(now=None):
 
 
 def requeue_killed_backup(now=None) -> dict | None:
-    """Put tonight's killed nightly_backup back on the queue, once, and say which.
+    """Put tonight's killed nightly_backup back on the queue, once; returns its row.
 
-    The same test `unwedge_job` and `close_orphaned_jobs` apply, checked again under a row
-    lock: the job is `doing`, no abort was asked, and its worker row is missing or silent for
-    `ORPHAN_CLOSE_AFTER_S` (stricter than `unwedge_job`'s 30 s). Only tonight's job (started
-    at or after the backup time), only inside `BACKUP_REQUEUE_WITHIN`, only while no backup
-    has succeeded since, no other `todo` backup holds the queueing lock, and no requeue
-    (this one or `unwedge_job`'s) is audited since the backup time. A second death stays on
-    the wedged list for the operator, as before. A requeue of a live dump would at worst run
-    a second dump to its own file; the lock check makes that one impossible too.
+    Only a job started since tonight's backup time whose worker is missing or silent for
+    `ORPHAN_CLOSE_AFTER_S` (checked again under a row lock), inside `BACKUP_REQUEUE_WITHIN`,
+    while no backup has succeeded since and no requeue (this one's or `unwedge_job`'s) is
+    audited since. A second death is left on the wedged list for the operator.
     """
     from django.db import connection, transaction
 
@@ -852,9 +848,13 @@ def requeue_killed_backup(now=None) -> dict | None:
     tick = backup_tick(now)
     if now - tick >= BACKUP_REQUEUE_WITHIN or backup_succeeded_since(tick):
         return None
-    if AuditLogEntry.objects.filter(
-        at__gte=tick, model="procrastinatejob", detail__contains="nightly_backup"
-    ).filter(action__in=[BACKUP_REQUEUE_ACTION, "unwedge_job"]).exists():
+    if (
+        AuditLogEntry.objects.filter(
+            at__gte=tick, model="procrastinatejob", detail__contains="nightly_backup"
+        )
+        .filter(action__in=[BACKUP_REQUEUE_ACTION, "unwedge_job"])
+        .exists()
+    ):
         return None
     silent_since = now - timedelta(seconds=ORPHAN_CLOSE_AFTER_S)
     for entry in wedged_jobs(now):
@@ -884,20 +884,21 @@ def requeue_killed_backup(now=None) -> dict | None:
                     "SELECT procrastinate_retry_job_v2(%s, %s, NULL, NULL, NULL)",
                     [entry["id"], now],
                 )
+                # In the same transaction: the audit row is the "once", so no requeue without it.
+                audit(
+                    None,
+                    BACKUP_REQUEUE_ACTION,
+                    "procrastinatejob",
+                    entry["id"],
+                    AuditLogEntry.Outcome.ALLOWED,
+                    detail=(
+                        f"job {entry['id']} (nightly_backup) was doing with no live worker "
+                        f"since {entry['started_at']} and is queued again, once tonight"
+                    ),
+                )
         except Exception:  # noqa: BLE001 - left on the wedged list for the operator
             logger.warning("could not requeue killed backup %s", entry["id"])
             continue
-        audit(
-            None,
-            BACKUP_REQUEUE_ACTION,
-            "procrastinatejob",
-            entry["id"],
-            AuditLogEntry.Outcome.ALLOWED,
-            detail=(
-                f"job {entry['id']} (nightly_backup) was doing with no live worker since "
-                f"{entry['started_at']} and is queued again, once tonight"
-            ),
-        )
         return entry
     return None
 

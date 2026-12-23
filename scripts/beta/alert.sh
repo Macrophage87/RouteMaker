@@ -188,7 +188,7 @@ failing() { # key id message
 }
 
 cmd_watch() {
-	local out rc fails backup
+	local out rc fails backup ran=""
 	# A deploy stops the api on purpose: no alert for that (the agent reports its own result).
 	# The lock is held for the whole check, so a deploy cannot start under it (its pass waits
 	# for the next timer tick).
@@ -214,16 +214,17 @@ cmd_watch() {
 		: >"$state/rider-strike"
 	fi
 	out=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" exec -T worker ./manage.py check_operations 2>&1 </dev/null); rc=$?
-	# Tonight's backup missing (45 minutes late) is posted at once under its own key: a day of
-	# riders' data with no copy is not a failure to see twice.
-	backup=$(printf '%s\n' "$out" | grep '^no backup:')
+	# Only a finished check can clear anything: a worker that is down prints no summary line.
+	{ [ "$rc" = 0 ] || grep -qE '^[0-9]+ stale task\(s\), ' <<<"$out"; } && ran=1
+	# Tonight's backup missing (45 minutes late) is posted at once, under its own key.
+	backup=$(grep '^no backup:' <<<"$out")
 	if [ -n "$backup" ]; then
-		cmd_send backup-missing "$(printf '%s' "$backup" | sha256sum | cut -c1-16)" "$backup"$'\n'"A killed one is run again once before 09:00 UTC; after that see docs/BETA-RUNBOOK.md, \"Alerts\"."
-	else
+		cmd_send backup-missing "$(printf '%s' "$backup" | sha256sum | cut -c1-16)" "$backup (a killed one reruns once by 09:00 UTC; docs/BETA-RUNBOOK.md, \"Alerts\")"
+	elif [ -n "$ran" ]; then
 		cmd_clear backup-missing "the nightly backup has succeeded again"
 	fi
 	out=$(printf '%s\n' "$out" | grep -v '^no backup:' | grep -v '^[[:space:]]*$')
-	if [ "$rc" = 0 ] || [ -z "$(printf '%s\n' "$out" | grep -vE '^[0-9]+ stale task\(s\), ')" ]; then
+	if [ "$rc" = 0 ] || { [ -n "$backup" ] && [ -n "$ran" ] && ! grep -qvE '^[0-9]+ stale task\(s\), ' <<<"$out"; }; then
 		cmd_clear operations "check_operations is clear again"
 	else
 		out=$(printf '%s\n' "$out" | head -n 12)
@@ -424,7 +425,7 @@ watch_memory_kills() {
 	done <<<"$rows"
 	[ -z "$now" ] || printf '%s' "$now" >"$prev"
 	[ -z "$urgent" ] || cmd_send memory-kills "$(printf '%s' "$now" | sha256sum | cut -c1-16)" \
-		"killed for memory inside its container (the job it ran is lost; a backup cut off is run again once before 09:00 UTC):"$'\n'"$urgent"
+		"killed for memory inside a container (its job is lost):"$'\n'"$urgent"
 	# The api's gunicorn workers: a memory kill shows as both a count and a SIGKILL line, so the
 	# larger of the two; a timeout is its own line.
 	api_kill=$(printf '%s\n' "${api_log:-}" | grep -c 'was sent SIGKILL')
@@ -434,7 +435,7 @@ watch_memory_kills() {
 	note_event api-timeout "$api_timeout"
 	hour=$(events_since 3600 '^api-(kill|timeout)$')
 	if [ "$hour" -ge "${RM_ALERT_API_KILLS:-3}" ]; then
-		cmd_send api-kills "api-kills" "the api lost $hour gunicorn workers in the last hour (killed for memory or timed out); one killed mid-request fails it with a 502. See docs/BETA-RUNBOOK.md, \"Alerts\"."
+		cmd_send api-kills "api-kills" "the api lost $hour gunicorn workers in the last hour (memory or timeout), each failing its request. See docs/BETA-RUNBOOK.md, \"Alerts\"."
 	else
 		cmd_clear api-kills "the api's workers are holding up again (under ${RM_ALERT_API_KILLS:-3} lost in an hour)"
 	fi
@@ -469,7 +470,7 @@ cert_days() { # host
 
 # The daily post (12:00 UTC), sent whatever it says, so a day without one is itself the alarm.
 cmd_daily() {
-	local kills api_kill api_timeout runs data dir newest age size disks host cert bad="" text line
+	local kills api_kill api_timeout runs newest at bytes name disks host cert bad="" text line
 	kills=$(awk -v since=$(($(date +%s) - 86400)) '$1 >= since && $2 ~ /^oom-/ { n[substr($2, 5)] += $3 } END { for (s in n) printf "%s %d, ", s, n[s] }' "$state/events" 2>/dev/null)
 	kills=${kills%, }
 	api_kill=$(events_since 86400 '^api-kill$')
@@ -477,17 +478,17 @@ cmd_daily() {
 	runs=$(events_since 86400 '^watch$')
 	[ -z "$kills" ] && [ "$api_kill" = 0 ] && [ "$api_timeout" = 0 ] || bad=1
 	[ "$runs" -ge "${RM_ALERT_DAILY_RUNS:-100}" ] || bad=1
-	data=${RM_DATA:-$(env_value DATA_ROOT)}
-	dir=${RM_BACKUP_DIR:-${data:+$data/backups}}
-	newest=""
-	[ -n "$dir" ] && newest=$(find "$dir" -maxdepth 1 -name 'routemaker-*.dump.age' 2>/dev/null | sort | tail -n 1)
-	if [ -n "$newest" ]; then
-		age=$((($(date +%s) - $(stat -c %Y "$newest")) / 3600))
-		size=$(($(stat -c %s "$newest") / 1048576))
-		line="backup: $(basename "$newest"), $age h old, $size MB"
-		[ "$age" -lt 25 ] || bad=1
+	# Read through the worker: the backups folder is 0700 for the containers' uid, and this
+	# script has no sudo.
+	newest=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" exec -T worker \
+		find /data/backups -maxdepth 1 -name 'routemaker-*.dump.age' -printf '%T@ %s %f\n' 2>/dev/null </dev/null |
+		grep -E '^[0-9]+(\.[0-9]+)? [0-9]+ routemaker-' | sort -n | tail -n 1)
+	if read -r at bytes name <<<"$newest" && [ -n "$name" ]; then
+		at=$((($(date +%s) - ${at%.*}) / 3600))
+		line="backup: $name, $at h old, $((bytes / 1048576)) MB"
+		[ "$at" -lt 25 ] || bad=1
 	else
-		line="backup: none found${dir:+ in $dir}"
+		line="backup: none found"
 		bad=1
 	fi
 	disks=$(disks_free | while read -r d f; do
@@ -505,9 +506,6 @@ cmd_daily() {
 	text="$text"$'\n'"$line"
 	text="$text"$'\n'"disk free: ${disks%, }${cert:+ | certificate: ${cert%% *} days}"
 	text="$text"$'\n'"watch: $runs runs"
-	mkdir -p "$state/daily" && chmod 700 "$state" "$state/daily"
-	printf '%s\n' "$text" >"$state/daily/$(date -u +%F).txt"
-	find "$state/daily" -name '*.txt' -mtime +30 -delete 2>/dev/null
 	post "$text"
 	return 0
 }
@@ -792,7 +790,7 @@ UNITEOF
 Description=RouteMaker beta: the route scorecard at 05:15 UTC
 
 [Timer]
-# Fixed in UTC, away from the 07:00 UTC backup in every season and the deploy hours.
+# In UTC, so it never meets the 07:00 UTC backup.
 OnCalendar=*-*-* 05:15:00 UTC
 RandomizedDelaySec=5min
 

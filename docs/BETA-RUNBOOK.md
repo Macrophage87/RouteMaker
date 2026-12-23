@@ -1650,13 +1650,11 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **restarts**: any container whose restart count went up since the last check, with "killed for
     memory" when Docker says so. A deploy recreates containers and starts their counts again,
     which is not posted.
-  - **memory kills inside a container**, which restart nothing (a gunicorn worker, `pg_dump`, a
-    postgres backend): each container's cgroup `oom_kill` count. A rise in the worker or postgis
-    is posted at once; the api's, with gunicorn's `SIGKILL` and `WORKER TIMEOUT` lines, once 3
-    come in an hour. No readable count (`memory.events`), no check.
-  - **no nightly backup**: `check_operations`' `no backup` line, 45 minutes after the 07:00 UTC
-    dump, posted at once. The worker's heartbeat runs a killed backup again once, before 09:00
-    UTC; after that it is `manage.py unwedge_job <id>` by hand.
+  - **memory kills inside a container** (a gunicorn worker, `pg_dump`), from the cgroup's
+    `oom_kill` count: the worker's or postgis's at once; the api's, with gunicorn's `SIGKILL`
+    and `WORKER TIMEOUT` lines, at 3 in an hour.
+  - **no nightly backup** by 07:45 UTC, at once. A killed backup reruns once by itself before
+    09:00 UTC; after that, `manage.py unwedge_job <id>`.
   - **the host short of memory or disk**: under 300 MiB available, or under 2048 MiB free on `/`,
     Docker's disk, `DATA_ROOT` or `$RM_STATE` (each disk once), seen twice in a row.
 
@@ -1664,11 +1662,9 @@ What is posted, each as one short message starting "RouteMaker beta:":
   in `vars.sh`: `RM_ALERT_CERT_DAYS`, `RM_ALERT_5XX`, `RM_ALERT_SLOW_S`, `RM_ALERT_SLOW_N`,
   `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`. These checks need nothing new installed beyond running
   `alert.sh install` again, so the timer's copy is the new script.
-- **The daily post**, 12:00 UTC, every day even when all is well, in five lines: OK or
-  ATTENTION, memory kills by service and the api's lost workers in 24 h, the newest backup (name,
-  age, size), free disk and certificate days, and how many watch runs finished (about 120 a day;
-  under 100 is ATTENTION). A day with no post means the timers or the webhook stopped. Each is
-  kept 30 days in `$RM_STATE/alerts/daily/`. Its timer comes with `alert.sh install`, run again.
+- **The daily post**, 12:00 UTC, even when all is well: OK or ATTENTION, the last 24 h's memory
+  kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).
+  No post means the timers or the webhook stopped.
 - **The riders' status line** (the owner, 2026-11-12: one line in Go and Plan, only while
   degraded). The release agent writes `$RM_DATA/status/status.json` as `{"state": "updating"}`
   from the moment it stops the api until its pass ends; the same check writes

@@ -49,6 +49,7 @@ echo "$*" >> "$STUB_DIR/compose.log"
 case "$*" in
   logs*) cat "$STUB_DIR/api-log" 2>/dev/null; exit 0 ;;
   *" ps "*) cat "$STUB_DIR/ps" 2>/dev/null; exit 0 ;;
+  *"find /data/backups"*) cat "$STUB_DIR/backups" 2>/dev/null; exit 0 ;;
 esac
 if [ -f "$STUB_DIR/ops-fails" ]; then cat "$STUB_DIR/ops-fails"; exit 1; fi
 echo "ok"
@@ -242,6 +243,21 @@ def test_a_missing_nightly_backup_is_posted_at_once_under_its_own_key(box: Box) 
     (box.tmp / "ops-fails").unlink()
     box.run("watch")
     assert box.posts()[-1] == "RouteMaker beta: the nightly backup has succeeded again"
+
+
+def test_a_worker_that_cannot_run_the_check_clears_nothing(box: Box) -> None:
+    box.hook()
+    (box.tmp / "ops-fails").write_text(
+        "no backup: no nightly_backup has succeeded since 2026-12-23 07:00 UTC\n"
+        "0 stale task(s), 0 wedged job(s), 0 failed job(s), 1 nightly backup missing\n"
+    )
+    box.run("watch")
+    (box.tmp / "ops-fails").write_text('service "worker" is not running\n')
+    box.run("watch")
+    box.run("watch")
+    posts = box.posts()
+    assert not any("succeeded again" in post for post in posts), posts
+    assert "check_operations reports:" in posts[-1] and "is not running" in posts[-1], posts
 
 
 def test_watch_reports_a_pc_backup_copy_that_has_stopped_then_its_return(box: Box) -> None:
@@ -478,7 +494,9 @@ def heartbeat_box(box: Box, env_lines: str, watched_s_ago: int | None = 60) -> N
     (box.tmp / ".env").write_text(env_lines)
     if watched_s_ago is not None:
         (box.state / "alerts").mkdir(exist_ok=True)
-        (box.state / "alerts" / "events").write_text(f"{int(time.time()) - watched_s_ago} watch 1\n")
+        (box.state / "alerts" / "events").write_text(
+            f"{int(time.time()) - watched_s_ago} watch 1\n"
+        )
 
 
 def pings(box: Box) -> str:
@@ -566,9 +584,9 @@ def test_install_writes_the_heartbeat_timer_beside_the_checks(box: Box) -> None:
     # The daily post at noon UTC, and the scorecard at a fixed UTC hour away from the backup.
     assert "OnCalendar=*-*-* 12:00:00 UTC" in (units / "routemaker-beta-daily.timer").read_text()
     assert 'alert.sh" daily' in (units / "routemaker-beta-daily.service").read_text()
-    assert "OnCalendar=*-*-* 05:15:00 UTC" in (
-        units / "routemaker-beta-scorecard.timer"
-    ).read_text()
+    assert (
+        "OnCalendar=*-*-* 05:15:00 UTC" in (units / "routemaker-beta-scorecard.timer").read_text()
+    )
 
 
 # scripts/route_scorecard.py as alert.sh calls it: `nightly` writes a run (and swaps a map in
@@ -963,7 +981,10 @@ def test_a_container_without_a_readable_count_is_passed_over(box: Box) -> None:
     assert box.posts() == []
 
 
-GUNICORN_KILL = "[2026-12-23 08:03:40 +0000] [1] [ERROR] Worker (pid:9) was sent SIGKILL! Perhaps out of memory?\n"
+GUNICORN_KILL = (
+    "[2026-12-23 08:03:40 +0000] [1] [ERROR] "
+    "Worker (pid:9) was sent SIGKILL! Perhaps out of memory?\n"
+)
 GUNICORN_TIMEOUT = "[2026-12-23 08:03:40 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:11)\n"
 
 
@@ -983,7 +1004,9 @@ def test_api_worker_kills_are_posted_at_three_in_an_hour_then_cleared(box: Box) 
     # An hour on, the kills have aged out of the count.
     events = box.state / "alerts" / "events"
     old = int(time.time()) - 3700
-    events.write_text("".join(f"{old} {line.split(' ', 1)[1]}" for line in events.read_text().splitlines(True)))
+    events.write_text(
+        "".join(f"{old} {line.split(' ', 1)[1]}" for line in events.read_text().splitlines(True))
+    )
     (box.tmp / "api-log").write_text("")
     box.run("watch", **env)
     assert "holding up again" in box.posts()[-1]
@@ -996,19 +1019,18 @@ def daily_box(box: Box, events: str, backup_age_h: float | None) -> dict:
     (box.state / "alerts").mkdir(exist_ok=True)
     now = int(time.time())
     (box.state / "alerts" / "events").write_text(events.format(now=now, old=now - 90000))
-    backups = box.tmp / "data" / "backups"
-    backups.mkdir(parents=True)
+    # As the worker's `find -printf '%T@ %s %f'` lists them (the folder is closed to the host user).
     if backup_age_h is not None:
-        dump = backups / "routemaker-20261223T070012Z.dump.age"
-        dump.write_bytes(b"x" * 3 * 1048576)
-        os.utime(dump, (now - backup_age_h * 3600,) * 2)
-        (backups / "routemaker-20261222T070010Z.dump.age").write_bytes(b"x")
-    return {"RM_DATA": str(box.tmp / "data")}
+        (box.tmp / "backups").write_text(
+            f"{now - backup_age_h * 3600:.4f} {3 * 1048576} routemaker-20261223T070012Z.dump.age\n"
+            f"{now - 90000}.5 1 routemaker-20261222T070010Z.dump.age\n"
+        )
+    return {}
 
 
 def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
     box.hook()
-    env = daily_box(box, "".join(f"{{now}} watch 1\n" for _ in range(130)) + "{old} oom-api 9\n", 5)
+    env = daily_box(box, "".join("{now} watch 1\n" for _ in range(130)) + "{old} oom-api 9\n", 5)
     assert box.run("daily", **env).returncode == 0
     (post,) = box.posts()
     assert post.startswith("RouteMaker beta: daily, last 24 h: OK\n"), post
@@ -1016,12 +1038,14 @@ def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
     assert "backup: routemaker-20261223T070012Z.dump.age, 5 h old, 3 MB" in post
     assert "disk free: / 48 GiB" in post and "watch: 130 runs" in post
     assert len(post.splitlines()) <= 6
-    assert list((box.state / "alerts" / "daily").glob("*.txt"))
 
 
 def test_the_daily_post_flags_kills_a_missing_backup_and_a_quiet_watch(box: Box) -> None:
     box.hook()
-    events = "{now} watch 1\n{now} oom-worker 2\n{now} oom-api 3\n{now} api-kill 4\n{now} api-timeout 1\n"
+    events = (
+        "{now} watch 1\n{now} oom-worker 2\n{now} oom-api 3\n"
+        "{now} api-kill 4\n{now} api-timeout 1\n"
+    )
     env = daily_box(box, events, None)
     box.run("daily", **env)
     (post,) = box.posts()

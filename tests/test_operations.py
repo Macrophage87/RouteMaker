@@ -2473,7 +2473,9 @@ def test_no_requeue_once_a_backup_has_succeeded_tonight() -> None:
 
     now, tick, job_id = backup_night()
     ScheduledRun.objects.create(
-        task="nightly_backup", started_at=tick + timedelta(minutes=2), finished_at=now,
+        task="nightly_backup",
+        started_at=tick + timedelta(minutes=2),
+        finished_at=now,
         succeeded=True,
     )
     assert requeue_killed_backup(now) is None
@@ -2495,9 +2497,7 @@ def test_check_operations_says_when_tonights_backup_is_missing() -> None:
         ScheduledRun.objects.create(
             task=task, started_at=now - timedelta(minutes=1), finished_at=now, succeeded=True
         )
-    ScheduledRun.objects.filter(task="nightly_backup").update(
-        started_at=now - timedelta(hours=25)
-    )
+    ScheduledRun.objects.filter(task="nightly_backup").update(started_at=now - timedelta(hours=25))
     out = StringIO()
     with pytest.raises(SystemExit) as exit_code:
         call_command("check_operations", stdout=out)
