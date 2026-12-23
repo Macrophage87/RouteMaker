@@ -6227,7 +6227,7 @@ export function App() {
   // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
   // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
   // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
-  // Worked out here, after `shown` and `stale`, which fileShown reads.
+  // After `shown` and `stale`, which fileShown reads.
   const savedStand = savedShown.current;
   const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
   const savedIceAsk =
