@@ -1554,6 +1554,11 @@ button.secondary {
     max-height: 22vh;
     overflow-y: auto;
   }
+
+  /* The scales stand on the credits: opened, Help would lift them over the zoom buttons, so they wait until it closes. */
+  .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) .maplibregl-ctrl-scale {
+    display: none;
+  }
 }
 
 /* --- Ride type, its dialog, and the sliders (RideTypePicker, DialsPanel) --- */
@@ -7513,10 +7518,10 @@ dialog.plan-ride-settings h2:focus {
     bottom: var(--go-sheet-h, calc(100% - 64px));
   }
 
-  /* Open, Help keeps to the space above Go's sheet, below Go's bar and the scales (P8): a taller sheet, a
+  /* Open, Help keeps to the space above Go's sheet, below Go's bar and the zoom buttons (P8): a taller sheet, a
      shorter Help, which scrolls. */
   .app.go-mode .maplibregl-ctrl-attrib.maplibregl-compact-show .map-info-body {
-    max-height: clamp(96px, calc(100vh - var(--go-sheet-h, 34vh) - 230px), 22vh);
+    max-height: clamp(96px, calc(100vh - var(--go-sheet-h, 34vh) - 260px), 22vh);
   }
 }
 
