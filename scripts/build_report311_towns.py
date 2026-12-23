@@ -31,6 +31,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / "src/core/geodata/report311-towns
 SIMPLIFY_DEGREES = 0.0001
 GRID_DEGREES = 1e-5
 FILES = {
+    "DE": "cb_2023_10_place_500k",
     "FL": "cb_2023_12_place_500k",
     "MD": "cb_2023_24_place_500k",
     "PA": "cb_2023_42_cousub_500k",
@@ -40,6 +41,10 @@ FILES = {
 
 # State: {the log's id: the Census name, "<name>, <county>" where the state has two of it}.
 TOWNS: dict[str, dict[str, str]] = {
+    "DE": {
+        "newark-de": "Newark",
+        "dover-de": "Dover",
+    },
     "FL": {
         "sarasota-city": "Sarasota",
         "venice": "Venice",
@@ -80,6 +85,8 @@ TOWNS: dict[str, dict[str, str]] = {
         "easton-md": "Easton",
         "cambridge-md": "Cambridge",
         "la-plata": "La Plata",
+        "salisbury-md": "Salisbury",
+        "ocean-city-md": "Ocean City",
     },
     "PA": {
         "pittsburgh": "Pittsburgh, Allegheny County",
@@ -111,6 +118,14 @@ TOWNS: dict[str, dict[str, str]] = {
         "williamsburg": "Williamsburg",
         "winchester": "Winchester",
         "harrisonburg": "Harrisonburg",
+        "virginia-beach": "Virginia Beach",
+        "norfolk": "Norfolk",
+        "chesapeake": "Chesapeake",
+        "portsmouth": "Portsmouth",
+        "danville": "Danville",
+        "bristol-va": "Bristol",
+        "christiansburg": "Christiansburg",
+        "roanoke-city": "Roanoke",
         "newport-news": "Newport News",
         "hampton": "Hampton",
         "poquoson": "Poquoson",
@@ -133,6 +148,10 @@ TOWNS: dict[str, dict[str, str]] = {
     "WV": {
         "morgantown": "Morgantown",
         "charles-town": "Charles Town",
+        "huntington-wv": "Huntington",
+        "wheeling": "Wheeling",
+        "parkersburg": "Parkersburg",
+        "beckley": "Beckley",
     },
 }
 

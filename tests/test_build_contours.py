@@ -83,7 +83,7 @@ def test_levels_are_whole_feet_every_20_ft_from_20() -> None:
     feet = mod.levels_ft()
     assert (
         feet[0] == 20
-        and feet[-1] == 4000
+        and feet[-1] == 5800
         and all(b - a == 20 for a, b in zip(feet, feet[1:], strict=False))
     )
     for ft, m in zip(feet, mod.levels_m(feet), strict=True):
@@ -221,7 +221,7 @@ def test_print_plan_needs_no_network(
     monkeypatch.delenv("RM_COVERAGE_AREAS", raising=False)
     assert mod.main(["--print-plan"]) == 0
     out = capsys.readouterr().out
-    assert "n39w078" in out and "200 levels" in out and "n27w082" not in out
+    assert "n39w078" in out and "290 levels" in out and "n27w082" not in out
     assert mod.main(["--print-plan", "--areas", "dc-baltimore,virginia,southwest-florida"]) == 0
     out = capsys.readouterr().out
     assert "n38w079" in out and "n27w082" in out

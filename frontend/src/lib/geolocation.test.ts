@@ -717,7 +717,8 @@ test("privacy: the location state reaches only the note, the hint and the circle
     .split("\n")
     .filter((line) => /\bhere(\.|(?= !==| \?|,|\]|\)|;|\s*$))|[=(>]\s*here\b|\bfromHere\b/.test(line));
   const allowed = [
-    /const \[here, setHere\] = useState<Fix \| null>\(null\);/,
+    // The state (app/useHere.ts, whose rendered test shows it keeps only the rounded point on this device).
+    /const \[here, setHere\] = useHere\(\);/,
     /const \[fromHere, setFromHere\] = useState<LonLat\[\]>\(\[\]\);/,
     /const hereInPlan = here !== null && points\.includes\(here\.point\);/,
     /const linkNote = linkLocationNote\(points, fromHere, myGo\.home\?\.point \?\? null\);/,

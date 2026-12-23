@@ -734,6 +734,12 @@ class AuditLogEntry(models.Model):
             return str(self.actor)
         if self.actor_user_id is not None:
             return f"deleted user {self.actor_user_id}"
+        # A rider's own contribution, unlinked when they deleted their account
+        # (core.account_deletion.CONTRIBUTIONS): a person, not the machine.
+        from .account_deletion import BY_DELETED
+
+        if self.detail.endswith(BY_DELETED):
+            return "deleted user"
         return "no actor (worker or host operator)"
 
 
@@ -2951,6 +2957,20 @@ class NetworkPostFigure(models.Model):
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
     kind = models.CharField(max_length=4, choices=Kind.choices, blank=True, default="")
+    # Optional: one of the post's data files drawn live, as `view` says (network_posts.clean_view),
+    # with the picture as the fallback and the Image choice.
+    data_file = models.CharField(
+        "Data file",
+        max_length=80,
+        blank=True,
+        default="",
+        help_text='One of the post\'s files to draw on the map, as "areas.geojson"; needs a view.',
+    )
+    view = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="How to draw the data file (docs/OPERATIONS.md).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2959,6 +2979,17 @@ class NetworkPostFigure(models.Model):
 
     def __str__(self) -> str:
         return self.alt_text
+
+    def clean(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        from .network_posts import clean_view
+
+        self.data_file = (self.data_file or "").strip()
+        view, problem = clean_view(self.view, self.data_file)
+        if problem:
+            raise ValidationError({"view": problem})
+        self.view = view
 
 
 class NetworkPostFile(models.Model):
@@ -3093,8 +3124,8 @@ class SurveyAnswer(models.Model):
 
     Evidence the next re-rate gives its rater, never a rating by itself. Keeps the spot, the day
     and the answers (a time of day only as a range the rider picks, never the time), and no
-    account: who answered is not kept here. Its key is random, and it is written apart from the
-    rider's `SurveyDone`, so the two rows cannot be matched by id order or by transaction.
+    account: who answered is not kept here. Its key is random. The rider's account keeps only a
+    count (`SurveyTally`), never which spots: the list of answered spots stays on their device.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -3145,25 +3176,58 @@ class WinterReport(models.Model):
         return f"winter report level {self.level} on {self.day}"
 
 
-class SurveyDone(models.Model):
-    """A spot one rider has answered (core.survey_spots): the map stops marking it for them, and
-    `counted` spots (answered "Today", the honor system) make their Freezing Saddles count.
+class SurveyTally(models.Model):
+    """A rider's survey count (core.survey_spots): how many spots they answered, and how many
+    `counted` (answered "Today", the honor system) for their Freezing Saddles count.
 
-    Only the spot id and whether it counted: no day, no ride, no point. Deleted with the account.
+    Two numbers and nothing else: no spot, no day, no ride, no point. Which spots a rider answered
+    is kept on their device, which stops marking them there. Deleted with the account.
     """
 
-    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="+")
-    spot_id = models.CharField(max_length=32)
-    counted = models.BooleanField(default=False)
+    user = models.OneToOneField(
+        "User", on_delete=models.CASCADE, primary_key=True, related_name="+"
+    )
+    answered = models.PositiveIntegerField(default=0)
+    counted = models.PositiveIntegerField(default=0)
 
     class Meta:
-        db_table = "survey_done"
-        constraints = [
-            models.UniqueConstraint(fields=("user", "spot_id"), name="survey_done_one_per_spot")
-        ]
+        db_table = "survey_tally"
 
     def __str__(self) -> str:
-        return f"survey {self.spot_id} done by account {self.user_id}"
+        return f"{self.answered} survey spots ({self.counted} counted) by account {self.user_id}"
+
+
+class SurveyDaySalt(models.Model):
+    """The day's random salt for `SurveyAnswerCode` (core.survey_spots): a new one each day, in
+    Washington's day, and deleted once that day is over (`survey_spots.prune`), so a code from an
+    earlier day can no longer be worked out from an account and a spot."""
+
+    day = models.DateField(primary_key=True)
+    salt = models.CharField(max_length=64)
+
+    class Meta:
+        db_table = "survey_day_salt"
+
+    def __str__(self) -> str:
+        return f"survey salt for {self.day}"
+
+
+class SurveyAnswerCode(models.Model):
+    """One answer per spot per day (core.survey_spots): a one-way code, HMAC of the day's salt
+    (`SurveyDaySalt`) over the account and the spot, so a second answer that day is refused.
+
+    The code and its day only: no account, no spot. Deleted once its day is over, at the next
+    answer and nightly (`survey_spots.prune`, by the backup task), so within 2 days.
+    """
+
+    code = models.CharField(max_length=64, primary_key=True)
+    day = models.DateField(db_index=True)
+
+    class Meta:
+        db_table = "survey_answer_code"
+
+    def __str__(self) -> str:
+        return f"survey answer code for {self.day}"
 
 
 class RerateDraft(models.Model):

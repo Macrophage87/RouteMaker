@@ -88,6 +88,7 @@ COUNTIES = {
         "garrett": "garrett-county-md",
         "kent": "kent-county-md",
         "queen anne's": "queen-annes-county-md",
+        "somerset": "somerset-county-md",
         "st. mary's": "st-marys-county-md",
         "saint mary's": "st-marys-county-md",  # OpenStreetMap's spelling
         "talbot": "talbot-county-md",
@@ -127,7 +128,7 @@ CITIES = {
 }
 # Elsewhere in a state: its own road department's page (a numbered state road, or a county not
 # listed above).
-STATE_FALLBACK = {"MD": "md", "VA": "va", "PA": "pa", "WV": "wv", "FL": "fl"}
+STATE_FALLBACK = {"MD": "md", "VA": "va", "PA": "pa", "WV": "wv", "FL": "fl", "DE": "de"}
 STATE_NAMES = {
     "district of columbia": "DC",
     "maryland": "MD",
@@ -135,6 +136,7 @@ STATE_NAMES = {
     "pennsylvania": "PA",
     "west virginia": "WV",
     "florida": "FL",
+    "delaware": "DE",
 }
 # The states of each area with no config/areas file; a joined area's file lists its own.
 AREA_STATES = {

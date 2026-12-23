@@ -15,6 +15,9 @@
 #   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL),
 #             plus each extra's scratch (--contours, --photon); one without room is skipped
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
+#   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
+#             out/, beta/, after/ and extras/; all in S3) deleted before this run builds; the
+#             dumps wait for step prune
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
 #   env       the box's own .env, fresh random secrets, never sent anywhere, and the
@@ -28,16 +31,19 @@
 #             ~/cloud-runs/<run>/extras/. A job a reboot stopped, or one that failed, is
 #             started again when the run carries on (three starts at most); a failure is a
 #             warning. To try one again by hand: delete state/<job>.rc and state/<job>.tries
-#   census    only with --census: the Census blocks and LODES jobs files of the run's states
-#             (scripts/cloud/census_files.py), downloaded into ~/cloud-runs/.census (kept, each
-#             checked against its SHA256SUMS there, so a later run fetches nothing again; also
-#             kept in s3://<bucket>/rebuild-checkpoints/cache/census, pulled first and topped up
-#             after, SHA256SUMS last, a failure there a warning), then
-#             scripts/install_reference_data.py --census-blocks --lodes-wac against the extract
-#             in DATA_ROOT/extracts, before the fire. Its setting.json is copied into
-#             DATA_ROOT/reference, where the rebuild reads it, and sent home in out/. A failure is
-#             a warning: the map is built without it (the Setting line says urban or rural alone)
-#   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
+#   census    only with --census: the Census blocks and LODES jobs files of every state of the
+#             run's areas (scripts/cloud/census_files.py), downloaded into ~/cloud-runs/.census
+#             (kept, each checked against its SHA256SUMS there, so a later run fetches nothing
+#             again; also kept in s3://<bucket>/rebuild-checkpoints/cache/census, pulled first and
+#             topped up after, SHA256SUMS last, a failure there a warning), before the fire. That
+#             folder is mounted read-only at /census in the rebuild (compose.override.yaml, with
+#             REBUILD_CENSUS_DIR=/census), which counts people, homes and jobs around every road it
+#             built, from its own fresh extract of every area, before LOAD_REFERENCE_DATA
+#             (pipeline.census_setting), and writes DATA_ROOT/rebuild/setting.json; that is sent
+#             home in out/. A failure is a warning: the map is built without it (the Setting line
+#             says urban or rural alone)
+#   restore   the earlier runs' graphs under DATA_ROOT/tiles deleted (never after this run has
+#             fired), and send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
 #             as receive-data.sh does on the beta
@@ -69,7 +75,8 @@
 #             lacks (elevation-new.tar), the after step's files (after-build.tar, and
 #             noteless-ratings.jsonl.gz with noteless-ratings-summary.json and
 #             unshown-notes.jsonl.gz),
-#             the extras' contours.pmtiles and photon.tar, --census's setting.json,
+#             the extras' contours.pmtiles and photon.tar, --census's setting.json (the
+#             rebuild's),
 #             MANIFEST.txt and SHA256SUMS
 #   upload    to RUN_URL/out/, SHA256SUMS last; with --beta-bundle the beta's bundle to
 #             RUN_URL/beta/ too, SHA256SUMS and MANIFEST.txt last (import-result.sh --beta)
@@ -152,8 +159,9 @@
 #                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
 #                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
 #                          Both are remembered for the run; PostGIS's cap drops by theirs
-#   --census               also make setting.json (step census; about 2 GB of downloads the
-#                          first time); only after the owner's yes to those downloads.
+#   --census               also make setting.json (step census, then the rebuild itself;
+#                          about 2 GB of downloads the first time); only after the owner's yes
+#                          to those downloads.
 #                          Remembered for the run
 #   --notes                also write the noteless ratings' notes (step notes), billed to the
 #                          owner's Claude organization (month cap $20, our default); only after
@@ -559,6 +567,65 @@ backup=$(manifest backup)
 [[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
 done_already restore || [ -f "$work/in/$backup" ] || die "MANIFEST.txt names $backup, which is not in $work/in"
 
+# --- prune-early -------------------------------------------------------------------------
+# The older finished runs' bulk on this box (prune_box_bulk, below: a result, a beta bundle
+# and inputs' tars, tens of GB, every byte of it in S3) goes now, before this run's build
+# writes its own, rather than after this run has uploaded: the disk is fullest mid-run, and
+# 2026-12-18's run ended at 105.8 of 155 GB with the next build ~40% larger
+# (the build memory review, 2026-12-22). The dumps stay until step prune, as before.
+parent=${url%/*}
+prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
+other_read_at() {
+	local m="${work%/*}/$1/in/MANIFEST.txt"
+	if ! [ -s "$m" ]; then
+		m="$state/other-MANIFEST.txt"
+		rm -f "$m"
+		"$AWS" s3 cp "$parent/$1/in/MANIFEST.txt" "$m" --only-show-errors 2>/dev/null || return 0
+	fi
+	sed -n 's/^read_at=//p' "$m" | tail -n1
+}
+# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
+# the same inputs, so they stay.
+other_finished() {
+	[ -e "${work%/*}/$1/state/upload.done" ] ||
+		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
+}
+prunable() {
+	local at
+	at=$(other_read_at "$1")
+	if ! [[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || ! [[ "$at" < "$read_at" ]]; then
+		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
+		return 1
+	fi
+	other_finished "$1" || {
+		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
+		return 1
+	}
+}
+# On the box, a finished older run's bulk: its inputs' tars, its result, beta bundle, after-build
+# files and extras' output, all in S3 (its result was uploaded), so the disk does not fill run by
+# run. Its MANIFEST.txt, state and logs stay. Its dump (db.tar, routemaker-*.dump) is the end-of-
+# run prune's alone, after this run has finished (the owner's rule, 2026-10-16).
+prune_box_bulk() {
+	local f
+	for f in "$1/in"/*.tar "$1/out" "$1/beta" "$1/after" "$1/extras"; do
+		[ -e "$f" ] || continue
+		[ "$f" != "$1/in/db.tar" ] || continue
+		note "deleting an older finished run's files on the box: $f"
+		rm -rf "$f" || prune_warn "could not delete $f"
+	done
+}
+
+if ! done_already prune-early; then
+	for other in "${work%/*}"/*/; do
+		other=${other%/}
+		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
+		prunable "${other##*/}" >/dev/null || continue
+		prune_box_bulk "$other"
+	done
+	mark prune-early
+fi
+
 # --- checkout ----------------------------------------------------------------------------
 if ! done_already checkout; then
 	if [ ! -d "$build_dir/.git" ]; then
@@ -645,6 +712,19 @@ restore_jobs=$box_cpus
 pg_parallel=$((box_cpus / 2))
 [ "$pg_parallel" -le 4 ] || pg_parallel=4
 [ "$pg_parallel" -ge 1 ] || pg_parallel=1
+# --census: the downloads (step census) and this run's copy of the rebuild's setting.json.
+census_dir="${work%/*}/.census"
+census_out="$work/census"
+census_rebuild=""
+if [ "$census_on" = 1 ]; then
+	mkdir -p "$census_dir"
+	# The rebuild counts its own roads from them (pipeline.census_setting); it warns and goes
+	# on without them when a state's file is missing.
+	census_rebuild="    environment:
+      REBUILD_CENSUS_DIR: /census
+    volumes:
+      - \"$census_dir:/census:ro\""
+fi
 cat >"$build_dir/compose.override.yaml" <<EOF
 # Written by scripts/cloud/box-rebuild.sh on the cloud box only; never committed.
 # A box of $box_mib MiB and $box_cpus vCPUs. The PostGIS values: our default (unmeasured).
@@ -653,6 +733,7 @@ services:
     deploy:
       resources:
         limits: { memory: $rebuild_memory }
+$census_rebuild
   postgis:
     # compose.yaml's four logging settings first: this list replaces that one.
     command:
@@ -750,11 +831,11 @@ if ! done_already export; then
 fi
 
 # --- census ------------------------------------------------------------------------------
-# People, homes and jobs within half a mile of each way (routemaker.setting), made before the
-# fire so the rebuild reads them. Counted against the extract the box was sent: a way the
-# rebuild's fresher extract adds has no counts, and its Setting line says urban or rural alone.
-census_dir="${work%/*}/.census"
-census_out="$work/census"
+# People, homes and jobs within half a mile of each road (routemaker.setting): the Census files
+# of every state of the run's areas, downloaded before the fire. The rebuild counts them against
+# the ways it reads from its own extract (pipeline.census_setting), not against the extract the
+# PC sent, which held the home box alone (2026-12-22: no Setting west of it, Triumph Rd in
+# Greene County PA among them).
 # The downloads are also kept in the bucket, for a later run on a new box or disk: under
 # rebuild-checkpoints/ (all the box's role reaches) but outside transfer/, so prune never
 # touches them. The bucket's 14-day rule on rebuild-checkpoints/ expires them unless the owner
@@ -762,6 +843,8 @@ census_out="$work/census"
 census_bucket=${url#s3://}
 census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
 census_warn() { note "WARNING: no setting.json from this run: $*; the Setting line says urban or rural alone"; }
+# The rebuild's own file, written at LOAD_REFERENCE_DATA.
+census_made="$data_root/rebuild/setting.json"
 census_s3_warn() { note "WARNING: census: $* ($census_s3; the run goes on)"; }
 # The last line of checksum file $1 for file name $2 exactly (its filename field, never a pattern).
 census_sum() { awk -v n="$2" '$2 == n || $2 == "*" n { line = $0 } END { if (line != "") print line }' "$1" 2>/dev/null; }
@@ -821,11 +904,7 @@ census_push() {
 	rm -f "$census_dir/SHA256SUMS.ok" "$census_dir/SHA256SUMS.push"
 }
 census_make() {
-	local list kind file name args=() names=()
-	if [ ! -f "$data_root/extracts/source.osm.pbf" ]; then
-		census_warn "no extract under $data_root/extracts"
-		return 0
-	fi
+	local list kind file name names=()
 	if ! list=$(python3 -I "$census_files" "$areas"); then
 		census_warn "could not name the Census files for $areas"
 		return 0
@@ -854,45 +933,25 @@ census_make() {
 			census_log_sum "$name"
 		fi
 		names+=("$name")
-		note "census: $(census_sum "$census_dir/SHA256SUMS" "$name")"
-		case "$kind" in
-			blocks) args+=(--census-blocks "/census/$name") ;;
-			wac) args+=(--lodes-wac "/census/$name") ;;
-		esac
+		note "census: $kind $(census_sum "$census_dir/SHA256SUMS" "$name")"
 	done <<<"$list"
 	census_push "${names[@]}"
 	rm -f "$census_dir/SHA256SUMS.s3"
-	rm -rf "$census_out" && mkdir -p "$census_out"
-	# Its own --data-root, so nothing but setting.json reaches the box's reference folder.
-	if ! compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \
-		-v "$census_dir:/census:ro" -v "$census_out:/census-out" \
-		--entrypoint python3 rebuild scripts/install_reference_data.py --data-root /census-out \
-		--extract /data/extracts/source.osm.pbf "${args[@]}" </dev/null >"$census_out/install.log" 2>&1; then
-		census_warn "install_reference_data.py failed; the end of $census_out/install.log:"
-		tail -n 20 "$census_out/install.log" || true
-		return 0
-	fi
-	if [ ! -s "$census_out/reference/setting.json" ]; then
-		census_warn "install_reference_data.py wrote no setting.json"
-		return 0
-	fi
-	mv "$census_out/reference/setting.json" "$census_out/setting.json"
-	note "census: $(grep -o 'around [0-9]* ways' "$census_out/install.log" || echo 'setting.json made')"
+	note "census: ${#names[@]} files for $areas in $census_dir; the rebuild counts its roads from them"
 }
 if [ "$census_on" = 1 ] && ! done_already census; then
 	if done_already fire; then
 		census_warn "the rebuild was fired before it"
 	else
-		note "making the Census setting file (people, homes and jobs near each road)"
+		note "fetching the Census files for the setting file (people, homes and jobs near each road)"
 		census_make || census_warn "the step stopped"
 	fi
 	mark census
 fi
-# Put where the rebuild reads it, again on every start before the fire (step data unpacks the
-# reference folder afresh).
-if [ "$census_on" = 1 ] && [ -s "$census_out/setting.json" ] && ! done_already fire; then
-	$SUDO cp "$census_out/setting.json" "$data_root/reference/setting.json" ||
-		census_warn "could not copy it into $data_root/reference"
+# Never an earlier run's file: what is there after the build is this rebuild's.
+if [ "$census_on" = 1 ] && ! done_already fire; then
+	$SUDO rm -f "$census_made" "$census_out/setting.json" ||
+		note "WARNING: could not delete an earlier $census_made"
 fi
 
 # --- restore -----------------------------------------------------------------------------
@@ -900,6 +959,18 @@ if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
 	$SUDO rm -rf "${data_root:?}/postgres"
+	# The earlier runs' graphs go with their database: the box serves nothing, their results
+	# are in S3, and this run's first fire is --fresh, which deletes the checkpoints that could
+	# have resumed them. Left, the last run's set (17.5 GB on 2026-12-18) stayed through this
+	# whole run as `current` and then `previous`. Never after this run has fired: a --refire
+	# resumes the graphs it finished. prepare_data_root.sh puts tiles/<variant>/current back.
+	# Only the graph folders: tiles/transit/ and tiles/offline-packs/ are what the beta step
+	# (ship-data.sh) stages the schedule and the region packs from.
+	if [ ! -e "$state/fired-before" ] && ! done_already fire; then
+		for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+			$SUDO rm -rf "${data_root:?}/tiles/$variant"
+		done
+	fi
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
 	compose up -d --wait postgis
 	rm -rf "$work/in/db" && (umask 077 && tar -C "$work/in" -xf "$work/in/$backup")
@@ -1280,8 +1351,12 @@ if ! done_already export; then
 		fi
 	done
 	# The extras' files, linked (not copied) into out/.
-	if [ "$census_on" = 1 ] && [ -s "$census_out/setting.json" ]; then
-		if ln -f "$census_out/setting.json" "$work/out/setting.json"; then
+	if [ "$census_on" = 1 ]; then
+		mkdir -p "$census_out"
+		if ! $SUDO test -s "$census_made"; then
+			census_warn "the rebuild wrote no $census_made (its log's 'census setting' lines say why)"
+		elif $SUDO cat "$census_made" >"$census_out/setting.json" &&
+			ln -f "$census_out/setting.json" "$work/out/setting.json"; then
 			extras+=(setting.json)
 		else
 			note "WARNING: could not put setting.json in $work/out"
@@ -1501,36 +1576,7 @@ fi
 # one (read_at, from its MANIFEST.txt on the box or in S3) that has finished loses its dump: a
 # newer run's dump is the newest, and a run not yet built still needs its inputs. A run whose
 # read_at cannot be read is kept.
-prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
-other_read_at() {
-	local m="${work%/*}/$1/in/MANIFEST.txt"
-	if ! [ -s "$m" ]; then
-		m="$state/other-MANIFEST.txt"
-		rm -f "$m"
-		"$AWS" s3 cp "$parent/$1/in/MANIFEST.txt" "$m" --only-show-errors 2>/dev/null || return 0
-	fi
-	sed -n 's/^read_at=//p' "$m" | tail -n1
-}
-# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
-# the same inputs, so they stay.
-other_finished() {
-	[ -e "${work%/*}/$1/state/upload.done" ] ||
-		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
-}
-prunable() {
-	local at
-	at=$(other_read_at "$1")
-	if ! [[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || ! [[ "$at" < "$read_at" ]]; then
-		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
-		return 1
-	fi
-	other_finished "$1" || {
-		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
-		return 1
-	}
-}
 if ! done_already prune; then
-	parent=${url%/*}
 	for other in "${work%/*}"/*/; do
 		other=${other%/}
 		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
@@ -1540,14 +1586,9 @@ if ! done_already prune; then
 			note "deleting an older run's dump: $f"
 			rm -rf "$f" || prune_warn "could not delete $f"
 		done
-		# On the box, the rest of a finished older run's bulk goes too (its inputs' tars, its
-		# result, beta bundle and after-build files: all are in S3), or the disk fills run by run. Its
-		# MANIFEST.txt, state and logs stay.
-		for f in "$other/in"/*.tar "$other/out" "$other/beta" "$other/after" "$other/extras"; do
-			[ -e "$f" ] || continue
-			note "deleting an older finished run's files on the box: $f"
-			rm -rf "$f" || prune_warn "could not delete $f"
-		done
+		# On the box, the rest of a finished older run's bulk goes too (prune_box_bulk); most of
+		# it went already, before this run's build (step prune-early).
+		prune_box_bulk "$other"
 	done
 	runs=$("$AWS" s3 ls "$parent/" 2>/dev/null | sed -n 's|^ *PRE \([a-z0-9][a-z0-9-]*\)/$|\1|p') ||
 		prune_warn "could not list $parent/ to find older runs' dumps"

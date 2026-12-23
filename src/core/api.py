@@ -60,6 +60,7 @@ import dataclasses
 import itertools
 import json
 import logging
+import math
 import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -829,6 +830,10 @@ class RouteIn(Schema):
             " speed-5). The route itself is planned as with true."
         ),
     )
+    corridors: StrictBool = Field(
+        default=False,
+        description="Connector only: a long trip's other named corridors as `candidates`.",
+    )
     via_points: list[StrictInt] = Field(
         default_factory=list,
         max_length=MAX_POINTS,
@@ -1144,7 +1149,9 @@ def near_now(value: datetime | None) -> datetime | None:
     raise ValueError("the time must be within a year of now")
 
 
-BusyCode = Literal["long_ride_timed_out", "bikeshare_unavailable", "transit_unavailable"]
+BusyCode = Literal[
+    "long_ride_timed_out", "bikeshare_unavailable", "transit_unavailable", "long_queued"
+]
 
 
 class BusyOut(Schema):
@@ -1155,7 +1162,8 @@ class BusyOut(Schema):
             "`long_ride_timed_out`: a long ride ran out of its time budget: show it, and do not"
             " resend it without the rider asking. `bikeshare_unavailable`: the operator's station"
             " list could not be had. `transit_unavailable`: a transit ride type's schedule (or"
-            " its bikeshare station list) is not available."
+            " its bikeshare station list) is not available. `long_queued`: a long trip waits its"
+            " turn; resend after Retry-After."
         ),
     )
 
@@ -2896,7 +2904,7 @@ class SteepGradeOut(Schema):
 
 class IceSpotOut(Schema):
     """A stretch where ice forms first, on a route planned for possible ice or snow
-    (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 100 ft (30 m) or more, in
+    (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 33 ft (10 m) or more, in
     whole metres along the route."""
 
     kind: Literal["descent", "bridge", "report"]
@@ -3268,6 +3276,7 @@ class WorkZoneOut(Schema):
     source: Literal[
         "md",
         "va",
+        "de",
         "dc",
         "mpd",
         "alertdc",
@@ -3303,6 +3312,7 @@ class ClosureOut(Schema):
     source: Literal[
         "md",
         "va",
+        "de",
         "dc",
         "mpd",
         "alertdc",
@@ -4300,6 +4310,12 @@ class LoopOut(Schema):
     )
 
 
+class CorridorOut(Schema):
+    name: str | None = Field(
+        default=None, description="The way it takes through the middle, or null unnamed."
+    )
+
+
 class CandidateOut(RouteBody):
     """Another route to choose from (OWNER-DECISIONS 265): a whole route body of its own,
     so the client draws and describes it as it does the answer."""
@@ -4310,6 +4326,13 @@ class CandidateOut(RouteBody):
         description=(
             "How far past the rider's target distance this route is, in metres (0 within it;"
             " null with no target), OWNER-DECISIONS 271."
+        ),
+    )
+    corridor: CorridorOut | None = Field(
+        default=None,
+        description=(
+            "Another calm corridor through the middle, named for its way there; null on other"
+            " routes."
         ),
     )
 
@@ -5071,6 +5094,8 @@ def _replacing_wait_s(request) -> float:
         " `plan_cancelled`; `X-Plan-Replaces` names a plan of the same client this one"
         " replaces: that plan is cancelled, and this one may wait up to a second for the slot"
         " it gives back instead of being refused at once. Ids are 8 to 64 of `A-Z a-z 0-9 _ -`."
+        " A long trip answered 503 `long_queued` sends `X-Queued-S`, the seconds it has waited"
+        " its turn, with each resend; `X-Go-Plan: 1` marks Go's plans, which never wait."
     ),
     by_alias=True,
 )
@@ -5215,46 +5240,91 @@ def _route_answered(request, body: RouteIn, response: HttpResponse):
                 "span_km": round(span / 1000),
             },
         )
+    # A long trip under load waits its turn, short plans first (Stephen, 2026-12-22), until it
+    # has waited LONG_QUEUE_AGED_S; a trip ridden right away never waits (`_waits_its_turn`).
+    far = not routing.alternates_span_ok(routing.loop_points(body.points, loop))
+    waits = _waits_its_turn(request, body)
+    if (
+        far
+        and waits
+        and _queued_s(request) < LONG_QUEUE_AGED_S
+        and ratelimit.routing_crowded(request)
+    ):
+        return _long_queued()
     # The points are counted only once every refusal above has passed, so nothing is counted
     # for a refused request past the one plan the decorator counted.
-    charged = _charge_points(request, body)
-    if charged is not None:
-        return charged
     if body.preset == presets.RUN:
-        return _run_answer(request, body)
-    if span <= CONFIRM_SPAN_M:
-        if not loop and routing.long_calm_for(
+        charged = _charge_points(request, body)
+        return charged if charged is not None else _run_answer(request, body)
+    long_ride = span > CONFIRM_SPAN_M
+    # A long calm plan (OWNER-DECISIONS 256) has the long ride's time limit, so it takes the long
+    # ride's in-flight slot as well: one at a time in the deployment. It needs no confirmation
+    # when it is not a long ride in straight lines. A long ride at Trailmaxxing's top is planned
+    # leg by leg too, in its own longer budget (`routing.LONG_CALM_RIDE_BUDGET_S`; the owner,
+    # 2026-12-12: Trailmaxxing is what we use for long rides), keeping the long ride's slot.
+    long_calm = not loop and bool(
+        routing.long_calm_for(
             body.preset,
             body.points,
             _stress_of(body),
-            long_ride=False,
+            long_ride=long_ride,
             trails_off=body.trails_off,
-        ):
-            # A long calm plan (OWNER-DECISIONS 256) has the long ride's time
-            # limit, so it takes the long ride's in-flight slot as well: one at a
-            # time in the deployment. It needs no confirmation: it is not a long
-            # ride in straight lines.
-            held, refusal = ratelimit.acquire(request, _long_slots(request))
-            if refusal is not None:
-                return refusal
-            try:
-                return _plan(request, body, response, long_ride=False, long_calm=True)
-            finally:
-                ratelimit.release(held)
-        return _plan(request, body, response, long_ride=False)
+        )
+    )
+    if not long_ride and not long_calm:
+        charged = _charge_points(request, body)
+        if charged is not None:
+            return charged
+        return _plan(request, body, response, long_ride=False, far=far)
+    # The long slot before the points, so a trip waiting its turn is not counted at each resend.
     held, refusal = ratelimit.acquire(request, _long_slots(request))
     if refusal is not None:
-        return refusal
-    # A long ride at Trailmaxxing's top is planned leg by leg too, in its own longer budget
-    # (`routing.LONG_CALM_RIDE_BUDGET_S`; the owner, 2026-12-12: Trailmaxxing is what we use
-    # for long rides). It keeps the long ride's confirmation and slot.
-    long_calm = not loop and routing.long_calm_for(
-        body.preset, body.points, _stress_of(body), long_ride=True, trails_off=body.trails_off
-    )
+        # A full deployment's (503) waits its turn; a client's own (429) is said as it is.
+        return _long_queued() if waits and refusal.status_code == 503 else refusal
+    # Given back once, as the plan's other corridors start (`routing._corridor_stage`).
+    with routing.long_slot_held(lambda: ratelimit.release(held)):
+        charged = _charge_points(request, body)
+        if charged is not None:
+            return charged
+        return _plan(request, body, response, long_ride=long_ride, long_calm=long_calm, far=far)
+
+
+# A long trip told to wait its turn asks again after this (our default, unmeasured).
+LONG_QUEUE_RETRY_S = 5
+# Past this long waiting its turn (`X-Queued-S`, the client's own count), a long trip is planned
+# however crowded routing is, so none waits forever (our default, unmeasured); it still waits for
+# the long slot where it takes one. The page gives up after 180 s (QUEUE_PATIENCE_S).
+LONG_QUEUE_AGED_S = 90
+LONG_QUEUE_MAX_S = 180
+QUEUED_HEADER = "HTTP_X_QUEUED_S"
+# Go's plans (`X-Go-Plan: 1`): ridden right away, from the rider's live location, so never queued.
+GO_HEADER = "HTTP_X_GO_PLAN"
+
+
+def _waits_its_turn(request, body: RouteIn) -> bool:
+    """Whether a long trip may be told to wait its turn: not a ride's re-plan, nor Go's (its
+    first route, `quick`, or its full plan, `X-Go-Plan: 1`), which are ridden right away."""
+    return not (body.ride_replan or body.quick or request.META.get(GO_HEADER) == "1")
+
+
+def _queued_s(request) -> float:
+    """How long the client says this plan has waited its turn (`X-Queued-S`), 0 to
+    LONG_QUEUE_MAX_S."""
     try:
-        return _plan(request, body, response, long_ride=True, long_calm=bool(long_calm))
-    finally:
-        ratelimit.release(held)
+        value = float(request.META.get(QUEUED_HEADER) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return min(float(LONG_QUEUE_MAX_S), value) if math.isfinite(value) and value > 0 else 0.0
+
+
+def _long_queued() -> JsonResponse:
+    """503 `long_queued`: a long trip waits its turn, and the page or connector asks again."""
+    refusal = JsonResponse(
+        {"error": "The planner is busy; long trips wait their turn.", "code": "long_queued"},
+        status=503,
+    )
+    refusal["Retry-After"] = str(LONG_QUEUE_RETRY_S)
+    return refusal
 
 
 def _long_slots(request) -> ratelimit.InFlight:
@@ -5625,6 +5695,7 @@ def route_neighbours(request, body: RouteIn):
                 "stress": notch,
                 "quick": False,
                 "candidates": False,
+                "corridors": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
                 **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
@@ -7520,6 +7591,13 @@ class MapStopOut(Schema):
             " feed's GTFS `route_color`); empty for a bus stop or lines with none."
         ),
     )
+    commuter: bool = Field(
+        default=False,
+        description=(
+            "A commuter bus stop: served only at rush hour, or by a commuter bus agency. The map"
+            " shows it only fully zoomed in."
+        ),
+    )
 
 
 class TransitStopsOut(Schema):
@@ -7566,6 +7644,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "bus": stop.bus,
                 "bike": stop.bike,
                 "colors": list(stop.colors),
+                "commuter": stop.commuter,
             }
             for stop in found
         ],
@@ -7669,7 +7748,14 @@ def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> di
     }
 
 
-def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_calm: bool = False):
+def _plan(
+    request,
+    body: RouteIn,
+    response: HttpResponse,
+    long_ride: bool,
+    long_calm: bool = False,
+    far: bool = False,
+):
     started = getattr(request, "routing_started", None)
     # A rider's plan on this worker: a later look running here gives way at once.
     calmer_later.give_way()
@@ -7719,6 +7805,7 @@ def _plan(request, body: RouteIn, response: HttpResponse, long_ride: bool, long_
             _later_asked(request, body),
             typed=calmer_later.typed(request),
             think=calmer_later.think(request),
+            far=far,
         )
         return Status(200, planned)
     except (
@@ -7836,13 +7923,15 @@ def _planned(
     later: bool = False,
     typed: bool = False,
     think: bool = False,
+    far: bool = False,
 ) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
     planned and kept there where it may be. `later`: a plan whose calm search runs out of time,
     or does not run on a trip this long, is followed by a later look for a calmer route
     (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer;
-    `think`: the connector's `think` asked for it."""
+    `think`: the connector's `think` asked for it; `far`: a trip past the alternates span, which
+    always gets the look."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7877,7 +7966,7 @@ def _planned(
         else None
     )
     try:
-        with routing.following_up(original):
+        with routing.following_up(original), routing.corridor_options(body.corridors):
             answered = routing.plan_onward(
                 body.points,
                 body.preset,
@@ -7967,6 +8056,7 @@ def _planned(
             typed,
             long_trip=long_ride or long_calm,
             think=think,
+            far=far,
         )
     return answered
 
@@ -10149,9 +10239,10 @@ def account_settings_save(request):
 # --- Survey spots (core.survey_spots; the owner, 2026-11-25) --------------------------------
 #
 # Stretches whose rating was a low-confidence call, for riders to check on the spot. The layer
-# and the connector read them signed out; a signed-in rider's answered spots are left out. An
-# answer needs an account (it is what hides the spot and makes the count); the answer row itself
-# keeps no account (core.models.SurveyAnswer).
+# and the connector read them signed out, the same list for everyone: the page leaves out the
+# spots answered on that device. An answer needs an account (it makes the count, the account's
+# only survey row, core.models.SurveyTally); the answer row itself keeps no account
+# (core.models.SurveyAnswer).
 
 
 class SurveyBoxIn(Schema):
@@ -10172,19 +10263,13 @@ class SurveyNearIn(Schema):
         return self
 
 
-def _survey_hide(request) -> frozenset[str]:
-    return survey_spots.done_ids(getattr(request, "user", None))
-
-
 @api.get("/survey/spots", summary="The survey spots in a map view")
 @decorate_view(ratelimit.rate_limited(ratelimit.SURVEY_SPOTS), same_site_only, errors_as_json)
 def survey_spots_in_view(request, params: Query[SurveyBoxIn]):
     if params.east <= params.west or params.north <= params.south:
         return _stress_error(400, "the view's west must be less than east, south less than north")
     try:
-        found = survey_spots.in_box(
-            params.west, params.south, params.east, params.north, _survey_hide(request)
-        )
+        found = survey_spots.in_box(params.west, params.south, params.east, params.north)
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     return _private(JsonResponse({"spots": found}))
@@ -10194,7 +10279,7 @@ def survey_spots_in_view(request, params: Query[SurveyBoxIn]):
 @decorate_view(ratelimit.rate_limited(ratelimit.SURVEY_SPOTS), same_site_only, errors_as_json)
 def survey_spots_near(request, params: Query[SurveyNearIn]):
     try:
-        found = survey_spots.near(params.lon, params.lat, params.miles, _survey_hide(request))
+        found = survey_spots.near(params.lon, params.lat, params.miles)
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     return _private(JsonResponse({"spots": found}))
@@ -10211,7 +10296,7 @@ def survey_spot_questions(request, spot_id: str):
         return _stress_error(503, "this server has no survey spots")
 
 
-@api.get("/me/survey", summary="The spots the signed-in rider has answered, and their count")
+@api.get("/me/survey", summary="The signed-in rider's survey count")
 @decorate_view(
     signed_in_only, same_site_editor, ratelimit.rate_limited(ratelimit.ME), errors_as_json
 )
@@ -10243,7 +10328,7 @@ def survey_answer(request):
     except survey_spots.Unavailable:
         return _stress_error(503, "this server has no survey spots")
     if problem:
-        status = 409 if problem.startswith("you have already") else 400
+        status = 409 if problem == survey_spots.ANSWERED_TODAY else 400
         return _stress_error(status, problem, field="answers")
     return _private(JsonResponse(out))
 
@@ -11691,6 +11776,15 @@ class JunctionRoadOut(Schema):
     arms: list[float] = Field(
         default_factory=list,
         description="The directions it leaves the junction by, degrees from north (the drawing).",
+    )
+    no_entry: list[float] = Field(
+        default_factory=list,
+        description="Its arms a bike may not ride in by toward the junction (a one-way), as the "
+        "router says; empty where it does not say.",
+    )
+    no_exit: list[float] = Field(
+        default_factory=list,
+        description="Its arms a bike may not ride out along away from the junction.",
     )
     facts: list[RoadFactOut] = Field(
         description="The road panel's facts the level reads, each a record or an estimate."
