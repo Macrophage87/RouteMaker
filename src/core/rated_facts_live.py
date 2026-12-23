@@ -45,6 +45,7 @@ from its report clears this check's listings until the next night's.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from pathlib import Path
 
 from django.db import connection, transaction
@@ -103,46 +104,52 @@ def _drafts() -> dict[str, dict]:
     return out
 
 
-def stored() -> dict[int, rated_facts.Rated]:
-    """{way: Rated} for the approved stress row applied on each way (the newest, as
-    `rerate_agent._pinned` reads it) wherever its facts can be read (the module docstring)."""
+def stored() -> Iterator[dict[int, rated_facts.Rated]]:
+    """{way: Rated}, a batch of ways at a time, for the approved stress row applied on each way
+    wherever its facts can be read (the module docstring). In batches, so the memory held does
+    not grow with the map: held whole, the check was killed on the beta's worker on its first
+    night (2026-12-23)."""
     sidecars = _sidecars()
     drafts = _drafts()
-    # One Rated a group: a group's ways share its adjustment id, its sentence and its note, so
-    # some 280,000 ways hold a few tens of thousands of objects on the 2 GB worker. A row with
-    # no stored facts but a public note is kept too, for the note-vs-facts check.
-    by_group: dict[tuple[str, str, str], rated_facts.Rated | None] = {}
-    out: dict[int, rated_facts.Rated] = {}
     rows = (
         Override.objects.filter(
             kind=Override.Kind.STRESS, approved=True, superseded_by__isnull=True
         )
-        .order_by("osm_way_id", "id")
+        .order_by("osm_way_id")
         .values_list("osm_way_id", "value", "evidence", "facts")
     )
-    for way, value, evidence, own in rows.iterator(chunk_size=CHUNK):
-        # Ordered by id within a way, so the newest row is the last one seen.
-        out.pop(way, None)
-        adjustment = str((value.get("adjustment_id") if isinstance(value, dict) else "") or "")
-        note = str((value.get("public_note") if isinstance(value, dict) else "") or "")
-        if own and adjustment and not rated_facts.facts_problem(own):
-            # The row's own facts (a road panel or Review edit, written at the change): each
-            # way of a stretch has its own, so never shared through the group's.
-            out[way] = rated_facts.Rated(own, "", "", "", adjustment, note)
-            continue
-        key = (adjustment, evidence or "", note)
-        if key not in by_group:
-            facts = sidecars.get(adjustment) or drafts.get(adjustment)
-            if facts is None or rated_facts.facts_problem(facts):
-                facts = rated_facts.from_evidence(evidence or "")
-            by_group[key] = (
-                rated_facts.Rated(facts or {}, "", "", "", adjustment, note)
-                if (facts or note) and adjustment
-                else None
-            )
-        if by_group[key] is not None:
-            out[way] = by_group[key]
-    return out
+    last = None
+    # Paged by way (one such row a way: `override_one_live_stress_row_per_way`), not one cursor
+    # over them all: outside a transaction Postgres first writes a cursor's whole answer to its
+    # temporary files (1 to 2 GB for the beta's 1.6 million rows, measured 2026-12-23).
+    while page := list((rows if last is None else rows.filter(osm_way_id__gt=last))[:CHUNK]):
+        last = page[-1][0]
+        # One Rated a group in a page: its ways share its adjustment id, sentence and note. A
+        # row with no stored facts but a public note is kept too, for the note-vs-facts check.
+        by_group: dict[tuple[str, str, str], rated_facts.Rated | None] = {}
+        out: dict[int, rated_facts.Rated] = {}
+        for way, value, evidence, own in page:
+            value = value if isinstance(value, dict) else {}
+            adjustment = str(value.get("adjustment_id") or "")
+            note = str(value.get("public_note") or "")
+            if own and adjustment and not rated_facts.facts_problem(own):
+                # The row's own facts (a road panel or Review edit, written at the change): each
+                # way of a stretch has its own, so never shared through the group's.
+                out[way] = rated_facts.Rated(own, "", "", "", adjustment, note)
+                continue
+            key = (adjustment, evidence or "", note)
+            if key not in by_group:
+                facts = sidecars.get(adjustment) or drafts.get(adjustment)
+                if facts is None or rated_facts.facts_problem(facts):
+                    facts = rated_facts.from_evidence(evidence or "")
+                by_group[key] = (
+                    rated_facts.Rated(facts or {}, "", "", "", adjustment, note)
+                    if (facts or note) and adjustment
+                    else None
+                )
+            if by_group[key] is not None:
+                out[way] = by_group[key]
+        yield out
 
 
 def _live_facts(schema: str, ways: list[int]) -> dict[int, dict]:
@@ -234,27 +241,28 @@ def note_disagrees(note: str, now: dict) -> list[str]:
 def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
     """({way: (what changed, in words; its class as rated)}, pinned ways checked) for the
     pinned rows the live map applies."""
-    pinned = stored()
-    ways = sorted(pinned)
-    live = _live_facts(schema, ways)
     out: dict[int, tuple[str, str]] = {}
     skipped: list[int] = []
-    for way in ways:
-        now = live.get(way)
-        # Only while the row rated on these facts is the one the live map applied, as the
-        # rebuild compares (a floor not in force, a row the build could not re-match: not).
-        if now is None or now["applied"] != pinned[way].adjustment_id:
-            continue
-        try:
-            what = rated_facts.changes(comparable(pinned[way].facts, now["trail"]), now)
-            what += note_disagrees(pinned[way].note, now)
-        except (TypeError, ValueError, AttributeError):
-            # Stored facts this check cannot read: not checked, and said so (as the rebuild's
-            # compare does), never counted as checked and silently passed.
-            skipped.append(way)
-            continue
-        if what:
-            out[way] = ("; ".join(what), str(pinned[way].facts.get("highway") or ""))
+    applied = 0
+    for pinned in stored():
+        live = _live_facts(schema, sorted(pinned))
+        for way, rated in pinned.items():
+            now = live.get(way)
+            # Only while the row rated on these facts is the one the live map applied, as the
+            # rebuild compares (a floor not in force, a row the build could not re-match: not).
+            if now is None or now["applied"] != rated.adjustment_id:
+                continue
+            applied += 1
+            try:
+                what = rated_facts.changes(comparable(rated.facts, now["trail"]), now)
+                what += note_disagrees(rated.note, now)
+            except (TypeError, ValueError, AttributeError):
+                # Stored facts this check cannot read: not checked, and said so (as the
+                # rebuild's compare does), never counted as checked and silently passed.
+                skipped.append(way)
+                continue
+            if what:
+                out[way] = ("; ".join(what), str(rated.facts.get("highway") or ""))
     if skipped:
         log.warning(
             "facts-changed live check: %d pinned roads' stored facts could not be compared "
@@ -262,8 +270,33 @@ def changed(schema: str) -> tuple[dict[int, tuple[str, str]], int]:
             len(skipped),
             ", ".join(str(w) for w in skipped[:5]),
         )
-    applied = sum(1 for w in ways if w in live and live[w]["applied"] == pinned[w].adjustment_id)
     return out, applied - len(skipped)
+
+
+def _items(schema: str, listed: dict[int, tuple[str, str]]) -> list[ReviewItem]:
+    """The queue's rows for `listed` ({way: (what changed, its class as rated)})."""
+    current = {
+        r["way"]: r
+        for r in stress_review._way_rows(schema, "WHERE osm_way_id = ANY(%s)", [list(listed)])
+    }
+    items = []
+    for way, (what, highway) in listed.items():
+        row = current.get(way)
+        reason = (REASON_PREFIX + what)[:500]
+        items.append(
+            stress_review._item(
+                QUEUE,
+                way,
+                build_id=BUILD_ID,
+                kind=highway[:40],
+                new_step=row["step"] if row else None,
+                new_closed=bool(row and row["closed"]),
+                details={"new": stress_review._raw(row), "report": REPORT},
+                reason=reason,
+                inputs=stress_review._digest(reason, row and row["step"], stress_review._raw(row)),
+            )
+        )
+    return items
 
 
 def check(schema: str | None = None) -> str:
@@ -291,45 +324,24 @@ def check(schema: str | None = None) -> str:
     fresh = [w for w in note_only if w not in listed_before]
     held = set(fresh[NOTE_ONLY_PER_NIGHT:])
     new = {w: listed for w, listed in new.items() if w not in held}
-    current = (
-        {
-            r["way"]: r
-            for r in stress_review._way_rows(schema, "WHERE osm_way_id = ANY(%s)", [sorted(new)])
-        }
-        if new
-        else {}
-    )
-    items = []
-    for way, (what, highway) in new.items():
-        row = current.get(way)
-        reason = (REASON_PREFIX + what)[:500]
-        items.append(
-            stress_review._item(
-                QUEUE,
-                way,
-                build_id=BUILD_ID,
-                kind=highway[:40],
-                new_step=row["step"] if row else None,
-                new_closed=bool(row and row["closed"]),
-                details={"new": stress_review._raw(row), "report": REPORT},
-                reason=reason,
-                inputs=stress_review._digest(reason, row and row["step"], stress_review._raw(row)),
-            )
-        )
     with transaction.atomic():
         ReviewItem.objects.filter(queue=QUEUE, details__report=REPORT).delete()
-        ReviewItem.objects.bulk_create(items, batch_size=2000)
-        if items:
+        ways = sorted(new)
+        for start in range(0, len(ways), CHUNK):
+            ReviewItem.objects.bulk_create(
+                _items(schema, {w: new[w] for w in ways[start : start + CHUNK]}), batch_size=2000
+            )
+        if new:
             stress_review._fill_facts(QUEUE, schema, BUILD_ID)
             # A build with no report of its own left the queue unwired (`NO_REPORT`); this
             # check's listings are a list of their own, so Review shows them.
             state = ReviewQueueState.objects.filter(queue=QUEUE).first()
             if state is not None and state.note == stress_review.NO_REPORT:
                 stress_review.write_state(QUEUE, state.build_id)
-    on_build = len(found) - len(items) - len(held)
+    on_build = len(found) - len(new) - len(held)
     return (
         f"{checked} pinned roads checked against the live map: {len(found)} with facts changed "
-        f"since rated, {len(items)} listed here ({on_build} already on the rebuild's list"
+        f"since rated, {len(new)} listed here ({on_build} already on the rebuild's list"
         + (
             f", {len(held)} held for the note-only cap of {NOTE_ONLY_PER_NIGHT} a night"
             if held

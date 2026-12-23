@@ -349,7 +349,9 @@ def changes(stored: Mapping, now: Mapping) -> list[str]:
     ):
         out.append(f"class {stored['highway']} -> {now['highway']}")
     was, is_ = stored.get("speed_mph"), now.get("speed_mph")
-    if was is None and is_ is not None:
+    if "speed_mph" not in stored:
+        pass  # A speed the facts leave unstated (a note-only row) is not compared.
+    elif was is None and is_ is not None:
         out.append(f"speed now read: {is_} mph (none when rated)")
     elif was is not None and is_ is None:
         out.append(f"speed {was} mph when rated, none read now")
