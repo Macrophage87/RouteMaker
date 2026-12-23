@@ -55,8 +55,11 @@ case "$job" in
 		[ ! -s "$dir/photon.tar" ] || { note "built before"; exit 0; }
 		if [ ! -e "$dir/download.done" ]; then
 			note "downloading ${url##*/} and its .md5 (about 5.1 GB)"
-			"$CURL" -fsSL --retry 5 -o "$dump.md5" "$url.md5"
-			"$CURL" -fsSL -C - --retry 20 -o "$dump" "$url"
+			# A stalled transfer gives up (under 50 kB/s for 2 minutes) and is tried again, the
+			# download resumed, instead of holding the job until the export's wait runs out.
+			"$CURL" -fsSL --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 -o "$dump.md5" "$url.md5"
+			"$CURL" -fsSL -C - --retry 20 --retry-all-errors --connect-timeout 30 \
+				--speed-limit 50000 --speed-time 120 -o "$dump" "$url"
 			touch "$dir/download.done"
 		fi
 		if [ ! -e "$dir/imported.done" ]; then
