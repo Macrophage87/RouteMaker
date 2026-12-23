@@ -117,8 +117,13 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     });
   };
   // Closed (or gone from the page) with Undo still offered: the delete goes through.
+  // The latest route picked: one that answers after another was picked, or after the popup closed, opens nothing.
+  const latestPick = useRef(0);
   useEffect(() => {
-    if (!open) flushGone();
+    if (!open) {
+      flushGone();
+      latestPick.current += 1;
+    }
   }, [open]);
   useEffect(() => () => flushGone(), []);
   const [failed, setFailed] = useState(false);
@@ -296,6 +301,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     });
   };
   const pick = (row: LoadRow) => {
+    const mine = ++latestPick.current;
     if (row.kind === "kept") {
       onOpenKept(row.kept);
       return;
@@ -303,6 +309,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     if (row.kind === "draft") {
       setSaid(`Opening ${row.name}…`);
       void readShared(window.location.origin, row.id).then((route) => {
+        if (mine !== latestPick.current) return;
         if (route && route !== "gone" && route !== "revoked") onOpenDraft(route);
         else if (route === null) setSaid(DRAFT_UNREACHABLE());
         else {
@@ -314,6 +321,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     }
     setSaid(`Opening ${row.name}…`);
     void readRoute(window.location.origin, row.id).then((route) => {
+      if (mine !== latestPick.current) return;
       if (route) onOpenSaved(route);
       else setSaid(DRAFT_UNREACHABLE());
     });

@@ -2,7 +2,7 @@
 // 50+"): each saved route's sketch beside its name, and its figures line. Go's Saved routes is this same popup.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
 import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import type { SavedSummary } from "./lib/savedRoutes.ts";
 
@@ -45,4 +45,35 @@ test("a route without figures (an older server, a file's line) shows its distanc
   assert.equal(row.querySelector("svg"), null);
   assert.match(row.textContent ?? "", /4\.7 mi \(7\.6 km\) · Default/);
   assert.doesNotMatch(row.textContent ?? "", /climb|quiet/);
+});
+
+test("a saved route that answers late opens nothing once another is picked or the popup is closed", async () => {
+  const answers = new Map<string, () => void>();
+  const opened: string[] = [];
+  const routes = [route(1, "First", null), route(2, "Second", null)];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const id = /\/api\/me\/routes\/(\d+)/.exec(url)?.[1];
+    if (id) await new Promise<void>((resolve) => answers.set(id, resolve));
+    const body = id ? { ...routes[Number(id) - 1], inputs: {}, answer: null } : url.includes("/api/me/routes") ? { routes, max: 200 } : { drafts: [] };
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const dialog = (open: boolean) => (
+    <LoadRouteDialog open={open} onClose={() => {}} signedIn signIn={null} preset="default" onGpx={() => {}} onOpenSaved={(r) => opened.push(r.name)} onOpenDraft={() => {}} onOpenKept={() => {}} />
+  );
+  const settle = () => new Promise((r) => setTimeout(r, 10));
+  const screen = await render(dialog(true));
+  for (let i = 0; i < 20 && !screen.text().includes("Second"); i++) await settle();
+  await click(screen.button(/^First/));
+  await click(screen.button(/^Second/));
+  answers.get("2")!();
+  await settle();
+  answers.get("1")!();
+  await settle();
+  assert.deepEqual(opened, ["Second"]);
+  await click(screen.button(/^First/));
+  await screen.rerender(dialog(false));
+  answers.get("1")!();
+  await settle();
+  assert.deepEqual(opened, ["Second"], "closed before the answer came");
 });
