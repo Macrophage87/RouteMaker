@@ -35,6 +35,8 @@ export interface GpxPoint {
   lon: number;
   lat: number;
   name?: string;
+  /** A route point's description: in a RouteMaker export, the stop's details. */
+  desc?: string;
 }
 
 export interface GpxTrack {
@@ -143,7 +145,7 @@ interface Open {
 }
 
 /** Elements whose text the reader keeps. */
-const TEXT_ELEMENTS = new Set(["name", "type", "cmt", "ele"]);
+const TEXT_ELEMENTS = new Set(["name", "type", "cmt", "desc", "ele"]);
 
 /**
  * Read a GPX document. Throws GpxError for anything that is not well-formed
@@ -278,6 +280,8 @@ export function parseGpx(text: string): GpxFile {
         else if ((parent === "rtept" || parent === "wpt") && point) point.name = value;
       } else if (name === "type" && parent === "rte" && route) {
         route.type = value;
+      } else if (name === "desc" && parent === "rtept" && point) {
+        point.desc = value;
       } else if (name === "cmt" && parent === "rte" && route) {
         route.cmt = value;
       } else if (name === "ele" && parent === "trkpt" && trkptKept && heights && heights.length) {

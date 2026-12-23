@@ -141,3 +141,20 @@ test("Best order asks at the rider's own speed", async () => {
   assert.equal(bodies(page, "/api/stop-order")[0]?.cycling_speed_kmh, bodies(page, "/api/route")[0].cycling_speed_kmh);
   assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
 });
+
+test("a RouteMaker file opened again has its stop's name and details; another app's description of a point is left out", async () => {
+  const page = await openApp({ mode: "plan", answer: site() });
+  const input = await page.until(() => page.container.querySelector<HTMLInputElement>('input[type="file"][accept*="gpx"]'));
+  const open = async (type: string) => {
+    const points = [["Start", ""], ["Market", "<desc>Milk\nEggs</desc>"], ["End", ""]].map(([name, desc], i) => `<rtept lat="38.9${i}" lon="-77.0${i}"><name>${name}</name>${desc}</rtept>`);
+    const text = `<gpx version="1.1" creator="x" xmlns="http://www.topografix.com/GPX/1/1"><rte>${type}${points.join("")}</rte></gpx>`;
+    Object.defineProperty(input, "files", { value: [new File([text], "a.gpx")], configurable: true });
+    const before = window.location.hash;
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+    await page.until(() => window.location.hash !== before);
+    return new URLSearchParams(window.location.hash.slice(1)).get("sd");
+  };
+  assert.equal(await open("<type>routemaker:default</type>"), "1:Milk\nEggs");
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).get("sn"), "1:Market", "and its name");
+  assert.equal(await open(""), null);
+});
