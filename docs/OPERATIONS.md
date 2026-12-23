@@ -10872,7 +10872,7 @@ running, for a build id a rebuild would not write, when any graph lacks its `til
 or already serves the build, when `staging.segment` is missing or empty, when
 `--overrides-read-at` is not a UTC time in the past, and outside `rebuild`; `--confirm`
 also refuses while overrides approved after `--overrides-read-at` are missing from
-the build, or ones changed or deleted since (read from the audit log) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
+the build, or ones changed or deleted since (read from the audit log; not a note or walkers a file changed alone) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
 edits made after that time (from v0.4.0, the stress editor), as a rebuild does for edits
 made while it ran, that check gives way to the re-apply; the scripts pass the dump's
 time.
