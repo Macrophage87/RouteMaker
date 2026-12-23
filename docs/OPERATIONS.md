@@ -272,7 +272,7 @@ Two things follow, and both are in place now:
    service:
 
    ```yaml
-   command: ["./manage.py", "procrastinate", "worker", "--queues=maintenance", "--concurrency=4"]
+   command: ["./manage.py", "procrastinate", "--skip-checks", "worker", "--queues=maintenance", "--concurrency=4"]
    ```
 
    (or `WORKER_CONCURRENCY: "4"` in its `environment:`, which Procrastinate reads
