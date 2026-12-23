@@ -481,28 +481,29 @@ WHERE s.id = runs.id
 # The degrees only find the candidates through the geometry index (0.0005 degrees is
 # 43 m of longitude and 56 m of latitude at 39 N, more than ROADSIDE_M).
 _ROADSIDE_SEARCH_DEG = 0.0005
+# Each trail asks for itself, in a subquery rather than a join to the table: the planner
+# guesses far too few open trails, and compared every row of the map with every one of them.
+# OFFSET 0 keeps the count and each point worked out once, not again in every comparison.
 _DERIVE_ROADSIDE = """
 UPDATE {schema}.segment AS t
-SET {roadside} = near.beside
-FROM (
-    SELECT u.id, avg(CASE WHEN EXISTS (
+SET {roadside} = (
+    SELECT avg(CASE WHEN EXISTS (
                SELECT 1 FROM {schema}.segment AS r
                WHERE NOT r.is_trail_class AND r.map_class IN ('road', 'barred')
                  AND ST_DWithin(r.geometry, p.point, {search})
                  AND ST_DWithin(r.geometry::geography, p.point::geography, {within})
-           ) THEN 1.0 ELSE 0.0 END) >= {fraction} AS beside
-    FROM {schema}.segment AS u
-    CROSS JOIN LATERAL (
-        SELECT GREATEST(1, ceil(ST_Length(u.geometry::geography) / {step}))::integer AS n
-    ) AS k
-    CROSS JOIN LATERAL generate_series(0, k.n) AS i
-    CROSS JOIN LATERAL (
-        SELECT ST_LineInterpolatePoint(u.geometry, i::float8 / k.n) AS point
+           ) THEN 1.0 ELSE 0.0 END) >= {fraction}
+    FROM (
+        SELECT ST_LineInterpolatePoint(t.geometry, i::float8 / k.n) AS point
+        FROM (
+            SELECT GREATEST(1, ceil(ST_Length(t.geometry::geography) / {step}))::integer AS n
+            OFFSET 0
+        ) AS k
+        CROSS JOIN LATERAL generate_series(0, k.n) AS i
+        OFFSET 0
     ) AS p
-    WHERE u.{roadside} IS NULL AND u.is_trail_class AND u.map_class = 'road'
-    GROUP BY u.id
-) AS near
-WHERE t.id = near.id
+)
+WHERE t.{roadside} IS NULL AND t.is_trail_class AND t.map_class = 'road'
 """
 
 

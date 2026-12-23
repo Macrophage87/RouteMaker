@@ -79,6 +79,9 @@ BOX_MARGIN_DEG = 0.02
 # Vertex coordinates are matched at 1e-7 degrees (about 1 cm), OSM's own precision.
 _GRID = 10_000_000
 
+# Each point carries its row's tier and path, rather than joining `cand` again at the end:
+# PostgreSQL plans a cursor for its first rows, so it ran that join as a nested loop that
+# read every row of the box for every vertex (over an hour on the metro map).
 _PIECES = """
 WITH cand AS (
     SELECT id, geometry,
@@ -88,7 +91,7 @@ WITH cand AS (
       AND geometry && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
 ),
 pts AS (
-    SELECT c.id, d.path[1] AS n, d.geom AS g,
+    SELECT c.id, c.tier, c.path, d.path[1] AS n, d.geom AS g,
            round(ST_X(d.geom) * {grid})::bigint AS kx,
            round(ST_Y(d.geom) * {grid})::bigint AS ky
     FROM cand AS c CROSS JOIN LATERAL ST_DumpPoints(c.geometry) AS d
@@ -97,7 +100,7 @@ shared AS (
     SELECT kx, ky FROM pts GROUP BY kx, ky HAVING count(DISTINCT id) > 1
 ),
 steps AS (
-    SELECT id, n, kx, ky,
+    SELECT id, tier, path, n, kx, ky,
            COALESCE(ST_DistanceSphere(lag(g) OVER w, g), 0) AS step,
            max(n) OVER (PARTITION BY id) AS last
     FROM pts
@@ -106,8 +109,8 @@ steps AS (
 along AS (
     SELECT *, sum(step) OVER (PARTITION BY id ORDER BY n) AS at_m FROM steps
 )
-SELECT a.id, a.kx, a.ky, a.at_m, c.tier, c.path
-FROM along AS a JOIN cand AS c ON c.id = a.id
+SELECT a.id, a.kx, a.ky, a.at_m, a.tier, a.path
+FROM along AS a
 WHERE a.n = 1 OR a.n = a.last
    OR EXISTS (SELECT 1 FROM shared AS s WHERE s.kx = a.kx AND s.ky = a.ky)
 ORDER BY a.id, a.n
