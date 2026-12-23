@@ -109,9 +109,8 @@ still fit one box.
 7. **The store and the queue.**
 8. **Grow outward** from today's map: Pennsylvania and New York, New England, the Carolinas,
    Georgia and Florida, then west. A suggestion. Aim for level 1 first, in as many places as
-   possible, and build up as warranted (the owner, 2026-12-23; the levels are in
-   docs/OPERATIONS.md, "When the map grows to a new area"). Each area still needs its state law, road data,
-   ratings, closure sources and 311 links.
+   possible, and build up as warranted (the owner, 2026-12-23; docs/OPERATIONS.md, "When the
+   map grows to a new area"). Level 1 needs the state's law, road data, ratings and 311 links.
 
 ## Groundwork already built
 

@@ -23,15 +23,12 @@ PIECES = fig.MAPS["us"]["names"]
 
 LEVELS = [
     (0, "Scheduled", "Planned. Nothing there on the map yet."),
-    (1, "Roads and trails", "Roads and paths rated for traffic stress, trails included. Junctions are estimated."),
+    (1, "Roads and trails", "Roads and paths rated for traffic stress, trails included. Junctions are estimated. "
+        "Links to local 311 sites."),
     (2, "Transit", f'Bus and train timetables {c("gtfs")}, and bikeshare where there is one {c("cabi_gbfs")}.'),
     (3, "Rated junctions", f'Junctions rated one move at a time, not estimated {c("rm_junctions")}.'),
     (4, "Live updates", f'Closures found automatically {c("rm_closure_agent")}, and live train and bus times.'),
 ]
-
-# 311 links belong to no level yet (the owner's decision is pending): each area that has them
-# lists them with this line. If they join a level, name them in LEVELS and drop it here.
-LINKS_311 = "311 links."
 
 _LIVE_SOON = next_map("0.46.0", "", " Live arrivals where the agency publishes them.")
 
@@ -39,7 +36,7 @@ _LIVE_SOON = next_map("0.46.0", "", " Live arrivals where the agency publishes t
 AREAS = [
     {
         "key": "dc-baltimore", "level": 4, "name": "Washington, DC to Baltimore",
-        "also": LINKS_311,
+        "also": "",
         "gaps": next_map(
             "0.46.0",
             "Live times are Metro's trains and Metrobus only; every other system shows its timetable.",
@@ -48,17 +45,17 @@ AREAS = [
     },
     {
         "key": "virginia", "level": 2, "name": "Virginia: Richmond, Charlottesville and the Shenandoah Valley",
-        "also": f"Closures from trail, park and city pages.{_LIVE_SOON} {LINKS_311}",
+        "also": f"Closures from trail, park and city pages.{_LIVE_SOON}",
         "gaps": "Junctions are estimated. No bikeshare on the map.",
     },
     {
         "key": "western-md-pittsburgh", "level": 2, "name": "Western Maryland and Pittsburgh",
-        "also": f"Closures from trail, park and road agency pages.{_LIVE_SOON} {LINKS_311}",
+        "also": f"Closures from trail, park and road agency pages.{_LIVE_SOON}",
         "gaps": "Junctions are estimated. Buses in Cumberland and Morgantown are missing.",
     },
     {
         "key": "southwest-florida", "level": 1, "name": "Southwest Florida",
-        "also": f"Rated junctions. Closures from road and park agency pages.{_LIVE_SOON} {LINKS_311}",
+        "also": f"Rated junctions. Closures from road and park agency pages.{_LIVE_SOON}",
         "gaps": "Buses are in for Sarasota and Manatee counties only, not Fort Myers or Naples, so it isn't level 2 yet.",
     },
     {"key": "virginia-rest", "level": 0, "name": "The rest of Virginia"},
@@ -77,10 +74,14 @@ def _levels():
     )
 
 
+def _also(area):
+    return f'<strong>Also:</strong> {area["also"]}<br>' if area["also"] else ""
+
+
 def _areas():
     rows = [
         f'<tr><th scope="row">{_level(a["level"])} {a["name"]}</th>'
-        f'<td><strong>Also:</strong> {a["also"]}<br><strong>Gaps:</strong> {a["gaps"]}</td></tr>'
+        f'<td>{_also(a)}<strong>Gaps:</strong> {a["gaps"]}</td></tr>'
         for a in AREAS if a["level"]
     ]
     rows += [
@@ -107,9 +108,8 @@ LEVELS_TEXT = f"""<h2 id="levels">The five levels</h2>{OPEN}
 </tbody>
 </table>
 </div>
-<p class="note"><strong>At level 1, closures aren't tracked.</strong> No closure on the map there doesn't mean
-nothing is closed, unless the area's own line below lists closures. Junctions are estimated from the roads that
-meet.</p>
+<p class="note"><strong>Below level 4, closures aren't tracked</strong> unless the area's line below lists them. A map
+with no closures there doesn't mean nothing is closed.</p>
 <p>These levels say how much the map has. They are not the <a href="/about/stress.html">stress ratings</a>, LTS 1 to
 4, which say how a road feels to ride.</p>
 
@@ -126,8 +126,8 @@ NOW = f"""<h2 id="areas">Today and next</h2>{OPEN}
 </tbody>
 </table>
 </div>
-<p><strong>311 links</strong>: Reports opens the right local website for a street problem you log. Closures read from
-agency pages cover only what those agencies post.</p>
+<p>311 links open the right local website for a street problem you log in Reports. Closures read from agency pages cover
+only what those agencies post.</p>
 
 """
 
