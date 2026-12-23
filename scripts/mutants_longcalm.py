@@ -566,8 +566,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "legs: the slot is taken for a loop too",
         API,
-        "        if not loop and routing.long_calm_for(",
-        "        if routing.long_calm_for(",
+        "    long_calm = not loop and bool(",
+        "    long_calm = bool(",
         AP,
     ),
     # --- the routes to choose from (265) ---------------------------------------------

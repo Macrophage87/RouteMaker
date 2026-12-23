@@ -26,3 +26,15 @@ test("the bus stop's tile follows the theme's ring, its bus the background, and 
   assert.match(swatch.querySelector("rect")?.getAttribute("style") ?? "", /var\(--rail-ring\)/);
   assert.match(swatch.querySelector("g")?.getAttribute("style") ?? "", /var\(--bg\)/);
 });
+
+test("a commuter bus stop has its own row, the same bus on the commuter tile", async () => {
+  // The owner, 2026-12-23: "Commuter busses and metro busses should have different colors. Only show the commuter bus
+  // at full zoom".
+  const screen = await render(<RailStationsLegend />);
+  const rows = [...screen.get("list", "Rail stations legend").querySelectorAll("li")];
+  const row = rows.find((li) => li.textContent?.trim() === "Commuter bus stop (closest zoom)");
+  assert.ok(row, rows.map((li) => li.textContent).join(" | "));
+  const swatch = row.querySelector("svg");
+  assert.match(swatch?.querySelector("rect")?.getAttribute("style") ?? "", /var\(--commuter-tile\)/);
+  assert.match(swatch?.querySelector("g")?.getAttribute("style") ?? "", /var\(--bg\)/);
+});

@@ -2449,6 +2449,7 @@ def test_the_backup_also_prunes_shared_routes_and_signed_out_sends(monkeypatch, 
     assert list(SignedOutSend.objects.values_list("osm_way_id", flat=True)) == [2]
     detail = ScheduledRun.objects.filter(task="nightly_backup").order_by("-started_at")[0].detail
     assert "1 shared routes, 1 signed-out send rows, 0 snow and ice reports" in detail
+    assert "0 survey answer codes" in detail
 
 
 def test_the_local_dump_retention_is_a_week() -> None:

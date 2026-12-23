@@ -1679,6 +1679,7 @@ class TestConnectedApps:
         assert Client().get("/api/me/connected-apps", **addr()).status_code == 401
 
 
+@db
 def test_a_long_calm_plan_leaves_the_call_time_for_its_draft(monkeypatch) -> None:
     """#1693: a long ride at Trailmaxxing's top is planned in-process with no more than the
     call's budget less AFTER_PLAN_S, but never less than any other long ride's, so it is not
@@ -1702,7 +1703,8 @@ def test_a_long_calm_plan_leaves_the_call_time_for_its_draft(monkeypatch) -> Non
     monkeypatch.setattr(connector.InProcessApi, "_request", answer)
     outer = RequestFactory().get("/mcp")
     outer.routing_started = routing.clock()
-    api = connector.InProcessApi(outer, user=None)
+    # A rider, as in production: the queue's name for a long trip is keyed by who asks.
+    api = connector.InProcessApi(outer, make_user())
     assert api.route({"points": []}) == {"route": "ok"}
     capped = connector.CALL_BUDGET_S - connector.AFTER_PLAN_S
     expected = max(capped, routing.LONG_PLAN_BUDGET_S)

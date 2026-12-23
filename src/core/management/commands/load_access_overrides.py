@@ -29,19 +29,24 @@ access override may not write, or disagrees with an approved row already on the
 same way - two approved rows answering one way differently would be applied in
 id order, which is not a decision anybody made.
 
-Two kinds are loaded. `access` rows write access keys (`ACCESS_KEYS`), among
-them `motor_vehicle`, for a road the owner knows is closed to cars for good. `stress`
-rows write a tier, 1 to 5, the tier the rebuild gives the way after
-classification (`pipeline.overrides.apply_stress`) - the owner's curated tiers of
-2026-09-27, "legal but avoid" (5) among them - and the adjustment it makes: a
-stable `adjustment_id` shared by the ways of one stretch, a `category`, a
-`visibility` (`public` or `hidden`), an `annotation_status` (`proposed` until
-the owner approves the category and note) and an optional rider-facing
-`public_note` (`pipeline.overrides.stress_value_problem` has the rules). Rows
-sharing an adjustment id must agree on everything but the way. A stress row
-already approved with the same tier and different adjustment fields is
-updated in place (`update`, audited as a change); a different tier is a
-conflict. `load_overrides` is the same command under the name that says so.
+Two kinds are loaded. `access` rows write access keys (`ACCESS_KEYS`), among them
+`motor_vehicle`, for a road the owner knows is closed to cars for good. `stress` rows
+write a tier, 1 to 5, the tier the rebuild gives the way after classification
+(`pipeline.overrides.apply_stress`) - the owner's curated tiers of 2026-09-27, "legal
+but avoid" (5) among them - and the adjustment it makes: a stable `adjustment_id` shared
+by the ways of one stretch, a `category`, a `visibility` (`public` or `hidden`), an
+`annotation_status` (`proposed` until the owner approves the category and note) and an
+optional rider-facing `public_note` (`pipeline.overrides.stress_value_problem` has the
+rules). Rows sharing an adjustment id must agree on everything but the way. A stress row
+already approved with the same tier and different adjustment fields is updated in place
+(`update`, audited as a change), keeping the row's `walkers` where the file's row names
+none (a file row that differs only by them is `present`); a different tier is a
+conflict. A walkers-only row (`"tier": 1, "at_least": true` and `walkers`, no half step:
+`pipeline.overrides.walkers_only`) on a way that already has an approved stress row is
+neither: the file's `walkers` are added to that row's value and nothing else of it
+changes, its level, half step, adjustment, reason and evidence included (`walkers`,
+audited as a change); on a way with no row it loads as the floor row it is.
+`load_overrides` is the same command under the name that says so.
 
 An instance admin's change in the road panel (`core.stress_edits`) replaces the way's
 approved stress row by *superseding* it - marking it, not unapproving it, because this
@@ -59,7 +64,11 @@ A file may also `retire` rows a later decision withdraws: a top-level list of
 decision that withdraws it. Each approved or proposed row of that kind, way and
 exact value is deleted (audited as a delete, with the file's reason), before the
 file's own rows are planned, so a row that replaces it on the same way is not
-refused as a conflict. One already gone is `absent`, so a second run is a no-op.
+refused as a conflict. A stress row's `walkers` are not part of its value here: a row
+named as it was loaded is retired after walkers were added to it, and a new row the file
+loads on the way that names no load keeps the retired row's. A walkers-only entry
+names the walkers it added to the way's own row: they come off that row (audited as a
+change), and the row stays. One already gone is `absent`, so a second run is a no-op.
 A row whose value differs is left alone: only what the file names is withdrawn.
 A file may retire rows and load none.
 
@@ -110,6 +119,17 @@ def value_key(kind: str, way_id: int, value: dict) -> tuple[str, int, str]:
     return (kind, int(way_id), json.dumps(value, sort_keys=True))
 
 
+def bare(value: dict) -> dict:
+    """A stress value without its walker load, which is not part of its rating."""
+    return {key: tag for key, tag in value.items() if key != "walkers"}
+
+
+def same_value(stored: dict, incoming: dict) -> bool:
+    """`incoming` is `stored`, or names no walkers and is `stored` but for them (a later row
+    that names no load keeps an earlier row's)."""
+    return stored == incoming or ("walkers" not in incoming and bare(stored) == incoming)
+
+
 def retirement_detail(entry: dict, decided: str | None) -> str:
     """The start of a retirement's audit detail: the row withdrawn, and when (`retirements`)."""
     detail = f"{RETIRED_PREFIX}{entry['osm_way_id']} {json.dumps(entry['value'])}"
@@ -125,7 +145,9 @@ def retirements() -> dict[tuple[str, int, str], str]:
     found: dict[tuple[str, int, str], str] = {}
     decoder = json.JSONDecoder()
     for detail in AuditLogEntry.objects.filter(
-        model="override", action__in=("delete", "retire"), detail__startswith=RETIRED_PREFIX
+        model="override",
+        action__in=("delete", "retire", "change"),
+        detail__startswith=RETIRED_PREFIX,
     ).values_list("detail", flat=True):
         way_text, _, rest = detail[len(RETIRED_PREFIX) :].partition(" ")
         try:
@@ -298,8 +320,10 @@ def parse_retired(text: str, label: str) -> list[dict]:
 
 
 def plan_retired(entries: list[dict]) -> list[tuple[str, dict, object]]:
-    """(`retire`, entry, row) for each row the entry names, or (`absent`, entry, None)."""
+    """(`retire`, entry, row) for each row the entry names, or (`absent`, entry, None);
+    (`unwalk`, entry, row) where a walkers-only entry names walkers added to another row."""
     from core.models import Override
+    from pipeline.overrides import walkers_only
 
     steps = []
     for entry in entries:
@@ -308,10 +332,23 @@ def plan_retired(entries: list[dict]) -> list[tuple[str, dict, object]]:
                 "id"
             )
         )
-        matches = [o for o in found if o.value == entry["value"]]
+        value = entry["value"]
+        if entry["kind"] != "stress":
+            matches = [("retire", o) for o in found if o.value == value]
+        elif walkers_only(value):
+            # The walkers-only row itself, or the way's own row it added its walkers to
+            # (`plan`, `walkers`): there only the walkers go, and the row stays.
+            matches = [
+                ("retire", o) if o.value == value else ("unwalk", o)
+                for o in found
+                if o.value.get("walkers") == value["walkers"]
+            ]
+        else:
+            # A row named by its value as loaded, with or without walkers added since.
+            matches = [("retire", o) for o in found if bare(o.value) == bare(value)]
         if not matches:
             steps.append(("absent", entry, None))
-        steps.extend(("retire", entry, o) for o in matches)
+        steps.extend((action, entry, o) for action, o in matches)
     return steps
 
 
@@ -353,8 +390,14 @@ def plan(
     retiring: frozenset = frozenset(),
     retired: dict | None = None,
     decided: str | None = None,
+    unwalked: dict | None = None,
+    carried: dict | None = None,
 ) -> list[tuple[str, dict, object]]:
     """(action, file row, existing row or None) per file row; refuses conflicts.
+
+    `unwalked` - {primary key: value} of rows this file takes the walkers off, consulted
+    as they will be; `carried` - {(kind, way): walkers} of rows this file retires, kept on a
+    row it creates on the way that names no load of its own.
 
     Rows whose primary key is in `retiring` (the file withdraws them) are not
     consulted. `retired` - a file decided after this one (`decided`) retired the row's
@@ -363,15 +406,21 @@ def plan(
     `present` - a matching approved row exists, nothing to do; `update` - a
     stress row approved with the same tier and other adjustment fields, which
     the file's replace (the tier is the decision; the fields explain it);
+    `walkers` - a walkers-only row (`pipeline.overrides.walkers_only`) on a way with one
+    approved stress row: the row's value with the file's `walkers` added, nothing else
+    changed (the existing row in place; `present` once it carries them);
     `superseded` - a matching row that a later road-panel edit replaced
     (`core.stress_edits`): reported and left alone, so reloading an old file can never
     undo an edit. A stress row that disagrees with a live road-panel row is refused,
     naming the edit, as two disagreeing approved rows are.
     """
     from core.models import Override
+    from pipeline.overrides import walkers_only
 
     steps = []
     retired = retired or {}
+    unwalked = unwalked or {}
+    carried = carried or {}
     for row in rows:
         when = retired.get(value_key(row["kind"], row["osm_way_id"], row["value"]))
         if decided is not None and when is not None and when > decided:
@@ -384,14 +433,33 @@ def plan(
             ).order_by("id")
             if o.pk not in retiring
         ]
+        for o in every:
+            if o.pk in unwalked:
+                o.value = unwalked[o.pk]
         # A superseded row is inert and is never consulted as a live one.
         same_way = [o for o in every if o.superseded_by_id is None]
         replaced = [o for o in every if o.superseded_by_id is not None]
-        match = next((o for o in same_way if o.value == row["value"]), None)
+        match = next((o for o in same_way if same_value(o.value, row["value"])), None)
         if row["kind"] == "stress" and match is None:
-            gone = next((o for o in replaced if o.value == row["value"]), None)
+            gone = next((o for o in replaced if same_value(o.value, row["value"])), None)
             if gone is not None:
                 steps.append(("superseded", row, gone))
+                continue
+            approved = [o for o in same_way if o.approved]
+            if (
+                walkers_only(row["value"])
+                and approved
+                and not any(o.source == "panel" for o in approved)
+            ):
+                # Walkers only: added to the way's own row, whose level, half step,
+                # adjustment, reason and evidence all stay as they are. (A way changed in
+                # the road panel is refused below, as for any other row. A way has at most
+                # one approved live stress row: `override_one_live_stress_row_per_way`.)
+                merged = {**approved[0].value, "walkers": row["value"]["walkers"]}
+                if merged == approved[0].value:
+                    steps.append(("present", row, approved[0]))
+                else:
+                    steps.append(("walkers", {**row, "value": merged}, approved[0]))
                 continue
             panel = next((o for o in same_way if o.approved and o.source == "panel"), None)
             if panel is not None:
@@ -411,6 +479,10 @@ def plan(
                     f"{row['value']}; resolve it in the admin first"
                 )
             if match is None and approved:
+                walkers = approved[0].value.get("walkers")
+                if walkers is not None and "walkers" not in row["value"]:
+                    # A row that names no load keeps the way's (`stress_edits` does too).
+                    row = {**row, "value": {**row["value"], "walkers": walkers}}
                 steps.append(("update", row, approved[0]))
                 continue
         conflicting = [
@@ -427,6 +499,9 @@ def plan(
                 f"{row['value']}; resolve it in the admin first"
             )
         if match is None:
+            walkers = carried.get((row["kind"], row["osm_way_id"]))
+            if walkers is not None and "walkers" not in row["value"]:
+                row = {**row, "value": {**row["value"], "walkers": walkers}}
             steps.append(("create", row, None))
         elif not match.approved:
             steps.append(("approve", row, match))
@@ -480,7 +555,13 @@ class Command(BaseCommand):
         retire_steps = plan_retired(retired)
         retiring = frozenset(o.pk for action, _, o in retire_steps if action == "retire")
         known = retirements()
-        steps = plan(rows, retiring, known, decided)
+        unwalked = {o.pk: bare(o.value) for action, _, o in retire_steps if action == "unwalk"}
+        carried = {
+            (entry["kind"], o.osm_way_id): o.value["walkers"]
+            for action, entry, o in retire_steps
+            if action == "retire" and "walkers" in o.value and "walkers" not in entry["value"]
+        }
+        steps = plan(rows, retiring, known, decided, unwalked, carried)
 
         for action, row, existing in [*retire_steps, *steps]:
             if action == "retired":
@@ -507,7 +588,7 @@ class Command(BaseCommand):
         source = f"{COMMAND} from {label}; {ACTOR_NOTE}"
         with transaction.atomic():
             for action, entry, existing in retire_steps:
-                if action != "retire":
+                if action == "absent":
                     key = value_key(entry["kind"], entry["osm_way_id"], entry["value"])
                     if decided is not None and known.get(key, "") < decided:
                         # Not loaded yet: kept on record, so the older file that carries the
@@ -525,6 +606,25 @@ class Command(BaseCommand):
                         )
                         known[key] = decided
                     continue
+                if action == "unwalk":
+                    # The walkers-only entry's load comes off the way's own row; its level,
+                    # adjustment, reason and evidence stay.
+                    before = existing.value
+                    existing.value = bare(before)
+                    existing.save(update_fields=["value"])
+                    record(
+                        actor,
+                        "change",
+                        "override",
+                        existing.pk,
+                        AuditLogEntry.Outcome.ALLOWED,
+                        detail=(
+                            f"{retirement_detail(entry, decided)}; value (walkers only) "
+                            f"{json.dumps(before)} -> {json.dumps(existing.value)}; the level "
+                            f"unchanged; {entry['reason']}; {source}"
+                        ),
+                    )
+                    continue
                 pk = existing.pk
                 existing.delete()
                 record(
@@ -539,6 +639,26 @@ class Command(BaseCommand):
                 if action in ("present", "superseded", "retired"):
                     continue
                 now = timezone.now()
+                if action == "walkers":
+                    # The way's own row keeps its reason and evidence (they are its
+                    # level's); the walkers' reason is kept in the audit entry.
+                    before = existing.value
+                    existing.value = row["value"]
+                    existing.save(update_fields=["value"])
+                    record(
+                        actor,
+                        "change",
+                        "override",
+                        existing.pk,
+                        AuditLogEntry.Outcome.ALLOWED,
+                        detail=(
+                            f"value (walkers only); way {row['osm_way_id']} "
+                            f"{json.dumps(before)} -> {json.dumps(row['value'])}; the level "
+                            f"unchanged; walkers: {row['reason']}; evidence: "
+                            f"{row['evidence']}; {source}"
+                        ),
+                    )
+                    continue
                 if action == "update":
                     before = existing.value
                     existing.value = row["value"]
@@ -604,6 +724,9 @@ class Command(BaseCommand):
             1 for action, _, _ in steps if action not in ("present", "superseded", "retired")
         )
         gone = sum(1 for action, _, _ in retire_steps if action == "retire")
+        unwalk = sum(1 for action, _, _ in retire_steps if action == "unwalk")
         if retire_steps:
             self.stdout.write(f"retired {gone} rows")
+        if unwalk:
+            self.stdout.write(f"took the walkers off {unwalk} rows")
         self.stdout.write(f"wrote {written} of {len(steps)} rows; the rest were already approved")

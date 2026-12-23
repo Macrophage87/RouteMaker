@@ -1,46 +1,13 @@
 """The help pages' sources.
 
-REGISTRY (below) is the one source of citations for v0.43.0 and later, printed by `cite` and
-`cite_all`. ENTRIES (the legacy list just after this) stays only so builds before v0.43.0 stay
-byte-identical; do not add to it.
+REGISTRY (below) is the one source of citations, printed by `cite` and `cite_all`; a page lists the
+keys it cites in its Refs (common.py).
 """
-
-ENTRIES = [
-    ("mekuria", 'Mekuria, Furth and Nixon, "Low-Stress Bicycling and Network Connectivity", Mineta Transportation Institute Report 11-19 (2012). <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">transweb.sjsu.edu</a>'),
-    ("furth", 'Peter G. Furth, Level of Traffic Stress criteria, version 2.0 (2017) and the tables of version 2.2 (2022). <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">peterfurth.sites.northeastern.edu</a>; <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables v2.2 (PDF)</a>'),
-    ("moco", 'Montgomery County Planning Department, Bicycle Level of Traffic Stress (dataset, ArcGIS item fb903d1ffbc84b219bdb47629bd02b82), and Bicycle Master Plan, Appendix D. <a href="https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82">arcgis.com</a>; <a href="https://montgomeryplanning.org/wp-content/uploads/2017/11/Appendix-D.pdf">Appendix D (PDF)</a>'),
-    ("ddot", 'District Department of Transportation, Bicycle Level of Traffic Stress (2020) and Roadway Block (item 6fcba8618ae744949630da3ea12d90eb), Open Data DC, CC BY 4.0. <a href="https://opendata.dc.gov/">opendata.dc.gov</a>'),
-    ("mdot", 'Maryland Department of Transportation State Highway Administration, Maryland Bicycle Level of Traffic Stress (2022, ArcGIS item fc3c7b650076475ba9a4b0232f6d8655), and "Bicycle Level of Traffic Stress (LTS) Metadata and Methodology". <a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">arcgis.com</a>; <a href="https://www.mdot.maryland.gov/OPCP/MDOT_LTS_Metadata_Methodology_Full.pdf">methodology (PDF)</a>'),
-    ("osm", 'OpenStreetMap contributors, map data under the Open Database License 1.0. <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>'),
-    ("valhalla", 'Valhalla, open source routing engine (MIT), bicycle costing. <a href="https://github.com/valhalla/valhalla">github.com/valhalla/valhalla</a>; <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">bicycle costing options</a>'),
-    ("census", 'U.S. Census Bureau, TIGER/Line Shapefiles, 2020 Urban Areas. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">census.gov</a>'),
-    ("ddot20", 'District Department of Transportation, "20 MPH default speed limit: frequently asked questions". <a href="https://ddot.dc.gov/page/twenty-mph-20-mph-default-speed-limit-frequently-asked-questions">ddot.dc.gov</a>'),
-    ("counts", 'Traffic counts: DDOT Traffic Volume 2024 (Open Data DC, CC BY 4.0); VDOT traffic volume (<a href="https://www.virginiaroads.org/">virginiaroads.org</a>); MDOT SHA Annual Average Daily Traffic (<a href="https://services.arcgis.com/njFNhDsUCentVYJW/arcgis/rest/services/MDOT_SHA_Annual_Average_Daily_Traffic/FeatureServer/1">Maryland iMAP</a>)'),
-    ("odot", 'Oregon Department of Transportation, Analysis Procedures Manual, version 2, chapter 14 (crossings and left turns). <a href="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf">oregon.gov (PDF)</a>'),
-    ("broach", 'Broach, Dill and Gliebe, "Where do cyclists ride? A route choice model developed with revealed preference GPS data", Transportation Research Part A 46 (2012). <a href="https://ppms.trec.pdx.edu/media/1307553839HIVYEAW.pdf">trec.pdx.edu (PDF)</a>'),
-    ("skov", 'Skov-Petersen, Barkow, Lundhede and Jacobsen, "How do cyclists make their way? A GPS-based revealed preference study in Copenhagen", International Journal of Geographical Information Science (2018). <a href="https://repository.up.ac.za/bitstream/handle/2263/65159/SkovPetersen_How_2018.pdf?sequence=1">PDF</a>'),
-    ("zimmermann", 'Zimmermann, Mai and Frejinger, "Bike route choice modeling using GPS data without choice sets of paths", Transportation Research Part C 75 (2017). <a href="https://doi.org/10.1016/j.trc.2016.12.009">doi.org/10.1016/j.trc.2016.12.009</a>'),
-    ("caviedes", 'Caviedes and Figliozzi, "Modeling the impact of traffic conditions and bicycle facilities on cyclists\' on-road stress levels", Transportation Research Part F 58 (2018). <a href="https://doi.org/10.1016/j.trf.2018.06.032">doi.org/10.1016/j.trf.2018.06.032</a>'),
-    ("tops", 'District Department of Transportation, TOPS occupancy permits (CC BY 4.0). <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/TOPS/MapServer/1">DC GIS</a>; <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">catalog.data.gov</a>'),
-    ("plannedwork", 'Planned work, read every 6 hours: District Department of Transportation, ProTrack+ capital projects (CC BY 4.0, <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">DC GIS</a>); DC Water, active work zones (<a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">DC Water GIS</a>); WSSC Water, water main construction in Montgomery and Prince George\'s counties (<a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">WSSC Water GIS</a>)'),
-    ("mdclosures", 'Maryland Department of Transportation State Highway Administration, Maryland Road Closure Reporter: closures posted by Maryland\'s counties and towns, read every 15 minutes (<a href="https://data.imap.maryland.gov/datasets/maryland-road-closures">MD iMAP</a>)'),
-    ("wzdx", 'Work Zone Data Exchange feeds: Maryland DOT SHA (CC0, <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">RITIS</a>) and VDOT through SmarterRoads; specification at <a href="https://github.com/usdot-jpo-ode/wzdx">github.com/usdot-jpo-ode/wzdx</a>'),
-    ("dcalerts", 'Metropolitan Police Department traffic advisories (<a href="https://mpdc.dc.gov/newsroom">mpdc.dc.gov/newsroom</a>), AlertDC from DC HSEMA, and the National Park Service alerts API (<a href="https://www.nps.gov/subjects/developer/api-documentation.htm">nps.gov developer</a>)'),
-    ("pci", 'DDOT Pavement Condition Index, FY 2025. <a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">DC GIS</a>'),
-    ("harvey", 'Harvey, Fang and Rodriguez, "Bicycle Level of Stress, Crowdsourced Route Satisfaction", Mineta Transportation Institute (2019), on why LTS is an ordinal scale. <a href="https://transweb.sjsu.edu/sites/default/files/1711-Fang-Bicycle-Level-of-Stress-Crowdsourced-Route-Satisfaction.pdf">transweb.sjsu.edu (PDF)</a>'),
-    ("baltimore", 'City of Baltimore, Open Baltimore: Street Centerline, DOT BMC Bike Facilities and Multiuse Trails (open under Baltimore City Code Art. 1 §9-1(h)). <a href="https://data.baltimorecity.gov/">data.baltimorecity.gov</a>'),
-    ("alexandria", 'City of Alexandria GIS, Transport Streets (CC0). <a href="https://cityofalexandria-alexgis.opendata.arcgis.com/">Alexandria OpenData</a>'),
-    ("capitolregs", 'Capitol Police Board, US Capitol Grounds Traffic Regulations: no prohibition on riding a bicycle on the grounds\' walks so long as the rider creates no hazard. <a href="https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf">uscp.gov (PDF)</a>'),
-    ("namacomp", 'National Park Service, National Mall and Memorial Parks Superintendent\'s Compendium (approved September 11, 2026), 36 CFR 4.30: bicyclists walk their bicycles through the memorials and along the Tidal Basin walks. <a href="https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm">nps.gov</a>'),
-    ("cabitrips", 'Capital Bikeshare, system trip history, October 2025 to September 2026, under the Capital Bikeshare Data License Agreement; trips between each pair of docks are routed over RouteMaker\'s streets, and only each street\'s corridor class is kept. Capital Bikeshare is named as the source only: it has not endorsed RouteMaker. <a href="https://capitalbikeshare.com/system-data">capitalbikeshare.com</a>'),
-    ("sources", 'RouteMaker\'s full list of data sources with licenses and download records: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/SOURCES.md">docs/SOURCES.md</a>; developer notes on the stress method: <a href="https://github.com/Macrophage87/RouteMaker/tree/main/docs/stress">docs/stress</a>'),
-    ("presets", 'RouteMaker\'s ride type settings, in the code: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/src/core/presets.py">src/core/presets.py</a>; the cost figures and how they are derived: <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/stress/stress-number.md">docs/stress/stress-number.md</a>'),
-]
 
 # ---------------------------------------------------------------------------------------------
 # The citation registry (v0.43.0; the owner, 2026-12-16: "Clean up the sources as well, make that
 # proper citations with links"). Every help page's Sources list is drawn from REGISTRY by key
-# (v430.py PAGE_SOURCES) and written by one formatter, `cite`:
+# (each page's Refs) and written by one formatter, `cite`:
 #     Author. <a href="url">Title</a> (version, id, year). Publisher. License.
 # The accessed date is kept here (and in SOURCES.md) but not printed on the pages.
 # tests/test_sources_registry.py: every entry has a title, a url (or is marked unpublished) and a
@@ -48,7 +15,6 @@ ENTRIES = [
 
 import re
 from dataclasses import dataclass, field
-from html import escape as _esc
 
 import common
 
@@ -495,8 +461,144 @@ REGISTRY: dict[str, Source] = {
                           title="Cyclist's Choice of Speed, Radius and Lateral Acceleration While Negotiating a Curve: A Closed Course Pilot Study",
                           version="Accident Reconstruction Journal", year="2015",
                           url="https://jsheld.com/uploads/Cyclists-Choice-of-Speed-Radius-and-Lateral-Acceleration-While-Negotiating-a-Curve.pdf"),
+
+    # v0.47.0 audit: using (each page below opened 2026-12-22)
+    "olc_spec": Source(author="Google", title="Open Location Code Specification", accessed="2026-12-22",
+                       url="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md"),
+    "rfc9110": Source(author="Fielding, Nottingham and Reschke", title="HTTP Semantics",
+                      version="RFC 9110, section 7.1", year="2022", publisher="IETF",
+                      url="https://www.rfc-editor.org/rfc/rfc9110#section-7.1"),
+    "nist_gcm": Source(author="Morris Dworkin",
+                       title="Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC",
+                       version="NIST SP 800-38D", year="2007", publisher="National Institute of Standards and Technology",
+                       url="https://csrc.nist.gov/pubs/sp/800/38/d/final"),
+    "webcrypto": Source(author="W3C Web Application Security Working Group", title="Web Cryptography API Level 2",
+                        version="Working Draft, AES-GCM and HKDF", year="2026", publisher="W3C",
+                        url="https://www.w3.org/TR/webcrypto/"),
+    "wahoo_api": Source(author="Wahoo Fitness", title="Wahoo Fitness API Reference (routes and OAuth tokens)",
+                        accessed="2026-12-22", url="https://cloud-api.wahooligan.com/"),
+    "mapillary_api": Source(author="Mapillary", title="API Documentation (API v4, images)", accessed="2026-12-22",
+                            url="https://www.mapillary.com/developer/api-documentation"),
+    "rm_ride_seal": _rm("Ride link encryption (frontend/src/lib/rideSeal.ts)", "frontend/src/lib/rideSeal.ts",
+                        (("server side, src/core/ride_presence.py", "src/core/ride_presence.py"),)),
+    "rm_place_privacy": _rm("Search and weather rounding (frontend/src/lib/geocode.ts)", "frontend/src/lib/geocode.ts",
+                            (("src/core/weather.py", "src/core/weather.py"),)),
+    "rm_feedback": _rm("Send feedback (src/core/feedback.py)", "src/core/feedback.py"),
+    "rm_calmer_later": _rm("The later calmer-route look and its corridors (src/core/calmer_later.py)",
+                           "src/core/calmer_later.py"),
+    # v0.47.0 audit: routing
+    "rm_routing": _rm("Route planning and the calm search (src/core/routing.py)", "src/core/routing.py",
+                      (("refine.py", "src/core/refine.py"),)),
+    "rm_closure_agent": _rm("Closure agent and its pages (src/core/closure_agent.py)", "src/core/closure_agent.py"),
+    "rm_ice": _rm("Ice and snow prices (src/routemaker/ice_spots.py)", "src/routemaker/ice_spots.py",
+                  (("plowed.py", "src/routemaker/plowed.py"), ("winterRoute.ts", "frontend/src/lib/winterRoute.ts"))),
+    "rm_scorecard": _rm("Route scorecard: 38 test trips (docs/SCORECARD.md)", "docs/SCORECARD.md"),
+    "cfr_4_30": Source(author="U.S. National Park Service", title="36 CFR 4.30, Bicycles",
+                       publisher="Legal Information Institute, Cornell Law School", accessed="2026-12-22",
+                       license=PD, url="https://www.law.cornell.edu/cfr/text/36/4.30"),
+    "noaa_coops": Source(author="NOAA Center for Operational Oceanographic Products and Services",
+                         title="CO-OPS Data Retrieval API (tide predictions)", accessed="2026-12-22", license=PD,
+                         url="https://api.tidesandcurrents.noaa.gov/api/prod/"),
+    "dc_dpw_snow": Source(author="DC Department of Public Works",
+                          title="Snow dashboard: storm events and plow route completion (SnowDashboardProduction)",
+                          publisher="DC GIS map service", accessed="2026-12-22",
+                          url="https://maps2.dcgis.dc.gov/dcgis/rest/services/DPW/SnowDashboardProduction/FeatureServer"),
+    "ddot_snow": Source(author="District Department of Transportation",
+                        title="Snow and ice condition assessments (SnowData)", publisher="DC GIS map service",
+                        accessed="2026-12-22",
+                        url="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/SnowData/FeatureServer"),
+    "fdot_roadwatch": Source(author="Florida Department of Transportation, District One",
+                             title="RoadWatch: lane and road closures by county", publisher="SWFLRoads",
+                             accessed="2026-12-22", url="https://www.swflroads.com/roadwatch/County/Sarasota"),
+    # v0.47.0 audit: stress_trails
+    "imba_trail_solutions": Source(author="International Mountain Bicycling Association",
+                                   title="Trail Solutions: IMBA's Guide to Building Sweet Singletrack", year="2004",
+                                   version="Trail Difficulty Rating System, pages 72 to 75",
+                                   url="https://www.imba.com/sites/default/files/resource_1/IMBA_Trail%20Solutions%20Book.pdf"),
+    # v0.47.0 audit: ridetypes
+    "cfr36_796": Source(author="National Park Service", title="36 CFR 7.96: National Capital Region, demonstrations and special events",
+                        year="2023", publisher="Code of Federal Regulations, via GovInfo", license=PD, accessed="2026-12-22",
+                        url="https://www.govinfo.gov/content/pkg/CFR-2023-title36-vol1/xml/CFR-2023-title36-vol1-sec7-96.xml"),
+    # v0.47.0 audit: other (how-it-works, accessibility, acknowledgements, welcome, android-beta);
+    # each outside link opened 2026-12-22.
+    "rm_rerate_agent": _rm("The nightly re-rate agent (src/core/rerate_agent.py)", "src/core/rerate_agent.py"),
+    "rm_suggestions": _rm("Suggestions from anyone (src/core/signed_out_suggestions.py)",
+                          "src/core/signed_out_suggestions.py"),
+    "rm_a11y_check": _rm("The browser accessibility check (scripts/a11y/check.mjs)", "scripts/a11y/check.mjs",
+                         (("the a11y run in CI, .github/workflows/ci.yml", ".github/workflows/ci.yml"),)),
+    "rm_stress_style": _rm("Stress line patterns and colors (frontend/src/stressStyle.js)", "frontend/src/stressStyle.js",
+                           (("contrast tests, stressContrast.test.ts", "frontend/src/stressContrast.test.ts"),
+                            ("shield contrast test, darkMap.test.ts", "frontend/src/darkMap.test.ts"))),
+    "machado2009": Source(author="Machado, Oliveira and Fernandes",
+                          title="A Physiologically-based Model for Simulation of Color Vision Deficiency",
+                          version="IEEE Transactions on Visualization and Computer Graphics 15(6), 1291-1298",
+                          id="doi:10.1109/TVCG.2009.113", year="2009",
+                          url="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html"),
+    "sharma2005": Source(author="Sharma, Wu and Dalal",
+                         title="The CIEDE2000 Color-Difference Formula: Implementation Notes, Supplementary Test Data, and Mathematical Observations",
+                         version="Color Research and Application 30(1), 21-30", year="2005",
+                         url="https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/"),
+    "android_darktheme": Source(author="Android Developers", title="Implement dark theme", accessed="2026-12-22",
+                                url="https://developer.android.com/develop/ui/views/theming/darktheme"),
+    "android_pip": Source(author="Android Developers", title="Use picture-in-picture (PiP)", accessed="2026-12-22",
+                          url="https://developer.android.com/develop/ui/views/picture-in-picture"),
+    "android_live_update": Source(author="Android Developers", title="Create live update notifications",
+                                  accessed="2026-12-22",
+                                  url="https://developer.android.com/develop/ui/views/notifications/live-update"),
+    "gplay_testing": Source(author="Google", title="App testing requirements for new personal developer accounts",
+                            publisher="Play Console Help", accessed="2026-12-22",
+                            url="https://support.google.com/googleplay/android-developer/answer/14151465?hl=en"),
 }
 
+
+# v0.47.0 audit: arch (architecture.html, assistants.html). Each link opened on 2026-12-22.
+_ARCH_T = "2026-12-22"
+REGISTRY.update({
+    "rfc5869": Source(author="Krawczyk and Eronen",
+                      title="HMAC-based Extract-and-Expand Key Derivation Function (HKDF)", id="RFC 5869",
+                      year="2010", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc5869"),
+    "rfc3986": Source(author="Berners-Lee, Fielding and Masinter",
+                      title="Uniform Resource Identifier (URI): Generic Syntax", id="RFC 3986, section 3.5",
+                      year="2005", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc3986#section-3.5"),
+    "age_spec": Source(author="C2SP", title="age: file encryption format", version="v1", accessed=_ARCH_T,
+                       url="https://github.com/C2SP/C2SP/blob/main/age.md"),
+    "rfc7748": Source(author="Langley, Hamburg and Turner", title="Elliptic Curves for Security", id="RFC 7748",
+                      year="2016", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc7748"),
+    "rfc2104": Source(author="Krawczyk, Bellare and Canetti", title="HMAC: Keyed-Hashing for Message Authentication",
+                      id="RFC 2104", year="1997", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc2104"),
+    "oidc_core": Source(author="Sakimura, Bradley, Jones, de Medeiros and Mortimore",
+                        title="OpenID Connect Core 1.0 incorporating errata set 2", year="2023",
+                        publisher="OpenID Foundation", url="https://openid.net/specs/openid-connect-core-1_0.html"),
+    "discord_oauth2": Source(author="Discord", title="OAuth2: scopes", publisher="Discord Developer Documentation",
+                             accessed=_ARCH_T, url="https://docs.discord.com/developers/topics/oauth2"),
+    "oauth21_draft": Source(author="Parecki, Hardt and Lodderstedt", title="The OAuth 2.1 Authorization Framework",
+                            version="Internet-Draft draft-ietf-oauth-v2-1-18, work in progress", year="2026",
+                            publisher="IETF", url="https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"),
+    "rfc7591_dt": Source(author="Richer, Jones, Bradley, Machulak and Hunt",
+                         title="OAuth 2.0 Dynamic Client Registration Protocol", id="RFC 7591", year="2015",
+                         publisher="IETF", url="https://datatracker.ietf.org/doc/html/rfc7591"),
+    "rfc7636": Source(author="Sakimura, Bradley and Agarwal", title="Proof Key for Code Exchange by OAuth Public Clients",
+                      id="RFC 7636", year="2015", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc7636"),
+    "rfc8414": Source(author="Jones, Sakimura and Bradley", title="OAuth 2.0 Authorization Server Metadata",
+                      id="RFC 8414", year="2018", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc8414"),
+    "rfc9728": Source(author="Jones, Hunt and Parecki", title="OAuth 2.0 Protected Resource Metadata", id="RFC 9728",
+                      year="2025", publisher="IETF", url="https://www.rfc-editor.org/rfc/rfc9728"),
+    "mcp_transports": Source(title="Model Context Protocol specification: Transports", version="2025-06-18",
+                             accessed=_ARCH_T,
+                             url="https://modelcontextprotocol.io/specification/2025-06-18/basic/transports"),
+    "mcp_apps": Source(title="MCP Apps", accessed=_ARCH_T, url="https://modelcontextprotocol.io/docs/extensions/apps"),
+    "claude_connectors": Source(author="Anthropic", title="Get started with custom connectors using remote MCP",
+                                publisher="Claude Help Center", accessed=_ARCH_T,
+                                url="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp"),
+    "furth2016": Source(author="Furth, Mekuria and Nixon", title="Network Connectivity for Low-Stress Bicycling",
+                        version="Transportation Research Record 2587(1), 41-49", year="2016",
+                        url="https://doi.org/10.3141/2587-06"),
+    "census_acs5": Source(author="U.S. Census Bureau", title="American Community Survey 5-Year Data (2009-2024)",
+                          version="2020-2024 estimates; tables B01003, B08301, B25044 and B19013", license=PD,
+                          accessed=_ARCH_T, url="https://www.census.gov/data/developers/data-sets/acs-5year.html"),
+    "rm_gap_list": _rm("Gaps in the calm network (src/pipeline/gap_list.py)", "src/pipeline/gap_list.py"),
+})
+# end v0.47.0 audit: arch
 
 def _link(url: str, label: str) -> str:
     return f'<a href="{url}">{label}</a>'

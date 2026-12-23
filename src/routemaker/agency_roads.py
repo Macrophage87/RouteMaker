@@ -127,6 +127,13 @@ VDOT_AGENCY = "vdot"
 # for the surface only.
 PENNDOT_AGENCY = "penndot"
 PENNDOT_LOCAL_AGENCY = "penndot-local"
+# Delaware DOT's road inventory on FirstMap (`DE_Roadways_Main` layers 15 "SPEED LIMIT" and
+# 20 "ROADWAY LANE SHOULDER MEDIAN"), for the Maryland and Delaware area: the state's record
+# of the roads it keeps, nearly all of Delaware's outside the towns.
+DELDOT_AGENCY = "deldot"
+# West Virginia DOH's linear referencing layers (`Publication_LRS` 63 speed limit, 74
+# through lanes, 70 surface type), for the West Virginia area: every state and county route.
+WVDOH_AGENCY = "wvdoh"
 # PennDOT records 55, the statutory default, on a segment with no posted limit, so a 55 on an
 # in-town street that is not a through highway is no posted figure (South Main Street, Centre
 # Avenue, Beech Street in Pittsburgh). It is left out there and OSM's `maxspeed` or the state's
@@ -169,6 +176,10 @@ ADAPTERS: dict[str, Adapter] = {
         Adapter(FDOT_AGENCY, state_roads_only=True),
         Adapter(VDOT_AGENCY, state_roads_only=True),
         Adapter(PENNDOT_AGENCY, state_roads_only=True),
+        # Both record subdivision and county streets too, but are held to the state road
+        # classes as VDOT's are until a spot check against OSM says the streets match.
+        Adapter(DELDOT_AGENCY, state_roads_only=True),
+        Adapter(WVDOH_AGENCY, state_roads_only=True),
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
         # taking a differently named local road's record, and an unnamed way takes none.
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
@@ -934,25 +945,34 @@ def vdot_lane_count(properties: Mapping) -> int | None:
     return count if count and count > 0 else None
 
 
-class VdotCarriageways:
-    """Where `NUMOFLANES` records lanes for each direction of a route.
+class Carriageways:
+    """Where a state's lane layer records lanes for each direction of a route.
 
-    VDOT inventories a divided road either in both directions, each record counting its
-    own carriageway's lanes (I-95's NB and SB records, two or three lanes each), or in its
-    prime direction only, the record counting both ways (US 29 NB's divided records, four
-    to six lanes, while US 29 SB carries none). So a divided record's count is read as one
-    direction's only where the other direction has a divided record with lanes beside it."""
+    A state inventories a divided road either in both directions, each record counting its
+    own carriageway's lanes, or in one direction only, the record counting both ways. So a
+    divided record's count is read as one direction's only where the other direction has a
+    divided record with lanes beside it (`other_recorded`). A subclass says how a record
+    names its route and direction (`route_direction`) and which records are a divided
+    road's with lanes (`divided_with_lanes`)."""
 
     CELL_DEGREES = 0.01
+    # How far the other carriageway of a divided road may be for its lanes to count as
+    # recorded there: wider than most medians. Our default, unmeasured.
+    OTHER_CARRIAGEWAY_M = VDOT_OTHER_CARRIAGEWAY_M
+    OPPOSITE: Mapping[str, str] = {}
+
+    def route_direction(self, properties: Mapping) -> tuple[str, str] | None:
+        raise NotImplementedError
+
+    def divided_with_lanes(self, properties: Mapping) -> bool:
+        raise NotImplementedError
 
     def __init__(self, features: Iterable[Mapping]) -> None:
         self._cells: dict[tuple[str, str, int, int], list[list[Point]]] = defaultdict(list)
         for feature in features:
             properties = feature.get("properties") or {}
-            route = vdot_route_direction(properties.get("RTE_NM"))
-            if route is None or vdot_lane_count(properties) is None:
-                continue
-            if _int(properties.get("FACILITY")) != VDOT_DIVIDED:
+            route = self.route_direction(properties)
+            if route is None or not self.divided_with_lanes(properties):
                 continue
             for line in _feature_lines(feature.get("geometry")):
                 points = [Point(lat=y, lon=x) for x, y, *_ in line]
@@ -972,22 +992,39 @@ class VdotCarriageways:
 
     def other_recorded(self, properties: Mapping, geometry: Mapping | None) -> bool:
         """Whether the other direction of this record's route has lanes recorded within
-        `VDOT_OTHER_CARRIAGEWAY_M` of the record's middle."""
-        route = vdot_route_direction(properties.get("RTE_NM"))
+        `OTHER_CARRIAGEWAY_M` of the record's middle."""
+        route = self.route_direction(properties)
         lines = list(_feature_lines(geometry))
         if route is None or not lines or len(lines[0]) < 2:
             return False
         line = lines[0]
         x, y, *_ = line[len(line) // 2]
         middle = Point(lat=y, lon=x)
-        key, direction = route[0], VDOT_OPPOSITE[route[1]]
+        key, direction = route[0], self.OPPOSITE[route[1]]
         column, row = self._cell(middle)
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for other in self._cells.get((key, direction, column + dx, row + dy), ()):
-                    if distance_to_line(middle, other)[0] <= VDOT_OTHER_CARRIAGEWAY_M:
+                    if distance_to_line(middle, other)[0] <= self.OTHER_CARRIAGEWAY_M:
                         return True
         return False
+
+
+class VdotCarriageways(Carriageways):
+    """`Carriageways` of VDOT's `NUMOFLANES`: I-95's NB and SB records count two or three
+    lanes each, while US 29 NB's divided records count four to six lanes and US 29 SB
+    carries none."""
+
+    OPPOSITE = VDOT_OPPOSITE
+
+    def route_direction(self, properties: Mapping) -> tuple[str, str] | None:
+        return vdot_route_direction(properties.get("RTE_NM"))
+
+    def divided_with_lanes(self, properties: Mapping) -> bool:
+        return (
+            vdot_lane_count(properties) is not None
+            and _int(properties.get("FACILITY")) == VDOT_DIVIDED
+        )
 
 
 def parse_vdot_lanes(properties: Mapping, other_recorded: bool = False) -> RoadFacts | None:
@@ -1164,6 +1201,235 @@ def penndot_count(
     if penndot_carriageway(properties):
         count += round(opposite) if opposite is not None else count
     return count, _int(properties.get("BASE_ADT_YR"))
+
+
+# -- DelDOT (Delaware) ---------------------------------------------------------------
+#
+# Values as the FirstMap layers hold them (read 2026-12-22); the layers carry no domains.
+
+# The speed layer's `VALUE_TEXT` says where each limit comes from. "Delaware Code" rows are
+# the statutory default and "Unknown" ones unsourced: only a posted or resolved limit is the
+# road's own record, so the law's default never wins over OSM.
+DELDOT_POSTED_SOURCES = frozenset({"POSTED SIGNAGE", "RESOLUTION"})
+DELDOT_DIVIDED = "DIVIDED"
+DELDOT_TWO_WAY = "BI-DIRECTIONAL"
+# `SURFACE_TYPE` as an OSM surface. Composite is asphalt over concrete.
+DELDOT_SURFACES = {
+    "ASPHALT": "asphalt",
+    "COMPOSITE": "asphalt",
+    "CONCRETE": "concrete",
+    "CRCP": "concrete",
+    "BRICK": "bricks",
+    "SURFACE TREATED": "chipseal",
+}
+# A handful of records count 11 to 20 through lanes, a ramp junction's or a toll plaza's:
+# more than this is read as no count. Our default, unmeasured.
+STATE_MAX_THROUGH_LANES = 8
+# `ROAD` is the road's inventory id and its direction: `NC-00001-F` forward, `-R` reverse.
+DELDOT_ROAD = re.compile(r"^(.+)-([FR])$")
+
+
+def deldot_layer(properties: Mapping) -> str | None:
+    """Which DelDOT layer a record is from, by its fields: `speed` or `lanes`."""
+    if "VALUE_TEXT" in properties and "SPEED_LIMIT" in properties:
+        return "speed"
+    if "THRU_LANES" in properties:
+        return "lanes"
+    return None
+
+
+def _through_lanes(value: object) -> int | None:
+    count = _int(value)
+    return count if count and 0 < count <= STATE_MAX_THROUGH_LANES else None
+
+
+def deldot_route_direction(road: str | None) -> tuple[str, str] | None:
+    match = DELDOT_ROAD.match((road or "").strip())
+    return (match[1], match[2]) if match else None
+
+
+class DeldotCarriageways(Carriageways):
+    """`Carriageways` of DelDOT's lane layer: most divided roads are recorded forward and
+    reverse (US 13's `NC-00001-F` and `-R`, two lanes each), a few forward only."""
+
+    OPPOSITE = {"F": "R", "R": "F"}
+
+    def route_direction(self, properties: Mapping) -> tuple[str, str] | None:
+        return deldot_route_direction(properties.get("ROAD"))
+
+    def divided_with_lanes(self, properties: Mapping) -> bool:
+        status = (properties.get("DIVIDED_STATUS") or "").strip().upper()
+        return status == DELDOT_DIVIDED and _through_lanes(properties.get("THRU_LANES")) is not None
+
+
+def parse_deldot(properties: Mapping, other_recorded: bool = False) -> RoadFacts | None:
+    """One record of a DelDOT FirstMap road layer as `RoadFacts`.
+
+    * Speed (`DE_Roadways_Main` 15): `SPEED_LIMIT` where `VALUE_TEXT` says it is posted or
+      set by resolution (`DELDOT_POSTED_SOURCES`), on an active road.
+    * Lanes (`DE_Roadways_Main` 20): `THRU_LANES`, read as VDOT's are: a two-way record's
+      count is both directions together; a divided record's is one carriageway's where the
+      other direction is recorded beside it (`DeldotCarriageways`), both ways otherwise; a
+      one-way record's is left to OSM. And the surface (`SURFACE_TYPE`).
+
+    The block key is the road's inventory id. None for a record with nothing the
+    classifier reads.
+    """
+    layer = deldot_layer(properties)
+    if layer == "speed":
+        source = (properties.get("VALUE_TEXT") or "").strip().upper()
+        status = (properties.get("ROAD_STATUS") or "Active").strip().upper()
+        if source not in DELDOT_POSTED_SOURCES or not status.startswith("ACTIVE"):
+            return None
+        speed = _posted(properties.get("SPEED_LIMIT"))
+        if speed is None:
+            return None
+        return RoadFacts(
+            agency=DELDOT_AGENCY,
+            speed_mph={"posted": speed},
+            block_key=(properties.get("MAINT_RD") or "").strip() or None,
+        )
+    if layer == "lanes":
+        count = _through_lanes(properties.get("THRU_LANES"))
+        status = (properties.get("DIVIDED_STATUS") or "").strip().upper()
+        lanes: dict[str, int] = {}
+        if count is not None and status in (DELDOT_DIVIDED, DELDOT_TWO_WAY):
+            if status == DELDOT_DIVIDED and other_recorded:
+                lanes = {"total": count * 2}
+            else:
+                lanes = {"total": count + count % 2, "composite": count}
+        surface = DELDOT_SURFACES.get((properties.get("SURFACE_TYPE") or "").strip().upper())
+        if not lanes and surface is None:
+            return None
+        return RoadFacts(
+            agency=DELDOT_AGENCY,
+            lanes=lanes,
+            surface=surface,
+            block_key=(properties.get("ROAD") or "").strip() or None,
+        )
+    return None
+
+
+def deldot_count(properties: Mapping) -> tuple[int, int | None] | None:
+    """A DelDOT traffic count record's daily count both ways (`CURRENT_AADT`: "For a
+    Divided Section, AADT represents the total for both directions combined") and the year
+    of the count it is grown from (`YEAR_LAST_COUNTED`, else `CURRENT_YEAR`). None without
+    a count."""
+    count = _int(properties.get("CURRENT_AADT"))
+    if not count or count <= 0:
+        return None
+    year = _int(properties.get("YEAR_LAST_COUNTED")) or _int(properties.get("CURRENT_YEAR"))
+    return count, year
+
+
+# -- WVDOH (West Virginia) -------------------------------------------------------------
+#
+# The `Publication_LRS` layers keep each event's history: a record with `RH_TO_DATE` set
+# has been replaced, and one whose `LocError` is not "NO ERROR" could not be placed.
+
+# `SURFACE_TYPE` codes (the layer's own domain) as an OSM surface; 11 (other) says nothing.
+WVDOH_SURFACES = {
+    1.1: "dirt",  # unimproved
+    1.2: "dirt",
+    1.3: "gravel",
+    2.1: "asphalt",
+    2.2: "chipseal",
+    3.0: "concrete",
+    4.0: "concrete",
+    5.0: "concrete",
+    6.0: "asphalt",
+    7.0: "asphalt",
+    8.0: "asphalt",
+    9.0: "concrete",
+    10.0: "concrete",
+    99.0: "dirt",  # primitive
+}
+# A `ROUTE_ID` ending in a direction is one carriageway of a divided road (US 119's
+# `01201190000NB` and `...SB`, two lanes each) or one street of a one-way pair; one ending
+# in `00` is the whole road.
+WVDOH_CARRIAGEWAY = re.compile(r"^(.{11})(NB|SB|EB|WB)$")
+
+
+def wvdoh_current(properties: Mapping) -> bool:
+    """Whether a WVDOH record is in force and placed: no `RH_TO_DATE`, no `LocError`."""
+    if properties.get("RH_TO_DATE") not in (None, ""):
+        return False
+    error = (properties.get("LocError") or "NO ERROR").strip().upper()
+    return error == "NO ERROR"
+
+
+def wvdoh_carriageway(properties: Mapping) -> tuple[str, str] | None:
+    """(route, direction N/S/E/W) of a WVDOH record that is one carriageway; None for a
+    record of the whole road."""
+    match = WVDOH_CARRIAGEWAY.match((properties.get("ROUTE_ID") or "").strip())
+    return (match[1], match[2][0]) if match else None
+
+
+def wvdoh_layer(properties: Mapping) -> str | None:
+    """Which WVDOH layer a record is from, by its fields: `speed`, `lanes` or `surface`."""
+    if "SPEED_LIMIT_MPH" in properties:
+        return "speed"
+    if "NUM_THROUGH_LANES" in properties:
+        return "lanes"
+    if "SURFACE_TYPE" in properties:
+        return "surface"
+    return None
+
+
+def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
+    """One record of a WVDOH `Publication_LRS` layer as `RoadFacts`.
+
+    * Speed limit (63): `SPEED_LIMIT_MPH`.
+    * Through lanes (74): `NUM_THROUGH_LANES`, one carriageway's on a record whose route
+      ends in a direction (`wvdoh_carriageway`), as PennDOT's one-way records are; both
+      directions together otherwise.
+    * Surface type (70): `SURFACE_TYPE` (`WVDOH_SURFACES`).
+
+    A replaced or unplaced record (`wvdoh_current`) is left out. The block key is the
+    route id. None for a record with nothing the classifier reads.
+    """
+    if not wvdoh_current(properties):
+        return None
+    layer = wvdoh_layer(properties)
+    key = (properties.get("ROUTE_ID") or "").strip() or None
+    if layer == "speed":
+        speed = _posted(properties.get("SPEED_LIMIT_MPH"))
+        if speed is None:
+            return None
+        return RoadFacts(agency=WVDOH_AGENCY, speed_mph={"posted": speed}, block_key=key)
+    if layer == "lanes":
+        count = _through_lanes(properties.get("NUM_THROUGH_LANES"))
+        if count is None:
+            return None
+        if wvdoh_carriageway(properties):
+            lanes = {"total": count * 2}
+        else:
+            lanes = {"total": count + count % 2, "composite": count}
+        return RoadFacts(agency=WVDOH_AGENCY, lanes=lanes, block_key=key)
+    if layer == "surface":
+        surface = WVDOH_SURFACES.get(_float(properties.get("SURFACE_TYPE")))
+        if surface is None:
+            return None
+        return RoadFacts(agency=WVDOH_AGENCY, surface=surface, block_key=key)
+    return None
+
+
+def wvdoh_count(
+    properties: Mapping, opposite: float | None = None
+) -> tuple[int, int | None] | None:
+    """A WVDOH AADT record's daily count both ways and its year (`AADT`, `AADT_YEAR`). One
+    carriageway's record (`wvdoh_carriageway`) counts its own direction, as PennDOT's do
+    (`penndot_count`): added to `opposite`, the other carriageway's count beside it, or
+    taken twice where there is none. US 119's NB and SB records over one stretch carry
+    1,600 and 1,000. None without a count, or for a replaced or unplaced record."""
+    if not wvdoh_current(properties):
+        return None
+    count = _int(properties.get("AADT"))
+    if not count or count <= 0:
+        return None
+    if wvdoh_carriageway(properties):
+        count += round(opposite) if opposite is not None else count
+    return count, _int(properties.get("AADT_YEAR"))
 
 
 def _feature_lines(geometry: Mapping | None) -> Iterator[list]:

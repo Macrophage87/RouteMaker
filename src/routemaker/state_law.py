@@ -67,6 +67,14 @@ FL_URBAN_DEFAULT_MPH = {
     "tertiary_link": 30.0,
 }
 
+# Delaware's (21 Del. C. 4169(a), https://delcode.delaware.gov/title21/c041/sc08/index.html): 25
+# in a business district; in a residence district "20 or 25 ... at the discretion of the agency
+# owning the roadway", read at 25 (the higher-stress reading: the 20 holds only where the owner
+# posts it); 50 on a 2-lane road and 55 on a 4-lane or divided road elsewhere. The entry reads
+# undivided at 50 and divided at 55: an undivided 4-lane road outside town, 55 by the statute,
+# reads at 50, as no field here counts lanes (the owner's call whether to add one; 2026-12-22).
+# Town classes as Virginia's and West Virginia's: the same 25.
+
 # Pennsylvania's (75 Pa.C.S. 3362(a)): 35 in an urban district, 25 in a residence district on a
 # highway that is not a numbered traffic route and that PennDOT classes as local, 55 elsewhere.
 # Section 3362(b) makes the 35 and the 25 effective only where posted, so the letter of the law
@@ -199,12 +207,20 @@ STATE_LAW: dict[str, StateLaw] = {
             urban_default_mph=PA_URBAN_DEFAULT_MPH,
             source="75 Pa.C.S. 3362(a)",
         ),
+        StateLaw(
+            "DE",
+            "Delaware",
+            statutory_urban_mph=(25.0, 25.0),
+            statutory_other_mph=(50.0, 55.0),
+            urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
+            source="21 Del. C. 4169(a)",
+        ),
     )
 }
 
-# A state with no entry here (Delaware, whose relation reaches the merge only in part) is read
-# at the classifier's generic tables: 30 mph in town for a class it does not know. That figure
-# ranks it on a boundary (`boundary_rank`).
+# A state with no entry here (Ohio, Kentucky, Tennessee, North Carolina, New Jersey: neighbors
+# whose relations reach the merge only in part) is read at the classifier's generic tables: 30
+# mph in town for a class it does not know. That figure ranks it on a boundary (`boundary_rank`).
 UNKNOWN_STATE_URBAN_MPH = 30.0
 
 
