@@ -6,7 +6,8 @@
  * dialog instead of a radio button. Selecting a preset will change the
  * sliders."
  */
-import { PRESETS, type PresetId } from "./presets.ts";
+import { PRESETS, runs, type PresetId } from "./presets.ts";
+import { offersStartTime } from "./startTime.ts";
 import { fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
 
 /** A focusable element as the Tab trap sees it: a radio has a type, a group name and a state. */
@@ -48,6 +49,20 @@ export function initialCard(current: PresetId): number {
 }
 
 /**
+ * What a ride type change keeps of the trip, the rider's own ride types included: the loop, Out and back and Leave at
+ * where the new one takes them, and the party between the share-bike ride types.
+ */
+export function tripKept(preset: PresetId, current: Dials): Partial<Dials> {
+  const party = fitParty(preset, current.party);
+  return {
+    ...(current.loop === true ? { loop: true } : {}),
+    ...(current.outAndBack === true && !runs(preset) ? { outAndBack: true } : {}),
+    ...(current.startAt && offersStartTime(preset) ? { startAt: current.startAt } : {}),
+    ...(party !== undefined ? { party } : {}),
+  };
+}
+
+/**
  * Choosing a ride type: its sliders move to where it starts them; the ride
  * time the rider picked stays, since it is about the ride and not the bike.
  * Keep to roads stays, and so does Make it a loop (OWNER-DECISIONS 374): every
@@ -59,6 +74,7 @@ export function choose(preset: PresetId, carrying: Carrying | null, current: Dia
   const start = startDials(preset, carrying, current.when, current.assist, current.bike ?? null);
   return {
     ...start,
+    ...tripKept(preset, current),
     ...(current.trailsOff ? { trailsOff: true } : {}),
     // Easy MTB trails stays between the ride types that offer it (Default, Trailmaxxing).
     ...(current.easyMtb === true && offersEasyMtb(preset) ? { easyMtb: true } : {}),
@@ -66,15 +82,12 @@ export function choose(preset: PresetId, carrying: Carrying | null, current: Dia
     ...(current.easyMtb === true && offersEasyMtb(preset) && fitTrailLevel(preset, { ...current, paved: undefined }) !== undefined ? { mtbLevel: current.mtbLevel } : {}),
     // Paved only (the Surface setting) is the rider's too: kept where the new ride type takes it.
     ...(current.paved === true && offersPaved(preset) ? { paved: true } : {}),
-    ...(current.loop === true ? { loop: true } : {}),
     // Fewer turns and the rider's wait weight are the rider's, as Keep to roads is (2026-11-20): kept where the new
     // ride type takes them, the weight only where it is still above that ride type's own.
     ...(current.fewerTurns === true && offersStopsAndTurns(preset) ? { fewerTurns: true } : {}),
     ...(fitWaitWeight(preset, current.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, current.waitWeight) } : {}),
     // The rider's sharp-turn weight, kept where it still differs from the new ride type's own.
     ...(fitSharpTurnWeight(preset, current.sharpTurnWeight) !== undefined ? { sharpTurnWeight: fitSharpTurnWeight(preset, current.sharpTurnWeight) } : {}),
-    // The party stays between the share-bike ride types (Bikeshare, Bikeshare + transit, Rebalance Ride).
-    ...(fitParty(preset, current.party) !== undefined ? { party: fitParty(preset, current.party) } : {}),
   };
 }
 

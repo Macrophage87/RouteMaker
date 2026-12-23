@@ -3,6 +3,7 @@
 // Arabic is in force before any component loads, as on an Arabic phone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { loadLanguage, recordMissing, setLanguageForTest } from "./lib/i18n.ts";
 
 setLanguageForTest("ar");
@@ -62,6 +63,32 @@ test("Ride, its panels opened, asks for no phrase the Arabic catalog lacks (A9)"
     if (button.isConnected) await click(button);
   }
   assert.match(screen.text(), /[\u0600-\u06ff]/, "Ride shows Arabic");
+  assert.deepEqual(recordMissing(), []);
+  await screen.unmount();
+});
+
+test("started part way along, the question about the stops behind is wholly in Arabic", async () => {
+  recordMissing();
+  let send: ((position: unknown) => void) | null = null;
+  const at = (i: number) => [{ kind: "via", via: i, from_m: i * 600, to_m: i * 600, street: null, tier: 1, facility: null, turn: null, text: "Stop" }];
+  const route = { ...ROUTE, description: [{ kind: "stretch", from_m: 0, to_m: 2150, street: null, tier: 1, facility: null, turn: null, text: "Start" }, ...at(1), ...at(2)] } as unknown as RouteResponse;
+  const screen = await render(
+    <RideMode route={route} points={[LINE[0], LINE[14], LINE[28], LINE[LINE.length - 1]]} loop={false} preset="default" dials={startDials("default")} prefs={{ ...readRidePrefs(null), output: "neither" }}
+      onPrefs={noop} follow onFollow={noop} headingUp={false} onHeadingUp={noop} textSize="normal" onTextSize={noop} onView={noop} onEnd={noop}
+      geoEnv={{ isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: noop, getCurrentPosition: noop } } as never} />,
+  );
+  await act(async () => send?.({ coords: { longitude: LINE[40][0], latitude: LINE[40][1], accuracy: 5, heading: 90, speed: 5 }, timestamp: Date.now() }));
+  const dialog = screen.container.querySelector(".restart-stops-dialog");
+  assert.ok(dialog && dialog.querySelector("button"), "asked");
+  assert.doesNotMatch(dialog.textContent ?? "", /[a-z]/i, "the stops and the button too");
+  assert.doesNotMatch(screen.all("status").map((s) => s.textContent).join(" "), /part way|marked done/, "and what is said");
+  assert.deepEqual(recordMissing(), []);
+  // A nearest place's "Instead of stop", the outcome of the picks: the same words through the catalog.
+  const { insteadLabel, insteadName, insteadSaid, restartReplanSaid, restartSaid } = await import("./lib/rideStops.ts");
+  const stop = { point: LINE[14], number: 2, name: "\u0645" };
+  const behind = [{ index: 1, number: 1, passed: true }];
+  for (const said of [insteadLabel(stop), insteadName("\u0645", stop), insteadName("\u0645", { point: LINE[14], number: 2 }), insteadSaid("\u0645", stop), restartSaid(behind), restartReplanSaid(behind, new Set()), restartReplanSaid(behind, new Set([1]))])
+    assert.doesNotMatch(said, /[a-z]/i);
   assert.deepEqual(recordMissing(), []);
   await screen.unmount();
 });

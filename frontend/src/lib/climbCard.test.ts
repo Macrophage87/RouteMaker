@@ -330,7 +330,7 @@ test("the select is labelled, beside the switch while the layer is on, and chang
   assert.ok(!renderToStaticMarkup(createElement(ClimbsLayerControls, { ...props, on: false })).includes("climbs-from"));
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /filter\(\(item\) => climbShown\(item\.climb, climbsFrom, hidingBusyClimbs, trailClimbsShown\)\)/);
-  assert.match(app, /climbNearSpot\(climbsData, roadInfo\.point, climbsFrom\)/);
+  assert.match(app, /climbNearSpot\(climbs\.bySpot, roadInfo\.point, climbsFrom\)/);
 });
 
 test("a press on the climb whose card is open only closes it; on another climb, opens that one's card", () => {

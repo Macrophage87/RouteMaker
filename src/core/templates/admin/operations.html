@@ -100,9 +100,13 @@ room for the next rebuild.</p>
 
 <h2>Transit schedule</h2>
 {% if transit_alert %}
-<p class="transit-alert">{{ transit_alert }}. This is an alert.</p>
+<p class="transit-alert">{{ transit_alert|linebreaksbr }}. This is an alert.</p>
 {% else %}
-<p id="transit-schedule-ok">The installed transit timetables have three weeks or more left, or none is installed.</p>
+<p id="transit-schedule-ok">No transit timetable is about to run out, or none is installed.</p>
+{% endif %}
+{% if transit_not_fetched %}
+<p>Not fetched at the last refresh:</p>
+<ul id="transit-not-fetched">{% for line in transit_not_fetched %}<li>{{ line }}</li>{% endfor %}</ul>
 {% endif %}
 
 <h2>Failed jobs</h2>

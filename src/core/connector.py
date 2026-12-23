@@ -556,12 +556,13 @@ class DatabaseDrafts:
             sent=data["plan"]["sent"],
             # The stops' names (a link's `sn=`, cue_cards' stop_names); none before v0.25.0.
             names={int(k): str(v) for k, v in (data["plan"].get("names") or {}).items()},
+            details={int(k): str(v) for k, v in (data["plan"].get("details") or {}).items()},
         )
         # JSON keeps a dict's keys as strings: the stops' names and icons are by point index, and
         # a string index failed every later use ("'<' not supported between 'int' and 'str'" on
         # save_route of a route with stop icons, Stephen 2026-11-22).
         options = dict(data["options"])
-        for key in ("stop_names", "stop_icons"):
+        for key in ("stop_names", "stop_icons", "stop_details"):
             if isinstance(options.get(key), dict):
                 options[key] = {int(k): v for k, v in options[key].items()}
         return module.Draft(
@@ -587,6 +588,7 @@ class DatabaseDrafts:
                 "check": plan.check,
                 "sent": plan.sent,
                 "names": {str(k): v for k, v in (plan.names or {}).items()},
+                "details": {str(k): v for k, v in (plan.details or {}).items()},
             },
             "options": draft.options,
             "limit": draft.limit,
@@ -685,6 +687,26 @@ def newest_drafts(rows, archived: bool = False) -> list:
         if row.saved_at is None and (row.archived_at is not None) == archived:
             out.append(row)
     return out
+
+
+def linked_revision(row):
+    """`row`, or where no link was ever made for it (stop names given to cue_cards, a share the
+    site refused), the newest earlier revision of its route with one, still kept and not saved;
+    None without any."""
+    if row.shared_links.exists():
+        return row
+    root = row.root or row.draft_id
+    return (
+        ConnectorDraft.objects.filter(
+            Q(root=root) | Q(draft_id=root),
+            user_id=row.user_id,
+            created_at__gte=timezone.now() - ConnectorDraft.KEPT,
+            saved_at__isnull=True,
+            shared_links__isnull=False,
+        )
+        .order_by("-created_at", "-pk")
+        .first()
+    )
 
 
 def mark_saved(row) -> None:

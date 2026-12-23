@@ -12,6 +12,7 @@ import type { ProfileCrossing, RouteProfile, RouteResponse } from "./api.ts";
 import { RIDE_SIZE_DEFAULT, RIDE_SIZE_MAX, RIDE_SIZE_MIN, fitDials, fitRideSize, rideSizeOf } from "./dials.ts";
 import { RIDE_SIZE_LABEL, panelView, rideSizeView } from "./dialsPanel.ts";
 import { formatGroupLength } from "./format.ts";
+import { setUnitsForTest } from "./units.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import {
   MASS_CHARTS,
@@ -571,4 +572,18 @@ test("the count of more places at the peak leaves out a zero-width step at the e
   const last = load.steps.at(-1);
   assert.ok(last && last.to_m === last.from_m && last.corkers === 2, JSON.stringify(load.steps));
   assert.doesNotMatch(corkerSentences(profile, load).join(" "), /more place/);
+});
+
+test("in kilometers the most held at once is placed by km, at one spot or over a stretch", () => {
+  setUnitsForTest("metric");
+  try {
+    const words = (at: number[]) => {
+      const profile = profileWith(at.map((m) => junction(m)));
+      return corkerSentences(profile, corkerLoad(profile, 3 * MILE, 500)).join(" ");
+    };
+    assert.match(words([1010, 1480]), /with the head around km 1\.5\./);
+    assert.match(words([1000]), /with the head from km 1\.0 to 1\.5\./);
+  } finally {
+    setUnitsForTest("us");
+  }
 });

@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime, timedelta
 
-from . import weather
+from . import feed_sense, weather
 
 logger = logging.getLogger(__name__)
 
@@ -157,9 +157,9 @@ class Tides:
                 "application": "RouteMaker",
             }
         )
-        events = parse_predictions(
-            json.loads(self.fetch(f"{PREDICTIONS_URL}?{query}", weather.TIMEOUT_S))
-        )
+        document = json.loads(self.fetch(f"{PREDICTIONS_URL}?{query}", weather.TIMEOUT_S))
+        feed_sense.rows(document, "predictions")
+        events = parse_predictions(document)
         with self._lock:
             for key in [k for k, (at, _) in self._events.items() if now - at >= KEEP_S]:
                 del self._events[key]

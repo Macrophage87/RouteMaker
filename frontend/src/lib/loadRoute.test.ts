@@ -48,7 +48,8 @@ test("Go: Load route sits behind More and opens Load route's popup, one name for
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /onSavedRoutes: \(\) => setLoadOpen\("go"\)/);
   // The one popup with one title, from Plan's bar and Go's chip alike, and a route picked in it opens there (openSaved, openKept).
-  assert.match(app, /open=\{loadOpen === "plan" \? barLoad : loadOpen === "go" && mode === "go" && !riding\}\s*onClose=/);
+  assert.match(app, /const loadShown = loadOpen === "plan" \? barLoad : loadOpen === "go" && mode === "go" && !riding;/);
+  assert.match(app, /open=\{loadShown\}\s*onClose=/);
   assert.match(app, /<Icon name="file" size=\{20\} \/>\s*\{LOAD_ROUTE\}/);
   assert.match(readFileSync(new URL("../LoadRouteDialog.tsx", import.meta.url), "utf8"), /<h2 id=\{headingId\}>\{archivedView \? LOAD_ARCHIVED_TITLE : LOAD_ROUTE\}<\/h2>/);
   assert.equal(LOAD_ROUTE, "Load route");

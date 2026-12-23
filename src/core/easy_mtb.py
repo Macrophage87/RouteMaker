@@ -260,6 +260,13 @@ def reread(
     }
 
 
+def read_again(info: dict, again: dict) -> dict:
+    """`again` (`reread`) in place of `settle`'s `info` for the same plan, which keeps its rounds
+    and that they ran out of time (`route_cache.keepable` reads it)."""
+    limited = "time" if info.get("limited") == "time" else again["limited"]
+    return {**again, "rounds": info.get("rounds", 0), "limited": limited}
+
+
 def no_graph(max_level: int = EASY_MAX_LEVEL, assist: bool = False) -> dict:
     """What the answer says where the ride was not planned on a graph with the trails open:
     the off-road router is not being served, so the ride was planned on the standard graph, as

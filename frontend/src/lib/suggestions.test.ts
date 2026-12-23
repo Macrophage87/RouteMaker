@@ -1,6 +1,7 @@
 // Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5) and the spot link the Discord post carries.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { COVERAGE_BBOX, setCoverageAreas } from "./geo.ts";
 import { AT_ZOOM, atFromHash } from "./planHash.ts";
 import {
   STEP_WORDS,
@@ -92,6 +93,8 @@ test("the spot link opens the map at the spot, street level, and only inside the
   assert.equal(link, "https://x.test/#at=-77.02900,38.89900");
   assert.deepEqual(atFromHash(link.slice(link.indexOf("#"))), [-77.029, 38.899]);
   assert.equal(AT_ZOOM, 16);
+  // Once the site has said which areas it serves.
+  setCoverageAreas([COVERAGE_BBOX]);
   assert.equal(atFromHash("#at=0,0"), null);
   assert.equal(atFromHash("#at=nonsense"), null);
   assert.equal(atFromHash("#p=-77.04,38.91"), null);

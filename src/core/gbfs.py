@@ -58,6 +58,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
 
+from . import feed_sense
+
 logger = logging.getLogger(__name__)
 
 DISCOVERY_URL = "https://gbfs.capitalbikeshare.com/gbfs/gbfs.json"
@@ -581,6 +583,13 @@ _PARSERS = {
     "geofencing_zones": parse_zones,
     "system_alerts": parse_alerts,
 }
+# The list each of these feeds holds: without it the feed failed, rather than having none.
+_LISTS = {
+    "station_status": "stations",
+    "free_bike_status": "bikes",
+    "system_pricing_plans": "plans",
+    "system_alerts": "alerts",
+}
 
 
 def _json(body: bytes):
@@ -885,6 +894,8 @@ class Gbfs:
             if parser is None:
                 continue
             try:
+                if name in _LISTS:
+                    feed_sense.rows(doc["data"], _LISTS[name])
                 parsed = parser(doc)
             except (TypeError, AttributeError, ValueError, KeyError) as error:
                 # A feed in a shape no parser expects is one that failed, as a fetch that fails

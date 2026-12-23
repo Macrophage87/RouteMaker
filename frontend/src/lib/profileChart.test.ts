@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { ProfileCrossing, RouteProfile, RouteResponse, StressSpan } from "./api.ts";
 import { contrastRatio } from "../stressStyle.js";
+import { setUnitsForTest } from "./units.ts";
 import { ROUTE_AVOID_MAGENTA, spanClass } from "./routeColours.ts";
 import {
   AVOID_FILL,
@@ -845,4 +846,18 @@ test("the strip keeps a half step: drawn and said in its own class, between its 
   assert.equal(sectionWords(strip[1]), "LTS 3.5");
   assert.equal(sectionWords({ tier: 3, facility: "none", half: true, unpaved: true, rough: true }), "dirt, LTS 3", "an unpaved half step is drawn in its level's brown");
   assert.deepEqual(stripKey(strip).map((s) => spanClass(s).key), ["3", "3h", "4"]);
+});
+
+test("in kilometers the tables and the Avoid sentence say Km where the figure is kilometers", () => {
+  const { route, profile } = build("mass-ride", true);
+  setUnitsForTest("metric");
+  try {
+    assert.equal(climbRows(profile, "mass")[0].start, `Km ${(profile.climbs[0].from_m / 1000).toFixed(1)}`);
+    assert.deepEqual(crossingRows(profile).map((r) => r.mile), (profile.crossings ?? []).map((c) => `Km ${(c.m / 1000).toFixed(1)}`));
+    assert.match(bottleneckRows({ ...profile, m: [0, 2000, 2030], riders_per_min: [190, 44, 190] })[0].start, /^Km 2\.0$/);
+    assert.match(summaryText(route, { ...profile, avoid: [{ from_m: 3000, to_m: 3100 }] }), /no capacity given, from km 3\.0\./);
+    assert.match(summaryText(route, { ...profile, avoid: [{ from_m: 3000, to_m: 3100 }, { from_m: 4000, to_m: 4100 }] }), /no capacity given, from km 3\.0 and 4\.0\./);
+  } finally {
+    setUnitsForTest("us");
+  }
 });

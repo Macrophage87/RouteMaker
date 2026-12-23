@@ -79,18 +79,32 @@ BBOX="-78.05,38.2,-76.02,39.72"
 # the area. The two boxes are then extracted as one MultiPolygon (`pmtiles extract --region`),
 # and BBOX, which the stamps record, names both, so the region is fetched again.
 FLORIDA_BBOX="-82.75,25.65,-80.70,27.45"
-# Each joined area's boxes (settings.COVERAGE_JOINED: Virginia, Western Maryland and
-# Pittsburgh), read from its file in src/config/areas when RM_COVERAGE_AREAS names it, are
-# regions of the base map too.
+# Each joined area's boxes (its file in src/config/areas; tests/test_fetch_basemap.py holds the two
+# equal) are regions of the base map too when RM_COVERAGE_AREAS names it. They are written here
+# because the documented command mounts this script alone, into an image with no Python.
+joined_boxes() {
+	case "$1" in
+	virginia) echo "-78.76,37.1,-76.02,38.2;-79.49,38.2,-78.05,39.72" ;;
+	western-md-pittsburgh) echo "-80.43,39.43,-78.05,39.72;-79.49,38.2,-78.05,39.43;-80.53,39.72,-78.6,41.18" ;;
+	virginia-rest) echo "-83.7,36.52,-75.22,37.1;-83.7,37.1,-78.76,38.2;-79.91,38.2,-79.49,38.62;-76.02,37.1,-75.22,38.05" ;;
+	west-virginia) echo "-82.67,37.18,-79.4,39.72;-80.89,39.72,-80.52,40.66" ;;
+	maryland-delaware) echo "-76.02,37.88,-75.03,39.86;-76.6,37.88,-76.02,38.2" ;;
+	*) return 1 ;;
+	esac
+}
+florida=""
 for area in $(printf '%s' "${RM_COVERAGE_AREAS:-}" | tr ',' ' '); do
-	area_file="$(dirname "$0")/../src/config/areas/$area.json"
-	[ -f "$area_file" ] || continue
-	JOINED_BBOXES=$(python3 -c 'import json, sys; print(";".join(",".join(f"{v:g}" for v in b) for b in json.load(open(sys.argv[1]))["boxes"]))' "$area_file")
-	BBOX="$BBOX;$JOINED_BBOXES"
+	case "$area" in
+	dc-baltimore) continue ;;
+	southwest-florida) florida=1; continue ;;
+	esac
+	boxes=$(joined_boxes "$area") || {
+		echo "RM_COVERAGE_AREAS names '$area', whose boxes this script does not know; nothing was fetched" >&2
+		exit 2
+	}
+	BBOX="$BBOX;$boxes"
 done
-case ",${RM_COVERAGE_AREAS:-}," in
-*,southwest-florida,*) BBOX="$BBOX;$FLORIDA_BBOX" ;;
-esac
+[ -z "$florida" ] || BBOX="$BBOX;$FLORIDA_BBOX"
 
 usage() {
 	echo "usage: DATA_ROOT=<path> fetch_basemap.sh [--build YYYYMMDD] [--print-stamps]" >&2

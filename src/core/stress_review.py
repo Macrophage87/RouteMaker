@@ -748,10 +748,16 @@ SIDEWALK_RULES = (sidewalks.RULE, sidewalks.LAST_RESORT_RULE)
 
 
 def compute_rebuild(
-    build_id: str, live: str, staging: str, *, router: _Router | None = None
+    build_id: str,
+    live: str,
+    staging: str,
+    *,
+    router: _Router | None = None,
+    stretches: bool = True,
 ) -> int:
     """The rebuild's changes: every way in both tables whose level or bicycle access differs,
     less the ridden sidewalks and crosswalks whose only change is their level (`SIDEWALK_RULES`).
+    `stretches=False` leaves the ways ungrouped (core.change_report groups them by name).
     """
     validate_schema_name(live)
     validate_schema_name(staging)
@@ -803,7 +809,8 @@ def compute_rebuild(
             count = cursor.rowcount
         _fill_facts(Queue.REBUILD, staging, build_id)
         write_state(Queue.REBUILD, build_id)
-    group_stretches(Queue.REBUILD, staging, build_id, router=router)
+    if stretches:
+        group_stretches(Queue.REBUILD, staging, build_id, router=router)
     return count
 
 
@@ -1615,7 +1622,7 @@ def _listed(queues: list[str], build: str) -> tuple[str, list]:
         parts.append("(queue = %s AND build_id = %s)")
         params += [Queue.REBUILD.value, build]
     if others:
-        parts.append("(queue = ANY(%s) AND build_id = '')")
+        parts.append("queue = ANY(%s)")
         params.append(others)
     return "(" + " OR ".join(parts or ["false"]) + ")", params
 
@@ -1871,7 +1878,7 @@ def _set_levels(
     try:
         with transaction.atomic():
             edit = stress_edits.apply(
-                actor, ways, spec, expected, now=now, evidence=evidence, batch=True
+                actor, ways, spec, expected, evidence=evidence, batch=True
             ).edit
             made = [_record(actor, i, decision, target, reason, now, edit, None) for i in items]
     except stress_edits.EditRefused as refusal:

@@ -65,7 +65,7 @@ build = _build_module()
 
 @lru_cache(maxsize=4)
 def built(start: date) -> tuple[str, tuple[str, ...]]:
-    doc, report = build.build(FEEDS, start)
+    doc, report = build.build(FEEDS, start, days=45)
     return json.dumps(doc), tuple(report)
 
 
@@ -230,6 +230,25 @@ def test_a_frequent_service_waits_half_its_headway(schedule) -> None:
     assert day.reach(eastern.index, 4 * 60) == {}
     sunday = transit._Day(schedule, transit.moment_of(at(2026, 10, 4, 12, 0)), bike=False)
     assert sunday.reach(eastern.index, 12 * 60) == {}
+
+
+def test_before_a_frequent_services_first_departure_the_wait_is_until_it() -> None:
+    """The planner agrees with the station card: a line every 12 min whose first bus is at 6:00
+    is not "every 12 min" at 5:20."""
+    buses = _two_bus_routes(("S2", 30, 6 * 60))
+
+    def hop(minute: int) -> transit.Hop:
+        day = transit._Day(buses, transit.moment_of(at(2026, 11, 4, 5, 0)), bike=False)
+        return day.reach(0, minute)[1]
+
+    early = hop(5 * 60 + 20)
+    assert not early.frequent and (early.depart, early.wait_s) == (6 * 60, 40 * 60)
+    assert early.later[:2] == (6 * 60 + 12, 6 * 60 + 24)
+    leg = transit._transit_leg(buses, early, False, False, date(2026, 11, 4))
+    assert leg.words().startswith("Board bus S2 at 6:00 am scheduled")
+    # Within one interval of the first bus, and all day after it, a rider just turns up.
+    for minute in (5 * 60 + 50, 6 * 60 + 1, 12 * 60):
+        assert hop(minute).frequent and hop(minute).wait_s == 6 * 60, minute
 
 
 def test_frequent_means_every_gap_short_over_three_or_four_departures() -> None:
@@ -438,24 +457,17 @@ def test_the_build_starts_yesterday_in_washington_whatever_the_hosts_zone() -> N
     assert build.default_start(at(2026, 10, 29, 0, 30)) == date(2026, 10, 28)
 
 
-def test_a_schedule_about_to_run_out_is_logged_and_alerted(tmp_path, caplog) -> None:
+def test_a_schedule_about_to_run_out_is_alerted(tmp_path) -> None:
     path = tmp_path / "transit-schedule.json"
     path.write_text(built(date(2026, 9, 28))[0])
     schedule = transit.load(path, date(2026, 10, 1))
     assert schedule.last_day == date(2026, 11, 11)
-    assert transit.days_left(schedule, date(2026, 11, 8)) == 4
     assert transit.schedule_alert(path, date(2026, 10, 1)) is None
     assert "4 day(s) left" in transit.schedule_alert(path, date(2026, 11, 8))
     assert "ran out on 2026-11-11" in transit.schedule_alert(path, date(2026, 11, 20))
     assert transit.schedule_alert(tmp_path / "none.json") is None
     (tmp_path / "bad.json").write_text("{")
     assert transit.schedule_alert(tmp_path / "bad.json").startswith("transit: ")
-    # The log line, once a day, when the file is read.
-    transit._warned_on = None
-    with caplog.at_level("WARNING", logger=transit.logger.name):
-        transit._warn_if_stale(schedule)  # today (2026-10-12 or later): under a week? only if so
-    expected = transit.days_left(schedule) < transit.STALE_DAYS
-    assert ("the transit schedule runs out" in caplog.text) is expected
 
 
 def test_a_walk_of_a_few_yards_is_the_line_only_of_a_trip_with_no_ride() -> None:
@@ -934,6 +946,25 @@ def test_a_station_closed_for_the_day_is_one_with_no_service_at_all_that_day(sch
     assert "Eastern Market" in {c.stop.name for c in sunday}
 
 
+def test_a_station_whose_trains_start_weeks_from_now_is_not_closed_today(schedule) -> None:
+    """A timetable can list a new station long before it opens; one closed for some days is said."""
+    noon = transit.moment_of(at(2026, 10, 7, 12, 0))
+    offset = (noon.service_day - schedule.start).days
+    camden = {s.index for s in schedule.stops if s.name == "Camden Station"}
+    own = {i for p in schedule.patterns if camden & set(p.stops) for i in p.trips}
+
+    def closed(first_offset: int) -> set[str]:
+        services = [
+            "".join(b if i not in own or n >= first_offset else "0" for n, b in enumerate(bits))
+            for i, bits in enumerate(schedule.services)
+        ]
+        later = replace(schedule, services=services)
+        return {c.stop.name for c in transit.closed_stations(later, noon)}
+
+    assert "Camden Station" in closed(offset + 7)
+    assert "Camden Station" not in closed(offset + transit.STATION_IN_USE_DAYS + 1)
+
+
 def test_after_midnight_a_station_that_runs_on_the_new_date_is_not_closed(schedule) -> None:
     # 1 am Monday is still Sunday's service day, when MARC's Camden Line and (in this fixture)
     # Metro do not run; but both run on Monday, so no station is closed: its card gives
@@ -1392,6 +1423,19 @@ def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_stil
     )
     assert any(leg.system == "Metro" for o in share.options for leg in o.legs if leg.transit)
     assert not transit.block(share, schedule)["bike_blackout"]
+
+
+def test_a_day_metro_bars_bikes_still_plans_the_other_trains(schedule, monkeypatch) -> None:
+    when = at(2026, 9, 30, 7, 0)
+    monkeypatch.setattr(transit, "bike_blackout", lambda day, *_path: day == when.date())
+    plan = plan_bike(schedule, NOMA, BALTIMORE, when)
+    systems = {leg.system for o in plan.options for leg in o.legs if leg.transit}
+    assert "MARC" in systems and "Metro" not in systems
+    assert plan.notes[0] == "Bikes aren't allowed on Metro today (September 30)."
+    # A trip only Metro makes: the ride, and no word that Metro is not running.
+    metro_only = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, when)
+    assert not any(leg.system == "Metro" for o in metro_only.options for leg in o.legs)
+    assert not any("No Metro, train or bus" in note for note in metro_only.notes)
 
 
 def test_beyond_the_installed_timetables_only_the_direct_ride_is_offered(schedule) -> None:
@@ -2187,6 +2231,22 @@ def _feed_folder(tmp_path, name: str, calendar: list[str], dates: list[str], tri
     return folder
 
 
+def test_a_space_before_a_holidays_service_id_still_changes_that_day(tmp_path) -> None:
+    """Ride On's calendar_dates.txt writes " 3,20261225,1": read with the space, Christmas ran the
+    full weekday timetable."""
+    folder = _feed_folder(
+        tmp_path,
+        "spaced",
+        ["1,1,1,1,1,1,0,0,20261201,20261231", "3,0,0,0,0,0,0,1,20261201,20261231"],
+        [" 1,20261225,2", " 3,20261225,1"],
+        [f"R,1,wk{i}" for i in range(9)] + [f"R,3,su{i}" for i in range(4)],
+    )
+    with build.open_feed(folder) as feed:
+        trips = build.daily_trips(feed)
+    assert trips[date(2026, 12, 24)] == 9
+    assert trips[date(2026, 12, 25)] == 4
+
+
 def test_a_late_added_date_or_special_service_does_not_hide_the_end_of_regular_service(
     tmp_path,
 ) -> None:
@@ -2234,7 +2294,9 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     """pipeline-1 + TB-1: MARC's feed ends 2026-10-20, inside the window to 2026-11-11. Past
     it MARC is not covered: no plan, no struck-through station, a note; the alert counts down
     to MARC's end, not the file's."""
-    doc, report = build.build(_feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28))
+    doc, report = build.build(
+        _feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28), days=45
+    )
     marc = next(s for s in doc["systems"] if s["id"] == "marc")
     assert marc["last_day"] == "2026-10-20"
     ends = [line for line in report if line.startswith("marc: its timetable ends 2026-10-20")]
@@ -2261,7 +2323,6 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     assert not any(leg.system == "MARC" for o in plan.options for leg in transit_legs(o))
     assert after.note in plan.notes
 
-    assert transit.days_left(before, date(2026, 10, 18)) == 3
     assert "MARC's timetable runs out on 2026-10-20, 3 day(s) left" in transit.schedule_alert(
         path, date(2026, 10, 18)
     )

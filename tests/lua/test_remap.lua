@@ -937,6 +937,20 @@ check("OSM's use_sidepath never opens a motorway",
 check("nor a motorroad",
   M.remap_way({ highway = "trunk", motorroad = "yes", bicycle = "use_sidepath" },
     { stress_tier = 4 }).bicycle == "no")
+for _, class in ipairs({ "trunk", "primary", "secondary" }) do
+  for tier = 1, 5 do
+    check("a motorroad is closed at every tier: " .. class .. " " .. tier,
+      M.remap_way({ highway = class, motorroad = "yes" }, { stress_tier = tier }).bicycle == "no")
+  end
+end
+check("a motorroad its own tag opens to bicycles stays open",
+  M.remap_way({ highway = "trunk", motorroad = "yes", bicycle = "yes" }, { stress_tier = 2 }).bicycle
+    == nil)
+check("and so does one a bridge legality opens",
+  M.remap_way({ highway = "trunk", motorroad = "yes" },
+    { stress_tier = 2, bridge_bicycle_legal = true }).bicycle == "yes")
+check("motorroad=no closes nothing",
+  M.remap_way({ highway = "trunk", motorroad = "no" }, { stress_tier = 2 }).bicycle == nil)
 check("nor a private road",
   M.remap_way({ highway = "service", access = "private", bicycle = "use_sidepath" },
     { stress_tier = 1 }).bicycle == "no")

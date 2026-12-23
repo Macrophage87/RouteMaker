@@ -27,7 +27,7 @@ test("an empty or hostile hash gives an empty default plan", () => {
     assert.equal(plan.preset, "default", hash);
     assert.ok(plan.points.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])), hash);
   }
-  assert.deepEqual(decodePlan("#p=999,999;1,1").points, []);
+  assert.deepEqual(decodePlan("#p=999,999;x,1").points, []);
 });
 
 test("a link carries its version, and the sliders survive a round trip as they are", () => {
@@ -86,10 +86,12 @@ test("the mapping lands each old position on the same use_roads (core.presets.us
   }
 });
 
-test("points outside the coverage box are dropped, and at most MAX_POINTS (200) kept", () => {
+test("points outside the coverage box are kept for the API to refuse, so none is lost and every index still fits; at most MAX_POINTS (200)", () => {
   const many = Array.from({ length: 240 }, (_, i) => `${-77 + i / 1000},38.9`).join(";");
   assert.equal(decodePlan(`#p=${many}`).points.length, 200);
-  assert.deepEqual(decodePlan("#p=-77,38.9;-70,38.9").points, [[-77, 38.9]]);
+  const plan = decodePlan("#p=-90,35;-77.1,38.9;-77.05,38.9;-77,38.9&via=2&ex=3&sn=1:Rosslyn");
+  assert.deepEqual(plan.points, [[-90, 35], [-77.1, 38.9], [-77.05, 38.9], [-77, 38.9]]);
+  assert.deepEqual([plan.vias, plan.exact, [...plan.names]], [[2], [3], [[1, "Rosslyn"]]]);
 });
 
 // A share link the MCP connector made in Bonita Springs (2026-12-09) opened empty: the page read its points
@@ -139,7 +141,7 @@ test("stops round-trip through the link exactly at 5 decimals, west longitudes a
 });
 
 test("the short form keeps any sign and size, and reads as the older form would", () => {
-  // Outside the map too (decodePlan drops those later): the form itself carries any coordinate.
+  // Outside the map too: the form itself carries any coordinate.
   const points: LonLat[] = [[-180, -90], [180, 90], [0, 0], [-0.00001, 0.00001], [12.345674, -45.678915], [-77.1, 38.9]];
   assert.deepEqual(decodePoints(encodePoints(points)), points.map(([lon, lat]) => [FIVE(lon), FIVE(lat)]));
   let seed = 7;
@@ -188,8 +190,8 @@ test("a link cut short opens with the stops it still has whole; a broken one wit
   }
   assert.deepEqual(decodePlan("#q=%2C%3B!&preset=default").points, []);
   assert.deepEqual(decodePlan("#q=").points, []);
-  // A point outside the map is dropped, as with p=.
-  assert.deepEqual(decodePlan(`#q=${encodePoints([[-77.03652, 38.89768], [0, 0]])}`).points, [[-77.03652, 38.89768]]);
+  // A point no map has is dropped, as with p=.
+  assert.deepEqual(decodePlan(`#q=${encodePoints([[-77.03652, 38.89768], [0, 95]])}`).points, [[-77.03652, 38.89768]]);
 });
 
 test("a q= that holds no stop falls back to the link's p=", () => {

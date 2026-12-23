@@ -8,6 +8,7 @@ the ice pricing; trails and protected lanes stay with the riders' reports.
 from __future__ import annotations
 
 import json
+import threading
 import urllib.parse
 from types import SimpleNamespace
 
@@ -346,6 +347,18 @@ def test_a_failed_read_keeps_the_last_good_answer_an_hour():
     assert feed.current(wait=True) is not None
     clock[0] += plowed_streets.KEEP_GOOD_S
     assert feed.current(wait=True) is None
+
+
+def test_the_first_plan_after_a_gap_does_not_get_an_old_storms_streets(monkeypatch):
+    clock = [NOW_S]
+    fetch, _ = _server([_storm()], [("HP-1", 99.0)])
+    feed = plowed_streets.Feed(fetch, clock=lambda: clock[0])
+    assert feed.current(wait=True) is not None
+    monkeypatch.setattr(threading.Thread, "start", lambda self: None)  # the read is on its way
+    clock[0] += plowed_streets.REFRESH_S
+    assert feed.current() is not None
+    clock[0] += 5 * 86_400
+    assert feed.current() is None
 
 
 def test_the_blocks_failing_still_leaves_the_routes():

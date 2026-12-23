@@ -31,11 +31,14 @@ case "$1" in
   info) [ -e "$FAKE_DIR/docker_down" ] && exit 1; exit 0 ;;
   ps)
     case "$*" in
+      *service=postgis*) cat "$FAKE_DIR/postgis_running" 2>/dev/null ;;
+      *service=api*) cat "$FAKE_DIR/api_running" 2>/dev/null ;;
       *service=rebuild*) cat "$FAKE_DIR/rebuild_running" 2>/dev/null ;;
       *) cat "$FAKE_DIR/ps_owners" 2>/dev/null ;;
     esac
     exit 0 ;;
   compose)
+    case "$*" in *" run --rm --no-deps -T migrate") [ ! -e "$FAKE_DIR/migrate_fails" ]; exit ;; esac
     [ "$2" = version ] && { cat "$FAKE_DIR/compose_version" 2>/dev/null || echo 2.29.1; exit 0; }
     exit 0 ;;
   run)
@@ -436,6 +439,58 @@ class LocalUpTests(unittest.TestCase):
         self.assertFalse(any(" up " in c for c in calls if c.startswith("compose ")))
         self.assertTrue(any("collectstatic" in c for c in calls))
         self.assertNotIn("acceptance.py", result.stdout)
+
+    def migrate_and_start(self) -> list[str]:
+        return [
+            "migrate" if " run --rm --no-deps -T migrate" in c else "start-stack"
+            for c in self.calls()
+            if " run --rm --no-deps -T migrate" in c or c.startswith("start-stack")
+        ]
+
+    def test_new_images_go_into_service_on_a_migrated_database(self) -> None:
+        self.with_tiles()
+        (self.fake / "postgis_running").write_text("0123456789ab\n")
+        (self.fake / "api_running").write_text("0123456789ac\n")
+        result = self.run_script("--", "--force-recreate-all")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.migrate_and_start(), ["migrate", "start-stack"])
+
+    def test_a_failed_migration_restarts_nothing(self) -> None:
+        self.with_tiles()
+        (self.fake / "postgis_running").write_text("0123456789ab\n")
+        (self.fake / "migrate_fails").touch()
+        result = self.run_script("--", "--force-recreate-all")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("migrations failed", result.stderr)
+        self.assertEqual(self.migrate_and_start(), ["migrate"])
+
+    def test_a_stopped_stack_is_migrated_once_start_stack_has_checked_and_started_it(self) -> None:
+        self.with_tiles()
+        for rc in ("0", "2"):  # 2: started, a smoke check failed
+            (self.fake / "start_stack_rc").write_text(rc)
+            (self.fake / "calls.log").unlink(missing_ok=True)
+            self.assertEqual(self.run_script().returncode, int(rc))
+            self.assertEqual(self.migrate_and_start(), ["start-stack", "migrate"])
+        (self.fake / "start_stack_rc").write_text("1")  # nothing was started
+        (self.fake / "calls.log").unlink()
+        self.assertEqual(self.run_script().returncode, 1)
+        self.assertEqual(self.migrate_and_start(), ["start-stack"])
+
+    def test_a_running_api_left_alone_keeps_its_database_as_it_is(self) -> None:
+        self.with_tiles()
+        (self.fake / "postgis_running").write_text("0123456789ab\n")
+        (self.fake / "api_running").write_text("0123456789ac\n")
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(self.migrate_and_start(), ["start-stack"])
+
+    def test_the_base_map_covers_the_areas_the_env_names(self) -> None:
+        self.env_file.write_text(
+            f"DATA_ROOT={self.data_root}\nCOMPOSE_PROJECT_NAME=routemaker\n"
+            "RM_COVERAGE_AREAS=dc-baltimore,virginia\n"
+        )
+        self.assertEqual(self.run_script().returncode, 0)
+        fetch = next(c for c in self.calls() if "fetch_basemap.sh" in c)
+        self.assertIn("-e RM_COVERAGE_AREAS=dc-baltimore,virginia ", fetch)
 
     def test_a_dry_run_with_routing_data_passes_dry_run_to_start_stack(self) -> None:
         self.with_tiles()

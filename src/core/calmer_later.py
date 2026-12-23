@@ -304,6 +304,22 @@ def read(token: str, space: str = "calmer-later") -> dict:
     return {"state": NONE}
 
 
+def remember(token: str, plan: str, until: float) -> None:
+    """Keep the look `token` with the plan answered from the route cache under `plan` (its
+    key), as long as what the look finds."""
+    keep(plan, {"token": token}, until, "plan")
+
+
+def again(answered: dict, plan: str) -> dict:
+    """The kept answer of `plan` with the look first started for it, while that look is under
+    way or has found a route: asked again within two minutes, the trip has no look of its own
+    (the kept answer has not the plan's own routes to compare one with)."""
+    token = read(plan, "plan").get("token")
+    if token is None or read(token)["state"] == NONE:
+        return answered
+    return {**answered, "calm_search": {**(answered.get("calm_search") or {}), "later": token}}
+
+
 # A look's thread name; config.gunicorn_conf reads it to keep a worker running a look.
 LOOK_THREAD = "calmer-later"
 
@@ -350,6 +366,10 @@ def offer(
         return answered
     if _store() is None:
         # Go's asks would reach other workers, which never see this one's memory.
+        return answered
+    if far and ratelimit.memory_tight():
+        # A far trip's extra look only where the container has memory to spare.
+        logger.info("a later look for a far trip skipped: memory tight")
         return answered
     if answered.get("variant") not in original.trips:
         return answered

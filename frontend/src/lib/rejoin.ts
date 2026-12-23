@@ -262,6 +262,9 @@ export function joinRoutes(leg: RouteResponse, planned: RouteResponse, atM: numb
   const spans = joinSpans(leg, legM, planned, plannedM, cut, shift, totalM, tail.length > 0);
   const fraction = plannedM > 0 ? rest / plannedM : 0;
   const ended = tail.length === 0;
+  // Where it turns round at a signal (uturnStep): the leg's own, else the planned route's while still ahead.
+  const plannedTurnM = planned.turns_at_m != null ? plannedToLine(planned.turns_at_m) : -1;
+  const turnsAtM = leg.turns_at_m != null ? legToLine(leg.turns_at_m) : tail.length && plannedTurnM > cut ? plannedTurnM - cut + shift : null;
   return {
     ...planned,
     geometry: { type: "LineString", coordinates },
@@ -278,6 +281,8 @@ export function joinRoutes(leg: RouteResponse, planned: RouteResponse, atM: numb
     // (the hunt, round 2, R2-7).
     dirt_trails: Boolean(leg.dirt_trails || (tail.length && planned.dirt_trails)),
     dirt_closed: Boolean(leg.dirt_closed || (tail.length && planned.dirt_closed)),
+    turns_at_m: turnsAtM,
+    offline: Boolean(leg.offline || (tail.length && planned.offline)),
     stress_spans: spans,
     // The trails as the sections are: the leg's, then the planned route's past the cut, in line metres.
     trail_levels: joinTrails(leg, legM, planned, plannedM, cut, shift, tail.length > 0),

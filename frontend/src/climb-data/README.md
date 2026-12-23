@@ -1,10 +1,8 @@
 # Climbs on the map
 
-One file the front end loads the first time the Climbs layer is turned on (`src/lib/climbs.ts`,
-imported with `?url&no-inline`, so it is its own hashed file under `/assets/` and the edge and
-Content-Security-Policy are unchanged, as `amenity-data/` is). The service worker leaves it out of
-its precache (`LAZY_ASSET` in `src/sw/swCore.mjs`), as it does the food file, so installing the app
-does not download it. The directory is not called `data/`
+One file the build cuts into squares (`src/lib/mapCells.mjs`, `/assets/cell-climbs-*.json`, Category 5's apart
+as `cell-climbs-5-*.json`); while the Climbs layer is on, the app loads those near the view and along the
+route (`src/app/useClimbs.ts`), and the service worker keeps them. The directory is not called `data/`
 because the repository's `.gitignore` ignores every directory of that name.
 
 | File | What | Source | Licence | Credit on the map |
