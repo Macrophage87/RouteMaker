@@ -30,7 +30,7 @@ import { Protocol } from "pmtiles";
 // file by `import.meta.url`, which a bundle does not preserve; Vite builds it
 // as an asset of its own here and the map is told where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { MAX_BOUNDS_PAD, coverageEnvelope, type LonLat } from "./lib/geo.ts";
+import { MAX_BOUNDS_PAD, coverageEnvelope, haversineM, type LonLat } from "./lib/geo.ts";
 import { loadRatedMap, routeArmsAt, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
 import { AT_ZOOM } from "./lib/planHash.ts";
@@ -561,6 +561,8 @@ const ROUTE_STRESS_SOURCE = ROUTE_STRESS_SOURCE_ID;
 /** The handle and the dashed preview of a drag of the line. */
 const EDIT_SOURCE = "route-edit";
 const ACCURACY_SOURCE = "location-accuracy";
+/** The accuracy circle is drawn again once its center or its radius is this far off (meters); our default. */
+const ACCURACY_REDRAW_M = 3;
 /** Where a ride holds the rider while following track-up: two thirds of the way down the map the rider can see,
  *  between the cue card and the bottom panel or the screen's foot (v0.9.0, the owner, 2026-10-17). */
 export const RIDER_AT = 2 / 3;
@@ -777,6 +779,8 @@ export function MapView(props: Props) {
     return at >= 0 ? drawn[at].marker.getElement() : null;
   };
   const loaded = useRef(false);
+  /** The accuracy circle as last drawn (null: none). */
+  const accuracyDrawn = useRef<Props["accuracy"]>(null);
   // The same as state, for the markers drawn from the route alone: a route that came first gets them at the load.
   const [mapLoaded, setMapLoaded] = useState(false);
   /** Set once the map has loaded: puts the federal-land layers in line with the prop. */
@@ -1812,7 +1816,8 @@ export function MapView(props: Props) {
       });
       closuresUnder(map, labelHomes.current.size > 0);
       // Under the route (before its casing), so the circle's tint never covers the line.
-      map.addSource(ACCURACY_SOURCE, { type: "geojson", data: accuracyData(callbacks.current.accuracy) });
+      accuracyDrawn.current = callbacks.current.accuracy;
+      map.addSource(ACCURACY_SOURCE, { type: "geojson", data: accuracyData(accuracyDrawn.current) });
       map.addLayer({
         id: "location-accuracy-fill",
         type: "fill",
@@ -3225,10 +3230,17 @@ export function MapView(props: Props) {
     map.getCanvas().style.cursor = "";
   }, [props.lineEdit]);
 
-  // The accuracy circle of "Use my location" (drawn only; the marker is the point).
+  // The accuracy circle of "Use my location" (drawn only; the marker is the point). Each draw redraws the whole map, so
+  // a fix a second at one spot draws nothing until the circle is ACCURACY_REDRAW_M off the one drawn.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded.current) return;
+    const was = accuracyDrawn.current;
+    const now = props.accuracy;
+    // Only for a circle in place of a circle: one that comes or goes is always drawn.
+    const both = was && now && was.radiusM > 0 && now.radiusM > 0;
+    if (both && haversineM(was.centre, now.centre) < ACCURACY_REDRAW_M && Math.abs(was.radiusM - now.radiusM) < ACCURACY_REDRAW_M) return;
+    accuracyDrawn.current = now;
     (map.getSource(ACCURACY_SOURCE) as GeoJSONSource | undefined)?.setData(accuracyData(props.accuracy));
   }, [props.accuracy?.centre, props.accuracy?.radiusM]);
 
