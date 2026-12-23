@@ -83,6 +83,16 @@ LODES_VERSION = "LODES 8"
 LODES_YEAR = 2023
 
 
+def blocks_file_name(fips: int) -> str:
+    """The TIGER/Line blocks file of the state with this FIPS code, as the Census names it."""
+    return f"tl_{BLOCKS_YEAR}_{fips:02d}_tabblock20.zip"
+
+
+def wac_file_name(state: str) -> str:
+    """The LODES jobs file (WAC, all jobs, all job types) of a state (its postal code)."""
+    return f"{state.lower()}_wac_S000_JT00_{LODES_YEAR}.csv.gz"
+
+
 def band(people: float, jobs: float, sq_mi: float) -> str | None:
     """The setting's band from the counts and the area they were counted over."""
     if not sq_mi or sq_mi <= 0:
@@ -194,9 +204,8 @@ def count_around(
 
     One projection about `reference_latitude` for the whole region: across the DC to
     Baltimore box the east-west scale drifts about 2 percent from it, below the label's
-    two figures."""
+    two figures. A map reaching Florida or Pennsylvania takes `count_by_band`."""
     import numpy as np
-    import shapely
 
     project = _projector(reference_latitude)
     xs, ys, counts = [], [], []
@@ -206,8 +215,17 @@ def count_around(
             xs.append(x)
             ys.append(y)
             counts.append((people, homes, jobs))
-    index = shapely.STRtree(shapely.points(xs, ys))
     values = np.array(counts, dtype=np.int64).reshape(-1, 3)
+    return _count(ways, np.array(xs, dtype=float), np.array(ys, dtype=float), values, project)
+
+
+def _count(ways, xs, ys, values, project) -> dict[int, list]:
+    """`count_around` on blocks already projected (`xs`, `ys` in metres, `values` their
+    people, homes and jobs), the ways projected with `project`."""
+    import numpy as np
+    import shapely
+
+    index = shapely.STRtree(shapely.points(xs, ys))
     out: dict[int, list] = {}
     # In batches: one bulk query a batch is many times faster than a query a way.
     batch_ids: list[int] = []
@@ -236,6 +254,53 @@ def count_around(
             flush()
     if batch_ids:
         flush()
+    return out
+
+
+# Latitude bands of `count_by_band`, in degrees: within one, the east-west scale drifts at most
+# about 0.7 percent from its middle at 40 N (our default, unmeasured). Blocks are taken with a
+# margin past the band's ways of 0.02 degrees, over a mile north-south and over 0.9 miles
+# east-west as far north as 42 N, so every block within half a mile of a way is in.
+BAND_DEGREES = 1.0
+BAND_MARGIN_DEGREES = 0.02
+
+
+def count_by_band(
+    ways: Iterable[tuple[int, list[tuple[float, float]]]],
+    lons,
+    lats,
+    values,
+) -> dict[int, list]:
+    """`count_around` for a map of many latitudes (Southwest Florida to Pittsburgh): the ways
+    in one-degree bands by their first point, each band projected about its own middle and
+    counted against only the blocks near its ways, so a band's index is all that is held at
+    once. `lons`, `lats` (floats) and `values` (rows of people, homes, jobs) are the blocks as
+    arrays. Each way is in one band, so it is counted once."""
+    import numpy as np
+
+    lons = np.asarray(lons, dtype=float)
+    lats = np.asarray(lats, dtype=float)
+    values = np.asarray(values, dtype=np.int64).reshape(-1, 3)
+    kept = values.any(axis=1)
+    lons, lats, values = lons[kept], lats[kept], values[kept]
+    bands: dict[int, list] = {}
+    for way_id, coordinates in ways:
+        if len(coordinates) >= 2:
+            bands.setdefault(math.floor(coordinates[0][1] / BAND_DEGREES), []).append(
+                (way_id, coordinates)
+            )
+    out: dict[int, list] = {}
+    margin = BAND_MARGIN_DEGREES
+    for key in sorted(bands):
+        members = bands.pop(key)
+        west = min(lon for _, line in members for lon, _ in line) - margin
+        east = max(lon for _, line in members for lon, _ in line) + margin
+        south = min(lat for _, line in members for _, lat in line) - margin
+        north = max(lat for _, line in members for _, lat in line) + margin
+        near = (lons >= west) & (lons <= east) & (lats >= south) & (lats <= north)
+        project = _projector((key + 0.5) * BAND_DEGREES)
+        xs, ys = project(lons[near], lats[near])
+        out.update(_count(members, xs, ys, values[near], project))
     return out
 
 

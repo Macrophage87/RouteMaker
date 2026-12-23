@@ -1,8 +1,9 @@
 """Review 2026-12-02, R5: what a route says of its closure sources is its own map area's.
 
-Every closure source read today is for the home area, DC to Baltimore. A Southwest Florida ride
-said "Maryland's feed not available" when that feed was down, and nothing of Florida having no
-closure source at all."""
+Every work-zone feed read today is for the home area, DC to Baltimore. A Southwest Florida ride
+said "Maryland's feed not available" when that feed was down. There the closure agent reads
+FDOT District One's RoadWatch and local pages, so a route says its closures come from those
+pages alone; an area with no source at all says closures are not checked."""
 
 from __future__ import annotations
 
@@ -40,11 +41,32 @@ def said(points) -> str | None:
     return workzones.with_work_zones(body(points), plan)["work_zones"]["unchecked"]
 
 
-def test_a_ride_in_an_area_with_no_source_says_so_not_another_areas_feed(two_areas) -> None:
+def test_a_ride_in_an_area_with_no_source_says_so_not_another_areas_feed(
+    two_areas, monkeypatch
+) -> None:
+    monkeypatch.setattr(workzones, "agent_reads", lambda area: False)
     text = said(BONITA)
     assert text == workzones.no_source_text()
     assert "Maryland" not in text
     assert workzones.closures_on(BONITA)["unchecked"] == workzones.no_source_text()
+
+
+def test_southwest_florida_says_its_closures_come_from_pages_alone(two_areas) -> None:
+    """The closure agent reads FDOT District One's RoadWatch and local pages there
+    (`core.closure_agent.SOURCES`): a route says what is read, not that nothing is."""
+    from core import closure_agent
+
+    assert any(
+        s.map_area == "southwest-florida" and "swflroads.com/roadwatch" in s.page
+        for s in closure_agent.SOURCES
+    )
+    assert workzones.agent_reads("southwest-florida")
+    text = said(BONITA)
+    assert text == workzones.pages_only_text()
+    assert "not checked" not in text and "Maryland" not in text
+    assert workzones.closures_on(BONITA)["unchecked"] == workzones.pages_only_text()
+    assert not workzones.unsourced(BONITA) and workzones.pages_only(BONITA)
+    assert not workzones.pages_only(DOWNTOWN)
 
 
 def test_a_ride_at_home_still_names_its_feed_that_is_down(two_areas) -> None:

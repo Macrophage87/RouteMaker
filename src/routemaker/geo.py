@@ -157,7 +157,10 @@ def area_projection():
     area of several boxes (the home area with Virginia joined) is one reference, its
     rectangle's middle, so no road is cut where two of its boxes meet. A tall area drifts
     more at its edges: with Virginia and Western Maryland and Pittsburgh both joined the
-    home area spans 37.1 to 41.18 N, about 2 to 3 percent at Butler and Williamsburg.
+    home area spans 37.1 to 41.18 N, about 2 to 3 percent at Butler and Williamsburg; with
+    the 2026-12-22 areas (all of Virginia, West Virginia and the Delmarva) it spans 36.52 to
+    41.18 N, east-west distances 3.2 percent long at the North Carolina line and 3.4 percent
+    short at Butler (measured from the cosines, 2026-12-22).
 
     Returns `xy(lon, lat)`."""
     try:

@@ -2338,6 +2338,9 @@ def test_the_dump_strips_every_identity_table_owner_decision_367() -> None:
         "saved_route",
         # the routes riders shared (core.shared_routes): their own lines, kept at home
         "shared_route",
+        # survey counts, and each account's answered spots on a home not yet past migration 0084
+        "survey_tally",
+        "survey_done",
     }
     assert identities <= excluded, identities - excluded
     # what the beta needs from home stays: the overrides

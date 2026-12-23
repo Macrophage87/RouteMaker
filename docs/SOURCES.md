@@ -410,6 +410,51 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - License: the services say only "PennDOT Open Data"; no terms text found. Treated as VDOT's
   are: used and cited, the raw record kept private, a link only in the public data release.
 
+## DelDOT road inventory (Maryland and Delaware)
+
+- Credit: DelDOT, added to the map's credits (`frontend/src/lib/credits.json`) and the
+  Acknowledgements page with the area's first map; not used before then.
+- Publisher: Delaware Department of Transportation, on the State's FirstMap ArcGIS Server,
+  `https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation/`. No ArcGIS
+  Online item (`accessInformation` "DelDOT"); the layers carry no domains (values read
+  2026-12-22).
+- Layers read by the rebuild (`scripts/install_reference_data.py --deldot`, `--volume
+  --volume-source deldot`; `routemaker.agency_roads.parse_deldot`, `deldot_count`):
+  `DE_Roadways_Main/MapServer/15` "SPEED LIMIT" (`SPEED_LIMIT` only where `VALUE_TEXT` is
+  "Posted Signage" or "Resolution": "Delaware Code" rows are the statutory default and
+  "Unknown" ones unsourced), `DE_Roadways_Main/MapServer/20` "ROADWAY LANE SHOULDER MEDIAN"
+  (`THRU_LANES` by `DIVIDED_STATUS`; a divided record is one carriageway's where the other
+  direction, `ROAD` ending `-R` for `-F`, is recorded within 200 m, both ways otherwise; one-way
+  records are left to OSM; `SURFACE_TYPE`), and `DE_Assets/MapServer/10` "TRAFFIC COUNTS LAST 10
+  YEARS" (`CURRENT_AADT`, both directions, dated by `YEAR_LAST_COUNTED`, the count it is grown
+  from). Speed and lanes win over OSM's on the state road classes only
+  (`agency_roads.STATE_ROAD_HIGHWAYS`). Not read: shoulders, median, DelDOT's own bicycle LTS
+  (`DE_Bicycle_Network_Model`, comparison only).
+- License: none named; the Delaware Open Data Portal terms
+  (<https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/>) are "as is", with no
+  license or attribution rule. Treated as VDOT's are: used and cited, the raw record kept
+  private, a link only in the public data release. The owner to confirm.
+
+## WVDOH road inventory (West Virginia)
+
+- Credit: WVDOH, added to the map's credits (`frontend/src/lib/credits.json`) and the
+  Acknowledgements page with the area's first map; not used before then.
+- Publisher: West Virginia Division of Highways, its linear referencing system ("the County
+  based referencing LRS for the entire state of WV ... all state and nonstate routes ... updated
+  twice annually"),
+  `https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer`.
+- Layers read by the rebuild (`--wvdoh`, `--volume --volume-source wvdoh`;
+  `routemaker.agency_roads.parse_wvdoh`, `wvdoh_count`), each fetched with `RH_TO_DATE IS NULL`
+  (the layers keep every event's history) and read only where `LocError` is "NO ERROR": 63
+  "Speed Limit" (`SPEED_LIMIT_MPH`), 74 "Through Lanes" (`NUM_THROUGH_LANES`; a `ROUTE_ID`
+  ending NB, SB, EB or WB is one carriageway's), 70 "Surface Type" (`SURFACE_TYPE`, by the
+  layer's own domain) and 2 "AADT" (`AADT`, `AADT_YEAR`; a carriageway's count is its
+  direction's, added to the other carriageway's beside it, as PennDOT's). Speed and lanes win
+  over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
+- License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
+  information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,
+  a link only in the public data release. The owner to confirm.
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map
@@ -807,10 +852,14 @@ No credit: nothing from these is used.
   and cut to each area's boxes less the home box (`src/config/areas/*-outline.geojson`): the
   state file for Virginia, and the county file for Western Maryland and Pittsburgh (Garrett,
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
-  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built). Pennsylvania's
+  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
+  again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
+  (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
+  `scripts/areas/draw_outlines.py`). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
-- Dataset: **2023 cartographic boundary files, 1:500,000**: places for Florida, Maryland, Virginia
-  and West Virginia (`cb_2023_<12, 24, 51, 54>_place_500k`), county subdivisions for Pennsylvania
+- Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
+  Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
+  2026-12-22), county subdivisions for Pennsylvania
   (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
@@ -933,6 +982,10 @@ do not allow display stays out.
   - Virginia: VDOT's WZDx v4 feed through SmarterRoads,
     `https://data.511-atis-ttrip-prod.iteriscloud.com/smarterRoads/workzone/workZoneJSON/current/workZone.json`,
     with the owner's key as `token` (`SMARTERROADS_TOKEN`, on the worker only). Off without it.
+  - Delaware: <https://wzdx.e-dot.com/del_dot_feed_wzdx_v4.1.geojson>, DelDOT's WZDx v4.1 published
+    by HaulHub, CC0 (its `feed_info.license`, read 2026-12-22), no key; read only once
+    `maryland-delaware` is served (`core.workzones.FEED_AREAS`). Nearly every zone gives
+    `vehicle_impact` "unknown", read as "lane closures not stated".
   The field names are WZDx v4.2's (<https://github.com/usdot-jpo-ode/wzdx>, read 2026-10-11). The
   proxy this was built behind reached neither feed, so the parser has been run on hand-made
   fixtures (`tests/data/workzones`) only; docs/OPERATIONS.md, "Work zones", has the first check.
@@ -1104,6 +1157,25 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - PennDOT District 9, Detours, <https://www.pa.gov/agencies/penndot/regional-offices/district-9/detours> (`pdd9det`; added 2026-12-20)
     - Ross Township news flash, <https://www.ross.pa.us/CivicAlerts.aspx> (`ross`; added 2026-12-20)
     - Butler Freeport Community Trail Council, Notices, <https://butlerfreeporttrail.org/category/notices/> (`bfct`; added 2026-12-20)
+  - Added 2026-12-22 (the owner: the rest of Virginia, all of West Virginia, "All of the delmarva
+    peninsula"), each read as plain text that day:
+    - Home area: USFWS, Blackwater National Wildlife Refuge, <https://www.fws.gov/refuge/blackwater> (`blackw`)
+    - The rest of Virginia (`virginia-rest`, not read until served; `newriver` and `rococo` moved here):
+      USFWS refuges Chincoteague, Back Bay, Great Dismal Swamp and Eastern Shore of Virginia,
+      <https://www.fws.gov/refuge/chincoteague> and the like (`chinco`, `backbay`, `dismal`, `esva`);
+      Virginia Beach Public Works, <https://pw.virginiabeach.gov/> (`vbpw`); news flash pages of
+      Norfolk, Suffolk, Danville (www.danvilleva.gov), Bristol (www.bristolva.gov), Montgomery County
+      (www.montgomerycountyva.gov) and Christiansburg, `https://<site>/CivicAlerts.aspx` (`norfolk`,
+      `suffolk`, `danville`, `bristol`, `montva`, `cburg`)
+    - Delaware and Maryland's Eastern Shore (`maryland-delaware`, not read until served): USFWS Prime
+      Hook and Bombay Hook (`primehk`, `bombay`); Maryland DNR, Assateague State Park,
+      <https://dnr.maryland.gov/publiclands/Pages/eastern/assateague.aspx> (`asisp`); City of Newark
+      news flash, <https://newarkde.gov/CivicAlerts.aspx> (`newarkde`)
+    - NPS units read by their alerts once served: Assateague Island, First State (`maryland-delaware`);
+      New River Gorge, Gauley River, Bluestone (`west-virginia`); Appomattox, Booker T. Washington, Fort
+      Monroe, Blue Ridge Parkway and Cumberland Gap now `virginia-rest`.
+    - Left out, refused by bot screens: Roanoke city, Roanoke Valley Greenways, Lynchburg,
+      Blacksburg, Chesapeake, Wilmington, Delaware State Parks, WV State Parks, WV DNR, DelDOT's pages.
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -1674,8 +1746,11 @@ app; where no terms are published, the agency publishes the feed openly for apps
   published terms.
 - **WATA:** `https://gtfsrt.wata.cadavl.com/ProfilGtfsRt2_0RSProducer-WATA/TripUpdate.pb`, no
   key (the same CAD/AVL vendor as its static GTFS).
-- **Collier Area Transit:** `https://cat.cadavl.com:4435/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb`,
-  no key; port 4435 (not reachable from the build environment: unchecked).
+- **Collier Area Transit:** `https://gtfsrt.cat.cadavl.com/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb`,
+  no key, port 443 (the vendor's current host pattern, as for WATA; the old
+  `cat.cadavl.com:4435` and `:4431` no longer resolve, December 2026). Checked 2026-12-22: it answers
+  with a current feed whose trip ids all match `gtfs.cat.cadavl.com`'s `GTFS_CAT.zip`, which carries
+  the same routes as the Mobility Database's copy of CAT's feed (mdb-2259).
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
@@ -1831,7 +1906,7 @@ plan names its source. No key is needed for any of them.
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
 | LeeTran | leegov.com `leetran/Documents/GTFS.zip` | <https://www.leegov.com/leetran/Pages/Bicycles.aspx>: all buses |
-| Collier Area Transit | cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
+| Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
   and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and
@@ -2213,3 +2288,10 @@ boundaries; core/report_log.py).
   Chesterfield, Hanover, Albemarle, Charlottesville, Harrisonburg, Williamsburg, Newport News and
   other parks), placed by their OpenStreetMap outlines as above, read 2026-12-20;
   `src/core/geodata/land-managers-virginia.json`. Links only.
+- **First land managers for the 2026-12-22 areas** (off until built): New River Trail State Park
+  (Virginia State Parks, <https://www.dcr.virginia.gov/state-parks/new-river-trail>) for
+  `virginia-rest`, New River Gorge (NPS, <https://www.nps.gov/neri/planyourvisit/biking.htm>) for
+  `west-virginia`, Tuckahoe State Park (Maryland DNR,
+  <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
+  each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
+  Links only.

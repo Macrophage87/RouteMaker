@@ -45,6 +45,72 @@ if [ "$1" = sts ]; then
   echo "eyJhbGciOiJSUzI1NiJ9.eyJuIjo$n.c2ln"; exit 0
 fi
 map() { case "$1" in s3://*) echo "$FAKE_S3/${1#s3://}" ;; *) echo "$1" ;; esac; }
+# head-object: the size, and the sha256 kept with the object by `cp --metadata sha256=...`
+# (in FAKE_DIR/meta, beside the bucket so listings never show it), else None.
+if [ "$1 $2" = "s3api head-object" ]; then
+  shift 2; b="" k=""
+  while [ $# -gt 0 ]; do
+    case "$1" in --bucket) b=$2; shift ;; --key) k=$2; shift ;; esac; shift
+  done
+  [ -f "$FAKE_S3/$b/$k" ] || exit 254
+  sha=$(cat "$FAKE_DIR/meta/$b/$k" 2>/dev/null || echo None)
+  printf '%s\t%s\n' "$(stat -c %s "$FAKE_S3/$b/$k")" "$sha"
+  exit 0
+fi
+# Multipart uploads (send-inputs.sh's big files): each upload a folder in FAKE_DIR/mpu, its
+# parts kept there until the finish joins them. FAKE_DIR/parts_ok: how many more parts go
+# through before the network drops (none after); every part sent is in FAKE_DIR/parts.log.
+if [ "$1" = s3api ]; then
+  op=$2; shift 2; b="" k="" id="" n="" body="" sha="" meta="" parts=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --bucket) b=$2; shift ;; --key) k=$2; shift ;; --upload-id) id=$2; shift ;;
+      --part-number) n=$2; shift ;; --body) body=$2; shift ;; --checksum-sha256) sha=$2; shift ;;
+      --metadata) meta=${2#sha256=}; shift ;; --multipart-upload) parts=${2#file://}; shift ;;
+    esac; shift
+  done
+  u="$FAKE_DIR/mpu/$id"
+  gone() { echo "An error occurred (NoSuchUpload) when calling the $1 operation" >&2; exit 254; }
+  case "$op" in
+    create-multipart-upload)
+      id="up$(ls "$FAKE_DIR/mpu" 2>/dev/null | wc -l)-$RANDOM"; mkdir -p "$FAKE_DIR/mpu/$id"
+      echo "$b/$k" >"$FAKE_DIR/mpu/$id/key"; echo "$meta" >"$FAKE_DIR/mpu/$id/meta"; echo "$id" ;;
+    upload-part)
+      [ -d "$u" ] || gone UploadPart
+      if [ -e "$FAKE_DIR/parts_ok" ]; then
+        left=$(cat "$FAKE_DIR/parts_ok")
+        [ "$left" -gt 0 ] || { echo "Could not connect to the endpoint URL" >&2; exit 255; }
+        echo $((left - 1)) >"$FAKE_DIR/parts_ok"
+      fi
+      got=$(printf '%b' "$(sha256sum "$body" | cut -c1-64 | sed 's/../\\x&/g')" | base64)
+      [ "$got" = "$sha" ] || { echo "An error occurred (BadDigest)" >&2; exit 254; }
+      cp "$body" "$u/part-$n"; echo "$(cat "$u/key") $n" >>"$FAKE_DIR/parts.log"
+      echo "\"etag-$n\"" ;;
+    complete-multipart-upload)
+      [ -d "$u" ] || gone CompleteMultipartUpload
+      python3 -I - "$parts" "$u" "$FAKE_S3/$b/$k" <<'PY' || exit 254
+import base64, hashlib, json, pathlib, sys
+parts = json.load(open(sys.argv[1]))["Parts"]
+u, out = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+assert [p["PartNumber"] for p in parts] == list(range(1, len(parts) + 1)), parts
+assert len(parts) == len(list(u.glob("part-*"))), "a part S3 holds is not listed"
+data = b""
+for p in parts:
+    body = (u / f"part-{p['PartNumber']}").read_bytes()
+    assert p["ETag"] == f'"etag-{p["PartNumber"]}"', p
+    assert p["ChecksumSHA256"] == base64.b64encode(hashlib.sha256(body).digest()).decode(), p
+    data += body
+out.parent.mkdir(parents=True, exist_ok=True)
+out.write_bytes(data)
+PY
+      mkdir -p "$(dirname "$FAKE_DIR/meta/$b/$k")"; cp "$u/meta" "$FAKE_DIR/meta/$b/$k"
+      echo "$b/$k" >>"$FAKE_DIR/s3-order.log"; rm -rf "$u" ;;
+    abort-multipart-upload)
+      [ -d "$u" ] || gone AbortMultipartUpload
+      rm -rf "$u"; echo "$id" >>"$FAKE_DIR/aborted.log" ;;
+  esac
+  exit 0
+fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
@@ -98,12 +164,13 @@ case "$2" in
       done
     fi ;;
   cp)
-    src=$(map "$3"); dst=$(map "$4"); shift 4
-    recursive=0 excludes=" "
+    src=$(map "$3"); dst=$(map "$4"); to=$4; shift 4
+    recursive=0 excludes=" " sha=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --recursive) recursive=1 ;;
         --exclude) excludes="$excludes$2 "; shift ;;
+        --metadata) sha=${2#sha256=}; shift ;;
       esac; shift
     done
     if [ "$recursive" = 1 ]; then
@@ -120,7 +187,20 @@ case "$2" in
       done
     else
       [ -f "$src" ] || exit 1
+      # FAKE_DIR/cp_fails: every upload fails (the network is down); FAKE_DIR/cp_fail_n: the
+      # next n uploads do (a network that drops, then comes back)
+      case "$to" in s3://*)
+        [ ! -e "$FAKE_DIR/cp_fails" ] || exit 1
+        n=$(cat "$FAKE_DIR/cp_fail_n" 2>/dev/null || echo 0)
+        if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$FAKE_DIR/cp_fail_n"; exit 1; fi ;;
+      esac
       mkdir -p "$(dirname "$dst")" 2>/dev/null; cp "$src" "$dst" 2>/dev/null || exit 1
+      # FAKE_DIR/cp_cut_n: the next n uploads arrive cut short, though aws says they went
+      n=$(cat "$FAKE_DIR/cp_cut_n" 2>/dev/null || echo 0)
+      if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$FAKE_DIR/cp_cut_n"; head -c 1 "$src" >"$dst"; fi
+      meta="$FAKE_DIR/meta/${dst#"$FAKE_S3"/}"
+      rm -f "$meta"
+      [ -z "$sha" ] || { mkdir -p "$(dirname "$meta")"; echo "$sha" >"$meta"; }
       echo "${dst#"$FAKE_S3"/}" >>"$FAKE_DIR/s3-order.log"
     fi ;;
 esac
@@ -170,15 +250,6 @@ case "$1" in
       echo '{"month": "2026-12", "spent_usd": 1.25, "batches": {}}' >"$notes/state.json"
       echo "2026-12-21T10:00:00Z 1 stretches asked in 1 batch(es)" >"$notes/cost.txt"
       echo '{"requests": {}}' >"$notes/requests/msgbatch_1.json"
-      exit 0 ;;
-    esac
-    # install_reference_data.py --census-blocks (box-rebuild.sh --census): it writes
-    # setting.json under the folder mounted at /census-out. FAKE_DIR/census_fails: it fails.
-    case "$*" in *install_reference_data.py*)
-      for a in "$@"; do case "$a" in *:/census-out) out=${a%:/census-out} ;; esac; done
-      [ -e "$FAKE_DIR/census_fails" ] && { echo "SystemExit: no blocks in the box" >&2; exit 1; }
-      mkdir -p "$out/reference" && echo '{"1": [10, 4, 3, 0.8]}' >"$out/reference/setting.json"
-      echo "wrote /census-out/reference/setting.json: people, homes and jobs around 1 ways"
       exit 0 ;;
     esac
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
@@ -257,7 +328,19 @@ case "$1" in
         printf '%s\n' "$all" >>"$FAKE_DIR/fired.log"
         # FAKE_DIR/new_tiles: elevation tiles the rebuild fetches for a new area.
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
+        # The graphs the rebuild writes (built_tiles), put back after the restore cleared tiles/.
+        [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" \
+          && cp -r "$root/../built-tiles/." "$root/tiles/"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
+        # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
+        # override, the folder mounted at /census is recorded and setting.json written to the
+        # work folder. FAKE_DIR/census_fails: a state's file missing, so none is written.
+        if grep -q '_CENSUS_DIR: /census$' compose.override.yaml 2>/dev/null; then
+          census=$(sed -n 's|^ *- "\(.*\):/census:ro"$|\1|p' compose.override.yaml)
+          ls "$census" >"$FAKE_DIR/census_seen"
+          [ -e "$FAKE_DIR/census_fails" ] ||
+            echo '{"1": [10, 4, 3, 0.8]}' >"$root/rebuild/setting.json"
+        fi
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
       *unwedge_job*) echo "requeued" ;;
       *pg_restore*) cat >/dev/null; exit "$(cat "$FAKE_DIR/restore_rc" 2>/dev/null || echo 0)" ;;
@@ -364,6 +447,7 @@ def fake(tmp_path):
         "CLOUD_BOOT_GRACE_S": "0",
         "CLOUD_FIRE_PROBE_WAIT_S": "0",
         "CLOUD_LAUNCH_MARKER": str(state / "launch-marker"),
+        "CLOUD_SEND_BACKOFF_S": "0",
         "AWS_DEFAULT_REGION": "us-west-2",
     }
 
@@ -499,6 +583,56 @@ def test_send_clears_an_earlier_send_so_a_stopped_upload_leaves_no_checksums(fak
     assert not sent.exists() or not list(sent.iterdir()), "nothing the box would build from"
 
 
+def test_send_tries_again_after_a_dropped_network_and_checks_what_arrived(fake, home) -> None:
+    """2026-12-22: the Wi-Fi dropped part way and the AWS CLI gave up. Now each file is tried
+    again, and one that arrived cut short is sent again."""
+    (fake.dir / "cp_fail_n").write_text("3")
+    (fake.dir / "cp_cut_n").write_text("0")
+
+    done = send(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "sending db.tar: try 3 of 8 failed" in done.stdout
+    sent = fake.in_bucket("in")
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=sent).returncode == 0
+
+    (fake.dir / "cp_cut_n").write_text("1")
+    (fake.dir / "s3-order.log").unlink()
+    (fake.dir / "meta" / "bucket/rebuild-checkpoints/transfer/cloud-20261011/in/db.tar").unlink()
+    again = send(fake, home)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "try 1 of 8 failed" in again.stdout, "the cut-short file is caught by its size"
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=sent).returncode == 0
+
+
+def test_send_again_skips_what_arrived_and_resends_what_differs(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "s3-order.log").unlink()
+    # extracts.tar's copy in the bucket is not the file it says it is
+    meta = fake.dir / "meta" / "bucket/rebuild-checkpoints/transfer/cloud-20261011/in"
+    (meta / "extracts.tar").write_text("0" * 64 + "\n")
+
+    again = send(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    resent = [line.rsplit("/", 1)[1] for line in (fake.dir / "s3-order.log").read_text().split()]
+    assert "extracts.tar" in resent
+    assert "elevation.tar" not in resent and "reference.tar" not in resent
+    assert "elevation.tar: already sent, skipped" in again.stdout
+    assert resent[-1] == "SHA256SUMS"
+
+
+def test_send_that_cannot_upload_fails_with_no_checksums_and_its_log(fake, home) -> None:
+    (fake.dir / "cp_fails").touch()
+
+    done = send(fake, home)
+
+    assert done.returncode == 2
+    assert "db.tar did not arrive" in done.stderr and "after 8 tries" in done.stderr
+    assert not (fake.in_bucket("in") / "SHA256SUMS").exists()
+    assert done.stderr.rstrip().splitlines()[-1].startswith("send-inputs: FAILED. Log: ")
+
+
 def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home) -> None:
     done = send(fake, home)
 
@@ -510,6 +644,165 @@ def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home)
     assert fake.calls().startswith("sudo -v\n"), "the prompt comes before anything is read"
     (log,) = (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "logs").iterdir()
     assert lines[-1] == f"send-inputs: PASSED. Log: {log}"
+
+
+# --- 2026-12-22: a send that carries on after a drop or a PC restart -------------------
+# The tars here are about 10 KB, so 4 KB parts make each a multipart upload of 3 parts.
+
+
+def send_in_parts(fake, home, **env: str):
+    live, _ = home
+    return fake.run(
+        SEND, "--live-dir", str(live), fake.url,
+        CLOUD_SHIP_DATA=str(fake.root / "bin" / "ship-db"), CLOUD_SEND_PART_BYTES="4096",
+        CLOUD_SEND_TRIES="2", **env,
+    )  # fmt: skip
+
+
+def parts_sent(fake) -> list[str]:
+    log = fake.dir / "parts.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def stage(fake) -> Path:
+    return fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in"
+
+
+def test_a_dropped_upload_carries_on_the_same_upload_and_sends_no_part_twice(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+
+    dropped = send_in_parts(fake, home)
+
+    assert dropped.returncode == 2
+    assert "db.tar did not arrive. Run the same command again" in dropped.stderr
+    assert not (fake.in_bucket("in") / "SHA256SUMS").exists()
+    (fake.dir / "parts_ok").unlink()
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "db.tar: carrying on its upload (2 of 3 parts sent before)" in again.stdout
+    sent = parts_sent(fake)
+    assert len(sent) == len(set(sent)) == 12, "4 tars of 3 parts, each sent once"
+    calls = fake.calls()
+    assert calls.count("create-multipart-upload") == 4, (
+        "db.tar's upload is the first one, carried on"
+    )
+    assert "abort-multipart-upload" not in calls
+    order = (fake.dir / "s3-order.log").read_text().splitlines()
+    assert order[-1].endswith("in/SHA256SUMS")
+    assert (
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    )
+    assert not list((stage(fake) / ".uploads").glob("*.tar")), "finished uploads leave no state"
+
+
+def test_a_rerun_after_a_pc_restart_keeps_the_dump_and_sends_only_what_is_missing(
+    fake, home
+) -> None:
+    (fake.dir / "parts_ok").write_text("7")  # db.tar and reference.tar arrive, then the drop
+    assert send_in_parts(fake, home).returncode == 2
+    manifest = (stage(fake) / "MANIFEST.txt").read_text()
+    (fake.dir / "parts_ok").unlink()
+    # Ratings edited after the dump: the run keeps the first dump's fingerprint (the freeze).
+    (fake.dir / "ratings").write_text(
+        "override=3:cc junction_override=1:bb avoid_junction=0:- newest=20261011T000000Z\n"
+    )
+    (fake.dir / "s3-order.log").unlink()
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "keeping the stage dumped at" in again.stdout
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1, "no new dump"
+    assert (stage(fake) / "MANIFEST.txt").read_text() == manifest
+    assert (fake.in_bucket("in") / "MANIFEST.txt").read_text() == manifest
+    assert "override=2:aa" in manifest
+    assert "db.tar: already sent, skipped" in again.stdout
+    assert "reference.tar: already sent, skipped" in again.stdout
+    sent = [line.rsplit("/", 1)[1] for line in (fake.dir / "s3-order.log").read_text().split()]
+    assert "db.tar" not in sent and "reference.tar" not in sent
+    assert sent[-1] == "SHA256SUMS"
+    assert len(parts_sent(fake)) == len(set(parts_sent(fake))) == 12
+
+
+def test_a_rerun_with_everything_in_s3_sends_nothing(fake, home) -> None:
+    assert send_in_parts(fake, home).returncode == 0
+    (fake.dir / "s3-order.log").unlink()
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "nothing sent" in again.stdout
+    assert not (fake.dir / "s3-order.log").exists()
+    assert (fake.in_bucket("in") / "SHA256SUMS").exists()
+
+
+def test_a_stage_that_no_longer_matches_is_dumped_again_and_its_old_upload_aborted(
+    fake, home
+) -> None:
+    (fake.dir / "parts_ok").write_text("4")  # db.tar, then one part of reference.tar
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    with open(stage(fake) / "extracts.tar", "ab") as tar:
+        tar.write(b"corrupt")
+    (home[1] / "reference" / "reference.file").write_text("newer")
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert (
+        f"the stage in {stage(fake)} is unfinished or does not match its SHA256SUMS: dumping again"
+        in again.stdout
+    )
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 2
+    assert "reference.tar: aborting the upload begun for an older copy of it" in again.stdout
+    assert len((fake.dir / "aborted.log").read_text().split()) == 1
+    assert (
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    )
+
+
+def test_an_upload_s3_no_longer_has_is_begun_again(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    shutil.rmtree(fake.dir / "mpu")  # the bucket's lifecycle rule ended it
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "db.tar: S3 no longer has its upload; beginning again" in again.stdout
+    assert (
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    )
+
+
+def test_a_half_written_part_record_is_sent_again(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    with open(stage(fake) / ".uploads" / "db.tar", "a") as state:
+        state.write('part 3 "etag-3" q1w2e3\n')  # a power cut mid-line
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert parts_sent(fake).count(f"bucket/{fake.url.split('/', 3)[3]}/in/db.tar 3") == 1
+    assert oct((stage(fake) / ".uploads").stat().st_mode & 0o777) == "0o700"
+
+
+def test_a_stage_of_another_commit_is_not_carried_on(fake, home) -> None:
+    (fake.dir / "parts_ok").write_text("2")
+    assert send_in_parts(fake, home).returncode == 2
+    (fake.dir / "parts_ok").unlink()
+    (fake.dir / "head").write_text("b" * 40 + "\n")
+
+    again = send_in_parts(fake, home)
+
+    assert again.returncode == 2
+    assert "was dumped at another commit or for other areas" in again.stderr
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
 
 
 def test_send_with_sudo_refused_reads_and_sends_nothing(fake, home) -> None:
@@ -769,10 +1062,13 @@ def box(fake, *extra: str, **env: str):
 
 
 def built_tiles(data: Path) -> None:
-    for variant in VARIANTS:
-        build = data / "tiles" / variant / BUILD
-        build.mkdir(parents=True, exist_ok=True)
-        (build / "tiles.tar").write_text(variant)
+    """The graphs the rebuild writes: on the box now, and again when the fake rebuild is fired
+    (the restore clears the earlier runs' graphs before it)."""
+    for root in (data / "tiles", data.parent / "built-tiles"):
+        for variant in VARIANTS:
+            build = root / variant / BUILD
+            build.mkdir(parents=True, exist_ok=True)
+            (build / "tiles.tar").write_text(variant)
 
 
 def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -> None:
@@ -1423,6 +1719,71 @@ def test_a_finished_run_deletes_older_runs_dumps_and_keeps_its_own(fake, home) -
     assert (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in" / "db.tar").exists()
 
 
+def test_an_older_finished_runs_bulk_goes_before_the_build_and_its_dump_after(fake, home) -> None:
+    """Build memory 2026-12-22 (disk): an older finished run's result, beta bundle and inputs'
+    tars on the box (all in S3) go before this run's build writes its own, so the disk is not
+    fullest with two runs on it; its dump stays until this run has finished, and a run that
+    fails keeps it."""
+    transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer"
+    old_s3 = transfer / "cloud-20261001" / "in"
+    old_s3.mkdir(parents=True)
+    (old_s3 / "db.tar").write_text("old")
+    (old_s3 / "MANIFEST.txt").write_text("read_at=20261001T070000Z\n")
+    (old_s3.parent / "out").mkdir()
+    (old_s3.parent / "out" / "SHA256SUMS").write_text("x\n")
+    old_box = fake.root / "home" / "cloud-runs" / "cloud-20261001"
+    (old_box / "in").mkdir(parents=True)
+    for name in ("db.tar", "reference.tar"):
+        (old_box / "in" / name).write_text("old")
+    (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261001T070000Z\n")
+    for part in ("out", "beta", "extras"):
+        (old_box / part).mkdir()
+        (old_box / part / "tiles-standard.tar").write_text("old")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+
+    done, _ = box(fake, "--no-stop")
+
+    assert done.returncode == 1
+    assert sorted(p.name for p in (old_box / "in").iterdir()) == ["MANIFEST.txt", "db.tar"]
+    assert not any((old_box / part).exists() for part in ("out", "beta", "extras"))
+    assert (old_s3 / "db.tar").exists(), "the dumps wait for a finished run"
+    out = done.stdout
+    assert out.index("deleting an older finished run's files") < out.index("firing the rebuild")
+
+
+def test_the_restore_clears_earlier_runs_graphs_but_a_refire_keeps_this_runs(fake, home) -> None:
+    """Build memory 2026-12-22 (disk): the box serves nothing and a new run fires --fresh, so
+    the last run's graphs (17.5 GB on 2026-12-18) go with its database at the restore; a
+    --refire, which resumes this run's finished graphs, never clears them."""
+    data = fake.root / "box" / "data"
+    old = data / "tiles" / "standard" / "20261001T070000Z"
+    old.mkdir(parents=True)
+    (old / "tiles.tar").write_text("old")
+    (data / "tiles" / "standard" / "previous").symlink_to(old.name)
+    schedule = data / "tiles" / "transit" / "transit-schedule.json"
+    packs = data / "tiles" / "offline-packs" / "manifest.json"
+    for kept in (schedule, packs):
+        kept.parent.mkdir(parents=True)
+        kept.write_text("{}")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(data)
+
+    assert box(fake, "--no-stop")[0].returncode == 1
+    assert not old.exists() and not (data / "tiles" / "standard" / "previous").is_symlink()
+    assert schedule.is_file() and packs.is_file(), "the beta step stages these from tiles/"
+    mine = data / "tiles" / "standard" / BUILD / "tiles.tar"
+    assert mine.is_file(), "the graphs this run's rebuild wrote"
+
+    (fake.dir / "job_status").write_text("succeeded\n")
+    (data.parent / "built-tiles").rename(data.parent / "built-tiles-not-again")
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert mine.is_file(), "a refire resumes the graphs this run finished"
+
+
 def test_a_newer_runs_dump_and_a_waiting_runs_inputs_are_never_pruned(fake, home) -> None:
     """Review round 2, S2: a run newer than this one (its read_at) keeps its dump, finished or
     not, and an older run that has not finished (inputs sent, never built) keeps its inputs."""
@@ -2068,6 +2429,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         IMPORT,
         REPO / "scripts" / "cloud" / "box-extra.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
+        REPO / "scripts" / "cloud" / "box-idle-stop.sh",
     ],
     ids=lambda p: p.name,
 )
@@ -2901,6 +3263,28 @@ def test_approve_beta_marks_ratings_changed_after_the_box_read_them(
     assert "--accept-later-overrides" in done.stdout
 
 
+@pytest.mark.parametrize(
+    ("newest", "late"), [("20261010T000000Z", "no"), ("20261011T090000Z", "yes")]
+)
+def test_approve_beta_compares_times_only_with_a_fingerprint_made_another_way(
+    fake, result, newest, late
+) -> None:
+    # A launch fingerprint from before fp=2 (v0.46.0's one-string hash) never equals one
+    # made now, so the go falls back to read_at rather than always marking ratings late.
+    _approvable(
+        fake, "override=2:aa junction_override=1:bb avoid_junction=0:- newest=20261010T000000Z"
+    )
+    assert importing(fake, result).returncode == 0
+    now = f"fp=2 override=2:dd junction_override=1:ee avoid_junction=0:- newest={newest}"
+    (fake.dir / "ratings").write_text(now + "\n")
+
+    done = importing(fake, result, "--approve-beta")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "made another way" in done.stdout and "comparing times only" in done.stdout
+    assert _go(fake)["late_ratings"] == late and _go(fake)["ratings_launch"] == "none"
+
+
 def test_the_go_written_at_home_lets_the_beta_swap_run(fake, result, beta) -> None:
     fake.in_bucket("beta-go.txt").unlink()
     in_dir = fake.in_bucket("in")
@@ -3441,9 +3825,11 @@ def census_run(fake, home, extras_env, **env: str):
     return box_run(fake, home, "--census", **extras_env, **env)
 
 
-def test_census_makes_setting_json_before_the_fire_and_sends_it_home(
+def test_census_fetches_every_states_files_for_the_rebuild_to_count_its_own_roads(
     fake, home, extras_env
 ) -> None:
+    import yaml
+
     done, data = census_run(fake, home, extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
@@ -3454,22 +3840,40 @@ def test_census_makes_setting_json_before_the_fire_and_sends_it_home(
     # Each state of the run's areas (dc-baltimore: DC, MD, VA, WV), blocks and jobs.
     for name in CENSUS_FILES:
         assert f"/{name}" in calls, name
-    install = next(line for line in calls.splitlines() if "install_reference_data.py" in line)
-    assert "--extract /data/extracts/source.osm.pbf" in install
-    assert "--census-blocks /census/tl_2020_51_tabblock20.zip" in install
-    assert "--lodes-wac /census/wv_wac_S000_JT00_2023.csv.gz" in install
-    assert "/reference" not in install.split("--data-root")[1].split()[0], "never the box's own"
-    # Made before the rebuild reads the reference folder, and put where it reads it.
-    assert calls.index("install_reference_data.py") < calls.index("run_rebuild_now --fresh")
-    assert '"1": [10, 4, 3, 0.8]' in (data / "reference" / "setting.json").read_text()
+    # Counted by the rebuild from its own ways (pipeline.census_setting), never against the
+    # extract the PC sent, which held the home box alone.
+    assert "install_reference_data.py" not in calls
+    kept = fake.root / "home" / "cloud-runs" / ".census"
+    override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
+    rebuild = override["services"]["rebuild"]
+    assert rebuild["environment"] == {"REBUILD_CENSUS_DIR": "/census"}
+    assert rebuild["volumes"] == [f"{kept}:/census:ro"], "read-only"
+    assert sorted((fake.dir / "census_seen").read_text().split()) == sorted(
+        [*CENSUS_FILES, "SHA256SUMS"]
+    ), "every file there when the rebuild was fired"
+    assert not (data / "reference" / "setting.json").exists(), "the reference folder untouched"
+    # The rebuild's own file goes home.
     out = fake.in_bucket("out")
-    assert (out / "setting.json").exists()
+    assert (out / "setting.json").read_text() == '{"1": [10, 4, 3, 0.8]}\n'
     assert re.search(r"^extras=.*setting\.json", (out / "MANIFEST.txt").read_text(), re.M)
     assert " setting.json\n" in (out / "SHA256SUMS").read_text()
     # The downloads are kept with their checksums, for the next run.
-    kept = fake.root / "home" / "cloud-runs" / ".census"
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
     assert len((kept / "SHA256SUMS").read_text().splitlines()) == len(CENSUS_FILES)
+
+
+def test_census_never_sends_home_an_earlier_runs_setting_file(fake, home, extras_env) -> None:
+    # Left in the box's work folder by an earlier run; this run's rebuild writes none.
+    stale = fake.root / "box" / "data" / "rebuild" / "setting.json"
+    stale.parent.mkdir(parents=True, exist_ok=True)
+    stale.write_text('{"9": [1, 1, 1, 1]}')
+    (fake.dir / "census_fails").touch()
+
+    done, _ = census_run(fake, home, extras_env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not stale.exists()
+    assert not (fake.in_bucket("out") / "setting.json").exists()
 
 
 def test_census_reuses_kept_downloads_whose_checksums_match(fake, home, extras_env) -> None:
@@ -3532,7 +3936,7 @@ def test_census_matches_a_files_name_exactly_never_as_a_pattern(fake, home, extr
     assert "tl_2020_11_tabblock20.zip kept from an earlier run" not in done.stdout
 
 
-def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
+def test_a_rebuild_that_made_no_setting_file_is_a_warning_and_the_map_is_built(
     fake, home, extras_env
 ) -> None:
     (fake.dir / "census_fails").touch()
@@ -3540,13 +3944,22 @@ def test_a_failed_census_step_is_a_warning_and_the_map_is_built_without_it(
     done, data = census_run(fake, home, extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "WARNING: no setting.json from this run" in done.stdout
-    assert "no blocks in the box" in done.stdout, "the end of its log"
+    assert "WARNING: no setting.json from this run: the rebuild wrote no" in done.stdout
+    assert "census setting' lines say why" in done.stdout
     assert "run_rebuild_now --fresh" in fake.calls()
-    assert not (data / "reference" / "setting.json").exists()
     out = fake.in_bucket("out")
     assert not (out / "setting.json").exists()
     assert (out / "SHA256SUMS").exists()
+
+
+def test_a_census_download_that_fails_is_a_warning_and_the_map_is_built(
+    fake, home, extras_env
+) -> None:
+    done, _ = census_run(fake, home, {**extras_env, "CLOUD_CURL": "false"})
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no setting.json from this run: could not download" in done.stdout
+    assert "run_rebuild_now --fresh" in fake.calls()
 
 
 def _census_cache(fake) -> Path:
@@ -3591,7 +4004,7 @@ def test_census_on_a_new_disk_takes_the_bucket_copy_and_downloads_nothing(
     kept = fake.root / "home" / "cloud-runs" / ".census"
     assert (kept / "tl_2020_51_tabblock20.zip").read_text() == "kept tl_2020_51_tabblock20.zip"
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=kept).returncode == 0
-    assert (data / "reference" / "setting.json").exists()
+    assert (fake.in_bucket("out") / "setting.json").exists()
     assert (cache / "SHA256SUMS").read_text() == sums + other, "nothing new to send"
 
 
@@ -3622,16 +4035,20 @@ def test_a_bucket_the_census_cannot_reach_is_a_warning(fake, home, extras_env) -
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "WARNING: census: could not keep tl_2020_11_tabblock20.zip in the bucket" in done.stdout
-    assert (data / "reference" / "setting.json").exists(), "the local copy is used"
-    assert (fake.in_bucket("out") / "setting.json").exists()
+    assert (fake.in_bucket("out") / "setting.json").exists(), "the local copy is used"
 
 
 def test_census_is_off_by_default(fake, home, extras_env) -> None:
+    import yaml
+
     done, data = box_run(fake, home, **extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "install_reference_data.py" not in fake.calls() and "curl" not in fake.calls()
     assert not (fake.in_bucket("out") / "setting.json").exists()
+    override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
+    assert "environment" not in override["services"]["rebuild"]
+    assert "volumes" not in override["services"]["rebuild"]
 
 
 # --- the notes for the noteless ratings (--notes), signed in as the box ----------------------
@@ -4322,3 +4739,226 @@ def test_census_files_names_each_state_of_the_areas_once() -> None:
     assert "tl_2020_42_tabblock20.zip" in names and "tl_2020_11_tabblock20.zip" in names
     assert len(names) == len(set(names)) == 12, "FL, MD, PA, WV, DC, VA: each once"
     assert all(line.split()[0] in ("blocks", "wac") for line in listed)
+
+
+# --- box-idle-stop.sh -------------------------------------------------------------------
+
+IDLE = REPO / "scripts" / "cloud" / "box-idle-stop.sh"
+NOW = 1_800_000_000
+
+# pgrep -f PATTERN: a match among the "box's" processes, FAKE_DIR/procs, one command line
+# a line; FAKE_DIR/pgrep_broken: it cannot tell (exit 3).
+FAKE_PGREP = r"""#!/usr/bin/env bash
+[ ! -e "$FAKE_DIR/pgrep_broken" ] || exit 3
+[ "$1" = -f ] && shift; [ "$1" = -- ] && shift
+[ -e "$FAKE_DIR/procs" ] || exit 1
+grep -Eq -- "$1" "$FAKE_DIR/procs"
+"""
+FAKE_WHO = r"""#!/usr/bin/env bash
+cat "$FAKE_DIR/who" 2>/dev/null; true
+"""
+# aws s3 ls --recursive WATCH/: FAKE_DIR/listing, or exit FAKE_DIR/aws_rc
+FAKE_IDLE_AWS = r"""#!/usr/bin/env bash
+echo "aws $*" >>"$FAKE_DIR/calls.log"
+[ ! -e "$FAKE_DIR/aws_rc" ] || exit "$(cat "$FAKE_DIR/aws_rc")"
+cat "$FAKE_DIR/listing" 2>/dev/null || exit 1
+"""
+
+
+@pytest.fixture
+def idle(tmp_path):
+    bin_dir = tmp_path / "idle-bin"
+    bin_dir.mkdir()
+    for name, body in (
+        ("pgrep", FAKE_PGREP),
+        ("who", FAKE_WHO),
+        ("aws", FAKE_IDLE_AWS),
+        ("poweroff", '#!/usr/bin/env bash\necho poweroff >>"$FAKE_DIR/calls.log"\n'),
+        ("systemctl", '#!/usr/bin/env bash\necho "systemctl $*" >>"$FAKE_DIR/calls.log"\n'),
+    ):
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    state = tmp_path / "idle-fake"
+    state.mkdir()
+    (state / "locks").write_text("1: POSIX  ADVISORY  WRITE 99 fe:00:1 0 EOF\n")
+    runs = tmp_path / "cloud-runs"
+    (runs / "cloud-x" / "state").mkdir(parents=True)
+    watch = tmp_path / "idle-stop.watch"
+    watch.write_text("WATCH=s3://bucket/rebuild-checkpoints/transfer\nREGION=us-west-2\n")
+    conf = tmp_path / "idle-stop.conf"
+    env = {
+        **os.environ,
+        "TZ": "UTC",
+        "FAKE_DIR": str(state),
+        "CLOUD_IDLE_CONF": str(conf),
+        "CLOUD_IDLE_WATCH_FILE": str(watch),
+        "CLOUD_IDLE_STATE": str(tmp_path / "run-state"),
+        "CLOUD_IDLE_RUNS": str(runs),
+        "CLOUD_IDLE_LOG": str(tmp_path / "idle-stop.log"),
+        "CLOUD_AWS": str(bin_dir / "aws"),
+        "CLOUD_PGREP": str(bin_dir / "pgrep"),
+        "CLOUD_WHO": str(bin_dir / "who"),
+        # the kernel's list of held locks (/proc/locks)
+        "CLOUD_LOCKS": str(state / "locks"),
+        "CLOUD_POWEROFF": str(bin_dir / "poweroff"),
+        "CLOUD_SYSTEMCTL": str(bin_dir / "systemctl"),
+    }
+
+    class Idle:
+        dir = state
+        root = tmp_path
+
+        def check(self, minutes: int, **more: str):
+            """One timer check, `minutes` after the first."""
+            return subprocess.run(
+                ["bash", str(IDLE)],
+                env={**env, "CLOUD_IDLE_NOW": str(NOW + minutes * 60), **more},
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+
+        def stopped(self) -> bool:
+            log = state / "calls.log"
+            return log.exists() and "poweroff" in log.read_text().split("\n")
+
+        def reason(self) -> str:
+            return (tmp_path / "run-state" / "reason").read_text()
+
+    return Idle()
+
+
+def test_idle_stop_stops_a_box_that_never_got_its_job(idle) -> None:
+    """The 2026-12-22 box: started, no command ever came, idle for two hours."""
+    assert idle.check(0).returncode == 0
+    assert not idle.check(40).returncode and not idle.stopped()
+
+    done = idle.check(45)
+
+    assert done.returncode == 0 and idle.stopped()
+    (line,) = (idle.root / "idle-stop.log").read_text().splitlines()
+    assert "stopping the box: idle 45 of 45 min" in line
+    assert "no job since the boot" in line
+
+
+@pytest.mark.parametrize(
+    "procs",
+    [
+        "/bin/bash scripts/cloud/box-rebuild.sh s3://bucket/x",
+        "bash /home/ubuntu/RouteMaker/scripts/cloud/box-extra.sh photon b a d",
+        "/usr/bin/ssm-document-worker 1111-2222",
+        "/usr/bin/ssm-session-worker owner-abc",
+        "/snap/aws-cli/current/bin/aws s3 cp /home/ubuntu/cloud-runs/x/out/a s3://b/out/a",
+    ],
+)
+def test_idle_stop_never_stops_while_something_runs(idle, procs) -> None:
+    (idle.dir / "procs").write_text(procs + "\n")
+    idle.check(0)
+    for minutes in (30, 60, 120, 600):
+        assert idle.check(minutes).returncode == 0
+    assert not idle.stopped(), idle.reason()
+
+
+def test_idle_stop_never_stops_while_a_lock_is_held_or_someone_is_logged_in(idle) -> None:
+    for lock in (
+        idle.root / "cloud-runs" / ".box-rebuild.lock",
+        idle.root / "cloud-runs" / "cloud-x" / "state" / "contours.lock",
+    ):
+        lock.touch()
+        inode = lock.stat().st_ino
+        (idle.dir / "locks").write_text(f"2: FLOCK  ADVISORY  WRITE 4242 fe:00:{inode} 0 EOF\n")
+        idle.check(0)
+        assert idle.check(120).returncode == 0 and not idle.stopped()
+        assert f"{lock.name} is held" in idle.reason()
+
+    (idle.dir / "locks").write_text("")
+    (idle.dir / "who").write_text("ubuntu   pts/0  2026-12-22 12:00\n")
+    assert idle.check(600).returncode == 0 and not idle.stopped()
+    assert "logged in" in idle.reason()
+
+
+@pytest.mark.parametrize("unknown", ["pgrep_broken", "aws_rc", "no_watch", "no_locks"])
+def test_idle_stop_never_stops_when_it_cannot_tell(idle, unknown) -> None:
+    if unknown == "aws_rc":
+        (idle.dir / "aws_rc").write_text("255")
+    elif unknown == "no_watch":
+        (idle.root / "idle-stop.watch").unlink()
+    elif unknown == "no_locks":
+        (idle.dir / "locks").unlink()
+    else:
+        (idle.dir / unknown).touch()
+    idle.check(0)
+    assert idle.check(600).returncode == 0 and idle.check(700).returncode == 0
+    assert not idle.stopped()
+    assert "cannot" in idle.reason() or "no WATCH" in idle.reason()
+    (warning,) = (idle.root / "idle-stop.log").read_text().splitlines()
+    assert "WARNING" in warning and "does not stop itself" in warning, "said once a boot"
+
+
+def test_idle_stop_waits_for_inputs_arriving_in_s3(idle) -> None:
+    idle.check(0)
+    # extracts.tar arrived 40 minutes in: the idle time counts from then
+    arrived = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(NOW + 40 * 60))
+    (idle.dir / "listing").write_text(
+        f"2026-12-01 10:00:00 9 rebuild-checkpoints/transfer/cloud-old/out/SHA256SUMS\n"
+        f"{arrived} 9 rebuild-checkpoints/transfer/cloud-20261222/in/extracts.tar\n"
+    )
+    assert idle.check(60).returncode == 0 and not idle.stopped()
+    assert idle.check(84).returncode == 0 and not idle.stopped()
+    assert idle.check(85).returncode == 0 and idle.stopped()
+    assert (
+        "--recursive s3://bucket/rebuild-checkpoints/transfer/"
+        in (idle.dir / "calls.log").read_text()
+    )
+
+
+def test_idle_stop_after_a_finished_job_and_its_overrides(idle) -> None:
+    (idle.dir / "procs").write_text("/usr/bin/ssm-document-worker 1111\n")
+    idle.check(0)
+    idle.check(100)  # the job's last check
+    (idle.dir / "procs").write_text("")
+    assert not idle.check(129).returncode and not idle.stopped()
+    assert idle.check(130).returncode == 0 and idle.stopped()
+    assert "of 30 min (its job has ended)" in (idle.root / "idle-stop.log").read_text()
+
+    # The owner's overrides: other limits, or never.
+    (idle.dir / "calls.log").unlink()
+    (idle.root / "idle-stop.conf").write_text("IDLE_AFTER_JOB_MIN=90\n")
+    assert idle.check(189).returncode == 0 and not idle.stopped()
+    assert idle.check(190).returncode == 0 and idle.stopped()
+    (idle.dir / "calls.log").unlink()
+    (idle.root / "idle-stop.conf").write_text("IDLE_STOP_OFF=1\n")
+    assert idle.check(900).returncode == 0 and not idle.stopped()
+
+
+def test_idle_stop_is_a_power_off_never_a_terminate(idle) -> None:
+    script = IDLE.read_text()
+    assert "POWEROFF=${CLOUD_POWEROFF:-poweroff}" in script
+    assert "terminate-instances" not in script and "ec2 " not in script
+    launch = (REPO / "scripts" / "cloud" / "launch.sh").read_text()
+    assert "terminate-instances" not in launch
+
+
+def test_idle_stop_installs_a_timer_that_survives_a_reboot(idle) -> None:
+    root = idle.root / "box-root"
+    done = subprocess.run(
+        ["bash", str(IDLE), "install", "s3://bucket/rebuild-checkpoints/transfer", "us-west-2"],
+        env={
+            **os.environ,
+            "FAKE_DIR": str(idle.dir),
+            "CLOUD_IDLE_ROOT": str(root),
+            "CLOUD_SYSTEMCTL": str(idle.root / "idle-bin" / "systemctl"),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert (root / "usr/local/sbin/routemaker-idle-stop").read_text() == IDLE.read_text()
+    timer = (root / "etc/systemd/system/routemaker-idle-stop.timer").read_text()
+    assert "OnBootSec=5min" in timer and "WantedBy=timers.target" in timer
+    assert (
+        "WATCH=s3://bucket/rebuild-checkpoints/transfer"
+        in (root / "etc/routemaker/idle-stop.watch").read_text()
+    )
+    calls = (idle.dir / "calls.log").read_text()
+    assert "systemctl enable --now routemaker-idle-stop.timer" in calls

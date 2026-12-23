@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEBOUNCE_MS, MAX_WAITS, RouteScheduler, type SchedulerState, type Timers } from "./routeScheduler.ts";
+import { DEBOUNCE_MS, MAX_WAITS, QUEUE_PATIENCE_S, RouteScheduler, type SchedulerState, type Timers } from "./routeScheduler.ts";
 import {
+  LONG_QUEUED,
   LONG_RIDE_TIMED_OUT,
   RETRY_AFTER_CAP_S,
   describeError,
+  waitingSaid,
   type RouteError,
   type RouteResponse,
   type RouteResult,
@@ -51,15 +53,16 @@ const ROUTE = { distance_m: 1 } as RouteResponse;
 
 /** A fake API: each call waits for the test to answer it. */
 function fakeApi() {
-  const calls: Array<{ plan: number; answer: (r: RouteResult) => void }> = [];
+  const calls: Array<{ plan: number; queuedS?: number; answer: (r: RouteResult) => void }> = [];
   let inFlight = 0;
   let maxInFlight = 0;
-  const send = (plan: number) =>
+  const send = (plan: number, _replaces?: string, _planId?: string, queuedS?: number) =>
     new Promise<RouteResult>((resolve) => {
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       calls.push({
         plan,
+        queuedS,
         answer: (r) => {
           inFlight -= 1;
           resolve(r);
@@ -656,4 +659,80 @@ test("a plan answered by Go's early request is cancelled by that request's id", 
   assert.ok(sentAs);
   scheduler.clear();
   assert.deepEqual(cancelled, ["early0000000001"]);
+});
+
+// --- A long trip waits its turn under load (Stephen, 2026-12-22) ---------------------------------
+
+const queuedRefusal = (): RouteResult => ({
+  ok: false,
+  error: describeError(503, { error: "busy", code: LONG_QUEUED }, "5"),
+});
+
+test("a long trip told to wait its turn is resent past MAX_WAITS, said as a wait, and routed when its turn comes", async () => {
+  const ctx = setup();
+  ctx.scheduler.request(1);
+  await ctx.timers.advance(DEBOUNCE_MS);
+  const turns = MAX_WAITS + 3;
+  for (let i = 0; i < turns; i += 1) {
+    ctx.api.calls.at(-1)!.answer(queuedRefusal());
+    await flush();
+    await ctx.timers.advance(5000);
+  }
+  assert.equal(ctx.api.calls.length, turns + 1);
+  assert.equal(ctx.shown.length, 0, "no error shown while it waits its turn");
+  const waits = ctx.states.filter((s) => s.kind === "waiting");
+  assert.ok(waits.length > 0 && waits.every((s) => s.kind === "waiting" && s.queued === true));
+  ctx.api.calls.at(-1)!.answer(ok);
+  await flush();
+  assert.equal(ctx.shown.length, 1);
+  assert.equal(ctx.shown[0].result.ok, true);
+});
+
+test("a long trip's wait has a ceiling: after QUEUE_PATIENCE_S the busy answer is shown", async () => {
+  const ctx = setup();
+  ctx.scheduler.request(1);
+  await ctx.timers.advance(DEBOUNCE_MS);
+  for (let i = 0; i < 100 && ctx.shown.length === 0; i += 1) {
+    ctx.api.calls.at(-1)!.answer(queuedRefusal());
+    await flush();
+    await ctx.timers.advance(5000);
+  }
+  assert.equal(ctx.shown.length, 1);
+  assert.ok(ctx.api.calls.length <= 1 + QUEUE_PATIENCE_S / 5 + MAX_WAITS);
+  const shown = ctx.shown[0].result;
+  assert.ok(!shown.ok && shown.error.title === "Planner busy");
+});
+
+test("the rider reads a long trip's wait as busy, not an error", () => {
+  assert.equal(waitingSaid(5, true), "Busy; long trips wait their turn.");
+  assert.equal(waitingSaid(5, false), "The planner is busy; trying again in 5 seconds.");
+});
+
+const fullPool = (): RouteResult => ({ ok: false, error: describeError(503, { error: "The planner is busy; try again in a few seconds." }, "2") });
+
+test("a long trip waiting its turn says how long it has waited, and a full pool's 503 meanwhile is part of the wait", async () => {
+  const ctx = setup();
+  ctx.scheduler.request(1);
+  await ctx.timers.advance(DEBOUNCE_MS);
+  assert.equal(ctx.api.calls[0].queuedS, undefined, "the first send has not waited");
+  ctx.api.calls[0].answer(queuedRefusal());
+  await flush();
+  await ctx.timers.advance(5000);
+  assert.equal(ctx.api.calls[1].queuedS, 5);
+  // Refused before the plan is read (the API's in-flight slots), more times than MAX_WAITS: still waiting its turn.
+  for (let i = 0; i < MAX_WAITS + 2; i += 1) {
+    ctx.api.calls.at(-1)!.answer(fullPool());
+    await flush();
+    await ctx.timers.advance(2000);
+  }
+  assert.equal(ctx.shown.length, 0, "not given up after MAX_WAITS");
+  assert.equal(ctx.api.calls.at(-1)!.queuedS, 5 + 2 * (MAX_WAITS + 2));
+  const last = ctx.states.at(-2);
+  assert.ok(last?.kind === "waiting" && last.queued === true, JSON.stringify(ctx.states.slice(-3)));
+  // A new plan starts its own count.
+  ctx.api.calls.at(-1)!.answer(ok);
+  await flush();
+  ctx.scheduler.request(2, { now: true });
+  await flush();
+  assert.equal(ctx.api.calls.at(-1)!.queuedS, undefined);
 });
