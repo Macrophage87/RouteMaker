@@ -1174,6 +1174,11 @@ export interface RouteResponse {
    */
   offline?: boolean;
   /**
+   * Go planned the whole of it on the phone (lib/offlinePlan.ts). A way back joined to it keeps this; one found on the
+   * phone to a route the server planned is `offline` without it.
+   */
+  phone_plan?: boolean;
+  /**
    * True where the route is the router's match of an opened file's line sent as `follow` (core/follow.py): the file's
    * own ways, not a plan through its points. Absent or false otherwise, and where the line matched no way.
    */

@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { ROAD_CLOSED_NAME } from "./lib/roadClosed.ts";
-import { REPLAN_REJOIN } from "./lib/navigate.ts";
+import { REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD } from "./lib/navigate.ts";
+import { CORRIDOR_GRAPH_VERSION, GRAPH_DEG } from "./lib/offlineRouter.ts";
+import { VIA_MARKS } from "./lib/pointKinds.ts";
+import { leftRide, type LeftRide } from "./lib/rideResume.ts";
 import { RIDE_MORE_NAME, RideMode } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -131,18 +134,21 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void> } = {}) {
-  const { VIA_MARKS } = await import("./lib/pointKinds.ts");
-  const points = [along(0), VIA_MARKS.via(along(2000)), along(4000)];
-  const planned = { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true } : {}) };
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean; left?: LeftRide } = {}) {
+  const points = over.left?.points ?? [along(0), VIA_MARKS.via(along(2000)), along(4000)];
+  const planned = over.left?.route ?? { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true, phone_plan: true } : {}) };
+  // Set while the phone has no signal.
+  const signal = { lost: false };
   const asked: LonLat[][] = [];
   const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (over.network && String(url) === "/api/offline/network" && !signal.lost) return new Response(JSON.stringify(STREETS), { status: 200 });
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
     const body = JSON.parse(String(init?.body)) as { points: LonLat[]; left_line?: LonLat[] };
     asked.push(body.points);
     bodies.push(body);
+    if (signal.lost) throw new TypeError("Failed to fetch");
     if (over.held) await over.held;
     const from = body.points[0];
     // No route from here to the end: only a way back to a point on the line is answered.
@@ -156,7 +162,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const element = ride();
-  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.loop === true} geoEnv={geo as never} />);
+  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} keepLeft={over.network} geoEnv={geo as never} />);
   // The phone's clock, moved on 3 s a fix, so the fixes' own times (rideWatch.ts fixTime) and the ride's clocks agree.
   const realNow = Date.now;
   let at = realNow();
@@ -178,12 +184,40 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
     for (let n = 15; n <= 240 && !asked.length; n += 15) await fix(along(m, n), 0);
     await settle();
   };
+  /** Turns off the line at `m` with no signal, until the rough way back found on the phone is ridden. */
+  const roughBack = async (m: number) => {
+    signal.lost = true;
+    for (let n = 15; n <= 240 && !screen.text().includes(REPLAN_OFFLINE); n += 15) await fix(along(m, n), 0);
+    await settle();
+    assert.ok(screen.text().includes(REPLAN_OFFLINE), "on the rough way back");
+  };
+  /** The signal returns; the points of the first plan then asked for. */
+  const signalBack = async () => {
+    signal.lost = false;
+    const before = asked.length;
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await settle();
+    return asked[before];
+  };
   const done = () => {
     globalThis.fetch = realFetch;
     Date.now = realNow;
   };
-  return { screen, asked, bodies, fix, rideEast, goNorth, settle, done, via: points[1] };
+  return { screen, asked, bodies, fix, rideEast, goNorth, roughBack, signalBack, settle, done, via: points[1] };
 }
+
+/** The streets kept with the route: A Street along the planned line, B Street 200 m north, joined every 200 m, all LTS 1. */
+const STREETS = (() => {
+  const nodes: number[] = [];
+  const edges: number[] = [];
+  const cols = 27;
+  for (const north of [0, 200]) for (let c = 0; c < cols; c += 1) nodes.push(...along(c * 200, north).map((d) => Math.round(d / GRAPH_DEG)));
+  for (let c = 0; c < cols; c += 1) {
+    if (c + 1 < cols) edges.push(c, c + 1, 200, 2, 0, 0, cols + c, cols + c + 1, 200, 2, 0, 1);
+    edges.push(c, cols + c, 200, 2, 0, 2);
+  }
+  return { v: CORRIDOR_GRAPH_VERSION, nodes, edges, names: ["A Street", "B Street", "Cross Street"], level_factor: [1, 1, 1, 1, 1, 1.5, 5, 8, 20, 30, 40] };
+})();
 
 function same(a: LonLat, b: LonLat): boolean {
   return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
@@ -350,6 +384,62 @@ for (const off of [false, true]) {
     }
   });
 }
+
+// The way back keeps a loop as planned (lib/rejoin.ts rejoinsFirst); only a loop still as the phone planned it is planned whole.
+const rejoined = (r: { screen: { text: () => string } }, asked: LonLat[] | undefined) => {
+  assert.ok(asked, "asked again");
+  assert.ok(!same(asked[asked.length - 1], along(0)), "back to the line, not to the loop's end");
+  assert.ok(r.screen.text().includes(REPLAN_REJOIN_AHEAD));
+};
+
+test("a loop the server planned, on a rough way back as the signal returns: it is rejoined, also once resumed after a reload", async () => {
+  let left: LeftRide | null = null;
+  const r = await viaRide({ loop: true, network: true });
+  try {
+    await r.rideEast(0, 1000);
+    await r.roughBack(1000);
+    left = leftRide(VIA_MARKS, Date.now());
+    rejoined(r, await r.signalBack());
+  } finally {
+    r.done();
+    await r.screen.unmount();
+  }
+  assert.ok(left?.route.offline, "kept on the rough way back");
+  const again = await viaRide({ left, network: true });
+  try {
+    for (let i = 0; i < 3; i += 1) await again.fix(left.route.geometry.coordinates[0] as LonLat, 0);
+    rejoined(again, await again.signalBack());
+  } finally {
+    again.done();
+  }
+});
+
+test("a loop planned on the phone, on a rough way back as the signal returns: the server plans the whole of it", async () => {
+  const r = await viaRide({ offline: true, loop: true, network: true });
+  try {
+    await r.rideEast(0, 1000);
+    await r.roughBack(1000);
+    const asked = await r.signalBack();
+    assert.ok(asked && same(asked[asked.length - 1], along(0)), "to the loop's end");
+    assert.match(r.screen.text(), /New route found\./);
+  } finally {
+    r.done();
+  }
+});
+
+test("a loop planned on the phone and since planned by the server, on a rough way back as the signal returns: it is rejoined", async () => {
+  const r = await viaRide({ offline: true, loop: true, network: true });
+  try {
+    await r.rideEast(0, 600);
+    const whole = await r.signalBack();
+    assert.ok(whole && same(whole[whole.length - 1], along(0)), "planned whole by the server first");
+    await r.rideEast(615, 1000);
+    await r.roughBack(1000);
+    rejoined(r, await r.signalBack());
+  } finally {
+    r.done();
+  }
+});
 
 test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {
   const r = await viaRide({ offline: true, noRouteToEnd: true });
