@@ -9042,6 +9042,7 @@ class Server:
                 {**found, "candidates": None},
                 check,
                 sent,
+                names=dict(first.names),
                 details=dict(first.details),
             )
             draft_id = self.drafts.put(

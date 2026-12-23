@@ -430,6 +430,16 @@ def test_alternatives_come_back_as_drafts_of_their_own(tools, api) -> None:
     assert "follow" not in api.routes[-1]
 
 
+def test_an_alternative_keeps_the_stops_names(tools, api) -> None:
+    api.candidates = [{**answer_for({"points": [east(0), east(2), east(4)]}), "rank": 2}]
+    points = ";".join(f"{lon:.5f},{lat:.5f}" for lon, lat in (east(0), east(2), east(4)))
+    link = f"#p={points}&preset=default&v=2&stress=70&hills=0&sn=1:Cafe"
+    opened = tools.call("open_link", {"link": link})
+    out = tools.call("revise_route", {"draft_id": opened["draft_id"], "alternatives": True})
+    alt = out["alternatives"]["routes"][0]["draft_id"]
+    assert tools.drafts.get(alt).plan.names == {1: "Cafe"}
+
+
 # A trip past the router's alternatives (30 km, 19 mi, start to end).
 LONG = [east(0), east(25)]
 LONG_ENTRIES = [stretch("Rock Creek Trail", 0.0, 25.0, 1, "path")]
