@@ -15,6 +15,7 @@
  * Nothing here holds a position.
  */
 import type { KeptRange, RangeStore } from "./corridor.ts";
+import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
 
 export const OFFLINE_DB = "routemaker-offline";
@@ -25,31 +26,13 @@ const COUNT_KEY = "routemaker.offlineRoutes";
 
 type Store = "routes" | "ranges";
 
-let opened: Promise<IDBDatabase> | null = null;
+const db = keptDatabase(OFFLINE_DB, (made) => {
+  made.createObjectStore("routes", { keyPath: "id" });
+  made.createObjectStore("ranges", { keyPath: "key" });
+});
 
-function db(): Promise<IDBDatabase> {
-  if (typeof indexedDB === "undefined") return Promise.reject(new Error("no IndexedDB"));
-  return (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(OFFLINE_DB, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("routes", { keyPath: "id" });
-      request.result.createObjectStore("ranges", { keyPath: "key" });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      opened = null;
-      reject(request.error);
-    };
-  }));
-}
-
-async function run<T>(name: Store, mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const store = (await db()).transaction(name, mode).objectStore(name);
-  return new Promise<T>((resolve, reject) => {
-    const request = act(store);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+function run<T>(name: Store, mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return db(name, mode, (tx) => resultOf(act(tx.objectStore(name))));
 }
 
 // ---- The routes ------------------------------------------------------------------------------------
@@ -157,17 +140,7 @@ export async function putRange(range: KeptRange): Promise<void> {
 
 export async function deleteRanges(keys: readonly string[]): Promise<void> {
   if (!keys.length) return;
-  const store = (await db()).transaction("ranges", "readwrite").objectStore("ranges");
-  await Promise.all(
-    keys.map(
-      (key) =>
-        new Promise<void>((resolve, reject) => {
-          const request = store.delete(key);
-          request.onsuccess = () => resolve();
-          request.onerror = () => reject(request.error);
-        }),
-    ),
-  );
+  await db("ranges", "readwrite", (tx) => Promise.all(keys.map((key) => resultOf(tx.objectStore("ranges").delete(key)))));
 }
 
 // ---- The tiles, glyphs and sprite ------------------------------------------------------------------
