@@ -108,7 +108,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 - Docker's root may be on the root disk rather than on `/data` (that is why binds never create
   their source: "Reboot and a late `/data`"), so its free space is checked on its own;
 - available memory, plus what this project's own running containers already hold, is at least
-  the 10748 MiB threshold below (the 10348 MiB startup peak plus the checker's 0.39 GiB margin); the
+  the 11004 MiB threshold below (the 10604 MiB startup peak plus the checker's 0.39 GiB margin); the
   containers' share counts because a redeploy replaces them rather than adding to them;
 - an x86_64 machine (the api image is built at home, on x86_64);
 - `beta.example.org` resolves to this server's own public address (checked live below; the
@@ -116,7 +116,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 10748 MiB: the 10348 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 10092 MiB = 9.86 GiB resident)
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 10348 MiB = 10.11 GiB resident)
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")
@@ -1569,7 +1569,7 @@ and `$RM_DATA/tiles/mtb/current` exist):
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
 scripts/beta/auto-release.sh install                                  # the agent that knows the trail routers
-"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 9.86 GiB resident
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 10.11 GiB resident
 scripts/beta/beta-compose.sh up -d valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend
 ```
 

@@ -158,7 +158,7 @@ def test_the_trail_routers_start_only_when_named_and_fit_the_budget_at_one_worke
     assert any("valhalla-mtb" in p for p in beta.check({"services": services}))
 
 
-def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_9_9_gib_ceiling() -> None:
+def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_ceiling() -> None:
     """The owner's choice 2026-12-13, "Raise to 9.9 GiB": the standard router at 3 workers,
     3 cpus, 1280M; Road Bike's at 2 workers, 2 cpus, 600M; memcached at -m 48 in 64M (the
     counts and caps our default, unmeasured). Each router has 300 MB and a cpu per worker."""
@@ -2914,7 +2914,7 @@ def test_the_runbook_records_the_servers_facts_and_checks_them_read_only() -> No
     a variable and its address is checked live, never written down."""
     step1 = RUNBOOK[RUNBOOK.index("## 1. Prerequisites") : RUNBOOK.index("## 2. Get the code")]
     assert "export RM_SSH_HOST=<" in RUNBOOK[: RUNBOOK.index("## 1. Prerequisites")]
-    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "10748 MiB", "x86_64"):
+    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "11004 MiB", "x86_64"):
         assert fact in step1, fact
     assert "https://api.ipify.org" in step1 and "getent ahostsv4 beta.example.org" in step1
     assert '[ -n "$dns" ] && [ -n "$me" ] && [ "$dns" = "$me" ]' in step1  # re-check ops SF-A
@@ -3275,9 +3275,9 @@ def test_the_certificate_paths_and_the_checkout_come_from_the_vars_file() -> Non
 
 
 def test_the_runbook_states_the_budget_in_both_units() -> None:
-    """Re-check 2 ops NIT-5: 10092 MiB is 9.86 GiB, and the two are written together."""
-    assert round(10092 / 1024, 2) == 9.86 and round(10348 / 1024, 2) == 10.11
-    assert "10092 MiB = 9.86 GiB" in RUNBOOK and "10348 MiB = 10.11 GiB" in RUNBOOK
+    """Re-check 2 ops NIT-5: 10348 MiB is 10.11 GiB, and the two are written together."""
+    assert round(10348 / 1024, 2) == 10.11 and round(10604 / 1024, 2) == 10.36
+    assert "10348 MiB = 10.11 GiB" in RUNBOOK and "10604 MiB = 10.36 GiB" in RUNBOOK
 
 
 @needs_sh
