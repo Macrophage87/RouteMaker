@@ -1018,8 +1018,9 @@ A rebuild run on the cloud box with `--beta-bundle` brings the tiles and databas
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
 pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
-owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review;
-OPERATIONS.md, "Box straight to beta"). Pause
+owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
+`--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
+"Box straight to beta"). Pause
 continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
 time, home's or a cloud run's: the download replaces the one there, deleting files the run's
 `beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
@@ -1567,6 +1568,9 @@ agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-re
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
 `--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
+`--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
+`--approve-beta` at home. A map older than the one served is refused
+before anything changes, unless given `--allow-older-map` (OPERATIONS.md, "Box straight to beta").
 `--allow-sha-mismatch` passes through when the run was built from another commit than the tag;
 `--no-map` ships the code alone. A held release that needs nginx, a new data path or an api image
 built here lists those steps and stops; run again with `--accept` once you have read them, and it

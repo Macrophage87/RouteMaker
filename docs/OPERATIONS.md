@@ -11330,7 +11330,8 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 
 Every run writes `out/change-report.html`: the old map against the new one in one file, to read on
 a phone (the owner, 2026-12-23: ordinary rebuilds are approved from a report with test routes). It
-approves nothing; how a map is approved and goes live is unchanged.
+approves nothing by itself; its approval code lets the owner do so on the ship line ("Box straight
+to beta", below).
 
 - **What it shows:** a verdict from plain checks with the abnormal ones first, miles by stress
   level, the biggest changes by road name with a map link, the test routes, and the home PC's own
@@ -11339,6 +11340,10 @@ approves nothing; how a map is approved and goes live is unchanged.
 - **Not fully checked:** a part that was not finished (the comparison, a test route not reached or
   answered as busy, a route with no old one beside it) is named, and the page is then never worded
   as a pass. With no comparison at all there is still a page, which says so.
+- **Approval code:** 12 characters, the start of the sha256 of the beta bundle's `MANIFEST.txt` and
+  `SHA256SUMS`, with the verdict beside it unless every check passed. The export adds it, after the
+  beta step, because the page itself is made while the bundle still can change. With no beta bundle
+  there is no code. If the report failed, a short page says so beside the code.
 - **How:** `scripts/cloud/box-report.sh`, in the background beside the after and beta steps, while
   the new map is `live` and the old one `live_old`. The `change_report` command compares them with
   Review's rebuild list and `core.stress_changes`; then three routers and the api, with no port
@@ -11478,6 +11483,21 @@ The beta can take the box's map before home's live map does. The PC only reviews
 3. On the beta: `auto-release.sh ship-held vX.Y.Z --map "$RUN_URL"`. It checks the go
    before any code ships (`import-result.sh --beta --check-go`), and `--swap` checks it
    again against the downloaded bundle.
+
+**By code, without the PC (not used on a real map yet):** read the run's change report, then on
+the beta add its approval code to the same line, in place of steps 1 and 2:
+`auto-release.sh ship-held vX.Y.Z --map "$RUN_URL" --go CODE --accept-later-overrides`. A code for
+any other bundle is refused before anything changes, and again at the swap. The code cannot tell
+whether ratings on the PC changed after the build started, so the line always needs
+`--accept-later-overrides`; any such ratings wait for the next map.
+`import-result.sh --beta --swap` takes the same options. The agent on the beta must be from a
+release that has `--go`; an older one refuses the option.
+
+**An older map is refused**, with either kind of go: `--check-go` and `--swap` compare the bundle's
+build id with the newest one the graphs' `current` links name on the beta. The same build passes,
+so a stopped swap can be run again. If either id cannot be read, the map is refused too.
+`--allow-older-map` installs it anyway. `rollback-map` is not affected. `receive-data.sh` run by
+hand does not make this check.
 
 A go for another run or another bundle is refused. If home's ratings changed after the
 box read them, the beta refuses until the map is rebuilt, or takes it anyway with
