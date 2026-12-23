@@ -1679,6 +1679,25 @@ def test_a_page_whose_markup_changed_fails_its_read(monkeypatch, key, page_name,
         agent.read(agent.BY_KEY[key], lambda url: ranger + saved.replace(old, new))
 
 
+def test_a_page_changed_in_part_fails_its_read(monkeypatch) -> None:
+    """What the reader no longer sees would be ended, though the page still lists it."""
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+
+    def place(n: int, tag: str) -> str:
+        return f"<h4>Lock {n} (MP {n})</h4><ul><li><{tag}>Closed</{tag}>, towpath</li></ul>"
+
+    choh = agent.BY_KEY["choh"]
+    few = "".join(place(n, "strong" if n < 3 else "span") for n in range(10))
+    many = "".join(place(n, "strong" if n < 5 else "span") for n in range(10))
+    assert "Lock 9" in agent.read(choh, lambda url: few)
+    with pytest.raises(ValueError):
+        agent.read(choh, lambda url: many)
+    entry = '<div class="zn-alert-list-entry"><h3 class="zn-title">Trail</h3></div>'
+    county = '<div class="alerts-list-paragraph">' + entry + entry.replace("zn-title", "title")
+    with pytest.raises(ValueError):
+        agent.read(agent.BY_KEY["aacounty"], lambda url: county + "</div>")
+
+
 def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() -> None:
     home = '<nav><a href="/parks/upton-hill-regional-park">Upton Hill</a></nav>'
     nova = agent.BY_KEY["nova"]

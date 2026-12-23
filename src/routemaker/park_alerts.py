@@ -166,7 +166,7 @@ def nova_item(url: str, page: str) -> Item | None:
 _CHOH_PLACE = re.compile(r"<h4>(.*?)</h4>", re.S | re.I)
 # A state's line: a list item that opens with a coloured state ("<li><span ...>Closed</span>, ..."),
 # in a paragraph of its own at some places ("<li><p><span ...>Towpath Detour</span>").
-_CHOH_STATE = re.compile(r"<li>\s*(?:<p>\s*)?<span\b", re.I)
+_CHOH_STATE = re.compile(r"<li\b[^>]*>\s*(?:<p\b[^>]*>\s*)?<span\b", re.I)
 _NUMBER = r"(\d+(?:\.\d+)?)"
 _MILES = re.compile(rf"\bMP\s*{_NUMBER}", re.I)
 # A stretch in the words: "Miles 106 - 106.8", "between milepost 84.4 and milepost 89.1".
@@ -176,6 +176,21 @@ _STRETCH = re.compile(
     re.I,
 )
 OPEN = re.compile(r"^\s*open\b", re.I)
+
+
+def choh_stateless(page: str) -> int:
+    """How many of the page's places with a milepost have no state the reader below can see."""
+    places = list(_CHOH_PLACE.finditer(page))
+    ends = [m.start() for m in places[1:]] + [len(page)]
+    return sum(
+        bool(_MILES.search(_text(m.group(1)))) and not _CHOH_STATE.search(page, m.end(), end)
+        for m, end in zip(places, ends, strict=True)
+    )
+
+
+def aacounty_unread(page: str) -> int:
+    """How many of the list's entries have no title the reader below can see."""
+    return len(_AA_ENTRY.findall(page)) - len(aacounty_items(page))
 
 
 def choh_items(page: str) -> list[Item]:
