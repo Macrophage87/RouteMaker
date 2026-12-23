@@ -3981,9 +3981,7 @@ class TestEasyMtbTrails:
         assert body["variant"] == "standard"
         assert body["dials"]["easy_mtb"] is False and body["easy_mtb"] is None
 
-    def test_the_answer_says_the_trail_levels_asked(
-        self, client, facility_segments, router
-    ):
+    def test_the_answer_says_the_trail_levels_asked(self, client, facility_segments, router):
         """The GPX file carries them from the answer (lib/gpxText.ts), so it opens as planned."""
         for asked in ({"mtb_level": 4, "mtb_preferred": 3}, {"mtb_level": 0}, {}):
             router(standard_router())

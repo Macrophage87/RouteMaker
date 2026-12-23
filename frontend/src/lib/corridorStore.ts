@@ -56,7 +56,9 @@ const budget = new ByteBudget();
 
 function indexedDbStore(): RangeStore & { all(): Promise<KeptRange[]> } {
   const db = keptDatabase(CORRIDOR_DB, (made) => void made.createObjectStore("ranges", { keyPath: "key" }));
-  const read = <T>(act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => db("ranges", "readonly", (tx) => resultOf(act(tx.objectStore("ranges"))));
+  function read<T>(act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    return db("ranges", "readonly", (tx) => resultOf(act(tx.objectStore("ranges"))));
+  }
   // A write is done when its transaction completes; a quota error arrives as the transaction's abort.
   const write = (act: (store: IDBObjectStore) => void): Promise<void> =>
     db(
