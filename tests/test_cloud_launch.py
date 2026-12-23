@@ -12,6 +12,8 @@ ends, and never one it did not start.
 from __future__ import annotations
 
 import base64
+import fcntl
+import hashlib
 import json
 import os
 import re
@@ -1692,3 +1694,248 @@ def test_a_failed_rebuild_shows_the_boxs_reason(fake) -> None:
 
     assert done.returncode == 1
     assert "the box says why: wait: the rebuild container was killed for memory (OOM)" in done.stderr
+
+
+# --- send-inputs.sh --restamp and its lock -------------------------------------------------
+
+SEND = REPO / "scripts" / "cloud" / "send-inputs.sh"
+OLD_COMMIT = "a" * 40
+
+# S3 as a folder: FAKE_S3/<bucket>/<key>, and <key>.sha256 for its sha256 metadata. Only the
+# calls the restamp makes; every call is recorded.
+FAKE_S3_AWS = r"""#!/usr/bin/env bash
+printf 'aws %s\n' "$*" >>"$FAKE_DIR/calls.log"
+[ "$1" = --profile ] && shift 2
+path() { local u=${1#s3://}; echo "$FAKE_S3/$u"; }
+case "$1 $2" in
+  "s3 cp")
+    src=$3 dst=$4 meta=""
+    shift 4
+    while [ $# -gt 0 ]; do [ "$1" = --metadata ] && meta=${2#sha256=}; shift; done
+    case "$src" in s3://*) from=$(path "$src"); [ -f "$from" ] || exit 1 ;; *) from=$src ;; esac
+    case "$dst" in
+      s3://*)
+        to=$(path "$dst"); mkdir -p "$(dirname "$to")"; cp "$from" "$to"
+        if [ -n "$meta" ]; then echo "$meta" >"$to.sha256"; else rm -f "$to.sha256"; fi ;;
+      -) cat "$from" ;;
+      *) cp "$from" "$dst" ;;
+    esac ;;
+  "s3api head-object")
+    b="" k=""
+    while [ $# -gt 0 ]; do
+      case "$1" in --bucket) b=$2 ;; --key) k=$2 ;; esac; shift
+    done
+    f="$FAKE_S3/$b/$k"
+    # FAKE_DIR/drop_heads: that many looks at the new run's files get no answer (the Wi-Fi)
+    n=$(cat "$FAKE_DIR/drop_heads" 2>/dev/null || echo 0)
+    case "$k" in *cloud-20261223-map*)
+      [ "$n" -le 0 ] || { echo $((n - 1)) >"$FAKE_DIR/drop_heads"; exit 255; } ;;
+    esac
+    [ -f "$f" ] || exit 254
+    printf '%s\t%s\n' "$(stat -c %s "$f")" "$(cat "$f.sha256" 2>/dev/null || echo None)" ;;
+  *) exit 1 ;;
+esac
+"""
+
+FAKE_SEND_GIT = r"""#!/usr/bin/env bash
+while [ "$1" = -c ] || [ "$1" = -C ]; do shift 2; done
+case "$1" in
+  rev-parse) cat "$FAKE_DIR/head" ;;
+  status) ;;
+  branch) echo "  origin/main" ;;
+  cat-file) [ ! -e "$FAKE_DIR/no_old_commit" ] ;;
+  diff) cat "$FAKE_DIR/changed" 2>/dev/null; true ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+@pytest.fixture
+def s3(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("aws", FAKE_S3_AWS), ("git", FAKE_SEND_GIT)):
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    state = tmp_path / "fake"
+    state.mkdir()
+    (state / "head").write_text(COMMIT + "\n")
+    live = tmp_path / "live"
+    (live / "data").mkdir(parents=True)
+    (live / ".env").write_text(f"DATA_ROOT={live / 'data'}\nRM_COVERAGE_AREAS=dc-baltimore,pittsburgh\n")
+    bucket = tmp_path / "s3" / "bucket"
+    old = bucket / "rebuild-checkpoints" / "transfer" / "cloud-20261222-map" / "in"
+    old.mkdir(parents=True)
+    sums = []
+    for name in ("db.tar", "reference.tar", "elevation.tar", "extracts.tar"):
+        (old / name).write_text(f"the {name} of the old run\n")
+        digest = hashlib.sha256((old / name).read_bytes()).hexdigest()
+        (old / f"{name}.sha256").write_text(digest + "\n")
+        sums.append(f"{digest}  {name}")
+    (old / "MANIFEST.txt").write_text(
+        f"run=cloud-20261222-map\ncommit={OLD_COMMIT}\nbackup=db.tar\nread_at=20261222T030000Z\n"
+        "areas=dc-baltimore,pittsburgh\nratings=abc123\ncreated=20261222T040000Z\n"
+    )
+    sums.append(f"{hashlib.sha256((old / 'MANIFEST.txt').read_bytes()).hexdigest()}  MANIFEST.txt")
+    (old / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+    env = {
+        **os.environ,
+        "HOME": str(tmp_path),
+        "FAKE_DIR": str(state),
+        "FAKE_S3": str(tmp_path / "s3"),
+        "CLOUD_AWS": str(bin_dir / "aws"),
+        "CLOUD_GIT": str(bin_dir / "git"),
+        "CLOUD_SEND_BACKOFF_S": "0",
+        "CLOUD_SEND_TRIES": "2",
+    }
+
+    class S3:
+        root = tmp_path
+        dir = state
+        old_in = old
+        new_in = bucket / "rebuild-checkpoints" / "transfer" / "cloud-20261223-map" / "in"
+
+        def run(self, *args: str):
+            return subprocess.run(
+                ["bash", str(SEND), "--live-dir", str(live), *args],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+
+        def calls(self) -> list[str]:
+            log = state / "calls.log"
+            return log.read_text().splitlines() if log.exists() else []
+
+        def copies_in_s3(self) -> list[str]:
+            return [
+                c for c in self.calls()
+                if c.startswith("aws s3 cp s3://") and c.split()[4].startswith("s3://")
+            ]
+
+    return S3()
+
+
+NEW_URL = "s3://bucket/rebuild-checkpoints/transfer/cloud-20261223-map"
+
+
+def test_restamp_copies_an_old_runs_inputs_with_this_commit_inside_s3(s3) -> None:
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    tests = [line for line in done.stdout.splitlines() if line.startswith("Test ")]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 4" for n in range(1, 5)]
+    assert all(t.endswith("PASS") for t in tests)
+    manifest = (s3.new_in / "MANIFEST.txt").read_text().splitlines()
+    assert f"commit={COMMIT}" in manifest and "run=cloud-20261223-map" in manifest
+    assert "read_at=20261222T030000Z" in manifest and "ratings=abc123" in manifest
+    assert manifest[-1] == "restamped_from=cloud-20261222-map"
+    # SHA256SUMS fits every file, and the box's check (sha256sum -c) passes on the copy
+    check = subprocess.run(
+        ["sha256sum", "--strict", "-c", "SHA256SUMS"], cwd=s3.new_in, capture_output=True, text=True
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+    for name in ("db.tar", "MANIFEST.txt", "SHA256SUMS"):
+        assert (s3.new_in / f"{name}.sha256").exists(), "kept with its sha256, as a send does"
+    # S3 to S3 (nothing from home but the two small files), SHA256SUMS last
+    copies = s3.copies_in_s3()
+    assert len(copies) == 4 and all("--copy-props none" in c for c in copies)
+    puts = [c for c in s3.calls() if c.startswith("aws s3 cp /") and NEW_URL in c]
+    assert [p.split()[3].rsplit("/", 1)[1] for p in puts] == ["MANIFEST.txt", "SHA256SUMS"]
+    assert "sudo" not in done.stdout
+
+
+def test_restamp_again_carries_on_and_copies_nothing_twice(s3) -> None:
+    assert s3.run("--restamp", "cloud-20261222-map", NEW_URL).returncode == 0
+    before = len(s3.calls())
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "holds these inputs already; nothing copied" in done.stdout
+    assert len(s3.copies_in_s3()) == 4, "none since the first"
+    assert len(s3.calls()) > before
+
+
+def test_restamp_is_refused_when_a_migration_changed(s3) -> None:
+    (s3.dir / "changed").write_text("src/core/migrations/0042_new.py\n")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2
+    assert "nothing that shapes the dump changed since run cloud-20261222-map's commit ... FAIL" in (
+        done.stderr
+    )
+    assert "src/core/migrations/0042_new.py" in done.stderr and "send the inputs again" in done.stderr
+    assert not s3.new_in.exists()
+
+
+def test_restamp_is_refused_for_an_old_run_that_was_never_all_sent(s3) -> None:
+    (s3.old_in / "extracts.tar").unlink()
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "extracts.tar is not there" in done.stderr
+    assert not s3.new_in.exists()
+
+
+def test_restamp_is_refused_for_other_areas(s3) -> None:
+    text = (s3.old_in / "MANIFEST.txt").read_text().replace("areas=dc-baltimore,pittsburgh", "areas=dc-baltimore")
+    (s3.old_in / "MANIFEST.txt").write_text(text)
+    sums = (s3.old_in / "SHA256SUMS").read_text().splitlines()
+    sums[-1] = f"{hashlib.sha256(text.encode()).hexdigest()}  MANIFEST.txt"
+    (s3.old_in / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "other areas" in done.stderr
+
+
+def test_restamp_is_refused_onto_a_run_with_other_inputs(s3) -> None:
+    s3.new_in.mkdir(parents=True)
+    (s3.new_in / "SHA256SUMS").write_text("0" * 64 + "  db.tar\n")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "has other inputs already" in done.stderr
+
+
+def test_restamp_without_the_old_commit_here_asks_for_a_fetch(s3) -> None:
+    (s3.dir / "no_old_commit").touch()
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "git fetch first" in done.stderr
+
+
+def test_a_second_send_of_the_same_run_is_refused_at_once(s3) -> None:
+    lock = s3.root / "cloud-runs" / "cloud-20261223-map" / ".send-inputs.lock"
+    lock.parent.mkdir(parents=True)
+    with open(lock, "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "another send-inputs.sh is sending run cloud-20261223-map" in (
+        done.stderr
+    )
+    assert not s3.calls()
+
+
+def test_send_inputs_parses_and_shellcheck_is_clean_when_available() -> None:
+    assert subprocess.run(["bash", "-n", str(SEND)]).returncode == 0
+    if shutil.which("shellcheck"):
+        done = subprocess.run(
+            ["shellcheck", "--severity=warning", str(SEND)], capture_output=True, text=True
+        )
+        assert done.returncode == 0, done.stdout
+
+
+def test_a_look_at_s3_with_no_answer_is_asked_again(s3) -> None:
+    """2026-12-22's send died at "did not arrive" when one look after the upload got no answer."""
+    (s3.dir / "drop_heads").write_text("1")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "no answer from S3 (try 1 of 2)" in done.stdout

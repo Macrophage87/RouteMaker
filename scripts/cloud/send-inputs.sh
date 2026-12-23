@@ -55,6 +55,18 @@
 #   --allow-dirty    send even though the checkout has uncommitted changes to tracked
 #                    files (the box builds the commit, not those changes)
 #   --no-transfer    assemble and checksum the stage, send nothing
+#   --restamp OLD    no dump and no upload: copy run OLD's inputs (OLD is its name, beside
+#                    RUN_URL, or its own RUN_URL) inside S3 to RUN_URL/in/, with MANIFEST.txt's
+#                    run= and commit= lines made this run's and this checkout's (the rest kept,
+#                    read_at among them, plus restamped_from=OLD) and SHA256SUMS made again,
+#                    last. For building a new commit from an old dump without the hours of
+#                    upload. Refused, so the dump is sent again, when anything that shapes the
+#                    dump or the database it restores into differs between OLD's commit and
+#                    this one: any file under a migrations/ folder, scripts/beta/ship-data.sh
+#                    or scripts/cloud/ratings-fingerprint.sql (stricter than needed: a
+#                    migration that leaves the dumped tables alone is refused too). Also
+#                    refused when OLD's areas are not RM_COVERAGE_AREAS, or RUN_URL has inputs
+#                    other than these. Running it again carries it on.
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SUDO [sudo], CLOUD_GIT [git],
 # CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script],
@@ -68,7 +80,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 die() { sf_fail_open; echo "send-inputs: $*" >&2; exit 2; }
 note() { echo "send-inputs: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
-stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir=""
+stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir="" old=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
@@ -76,6 +88,7 @@ while [ $# -gt 0 ]; do
 		--profile) [ $# -ge 2 ] || die "$1 needs a value"; profile=$2; shift 2 ;;
 		--reference-dir) [ $# -ge 2 ] || die "$1 needs a value"; reference_dir=$2; shift 2 ;;
 		--allow-dirty) allow_dirty=1; shift ;;
+		--restamp) [ $# -ge 2 ] || die "$1 needs the old run (its name or RUN_URL)"; old=$2; shift 2 ;;
 		--no-transfer) transfer=0; shift ;;
 		-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 		-*) die "unknown option $1" ;;
@@ -93,6 +106,10 @@ SUDO=${CLOUD_SUDO-sudo}
 GIT=${CLOUD_GIT:-git}
 DOCKER=${CLOUD_DOCKER:-docker}
 aws_() { if [ -n "$profile" ]; then "$AWS" --profile "$profile" "$@"; else "$AWS" "$@"; fi; }
+# One send per run at a time: two would share the stage, its part files and the bucket's copy.
+mkdir -p "$HOME/cloud-runs/$run"
+exec 9>"$HOME/cloud-runs/$run/.send-inputs.lock"
+flock -n 9 || die "another send-inputs.sh is sending run $run; let it end first"
 
 live_dir=$(cd "$live_dir" && pwd) || die "no such directory: $live_dir"
 env_file="$live_dir/.env"
@@ -116,205 +133,7 @@ areas=${areas:-dc-baltimore}
 case "$areas" in *[!a-z,-]*) die "RM_COVERAGE_AREAS in $env_file is not a list of area names" ;; esac
 [ -d "$data_root" ] || die "DATA_ROOT $data_root does not exist"
 
-# The owner's format: the checks numbered (sudo first among them), the run's output kept in
-# ~/cloud-runs/<run>/logs/, and PASSED or FAILED with that log at the end.
-sf_begin send-inputs 9
-sf_log_to "$HOME/cloud-runs/$run/logs/send-inputs-$(date -u +%Y%m%dT%H%M%SZ).log"
-trap 'sf_finish $?' EXIT
-sf_test "sudo, for reading and packing DATA_ROOT"
-sf_sudo_first "reading and packing DATA_ROOT" || die "sudo was not given; nothing was read or sent"
-sf_pass
-# safe.directory: run with sudo, or as another user than the checkout's owner, git refuses
-# the checkout as "dubious ownership" without it.
-git_() { "$GIT" -c safe.directory="$live_dir" -C "$live_dir" "$@"; }
-sf_test "the checkout's commit is clean and pushed (the box clones it)"
-commit=$(git_ rev-parse HEAD) || die "$live_dir is not a git checkout"
-if [ -n "$(git_ status --porcelain --untracked-files=no)" ]; then
-	[ "$allow_dirty" = 1 ] || die "$live_dir has uncommitted changes to tracked files; the box builds commit $commit without them. Commit them, or pass --allow-dirty"
-	note "WARNING: uncommitted changes in $live_dir are not in the box's build"
-fi
-# The box clones from GitHub, so the commit has to be there.
-[ -n "$(git_ branch -r --contains "$commit" 2>/dev/null)" ] ||
-	die "commit $commit is on no remote branch; push it first, or the box cannot check it out"
-sf_pass
-
-sf_test "DATA_ROOT has reference, elevation and extracts"
-for part in reference elevation extracts; do
-	[ -d "$data_root/$part" ] || die "$data_root/$part is missing"
-done
-live_reference="$data_root/reference"
-reference_dir=${reference_dir:-$live_reference}
-[ -d "$reference_dir" ] || die "--reference-dir $reference_dir is not a directory"
-reference_dir=$(cd "$reference_dir" && pwd)
-sf_pass
-
-# The reference folder against the live map. A folder without a count source the live map
-# has builds a map that silently loses those counts (the v0.7.0 staging run: no MDOT SHA
-# counts, so 5,986 busy roads lost their volume step-ups and the narrow-road rule read
-# 421 mi of counted rural roads as uncounted).
-sf_test "the reference folder has every traffic-count source the live map has"
-pguser=$(sed -n 's/^PGUSER=//p' "$env_file" | tail -n1 | tr -d "\"'")
-pgdb=$(sed -n 's/^PGDATABASE=//p' "$env_file" | tail -n1 | tr -d "\"'")
-live_sql() {
-	(cd "$live_dir" && "$DOCKER" compose exec -T postgis psql -U "${pguser:-routemaker}" \
-		-d "${pgdb:-routemaker}" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null)
-}
-has_live=$(live_sql "SELECT to_regclass('live.segment') IS NOT NULL") ||
-	die "could not ask the database whether there is a live map (its message is above; is it running?); the reference folder is checked against the live map's count sources"
-if [ "$has_live" != t ]; then
-	note "no live segment table here (a first deployment?): the reference folder's count sources are not checked against a live map"
-else
-	live_sources=$(live_sql "SELECT DISTINCT volume_source FROM live.segment
-		WHERE volume_source IS NOT NULL AND volume_source <> 'none' ORDER BY 1") ||
-		die "could not read the live map's count sources (its message is above); the reference folder is checked against them"
-	held=$(for f in volume.json roadway.json; do
-		[ ! -e "$reference_dir/$f" ] || $SUDO grep -o '"agency": *"[^"]*"' "$reference_dir/$f" || true
-	done | sed 's/.*"\([^"]*\)"$/\1/' | sort -u)
-	missing=()
-	while IFS= read -r agency; do
-		[ -n "$agency" ] || continue
-		grep -qxF -- "$agency" <<<"$held" || missing+=("$agency")
-	done <<<"$live_sources"
-	[ ${#missing[@]} -eq 0 ] ||
-		die "$reference_dir has no traffic counts from ${missing[*]}, which the live map has; the box would build a map without them. Send the folder the live build read ($live_reference), or reinstall the counts (scripts/install_reference_data.py --volume ...)"
-fi
-sf_pass
-sf_test "the reference folder holds every file the live build read, unchanged"
-# Another folder than the live build's must hold every file the live build read, with
-# the same contents: anything else is an older (or other) copy, and the box would build
-# a different map from it. Newer data goes into DATA_ROOT/reference first.
-if [ "$reference_dir" != "$(cd "$live_reference" && pwd)" ]; then
-	while IFS= read -r -d '' rel; do
-		[ -e "$reference_dir/$rel" ] ||
-			die "$reference_dir has no $rel, which $live_reference (the live build's) has"
-		ours=$($SUDO sha256sum -- "$live_reference/$rel" | cut -d' ' -f1)
-		theirs=$($SUDO sha256sum -- "$reference_dir/$rel" | cut -d' ' -f1)
-		[ "$ours" = "$theirs" ] ||
-			die "$reference_dir/$rel differs from $live_reference/$rel, which the live build read; send the live build's folder, or install the newer data there first"
-	done < <($SUDO find "$live_reference" -type f -printf '%P\0')
-fi
-# The agencies' own stress ratings (pipeline.agency_ratings): the box's rebuild refuses
-# to run without every approved agency in agency-lts.json, so a folder short of one is
-# refused here, before hours of upload and box time (v0.8.0 was built with none and the
-# map carried no agency rating). The list is routemaker.agency_lts.AGENCIES's keys
-# (tests/test_cloud_scripts.py checks they agree).
-sf_pass
-sf_test "agency-lts.json has every approved agency's stress ratings"
-AGENCY_LTS_AGENCIES=(moco ddot mdot-sha)
-agency_lts="$reference_dir/agency-lts.json"
-$SUDO test -s "$agency_lts" ||
-	die "$agency_lts is missing or empty; the box's rebuild refuses to run without it. Install it first: docs/OPERATIONS.md, \"Agency stress ratings (agency-lts.json)\""
-rated=$($SUDO grep -o '"agency": *"[^"]*"' "$agency_lts" | sed 's/.*"\([^"]*\)"$/\1/' | sort -u || true)
-unrated=()
-for agency in "${AGENCY_LTS_AGENCIES[@]}"; do
-	grep -qxF -- "$agency" <<<"$rated" || unrated+=("$agency")
-done
-[ ${#unrated[@]} -eq 0 ] ||
-	die "$agency_lts has no stress ratings from ${unrated[*]}; the box's rebuild refuses to run without them. Reinstall it with all three: docs/OPERATIONS.md, \"Agency stress ratings (agency-lts.json)\""
-# The Scenic layer's agency lines (pipeline.scenic_layer): optional to the rebuild, which
-# only warns without them, so v0.8.0 was built with none and the layer showed no Rustic
-# Road or Scenic Byway (the owner, 2026-10-17: "the rustic roads and exceptional rustic
-# roads from moco aren't there"). Refused here, as agency-lts.json is. The list is
-# routemaker.scenic.SOURCES's keys (tests/test_cloud_scripts.py checks they agree).
-sf_pass
-sf_test "scenic.json has both layers"
-SCENIC_SOURCES=(moco-rustic md-byways)
-scenic_json="$reference_dir/scenic.json"
-$SUDO test -s "$scenic_json" ||
-	die "$scenic_json is missing or empty; the map would have no Rustic Roads or Scenic Byways. Install it first: docs/OPERATIONS.md, \"The Scenic layer (v0.8.0)\""
-designated=$($SUDO grep -o '"source": *"[^"]*"' "$scenic_json" | sed 's/.*"\([^"]*\)"$/\1/' | sort -u || true)
-undesignated=()
-for source in "${SCENIC_SOURCES[@]}"; do
-	grep -qxF -- "$source" <<<"$designated" || undesignated+=("$source")
-done
-[ ${#undesignated[@]} -eq 0 ] ||
-	die "$scenic_json has no lines from ${undesignated[*]}; reinstall it with both layers: docs/OPERATIONS.md, \"The Scenic layer (v0.8.0)\""
-
-# The popular bike corridors' trip counts (pipeline.bikeshare_corridors): optional to the
-# rebuild, which only warns without them, as the Scenic layer's were. Refused here so a map is
-# never built with no popular corridors but the named ones.
-sf_pass
-sf_test "bikeshare-trips.json is there"
-bikeshare_trips="$reference_dir/bikeshare-trips.json"
-$SUDO test -s "$bikeshare_trips" ||
-	die "$bikeshare_trips is missing or empty; the map would draw only the named corridors as popular. Install it first: docs/OPERATIONS.md, \"Popular bike corridors (v0.11.0)\""
-
-sf_pass
-[ -n "$stage" ] || stage="$HOME/cloud-runs/$run/in"
-# Checked before anything is created, so a mistaken --stage never writes into DATA_ROOT.
-sf_test "--stage is outside DATA_ROOT and the checkout"
-stage=$(realpath -m "$stage")
-case "$stage/" in
-	"$(realpath -m "$data_root")"/* | "$(realpath -m "$live_dir")"/*)
-		die "--stage $stage is inside DATA_ROOT or the checkout; put it elsewhere" ;;
-esac
-sf_pass
-backup=db.tar
-# A stage this run finished before (a drop, a PC restart) is kept as long as it matches its
-# SHA256SUMS: a new dump would move the ratings freeze. Anything else is dumped again.
-stage_files="MANIFEST.txt db.tar elevation.tar extracts.tar reference.tar" # as LC_ALL=C sorts them
-reuse=0
-if [ -s "$stage/SHA256SUMS" ] || [ -e "$stage/MANIFEST.txt" ] || compgen -G "$stage/*.tar" >/dev/null; then
-	if [ "$(awk '{print $2}' "$stage/SHA256SUMS" 2>/dev/null | LC_ALL=C sort | xargs)" = "$stage_files" ] &&
-		grep -qx "run=$run" "$stage/MANIFEST.txt" 2>/dev/null &&
-		(cd "$stage" && sha256sum --quiet --strict -c SHA256SUMS) >/dev/null 2>&1; then
-		reuse=1
-	else
-		note "the stage in $stage is unfinished or does not match its SHA256SUMS: dumping again"
-	fi
-fi
-if [ "$reuse" = 1 ]; then
-	read_at=$(sed -n 's/^read_at=//p' "$stage/MANIFEST.txt" | tail -n1)
-	grep -qx "commit=$commit" "$stage/MANIFEST.txt" && grep -qx "areas=$areas" "$stage/MANIFEST.txt" ||
-		die "the stage in $stage was dumped at another commit or for other areas; check that commit out to carry the run on, or name a new run"
-	note "keeping the stage dumped at $read_at (it matches its SHA256SUMS): no new dump"
-else
-	mkdir -p "$stage"
-	rm -rf "$stage/db-bundle"
-	rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SHA256SUMS"
-
-	# Not the nightly backup: that keeps accounts, Homes and the audit log for a restore here,
-	# and none of them belongs in the cloud. The rebuild reads none of them either (it reads the
-	# approved overrides and the segment tables). Taken before the dump starts, so an override
-	# approved while it runs counts as later than the copy (import_cloud_build lists those).
-	# The ratings' fingerprint first, for the same reason: import-result.sh --approve-beta compares it.
-	ratings=$(live_sql "$(cat "$here/ratings-fingerprint.sql")") ||
-		{ note "WARNING: could not read the ratings' fingerprint; the beta's go will compare times only"; ratings=""; }
-	read_at=$(date -u +%Y%m%dT%H%M%SZ)
-	note "dumping the database without identities (scripts/beta/ship-data.sh's db part), commit $commit"
-	(umask 077 && "${CLOUD_SHIP_DATA:-$here/../beta/ship-data.sh}" --live-dir "$live_dir" --stage "$stage/db-bundle" \
-		--no-transfer --without tiles --without elevation --without basemap --without photon \
-		--without transit --without frontend) ||
-		die "ship-data.sh made no database dump (its message is above)"
-	[ -s "$stage/db-bundle/db/routemaker.dump" ] || die "ship-data.sh staged no db/routemaker.dump"
-	(umask 077 && tar -C "$stage/db-bundle" -cf "$stage/$backup" db)
-	rm -rf "$stage/db-bundle"
-	note "packing reference (from $reference_dir)"
-	# Always packed as reference/, whichever folder it came from.
-	$SUDO tar -C "$reference_dir" --sort=name --numeric-owner --transform 's,^\.,reference,' -cf "$stage/reference.tar" .
-	$SUDO chown "$(id -u):$(id -g)" "$stage/reference.tar" 2>/dev/null || true
-	for part in elevation extracts; do
-		note "packing $part"
-		$SUDO tar -C "$data_root" --sort=name --numeric-owner -cf "$stage/$part.tar" "$part"
-		$SUDO chown "$(id -u):$(id -g)" "$stage/$part.tar" 2>/dev/null || true
-	done
-	{
-		echo "run=$run"
-		echo "commit=$commit"
-		echo "backup=$(basename "$backup")"
-		echo "read_at=$read_at"
-		echo "areas=$areas"
-		[ -z "$ratings" ] || echo "ratings=$ratings"
-		echo "created=$(date -u +%Y%m%dT%H%M%SZ)"
-	} >"$stage/MANIFEST.txt"
-	(cd "$stage" && sha256sum -- "$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt >SHA256SUMS)
-	note "staged in $stage: $(du -sh "$stage" | cut -f1)"
-fi
-
-if [ "$transfer" = 0 ]; then
-	note "--no-transfer: nothing sent"
-	exit 0
-fi
+# --- sending: every S3 call is tried again; used by the send and by --restamp ----------
 # Sturdy against a dropped network and a PC restart (2026-12-22: the Wi-Fi dropped part way,
 # twice, and the PC restarted). The old checksums go first, so a folder whose upload stops
 # part way has no SHA256SUMS and the box refuses it. Then each file: skipped when the bucket
@@ -332,11 +151,19 @@ PART_BYTES=${CLOUD_SEND_PART_BYTES:-16777216}
 [[ "$PART_BYTES" =~ ^[1-9][0-9]*$ ]] || die "CLOUD_SEND_PART_BYTES must be a whole number"
 bucket=${url#s3://}; bucket=${bucket%%/*}
 key=${url#s3://"$bucket"/}/in
-uploads=$stage/.uploads # pieces of the dump: private
-mkdir -p "$uploads" && chmod 700 "$uploads"
-there() { # name size sha256: the bucket holds this very file
-	[ "$(aws_ s3api head-object --bucket "$bucket" --key "$key/$1" \
-		--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null)" = "$2	$3" ]
+there() { # name size sha256: the bucket holds this very file (asked again while S3 gives no answer)
+	local got rc try=1 wait=$BACKOFF_S
+	while :; do
+		rc=0
+		got=$(aws_ s3api head-object --bucket "$bucket" --key "$key/$1" \
+			--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null) || rc=$?
+		[ "$rc" = 255 ] && [ "$try" -lt "$TRIES" ] || break
+		note "checking $1: no answer from S3 (try $try of $TRIES); trying again in ${wait}s"
+		sleep "$wait"
+		try=$((try + 1)) wait=$((wait * 2))
+		[ "$wait" -le "$BACKOFF_MAX_S" ] || wait=$BACKOFF_MAX_S
+	done
+	[ "$rc" = 0 ] && [ "$got" = "$2	$3" ]
 }
 retried() { # what command...: up to $TRIES tries
 	local what=$1 try=1 wait=$BACKOFF_S
@@ -465,6 +292,300 @@ send_one() { # name
 			die "$1 did not arrive after $TRIES tries. Run the same command again to carry on"
 	fi
 }
+# safe.directory: run with sudo, or as another user than the checkout's owner, git refuses
+# the checkout as "dubious ownership" without it.
+git_() { "$GIT" -c safe.directory="$live_dir" -C "$live_dir" "$@"; }
+check_commit() { # sets commit: this checkout's, clean and on GitHub
+	commit=$(git_ rev-parse HEAD) || die "$live_dir is not a git checkout"
+	if [ -n "$(git_ status --porcelain --untracked-files=no)" ]; then
+		[ "$allow_dirty" = 1 ] || die "$live_dir has uncommitted changes to tracked files; the box builds commit $commit without them. Commit them, or pass --allow-dirty"
+		note "WARNING: uncommitted changes in $live_dir are not in the box's build"
+	fi
+	# The box clones from GitHub, so the commit has to be there.
+	[ -n "$(git_ branch -r --contains "$commit" 2>/dev/null)" ] ||
+		die "commit $commit is on no remote branch; push it first, or the box cannot check it out"
+}
+stage_files="MANIFEST.txt db.tar elevation.tar extracts.tar reference.tar" # as LC_ALL=C sorts them
+
+# --- --restamp: an old run's dump, this commit, no upload ---------------------------------
+if [ -n "$old" ]; then
+	case "$old" in s3://*) old_url=${old%/} ;; *) old_url=${url%/*}/$old ;; esac
+	old_run=${old_url##*/}
+	[[ "$old_run" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] && [ "$old_url" != "$url" ] ||
+		die "--restamp takes another run than $run (its name or RUN_URL), not $old"
+	obucket=${old_url#s3://}; obucket=${obucket%%/*}
+	okey=${old_url#s3://"$obucket"/}/in
+	sf_begin send-inputs 4
+	sf_log_to "$HOME/cloud-runs/$run/logs/send-inputs-restamp-$(date -u +%Y%m%dT%H%M%SZ).log"
+	trap 'sf_finish $?' EXIT
+	stage="$HOME/cloud-runs/$run/restamp" # MANIFEST.txt and SHA256SUMS only
+	mkdir -p "$stage"
+	sf_test "the checkout's commit is clean and pushed (the box clones it)"
+	check_commit
+	sf_pass
+	sf_test "run $old_run's inputs are all in S3"
+	retried "reading $old_run's SHA256SUMS" aws_ s3 cp "$old_url/in/SHA256SUMS" "$stage/old-SHA256SUMS" --only-show-errors ||
+		die "cannot read $old_url/in/SHA256SUMS: run $old_run's inputs were never all sent"
+	retried "reading $old_run's MANIFEST.txt" aws_ s3 cp "$old_url/in/MANIFEST.txt" "$stage/old-MANIFEST.txt" --only-show-errors ||
+		die "cannot read $old_url/in/MANIFEST.txt"
+	[ "$(awk '{print $2}' "$stage/old-SHA256SUMS" | LC_ALL=C sort | xargs)" = "$stage_files" ] ||
+		die "$old_url/in/SHA256SUMS does not name exactly $stage_files"
+	[ "$(awk '$2 == "MANIFEST.txt" {print $1}' "$stage/old-SHA256SUMS")" = "$(sha256sum <"$stage/old-MANIFEST.txt" | cut -d' ' -f1)" ] ||
+		die "$old_url/in/MANIFEST.txt is not the one its SHA256SUMS names"
+	declare -A old_size=()
+	while read -r sum name; do
+		[ "$name" != MANIFEST.txt ] || continue
+		got=$(aws_ s3api head-object --bucket "$obucket" --key "$okey/$name" \
+			--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null) ||
+			die "$old_url/in/$name is not there"
+		[ "${got#*	}" = None ] || [ "${got#*	}" = "$sum" ] ||
+			die "$old_url/in/$name is not the file its SHA256SUMS names"
+		old_size[$name]=${got%%	*}
+	done <"$stage/old-SHA256SUMS"
+	old_commit=$(sed -n 's/^commit=//p' "$stage/old-MANIFEST.txt" | tail -n1)
+	[[ "$old_commit" =~ ^[0-9a-f]{40}$ ]] || die "$old_url/in/MANIFEST.txt names no commit"
+	[ "$(sed -n 's/^areas=//p' "$stage/old-MANIFEST.txt" | tail -n1)" = "$areas" ] ||
+		die "run $old_run was dumped for other areas than RM_COVERAGE_AREAS ($areas); send the inputs again"
+	sf_pass
+	# The dump restores into this commit's database: refused when anything that shapes the
+	# dump or that database changed in between (any migration: stricter than needed).
+	sf_test "nothing that shapes the dump changed since run $old_run's commit"
+	git_ cat-file -e "$old_commit^{commit}" 2>/dev/null ||
+		die "this checkout does not have $old_commit, run $old_run's commit; git fetch first"
+	changed=$(git_ diff --name-only "$old_commit" "$commit" -- ':(glob)**/migrations/**' \
+		scripts/beta/ship-data.sh scripts/cloud/ratings-fingerprint.sql) ||
+		die "git could not compare $old_commit with $commit"
+	[ -z "$changed" ] ||
+		die "these changed since run $old_run's dump: $(xargs <<<"$changed"). Its dump may not fit this commit; send the inputs again (a new dump): scripts/cloud/send-inputs.sh $url"
+	sf_pass
+	{
+		sed -e "s/^run=.*/run=$run/" -e "s/^commit=.*/commit=$commit/" -e '/^restamped_from=/d' "$stage/old-MANIFEST.txt"
+		echo "restamped_from=$old_run"
+	} >"$stage/MANIFEST.txt"
+	new_sum=$(sha256sum <"$stage/MANIFEST.txt" | cut -d' ' -f1)
+	awk -v s="$new_sum" '$2 == "MANIFEST.txt" {print s "  " $2; next} {print}' \
+		"$stage/old-SHA256SUMS" >"$stage/SHA256SUMS"
+	sf_test "$url/in/ holds no other inputs"
+	rc=0
+	aws_ s3 cp "$url/in/SHA256SUMS" "$stage/new-SHA256SUMS" --only-show-errors 2>/dev/null || rc=$?
+	if [ "$rc" = 0 ]; then
+		cmp -s "$stage/new-SHA256SUMS" "$stage/SHA256SUMS" ||
+			die "$url/in/ has other inputs already; name another run"
+		sf_pass
+		note "$url/in/ holds these inputs already; nothing copied"
+		exit 0
+	fi
+	sf_pass
+	note "copying run $old_run's inputs inside S3 to $url/in/ (nothing is uploaded from here)"
+	copy_one() { # name sha256 size
+		aws_ s3 cp "$old_url/in/$1" "$url/in/$1" --copy-props none --metadata "sha256=$2" \
+			--only-show-errors && there "$1" "$3" "$2"
+	}
+	while read -r sum name; do
+		[ "$name" != MANIFEST.txt ] || continue
+		if there "$name" "${old_size[$name]}" "$sum"; then note "$name: already copied, skipped"; continue; fi
+		retried "copying $name" copy_one "$name" "$sum" "${old_size[$name]}" ||
+			die "$name was not copied after $TRIES tries. Run the same command again to carry on"
+	done <"$stage/SHA256SUMS"
+	for name in MANIFEST.txt SHA256SUMS; do # SHA256SUMS last: the folder is whole from then on
+		retried "sending $name" put "$name" "$(stat -c %s "$stage/$name")" "$(sha256sum <"$stage/$name" | cut -d' ' -f1)" ||
+			die "$name did not arrive after $TRIES tries. Run the same command again to carry on"
+	done
+	note "restamped: $url/in/ holds run $old_run's dump (read_at $(sed -n 's/^read_at=//p' "$stage/MANIFEST.txt" | tail -n1)) for commit $commit"
+	note "next: scripts/cloud/launch.sh --no-send [options] $url"
+	exit 0
+fi
+
+# The owner's format: the checks numbered (sudo first among them), the run's output kept in
+# ~/cloud-runs/<run>/logs/, and PASSED or FAILED with that log at the end.
+sf_begin send-inputs 9
+sf_log_to "$HOME/cloud-runs/$run/logs/send-inputs-$(date -u +%Y%m%dT%H%M%SZ).log"
+trap 'sf_finish $?' EXIT
+sf_test "sudo, for reading and packing DATA_ROOT"
+sf_sudo_first "reading and packing DATA_ROOT" || die "sudo was not given; nothing was read or sent"
+sf_pass
+sf_test "the checkout's commit is clean and pushed (the box clones it)"
+check_commit
+sf_pass
+
+sf_test "DATA_ROOT has reference, elevation and extracts"
+for part in reference elevation extracts; do
+	[ -d "$data_root/$part" ] || die "$data_root/$part is missing"
+done
+live_reference="$data_root/reference"
+reference_dir=${reference_dir:-$live_reference}
+[ -d "$reference_dir" ] || die "--reference-dir $reference_dir is not a directory"
+reference_dir=$(cd "$reference_dir" && pwd)
+sf_pass
+
+# The reference folder against the live map. A folder without a count source the live map
+# has builds a map that silently loses those counts (the v0.7.0 staging run: no MDOT SHA
+# counts, so 5,986 busy roads lost their volume step-ups and the narrow-road rule read
+# 421 mi of counted rural roads as uncounted).
+sf_test "the reference folder has every traffic-count source the live map has"
+pguser=$(sed -n 's/^PGUSER=//p' "$env_file" | tail -n1 | tr -d "\"'")
+pgdb=$(sed -n 's/^PGDATABASE=//p' "$env_file" | tail -n1 | tr -d "\"'")
+live_sql() {
+	(cd "$live_dir" && "$DOCKER" compose exec -T postgis psql -U "${pguser:-routemaker}" \
+		-d "${pgdb:-routemaker}" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null)
+}
+has_live=$(live_sql "SELECT to_regclass('live.segment') IS NOT NULL") ||
+	die "could not ask the database whether there is a live map (its message is above; is it running?); the reference folder is checked against the live map's count sources"
+if [ "$has_live" != t ]; then
+	note "no live segment table here (a first deployment?): the reference folder's count sources are not checked against a live map"
+else
+	live_sources=$(live_sql "SELECT DISTINCT volume_source FROM live.segment
+		WHERE volume_source IS NOT NULL AND volume_source <> 'none' ORDER BY 1") ||
+		die "could not read the live map's count sources (its message is above); the reference folder is checked against them"
+	held=$(for f in volume.json roadway.json; do
+		[ ! -e "$reference_dir/$f" ] || $SUDO grep -o '"agency": *"[^"]*"' "$reference_dir/$f" || true
+	done | sed 's/.*"\([^"]*\)"$/\1/' | sort -u)
+	missing=()
+	while IFS= read -r agency; do
+		[ -n "$agency" ] || continue
+		grep -qxF -- "$agency" <<<"$held" || missing+=("$agency")
+	done <<<"$live_sources"
+	[ ${#missing[@]} -eq 0 ] ||
+		die "$reference_dir has no traffic counts from ${missing[*]}, which the live map has; the box would build a map without them. Send the folder the live build read ($live_reference), or reinstall the counts (scripts/install_reference_data.py --volume ...)"
+fi
+sf_pass
+sf_test "the reference folder holds every file the live build read, unchanged"
+# Another folder than the live build's must hold every file the live build read, with
+# the same contents: anything else is an older (or other) copy, and the box would build
+# a different map from it. Newer data goes into DATA_ROOT/reference first.
+if [ "$reference_dir" != "$(cd "$live_reference" && pwd)" ]; then
+	while IFS= read -r -d '' rel; do
+		[ -e "$reference_dir/$rel" ] ||
+			die "$reference_dir has no $rel, which $live_reference (the live build's) has"
+		ours=$($SUDO sha256sum -- "$live_reference/$rel" | cut -d' ' -f1)
+		theirs=$($SUDO sha256sum -- "$reference_dir/$rel" | cut -d' ' -f1)
+		[ "$ours" = "$theirs" ] ||
+			die "$reference_dir/$rel differs from $live_reference/$rel, which the live build read; send the live build's folder, or install the newer data there first"
+	done < <($SUDO find "$live_reference" -type f -printf '%P\0')
+fi
+# The agencies' own stress ratings (pipeline.agency_ratings): the box's rebuild refuses
+# to run without every approved agency in agency-lts.json, so a folder short of one is
+# refused here, before hours of upload and box time (v0.8.0 was built with none and the
+# map carried no agency rating). The list is routemaker.agency_lts.AGENCIES's keys
+# (tests/test_cloud_scripts.py checks they agree).
+sf_pass
+sf_test "agency-lts.json has every approved agency's stress ratings"
+AGENCY_LTS_AGENCIES=(moco ddot mdot-sha)
+agency_lts="$reference_dir/agency-lts.json"
+$SUDO test -s "$agency_lts" ||
+	die "$agency_lts is missing or empty; the box's rebuild refuses to run without it. Install it first: docs/OPERATIONS.md, \"Agency stress ratings (agency-lts.json)\""
+rated=$($SUDO grep -o '"agency": *"[^"]*"' "$agency_lts" | sed 's/.*"\([^"]*\)"$/\1/' | sort -u || true)
+unrated=()
+for agency in "${AGENCY_LTS_AGENCIES[@]}"; do
+	grep -qxF -- "$agency" <<<"$rated" || unrated+=("$agency")
+done
+[ ${#unrated[@]} -eq 0 ] ||
+	die "$agency_lts has no stress ratings from ${unrated[*]}; the box's rebuild refuses to run without them. Reinstall it with all three: docs/OPERATIONS.md, \"Agency stress ratings (agency-lts.json)\""
+# The Scenic layer's agency lines (pipeline.scenic_layer): optional to the rebuild, which
+# only warns without them, so v0.8.0 was built with none and the layer showed no Rustic
+# Road or Scenic Byway (the owner, 2026-10-17: "the rustic roads and exceptional rustic
+# roads from moco aren't there"). Refused here, as agency-lts.json is. The list is
+# routemaker.scenic.SOURCES's keys (tests/test_cloud_scripts.py checks they agree).
+sf_pass
+sf_test "scenic.json has both layers"
+SCENIC_SOURCES=(moco-rustic md-byways)
+scenic_json="$reference_dir/scenic.json"
+$SUDO test -s "$scenic_json" ||
+	die "$scenic_json is missing or empty; the map would have no Rustic Roads or Scenic Byways. Install it first: docs/OPERATIONS.md, \"The Scenic layer (v0.8.0)\""
+designated=$($SUDO grep -o '"source": *"[^"]*"' "$scenic_json" | sed 's/.*"\([^"]*\)"$/\1/' | sort -u || true)
+undesignated=()
+for source in "${SCENIC_SOURCES[@]}"; do
+	grep -qxF -- "$source" <<<"$designated" || undesignated+=("$source")
+done
+[ ${#undesignated[@]} -eq 0 ] ||
+	die "$scenic_json has no lines from ${undesignated[*]}; reinstall it with both layers: docs/OPERATIONS.md, \"The Scenic layer (v0.8.0)\""
+
+# The popular bike corridors' trip counts (pipeline.bikeshare_corridors): optional to the
+# rebuild, which only warns without them, as the Scenic layer's were. Refused here so a map is
+# never built with no popular corridors but the named ones.
+sf_pass
+sf_test "bikeshare-trips.json is there"
+bikeshare_trips="$reference_dir/bikeshare-trips.json"
+$SUDO test -s "$bikeshare_trips" ||
+	die "$bikeshare_trips is missing or empty; the map would draw only the named corridors as popular. Install it first: docs/OPERATIONS.md, \"Popular bike corridors (v0.11.0)\""
+
+sf_pass
+[ -n "$stage" ] || stage="$HOME/cloud-runs/$run/in"
+# Checked before anything is created, so a mistaken --stage never writes into DATA_ROOT.
+sf_test "--stage is outside DATA_ROOT and the checkout"
+stage=$(realpath -m "$stage")
+case "$stage/" in
+	"$(realpath -m "$data_root")"/* | "$(realpath -m "$live_dir")"/*)
+		die "--stage $stage is inside DATA_ROOT or the checkout; put it elsewhere" ;;
+esac
+sf_pass
+backup=db.tar
+# A stage this run finished before (a drop, a PC restart) is kept as long as it matches its
+# SHA256SUMS: a new dump would move the ratings freeze. Anything else is dumped again.
+reuse=0
+if [ -s "$stage/SHA256SUMS" ] || [ -e "$stage/MANIFEST.txt" ] || compgen -G "$stage/*.tar" >/dev/null; then
+	if [ "$(awk '{print $2}' "$stage/SHA256SUMS" 2>/dev/null | LC_ALL=C sort | xargs)" = "$stage_files" ] &&
+		grep -qx "run=$run" "$stage/MANIFEST.txt" 2>/dev/null &&
+		(cd "$stage" && sha256sum --quiet --strict -c SHA256SUMS) >/dev/null 2>&1; then
+		reuse=1
+	else
+		note "the stage in $stage is unfinished or does not match its SHA256SUMS: dumping again"
+	fi
+fi
+if [ "$reuse" = 1 ]; then
+	read_at=$(sed -n 's/^read_at=//p' "$stage/MANIFEST.txt" | tail -n1)
+	grep -qx "commit=$commit" "$stage/MANIFEST.txt" && grep -qx "areas=$areas" "$stage/MANIFEST.txt" ||
+		die "the stage in $stage was dumped at another commit or for other areas; check that commit out to carry the run on, or name a new run"
+	note "keeping the stage dumped at $read_at (it matches its SHA256SUMS): no new dump"
+else
+	mkdir -p "$stage"
+	rm -rf "$stage/db-bundle"
+	rm -f "$stage"/routemaker-*.dump "$stage"/*.tar "$stage/MANIFEST.txt" "$stage/SHA256SUMS"
+
+	# Not the nightly backup: that keeps accounts, Homes and the audit log for a restore here,
+	# and none of them belongs in the cloud. The rebuild reads none of them either (it reads the
+	# approved overrides and the segment tables). Taken before the dump starts, so an override
+	# approved while it runs counts as later than the copy (import_cloud_build lists those).
+	# The ratings' fingerprint first, for the same reason: import-result.sh --approve-beta compares it.
+	ratings=$(live_sql "$(cat "$here/ratings-fingerprint.sql")") ||
+		{ note "WARNING: could not read the ratings' fingerprint; the beta's go will compare times only"; ratings=""; }
+	read_at=$(date -u +%Y%m%dT%H%M%SZ)
+	note "dumping the database without identities (scripts/beta/ship-data.sh's db part), commit $commit"
+	(umask 077 && "${CLOUD_SHIP_DATA:-$here/../beta/ship-data.sh}" --live-dir "$live_dir" --stage "$stage/db-bundle" \
+		--no-transfer --without tiles --without elevation --without basemap --without photon \
+		--without transit --without frontend) ||
+		die "ship-data.sh made no database dump (its message is above)"
+	[ -s "$stage/db-bundle/db/routemaker.dump" ] || die "ship-data.sh staged no db/routemaker.dump"
+	(umask 077 && tar -C "$stage/db-bundle" -cf "$stage/$backup" db)
+	rm -rf "$stage/db-bundle"
+	note "packing reference (from $reference_dir)"
+	# Always packed as reference/, whichever folder it came from.
+	$SUDO tar -C "$reference_dir" --sort=name --numeric-owner --transform 's,^\.,reference,' -cf "$stage/reference.tar" .
+	$SUDO chown "$(id -u):$(id -g)" "$stage/reference.tar" 2>/dev/null || true
+	for part in elevation extracts; do
+		note "packing $part"
+		$SUDO tar -C "$data_root" --sort=name --numeric-owner -cf "$stage/$part.tar" "$part"
+		$SUDO chown "$(id -u):$(id -g)" "$stage/$part.tar" 2>/dev/null || true
+	done
+	{
+		echo "run=$run"
+		echo "commit=$commit"
+		echo "backup=$(basename "$backup")"
+		echo "read_at=$read_at"
+		echo "areas=$areas"
+		[ -z "$ratings" ] || echo "ratings=$ratings"
+		echo "created=$(date -u +%Y%m%dT%H%M%SZ)"
+	} >"$stage/MANIFEST.txt"
+	(cd "$stage" && sha256sum -- "$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt >SHA256SUMS)
+	note "staged in $stage: $(du -sh "$stage" | cut -f1)"
+fi
+
+if [ "$transfer" = 0 ]; then
+	note "--no-transfer: nothing sent"
+	exit 0
+fi
+uploads=$stage/.uploads # pieces of the dump: private
+mkdir -p "$uploads" && chmod 700 "$uploads"
 names=("$backup" reference.tar elevation.tar extracts.tar MANIFEST.txt)
 all_there=1
 for name in "${names[@]}" SHA256SUMS; do
