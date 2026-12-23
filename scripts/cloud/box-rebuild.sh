@@ -572,7 +572,7 @@ done_already restore || [ -f "$work/in/$backup" ] || die "MANIFEST.txt names $ba
 # and inputs' tars, tens of GB, every byte of it in S3) goes now, before this run's build
 # writes its own, rather than after this run has uploaded: the disk is fullest mid-run, and
 # 2026-12-18's run ended at 105.8 of 155 GB with the next build ~40% larger
-# (reports/build-memory-2026-12-22). The dumps stay until step prune, as before.
+# (the build memory review, 2026-12-22). The dumps stay until step prune, as before.
 parent=${url%/*}
 prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
 other_read_at() {

@@ -3457,8 +3457,8 @@ same share one dict (`extract.TagSets`, a few thousand distinct sets for million
 ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
 (`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
 writers, the whole write step adds about 0.35 KB a way over what the rebuild already
-holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22,
-reports/build-memory-2026-12-22/inject-tags); not yet measured on a box.
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22); not yet
+measured on a box.
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -4343,8 +4343,7 @@ Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-ye
 
 The 2026-12-22 extent (the owner: "the rest of Virginia, including the parts of the map that
 would share a square with West Virginia and the Delmarva peninsula", "All of the delmarva
-peninsula", and of all of West Virginia "Let's do that then"; coverage map
-/mnt/project-files/plans/virginia-rest/coverage-all-wv.png). Three files, each off until its
+peninsula", and of all of West Virginia "Let's do that then"). Three files, each off until its
 first map is built:
 
 - `virginia-rest.json` (VA): the rest of Virginia, four boxes (the strip below 37.1 from
@@ -4363,11 +4362,11 @@ first map is built:
 Turned on together, by name, only with a map built from them:
 `RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware`
 (with `southwest-florida` too where served). Until then the code changes nothing served. The outlines are drawn by
-/mnt/project-files/plans/virginia-rest/draw_outlines.py from the Census 2023 state file, each
+`scripts/areas/draw_outlines.py` from the Census 2023 state file, each
 less the ones before it, so none overlap. As for the other joined areas, rerun
 `install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
 contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
-Not yet built: closure sources and the rest of their 311 sites (plans/virginia-rest/RESEARCH.md).
+Not yet built: closure sources and the rest of their 311 sites.
 
 Each area's state road layers are fetched once per box (the owner's go per download), with a new
 `--out-dir`, and installed with the other street layers in one run of `install_reference_data.py`
