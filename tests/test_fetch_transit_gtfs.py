@@ -3,11 +3,15 @@ README keeps the rows of the feeds not fetched this time (review pipeline-2, TB-
 
 from __future__ import annotations
 
+import http.server
 import importlib.util
 import io
 import sys
+import threading
 import zipfile
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -74,8 +78,6 @@ def test_the_readme_keeps_the_rows_of_feeds_not_fetched_this_time(tmp_path, monk
 def test_a_refused_request_says_its_status_and_is_not_asked_again(monkeypatch) -> None:
     import urllib.error
 
-    import pytest
-
     asked, slept = [], []
 
     def refuse(code):
@@ -97,3 +99,51 @@ def test_a_refused_request_says_its_status_and_is_not_asked_again(monkeypatch) -
     with pytest.raises(RuntimeError, match=r"HTTP 503$"):
         fetch_gtfs.fetch("https://example.test/feed.zip", {})
     assert len(asked) == fetch_gtfs.RETRIES and slept == [5, 10]
+
+
+@pytest.fixture
+def two_hosts(monkeypatch):
+    """Two addresses here: the first sends /away to the second and /near to itself. Answers the
+    first's address and the headers each request that was answered came with."""
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    seen, servers = [], []
+
+    class Host(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            to = {"/away": servers[-1], "/near": servers[0]}.get(self.path)
+            if to is None:
+                seen.append(dict(self.headers))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(GOOD)
+                return
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{to.server_port}/feed.zip")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    for _host in range(2):
+        servers.append(http.server.ThreadingHTTPServer(("127.0.0.1", 0), Host))
+        threading.Thread(target=servers[-1].serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{servers[0].server_port}", seen
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_key_never_follows_a_redirect_to_another_host(two_hosts) -> None:
+    host, seen = two_hosts
+    with pytest.raises(RuntimeError, match="a redirect to another host was refused"):
+        fetch_gtfs.fetch(f"{host}/away", {"api_key": "not-a-real-key"})
+    assert seen == []
+    assert fetch_gtfs.fetch(f"{host}/near", {"api_key": "not-a-real-key"}) == GOOD
+    assert fetch_gtfs.fetch(f"{host}/away", {}) == GOOD, "a feed with no key goes where it is sent"
+
+
+def test_a_download_over_the_limit_is_refused(two_hosts, monkeypatch) -> None:
+    host, _seen = two_hosts
+    monkeypatch.setattr(fetch_gtfs, "MAX_BYTES", len(GOOD) - 1)
+    with pytest.raises(RuntimeError, match="it is over"):
+        fetch_gtfs.fetch(f"{host}/feed.zip", {})

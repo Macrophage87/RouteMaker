@@ -69,6 +69,9 @@ STALE_AFTER = {
     # it has missed a night's run, and the re-rate agent's list is stale.
     "check_rated_facts": 2 * 24 * 60 * 60,
     "check_junction_facts": 2 * 24 * 60 * 60,
+    # The transit timetables, a tick a night that succeeds without work for two nights after a
+    # refresh: eight days is a refresh about ten days old.
+    "refresh_transit_schedule": 8 * 24 * 60 * 60,
 }
 
 # How long a run row is kept. The five-minute tasks alone write about 105,000

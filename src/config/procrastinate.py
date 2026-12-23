@@ -135,6 +135,13 @@ RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
 JUNCTION_FACTS_CHECK_CRON = "51 8 * * *"
 JUNCTION_FACTS_CHECK_TIMEOUT_S = 45 * 60
 
+# The transit timetables (core.transit_refresh): once a night, 05:17 UTC (just after midnight in
+# Washington), where a tick does the work only if the last refresh is three days old. Over before
+# the facts check at 06:05 and the backup at 07:00. The refresh starts no feed after 15 minutes
+# (`BUDGET_S` there); this is the backstop.
+TRANSIT_REFRESH_CRON = "17 5 * * *"
+TRANSIT_REFRESH_TIMEOUT_S = 28 * 60
+
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
 SAVED_ROUTE_CLOSURES_CRON = "7-59/15 * * * *"
@@ -1380,6 +1387,27 @@ def check_junction_facts(timestamp: int) -> None:
             check, JUNCTION_FACTS_CHECK_TIMEOUT_S, "check_junction_facts"
         )
         row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=TRANSIT_REFRESH_CRON)
+@app.task(
+    name="refresh_transit_schedule",
+    queue="maintenance",
+    queueing_lock="refresh_transit_schedule",
+)
+def refresh_transit_schedule(timestamp: int) -> None:
+    """Fetch the agencies' timetables and store the schedule built from them, if the last refresh
+    is three days old or there is none (core.transit_refresh). An agency whose feed fails keeps
+    its timetable, and the run row says why. Not retried: the next night is the retry, and a
+    night with nothing fetched fails, so it is tried again and, past a week, alerted."""
+    from core.runs import record, run_with_deadline
+    from core.transit_refresh import refresh_if_due
+
+    with record("refresh_transit_schedule") as run:
+        run.detail = run_with_deadline(
+            refresh_if_due, TRANSIT_REFRESH_TIMEOUT_S, "refresh_transit_schedule"
+        )
+        run.save(update_fields=["detail"])
 
 
 @app.periodic(cron=SAVED_ROUTE_CLOSURES_CRON)

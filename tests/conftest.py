@@ -391,6 +391,17 @@ def _no_live_data_keys(settings):
 
 
 @pytest.fixture(autouse=True)
+def _no_transit_schedule_remembered(monkeypatch):
+    """core.transit remembers for a minute whether the database holds a schedule; no test
+    inherits another's answer."""
+    try:
+        from core import transit
+    except Exception:  # noqa: BLE001 - modules that never load Django
+        return
+    monkeypatch.setattr(transit, "_stored_seen", None)
+
+
+@pytest.fixture(autouse=True)
 def _no_live_arrival_feeds(monkeypatch):
     """No test reads an agency's GTFS-realtime feed (core.live_arrivals, v0.46.0): a card's
     feeds answer nothing, so its times are the timetable's. tests/test_live_arrivals.py installs

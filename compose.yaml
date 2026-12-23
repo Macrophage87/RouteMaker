@@ -428,6 +428,9 @@ services:
       # The owner's NPS key for park alerts on the closures check (v0.7.0,
       # core.closure_sources). Empty, the NPS alerts are off.
       NPS_API_KEY: ${NPS_API_KEY:-}
+      # WMATA's developer key, the api's own (above), for the timetables' refresh
+      # (refresh_transit_schedule). Empty: Metro and Metrobus keep what is held.
+      WMATA_API_KEY: ${WMATA_API_KEY:-}
       # The closures refresh (refresh_dc_closures) places an advisory on its streets with the
       # self-hosted Photon and checks it with the router, so this service reaches them as the
       # api does, by the same variables.
