@@ -100,7 +100,7 @@ import math
 from collections import defaultdict
 from collections.abc import Callable, Sequence, Set
 
-from . import surfaces, trailaccess
+from . import facility, surfaces, trailaccess
 from . import tags as osm_tags
 from .facility import _angle_between, _bearing, _point_segment_m, _samples
 from .geo import area_projection
@@ -195,7 +195,9 @@ STREET_HIGHWAY = frozenset(
     {"residential", "unclassified", "living_street", "tertiary", "tertiary_link", "road"}
 )
 GRANTING_BICYCLE = trailaccess.UPSTREAM_BICYCLE_OPEN - trailaccess.PRIVATE_BICYCLE
-CLOSING_ACCESS = trailaccess.UPSTREAM_ACCESS_CLOSED | trailaccess.PRIVATE_ACCESS
+CLOSING_ACCESS = (
+    trailaccess.UPSTREAM_ACCESS_CLOSED | trailaccess.PRIVATE_ACCESS | facility.CLOSED_BY_REMAP
+)
 CLOSING_FOOT = frozenset({"no", "private", "use_sidepath"})
 
 _EARTH_M = 6_371_008.8
@@ -213,6 +215,8 @@ def bicycle_open(tags: dict[str, str]) -> bool:
     if highway in MOTORWAY_HIGHWAY:
         return bicycle in ("yes", "designated", "permissive", "official")
     if highway not in OPEN_ROAD_HIGHWAY:
+        return False
+    if bicycle in (None, facility.USE_SIDEPATH) and tags.get("motorroad") == "yes":
         return False
     if bicycle is not None:
         return any(part.strip() in GRANTING_BICYCLE for part in bicycle.split(";"))

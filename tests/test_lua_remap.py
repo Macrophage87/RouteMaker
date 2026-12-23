@@ -1165,11 +1165,28 @@ def test_the_vehicle_tables_are_upstreams() -> None:
     assert set(upstream) == VEHICLE_VALUES
 
 
+def test_the_access_the_remap_closes_itself_is_the_map_s() -> None:
+    from routemaker import facility
+
+    result = _lua_driver(
+        'package.path = "lua/?.lua;" .. package.path\n'
+        'for k in pairs(require("routemaker_remap").CLOSED_TO_THE_PUBLIC) do io.write(k, "\\n") end'
+    )
+    assert result.returncode == 0, result.stderr
+    assert set(result.stdout.split()) == facility.CLOSED_BY_REMAP
+
+
 UPSTREAM_OPEN_CASES = [
     {"bicycle": "no;yes"},
     {"bicycle": "yes;designated"},
     *({"vehicle": value} for value in sorted(VEHICLE_VALUES)),
     *({"access": "no", "vehicle": value} for value in sorted(VEHICLE_VALUES)),
+    {"access": "military"},
+    {"access": "restricted"},
+    {"access": "military", "vehicle": "yes"},
+    {"access": "restricted", "vehicle": "delivery"},
+    {"access": "restricted", "bicycle": "yes"},
+    {"vehicle": "military"},
     {"vehicle": "no;yes"},
     {"vehicle": "yes;designated"},
     {"vehicle": "private;yes"},

@@ -44,7 +44,6 @@ the off-road graph Gravel and Mountain Goat ride (Variant.OFFROAD).
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -169,8 +168,6 @@ HIKING_ROUTES = frozenset({"hiking", "foot", "walking"})
 KEEPING_NETWORKS = frozenset({"ncn", "icn"})
 DISMOUNT_KEEP_M = 150.0
 
-_WIDTH = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(m|ft|')?\s*$")
-
 
 @dataclass(frozen=True)
 class WayRoutes:
@@ -202,11 +199,7 @@ NO_ROUTES = WayRoutes()
 
 
 def width_m(tags: dict[str, str]) -> float | None:
-    match = _WIDTH.match(tags.get("width") or "")
-    if not match:
-        return None
-    value = float(match.group(1))
-    return value * 0.3048 if match.group(2) in ("ft", "'") else value
+    return osm_tags.parse_width_m(tags.get("width"))
 
 
 def is_hard_surface(tags: dict[str, str]) -> bool:
@@ -250,16 +243,20 @@ def upstream_open(tags: dict[str, str]) -> bool:
         # A list still standing after the narrowing is grants alone, which
         # upstream reads part by part (valhalla/valhalla#5560).
         return any(part.strip() in UPSTREAM_BICYCLE_OPEN for part in bicycle.split(";"))
+    # What upstream closes, and what the remap closes for it (`closed_without_bicycle_tag`).
+    closing_access = UPSTREAM_ACCESS_CLOSED | facility.CLOSED_BY_REMAP
     vehicle = tags.get("vehicle")
+    if vehicle in facility.CLOSED_BY_REMAP:
+        return False
     if vehicle is not None:
         parts = [part.strip() for part in vehicle.split(";")]
         if any(UPSTREAM_VEHICLE_ACCESS.get(part) for part in parts):
             if all(part in osm_tags.PERMISSIVE_ACCESS for part in parts):
                 return True
-            return highway == "path" and tags.get("access") not in UPSTREAM_ACCESS_CLOSED
+            return highway == "path" and tags.get("access") not in closing_access
         if UPSTREAM_VEHICLE_ACCESS.get(vehicle) is False:
             return False
-    if tags.get("access") in UPSTREAM_ACCESS_CLOSED:
+    if tags.get("access") in closing_access:
         return False
     if tags.get("impassable") == "yes" or tags.get("smoothness") == "impassable":
         return False

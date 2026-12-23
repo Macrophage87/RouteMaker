@@ -166,6 +166,9 @@ VEHICLE_GRANTS = frozenset(
     }
 )  # fmt: skip
 ACCESS_CLOSES = frozenset({"no", "agricultural", "forestry", "discouraged", "emergency", "psv"})
+# The `access` / `vehicle` values the remap closes itself, since upstream does not (its
+# `CLOSED_TO_THE_PUBLIC`; held equal by tests/test_lua_remap.py).
+CLOSED_BY_REMAP = frozenset({"military", "restricted"})
 
 
 def _restricted_vehicle_grant_on_open_class(tags: dict[str, str]) -> bool:
@@ -176,7 +179,8 @@ def _restricted_vehicle_grant_on_open_class(tags: dict[str, str]) -> bool:
     return (
         vehicle is not None
         and tags.get("highway") in TRAIL_OPEN_BY_DEFAULT
-        and tags.get("access") not in ACCESS_CLOSES
+        and tags.get("access") not in ACCESS_CLOSES | CLOSED_BY_REMAP
+        and vehicle not in CLOSED_BY_REMAP
         and any(part.strip() in VEHICLE_GRANTS for part in vehicle.split(";"))
     )
 
@@ -450,6 +454,12 @@ USE_SIDEPATH = "use_sidepath"
 # 88). `permit` is taken as private-like: a gate and a pass.
 NO_PUBLIC_ACCESS = frozenset({"no", "private", "military", "restricted", "permit"})
 
+# And with the values the graph closes a way on (`access=emergency`, `agricultural`): a road
+# no route will take is not drawn as one to ride. Over any of them `bicycle=use_sidepath`
+# opens nothing (the remap's `USE_SIDEPATH_CLOSING_ACCESS`, held equal by
+# tests/test_facility.py).
+KEEPS_PUBLIC_OUT = NO_PUBLIC_ACCESS | ACCESS_CLOSES
+
 # A way's own tags that open it to someone on foot or on a bicycle.
 PUBLIC_WAY = frozenset({"yes", "designated", "permissive", "official", "public"})
 
@@ -549,8 +559,8 @@ def map_class(tags: dict[str, str]) -> MapClass:
     or path at all (a terminal hallway, `indoor`), a sidewalk or crosswalk, a
     parking aisle or driveway (unless its own tags open it to bicycles,
     `bicycle_link_service`), and a road or path the public may not enter
-    (`access` or `vehicle` of no, private, military, restricted, permit), a
-    bicycle or foot tag reopening it. Neither is drawn (OWNER-DECISIONS 89).
+    (`access` or `vehicle` in `KEEPS_PUBLIC_OUT`), a bicycle or foot tag
+    reopening it. Neither is drawn (OWNER-DECISIONS 89).
     "Legal but avoid" (an urban expressway, `bicycle=use_sidepath`) is a road a bicycle may
     use, and keeps its tier."""
     highway = tags.get("highway")
@@ -562,7 +572,7 @@ def map_class(tags: dict[str, str]) -> MapClass:
         and not bicycle_link_service(tags)
     ):
         return MapClass.HIDDEN
-    closed = any(tags.get(key) in NO_PUBLIC_ACCESS for key in ("access", "vehicle"))
+    closed = any(tags.get(key) in KEEPS_PUBLIC_OUT for key in ("access", "vehicle"))
     if highway in TRAIL_CLASS_HIGHWAY:
         if _sidewalk_or_crossing(tags):
             return MapClass.HIDDEN
@@ -641,7 +651,7 @@ def bike_access_reason(
         return None
     if bicycle == "no":
         return "bicycle_no"
-    if bicycle == "private" or any(tags.get(k) in NO_PUBLIC_ACCESS for k in ("access", "vehicle")):
+    if bicycle == "private" or any(tags.get(k) in KEEPS_PUBLIC_OUT for k in ("access", "vehicle")):
         return "private"
     if bicycle is None and physically_closed(tags):
         return "impassable"
@@ -1308,12 +1318,6 @@ def side_path_crossings(
 USE_SIDEPATH_M = 30.0
 
 
-# The `access` / `vehicle` values over which `bicycle=use_sidepath` opens nothing: no public
-# access, and upstream's own closing values, over which it would read `use_sidepath` as a
-# grant (the remap's `USE_SIDEPATH_CLOSING_ACCESS`, held equal by tests/test_facility.py).
-USE_SIDEPATH_CLOSING_ACCESS = NO_PUBLIC_ACCESS | ACCESS_CLOSES
-
-
 # The painted lanes that make a `bicycle=use_sidepath` road a mapping error (the owner,
 # round 3, 2026-11-08: "If it has a painted lane and requires a sidepath then it's an OSM
 # error" and "Bikes would be explicitly allowed"). Claude's default reading, not the owner's:
@@ -1341,7 +1345,7 @@ def is_use_sidepath_road(tags: dict[str, str]) -> bool:
         and highway not in TRAIL_CLASS_HIGHWAY
         and highway not in BARRED_HIGHWAY
         and tags.get("motorroad") != "yes"
-        and not any(tags.get(key) in USE_SIDEPATH_CLOSING_ACCESS for key in ("access", "vehicle"))
+        and not any(tags.get(key) in KEEPS_PUBLIC_OUT for key in ("access", "vehicle"))
     )
 
 

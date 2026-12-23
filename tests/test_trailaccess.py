@@ -135,6 +135,9 @@ def test_width_parsing():
     assert ta.width_m({"width": "2"}) == 2.0
     assert ta.width_m({"width": "3 m"}) == 3.0
     assert ta.width_m({"width": "6 ft"}) == pytest.approx(1.8288)
+    assert ta.width_m({"width": "8'0\""}) == pytest.approx(2.4384)
+    assert ta.width_m({"width": "8 feet"}) == pytest.approx(2.4384)
+    assert ta.width_m({"width": "2,5"}) == 2.5
     assert ta.width_m({"width": "wide"}) is None
     assert ta.width_m({}) is None
 

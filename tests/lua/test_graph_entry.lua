@@ -1152,6 +1152,33 @@ check("but on a road open by its class it reads as upstream reads it",
 check("and a public vehicle grant on access=no stands",
   bike_of({ highway = "residential", access = "no", vehicle = "yes" }) == "true/true",
   bike_of({ highway = "residential", access = "no", vehicle = "yes" }))
+-- A military or restricted road is not the public's (`routemaker.facility.NO_PUBLIC_ACCESS`),
+-- and no table of upstream's closes it.
+for _, value in ipairs({ "military", "restricted" }) do
+  for _, class in ipairs({ "residential", "service", "track", "path", "cycleway" }) do
+    for _, key in ipairs({ "access", "vehicle" }) do
+      for _, tier in ipairs({ "1", "4" }) do
+        local case = { highway = class, [key] = value, ["rm:stress_tier"] = tier }
+        check(key .. "=" .. value .. " closes a " .. class .. " at tier " .. tier,
+          bike_of(case) == "false/false" or bike_of(case) == "dropped", bike_of(case))
+      end
+    end
+  end
+  check("a bicycle tag still opens access=" .. value,
+    bike_of({ highway = "service", access = value, bicycle = "yes" }) == "true/true")
+  check("and so does a public vehicle grant, as over access=no",
+    bike_of({ highway = "residential", access = value, vehicle = "yes" }) == "true/true")
+end
+for _, case in ipairs({ { access = "military" }, { vehicle = "restricted" }, { motorroad = "yes" } }) do
+  local tags = { highway = "primary", oneway = "yes", cycleway = "opposite_lane" }
+  for k, v in pairs(case) do tags[k] = v end
+  check("a contraflow lane does not reopen a closed one-way", bike_of(tags) == "false/false", bike_of(tags))
+  tags["bicycle:backward"] = "yes"
+  check("a directional bicycle tag still opens its own direction",
+    bike_of(tags) == "false/true", bike_of(tags))
+end
+check("access=private stays open to its own door",
+  bike_of({ highway = "residential", access = "private" }) == "true/true")
 check("a cycleway tag speaks before vehicle and is not overwritten", (function()
   local changes = remap.remap_way({ highway = "footway", vehicle = "private", cycleway = "track" }, {})
   return changes.bicycle == nil

@@ -297,6 +297,34 @@ function M.vehicle_reopens_for_bicycle(tags)
   return not M.BICYCLE_BY_DEFAULT_HIGHWAY[tags.highway] or M.ACCESS_CLOSES[tags.access] == true
 end
 
+-- The `access` / `vehicle` values that keep the public off a way and that upstream does not
+-- close: it knows no `military`, and reads `restricted` as a grant. The same set as
+-- `routemaker.facility.CLOSED_BY_REMAP` (tests/test_lua_remap.py).
+M.CLOSED_TO_THE_PUBLIC = { military = true, restricted = true }
+
+--- Whether a way is closed to bicycles because no bicycle tag says otherwise, though
+-- upstream would leave it open (see the call in `remap_way`): `motorroad=yes`, or an access
+-- in `CLOSED_TO_THE_PUBLIC`. A public `vehicle` grant (`yes`, `permissive`) stands over
+-- `access`, as it does over `access=no`; a directional bicycle key still opens its own
+-- direction. `cycleway` says what is on the road, not who may enter, so it opens nothing.
+function M.closed_without_bicycle_tag(tags, derived)
+  if tags.bicycle ~= nil or tags.bicycle_road == "yes" or tags.cyclestreet == "yes" then
+    return false
+  end
+  if tags.motorroad == "yes" and not derived.is_trail_class then return true end
+  if tags.vehicle ~= nil and M.CLOSED_TO_THE_PUBLIC[tags.vehicle] then return true end
+  return M.CLOSED_TO_THE_PUBLIC[tags.access] == true
+    and not (tags.vehicle ~= nil and M.is_public_grant(tags.vehicle))
+end
+
+--- Whether every part of an access value is a plain public grant.
+function M.is_public_grant(value)
+  for part in value:gmatch("[^;]+") do
+    if not M.PERMISSIVE_ACCESS[part:match("^%s*(.-)%s*$")] then return false end
+  end
+  return true
+end
+
 --- The values upstream's own `bicycle` table reads as open (lua/vendor/graph_upstream.lua);
 -- tests/lua/test_graph_entry.lua holds the two together through the real transform.
 M.UPSTREAM_BICYCLE_OPENS = {
@@ -828,6 +856,15 @@ function M.remap_way(tags, derived)
     out.bicycle = "no"
   end
 
+  -- A motor-vehicle-only road, and one kept to the military or to permit holders of an
+  -- unnamed kind, unless a bicycle tag or a write above opens it. Before the stress penalty,
+  -- whose value upstream reads as a bicycle tag: with one, Valhalla skips its own closing of
+  -- `motorroad=yes` (countryaccess.cc, `GetAccess`), which reaches only primary and up.
+  local untagged_closure = out.bicycle == nil and M.closed_without_bicycle_tag(tags, derived)
+  if untagged_closure then
+    out.bicycle = "no"
+  end
+
   -- A known hazard (`rm:hazard`; v0.10.0, pipeline.hazard_layer): cobblestones or rails
   -- in the road. The owner, 2026-10-19: "Roads with hazards like this should get a major
   -- penalty." From here on the way is priced as LTS 4 (`M.hazard_priced`): the stress
@@ -1220,6 +1257,13 @@ function M.remap_way(tags, derived)
   if not derived.no_bicycle then
     local reverse = M.contraflow_reverse(tags, out)
     if reverse ~= nil then out["bicycle:backward"] = reverse end
+  end
+
+  -- Upstream opens a one-way's reverse on `cycleway=opposite_lane` whatever `bicycle` says.
+  if untagged_closure then
+    for _, key in ipairs({ "bicycle:forward", "bicycle:backward" }) do
+      if tags[key] == nil then out[key] = "no" end
+    end
   end
 
   -- Last, so no line above can grant a direction back: the conditional-access
@@ -2321,7 +2365,7 @@ M.NARROW_GAP_M = 1.5
 -- cost and nothing about who may ride.
 M.STRESS_PENALTY_BICYCLE = "use_sidepath"
 -- The `access` / `vehicle` values that keep the public off a way whatever OSM's own
--- `bicycle=use_sidepath` says (`routemaker.facility.USE_SIDEPATH_CLOSING_ACCESS`, held
+-- `bicycle=use_sidepath` says (`routemaker.facility.KEEPS_PUBLIC_OUT`, held
 -- equal by tests/test_facility.py): no public access, and upstream's own closing values
 -- (`ACCESS_CLOSES`), over which it reads `use_sidepath` as a grant.
 M.USE_SIDEPATH_CLOSING_ACCESS = {
