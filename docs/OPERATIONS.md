@@ -11001,7 +11001,8 @@ box stops with no result (the command often shows as failed with exit 143 first)
 start the box, the launcher waits 10 minutes and runs itself again with `--no-send` and
 the same options, up to N more times. If the spot request has started the box again by
 itself meanwhile, the re-run takes it as it is and still stops it at the end; if S3
-cannot be read, it does not carry on. It never adds `--refire`: the
+cannot be read, it does not carry on. A `--refire` (or `--fresh`) you gave is kept until
+the box has been given the run, then never added again: the
 rebuild job the reclaim interrupted is still `doing` in the box's database, and
 `box-rebuild.sh` puts it back (`unwedge_job`) so it resumes from its checkpoints.
 `--refire` would forget that job (it clears `fire.done` and `job` in the run's state on
@@ -11243,7 +11244,8 @@ box with `--beta-bundle`: after the rebuild it stages the beta's usual data bund
 and database, the parts BETA-RUNBOOK's "New data only" takes) with
 `scripts/beta/ship-data.sh`, from the box's own copy, so it holds exactly what a bundle
 made here would (no accounts, person columns blanked), checks that every graph in it is
-the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last.
+the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
+(`launch.sh --beta` stops the box only once they are there, or after 4 hours).
 That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
 remembers the flag. If the bundle cannot be made, the run says so and goes on: home's
 result never waits on the beta's, and that run then has no bundle for the beta.

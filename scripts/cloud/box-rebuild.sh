@@ -973,6 +973,8 @@ fi
 
 # --- prune-early -------------------------------------------------------------------------
 step prune-early
+# The graphs below may be another run's: from here on the data root is this one's.
+if [ -d "$data_root" ] && ! done_already data; then claim_data; fi
 # The served set's size, before its graphs go: the rebuild's gate reserves it (tiles.py).
 if graphs_go && [ -d "$data_root/tiles" ]; then
 	set_bytes=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_bytes=0
@@ -1908,6 +1910,8 @@ upload_fail() {
 if ! done_already upload; then
 	note "uploading to $url/out/ ($(du -sh "$work/out" | cut -f1))"
 	"$AWS" s3 rm "$url/out/SHA256SUMS" >/dev/null 2>&1 || true
+	# An earlier bundle's manifest goes before the result is up: launch.sh takes one for this run's.
+	[ "$beta_bundle" = 0 ] || "$AWS" s3 rm "$url/beta/MANIFEST.txt" >/dev/null 2>&1 || true
 	retry3 "$AWS" s3 cp "$work/out/" "$url/out/" --recursive --exclude SHA256SUMS --only-show-errors ||
 		upload_fail "the build to $url/out/"
 	retry3 "$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors ||

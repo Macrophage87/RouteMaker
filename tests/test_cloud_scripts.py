@@ -3188,6 +3188,24 @@ def test_the_box_makes_the_betas_bundle_before_the_export_and_sends_it_last(
     assert not (beta / "stray-from-an-earlier-run").exists()
 
 
+def test_an_earlier_bundles_manifest_goes_before_the_new_result_is_up(
+    fake, home, ship_data
+) -> None:
+    """launch.sh stops the box once beta/MANIFEST.txt is there: never on an earlier bundle's."""
+    assert send(fake, home).returncode == 0
+    fake.in_bucket("beta").mkdir(parents=True)
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text("an earlier bundle\n")
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done = run_box_with_bundle(fake, ship_data)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    gone = calls.index(f"s3 rm {fake.url}/beta/MANIFEST.txt")
+    assert gone < calls.index(f"{fake.url}/out/SHA256SUMS --only-show-errors")
+
+
 def test_a_resumed_run_remembers_the_beta_bundle(fake, home, ship_data) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("failed\n")
