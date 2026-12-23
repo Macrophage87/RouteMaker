@@ -47,7 +47,10 @@ PROMISE = re.compile(
     r"|\bthe\s+app's\s+next\s+update"
     r"|\bonce\s+[\w'\s]{0,40}?\bis\s+(next\s+)?(filled\s+in|rebuilt|loaded)"
     r"|\bwaits?\s+for\s+[\w'\s]{0,40}?\bto\s+be\s+(rebuilt|filled\s+in|loaded)"
-    r"|\bonce\s+it\s+opens|\bcoming\s+soon\b|\bsame\s+update\b",
+    r"|\bonce\s+it\s+opens|\bcoming\s+soon\b|\bsame\s+update\b"
+    r"|\b(from|in|with)\s+v\d+\.\d+(\.\d+)?\b"
+    r"|\b(in|with)\s+the\s+next\s+(release|update|version),"
+    r"|\b(in|with)\s+a\s+(future|later)\s+(release|update|version)",
     re.I,
 )
 
@@ -62,6 +65,9 @@ def test_the_promise_check_catches_a_promise() -> None:
         "Climb counts change after the next rebuild.",
         "The app shows a share sheet from its next update.",
         "Coming soon: an iPhone app.",
+        "From v0.48.0, Go shows the ice card.",
+        "In the next release, Plan keeps your stops.",
+        "Saved routes sync in a future update.",
     ):
         assert PROMISE.search(line), line
 

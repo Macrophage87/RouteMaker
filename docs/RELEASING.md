@@ -22,11 +22,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
 2. **Review, while CI runs.** Reviewer agents, one per lens: correctness, ops, spec, scope,
    tests, a11y, simplicity (it flags wordy new text and proposes the shorter wording) and docs,
    patches included (the owner, 2026-11-28: "One reviewer per lens is better. The cost isn't
-   huge"). The docs lens is several reviewers, the 13 help pages split among them: each reads its
-   pages in full against the branch's code and what changed outside it (map rebuilds, data loads,
-   paused jobs, app store releases), and saves
-   `/mnt/project-files/releases/vX.Y.Z/review/docs-<pages>.md` listing every page it read
-   (docs/releases/README.md). The release pull request names those reports.
+   huge"). The docs lens is several reviewers, the 13 help pages split among them, each saving a report
+   (docs/releases/README.md, "The documentation check"). The release pull request names them.
    The tests and a11y reviewers run `npm run build` and the browser check when `frontend/src`
    changed. A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
    the reviewers the known-deferred list so they don't report it again.

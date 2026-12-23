@@ -412,7 +412,7 @@ SENSITIVE = """<figure id="fig-sensitive" class="has-narrow">
 <figcaption>Each place gets the first answer that fits. Where a rule is posted it decides; where none is, the call is RouteMaker's owner's.</figcaption>
 </figure>"""
 
-UTURN = """<figure id="fig-uturn"" class="has-narrow">
+UTURN = """<figure id="fig-uturn" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 220" role="img" aria-labelledby="fig-uturn-t fig-uturn-d" focusable="false" style="min-width:547px">
 <title id="fig-uturn-t">The U-turn rule when re-routing</title>
