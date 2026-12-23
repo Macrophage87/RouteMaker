@@ -706,11 +706,19 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
                     step = _metres(a, b)
                     corner[node_ids[i]].append((node_ids[i + 1], step, osm_id))
                     corner[node_ids[i + 1]].append((node_ids[i], step, osm_id))
+    # A second pass over `ways` (so a list, never a generator), for these nodes only.
+    wanted = set(corner).union(*(p[0] for p in pieces.values()))
+    for osm_id, tags, node_ids, _coords in ways:
+        if osm_id in closed or len(node_ids) < 2 or wanted.isdisjoint(node_ids):
+            continue
+        if tags.get("footway") in ("sidewalk", *CROSSWALK_KINDS) and is_link_candidate(tags):
             continue
         if not bicycle_open(tags):
             continue
         trail = tags.get("highway") in TRAIL_HIGHWAY
         for node in node_ids:
+            if node not in wanted:
+                continue
             open_at[node].add(osm_id)
             if trail:
                 trail_at[node].add(osm_id)

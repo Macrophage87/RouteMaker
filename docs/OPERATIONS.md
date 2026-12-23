@@ -3456,8 +3456,11 @@ and every binary it starts. `anon` is memory the programs hold; `file` is page c
 the kernel takes back under pressure before it kills anything. `cgroup peak` (the kernel's
 `memory.peak`) and `maxrss` only ever rise, so they say which stage the attempt's peak was
 first reached in, and `anon max` and `in use max` are that stage's own highest values,
-sampled every 5 seconds (our default, unmeasured). Where the container has no cgroup v2
-memory files only `maxrss` is recorded. The timings only watch: nothing a stage computes or
+sampled every 5 seconds (our default, unmeasured). A step's `highest` (`anon_max_bytes` in the
+file) is the same for that step, read once more as it ends, so it names the step a stage's peak
+came from. A rise and fall between two samples is missed, so a step shorter than 5 seconds may
+show only what it held at its end. Where the container has no cgroup v2 memory files only
+`maxrss` is recorded. The timings only watch: nothing a stage computes or
 writes depends on them, and a timings file that cannot be written is logged and ignored.
 ## Variant extract writers
 
@@ -4536,9 +4539,9 @@ can't tell when a box has grown or overlaps an area already listed:
 
 ## Map chunks (groundwork)
 
-To grow toward the whole United States, the rebuild will prepare the map in pieces of whole
+To grow toward the whole United States, the rebuild may later prepare the map in pieces of whole
 counties and then build the Valhalla graphs once over all of them; the plan, the pieces and when
-it will be built are in docs/CHUNKED-BUILD-PLAN.md. The code (`pipeline.chunks`) still has an
+that is decided are in docs/CHUNKED-BUILD-PLAN.md. The code (`pipeline.chunks`) still has an
 earlier plan's table, one chunk a state. Today's rebuild is one chunk, the whole map, and its
 output is unchanged.
 
