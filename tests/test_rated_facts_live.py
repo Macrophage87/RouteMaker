@@ -202,6 +202,7 @@ def test_the_facts_come_from_what_the_worker_has(k_street, stored, monkeypatch) 
     batches = list(live_check.stored())
     assert len(batches) > 1
     found = {way: rated for batch in batches for way, rated in batch.items()}
+    assert sum(map(len, batches)) == len(found)  # no way in two batches
     assert found[8109].facts["speed_mph"] == 25 and "count" not in found[8109].facts
     assert found[K_ST].facts == STALE
     assert found[8106].facts["speed_mph"] == 25
@@ -382,6 +383,7 @@ def test_note_only_listings_are_capped_a_night_and_kept_once_listed(
     is not added."""
     schema, _ = segment_schemas
     monkeypatch.setattr(live_check, "NOTE_ONLY_PER_NIGHT", 2)
+    monkeypatch.setattr(live_check, "CHUNK", 1)  # listed over several batches too
     ways = [8201, 8202, 8203, 8204]
     for way in ways:
         make_segment(schema, way, 3, road_lanes=1, volume_aadt=9000, stress_adjustment_id="n")

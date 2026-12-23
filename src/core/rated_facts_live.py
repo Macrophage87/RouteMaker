@@ -326,6 +326,8 @@ def check(schema: str | None = None) -> str:
     new = {w: listed for w, listed in new.items() if w not in held}
     with transaction.atomic():
         ReviewItem.objects.filter(queue=QUEUE, details__report=REPORT).delete()
+        # Read and written a batch at a time here, not all built first: thousands of rows held
+        # would bring the memory back, for a second or two less in the transaction.
         ways = sorted(new)
         for start in range(0, len(ways), CHUNK):
             ReviewItem.objects.bulk_create(
