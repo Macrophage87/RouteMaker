@@ -947,6 +947,11 @@ button.secondary {
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
 }
 
+/* Not over an open card's words in a ride, where a tap on the map brings it up. */
+.app:has(.ride-rail):has(.maplibregl-popup) .crosshair {
+  display: none;
+}
+
 /* Place search (PlaceSearch.tsx) and the points' names. */
 .place-search {
   position: relative;

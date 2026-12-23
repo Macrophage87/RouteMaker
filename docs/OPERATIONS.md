@@ -7965,8 +7965,8 @@ Refresh it about once a year: the classes are for drawing, not routing, and chan
 ## Refreshing the places after a map rebuild
 
 Backlog item "Data that says how old it is" (2026-11-13). The places riders act on in the moment
-(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers), the
-restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
+(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers,
+campsites), the restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
 files built from the OSM extract, and the rebuild does not write them. So after every map rebuild,
 once the swap is done, refresh them all from that rebuild's extract in one step, on the build host
 (pyosmium; each builder reads the whole extract in turn, so under the heavy-job lock with at least
@@ -7985,12 +7985,15 @@ only its own build's extract there. A cloud run does this on the box: copy from
 `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
-already in the file are kept, with their old date. The extract's day is the file's modified day
+already in the file are kept, with their old date. Add `--campgrounds` each spring to fetch
+Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
+`agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
+open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:
 
 - `frontend/src/amenity-data/` `water-restrooms.json`, `food.json`, `places.json`,
-  `trail-miles.json`, `bike-parking.json`, and `as-of.json` (each file's extract day, and the day
+  `trail-miles.json`, `bike-parking.json`, `campsites.json`, and `as-of.json` (each file's extract day, and the day
   the cities' racks were fetched);
 - `frontend/src/restricted-data/restricted-sites.json` (the restricted sites and their gates; the
   api image copies it too);
