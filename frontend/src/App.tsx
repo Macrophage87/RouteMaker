@@ -398,7 +398,6 @@ import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } fr
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
 import { editStop } from "./lib/stopEdit.ts";
-import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
@@ -406,6 +405,8 @@ const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.Weat
 // The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
 const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
 const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
+// Load route's popup: nothing of it shows until its button is pressed, so loaded then (the first-load budget).
+const LoadRouteDialog = later(() => import("./LoadRouteDialog.tsx").then((m) => m.LoadRouteDialog));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -7248,6 +7249,7 @@ export function App() {
   const planBar = planFirst && (barRoute || barSave || barLoad || can.undo || can.redo || points.length > 0);
   // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's More (its Load route chip).
   const [loadOpen, setLoadOpen] = useState<"plan" | "go" | null>(null);
+  const loadShown = loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding;
   // A popup closed by a mode change or a ride (not by its own Close) does not open again on the way back.
   useEffect(() => setLoadOpen(null), [mode, riding]);
   const gpxInput = useRef<HTMLInputElement | null>(null);
@@ -8128,42 +8130,44 @@ export function App() {
         </LiveRiderPoint>
       )}
       <PlanKeysDialog open={keysOpen && mode === "plan" && !riding} on={keysOn} onSwitch={switchKeys} onClose={() => setKeysOpen(false)} />
-      <LoadRouteDialog
-        open={loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding}
-        onClose={() => setLoadOpen(null)}
-        signedIn={me.signed_in}
-        signIn={signInFromSave}
-        preset={preset}
-        onGpx={(choice) => {
-          // The picker opens within the press; the popup goes, and the file opens as Save & load's Open GPX… does, on
-          // the ride type chosen and followed as chosen. Cancelled, the choice is dropped.
-          const input = gpxInput.current;
-          if (!input) return;
-          gpxChoice.current = choice;
-          input.addEventListener("cancel", () => (gpxChoice.current = null), { once: true });
-          input.click();
-          setLoadOpen(null);
-        }}
-        onOpenSaved={(route) => {
-          setLoadOpen(null);
-          openSaved(route);
-        }}
-        onOpenDraft={(route) => {
-          setLoadOpen(null);
-          openSaved(route, SHARED_OPENED(route.name));
-        }}
-        onDraftSaved={(id) => {
-          // Saved from the list while on screen: a ride on it no longer offers Save route.
-          if (draftOpen.current?.id === id) draftOpen.current = null;
-        }}
-        onDraftDeleted={(id) => {
-          if (draftOpen.current?.id === id) draftOpen.current = null;
-        }}
-        onOpenKept={(route) => {
-          setLoadOpen(null);
-          openKept(route);
-        }}
-      />
+      <Once when={loadShown}>
+        <LoadRouteDialog
+          open={loadShown}
+          onClose={() => setLoadOpen(null)}
+          signedIn={me.signed_in}
+          signIn={signInFromSave}
+          preset={preset}
+          onGpx={(choice) => {
+            // The picker opens within the press; the popup goes, and the file opens as Save & load's Open GPX… does, on
+            // the ride type chosen and followed as chosen. Cancelled, the choice is dropped.
+            const input = gpxInput.current;
+            if (!input) return;
+            gpxChoice.current = choice;
+            input.addEventListener("cancel", () => (gpxChoice.current = null), { once: true });
+            input.click();
+            setLoadOpen(null);
+          }}
+          onOpenSaved={(route) => {
+            setLoadOpen(null);
+            openSaved(route);
+          }}
+          onOpenDraft={(route) => {
+            setLoadOpen(null);
+            openSaved(route, SHARED_OPENED(route.name));
+          }}
+          onDraftSaved={(id) => {
+            // Saved from the list while on screen: a ride on it no longer offers Save route.
+            if (draftOpen.current?.id === id) draftOpen.current = null;
+          }}
+          onDraftDeleted={(id) => {
+            if (draftOpen.current?.id === id) draftOpen.current = null;
+          }}
+          onOpenKept={(route) => {
+            setLoadOpen(null);
+            openKept(route);
+          }}
+        />
+      </Once>
       {viewStop && (
         <StopCard stop={viewStop.stop} place={viewStop.place} pin={viewStop.pin} line={(shown?.geometry.coordinates ?? []) as LonLat[]} onClose={() => setViewStop(null)} />
       )}
