@@ -5025,7 +5025,7 @@ if (mine(14)) {
     return { shown: !sheet.hidden, tiles: [...sheet.querySelectorAll('.ride-tile')].map((x) => x.getAttribute('aria-label') ?? [...x.querySelectorAll('.ride-tile-name, .ride-tile-name :not([aria-hidden=true])')].at(-1).textContent.trim()), pressed: [...sheet.querySelectorAll('.ride-tile[aria-pressed=true]')].map((x) => x.textContent.trim()),
       small: all.filter((x) => x.getBoundingClientRect().height < 44 || x.getBoundingClientRect().width < 44).map((x) => x.textContent.trim()), onScreen: foot.bottom <= innerHeight, focus: document.activeElement?.tagName }; })()`);
   check("go: the ride type popup has the ten commute types on one screen, the one in use pressed, transit ones named in words, 44 px each, its heading focused",
-    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Low traffic", "Fast", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"]) &&
+    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Low traffic", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"]) &&
       JSON.stringify(rideSheet.pressed) === JSON.stringify(["Everyday"]) && rideSheet.small.length === 0 && rideSheet.onScreen && rideSheet.focus === "H2", JSON.stringify(rideSheet));
   await p.shot(`${SHOTS}/go_390.png`);
   await p.close();

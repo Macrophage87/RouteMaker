@@ -1937,7 +1937,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Gravel": "Grava",
   "Unpaved roads and trails cost nothing extra; it does not yet seek them out.": "Los caminos y senderos sin pavimentar no cuestan nada extra; aún no los busca.",
   "Treats unpaved roads and trails like pavement.": "Trata los caminos sin pavimentar como pavimento.",
-  "Fast": "Rápido",
+  "Direct": "Directa",
   "As direct as possible.": "Lo más directo posible.",
   "The most direct route, whatever the traffic.": "La ruta más directa, haya el tráfico que haya.",
   "Road Bike": "Bicicleta de ruta",

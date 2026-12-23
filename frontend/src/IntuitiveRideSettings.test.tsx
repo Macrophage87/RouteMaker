@@ -86,8 +86,8 @@ test("Create custom opens on the name, ready to type over; Save is the one way o
   assert.ok(dialog.hasAttribute("open"));
   const box = dialog.querySelector<HTMLInputElement>(".own-ride-create-wrap input")!;
   assert.equal(document.activeElement, box, "the name has the focus");
-  assert.equal(box.value, "My Fast");
-  assert.deepEqual([box.selectionStart, box.selectionEnd], [0, "My Fast".length], "selected, to type over");
+  assert.equal(box.value, "My Direct");
+  assert.deepEqual([box.selectionStart, box.selectionEnd], [0, "My Direct".length], "selected, to type over");
   // The name comes before the settings it names.
   const traffic = dialog.querySelector(".dial")!;
   assert.ok(box.compareDocumentPosition(traffic) & Node.DOCUMENT_POSITION_FOLLOWING, "name first, then Traffic");

@@ -36,9 +36,6 @@ const withTransit = (id: PresetId): { name: string; said: string } =>
       ? { name: t("Bikeshare"), said: t("Bikeshare with transit") }
       : { name: t("Walk"), said: t("Walk with transit") };
 
-/** At most this many tiles of the rider's own choosing on the first view: one row, so it stays one screen. */
-const EXTRA = 2;
-
 type Choice = { id: PresetId; own?: undefined } | { own: OwnRideType; id: PresetId };
 const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.id);
 
@@ -136,12 +133,13 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
     const small = offered(SMALL, here);
     const transit = offered(TRANSIT, here);
     const shown = new Set<string>([...BIG, ...small, ...transit]);
-    // The one in use wherever it belongs (or though it is left out here), then what Go starts on, then the starred ones.
+    // The one in use wherever it belongs (or though it is left out here), then what Go starts on, then every starred one
+    // (the owner, 2026-12-23: "add favorites on the first screen if picked").
     const extra: Choice[] = [];
     for (const key of [inUse, goStartsOn, ...favorites]) {
       const ownOne = own.find((o) => `own:${o.id}` === key);
       const choice: Choice | null = ownOne ? { own: ownOne, id: ownSetup(ownOne).preset } : key.startsWith("own:") ? null : { id: key as PresetId };
-      if (!choice || shown.has(key) || extra.length === EXTRA) continue;
+      if (!choice || shown.has(key)) continue;
       if (key !== inUse && offered([choice.id], here).length === 0) continue;
       shown.add(key);
       extra.push(choice);
@@ -151,7 +149,7 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
         <ul className="ride-tiles">
           {BIG.map((id) => tile({ id }, "third"))}
           {small.map((id) => tile({ id }, small.length % 3 === 0 ? "third" : "flat"))}
-          {extra.map((choice) => tile(choice, extra.length === 1 ? "flat whole" : "flat"))}
+          {extra.map((choice, i) => tile(choice, extra.length % 2 === 1 && i === extra.length - 1 ? "flat whole" : "flat"))}
         </ul>
         {transit.length > 0 && (
           <section aria-labelledby="ride-popup-transit">

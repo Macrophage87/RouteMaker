@@ -779,7 +779,7 @@ AVOID = f"""  <section>
     and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type on a bike counts that time
     when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph
     [10 km/h],
-    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra. Fast, Group Ride and any ride planned faster than
+    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra. Direct, Group Ride and any ride planned faster than
     15 mph [24 km/h] weigh a stretch of sidewalk longer than about 330 ft [100 m], crosswalks included, as they
     weigh an Avoid road when
     choosing a route, so they take one only where nothing better goes; shorter connectors are not counted. The sidewalk
@@ -894,7 +894,7 @@ ROUTES = f"""  <section>
           <tr><th scope="col">Ride type</th><th scope="col">LTS 3</th><th scope="col">LTS 4</th><th scope="col">Avoid</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Fast</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>LTS 4, plus entry charge</td></tr>
+          <tr><th scope="row">Direct</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Everyday, Gravel, E-bike, Cargo carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Cargo with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>LTS 4, plus entry charge</td></tr>

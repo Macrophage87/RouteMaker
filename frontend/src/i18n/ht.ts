@@ -1018,7 +1018,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Gravel": "Gravel",
   "Unpaved roads and trails cost nothing extra; it does not yet seek them out.": "Wout ak chemen san asfat pa koute anyen anplis; li poko chèche yo.",
   "Treats unpaved roads and trails like pavement.": "Trete wout ak chemen san asfat tankou asfat.",
-  "Fast": "Rapid",
+  "Direct": "Dirèk",
   "As direct as possible.": "Pi dirèk posib.",
   "The most direct route, whatever the traffic.": "Wout ki pi dirèk la, kèlkeswa sikilasyon an.",
   "Road Bike": "Bisiklèt wout",

@@ -68,7 +68,7 @@ const name = (b: Element) => {
 };
 const heading = (screen: Screen) => [...screen.container.querySelectorAll("h3")].map((h) => h.textContent);
 
-const FIRST = ["Everyday*", "Low traffic", "Fast", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"];
+const FIRST = ["Everyday*", "Low traffic", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"];
 
 test("in DC every commute type is on the first view, the one in use chosen, the transit ones said in words", async () => {
   there(true, true, true);
@@ -90,7 +90,7 @@ test("nothing known yet, or no place to judge by: every type shows", async () =>
 test("with no bikeshare its tiles are gone and the rest close up; only a bus near shows only the bus", async () => {
   there(false, false, true);
   const { screen } = await popup();
-  assert.deepEqual(tiles(screen), ["Everyday*", "Low traffic", "Fast", "E-bike", "Cargo", "Walk", "My bike with transit", "Walk with transit"]);
+  assert.deepEqual(tiles(screen), ["Everyday*", "Low traffic", "Direct", "E-bike", "Cargo", "Walk", "My bike with transit", "Walk with transit"]);
   assert.deepEqual(heading(screen), ["With transit🚌"]);
   const shapes = [...screen.container.querySelectorAll("li")].map((li) => li.className.replace("ride-tile-at ", ""));
   assert.deepEqual(shapes, ["third", "third", "third", "third", "third", "third", "half", "half"], "two rows of three, then one of two");
@@ -114,11 +114,11 @@ test("the type in use shows, chosen, though it is not there or is not a commute 
   assert.ok(own.includes("School run*") && own.includes("Low traffic"), "the rider's own, not the type it is made from");
 });
 
-test("tiles keep their place while the popup is open, and what Go starts on and a starred type join the first view", async () => {
+test("tiles keep their place while the popup is open, and what Go starts on and every starred type join the first view", async () => {
   there(true, true, true);
   starred("gravel", "cargo", "run");
   const { screen } = await popup({ goStartsOn: "road-bike" });
-  assert.deepEqual(tiles(screen).slice(7, 9), ["Road Bike", "Gravel"], "one row more, two at most");
+  assert.deepEqual(tiles(screen).slice(7, 10), ["Road Bike", "Gravel", "Run"], "every starred type, Cargo once");
   await act(async () => there(false, false, false));
   assert.ok(tiles(screen).includes("Bikeshare"), "open: nothing moves under the finger");
 });

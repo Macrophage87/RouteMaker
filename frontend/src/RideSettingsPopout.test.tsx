@@ -36,7 +36,7 @@ test("in Plan, Adjust opens every ride setting in a popup named for the ride typ
   const adjust = screen.button(/^Ride settings.*Adjust$/);
   assert.equal(adjust.getAttribute("aria-haspopup"), "dialog");
   await click(adjust);
-  const popup = screen.dialog("Ride settings: Fast");
+  const popup = screen.dialog("Ride settings: Direct");
   for (const name of ["Traffic", "Hills", "Waiting at lights and stops"]) assert.ok(slider(name), `${name} is in the popup`);
   assert.ok(toggle("Fewer turns"));
   assert.ok(toggle("Keep to roads, not trails"));
@@ -55,7 +55,7 @@ test("Waiting at lights starts at the ride type's own weight and only goes up fr
   assert.match(own.at(-1)?.getAttribute("aria-valuetext") ?? "", /^1x the expected /, "Default's own is 1x");
 });
 
-// The defaults agreed on 2026-11-20: Fast at real time; Group Ride (a light splits the group) and Cargo Bike (a heavy
+// The defaults agreed on 2026-11-20: Direct at real time; Group Ride (a light splits the group) and Cargo Bike (a heavy
 // restart, wide turns) at 2x.
 test("each ride type's sliders start at its own weights", async () => {
   const starts = async (preset: Parameters<typeof section>[0], name: string) => {

@@ -141,7 +141,7 @@ RIDE_NAMES = {
     "mountain-goat": "Mountain Goat",
     "mountain-bike": "Mountain Bike",
     "gravel": "Gravel",
-    "fast": "Fast",
+    "fast": "Direct",
     "road-bike": "Road Bike",
     "cargo": "Cargo",
     "tandem": "Tandem",

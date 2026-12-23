@@ -400,7 +400,7 @@ connection and try again."; 20 s for a Detour, the dock list and search during a
 </div>
 <ul>
 <li><strong>Later look.</strong> If the calm search runs out of time or skips a long trip, and on every trip
-over about 19 mi [30 km] in straight lines (not a loop, and not on Fast), the route shows at once and the search goes on when the planner is
+over about 19 mi [30 km] in straight lines (not a loop, and not on Direct), the route shows at once and the search goes on when the planner is
 free; a calmer route found is offered with one button. On such a long trip it first tries up to three calm
 corridors, such as long trails, across the trip's middle, and stops while others are planning. Plan lists up to two
 other corridors that work to choose from.</li>

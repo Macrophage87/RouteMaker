@@ -124,7 +124,9 @@ export const PRESETS: readonly PresetOption[] = [
   },
   {
     id: "fast",
-    label: "Fast",
+    // "Fast" until the owner, 2026-12-23: "Maybe call fast more direct", "Or just direct" (More direct is Go's route option).
+    label: "Direct",
+    keywords: "fast",
     // The owner, 2026-11-20: "Make fast faster. Have that as the subtitle, direct as possible."
     description: "The most direct route, whatever the traffic.",
     summary: "As direct as possible.",

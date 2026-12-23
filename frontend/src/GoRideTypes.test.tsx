@@ -37,7 +37,7 @@ test("where there is no bikeshare or transit they are not offered, and nothing a
   const asked = page.asked.length;
   await press(page, "Ride type Everyday");
   await page.until(() => popup(page));
-  assert.deepEqual(tileNames(), ["Everyday", "Low traffic", "Fast", "E-bike", "Cargo", "Walk"]);
+  assert.deepEqual(tileNames(), ["Everyday", "Low traffic", "Direct", "E-bike", "Cargo", "Walk"]);
   assert.deepEqual(page.asked.slice(asked).map((r) => r.path), [], "the popup asks for nothing");
   assert.deepEqual(page.asked.filter((r) => r.path.startsWith("/api/coverage")).map((r) => r.path), ["/api/coverage"], "the same answer for everyone");
 });

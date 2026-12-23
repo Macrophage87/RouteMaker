@@ -1018,7 +1018,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Gravel": "Gravel",
   "Unpaved roads and trails cost nothing extra; it does not yet seek them out.": "कच्ची सड़कें और पगडंडियाँ अतिरिक्त नहीं गिनी जातीं; अभी उन्हें खास तौर पर नहीं ढूँढता।",
   "Treats unpaved roads and trails like pavement.": "कच्ची सड़कों और पगडंडियों को पक्की सड़क जैसा मानता है।",
-  "Fast": "तेज़",
+  "Direct": "सीधा",
   "As direct as possible.": "जितना हो सके सीधा।",
   "The most direct route, whatever the traffic.": "सबसे सीधा रास्ता, ट्रैफ़िक चाहे जैसा हो।",
   "Road Bike": "रोड बाइक",

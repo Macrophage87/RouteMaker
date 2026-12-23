@@ -90,7 +90,7 @@ ride</strong>, <strong>Loop of N miles</strong>, <strong>Bike plus Metro</strong
 ride</strong>.</p>
 <p><strong>Why it goes this way.</strong> A one-way bike route of up to 25 mi between its points, in straight lines
 (our default), says why it goes the way it does when there is time for the extra plan: how much longer it is than
-Fast's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
+Direct's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
 Georgia Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points once more on the server.</p>
 
 <p>Things you might ask:</p>

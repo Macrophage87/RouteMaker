@@ -272,9 +272,9 @@ RIDE_COSTS = """<figure id="fig-ride-costs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 270" role="img" aria-labelledby="fig-ride-costs-t fig-ride-costs-d" focusable="false" style="min-width:460px">
 <title id="fig-ride-costs-t">What a mile of busy road costs on each ride type</title>
-<desc id="fig-ride-costs-d">Bars of calm miles per mile at each ride type&#x27;s starting slider, the top of each range: Fast 1.4 for LTS 3 and 2.3 for LTS 4; Group Ride and Mountain Goat 2.8 and 6.3; Everyday, Gravel, E-bike and Cargo 5.8 and 16; Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Low traffic 6 and 11; Mass Ride 1 and 1.</desc>
+<desc id="fig-ride-costs-d">Bars of calm miles per mile at each ride type&#x27;s starting slider, the top of each range: Direct 1.4 for LTS 3 and 2.3 for LTS 4; Group Ride and Mountain Goat 2.8 and 6.3; Everyday, Gravel, E-bike and Cargo 5.8 and 16; Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Low traffic 6 and 11; Mass Ride 1 and 1.</desc>
 <defs><marker id="ah-ride-costs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<text class="t" x="240" y="56" text-anchor="end">Fast</text>
+<text class="t" x="240" y="56" text-anchor="end">Direct</text>
 <rect x="250" y="40" width="22.4" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
 <text class="ts" x="277.4" y="50" text-anchor="start">LTS 3: 1.4</text>
 <rect x="250" y="53" width="36.8" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
@@ -316,9 +316,9 @@ RIDE_COSTS = """<figure id="fig-ride-costs" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 462" role="img" aria-labelledby="fig-ride-costs-n-t fig-ride-costs-n-d" focusable="false">
 <title id="fig-ride-costs-n-t">What a mile of busy road costs on each ride type</title>
-<desc id="fig-ride-costs-n-d">Bars of calm miles per mile at each ride type&#x27;s starting slider, the top of each range: Fast 1.4 for LTS 3 and 2.3 for LTS 4; Group Ride and Mountain Goat 2.8 and 6.3; Everyday, Gravel, E-bike and Cargo 5.8 and 16; Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Low traffic 6 and 11; Mass Ride 1 and 1.</desc>
+<desc id="fig-ride-costs-n-d">Bars of calm miles per mile at each ride type&#x27;s starting slider, the top of each range: Direct 1.4 for LTS 3 and 2.3 for LTS 4; Group Ride and Mountain Goat 2.8 and 6.3; Everyday, Gravel, E-bike and Cargo 5.8 and 16; Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Low traffic 6 and 11; Mass Ride 1 and 1.</desc>
 <defs><marker id="ah-ride-costs-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<text class="t" x="12" y="66" text-anchor="start">Fast</text>
+<text class="t" x="12" y="66" text-anchor="start">Direct</text>
 <rect x="12" y="72" width="16.0" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
 <text class="ts" x="32.96" y="82" text-anchor="start">LTS 3: 1.4</text>
 <rect x="12" y="89" width="26.2" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>

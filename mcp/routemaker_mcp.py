@@ -4511,9 +4511,9 @@ def figures(answer: dict) -> dict:
 
 
 # "Why this way" (the backlog's connector item 5, the owner's "do 9" of 2026-11-13): each plan
-# set against the most direct route between the same points, the Fast ride type's, in numbers
+# set against the most direct route between the same points, the Direct ride type's, in numbers
 # from our own ratings, never prose. Planned only for the bike ride types below, where a direct
-# route means something (not Fast itself, a loop, a followed line, Mass Ride's fixed roadway or a
+# route means something (not Direct itself, a loop, a followed line, Mass Ride's fixed roadway or a
 # transit, bikeshare, walk or run trip), on rides up to WHY_MAX_MI in straight lines between the
 # points (our default, unmeasured: one more plan on a long ride can cost most of the site's 55 s),
 # and only while the call still has time for another plan.
@@ -4566,7 +4566,7 @@ def why_this_way(ours: dict, direct: dict) -> dict:
     fewer_busy = round(theirs["miles_lts_3_up"] - mine["miles_lts_3_up"], 1)
     fewer_lts4 = round(theirs["miles_lts_4_up"] - mine["miles_lts_4_up"], 1)
     out: dict = {
-        "against": "the most direct route between the same points (the Fast ride type's)",
+        "against": "the most direct route between the same points (the Direct ride type's)",
         "extra_miles": extra_mi,
         "fewer_busy_miles": fewer_busy,
     }
@@ -6333,7 +6333,7 @@ def what_if_other_side(stretch: dict, trips: list[dict], level: float) -> list[s
 # contraflow lane against the traffic included), a bike way mapped as its own way beside the
 # road, the level, the gaps with no facility at all, and every signal and stop with where it is,
 # so a rider's own stops (from their head unit, read by their assistant, never sent here) can be
-# matched to them. It rides the corridor by the Fast ride type, which keeps to the street.
+# matched to them. It rides the corridor by the Direct ride type, which keeps to the street.
 
 # The line sent, the through points taken and the rows answered (our defaults, unmeasured: an
 # answer an assistant can read whole).
@@ -7239,7 +7239,7 @@ TOOLS = [
             " facility on or beside the road; every signal, stop and busy crossing with its"
             " mile and [lon, lat] (to match a rider's own stops from their ride data, which"
             " stays with them); a summary (miles by facility, signals a mile, signal pairs close"
-            " together); and the_other_side. Ridden by the Fast ride type, which keeps to the"
+            " together); and the_other_side. Ridden by the Direct ride type, which keeps to the"
             " street: give `through`, points mid-street, where it might stray. Read only."
         ),
         "inputSchema": {
@@ -9121,7 +9121,7 @@ class Server:
         return out
 
     def _why(self, call: Call, plan: Plan, options: dict) -> dict | None:
-        """`why_this_way` for a plan, against the Fast ride type's route through the same points
+        """`why_this_way` for a plan, against the Direct ride type's route through the same points
         at the same time of day; None where WHY_PRESETS and WHY_MAX_MI leave it out, where the
         call has no time left for one more plan, or where the direct plan fails."""
         if plan.preset not in WHY_PRESETS or options.get("loop") or options.get("follow"):
@@ -10909,7 +10909,7 @@ class Server:
                 "busy_stretches": busy_stretches(today.answer),
                 "very_high_junctions": fig["very_high_junctions"],
                 "higher_junctions": fig["higher_junctions"],
-                "how": "the most direct way between its ends (the Fast ride type's)",
+                "how": "the most direct way between its ends (the Direct ride type's)",
             }
         stretch["miles"] = round(length, 2)
         if at is not None:
@@ -11117,7 +11117,7 @@ class Server:
         out: dict = {
             "directions": directions,
             "the_other_side": corridor_other_side(directions),
-            "how": "ridden by the Fast ride type, which keeps to the street",
+            "how": "ridden by the Direct ride type, which keeps to the street",
         }
         if len(directions) < len(ways_round):
             out["notes"] = ["ran out of time before the other direction: ask for it alone"]

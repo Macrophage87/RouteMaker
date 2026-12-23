@@ -1018,7 +1018,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Gravel": "Gravel",
   "Unpaved roads and trails cost nothing extra; it does not yet seek them out.": "ያልተነጠፉ መንገዶች እና ዱካዎች ተጨማሪ ዋጋ የላቸውም፤ ገና አይፈልጋቸውም።",
   "Treats unpaved roads and trails like pavement.": "ያልተነጠፉ መንገዶችን እና ዱካዎችን እንደ አስፋልት ያያቸዋል።",
-  "Fast": "ፈጣን",
+  "Direct": "ቀጥተኛ",
   "As direct as possible.": "በተቻለ መጠን ቀጥተኛ።",
   "The most direct route, whatever the traffic.": "በጣም ቀጥተኛ መንገድ፣ ትራፊኩ ምንም ቢሆን።",
   "Road Bike": "የመንገድ ብስክሌት",

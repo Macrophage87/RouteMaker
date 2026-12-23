@@ -27,7 +27,7 @@ test("the popup offers Save as my own ride type once a slider is moved, and the 
   await click(screen.button("Save as my own ride type"));
   const box = document.querySelector<HTMLInputElement>(".own-ride-save input")!;
   assert.equal(document.querySelector(`label[for="${box.id}"]`)?.textContent, "Name");
-  assert.equal(box.value, "My Fast", "a name to start from");
+  assert.equal(box.value, "My Direct", "a name to start from");
   await type(box, "Saturday coffee ride");
   await click(screen.button("Save"));
   assert.ok(screen.dialog("Ride settings: Saturday coffee ride"), "the popup is named for it");
@@ -48,7 +48,7 @@ test("the ride type list shows My ride types first; picking one sets its ride ty
   await click(screen.button(/^Everyday/));
   assert.ok(screen.get("heading", "My ride types"));
   const card = screen.button("Saturday coffee ride");
-  assert.match(card.textContent ?? "", /Fast · .*waits count 3x/);
+  assert.match(card.textContent ?? "", /Direct · .*waits count 3x/);
   await click(card);
   assert.equal(chosen.at(-1)?.preset, "fast");
   assert.equal(chosen.at(-1)?.dials.waitWeight, 3);

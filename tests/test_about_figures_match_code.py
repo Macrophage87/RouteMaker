@@ -82,7 +82,7 @@ FIVE_ROADS = tuple(
 # low and high over the five roads).
 ROUTING_COSTS = {  # routing.html fig-costs
     "Mass Ride": ((("mass-ride", None),), (1, 1), (1, 1)),
-    "Fast": ((("fast", None),), (1.21, 1.36), (2.11, 2.34)),
+    "Direct": ((("fast", None),), (1.21, 1.36), (2.11, 2.34)),
     "Group Ride, Mountain Goat": (
         (("group-ride", None), ("mountain-goat", None)),
         (1.93, 2.85),
@@ -102,7 +102,7 @@ ROUTING_COSTS = {  # routing.html fig-costs
     "Trailmaxxing (no target)": ((("trailmaxxing", None),), (6, 6), (11, 11)),
 }
 STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
-    "Fast": ((("fast", None),), 1.4, 2.3),
+    "Direct": ((("fast", None),), 1.4, 2.3),
     "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), 2.8, 6.3),
     "Everyday, Gravel, E-bike, Cargo": (
         (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")),
@@ -114,7 +114,7 @@ STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
     "Mass Ride": ((("mass-ride", None),), 1, 1),
 }
 STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
-    "Fast": ((("fast", None),), (1.2, 1.4), (2.1, 2.3)),
+    "Direct": ((("fast", None),), (1.2, 1.4), (2.1, 2.3)),
     "Group Ride, Road Bike, Mountain Goat": (
         (("group-ride", None), ("road-bike", None), ("mountain-goat", None)),
         (1.9, 2.8),
@@ -188,9 +188,9 @@ def test_the_modeled_roads_are_the_ones_the_docs_tabulate():
 
 @pytest.mark.xfail(
     strict=True,
-    reason="the code's two cost tables disagree for the interpolated Fast (0.871) and Group "
+    reason="the code's two cost tables disagree for the interpolated Direct (0.871) and Group "
     "(0.486) rows: calm.ADDED, which added_cost, refine and the pages use, vs calm.edge_factor "
-    "(Fast LTS 3 0.47-0.80 vs 0.46-0.71). A code question, not a docs error",
+    "(Direct LTS 3 0.47-0.80 vs 0.46-0.71). A code question, not a docs error",
 )
 def test_calm_added_matches_edge_factor():
     for u in MODELED:
@@ -269,7 +269,7 @@ def test_the_cost_numbers_are_what_the_pages_show():
 # starts the slider.
 STARTS = {
     "Mass Ride (locked)": (("mass-ride", None), 0),
-    "Fast": (("fast", None), 10),
+    "Direct": (("fast", None), 10),
     "Group Ride": (("group-ride", None), 40),
     "Mountain Goat": (("mountain-goat", None), 40),
     "Road Bike": (("road-bike", None), 40),
@@ -352,7 +352,7 @@ def test_exposure_weights_match_the_presets():
         assert f"LTS 3 {l3:g}, LTS 4 {l4:g}, Avoid {avoid:g}" in drawn, label
 
 
-# ---- Fast's minutes to save (ride-types fig-fast-busy) ----------------------------------------
+# ---- Direct's minutes to save (ride-types fig-fast-busy) ----------------------------------------
 
 # Miles of one unbroken LTS 4 stretch -> minutes a more direct route must save to add it; the
 # rate for each mile, min/mi.

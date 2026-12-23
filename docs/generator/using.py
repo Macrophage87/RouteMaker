@@ -181,7 +181,7 @@ the totals, red for a Severe or Extreme one. <strong>Details</strong> has the re
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.
 Clear says "Route cleared". </li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
-about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Fast); a calmer route found
+about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
 comes with a <strong>Use it</strong> button {c("rm_calmer_later")}.</li>
 <li><strong>Transit offer:</strong> on Low traffic, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
@@ -195,11 +195,11 @@ traffic ridden on the road itself rather than across it; that is listed at any l
 icons and minutes (the words in the app's language; a Metro line keeps its own name, such as "Red Line", beside its
 colored dot, so color is never the only cue), the next departure, and any live alerts or elevator warnings. <strong>Steps, in order</strong>
 and the other trips are folded shut. Plan shows everything open.</li>
-<li><strong>Ride types:</strong> Go shows them as one row of buttons that scrolls sideways: the one in use
-first, then your default, the starred ones and the transit ones. A button whose sliders you moved says
-"(changed)". <strong>Ride type &amp; settings</strong> lists every type in four groups, Common, Transportation,
-Adventure and Group, with a search box, and closes once you pick one. A star puts a type you use first, and is kept
-with your account when you are signed in. The route's climb figure opens the ride settings at the Hills slider. After
+<li><strong>Ride types:</strong> the <strong>Ride type</strong> button in Go names the one in use, with "(changed)" once
+you move its sliders. It opens the everyday types on one screen, with your starred types and what Go starts on; a tap picks
+one. <strong>More rides</strong> has the rest, a search box and the stars, which are kept with your account when you are
+signed in. <strong>Settings</strong> has the sliders and <strong>Go starts on</strong>. Bikeshare and transit types show
+only where the app can plan them from your start. The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
 RouteMaker as the destination.</li>
@@ -411,7 +411,7 @@ route.</li>
 wherever pavement runs near, <strong>Paved and gravel</strong> (at first) plans as the ride type does, <strong>Easy MTB trails</strong> also
 uses mountain-bike trails rated Green and unrated ones (<a href="/about/trails.html#easy-mtb">Easy MTB trails</a>), and
 <strong>MTB trails up to Level 2, 3 or 4</strong> uses any trail up to that level, planned on Mountain Bike's map. All
-six are on Everyday, Trailmaxxing, Group Ride, Fast, Cargo, Low traffic, Tandem and Mountain Bike; Gravel, Mountain
+six are on Everyday, Trailmaxxing, Group Ride, Direct, Cargo, Low traffic, Tandem and Mountain Bike; Gravel, Mountain
 Goat, E-bike and Mass Ride have Paved only and Paved and gravel. On Mountain Bike it is the hardest trail level (MTB trails up to
 Level 2 at first), and Paved and gravel or Paved only rides no mountain-bike trail. Not on Road Bike, always paved; or on foot,
 Run, the share-bike and transit ride types. Kept in the plan's link

@@ -80,6 +80,25 @@ const DRAWN: Partial<Record<PresetId, () => ReactNode>> = {
       }
     />
   ),
+  // A share bike taken from one dock to another (the owner, 2026-12-23: a van "doesn't really look like it should it's
+  // for bikeshares").
+  rebalance: () => (
+    <Bike
+      color="var(--ride-red)"
+      box="-19 -14 110 58"
+      under={
+        <g stroke="var(--ride-post)">
+          <path d="M-13 41H-1M65 41H77" strokeWidth="4" />
+          <path d="M-7 40V12M71 40V12" strokeWidth="6" />
+          <g fill="#fbbf24" strokeWidth="2.5">
+            <rect x="-14" y="3" width="14" height="14" rx="3" />
+            <rect x="64" y="3" width="14" height="14" rx="3" />
+          </g>
+        </g>
+      }
+      over={<path d="M-7 -4C12 -13 46 -13 66 -5M58 -12 67 -4.5 56 0" stroke={INK} strokeWidth="4" />}
+    />
+  ),
   "road-bike": () => <Bike color="var(--ride-pink)" over={<path d="M43 9H50c5 0 5 7 0 7" stroke={INK} strokeWidth="3.5" />} />,
   tandem: () => (
     <Drawing box="0 0 84 44">
@@ -119,7 +138,6 @@ const EMOJI: Partial<Record<PresetId, readonly string[]>> = {
   "mountain-bike": ["🚵"],
   "group-ride": ["🚴", "🚴"],
   "mass-ride": ["🚴", "🚴", "🚴"],
-  rebalance: ["🚚"],
 };
 
 /** A ride type's picture; `mine` is one of the rider's own on it, a bike with a star (a walk or a run stays itself). */
