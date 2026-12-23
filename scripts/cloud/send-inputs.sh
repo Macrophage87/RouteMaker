@@ -71,7 +71,7 @@
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SUDO [sudo], CLOUD_GIT [git],
 # CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script],
 # CLOUD_SEND_TRIES [8], CLOUD_SEND_BACKOFF_S [30], CLOUD_SEND_BACKOFF_MAX_S [300],
-# CLOUD_SEND_PART_BYTES [16777216].
+# CLOUD_SEND_PART_BYTES [16777216; 5 MiB at least, unless CLOUD_TEST_SMALL_PARTS=1 (tests only)].
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -149,6 +149,9 @@ BACKOFF_S=${CLOUD_SEND_BACKOFF_S:-30}
 BACKOFF_MAX_S=${CLOUD_SEND_BACKOFF_MAX_S:-300}
 PART_BYTES=${CLOUD_SEND_PART_BYTES:-16777216}
 [[ "$PART_BYTES" =~ ^[1-9][0-9]*$ ]] || die "CLOUD_SEND_PART_BYTES must be a whole number"
+# S3 takes smaller parts one by one and refuses them all at the end (5 MiB at least, but the last).
+[ "$PART_BYTES" -ge 5242880 ] || [ "${CLOUD_TEST_SMALL_PARTS:-0}" = 1 ] ||
+	die "CLOUD_SEND_PART_BYTES must be 5 MiB (5242880) or more: S3 refuses smaller parts when the upload completes"
 bucket=${url#s3://}; bucket=${bucket%%/*}
 key=${url#s3://"$bucket"/}/in
 there() { # name size sha256: the bucket holds this very file (asked again while S3 gives no answer)

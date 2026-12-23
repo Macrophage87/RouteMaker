@@ -695,7 +695,8 @@ def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home)
 
 
 # --- 2026-12-22: a send that carries on after a drop or a PC restart -------------------
-# The tars here are about 10 KB, so 4 KB parts make each a multipart upload of 3 parts.
+# The tars here are about 10 KB, so 4 KB parts make each a multipart upload of 3 parts (this fake
+# takes parts under S3's 5 MiB minimum; CLOUD_TEST_SMALL_PARTS lets send-inputs.sh send them).
 
 
 def send_in_parts(fake, home, **env: str):
@@ -703,8 +704,20 @@ def send_in_parts(fake, home, **env: str):
     return fake.run(
         SEND, "--live-dir", str(live), fake.url,
         CLOUD_SHIP_DATA=str(fake.root / "bin" / "ship-db"), CLOUD_SEND_PART_BYTES="4096",
-        CLOUD_SEND_TRIES="2", **env,
+        CLOUD_TEST_SMALL_PARTS="1", CLOUD_SEND_TRIES="2", **env,
     )  # fmt: skip
+
+
+def test_parts_under_s3s_minimum_are_refused_before_anything_is_sent(fake, home) -> None:
+    live, _ = home
+    done = fake.run(
+        SEND, "--live-dir", str(live), fake.url,
+        CLOUD_SHIP_DATA=str(fake.root / "bin" / "ship-db"), CLOUD_SEND_PART_BYTES="4096",
+    )  # fmt: skip
+
+    assert done.returncode == 2
+    assert "CLOUD_SEND_PART_BYTES must be 5 MiB (5242880) or more" in done.stderr
+    assert not fake.in_bucket("in").exists(), "nothing sent"
 
 
 def parts_sent(fake) -> list[str]:
