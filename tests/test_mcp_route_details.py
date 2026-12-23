@@ -1190,6 +1190,25 @@ def test_closures_on_the_route_are_said_one_row_each() -> None:
     assert "point 1 (Lakeside Trail: closed, Closed through Dec 20)" in out["closure_warning"]
 
 
+def test_a_closure_ridden_in_two_stretches_names_a_point_on_the_second() -> None:
+    """The site's closure row carries the first stretch only; its `on_route` rows carry each."""
+    row = closure(0, "on_route", 0.2, 0.4)
+    plan = _closure_plan([row], via_mi=2.5)
+    plan.answer["work_zones"]["on_route"] = [
+        {"id": row["id"], "from_m": round(a * MI), "to_m": round(b * MI)}
+        for a, b in ((0.2, 0.4), (2.4, 2.6))
+    ]
+    out = mcp.route_closures(plan)
+    (said,) = out["closures"]
+    assert (said["from_mi"], said["to_mi"]) == (0.2, 2.6)
+    # The open road between them is not said to be closed.
+    assert said["stretches_mi"] == [[0.2, 0.4], [2.4, 2.6]]
+    assert "point 1 (Lakeside Trail: closed" in out["closure_warning"]
+    between = _closure_plan([row], via_mi=1.5)
+    between.answer["work_zones"]["on_route"] = plan.answer["work_zones"]["on_route"]
+    assert "point 1" not in mcp.route_closures(between)["closure_warning"]
+
+
 def test_a_route_through_a_closure_with_no_point_on_it_still_warns() -> None:
     out = mcp.route_closures(_closure_plan([closure(0, "on_route", 2.0, 2.5)], via_mi=1.0))
     assert "no way round" in out["closure_warning"] and "point 1" not in out["closure_warning"]

@@ -4123,6 +4123,12 @@ def route_closures(plan: Plan) -> dict:
     cells = _route_cells(flat_route)
     total_mi = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
     scale = total_mi / cum[-1] if total_mi and cum and cum[-1] else 1.0
+    # Each stretch of the route on a closure, by its id: the closure's own row has the first alone.
+    ridden: dict[object, list[tuple[float, float]]] = {}
+    for p in zones.get("on_route") or []:
+        if p.get("from_m") is not None and p.get("to_m") is not None:
+            ridden.setdefault(p.get("id"), []).append((p["from_m"], p["to_m"]))
+    stretches: dict[tuple, list[tuple[float, float]]] = {}
     for row in zones.get("closures") or []:
         if row.get("effect") == "possible":
             # A permit or planned work on the map round the route: it may close the road (or
@@ -4145,14 +4151,30 @@ def route_closures(plan: Plan) -> dict:
             continue
         key = (_closure_id(row), row.get("effect"))
         kept = rows.setdefault(key, _closure_row(row))
-        if row.get("from_m") is not None and row.get("to_m") is not None:
-            a = round(row["from_m"] / METRES_PER_MILE, 1)
-            b = round(row["to_m"] / METRES_PER_MILE, 1)
+        passed = ridden.get(row.get("id"), [])
+        if not passed and row.get("from_m") is not None and row.get("to_m") is not None:
+            passed = [(row["from_m"], row["to_m"])]
+        for from_m, to_m in passed:
+            a = round(from_m / METRES_PER_MILE, 1)
+            b = round(to_m / METRES_PER_MILE, 1)
             kept["from_mi"] = min(kept.get("from_mi", a), a)
             kept["to_mi"] = max(kept.get("to_mi", b), b)
+            stretches.setdefault(key, []).append((from_m, to_m))
             # A blocked bike lane leaves the road open: listed, not warned about.
             if row["effect"] == "on_route" and row.get("kind") != "lane":
-                spans.append((row["from_m"], row["to_m"], key))
+                spans.append((from_m, to_m, key))
+    for key, passed in stretches.items():
+        # Ridden in stretches apart: each is given, as the road between them is open.
+        apart: list[list[float]] = []
+        for from_m, to_m in sorted(passed):
+            if apart and from_m <= apart[-1][1] + ON_CLOSURE_M:
+                apart[-1][1] = max(apart[-1][1], to_m)
+            else:
+                apart.append([from_m, to_m])
+        if len(apart) > 1:
+            rows[key]["stretches_mi"] = [
+                [round(a / METRES_PER_MILE, 1), round(b / METRES_PER_MILE, 1)] for a, b in apart
+            ]
     notices = [_notice_row(n) for n in zones.get("notices") or [] if isinstance(n, dict)]
     if not rows and not notices and not potential:
         return {}
