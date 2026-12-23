@@ -7280,6 +7280,17 @@ export function App() {
   // 2026-10-22: "Load route should have a popup ... Basically let people load a gpx or select their saved routes").
   const barLoad = planFirst && points.length === 0 && !routingNow;
   const planBar = planFirst && (barRoute || barSave || barLoad || can.undo || can.redo || points.length > 0);
+  // The bar wraps on a narrow phone or at a large text size: its height, for the map chips under it (styles.css).
+  const planBarHeight = useCallback((bar: HTMLElement | null) => {
+    const app = bar?.closest<HTMLElement>(".app");
+    if (!bar || !app || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => app.style.setProperty("--plan-bar-h", `${bar.offsetHeight}px`));
+    watch.observe(bar);
+    return () => {
+      watch.disconnect();
+      app.style.removeProperty("--plan-bar-h");
+    };
+  }, []);
   // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's More (its Load route chip).
   const [loadOpen, setLoadOpen] = useState<"plan" | "go" | null>(null);
   const loadShown = loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding;
@@ -8351,6 +8362,7 @@ export function App() {
         <div
           className="plan-map-bar"
           {...planLanguageAttributes()}
+          ref={planBarHeight}
           role="group"
           aria-label={t("Route and edits")}
           onFocus={() => (barFocused.current = true)}
