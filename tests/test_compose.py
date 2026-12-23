@@ -420,6 +420,7 @@ NOT_DELIVERED_TO_THE_API: dict[str, tuple[str, ...] | None] = {
     "DATA_ROOT": ("rebuild", "worker"),
     # The rebuild's disk gate, read by the rebuild alone.
     "REBUILD_MIN_FREE_BYTES": ("rebuild",),
+    "DISK_GATE_FRACTION": ("rebuild",),
     # Threads per valhalla_build_tiles run, read at BUILD_TILES alone.
     "REBUILD_TILE_CONCURRENCY": ("rebuild",),
     # Forked conflation workers, read by the rebuild alone.
