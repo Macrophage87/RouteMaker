@@ -111,3 +111,33 @@ def test_the_module_sets_no_gunicorn_setting_but_the_hook() -> None:
     gunicorn_config = pytest.importorskip("gunicorn.config")
     known = gunicorn_config.Config().settings
     assert {name for name in vars(gunicorn_conf) if name in known} == {"post_request"}
+
+
+def test_a_look_that_ends_retires_the_worker_it_grew(rss, no_look) -> None:
+    rss["mb"] = 900
+    worker = _Worker()
+    gunicorn_conf._worker = worker
+    try:
+        gunicorn_conf.retire_after_look()
+    finally:
+        gunicorn_conf._worker = None
+    assert worker.alive is False
+
+
+def test_the_ending_look_does_not_count_its_own_thread(rss, no_look) -> None:
+    rss["mb"] = 900
+    worker = _Worker()
+    gunicorn_conf._worker = worker
+    look = threading.Thread(target=gunicorn_conf.retire_after_look, name="calmer-later")
+    try:
+        look.start()
+        look.join()
+    finally:
+        gunicorn_conf._worker = None
+    assert worker.alive is False
+
+
+def test_the_look_names_match_core_calmer_later() -> None:
+    later = pytest.importorskip("core.calmer_later")
+    assert later.LOOK_THREAD == gunicorn_conf._LOOK_THREAD
+    assert isinstance(later._running, set)

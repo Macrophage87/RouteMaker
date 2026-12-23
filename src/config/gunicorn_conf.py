@@ -8,8 +8,9 @@ each, and the 2 GiB api was OOM-killed many times a day (2026-12-21 to 12-23). `
 hundreds more requests.
 
 A worker running a later look for a calmer route (core.calmer_later) is not retired: the look
-is a daemon thread of this process, and the worker's exit would cut it off. It is retired after
-a later request, once the look has ended.
+is a daemon thread of this process, and the worker's exit would cut it off. The look calls
+`retire_after_look` as it ends, so a worker the look grew is retired then, not after its next
+request.
 
 Nothing here imports Django: the arbiter loads this module too.
 """
@@ -24,8 +25,11 @@ import threading
 # 0 turns the check off.
 RECYCLE_RSS_MB_DEFAULT = 300
 
-# The names core.calmer_later gives its threads ("calmer-later", "calmer-later-watch").
-_LOOK_THREAD_PREFIX = "calmer-later"
+# The name core.calmer_later gives a look's thread (core.calmer_later.LOOK_THREAD).
+_LOOK_THREAD = "calmer-later"
+
+# This process's gunicorn worker, kept by post_request for retire_after_look.
+_worker = None
 
 
 def _recycle_rss_mb() -> int:
@@ -46,30 +50,39 @@ def _rss_bytes() -> int | None:
 
 
 def _look_running() -> bool:
-    """Whether a later look for a calmer route runs in this worker. Its thread is started
-    before the request that offers it returns, and adds itself to `_running` a moment later, so
-    both are read."""
+    """Whether a later look for a calmer route runs in this worker, other than the calling
+    thread. A look's thread is started before the request that offers it returns, and adds
+    itself to `_running` a moment later, so both are read."""
     later = sys.modules.get("core.calmer_later")
     if later is not None and getattr(later, "_running", None):
         return True
+    current = threading.current_thread()
     return any(
-        thread.name.startswith(_LOOK_THREAD_PREFIX) and thread.is_alive()
+        thread.name == _LOOK_THREAD and thread.is_alive() and thread is not current
         for thread in threading.enumerate()
     )
 
 
-def post_request(worker, req, environ, resp) -> None:
+def _retire_if_over(worker, when: str) -> None:
     limit_mb = _recycle_rss_mb()
-    if limit_mb <= 0 or not worker.alive:
+    if worker is None or limit_mb <= 0 or not worker.alive:
         return
     rss = _rss_bytes()
-    if rss is None or rss <= limit_mb * 1024 * 1024:
-        return
-    if _look_running():
+    if rss is None or rss <= limit_mb * 1024 * 1024 or _look_running():
         return
     worker.log.info(
-        "Retiring worker after this request: %d MB resident, over %d MB",
-        rss // (1024 * 1024),
-        limit_mb,
+        "Retiring worker %s: %d MB resident, over %d MB", when, rss // (1024 * 1024), limit_mb
     )
     worker.alive = False
+
+
+def post_request(worker, req, environ, resp) -> None:
+    global _worker
+    _worker = worker
+    _retire_if_over(worker, "after this request")
+
+
+def retire_after_look() -> None:
+    """Called by a later look as it ends (core.calmer_later._run): the sync worker leaves at
+    its next wake-up, between requests."""
+    _retire_if_over(_worker, "after a later look")
