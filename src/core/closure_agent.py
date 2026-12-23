@@ -891,7 +891,8 @@ def read(
     return f"{text}\n\nThe park's alerts:\n{found}".lstrip()
 
 
-# The park links in NOVA Parks' home page's menu: a page without them is not that page.
+# The park links in NOVA Parks' home page's menu ("/parks/upton-hill-regional-park", read live
+# 2026-12-23): a page without them is not that page.
 NOVA_LAYOUT = 'href="/parks'
 
 
@@ -915,15 +916,20 @@ def _read(source: Source, get, today: date | None, clock) -> str:
         items = [pa.nova_item(url, get(url)) for url in pa.nova_links(home)]
         if None in items:
             raise ValueError("a NOVA Parks alert without its title")
+        listed = True
     elif source.key == "choh":
-        items = pa.choh_items(get(pa.CHOH.page))
+        page = get(pa.CHOH.page)
+        items = pa.choh_items(page)
+        listed = bool(items) or pa.choh_page(page)
     elif source.key == "aacounty":
-        items = pa.aacounty_items(get(pa.AACOUNTY.page))
+        page = get(pa.AACOUNTY.page)
+        items = pa.aacounty_items(page)
+        listed = bool(items) or pa.aacounty_page(page)
     else:
         return page_text(get(source.page))
-    if not items and source.key != "nova":
-        # NOVA may have no alert; these two pages always list places or entries.
-        raise ValueError(f"{source.name}'s page listed nothing")
+    if not listed:
+        # Everything open, or no closing listed, is an answer; another page is not.
+        raise ValueError(f"not {source.name}'s page")
     return "\n\n".join(f"{i.place}: {i.text} ({i.link})" for i in items)
 
 
@@ -1083,21 +1089,21 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
 
 def drawn(
     source: Source, found: list[dict], get_json, before: list[dict] | None = None
-) -> tuple[list[dict], list[str], int]:
+) -> tuple[list[dict], list[str], list[str]]:
     """Each closure Claude found that can be drawn, ready to enter; the `alert_key` of each that
-    could not be drawn; and how many the map could not be read for (each of those keeps its line
-    from `before`, the last drawing, where it has one, and is drawn again at the next read)."""
+    could not be drawn; and of each the map could not be read for (which keeps its line from
+    `before`, the last drawing, where it has one, and is drawn again at the next read)."""
     old = {item["key"]: item for item in before or []}
     out: list[dict] = []
     missed: list[str] = []
-    unread = 0
+    unread: list[str] = []
     for item in found:
         key = alert_key(source, item)
         try:
             lines = place(source, item, get_json)
         except Exception as error:  # noqa: BLE001 - a refused or failed map read
             log.info("closure agent: %s %s: the map could not be read (%s)", source.key, key, error)
-            unread += 1
+            unread.append(key)
             if key in old:
                 out.append(dict(old[key], redraw=True))
             continue
@@ -1284,6 +1290,7 @@ def run(
     new = state.get("new") or {}
     new_today = int(new.get("n") or 0) if new.get("day") == today.isoformat() else 0
     totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0, "failed": 0}
+    named: dict[str, list[str]] = {"held": [], "failed": []}  # the pages behind each count
     asked = missed = unread = read_ok = screened = ask_failed = 0
     failed, cut, capped, gave_up, waiting, late = [], [], [], [], [], []
     # Without the NPS key the units read by their alerts alone are passed over, as before them.
@@ -1373,6 +1380,7 @@ def run(
                         "found": found,
                         "closures": kept.get("closures"),
                         "unplaced_since": kept.get("unplaced_since"),
+                        "unread_since": kept.get("unread_since"),
                     }
                     redraw = True
         if kept.get("hash") == digest:
@@ -1381,22 +1389,26 @@ def run(
                 wanted, unplaced, lost = drawn(
                     source, kept.get("found") or [], get_json, kept.get("closures")
                 )
-                kept["unplaced"] = len(unplaced)
-                since = kept.get("unplaced_since") or {}
-                kept["unplaced_since"] = {k: since.get(k) or today.isoformat() for k in unplaced}
-                kept["closures"], kept["unread"] = wanted, lost
-                unread += lost
+                kept["closures"] = wanted
+                for name, keys in (("unplaced", unplaced), ("unread", lost)):
+                    since = kept.get(f"{name}_since") or {}
+                    kept[name] = len(keys)
+                    kept[f"{name}_since"] = {k: since.get(k) or today.isoformat() for k in keys}
+                unread += len(lost)
             missed += int(kept.get("unplaced") or 0)
             allow = max(0, min(NEW_PER_PAGE, NEW_PER_DAY - new_today))
-            # One the map was not read for, or first not placed today, may be a live closure
-            # worded anew: none of the page's is ended meanwhile.
-            whole = (
-                not kept.get("unread")
-                and today.isoformat() not in (kept.get("unplaced_since") or {}).values()
+            # One first not placed, or first not read on the map, today may be a live closure
+            # worded anew: none of the page's is ended that day. Later days end them, or one
+            # that never can be drawn would keep the page's others for good.
+            whole = not any(
+                today.isoformat() in (kept.get(f"{name}_since") or {}).values()
+                for name in ("unplaced", "unread")
             )
             counts = apply(source, kept.get("closures") or [], today, allow, whole)
             for name, count in counts.items():
                 totals[name] += count
+                if count and name in ("held", "failed"):
+                    named[name].append(source.key)
                 if name == "entered":
                     new_today += count
         elif kept.get("closures"):
@@ -1418,7 +1430,7 @@ def run(
         state.setdefault("failing_since", now.isoformat())
         state["failing_runs"] = int(state.get("failing_runs") or 0) + 1
     if totals["held"]:
-        state["held"] = {"at": now.isoformat(), "n": totals["held"]}
+        state["held"] = {"at": now.isoformat(), "n": totals["held"], "from": named["held"]}
     state.update(
         pages=pages,
         calls={"day": today.isoformat(), "n": used},
@@ -1454,12 +1466,17 @@ def run(
     problems = []
     held = state.get("held") or {}
     if held and now - datetime.fromisoformat(held["at"]) < timedelta(seconds=HOLD_ALERT_S):
+        pages_held = f" ({', '.join(held['from'])})" if held.get("from") else ""
         problems.append(
-            f"held {held['n']} new closures at {held['at'][:16]}: at most {NEW_PER_PAGE} from"
+            f"held {held['n']} new closures at {held['at'][:16]}{pages_held}: at most"
+            f" {NEW_PER_PAGE} from"
             f" one page at a read and {NEW_PER_DAY} a day"
         )
     if totals["failed"]:
-        problems.append(f"{totals['failed']} closure(s) listed but not entered or moved")
+        problems.append(
+            f"{totals['failed']} closure(s) listed but not entered or moved:"
+            f" {', '.join(named['failed'])}"
+        )
     if int(state.get("failing_runs") or 0) >= FAIL_AFTER_RUNS:
         problems.append(
             f"no page read, or every ask failed or was given up, since"
