@@ -1081,7 +1081,7 @@ ride the time is better spent riding than waiting at a light (owner's choice; th
 time shown is still the real wait.</li>
 </ul>
 <h3>Gravel</h3>
-<p>Unpaved roads and trails cost nothing extra. It does not yet seek them out. It rides mountain-bike trails rated
+<p>Unpaved roads and trails cost nothing extra, and it looks for gravel roads and dirt paths near the line, up to 1.25 times as long. It rides mountain-bike trails rated
 Green (IMBA 0 or 1 {c("osm_mtb_imba")}) and unrated ones, which are mostly natural-surface trails within a gravel bike's range,
 at the same cost as a gravel path; harder trails stay Mountain Bike's. A stretch that is mostly on one reads
 "natural-surface trail" in the directions, on every ride type but Mountain Bike. A wait at a junction counts twice
@@ -1094,7 +1094,7 @@ Category 4 to Hors Catégorie {c("strava_climbs")}, plus a Category 5 of our own
 choice). A wait at a junction counts twice when it chooses between routes, as on Trailmaxxing.</p>
 <h3>Mountain Bike</h3>
 <p>Seeks mountain-bike trails up to the level you choose (1 to 4 on the OpenStreetMap IMBA scale {c("osm_mtb_imba")}, default 2;
-unrated trails count as 2), joined by calm roads: LTS 2 freely, LTS 3 only for gaps under 0.5 mi [0.8 km]. A trail
+unrated trails count as 2), joined by calm roads: LTS 2 freely, LTS 3 freely for gaps under 0.5 mi [0.8 km] and priced beyond. A trail
 mile counts as half a road mile, or 0.4 at your preferred level. It plans a loop from your start unless you turn the
 loop off, never uses trails closed to bikes or mapped closed when wet, and links to MORE's trail conditions {c("more")}. A
 wait at a junction counts twice when it chooses between routes, as on Trailmaxxing.</p>
