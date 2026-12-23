@@ -946,6 +946,25 @@ def test_a_station_closed_for_the_day_is_one_with_no_service_at_all_that_day(sch
     assert "Eastern Market" in {c.stop.name for c in sunday}
 
 
+def test_a_station_whose_trains_start_weeks_from_now_is_not_closed_today(schedule) -> None:
+    """A timetable can list a new station long before it opens; one closed for some days is said."""
+    noon = transit.moment_of(at(2026, 10, 7, 12, 0))
+    offset = (noon.service_day - schedule.start).days
+    camden = {s.index for s in schedule.stops if s.name == "Camden Station"}
+    own = {i for p in schedule.patterns if camden & set(p.stops) for i in p.trips}
+
+    def closed(first_offset: int) -> set[str]:
+        services = [
+            "".join(b if i not in own or n >= first_offset else "0" for n, b in enumerate(bits))
+            for i, bits in enumerate(schedule.services)
+        ]
+        later = replace(schedule, services=services)
+        return {c.stop.name for c in transit.closed_stations(later, noon)}
+
+    assert "Camden Station" in closed(offset + 7)
+    assert "Camden Station" not in closed(offset + transit.STATION_IN_USE_DAYS + 1)
+
+
 def test_after_midnight_a_station_that_runs_on_the_new_date_is_not_closed(schedule) -> None:
     # 1 am Monday is still Sunday's service day, when MARC's Camden Line and (in this fixture)
     # Metro do not run; but both run on Monday, so no station is closed: its card gives

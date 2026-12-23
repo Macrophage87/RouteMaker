@@ -283,7 +283,7 @@ def test_a_transit_timetable_running_out_is_posted_untagged_and_weekly(box: Box)
         assert len(box.posts()) == posts, days
     (box.tmp / "ops-fails").unlink()
     box.run("watch")
-    assert box.posts()[-1] == "RouteMaker beta: the transit timetables are current again"
+    assert box.posts()[-1] == "RouteMaker beta: no transit timetable is about to run out"
 
 
 def test_a_missing_nightly_backup_is_posted_at_once_under_its_own_key(box: Box) -> None:

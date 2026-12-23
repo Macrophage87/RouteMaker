@@ -2504,18 +2504,24 @@ The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types and the map's st
 the agencies' GTFS. **It keeps itself current; there is nothing to do by hand.**
 
 **How it stays current.** Each night at 05:17 UTC the worker's `refresh_transit_schedule` looks at the
-last refresh. If it is three days old, or there is none (the first night after a deploy), it
-fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its own process,
-and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
+last refresh. If it is three days old, or there is none (the first night after a deploy or a
+restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
+own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
 `transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
 31 s for 51 feeds on 2026-12-23, with the largest process at 172 MB; the stored schedule is 2.3 MB.
 WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
 schedule within a minute.
 
-- **An agency is never lost.** Where its feed fails, is broken or empty, has ended, or is the next
-  timetable posted early, the timetable held is kept, up to its own feed's last day. The run row
-  and the operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
+- **A failed feed does not lose its agency.** Where it fails, is broken, empty or too big, or has
+  ended, the timetable held is kept, up to its own feed's last day. The run row and the
+  operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
   A night with nothing fetched at all fails the run and is tried again the next night.
+- **The next timetable, posted early,** is stored beside the one held and takes over on its first
+  day. An agency with no other is left out until then.
+- **A feed with under half the trips held** over its next two weeks may be a broken one: the
+  timetable held is kept for 6 days, and then the feed is taken.
+- **After a restore** the database has no schedule (no dump carries it): run the refresh, below, or
+  wait for the night's.
 - **Run it now:** `docker compose exec worker ./manage.py refresh_transit_schedule` (a few minutes; it
   prints where each timetable came from).
 - **A new agency** is one more entry in systems.json, its host in docs/BETA-RUNBOOK.md ("Outbound
@@ -2710,9 +2716,9 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
 - **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
   asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
-- **The schedule must be rebuilt once** (`scripts/build_transit_schedule.py`, above): from v0.46.0
-  it carries each stop's GTFS stop ids and each route's id, which the predictions are matched by.
-  A schedule built before has none, and every card stays scheduled until the rebuild.
+- **The schedule carries each stop's GTFS stop ids and each route's id** (from v0.46.0), which the
+  predictions are matched by. One built before has none, and every card stays scheduled until the
+  worker's next refresh ("Transit schedule", above); there is no script to run.
 - **To check it is working:** open a bus stop's card in Pittsburgh or Fairfax County at a time
   buses run; its lines say "live" and the card ends with "Data: ..." for the agency.
 
@@ -3003,6 +3009,7 @@ And back on the server:
 ```sh
 docker compose up -d                    # 4. now the rest
 docker compose run --rm api ./manage.py collectstatic --noinput
+docker compose exec worker ./manage.py refresh_transit_schedule   # no dump carries the timetables
 ```
 
 To look inside a dump without restoring it, on the owner's computer:
@@ -3325,6 +3332,12 @@ have not lately.
    database: `scripts/beta/beta-compose.sh exec -T postgis dropdb -U routemaker
    routemaker_before_<time>`. The operations page shows `nightly_backup` stale until the next
    07:00 UTC ([It will page for the first few hours](#it-will-page-for-the-first-few-hours-and-that-is-the-restore)).
+
+6. **Fetch the transit timetables**, which no dump carries (else the worker does at 05:17 UTC):
+
+   ```sh
+   scripts/beta/beta-compose.sh exec worker ./manage.py refresh_transit_schedule
+   ```
 
 ## The rebuild's own budget
 

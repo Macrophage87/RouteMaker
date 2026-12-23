@@ -373,6 +373,9 @@ class System:
     # The feed's own last day of service, when the file says it (scripts/build_transit_schedule):
     # a later day is not covered for this system (`load` leaves it out), never "no service".
     last_day: date | None = None
+    # And its first, for a timetable posted before it starts: not covered until then. It can follow
+    # the running one as a second row of its system (scripts/merge_transit_schedule.py).
+    first_day: date | None = None
     # A rail system's lines by name, each its colour (GTFS `route_color`, "#FB1303"), as the
     # schedule carries them (scripts/build_transit_schedule.py `route_colours`): the map's station
     # and its card show them (the owner, 2026-12-20: "Pittsburgh has colored lines on its light
@@ -742,6 +745,7 @@ def parse(doc: dict) -> Schedule:
             s["bike"].get("source", ""),
             unclear=bool(s["bike"].get("unclear")),
             last_day=date.fromisoformat(s["last_day"]) if s.get("last_day") else None,
+            first_day=date.fromisoformat(s["first_day"]) if s.get("first_day") else None,
             colors=tuple(
                 (str(name), colour)
                 for name, colour in (s.get("colors") or {}).items()
@@ -843,24 +847,29 @@ def load(path: Path, day: date | None = None) -> Schedule:
         return typical_only(day)  # only the stored copy, and it is broken
     if not schedule.covers(day):
         return _typical_beyond(day, schedule.start, schedule.last_day)
-    ended = frozenset(s.id for s in schedule.systems if s.last_day is not None and s.last_day < day)
-    return _without(schedule, ended) if ended else schedule
+    ended = {s.index for s in schedule.systems if s.last_day is not None and s.last_day < day}
+    waiting = {s.index for s in schedule.systems if s.first_day is not None and s.first_day > day}
+    # A system's rows are in the order they start: the last that has started is in force.
+    in_force = {s.id: s.index for s in schedule.systems if s.index not in waiting}
+    gone = ended | waiting | {s.index for s in schedule.systems} - set(in_force.values())
+    return _without(schedule, frozenset(gone), frozenset(ended)) if gone else schedule
 
 
-_trimmed: dict[tuple[int, frozenset[str]], tuple[Schedule, Schedule]] = {}
+_trimmed: dict[tuple[int, frozenset[int], frozenset[int]], tuple[Schedule, Schedule]] = {}
 # Each trimmed copy holds a whole schedule: keep a few, and none of one read before (`_read`).
 TRIMMED_KEPT = 4
 
 
-def _without(schedule: Schedule, ended: frozenset[str]) -> Schedule:
-    """`schedule` without the systems whose own timetables have ended (pipeline-1): not
-    covered, so neither planned nor struck through as closed, and said with every plan. Metro's
-    WMATA GTFS gives way to its typical timetable, as when no GTFS is installed."""
-    key = (id(schedule), ended)
+def _without(schedule: Schedule, gone: frozenset[int], ended: frozenset[int]) -> Schedule:
+    """`schedule` without the timetables (by system index) not in force: those that have ended
+    (pipeline-1), have not started or have a later one in their place. A system left with none is
+    not covered, so neither planned nor struck through as closed; one that ended is said with every
+    plan. Metro's WMATA GTFS gives way to its typical timetable, as when no GTFS is installed."""
+    key = (id(schedule), gone, ended)
     if key in _trimmed and _trimmed[key][0] is schedule:
         return _trimmed[key][1]
-    gone = [s for s in schedule.systems if s.id in ended]
-    kept = [s for s in schedule.systems if s.id not in ended]
+    kept = [s for s in schedule.systems if s.index not in gone]
+    kept_ids = {s.id for s in kept}
     system_of = {s.index: i for i, s in enumerate(kept)}
     stop_of: dict[int, int] = {}
     stops = []
@@ -879,13 +888,17 @@ def _without(schedule: Schedule, ended: frozenset[str]) -> Schedule:
         schedule.services,
         schedule.start,
         schedule.days,
-        {k: v for k, v in schedule.source.items() if k not in ended},
+        {k: v for k, v in schedule.source.items() if k in kept_ids},
         # The services are kept as they are, so typical Metro's stay at their indices.
         typical_services=schedule.typical_services,
     )
-    if METRO_SYSTEM in ended:
+    if METRO_SYSTEM not in kept_ids:
         trimmed = with_typical_metro(trimmed)
-    trimmed.said = tuple(partial(ended_words, s.name, s.last_day) for s in gone)
+    trimmed.said = tuple(
+        partial(ended_words, s.name, s.last_day)
+        for s in schedule.systems
+        if s.index in ended and s.id not in kept_ids
+    )
     for old in [k for k, v in _trimmed.items() if v[0] is not schedule]:
         del _trimmed[old]
     while len(_trimmed) >= TRIMMED_KEPT:
@@ -1246,6 +1259,9 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
         end = system.last_day
         if end is None or end >= schedule.last_day:
             continue
+        then = [s.first_day for s in schedule.systems[system.index + 1 :] if s.id == system.id]
+        if any(first is None or first <= end + timedelta(days=1) for first in then):
+            continue  # its next timetable is in
         came = feeds.get(system.id) or {}
         fetched = bool(came.get("fetched"))
         left = (end - today).days + 1
@@ -2817,6 +2833,11 @@ class Closed:
     reason: str  # "no MARC weekend service"
 
 
+# A station with no service this many days either side of the day is not said to be closed: a
+# timetable can list one long before its trains call there.
+STATION_IN_USE_DAYS = 21
+
+
 def closed_stations(schedule: Schedule, moment: Moment) -> list[Closed]:
     """The stations with no service at all on the moment's service day (the owner, 2026-10-12:
     struck through and greyed on the map): a weekend or holiday a line does not run, or a
@@ -2824,12 +2845,18 @@ def closed_stations(schedule: Schedule, moment: Moment) -> list[Closed]:
     it runs is not closed. Bus stops are left out. Beyond the installed window nothing is said.
     Between midnight and 3 am (the day before's service day) a station with service on the new
     date is not closed either: its card gives that day's first train (`station_times`). Only the
-    map's word changes; a plan still waits for the trains' actual departures."""
+    map's word changes; a plan still waits for the trains' actual departures. A station with no
+    service for weeks (`STATION_IN_USE_DAYS`) is left out."""
     if not schedule.covers(moment.service_day):
         return []
     active = running_services(schedule, moment)
+    offset = (moment.service_day - schedule.start).days
+    near = slice(max(0, offset - STATION_IN_USE_DAYS), offset + STATION_IN_USE_DAYS + 1)
+    in_use = {i for i, bits in enumerate(schedule.services) if "1" in bits[near]}
     serving: dict[int, bool] = {}
     for pattern in schedule.patterns:
+        if in_use.isdisjoint(pattern.trips):
+            continue
         runs = any(service in active for service in pattern.trips)
         for stop in pattern.stops:
             serving[stop] = serving.get(stop, False) or runs

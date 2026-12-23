@@ -304,7 +304,7 @@ cmd_watch() {
 	if [ -n "$transit" ]; then
 		REPEAT_MIN=10080 cmd_send transit "$(same_id "$transit")" "$transit"
 	elif [ -n "$ran" ]; then
-		cmd_clear transit "the transit timetables are current again"
+		cmd_clear transit "no transit timetable is about to run out"
 	fi
 	out=$(printf '%s\n' "$out" | grep -v '^no backup:' | grep -v '^transit:' | grep -v '^[[:space:]]*$')
 	if [ "$rc" = 0 ] || { [ -n "$backup$transit" ] && [ -n "$ran" ] && ! grep -qvE '^[0-9]+ stale task\(s\), ' <<<"$out"; }; then

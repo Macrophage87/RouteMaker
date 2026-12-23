@@ -7,13 +7,15 @@ scripts/build_transit_schedule.py, then runs this over the folder it built them 
     <system>.json        the system's newly fetched feed, built
     seeds/<system>.json  its committed copy, built (src/core/transitdata/seeds)
     failed.json          {system: why its feed could not be fetched or built}
+    before.json          the last refresh's outcomes
     held.json            the schedule held now
     held-older.json      the other copy, installed or stored, for an agency only it has
 
 and writes `schedule.json.gz`, the new schedule, and `outcome.json`, where each system's
-timetable came from. **An agency already held is never lost**: where its feed failed, is empty
+timetable came from. **A failed feed does not lose its agency**: where it failed, is empty
 or has ended, its held timetable is carried over (`choose`), and what is carried ends where its
-known days end (`rewindowed`): past that it is "not covered", never "no service".
+known days end (`rewindowed`): past that it is "not covered", never "no service". A timetable
+posted before it starts goes in beside the one held, a second row of its system.
 
 A run of its own, so its memory goes back when it ends. Standard library only.
 """
@@ -26,36 +28,37 @@ import json
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from statistics import median
 
 from build_transit_schedule import BANDS, DAYS, SCHEMA, load_systems
 
 # A fetched feed that ends sooner than this, and sooner than what is held, is an old copy.
 ENDS_SOON_DAYS = 14
-# A fetched feed with no service for this long is the next timetable, posted early: what is held
-# stays until it starts. Longer than a holiday weekend and the days between two refreshes.
-STARTS_LATER_DAYS = 4
+# A fetched feed with under this share of the held trips may be a broken one: what is held stays,
+# unless the feed is still so after this many days (the third refresh), when it is a real cut.
+FEWER_SHARE = 0.5
+FEWER_WAIT_DAYS = 6
+# Judged only where at least this many of the two weeks' days are known.
+FEWER_KNOWN_DAYS = 10
 
 
-def split(doc: dict) -> dict[str, dict]:
-    """A schedule's systems, each by itself: its row, its services' calendars, and its stops and
-    patterns, which name the others by their place in this piece."""
-    ids = [s["id"] for s in doc["systems"]]
-    pieces = {
-        s["id"]: {"system": s, "services": [], "stops": [], "patterns": []} for s in doc["systems"]
-    }
+def split(doc: dict) -> list[dict]:
+    """A schedule's timetables, each by itself: its system's row, its services' calendars, and its
+    stops and patterns, which name the others by their place in this piece."""
+    pieces = [{"system": s, "services": [], "stops": [], "patterns": []} for s in doc["systems"]]
     service_at, stop_at = [], []
     for service in doc["services"]:
-        own = pieces[ids[service["system"]]]["services"]
+        own = pieces[service["system"]]["services"]
         service_at.append(len(own))
         own.append(service["days"])
     for stop in doc["stops"]:
-        own = pieces[ids[stop["system"]]]["stops"]
+        own = pieces[stop["system"]]["stops"]
         stop_at.append(len(own))
         own.append(stop)
     for pattern in doc["patterns"]:
         pattern["stops"] = [stop_at[i] for i in pattern["stops"]]
         pattern["trips"] = {service_at[int(k)]: v for k, v in pattern["trips"].items()}
-        pieces[ids[pattern["system"]]]["patterns"].append(pattern)
+        pieces[pattern["system"]]["patterns"].append(pattern)
     return pieces
 
 
@@ -89,52 +92,95 @@ def rewindowed(piece: dict, was: date, start: date, days: int = DAYS) -> dict:
     return {"system": system, "services": services, "stops": stops, "patterns": patterns}
 
 
+def first_day(piece: dict, start: date) -> date:
+    """When a timetable starts; `start` where it does not say (one built before this was kept)."""
+    first = piece["system"].get("first_day")
+    return date.fromisoformat(first) if first else start
+
+
 def last_day(piece: dict, start: date) -> date:
     last = piece["system"].get("last_day")
     return date.fromisoformat(last) if last else start + timedelta(days=DAYS - 1)
 
 
-def first_run(piece: dict) -> int | None:
-    """The first day from today (the window's second) with any service; None for none."""
-    return min((i for bits in piece["services"] if (i := bits.find("1", 1)) > 0), default=None)
-
-
 def problem(piece: dict, start: date) -> str | None:
-    """Why a newly built timetable cannot be used, or None."""
-    if not piece["patterns"] or first_run(piece) is None:
+    """Why a timetable cannot be used, or None."""
+    if not any("1" in bits[1:] for bits in piece["services"]) or not piece["patterns"]:
         return "its feed has no trips"
     end = last_day(piece, start)
     return None if end > start else f"its feed ended {end}"
 
 
+def lined_up(rows: list[dict], start: date) -> list[dict]:
+    """A system's timetables, in the order they start, from the one in force on `start`."""
+    begun = [i for i, row in enumerate(rows) if first_day(row, start) <= start]
+    return rows[begun[-1] :] if begun else rows
+
+
+def trips(rows: list[dict], start: date, offset: int) -> int | None:
+    """The trips of the timetable in force that many days after `start`; None where none is."""
+    day = start + timedelta(days=offset)
+    begun = [row for row in rows if first_day(row, start) <= day]
+    if not begun or last_day(begun[-1], start) < day:
+        return None
+    runs = [bits[offset] == "1" for bits in begun[-1]["services"]]
+    return sum(len(t) for p in begun[-1]["patterns"] for k, t in p["trips"].items() if runs[k])
+
+
+def far_fewer(fetched: dict, held: list[dict], start: date) -> bool:
+    """Whether a feed runs under `FEWER_SHARE` of the held trips on most days of its next two
+    weeks. By the day, so a few holidays only one of them knows do not count; False where the held
+    timetable reaches too few of the days to tell."""
+    begin = max(1, (first_day(fetched, start) - start).days)
+    days = [
+        (was, now)
+        for i in range(begin, min(begin + 14, DAYS))
+        if (was := trips(held, start, i)) is not None
+        and (now := trips([fetched], start, i)) is not None
+    ]
+    shares = [now / was for was, now in days if was]
+    return len(days) >= FEWER_KNOWN_DAYS and bool(shares) and median(shares) < FEWER_SHARE
+
+
 def choose(
-    fetched: dict | None, seed: dict | None, held: dict | None, start: date, why: str = ""
-) -> tuple[str, dict | None, str]:
-    """Which of a system's timetables to use: ("feed", "held", "seed" or "none", the timetable,
-    why it is not the feed)."""
+    fetched: dict | None,
+    seed: dict | None,
+    held: list[dict],
+    start: date,
+    why: str = "",
+    fewer: bool = False,
+) -> tuple[str, list[dict], str]:
+    """Which of a system's timetables to use: ("feed", "held", "seed" or "none", the timetables,
+    why it is not the feed). More than one where the next is in before the one held has run out:
+    core.transit.load reads the one in force. `fewer`: the feed has too few trips (`far_fewer`)."""
     if fetched is not None:
         why = problem(fetched, start) or ""
         if not why:
-            if held is not None and problem(held, start) is None:
-                end, begins = last_day(fetched, start), first_run(fetched)
-                if begins > STARTS_LATER_DAYS and first_run(held) < begins:
-                    why = f"its next timetable starts {start + timedelta(days=begins)}"
-                elif end < last_day(held, start) and (end - start).days <= ENDS_SOON_DAYS:
+            begins, end = first_day(fetched, start), last_day(fetched, start)
+            if held and problem(held[-1], start) is None:
+                if end < last_day(held[-1], start) and (end - start).days <= ENDS_SOON_DAYS:
                     why = f"its feed ends {end}, sooner than the one held"
-                if why:
-                    return "held", held, why
-            return "feed", fetched, ""
+                elif fewer:
+                    why = "its feed has under half the trips of the one held"
+            if not why and begins <= start + timedelta(days=1):
+                return "feed", [fetched], ""
+            if not why:
+                before = [h for h in held if first_day(h, start) < begins]
+                rows = lined_up([*before, fetched], start)
+                if len(rows) > 1 and last_day(rows[0], start) >= start:
+                    return "held", rows, f"its next timetable starts {begins}"
+                return "feed", rows, ""
     if seed is not None and problem(seed, start) is None:
-        if held is None or last_day(seed, start) > last_day(held, start):
-            return "seed", seed, why
-    return ("none" if held is None else "held"), held, why
+        if not held or last_day(seed, start) > last_day(held[-1], start):
+            return "seed", [seed], why
+    return ("held" if held else "none"), lined_up(held, start), why
 
 
-def joined(pieces: list[dict], start: date) -> dict:
+def joined(pieces: list[dict], start: date, built: datetime) -> dict:
     """The schedule of `pieces`, in their order (the reverse of `split`)."""
     doc: dict = {
         "schema": SCHEMA,
-        "built": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+        "built": built.isoformat(timespec="milliseconds"),
         "bands": [list(b) for b in BANDS],
         "start": start.isoformat(),
         "days": DAYS,
@@ -156,25 +202,29 @@ def joined(pieces: list[dict], start: date) -> dict:
     return doc
 
 
-def read(path: Path, start: date) -> dict[str, dict]:
-    """The systems of a schedule file, on the window from `start`; {} for no file."""
+def read(path: Path, start: date) -> dict[str, list[dict]]:
+    """Each system's timetables in a schedule file, on the window from `start`; {} for no file."""
     if not path.exists():
         return {}
     doc = json.loads(path.read_text())
     if doc.get("schema") != SCHEMA or doc.get("bands") != [list(b) for b in BANDS]:
         raise ValueError(f"{path.name} is not schema {SCHEMA}")
     was = date.fromisoformat(doc["start"])
-    return {sid: rewindowed(piece, was, start) for sid, piece in split(doc).items()}
+    found: dict[str, list[dict]] = {}
+    for piece in split(doc):
+        found.setdefault(piece["system"]["id"], []).append(rewindowed(piece, was, start))
+    return found
 
 
-def merge(folder: Path, start: date) -> tuple[dict, dict]:
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def merge(folder: Path, start: date, built: datetime) -> tuple[dict, dict]:
     """The new schedule, and each listed system's outcome: {"from", "why", "fetched" (its
-    feed was, used or not), "ends"}."""
-    try:
-        failed = json.loads((folder / "failed.json").read_text())
-    except FileNotFoundError:
-        failed = {}
-    held: dict[str, dict] = {}
+    feed was, used or not), "ends", "fewer_since" (the first refresh of a feed `far_fewer`)}."""
+    failed, before = read_json(folder / "failed.json"), read_json(folder / "before.json")
+    held: dict[str, list[dict]] = {}
     for name in ("held-older.json", "held.json"):
         try:
             held.update(read(folder / name, start))
@@ -183,22 +233,36 @@ def merge(folder: Path, start: date) -> tuple[dict, dict]:
     pieces, outcome = [], {}
     for config in load_systems():
         sid = config["id"]
-        fetched = read(folder / f"{sid}.json", start).get(sid)
-        seed = read(folder / "seeds" / f"{sid}.json", start).get(sid)
-        came, piece, why = choose(fetched, seed, held.pop(sid, None), start, failed.get(sid, ""))
+        (fetched,) = read(folder / f"{sid}.json", start).get(sid) or [None]
+        (seed,) = read(folder / "seeds" / f"{sid}.json", start).get(sid) or [None]
+        had = held.pop(sid, [])
+        since = (before.get(sid) or {}).get("fewer_since")
+        if fetched is not None and problem(fetched, start) is None:
+            since = (since or start.isoformat()) if far_fewer(fetched, had, start) else None
+        wait = since and (start - date.fromisoformat(since)).days < FEWER_WAIT_DAYS
+        came, rows, why = choose(fetched, seed, had, start, failed.get(sid, ""), bool(wait))
         outcome[sid] = {"from": came, "why": why, "fetched": fetched is not None}
-        if piece is not None:
-            outcome[sid]["ends"] = last_day(piece, start).isoformat()
-            pieces.append(piece)
-    return joined(pieces, start), outcome
+        if since:
+            outcome[sid]["fewer_since"] = since
+        if rows:
+            ends = last_day(rows[0], start)
+            if len(rows) > 1:
+                ends = min(ends, first_day(rows[1], start) - timedelta(days=1))
+            outcome[sid]["ends"] = ends.isoformat()
+        pieces.extend(rows)
+    return joined(pieces, start, built), outcome
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--date", type=date.fromisoformat, required=True)
+    parser.add_argument(
+        "--built", type=datetime.fromisoformat, default=datetime.now().astimezone(),
+        help="the new schedule's build time (default now)",
+    )  # fmt: skip
     args = parser.parse_args(argv)
-    doc, outcome = merge(args.folder, args.date)
+    doc, outcome = merge(args.folder, args.date, args.built)
     if not doc["patterns"]:
         print("no agency has a timetable: nothing written", file=sys.stderr)
         return 2

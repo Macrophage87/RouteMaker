@@ -24,7 +24,8 @@ What is kept, and nothing else (core.transit's docstring has the method):
   system also keeps its feed's own last day of regular service (`last_day`, `last_service_day`:
   not the latest date of any service, which a lone holiday or special date after the end would
   be): a feed that ends inside the window is reported, with any service after it, and past that
-  day core.transit leaves the system out rather than closed.
+  day core.transit leaves the system out rather than closed. `first_day` (`first_service_day`)
+  is the same for a timetable posted before it starts.
 - **stops:** WMATA's Metro stations are the map's 98 (each platform matched to the nearest within
   `MATCH_M`), each with its bike entrance as the map picks it (DC's elevator, else
   OpenStreetMap's, else an entrance; `bike` says whether it is an elevator). Other rail systems'
@@ -208,8 +209,20 @@ class _Folder:
         return None
 
 
+# The most a feed may unzip to: the largest measured is 86 MB (2026-12-23), and Metrobus' is not
+# known. zipfile reads no more of a file than its header says, so the headers' sum holds.
+MAX_UNZIPPED = 1_000_000_000
+
+
 def open_feed(path: Path):
-    return _Folder(path) if path.is_dir() else zipfile.ZipFile(path)
+    if path.is_dir():
+        return _Folder(path)
+    feed = zipfile.ZipFile(path)
+    size = sum(info.file_size for info in feed.infolist())
+    if size > MAX_UNZIPPED:
+        feed.close()
+        raise ValueError(f"it unzips to {size // 1_000_000} MB, over {MAX_UNZIPPED // 1_000_000}")
+    return feed
 
 
 def _rows(feed, name: str):
@@ -297,12 +310,14 @@ def service_calendar(
 # `REGULAR_WEEK_SHARE` of a usual week's service days.
 REGULAR_DAY_SHARE = 0.25
 REGULAR_WEEK_SHARE = 0.5
+# A feed's days are counted this far each side of the build's first: some end on 9999-12-31.
+COUNTED = timedelta(days=5 * 366)
 
 
-def daily_trips(feed) -> dict[date, int]:
+def daily_trips(feed, near: date | None = None) -> dict[date, int]:
     """The trips that run each day of the feed's whole span, from calendar.txt and
     calendar_dates.txt, by trips.txt's service ids (a feed with no trips.txt counts each service
-    once). Days with none are left out."""
+    once), within `COUNTED` of `near` (default today). Days with none are left out."""
     calendar, exceptions = _calendar(feed)
     trips: dict[str, int] = {}
     for row in _rows(feed, "trips.txt"):
@@ -311,8 +326,9 @@ def daily_trips(feed) -> dict[date, int]:
     keys += [key for key, rows in exceptions.items() if any(e == "1" for _s, e in rows)]
     if not keys:
         return {}
-    first = datetime.strptime(min(keys), "%Y%m%d").date()
-    last = datetime.strptime(max(keys), "%Y%m%d").date()
+    near = near or date.today()
+    first = max(datetime.strptime(min(keys), "%Y%m%d").date(), near - COUNTED)
+    last = min(datetime.strptime(max(keys), "%Y%m%d").date(), near + COUNTED)
     daily: dict[date, int] = {}
     day = first
     while day <= last:
@@ -354,6 +370,20 @@ def last_service_day(feed, daily: dict[date, int] | None = None) -> date | None:
 
     usual = statistics.median(week(day) for day in busy)
     return next(day for day in reversed(busy) if week(day) >= REGULAR_WEEK_SHARE * usual)
+
+
+def first_service_day(daily: dict[date, int]) -> date | None:
+    """The first day of the feed's service (`daily_trips`): the first whose week (it and the six
+    after) has at least `REGULAR_WEEK_SHARE` of a usual week's days, so a lone special day long
+    before the start is not it. Any trips count: a light week, such as a holiday one, is service."""
+    if not daily:
+        return None
+
+    def week(day: date) -> int:
+        return sum(day + timedelta(days=ahead) in daily for ahead in range(7))
+
+    usual = statistics.median(week(day) for day in daily)
+    return next(day for day in sorted(daily) if week(day) >= REGULAR_WEEK_SHARE * usual)
 
 
 def stray_service_days(daily: dict[date, int], last_day: date | None) -> list[date]:
@@ -938,7 +968,8 @@ def build(
                 report.append(f"{config['id']}: no service in the {days} days from {start}")
             # Past it the system is "not covered", not closed (core.transit.load leaves it out
             # and says so), and the freshness alert counts down to the earliest such end.
-            daily = daily_trips(feed)
+            daily = daily_trips(feed, start)
+            first_day = first_service_day(daily)
             last_day = last_service_day(feed, daily)
             window_end = start + timedelta(days=min(days, ENDS_SOON_DAYS) - 1)
             if last_day is not None and last_day < window_end:
@@ -1036,6 +1067,7 @@ def build(
                 **({"colors": colours} if colours else {}),
                 **({"route_ids": route_ids} if route_ids else {}),
                 "source": _source(path),
+                **({"first_day": first_day.isoformat()} if first_day is not None else {}),
                 **({"last_day": last_day.isoformat()} if last_day is not None else {}),
             }
         )

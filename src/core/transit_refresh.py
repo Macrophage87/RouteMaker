@@ -33,7 +33,7 @@ import threading
 import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -64,6 +64,9 @@ REFRESH_EVERY = timedelta(days=3) - timedelta(hours=1)
 FETCH_TIMEOUT_S = 90
 BUILD_TIMEOUT_S = 180
 MERGE_TIMEOUT_S = 180
+# The most memory each of the three may take (address space, which runs past what it uses): the
+# largest used 173 MB on 2026-12-23, and Metrobus' build is not measured. The worker has 2 GB.
+MEMORY_BYTES = 1024**3
 # No feed is started after this long: with every address silent, the rest are carried over.
 BUDGET_S = 15 * 60
 FETCHES_AT_ONCE = 4
@@ -151,7 +154,16 @@ def _run(script: Path, *args, timeout: float, extra: dict[str, str] | None = Non
     env = {k: os.environ[k] for k in _ENVIRONMENT if k in os.environ} | (extra or {})
     try:
         done = subprocess.run(
-            [sys.executable, str(script), *map(str, args)],
+            # A shell sets the limit, then becomes the script (`preexec_fn` is not thread-safe).
+            [
+                "/bin/sh",
+                "-c",
+                f'ulimit -v {MEMORY_BYTES // 1024} && exec "$@"',
+                "sh",
+                sys.executable,
+                str(script),
+                *map(str, args),
+            ],
             env=env,
             capture_output=True,
             text=True,
@@ -168,8 +180,9 @@ def _run(script: Path, *args, timeout: float, extra: dict[str, str] | None = Non
     return said.rsplit(": ", 1)[-1].removesuffix("; try again")[:200]
 
 
-def _held(folder: Path) -> None:
-    """The schedules held now, installed and stored, for the merge: the later built first."""
+def _held(folder: Path) -> datetime | None:
+    """Write the schedules held now, installed and stored, for the merge: the later built first.
+    Answers when that one was built; None for none."""
     from . import transit
 
     copies = []
@@ -186,6 +199,7 @@ def _held(folder: Path) -> None:
     copies.sort(key=lambda copy: copy[0], reverse=True)
     for name, (_built, body) in zip(("held.json", "held-older.json"), copies, strict=False):
         (folder / name).write_bytes(body)
+    return copies[0][0] if copies else None
 
 
 def _one_feed(folder: Path, systems: list[dict], start: str, ends: float, building) -> str | None:
@@ -235,7 +249,8 @@ def refresh() -> str:
     ends = time.monotonic() + BUDGET_S
     with tempfile.TemporaryDirectory(prefix="transit-") as scratch:
         folder = Path(scratch)
-        _held(folder)
+        newest = _held(folder)
+        (folder / "before.json").write_text(json.dumps(status().get("feeds") or {}))
         with ThreadPoolExecutor(FETCHES_AT_ONCE) as pool:
             whys = pool.map(lambda s: _one_feed(folder, s, start, ends, building), feeds.values())
             failed = {
@@ -250,7 +265,14 @@ def refresh() -> str:
             seed = SEEDS / system["feed"]["file"]
             if system["id"] in failed and seed.exists():
                 _build(folder / "seeds", system["id"], seed, start, building)
-        why = _run(MERGE, folder, "--date", start, timeout=MERGE_TIMEOUT_S)
+        # The latest built copy is the one read: later than any held, one built by a PC whose clock
+        # is ahead included.
+        built = datetime.now(UTC)
+        if newest is not None:
+            built = max(built, newest + timedelta(milliseconds=1))
+        why = _run(
+            MERGE, folder, "--date", start, "--built", built.isoformat(), timeout=MERGE_TIMEOUT_S
+        )
         if why:
             raise RuntimeError(f"the timetables could not be put together: {why}")
         outcome = json.loads((folder / "outcome.json").read_text())
@@ -280,8 +302,13 @@ def summary(feeds: dict[str, dict]) -> str:
 
 
 def refresh_if_due() -> str:
-    """`refresh`, unless one was completed under three days ago."""
+    """`refresh`, unless one was completed under three days ago and its schedule is there: a
+    restored database has neither row (no dump carries them)."""
     completed = status().get("completed")
-    if completed and timezone.now() - datetime.fromisoformat(completed) < REFRESH_EVERY:
+    if (
+        completed
+        and stored_built() is not None
+        and timezone.now() - datetime.fromisoformat(completed) < REFRESH_EVERY
+    ):
         return f"not due: refreshed {completed[:16]}"
     return refresh()

@@ -1699,11 +1699,13 @@ What is posted, each as one short message starting "RouteMaker beta:":
 - **The site:** every 10 minutes a user timer runs the local smoke tests (`smoke-test.sh --local --trails`:
   health, a route, a route on each trail graph (Mountain Bike, Gravel, Road Bike), place search, a
   tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
-  failed or wedged jobs, disk, the transit timetable's end). A failure seen twice in a row is
+  failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
   day while it lasts, and "working again" when it clears. No check runs while a deploy pass holds
   the agent's lock (a deploy stops the api on purpose). The weekly rebuild's waiting job is
   reported as paused, not stale (above), so it never posts.
+- **A transit timetable about to run out:** posted at the first check that sees it, without
+  @everyone, and again once a week while it lasts (docs/OPERATIONS.md, "Transit schedule").
 - **What a tester sees** (backlog 2026-11-12, "Ready for a dozen testers"). The same check also
   posts:
   - the **public address** not answering: `https://$RM_BETA_HOST/healthz` asked from this host,

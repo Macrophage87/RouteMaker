@@ -420,6 +420,240 @@ def test_a_request_asks_the_database_one_small_question_a_minute(
     assert transit.load(both, TODAY) is first
 
 
+# --- a timetable posted before it starts -----------------------------------------------------
+
+
+def system_ids(schedule) -> list[str]:
+    return [s.id for s in schedule.systems if s.id != "wmata-rail"]
+
+
+def route_on(path: Path, system: str, day: date) -> str | None:
+    """The route `system` runs on `day` as the api reads it; None where it is not covered."""
+    schedule = transit.load(path, day)
+    assert len(ids(schedule)) == len(schedule.systems), "one timetable a system"
+    at = next((s.index for s in schedule.systems if s.id == system), None)
+    if at is None:
+        return None
+    assert runs_on(schedule, system, day), f"{system} reads as closed on {day}"
+    return next(p.route for p in schedule.patterns if p.system == at)
+
+
+@db
+@pytest.mark.parametrize("later", [1, 3, 12])
+def test_a_timetable_posted_early_takes_over_on_its_first_day_with_no_gap(
+    agencies, monkeypatch, settings, later
+) -> None:
+    """The held one ends the day before the next one starts, and no refresh runs between."""
+    path = settings.TRANSIT_SCHEDULE_PATH
+    starts = TODAY + timedelta(days=later)
+    install(path, {"vre": feed(date(2026, 1, 1), starts - timedelta(days=1), "old")}, TODAY)
+    agencies.zips = {"vre": feed(starts, date(2027, 9, 1), "new")}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    assert outcome("vre")["from"] == "held"
+    assert outcome("vre")["ends"] == (starts - timedelta(days=1)).isoformat()
+    # The site then stops answering: what was fetched once is enough.
+    agencies.zips = {"breeze": GOOD}
+    for refreshed in (0, 1, later, later + 1, later + 3):
+        on(monkeypatch, TODAY + timedelta(days=refreshed))
+        transit_refresh.refresh()
+        for ahead in range(20):
+            day = TODAY + timedelta(days=refreshed + ahead)
+            assert route_on(path, "vre", day) == ("old" if day < starts else "new"), day
+            assert transit.load(path, day).note == ""
+        assert "VRE" not in (transit.schedule_alert(path, TODAY + timedelta(days=refreshed)) or "")
+
+
+@db
+def test_an_agency_whose_only_timetable_has_not_started_is_not_covered_until_it_does(
+    agencies, monkeypatch, settings
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    starts = TODAY + timedelta(days=2)
+    agencies.zips = {"vre": feed(starts, date(2027, 9, 1), "new"), "breeze": GOOD}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    assert route_on(path, "vre", TODAY) is None and "vre" in ids(transit.load(path, starts))
+    assert route_on(path, "vre", starts) == "new"
+
+
+@db
+def test_a_feed_made_anew_each_day_is_taken_at_once(agencies, monkeypatch, settings) -> None:
+    """Collier's starts on the day it is fetched: one timetable, not two, after every refresh."""
+    for day in (TODAY, TODAY + timedelta(days=3)):
+        agencies.zips = {"collier-cat": feed(day, day + timedelta(days=30))}
+        on(monkeypatch, day)
+        transit_refresh.refresh()
+        assert outcome("collier-cat")["from"] == "feed"
+        assert system_ids(transit._read(settings.TRANSIT_SCHEDULE_PATH)) == ["collier-cat"]
+
+
+@db
+def test_a_file_with_no_first_day_is_read_and_kept_as_before(
+    agencies, monkeypatch, settings
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    install(path, {"vre": feed(date(2026, 1, 1), date(2027, 1, 20), "old")}, TODAY)
+    doc = json.loads(path.read_text())
+    del doc["systems"][0]["first_day"]
+    path.write_text(json.dumps(doc))
+    assert route_on(path, "vre", TODAY) == "old"
+    agencies.zips = {"vre": feed(date(2027, 1, 10), date(2027, 9, 1), "new")}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    assert route_on(path, "vre", date(2027, 1, 9)) == "old"
+    assert route_on(path, "vre", date(2027, 1, 10)) == "new"
+
+
+def test_the_first_day_is_the_service_not_a_lone_special_day() -> None:
+    weekdays = {
+        day: 40 for n in range(60) if (day := date(2027, 1, 4) + timedelta(days=n)).weekday() < 5
+    }
+    assert build.first_service_day({date(2026, 11, 26): 2, **weekdays}) == date(2027, 1, 4)
+    # A light first week is service all the same.
+    light = {day: 2 if day < date(2027, 1, 18) else n for day, n in weekdays.items()}
+    assert build.first_service_day(light) == date(2027, 1, 4)
+    assert build.first_service_day({}) is None
+
+
+# --- a feed with far fewer trips ---------------------------------------------------------------
+
+
+@db
+def test_a_feed_that_lost_most_of_its_trips_waits_and_is_then_taken(
+    agencies, monkeypatch, settings
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    install(path, {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1), "all", trips=12)}, TODAY)
+    cut = feed(date(2026, 1, 1), date(2027, 6, 1), "cut", trips=5)
+    for days, answer, came in (
+        (0, cut, "held"), (3, cut, "held"), (6, cut, "feed"), (9, cut, "feed"),
+    ):  # fmt: skip
+        agencies.zips = {"mcat": answer, "breeze": GOOD}
+        on(monkeypatch, TODAY + timedelta(days=days))
+        transit_refresh.refresh()
+        assert outcome("mcat")["from"] == came, days
+        assert ("under half the trips" in outcome("mcat")["why"]) is (came == "held")
+        day = TODAY + timedelta(days=days)
+        assert route_on(path, "mcat", day) == ("all" if came == "held" else "cut")
+    assert "fewer_since" not in outcome("mcat")
+
+
+@db
+def test_a_feed_that_recovers_starts_the_wait_again(agencies, monkeypatch, settings) -> None:
+    span = date(2026, 1, 1), date(2027, 6, 1)
+    install(settings.TRANSIT_SCHEDULE_PATH, {"mcat": feed(*span, trips=12)}, TODAY)
+    cut, whole = feed(*span, trips=5), feed(*span, trips=12)
+    for days, answer, came in ((0, cut, "held"), (3, whole, "feed"), (6, cut, "held")):
+        agencies.zips = {"mcat": answer}
+        on(monkeypatch, TODAY + timedelta(days=days))
+        transit_refresh.refresh()
+        assert outcome("mcat")["from"] == came, days
+
+
+def piece(bits: str, count: int = 10, **system) -> dict:
+    return {
+        "system": system,
+        "services": [bits.ljust(merge.DAYS, "0")],
+        "stops": [],
+        "patterns": [{"stops": [], "trips": {0: [0] * count}}],
+    }
+
+
+def test_holidays_and_a_held_timetable_about_to_end_are_not_a_cut() -> None:
+    held = piece("1" * 60)
+    few = piece("1" * 60, count=4)
+    assert merge.far_fewer(few, [held], TODAY)
+    assert not merge.far_fewer(piece("1" * 60, count=5), [held], TODAY)
+    # Four of the days are holidays that only the new feed knows.
+    assert not merge.far_fewer(piece("1" * 3 + "0011111" + "00" + "1" * 48), [held], TODAY)
+    # The held one ends in nine days, so there is too little to compare.
+    ends = (TODAY + timedelta(days=9)).isoformat()
+    assert not merge.far_fewer(few, [piece("1" * 10, last_day=ends)], TODAY)
+
+
+# --- limits --------------------------------------------------------------------------------------
+
+
+@db
+def test_a_feed_over_a_limit_costs_its_own_agency_alone(
+    agencies, monkeypatch, settings, tmp_path
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    install(path, {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1), "held")}, TODAY)
+    big = io.BytesIO(GOOD)
+    with zipfile.ZipFile(big, "a", zipfile.ZIP_DEFLATED) as out, out.open("shapes.txt", "w") as f:
+        for _mb in range(build.MAX_UNZIPPED // 10**6 + 1):
+            f.write(bytes(10**6))
+    assert len(big.getvalue()) < 2_000_000
+    agencies.zips = {"mcat": big.getvalue(), "breeze": GOOD}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    assert outcome("mcat")["why"].startswith("it could not be built: it unzips to 1001 MB")
+    assert route_on(path, "mcat", TODAY) == "held" and outcome("breeze")["from"] == "feed"
+
+
+def test_a_file_longer_than_its_header_says_is_not_read_past_it(tmp_path) -> None:
+    body = io.BytesIO()
+    with zipfile.ZipFile(body, "w", zipfile.ZIP_DEFLATED) as out:
+        out.writestr("stops.txt", b"x" * 5_000_000)
+    true, said = (n.to_bytes(4, "little") for n in (5_000_000, 100))
+    lying = tmp_path / "lying.zip"
+    lying.write_bytes(body.getvalue().replace(true, said))
+    with build.open_feed(lying) as opened, opened.open("stops.txt") as raw:
+        with pytest.raises(zipfile.BadZipFile):
+            while part := raw.read(1000):
+                assert len(part) <= 100
+
+
+def test_a_script_cannot_take_more_than_its_memory(tmp_path) -> None:
+    script = tmp_path / "script.py"
+    script.write_text("import sys\nbytearray(int(sys.argv[1]))\n")
+    assert transit_refresh._run(script, 400 * 1024**2, timeout=20) is None
+    assert transit_refresh._run(script, transit_refresh.MEMORY_BYTES, timeout=20) == "MemoryError"
+
+
+# --- the stored rows -----------------------------------------------------------------------------
+
+
+@db
+@pytest.mark.parametrize("lost", [transit_refresh.SCHEDULE_KEY, transit_refresh.STATUS_KEY])
+def test_a_missing_row_as_after_a_restore_makes_the_refresh_due(
+    agencies, monkeypatch, lost
+) -> None:
+    agencies.zips = {"mcat": GOOD}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    assert transit_refresh.refresh_if_due().startswith("not due")
+    BikeshareFeedCache.objects.filter(key=lost).delete()
+    assert not transit_refresh.refresh_if_due().startswith("not due")
+    assert BikeshareFeedCache.objects.filter(key=lost).exists()
+
+
+@db
+def test_a_file_built_by_a_clock_that_is_ahead_does_not_hide_the_refresh(
+    agencies, monkeypatch, settings
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    span = date(2026, 1, 1), date(2027, 6, 1)
+    install(path, {"mcat": feed(*span, "file")}, TODAY, built="2031-01-01T00:00:00-05:00")
+    for route in ("first", "second"):
+        agencies.zips = {"mcat": feed(*span, route)}
+        on(monkeypatch, TODAY)
+        transit_refresh.refresh()
+        assert route_on(path, "mcat", TODAY) == route
+    assert transit_refresh.stored_built().year == 2031
+
+
+def test_a_calendar_to_the_year_9999_is_counted_for_a_few_years(tmp_path) -> None:
+    zipped = tmp_path / "feed.zip"
+    zipped.write_bytes(feed(date(1900, 1, 1), date(9999, 12, 31)))
+    doc, _report = build.build({"mcat": zipped}, TODAY)
+    (system,) = doc["systems"]
+    assert system["first_day"] == (TODAY - build.COUNTED).isoformat()
+    assert system["last_day"] == (TODAY + build.COUNTED).isoformat()
+
+
 # --- the alert -----------------------------------------------------------------------------
 
 
