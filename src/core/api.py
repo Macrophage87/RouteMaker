@@ -7774,8 +7774,10 @@ def _plan(
     far: bool = False,
 ):
     started = getattr(request, "routing_started", None)
-    # A rider's plan on this worker: a later look running here gives way at once.
-    calmer_later.give_way()
+    # A rider's plan on this worker: a later look running here gives way at once (an ordinary
+    # plan's in `_planned`, once no kept answer is found for it).
+    if body.preset in presets.TRANSIT_PRESETS or body.preset in presets.BIKESHARE_PRESETS:
+        calmer_later.give_way()
     if body.preset in presets.TRANSIT_PRESETS:
         try:
             return Status(200, _transit_body(body, started))
@@ -7823,6 +7825,7 @@ def _plan(
             typed=calmer_later.typed(request),
             think=calmer_later.think(request),
             far=far,
+            making=calmer_later.give_way,
         )
         return Status(200, planned)
     except (
@@ -7946,6 +7949,7 @@ def _planned(
     typed: bool = False,
     think: bool = False,
     far: bool = False,
+    making: Callable[[], None] | None = None,
 ) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
@@ -7953,7 +7957,8 @@ def _planned(
     or does not run on a trip this long, is followed by a later look for a calmer route
     (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer;
     `think`: the connector's `think` asked for it; `far`: a trip past the alternates span, which
-    always gets the look."""
+    always gets the look; `making` is called where the plan is made, not answered from the
+    cache."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7976,7 +7981,9 @@ def _planned(
         if kept is not None:
             if timings is not None:
                 timings.note("cache", "hit")
-            return kept
+            return calmer_later.again(kept, key.key) if later else kept
+    if making is not None:
+        making()
     if timings is not None:
         timings.note("cache", "miss" if key is not None else "off")
     failures_before = timings.failures if timings is not None else 0
@@ -8080,6 +8087,10 @@ def _planned(
             think=think,
             far=far,
         )
+        token = (answered.get("calm_search") or {}).get("later")
+        if token and key is not None:
+            arrived = started if started is not None else routing.clock()
+            calmer_later.remember(token, key.key, arrived + calmer_later.keep_s(typed))
     return answered
 
 
