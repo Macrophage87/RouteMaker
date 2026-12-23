@@ -634,6 +634,9 @@ read_manifest() {
 	commit=$(manifest commit)
 	[[ "$build" =~ ^[0-9]{8}T[0-9]{6}Z(-[0-9]+)?$ ]] || die "MANIFEST.txt names no build id"
 	[[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
+	if [ "$(manifest job_status)" = failed-after-swap ]; then
+		note "WARNING: build $build is whole, but its job failed after its swap, so what comes after it (the drift report, the offline packs) may be missing: $(manifest job_reason)"
+	fi
 }
 import_cmd() {
 	compose exec -T rebuild ./manage.py import_cloud_build "$build" --overrides-read-at "$read_at" "$@" </dev/null

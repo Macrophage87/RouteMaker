@@ -40,10 +40,10 @@
 #      Before that command, the box's own checks run as a numbered test
 #      (box-rebuild.sh --preflight-only, the same options, over SSM; SKIPPED when the run's
 #      commit has no such option): a failure there stops the box before any work.
-#   5. says "ALL Y TESTS PASSED. You can walk away." once box-rebuild.sh holds its lock on the
-#      box and has fired the rebuild job (asked over SSM), never before; after that, a closed
-#      window leaves the box running (follow it with --attach); waits for RUN_URL/out/SHA256SUMS (box-rebuild.sh uploads it
-#      last), watching the command (get-command-invocation) and the box: a failed
+#   5. says "ALL Y TESTS PASSED. You can walk away." once box-rebuild.sh has fired the rebuild
+#      job (asked over SSM). A window closed once box-rebuild.sh holds its lock on the box leaves
+#      it running (follow it with --attach). Waits for RUN_URL/out/SHA256SUMS (box-rebuild.sh
+#      uploads it last), watching the command (get-command-invocation) and the box: a failed
 #      command, or a box that stops with no result (a failed rebuild powers itself off; so does a spot reclaim), ends
 #      the wait with the reason and the last lines of the box's output
 #   6. stops the box, then import-result.sh: install and its dry run; with --swap, the
@@ -54,7 +54,7 @@
 # the box left as it is, when it does not). The wait watches the result and the box's state; the box is stopped only once the
 # result is there, never if the wait is given up or interrupted, since the rebuild is still
 # running on it.
-# However it ends, a box this script started and that is still running is stopped (never
+# However else it ends, a box this script started and that is still running is stopped (never
 # terminated): its disk keeps the run's state, and `launch.sh --no-send RUN_URL` carries
 # on where it stopped (add --refire after a failed rebuild); every failure prints that
 # command with this run's URL.
@@ -561,7 +561,7 @@ EOF
 }
 
 # --- the end, however it comes -----------------------------------------------------------
-started=0 stopped=0 handed_off=0
+started=0 stopped=0 handed_off=0 on_box=0
 stop_box() {
 	[ "$started" = 1 ] && [ "$stopped" = 0 ] || return 0
 	stopped=1
@@ -585,9 +585,9 @@ on_exit() {
 	trap - EXIT
 	# The import step's copy of its output (step 6), however the run ends.
 	[ -z "${import_log:-}" ] || rm -f "$import_log"
-	# Once handed off, a closed window (HUP), Ctrl-C or a shutdown leaves the rebuild running:
-	# the box powers itself off at its end (and the dead-man switch, the idle stop).
-	if [ "$handed_off" = 1 ] && { [ "$rc" = 130 ] || [ "$rc" = 143 ]; }; then
+	# Once box-rebuild.sh runs on the box, a closed window (HUP), Ctrl-C or a shutdown leaves it
+	# running: the box stops itself (its own power-off, the idle stop, the dead-man switch).
+	if [ "$on_box" = 1 ] && { [ "$rc" = 130 ] || [ "$rc" = 143 ]; }; then
 		echo "launch: the rebuild carries on on the box; follow it with: $(attach_cmd)" >&2 || true
 	else
 		stop_box
@@ -894,7 +894,9 @@ else
 	case "$out" in
 		*box-preflight-unsupported*) sf_skip "box-rebuild.sh at $commit has no --preflight-only" ;;
 		*box-preflight-carrying*) sf_skip "this run's own box-rebuild.sh carries it on there already" ;;
-		Success*box-preflight-passed*) sf_pass ;;
+		Success*box-preflight-passed*)
+			sf_pass
+			grep 'WARNING' <<<"$out" || true ;;
 		*box-preflight-busy*)
 			die "box-rebuild.sh already runs on the box $instance: another run is using it. Wait for it, or follow it with --attach" ;;
 		*)
@@ -965,10 +967,10 @@ failed_log() {
 box_status() { aws_s3 cp "$url/status.txt" - 2>/dev/null | head -n1 || true; }
 # The last test: walking away is said only once box-rebuild.sh holds its lock on the box and
 # has fired this run's job (asked over SSM every CONFIRM_S while the command runs), never when
-# the checks pass. From then on a closed window leaves the box running (on_exit).
+# the checks pass. A closed window leaves the box running from the lock on (on_exit).
 # shellcheck disable=SC2154 # sf_total: set by sf_begin (scripts/lib/script-format.sh)
 walk_away() {
-	handed_off=1
+	handed_off=1 on_box=1
 	sf_pass
 	echo "ALL $sf_total TESTS PASSED. You can walk away."
 	note "if this window closes, the rebuild carries on; follow it with: $(attach_cmd)"
@@ -1009,7 +1011,14 @@ while :; do
 	if [ "$handed_off" = 0 ] && [ "$status" = InProgress ] && [ $(($(date +%s) - last_confirm)) -ge "$CONFIRM_S" ]; then
 		last_confirm=$(date +%s)
 		fired=0
-		if box_rebuild_running "job check" && [ "$fired" = 1 ]; then walk_away; fi
+		if box_rebuild_running "job check"; then
+			if [ "$fired" = 1 ]; then
+				walk_away
+			elif [ "$on_box" = 0 ]; then
+				on_box=1
+				note "the box has the run now: closing this window no longer stops it. The last test is still to come"
+			fi
+		fi
 	fi
 	case "$status" in
 		Failed | Cancelled | TimedOut | Cancelling)
@@ -1055,7 +1064,7 @@ while :; do
 	if [ $((now - last_report)) -ge 600 ]; then
 		el=$((now - began))
 		st=$(box_status)
-		note "still rebuilding: $((el / 3600))h$(printf %02d $((el % 3600 / 60)))m, command ${status:-unknown}, box ${state:-unknown}${st:+; the box: $st}$([ "$handed_off" = 1 ] || echo "; the job is not seen fired yet, keep this window open")"
+		note "still rebuilding: $((el / 3600))h$(printf %02d $((el % 3600 / 60)))m, command ${status:-unknown}, box ${state:-unknown}${st:+; the box: $st}$([ "$handed_off" = 1 ] || echo "; the last test has not passed yet")"
 		last_report=$now
 	fi
 	sleep "$POLL_S"

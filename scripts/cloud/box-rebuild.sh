@@ -25,7 +25,8 @@
 #             the fire
 #   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
 #             out/, beta/, after/ and extras/; all in S3), and the inputs' tars (never the dump) of
-#             an unfinished run no newer than this one (fetched again from S3 if it is carried on),
+#             an unfinished run no newer than this one (fetched again from S3 if it is carried on;
+#             never of one built but not uploaded, which is a WARNING in the checks),
 #             and the earlier runs' graphs under DATA_ROOT/tiles (not after this run has fired;
 #             their size kept in tiles/deleted-set-bytes for the rebuild's gate), deleted before
 #             this run fetches; the dumps wait for step prune
@@ -70,8 +71,9 @@
 #             this script, a second time ends the run as failed. So do, at the next poll, an
 #             out-of-memory kill in the rebuild container (its memory.events), a restart of that
 #             container, and a job that failed twice (each attempt REBUILD_MAX_ATTEMPTS=2 allows).
-#             A job that failed after its swap (live_old there, one build named, its eight graphs
-#             whole) is a WARNING: its build is exported and uploaded as any other
+#             A job that failed after its swap (its swap journal closed, one build named, its eight
+#             graphs whole) is a WARNING: its build is exported, and out/MANIFEST.txt says so
+#             (job_status=, job_reason=)
 #   after     the after-build files, from the new table while it is still `live`: build_climbs,
 #             build_intervals, noteless_ratings (the rated stretches a rider can read about with
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
@@ -408,7 +410,7 @@ if [ "$refire" = 1 ] && [ "$preflight_only" = 0 ]; then
 	# A run fired before these files existed has fire.done: it counts as fired.
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
-	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
+	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 # --notes and its ids (none secret), remembered for the run like the extras.
 if [ "$notes" = 1 ]; then
@@ -634,11 +636,17 @@ prunable() {
 		return 1
 	}
 }
+# Built, its result not uploaded: this disk holds the only copy, so its files stay.
+built_not_sent() {
+	local st="${work%/*}/$1/state"
+	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && ! other_finished "$1"
+}
 # An unfinished run no newer than this one (a failed run, yesterday's among them): this run's
 # restore replaces the database it built from, so its inputs' tars on the box are only a copy of
 # S3's. They go, and it fetches them again if it is ever carried on.
 stale_inputs() {
 	local at
+	! built_not_sent "$1" || return 1
 	at=$(other_read_at "$1")
 	[[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] && ! [[ "$at" > "$read_at" ]] && ! other_finished "$1"
 }
@@ -750,6 +758,11 @@ started=$(cat "$state/commit" 2>/dev/null || true)
 	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
 sf_pass
 
+for other in "${work%/*}"/*/; do
+	other=$(basename "$other")
+	[ "$other" != "$run" ] && built_not_sent "$other" || continue
+	note "WARNING: run $other is built but not uploaded, and this run takes its place on the box. To keep it, run box-rebuild.sh $parent/$other first"
+done
 sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
 read -r _ _ free <<<"$(disk_of "$work")"
 [[ "$free" =~ ^[0-9]+$ ]] || die "cannot read the free space under ${work%/*}"
@@ -1458,8 +1471,6 @@ if ! done_already fire; then
 		1) die "$fail_reason; nothing was fired. Fix the inputs and send them again" ;;
 		*) sf_skip "this build has no rebuild_preflight" ;;
 	esac
-	# The build served before this job, so a job that fails is never taken for its swap.
-	served_build >"$state/build-before" || die "could not read the build the settings rows name; nothing was fired"
 	out=$(compose exec -T rebuild ./manage.py run_rebuild_now "${fire_args[@]}" </dev/null)
 	echo "$out"
 	job=$(sed -n 's/.*as job \([0-9][0-9]*\) .*/\1/p' <<<"$out" | head -n1)
@@ -1498,15 +1509,15 @@ wait_fail() {
 	finish 1
 }
 # A job that failed after its swap (a later stage, the drift report say) left a whole build: the
-# swap made live_old (never in the dump sent), the settings rows name one build, and its eight
-# graphs are there. Prints that build.
+# swap journal says this job's swap finished (pipeline.promotion; "swapping" is one still open or
+# half undone), the settings rows name one build, and its eight graphs are there. Prints it.
 swapped_build() {
 	local builds variant
-	[ "$(psql_ "SELECT to_regnamespace('live_old') IS NOT NULL" 2>/dev/null)" = t ] || return 1
+	$SUDO cat "$data_root/tiles/swap-journal.json" 2>/dev/null |
+		python3 -c 'import json, sys; j = json.load(sys.stdin); sys.exit(j.get("state") != "swapped" or str(j.get("job_id")) != sys.argv[1])' "$job" 2>/dev/null ||
+		return 1
 	builds=$(served_build 2>/dev/null) || return 1
 	[ "${builds%% *}" = 1 ] || return 1
-	# After a --refire, live_old may be an earlier job's: this job's swap named another build.
-	[ -e "$state/build-before" ] && [ "$builds" != "$(cat "$state/build-before")" ] || return 1
 	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
 		$SUDO test -f "$data_root/tiles/$variant/${builds#* }/tiles.tar" || return 1
 	done
@@ -1561,6 +1572,9 @@ if ! done_already wait; then
 			failed)
 				if swapped=$(swapped_build); then
 					note "WARNING: rebuild job $job failed after its swap; build $swapped is whole, so it is exported (the rebuild log says what failed)"
+					# For out/MANIFEST.txt, so home is told (import-result.sh).
+					compose logs --no-color rebuild 2>/dev/null | grep -o 'RebuildAbandoned: .*' |
+						tail -n1 | cut -c1-300 >"$state/failed-after-swap" || true
 					break
 				fi
 				wait_fail "ended failed" "read the rebuild log in failed/; fix the cause, then the same command with --refire" ;;
@@ -1851,6 +1865,10 @@ if ! done_already export; then
 		echo "read_at=$read_at"
 		echo "finished=$(date -u +%Y%m%dT%H%M%SZ)"
 		echo "extras=${extras[*]}"
+		if [ -e "$state/failed-after-swap" ]; then
+			echo "job_status=failed-after-swap"
+			echo "job_reason=$(cat "$state/failed-after-swap")"
+		fi
 		[ "${#photon_lines[@]}" = 0 ] || printf '%s\n' "${photon_lines[@]}"
 	} >"$work/out/MANIFEST.txt"
 	(cd "$work/out" && find . -maxdepth 1 -type f -printf '%P\n' | sort |

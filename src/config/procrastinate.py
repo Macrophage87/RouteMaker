@@ -278,8 +278,9 @@ def rebuild_max_attempts() -> int | None:
 
 
 class RebuildRetry(RetryStrategy):
-    """`RETRY` for the rebuild, cut to `REBUILD_MAX_ATTEMPTS` runs when it is set. Read at
-    each decision, so the box's environment is what counts, not the import's."""
+    """`RETRY` for the rebuild, cut to `REBUILD_MAX_ATTEMPTS` runs when it is set. The cap
+    also ends the retries a timed-out run earns by its progress (owner decision 459a). Read
+    at each decision, so the box's environment is what counts, not the import's."""
 
     def get_retry_decision(self, *, exception, job):  # type: ignore[override]
         most = rebuild_max_attempts()
@@ -661,7 +662,9 @@ def _run_and_classify(context, run_rebuild, build_handlers):
                     "the same budget and is not made."
                 ) from error
             raise RebuildAbandoned(str(error)) from error
-        final = final_reason(error.cause)
+        # Only where the attempts are capped (the cloud box): elsewhere every failure keeps its
+        # retries, as before.
+        final = final_reason(error.cause) if rebuild_max_attempts() is not None else None
         if final is not None:
             raise RebuildAbandoned(f"{error}. Not retried: {final}.") from error
         raise
@@ -899,25 +902,25 @@ def _chain(cause: BaseException):
         cause = cause.__cause__ or cause.__context__
 
 
-def final_reason(cause: BaseException) -> str | None:
-    """Why a failure outside `terminal_causes` is still not worth a retry, or None when it is.
+# A bug in the code: the same on every attempt.
+_CODE_ERRORS = (TypeError, AttributeError, NameError, LookupError)
 
-    A retry re-runs hours of classification (no checkpoint exists before VALIDATE_SEGMENTS),
-    so only what a second try can fix is retried: a network or database hiccup, a dropped
-    download, a command that failed for a reason outside the code. Running out of memory, an
-    address that answers 404, a full disk and a plain code error (a KeyError, a ValueError
-    from a fixture) are the same on every attempt."""
+
+def final_reason(cause: BaseException) -> str | None:
+    """Why a failure outside `terminal_causes` is not worth a retry on the cloud box, or None.
+
+    A retry re-runs hours of classification (no checkpoint exists before VALIDATE_SEGMENTS).
+    Only what is known to repeat is named here: out of memory, an address that answers 404, a
+    full disk and a bug. Anything else is retried, a download that failed its checksum or was
+    cut short among them."""
     import concurrent.futures.process
     import errno
     import subprocess
     import urllib.error
 
-    from django.db import InterfaceError as DjangoInterfaceError
-    from django.db import OperationalError as DjangoOperationalError
-
     from pipeline.run import CommandFailed
 
-    transient = False
+    commands = (CommandFailed, subprocess.CalledProcessError)
     for link in _chain(cause):
         if isinstance(link, MemoryError):
             return "out of memory; raise --rebuild-memory"
@@ -929,29 +932,18 @@ def final_reason(cause: BaseException) -> str | None:
                 "or lower --extract-writers / --conflation-workers"
             )
         code = getattr(link, "returncode", None)
-        if isinstance(link, (CommandFailed, subprocess.CalledProcessError)) and code in _KILLED:
+        if isinstance(link, commands) and code in _KILLED:
             return f"a command was killed (exit {code}), most likely out of memory"
         if isinstance(link, urllib.error.HTTPError) and link.code == 404:
             return f"HTTP 404 from {link.url}"
-        if isinstance(link, (CommandFailed, subprocess.CalledProcessError, urllib.error.URLError)):
+        if isinstance(link, (*commands, urllib.error.URLError)):
             if _NOT_FOUND.search(f"{link} {getattr(link, 'stderr', '') or ''}"):
                 return "a download answered HTTP 404"
         if isinstance(link, OSError) and link.errno == errno.ENOSPC:
             return "the disk is full"
-        if isinstance(
-            link,
-            (
-                OSError,  # network, connection resets, URLError, a vanished file
-                subprocess.CalledProcessError,
-                CommandFailed,
-                DjangoOperationalError,
-                DjangoInterfaceError,
-            ),
-        ) or type(link).__name__ in ("OperationalError", "InterfaceError"):
-            transient = True
-    if transient:
-        return None
-    return f"{type(cause).__name__} is a code or data error, the same on every attempt"
+    if all(isinstance(link, _CODE_ERRORS) for link in _chain(cause)):
+        return f"{type(cause).__name__} is a code error, the same on every attempt"
+    return None
 
 
 def _retry_only_rebuild_failures() -> None:

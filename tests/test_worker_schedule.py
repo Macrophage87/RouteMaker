@@ -17,6 +17,7 @@ exercised rather than restated.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import subprocess
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import OperationalError, connection
 from django.utils import timezone
 from procrastinate.jobs import Job
 from rebuild_fixtures import (
@@ -64,6 +65,7 @@ from config.procrastinate import (
     app,
     verify_dump_listing,
 )
+from pipeline.source import SourceExtractFailed
 
 REBUILD_ALERT_AFTER_S = 8 * 24 * 60 * 60
 
@@ -649,7 +651,7 @@ def test_a_failure_after_the_swap_is_not_retried_and_the_retired_schema_survives
     assert ROUTER_RESTART_NOTICE in succeeded.detail
 
     def dropped_connection(*args, **kwargs):
-        raise ConnectionError("the connection dropped while reading the retired schema")
+        raise RuntimeError("the connection dropped while reading the retired schema")
 
     monkeypatch.setattr("pipeline.reconcile.drift_report", dropped_connection)
     with pytest.raises(RebuildAbandoned) as abandoned:
@@ -717,7 +719,7 @@ def test_a_failure_at_the_swap_itself_is_retried_rather_than_reported_as_swapped
     from pipeline.rebuild import RebuildFailed, Stage
 
     def refused(*args, **kwargs):
-        raise ConnectionError("could not take the lock on the segment relation")
+        raise RuntimeError("could not take the lock on the segment relation")
 
     monkeypatch.setattr("pipeline.promotion.perform_swap", refused)
     with pytest.raises(RebuildFailed) as failed:
@@ -893,7 +895,7 @@ def test_a_swap_whose_undo_did_not_finish_is_abandoned_rather_than_retried(
         return real_restore(tiles_dir, variant, state)
 
     def swap_that_cannot_take_the_lock(*args, **kwargs):
-        raise ConnectionError("could not take the swap lock")
+        raise RuntimeError("could not take the swap lock")
 
     monkeypatch.setattr(promotion, "swap_schemas", swap_that_cannot_take_the_lock)
     monkeypatch.setattr(tiles, "restore_links", restore_that_fails_on_the_first_variant)
@@ -945,7 +947,7 @@ def test_a_swap_undo_that_did_finish_leaves_the_rebuild_retryable() -> None:
     from pipeline.rebuild import RebuildFailed, Stage
 
     strategy = app.tasks["weekly_rebuild"].retry_strategy
-    ordinary = RebuildFailed(Stage.SWAP, ConnectionError("could not take the swap lock"))
+    ordinary = RebuildFailed(Stage.SWAP, RuntimeError("could not take the swap lock"))
     assert strategy.get_retry_decision(exception=ordinary, job=job(0)) is not None, (
         "a swap that undid itself is the transient failure retries exist for"
     )
@@ -2881,7 +2883,7 @@ def fail_tile_build_of(monkeypatch, binaries, variant: str, failure=None, times:
             config = json.loads(Path(command[2]).read_text())
             if Path(config["mjolnir"]["tile_dir"]).parents[1].name == variant:
                 state["left"] -= 1
-                raise failure or OSError("the tile build died")
+                raise failure or RuntimeError("the tile build died")
         return binaries(command)
 
     monkeypatch.setattr("pipeline.run._run_command", failing)
@@ -3117,7 +3119,7 @@ def test_a_failed_attempt_with_nothing_kept_says_the_retry_starts_fresh(
     from pipeline.rebuild import RebuildFailed
 
     def hiccup(*args, **kwargs):
-        raise ConnectionError("server closed the connection unexpectedly")
+        raise RuntimeError("server closed the connection unexpectedly")
 
     monkeypatch.setattr("pipeline.run.writers.SegmentWriter.close", hiccup)
     with pytest.raises(RebuildFailed):
@@ -3361,8 +3363,7 @@ def test_the_agency_ratings_refusals_are_terminal_causes() -> None:
 @pytest.mark.parametrize(
     ("cause", "said"),
     [
-        (KeyError("way"), "code or data error"),
-        (ValueError("bad fixture row"), "code or data error"),
+        (KeyError("way"), "code error"),
         (MemoryError(), "out of memory"),
         (RuntimeError("a variant extract writer process died (exit -9)"), "out of memory"),
         (
@@ -3391,7 +3392,10 @@ def test_a_failure_a_retry_cannot_fix_is_final(cause, said) -> None:
         subprocess.CalledProcessError(
             22, ["curl"], stderr="curl: (22) The requested URL returned error: 503"
         ),
-        __import__("django.db", fromlist=["OperationalError"]).OperationalError("server closed"),
+        OperationalError("server closed"),
+        SourceExtractFailed("the extract does not match its MD5"),
+        http.client.IncompleteRead(b"half"),
+        ValueError("a half-written download"),
     ],
 )
 def test_a_blip_is_still_retried(cause) -> None:
@@ -3429,16 +3433,25 @@ def test_rebuild_max_attempts_caps_the_runs(monkeypatch) -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_code_error_in_a_stage_is_abandoned_not_retried(rebuild_environment, monkeypatch) -> None:
+def test_a_code_error_is_abandoned_on_the_box_and_retried_elsewhere(
+    rebuild_environment, monkeypatch
+) -> None:
     """A KeyError in new code used to be retried five times, each retry re-running the
     classification from the start."""
+
+    from pipeline.rebuild import RebuildFailed
 
     def broken(*args, **kwargs):
         raise KeyError("highway")
 
     monkeypatch.setattr("pipeline.run.writers.SegmentWriter.close", broken)
+    monkeypatch.delenv("REBUILD_MAX_ATTEMPTS", raising=False)
+    with pytest.raises(RebuildFailed):
+        app.tasks["weekly_rebuild"].func(timestamp=0)
+
+    monkeypatch.setenv("REBUILD_MAX_ATTEMPTS", "2")
     with pytest.raises(RebuildAbandoned) as abandoned:
         app.tasks["weekly_rebuild"].func(timestamp=0)
-    assert "Not retried: KeyError is a code or data error" in str(abandoned.value)
+    assert "Not retried: KeyError is a code error" in str(abandoned.value)
     strategy = app.tasks["weekly_rebuild"].retry_strategy
     assert strategy.get_retry_decision(exception=abandoned.value, job=job(0)) is None

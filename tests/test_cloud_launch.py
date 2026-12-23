@@ -960,9 +960,9 @@ def test_a_stop_when_signed_out_still_tries_and_says_so(fake) -> None:
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM], ids=["INT", "TERM"])
 def test_an_interrupted_wait_stops_the_box(fake, sig) -> None:
-    """Before the hand-off (the job not seen fired yet) a signal stops the box."""
+    """Before box-rebuild.sh is seen running on the box, a signal stops the box."""
     (fake.dir / "result_after").write_text("9999")
-    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-running\n")
+    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-idle\n")
     proc = subprocess.Popen(
         ["bash", str(LAUNCH), URL],
         env={**fake.environ, "CLOUD_LAUNCH_POLL_S": "1"},
@@ -1429,7 +1429,7 @@ def test_the_network_check_needs_no_bucket_listing(fake) -> None:
 # --- 2026-12-23: build hardening (fail fast, before the box does any work) ----------------
 
 
-def walk_away_then_signal(fake, sig) -> subprocess.Popen:
+def walk_away_then_signal(fake, sig, said="You can walk away") -> subprocess.Popen:
     (fake.dir / "result_after").write_text("9999")
     proc = subprocess.Popen(
         ["bash", str(LAUNCH), URL],
@@ -1441,7 +1441,7 @@ def walk_away_then_signal(fake, sig) -> subprocess.Popen:
     logs = fake.root / "cloud-runs" / "cloud-20261012" / "logs"
     try:
         for _ in range(300):
-            if any("You can walk away" in p.read_text() for p in logs.glob("launch-*.log")):
+            if any(said in p.read_text() for p in logs.glob("launch-*.log")):
                 break
             time.sleep(0.1)
         else:
@@ -1463,6 +1463,17 @@ def test_a_closed_window_after_the_hand_off_leaves_the_box_running(fake, sig) ->
     assert proc.returncode != 0
     assert not fake.called("stop-instances"), "the box carries the rebuild on"
     assert f"follow it with: scripts/cloud/launch.sh --attach {URL}" in proc.stderr.read()
+
+
+def test_a_closed_window_before_the_fire_leaves_a_box_that_has_the_run(fake) -> None:
+    """box-rebuild.sh holds its lock, the job is not fired yet: the box carries on, and walking
+    away is not said."""
+    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-running\n")
+
+    proc = walk_away_then_signal(fake, signal.SIGHUP, "the box has the run now")
+
+    assert not fake.called("stop-instances")
+    assert "walk away" not in proc.stdout.read()
 
 
 def test_a_key_that_may_not_start_the_box_fails_before_anything_is_sent(fake) -> None:

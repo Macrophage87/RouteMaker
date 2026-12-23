@@ -317,9 +317,6 @@ case "$1" in
         cat "$FAKE_DIR/builds" 2>/dev/null || echo "1 BUILD" ;;
       *"max(build_id)"*) echo BUILD ;;
       *"to_regnamespace('live') IS NOT NULL"*) echo t ;;
-      # FAKE_DIR/live_old: the swap ran (a job that failed after it).
-      *"to_regnamespace('live_old') IS NOT NULL"*)
-        [ -e "$FAKE_DIR/live_old" ] && echo t || echo f ;;
       *"to_regclass('staging.segment')"*) echo t ;;
       *"to_regnamespace('staging') IS NULL"*)
         cat "$FAKE_DIR/staging_absent" 2>/dev/null || echo t ;;
@@ -1931,6 +1928,30 @@ def test_an_older_failed_run_keeps_its_dump_and_fetches_its_tars_again(fake, hom
     assert done.stdout.index(f"{old_box}/in/reference.tar") < done.stdout.index("fetching")
 
 
+def test_a_run_built_but_not_uploaded_keeps_its_files_and_is_named(fake, home) -> None:
+    """Its result is only on this disk; without its inputs and fetch.done it could not carry on
+    to its upload once S3's copies expire."""
+    old_box = fake.root / "home" / "cloud-runs" / "cloud-20261002"
+    (old_box / "in").mkdir(parents=True)
+    (old_box / "state").mkdir()
+    (old_box / "out").mkdir()
+    for name in ("in/db.tar", "in/reference.tar", "out/tiles-standard.tar"):
+        (old_box / name).write_text("x")
+    (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
+    for name in ("fetch", "wait", "export"):
+        (old_box / "state" / f"{name}.done").write_text("x\n")
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    for name in ("in/reference.tar", "out/tiles-standard.tar", "state/fetch.done"):
+        assert (old_box / name).exists(), name
+    assert "WARNING: run cloud-20261002 is built but not uploaded" in done.stdout
+
+
 def test_a_box_short_of_disk_refuses_before_fetching(fake, home) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "calls.log").unlink()
@@ -2015,11 +2036,17 @@ def test_prune_early_records_the_served_sets_size_for_the_gate(fake, home) -> No
     assert not (tiles / "standard" / "20261001T070000Z").exists(), "the old graphs went"
 
 
+def swap_journal(fake, state: str, job: int) -> None:
+    """What pipeline.promotion leaves beside the graphs."""
+    path = fake.root / "box" / "data" / "tiles" / "swap-journal.json"
+    path.write_text(json.dumps({"state": state, "job_id": job, "build_id": BUILD}))
+
+
 def test_a_job_that_failed_after_its_swap_still_exports_the_build(fake, home) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("doing\nfailed\n")
-    (fake.dir / "live_old").touch()
     built_tiles(fake.root / "box" / "data")
+    swap_journal(fake, "swapped", 7)
 
     done, _ = box(fake)
 
@@ -2027,6 +2054,24 @@ def test_a_job_that_failed_after_its_swap_still_exports_the_build(fake, home) ->
     assert f"WARNING: rebuild job 7 failed after its swap; build {BUILD} is whole" in done.stdout
     assert (fake.in_bucket("out") / "SHA256SUMS").exists()
     assert not fake.in_bucket("failed").exists()
+    manifest = (fake.in_bucket("out") / "MANIFEST.txt").read_text()
+    assert "job_status=failed-after-swap\n" in manifest
+    assert "job_reason=" in manifest
+
+
+@pytest.mark.parametrize(("state", "job"), [("swapping", 7), ("swapped", 6)])
+def test_a_swap_still_open_or_another_jobs_is_not_exported(fake, home, state, job) -> None:
+    """A swap that neither finished nor undid itself, and an earlier job's after a refire."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    swap_journal(fake, state, job)
+
+    done, _ = box(fake)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "failed after its swap" not in done.stdout
+    assert not fake.in_bucket("out").exists()
 
 
 def test_a_refired_job_that_failed_before_its_swap_is_not_taken_for_the_earlier_build(
@@ -2037,7 +2082,7 @@ def test_a_refired_job_that_failed_before_its_swap_is_not_taken_for_the_earlier_
     built_tiles(fake.root / "box" / "data")
     first, _ = box(fake)
     assert first.returncode == 1
-    (fake.dir / "live_old").touch()  # an earlier job's swap; the served build stays the same
+    swap_journal(fake, "swapped", 6)  # an earlier job's
 
     done, _ = box(fake, "--refire")
 
@@ -2594,6 +2639,23 @@ def test_the_import_installs_restores_and_dry_runs_without_swapping(fake, result
     # Run as root on the owner's checkout, git refuses it as "dubious ownership" without this.
     assert f"git -c safe.directory={result[0]} -C {result[0]} rev-parse HEAD" in calls
     assert "import-result: installed." in done.stdout, "launch.sh reads this line"
+
+
+def test_the_import_says_when_the_job_failed_after_its_swap(fake, result) -> None:
+    out = fake.in_bucket("out")
+    with (out / "MANIFEST.txt").open("a") as f:
+        f.write("job_status=failed-after-swap\njob_reason=RebuildAbandoned: the drift report\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: build" in done.stdout and "the drift report" in done.stdout
 
 
 def _box_notes(fake) -> Path:
