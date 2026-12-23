@@ -168,8 +168,8 @@ def stretch_count(length_m: float) -> int:
 
 
 def _piece(leg: dict, shape: list, along: list, a: int, b: int) -> dict:
-    """Vertices `a` to `b` of the leg as a leg: its share of the length, time and cost, and
-    its heights (as `splice_leg` shares them)."""
+    """Vertices `a` to `b` of the leg as a leg: its share of the length, time and cost, its
+    heights (as `splice_leg` shares them), and its maneuvers."""
     share = (along[b] - along[a]) / along[-1] if along[-1] > 0 else 0.0
     before = leg.get("summary") or {}
     summary = {
@@ -181,6 +181,8 @@ def _piece(leg: dict, shape: list, along: list, a: int, b: int) -> dict:
     if heights:
         interval = routing.ELEVATION_INTERVAL_M
         piece["elevation"] = heights[round(along[a] / interval) : round(along[b] / interval) + 1]
+    if leg.get("maneuvers"):
+        piece["maneuvers"] = dedodge.moves_between(leg["maneuvers"], along, a, b)
     return piece
 
 
@@ -247,8 +249,21 @@ def join(trip: dict, owners: list[int], before: dict, pieces: list[dict]) -> dic
             continue
         points: list = []
         heights: list = []
+        moves: list = []
         for k, part in enumerate(now):
             shape = routing.decode_polyline6(part.get("shape", ""))
+            for move in dedodge.shifted(part.get("maneuvers") or [], max(0, len(points) - 1)):
+                if (
+                    moves
+                    and move["type"] == dedodge.CONTINUE
+                    and move.get("street_names") == moves[-1].get("street_names")
+                ):
+                    # The maneuver the cut ran across: one again.
+                    moves[-1]["end_shape_index"] = move["end_shape_index"]
+                    for key in ("length", "time"):
+                        moves[-1][key] = (moves[-1].get(key) or 0.0) + (move.get(key) or 0.0)
+                else:
+                    moves.append(move)
             points += shape[1:] if k else shape
             own = part.get("elevation") or []
             heights += own[1:] if k else own
@@ -259,6 +274,8 @@ def join(trip: dict, owners: list[int], before: dict, pieces: list[dict]) -> dic
         joined = {**leg, "shape": dedodge.encode_polyline6(points), "summary": summary}
         if leg.get("elevation"):
             joined["elevation"] = heights
+        if leg.get("maneuvers"):
+            joined["maneuvers"] = moves
         legs.append(joined)
     if all(a is b for a, b in zip(legs, before.get("legs") or [], strict=True)):
         return before
@@ -428,7 +445,7 @@ def splice_leg(leg: dict, shape: list, i: int, j: int, sub: dict, interval_m: fl
     """The leg with its shape from vertex `i` to vertex `j` replaced by `sub` (the router's
     leg between those two points); None where the router's ends are not those. Its length,
     time and cost less the stretch's share of them plus the replacement's, its elevation
-    likewise by `interval_m` (as `dedodge.splice_leg`)."""
+    likewise by `interval_m`, its maneuvers with the replacement's (as `dedodge.splice_leg`)."""
     sub_shape = routing.decode_polyline6(sub.get("shape", ""))
     if len(sub_shape) < 2:
         return None
@@ -450,6 +467,8 @@ def splice_leg(leg: dict, shape: list, i: int, j: int, sub: dict, interval_m: fl
         if key in before and key in after:
             summary[key] = before[key] * (1.0 - share) + after[key]
     new = {**leg, "shape": dedodge.encode_polyline6(points), "summary": summary}
+    if leg.get("maneuvers"):
+        new["maneuvers"] = dedodge.spliced_moves(leg, shape, i, j, sub, sub_shape)
     heights, sub_heights = leg.get("elevation"), sub.get("elevation")
     if heights:
         k_out = round(start_m / interval_m)

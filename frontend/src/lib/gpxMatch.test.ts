@@ -43,6 +43,8 @@ test("only the line and the ride (type, trails off, assist) are sent, thinned to
   await matchTrack("https://x.test", LINE, { preset: "default", easyMtb: true, when: "weekend" }, answering(200, { line: LINE, matched_share: 1 }, seen));
   const easy = JSON.parse(seen.body ?? "{}");
   assert.deepEqual([easy.easy_mtb, easy.when], [true, "weekend"]);
+  await matchTrack("https://x.test", LINE, { preset: "mountain-bike", mtbLevel: 0 }, answering(200, { line: LINE, matched_share: 1 }, seen));
+  assert.equal(JSON.parse(seen.body ?? "{}").mtb_level, 0);
   await matchTrack("https://x.test", LINE, { preset: "default", easyMtb: false, when: null }, answering(200, { line: LINE, matched_share: 1 }, seen));
   assert.deepEqual(Object.keys(JSON.parse(seen.body ?? "{}")).sort(), ["assist", "points", "preset", "trails_off"]);
   const long = Array.from({ length: MATCH_MAX_POINTS * 2 + 1 }, (_, i): LonLat => [-77 + i * 1e-6, 38.9]);

@@ -24,7 +24,9 @@ import {
   formatSpeed,
   kmFigure,
   milesFigure,
+  unitsFirst,
 } from "./format.ts";
+import { LANGUAGES } from "./i18n.ts";
 import { setUnitsForTest } from "./units.ts";
 
 test("a distance is miles first, kilometres in brackets, to one place", () => {
@@ -226,6 +228,31 @@ test("Ride's To stop and To the end rows: the rider's first unit alone, so each 
   try {
     assert.equal(formatDistanceOneUnit(37_600), "37.6 km");
     assert.equal(formatDistanceOneUnit(100), "100 m");
+  } finally {
+    setUnitsForTest("us");
+  }
+});
+
+test("the server's distances are turned round for a metric rider in every language, and back", async () => {
+  const figures: Record<string, string> = { mi: "0.4", mi_end: "1.2", km: "0.6", km_end: "1.9", ft: "300", m: "91" };
+  const phrases = ["{mi} to {mi_end} mi ({km} to {km_end} km)", "at {mi} mi ({km} km)", "{mi} mi ({km} km), for {ft} ft ({m} m)"];
+  try {
+    for (const lang of LANGUAGES) {
+      const server = lang === "en" ? {} : ((await import(`../i18n/server/${lang}.ts`)) as { SERVER: Record<string, string> }).SERVER;
+      for (const phrase of phrases) {
+        const said = (server[phrase] ?? phrase).replace(/\{(\w+)\}/g, (_, k: string) => figures[k]);
+        setUnitsForTest("metric");
+        const turned = unitsFirst(said);
+        // Each metric figure comes before its US twin, and nothing else moves.
+        for (const [us, metric] of [["0.4", "0.6"], ["1.2", "1.9"], ["300", "91"]]) if (said.includes(us)) assert.ok(turned.indexOf(metric) < turned.indexOf(us), `${lang}: ${turned}`);
+        assert.equal([...turned].sort().join(""), [...said].sort().join(""), lang);
+        setUnitsForTest("us");
+        assert.equal(unitsFirst(turned), said, lang);
+      }
+    }
+    setUnitsForTest("metric");
+    assert.equal(unitsFirst("on Route 29 and 1.2 mi (1.9 km) on"), "on Route 29 and 1.9 km (1.2 mi) on");
+    assert.equal(unitsFirst("300–500 ft (91–152 m), 12 mph (19 km/h)"), "91–152 m (300–500 ft), 19 km/h (12 mph)");
   } finally {
     setUnitsForTest("us");
   }

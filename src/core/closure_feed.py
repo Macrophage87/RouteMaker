@@ -46,7 +46,6 @@ def enabled() -> bool:
 
 
 _channel: dict[str, str] = {}  # the channel's id, found once a process
-_wait: dict[str, float] = {}  # the seconds Discord's last 429 asked for (core.rating_feed)
 
 
 def _call(method: str, path: str, body: dict | None = None):
@@ -145,13 +144,11 @@ def _middle(lines) -> list | None:
     return line[len(line) // 2] if line else None
 
 
-def _post(body: dict, channel: str = "") -> int:
+def _post(body: dict) -> int:
     try:
-        _call("POST", f"/channels/{channel_id(channel)}/messages", body)
+        _call("POST", f"/channels/{channel_id()}/messages", body)
         return 200
     except urllib.error.HTTPError as error:
-        if error.code == 429:
-            _wait["s"] = float((error.headers or {}).get("Retry-After") or 1)
         return error.code
 
 

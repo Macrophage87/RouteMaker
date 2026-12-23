@@ -168,7 +168,8 @@ MAX_NEW_PLACES = {DC: 3000, MPD: 40, ALERTDC: 40, DCWATER: 400}
 # so. Once the kept copy is past `DROP_AFTER_S` it is not used anyway, and the read is taken;
 # from then on the counts start again from it. MPD and AlertDC are left out (`EMPTY_IS_NEWS`):
 # their closures end in the reading (a reopening, an item aging out), so few or none left is
-# real news, and keeping the old copy would route round roads open again.
+# real news, and keeping the old copy would route round roads open again. A page that is not
+# their list at all still fails its read (`read_mpd`, `dc_closures.parse_alertdc`).
 EMPTY_IS_NEWS = frozenset({MPD, ALERTDC})
 
 Fetch = Callable[[str, float, dict], bytes]
@@ -189,7 +190,7 @@ def http_get(url: str, timeout: float, headers: dict | None = None) -> bytes:
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-            body = response.read(MAX_BYTES + 1)
+            body = feed_sense.body(response, MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         raise FeedError(f"HTTP {error.code}") from None
     except Exception as error:  # noqa: BLE001 - every failure is a FeedError
@@ -225,6 +226,11 @@ class PlaceLater(Exception):
     found nor remembered as not found, so a later refresh looks for it again."""
 
 
+# Look-ups in a row that could not be made (Photon, the router or the database down) before the
+# rest wait for the next refresh.
+FAILED_MOST = 2
+
+
 class Places:
     """One source's remembered places: key -> {"line": [[lon, lat], ...] or None, "at"}."""
 
@@ -240,10 +246,15 @@ class Places:
         self.now = now
         self.left = most
         self.out_of_time = out_of_time
+        self.failed = 0  # look-ups in a row that could not be made
 
     def get(self, key: str, find: Callable[[], list | None], minimum: int = 2) -> list | None:
         """The remembered place, else `find()`'s, at least `minimum` points (a line's two;
         a junction's candidates, one); None where none was found."""
+        from django.db import DatabaseError
+
+        from . import geocode, routing
+
         row = self.kept.get(key)
         if row is not None:
             at = rules._when(row.get("at"))
@@ -251,14 +262,17 @@ class Places:
             if row.get("line") or fresh:
                 self.used[key] = row
                 return row.get("line")
-        if self.left <= 0 or self.out_of_time():
+        if self.left <= 0 or self.failed >= FAILED_MOST or self.out_of_time():
             # Past the refresh's budget: not looked for, nor remembered as not found, so the
             # next refresh looks for it.
             return None
         self.left -= 1
         try:
             line = find()
-        except PlaceLater:
+            self.failed = 0
+        except (PlaceLater, geocode.Unavailable, routing.RouterUnavailable, DatabaseError) as error:
+            logger.info("closures: a place is left for later (%s)", type(error).__name__)
+            self.failed += 1
             return None
         except Exception:  # noqa: BLE001 - a place not found is text, never a failed refresh
             logger.info("closures: a place could not be looked up", exc_info=True)
@@ -425,7 +439,9 @@ class DatabasePlacer:
             }
             try:
                 answer = routing._transport(url, payload, TIMEOUT_S)
-            except (routing.RouterUnavailable, routing.RouterRefused):
+            except routing.RouterUnavailable:
+                raise PlaceLater from None
+            except routing.RouterRefused:
                 continue
             legs = (answer.get("trip") or {}).get("legs") or []
             if len(legs) != 1:
@@ -450,7 +466,7 @@ def read_dc(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tuple
         query = urllib.parse.urlencode(
             {
                 "where": f"EXPIRATIONDATE >= DATE '{day}'",
-                "outFields": "*",
+                "outFields": dc.TOPS_FIELDS,
                 "outSR": "4326",
                 "f": "geojson",
                 "resultOffset": page * TOPS_PAGE,
@@ -458,14 +474,13 @@ def read_dc(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tuple
             }
         )
         document = json.loads(_get(fetch, f"{URLS[DC]}?{query}", {}, sleep))
-        if isinstance(document, dict) and document.get("error"):
-            raise FeedError("the layer refused the query")
+        count = len(feed_sense.rows(document, "features"))
         permits.extend(dc.parse_permits(document, now))
-        features = document.get("features") or []
         more = document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
             "exceededTransferLimit"
         )
-        if not more or len(features) < TOPS_PAGE:
+        del document  # this page let go before the next is read
+        if not more or count < TOPS_PAGE:
             break
     zones = []
     for permit in permits:
@@ -577,6 +592,9 @@ def read_mpd(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tupl
     """MPD's traffic advisories, newest first: their segments placed, the rest as text.
     Every other release is passed over on its title and never fetched."""
     listing = _get(fetch, URLS[MPD], {"Accept": "text/html"}, sleep).decode("utf-8", "replace")
+    if "/release/" not in listing:
+        # The newsroom always lists releases, if not always an advisory: this is another page.
+        raise FeedError("MPD's newsroom listed no releases")
     advisories = []
     for title, url in dc.traffic_advisory_links(listing)[:MPD_MAX_RELEASES]:
         try:
@@ -606,7 +624,9 @@ def read_nps(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tupl
         {"X-Api-Key": nps_key(), "Accept": "application/json"},
         sleep,
     )
-    return [], dc.parse_nps(json.loads(body))
+    document = json.loads(body)
+    feed_sense.rows(document, "data")
+    return [], dc.parse_nps(document)
 
 
 def _planned_layer(fetch: Fetch, source: str, now: datetime, sleep) -> dict:
@@ -621,8 +641,7 @@ def _planned_layer(fetch: Fetch, source: str, now: datetime, sleep) -> dict:
         }
     )
     document = json.loads(_get(fetch, f"{URLS[source]}?{query}", {}, sleep))
-    if not isinstance(document, dict) or document.get("error"):
-        raise FeedError("the layer refused the query")
+    feed_sense.rows(document, "features")
     more = document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
         "exceededTransferLimit"
     )
@@ -669,8 +688,7 @@ def _reporter_layers(fetch: Fetch, urls, sleep) -> list[dict]:
     documents = []
     for url in urls:
         document = json.loads(_get(fetch, f"{url}?{query}", {}, sleep))
-        if not isinstance(document, dict) or document.get("error") or "features" not in document:
-            raise FeedError("the Road Closure Reporter refused the query")
+        feed_sense.rows(document, "features")
         if document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
             "exceededTransferLimit"
         ):
@@ -843,7 +861,7 @@ def refresh(
             zones, notices = READERS[source](read_fetch, placer, places, moment, bounded_sleep)
             if source in BARRED_CHECKED:
                 zones = workzones.without_barred(zones)
-        except (FeedError, ValueError) as error:
+        except (FeedError, *feed_sense.MISREAD) as error:
             if out_of_time():
                 # Cut short by the refresh's budget, not a failure of the source: its copy is
                 # kept unchanged, so it is due again at the next tick (re-check of the review).

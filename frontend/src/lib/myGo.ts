@@ -39,35 +39,6 @@ export const DEVICE_KEY = "routemaker.my-go";
 /** The account's My Go as last read, Home included, signed in; cleared when the server says signed out. */
 export const ACCOUNT_COPY_KEY = "routemaker.my-go.account";
 
-/**
- * Go's quick ride types (the owner, 2026-10-12, replacing choice 10's Default, Cargo and Bikeshare):
- * first the rider's own ride type, "Default (user sets)", which is My Go's ride (Default until the
- * rider sets one in Settings), then the two transit ride types. Cargo Bike, Bikeshare and the rest
- * are under More. `GO_FIXED` is the list to edit to change which types follow the rider's own.
- */
-export const GO_FIXED: readonly PresetId[] = ["bike-transit", "bikeshare-transit"];
-
-/** The default chips, before a My Go ride is set. */
-export const GO_RIDES: readonly PresetId[] = ["default", ...GO_FIXED];
-
-/**
- * The rider's own ride type first, then the fixed ones; where the rider's own is one of them, Default fills its place.
- * The ride type in use (`current`), when it is not among them, goes first, so the chip row always shows it, pressed
- * (P3: picked from the Ride sheet, Mass Ride showed no chip at all); one already in the row keeps its place, so a
- * chip tapped never jumps under the finger (2026-11-05 review). The rider's starred ride types
- * (lib/favoriteRides.ts) follow the rider's own. Each ride type once, in one row that scrolls sideways.
- */
-export function goRideChips(myRide: PresetId | null, current: PresetId | null = null, favorites: readonly PresetId[] = []): PresetId[] {
-  const own = myRide ?? "default";
-  const rest = GO_FIXED.filter((id) => id !== own);
-  const fixed = rest.length === GO_FIXED.length ? rest : [...rest, "default" as const];
-  const row = [...new Set([own, ...favorites, ...fixed])];
-  return current && !row.includes(current) ? [current, ...row] : row;
-}
-
-/** The first chip's description: it is the rider's own, set in Settings. */
-export const OWN_RIDE_HINT = t("Your primary Go method. Change it in Settings, under My Go.");
-
 /** The parts of a stored or answered My Go that make sense; anything else is left at its default. */
 export function parseMyGo(raw: unknown): MyGo {
   if (!raw || typeof raw !== "object") return NO_MY_GO;

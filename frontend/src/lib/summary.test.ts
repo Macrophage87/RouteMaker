@@ -380,16 +380,23 @@ test("a point the planner moved into the Zoo's bike racks is said with the route
     moved_points: [{ index: 1, asked: [-77.049, 38.9296], routed: [-77.0466, 38.9306], reason: "zoo_racks", note }],
   } as unknown as RouteResponse;
   const points: LonLat[] = [[-77.03, 38.9], [-77.049, 38.9296]];
-  assert.equal(movedPointsNote(route, 2), `End: ${note}`);
+  assert.equal(movedPointsNote(route, points), `End: ${note}`);
   assert.ok(announceRoute(route, points).includes(`End: ${note}`), announceRoute(route, points));
   assert.equal(movedPointsNote({ moved_points: [] } as never), null);
   assert.equal(movedPointsNote({} as never), null);
   // A stop or the end on a road not open to the public (point_notes, 2026-10-29), said the same way, in point order.
   const closed = "This end point is not typically open to the public, make sure you're authorized to go here.";
   const noted = { ...route, point_notes: [{ index: 2, reason: "not_public", note: closed }] } as unknown as RouteResponse;
-  assert.equal(movedPointsNote(noted, 3), `Stop 1: ${note} End: ${closed}`);
+  assert.equal(movedPointsNote(noted, [...points, [-77.02, 38.91]]), `Stop 1: ${note} End: ${closed}`);
   assert.ok(announceRoute(noted, [...points, [-77.02, 38.91]]).includes(`End: ${closed}`));
   assert.equal(movedPointsNote({ point_notes: [] } as never), null);
+  // Named as the points list names them: a via point is not numbered with the stops, and a loop has no end.
+  const { VIA_MARKS } = await import("./pointKinds.ts");
+  const four: LonLat[] = [[-77.03, 38.9], [-77.031, 38.91], [-77.032, 38.92], [-77.033, 38.93]];
+  VIA_MARKS.markAt(four, [1]);
+  const notes = [1, 2, 3].map((index) => ({ index, reason: "not_public", note: "N." }));
+  assert.equal(movedPointsNote({ point_notes: notes } as never, four), "Via point: N. Stop 1: N. End: N.");
+  assert.equal(movedPointsNote({ point_notes: notes, loop: {} } as never, four), "Via point: N. Stop 1: N. Stop 2: N.");
   const { readFileSync } = await import("node:fs");
   const app = appSource();
   // UI-CLEANUP (the owner's choice 5): one line with an icon, its full words in Info.

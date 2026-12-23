@@ -381,6 +381,8 @@ class TestSchema:
             "natural_trail_m",
             # 2026-12-21: a blazed trail's color, shown beside its name (`core.trail_blazes`).
             "blaze",
+            # 2026-12-23: a hazard's kinds, worded by the ride in the rider's language.
+            "kinds",
         }
         # "avoid": an Avoid-rated junction ahead (FOLLOWUP-ISECT-AVOID, OWNER-DECISIONS 307).
         # "workzone": a live work zone on the route (FOLLOWUP-WORKZONES, 341-349).

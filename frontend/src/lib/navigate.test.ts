@@ -749,7 +749,7 @@ test("a re-plan hung past REPLAN_TIMEOUT_MS lets the gate go, and a late answer 
   // The gate let go at the timeout, voided or not: rendered in RideMode.test.tsx ("a hung re-plan voided by Keep going").
   assert.match(ride, /else if \(!released\) gate\.finish\(found !== null\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*else if \(found && !voided\(\) && !gate\.busy\) gate\.finish\(true\);/);
   // Told "No signal" once, at the timeout.
-  assert.match(ride, /if \(!found\) \{\s*\/\/[^\n]*\n\s*if \(released\) return false;/);
+  assert.match(ride, /if \(!found\) \{\s*\/\/[^\n]*\n\s*if \(released \|\| upgrade\) return false;/);
 });
 
 test("after a new route, no automatic re-plan until the rider has moved 50 m or been on its line (review RIDE-6)", () => {
@@ -1154,6 +1154,9 @@ test("a late automatic re-plan is dropped once the rider is back on the planned 
   assert.notEqual(mine, ticket);
   // While still off route it would have been taken.
   assert.equal(voidsAutoReplan({ ...s, off: true }, 7, 7), false);
+  // On a rough route found on the phone the answer replaces it, until the ride has arrived.
+  assert.equal(voidsAutoReplan(s, 7, 7, true), false);
+  assert.equal(voidsAutoReplan({ ...s, arrived: true }, 7, 7, true), true);
   assert.equal(voidsAutoReplan(s, 7, 8), false, "a newer re-plan (the rider's own ask) is not voided");
 });
 

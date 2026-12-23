@@ -73,8 +73,9 @@ def _point(text: str) -> list[float]:
 def names_of(ways: list[dict]) -> list[str | None]:
     """Each way's name from the router's edges of that way at its middle, one call for all;
     None where the router does not answer or names none."""
+    from routemaker.describe import ROUTE_NUMBER
+
     from . import routing
-    from .geocode import _ROUTE_REF
 
     if not ways:
         return []
@@ -104,7 +105,7 @@ def names_of(ways: list[dict]) -> list[str | None]:
                 n.strip() for n in info.get("names") or [] if isinstance(n, str) and n.strip()
             ]
             if listed:
-                found = next((n for n in listed if not _ROUTE_REF.match(n)), listed[0])
+                found = next((n for n in listed if not ROUTE_NUMBER.match(n)), listed[0])
                 break
         names.append(found)
     return names

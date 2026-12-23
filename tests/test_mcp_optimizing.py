@@ -430,6 +430,16 @@ def test_alternatives_come_back_as_drafts_of_their_own(tools, api) -> None:
     assert "follow" not in api.routes[-1]
 
 
+def test_an_alternative_keeps_the_stops_names(tools, api) -> None:
+    api.candidates = [{**answer_for({"points": [east(0), east(2), east(4)]}), "rank": 2}]
+    points = ";".join(f"{lon:.5f},{lat:.5f}" for lon, lat in (east(0), east(2), east(4)))
+    link = f"#p={points}&preset=default&v=2&stress=70&hills=0&sn=1:Cafe"
+    opened = tools.call("open_link", {"link": link})
+    out = tools.call("revise_route", {"draft_id": opened["draft_id"], "alternatives": True})
+    alt = out["alternatives"]["routes"][0]["draft_id"]
+    assert tools.drafts.get(alt).plan.names == {1: "Cafe"}
+
+
 # A trip past the router's alternatives (30 km, 19 mi, start to end).
 LONG = [east(0), east(25)]
 LONG_ENTRIES = [stretch("Rock Creek Trail", 0.0, 25.0, 1, "path")]
@@ -692,6 +702,17 @@ def test_legs_run_between_stops_not_via_points(tools) -> None:
     assert "legs" not in plan(tools)
 
 
+def test_a_loops_legs_end_back_at_the_start(tools, api, monkeypatch) -> None:
+    # A loop's line has one leg more than its points' own, back to the start.
+    def route(body: dict) -> dict:
+        return answer_for(body, leg_ends=[10, 20, 40], loop={"overlap_pct": 4.0})
+
+    monkeypatch.setattr(api, "route", route)
+    out = tools.call("plan_route", {"points": [east(0), east(1), east(2)], "loop": True})
+    legs = [(leg["from_point"], leg["to_point"], leg["miles"]) for leg in out["legs"]]
+    assert legs == [(0, 1, 1.0), (1, 2, 1.0), (2, 0, 2.0)]
+
+
 # --- Light and weather ----------------------------------------------------------------------
 
 
@@ -740,6 +761,23 @@ def test_a_dark_commute_says_so_and_checks_the_weather_along_it(tools, api) -> N
     weather = out["weather"]
     assert weather["checked"] and weather["alerts"][0]["event"] == "Wind Advisory"
     assert weather["first_rain"]["at_mi"] == pytest.approx(4.0 / (len(points) - 1), abs=0.1)
+
+
+def test_a_forecast_storm_or_gale_is_said_with_its_mile(tools, api, monkeypatch) -> None:
+    draft = plan(tools)
+    found = {"index": 1, "offset_s": 600, "starts_in_s": 900}
+    answer = {
+        "alerts": [],
+        "rain": None,
+        "storm": {**found, "hail": True},
+        "gale": {**found, "gust_mph": 48},
+    }
+    monkeypatch.setattr(api, "weather_check", lambda points: answer)
+    weather = tools.call("ride_conditions", {"draft_id": draft["draft_id"]})["weather"]
+    assert weather["first_rain"] is None
+    storm, gale = weather["first_thunderstorm"], weather["first_gale"]
+    assert storm["at_mi"] == gale["at_mi"] > 0 and storm["starts"] == gale["starts"]
+    assert storm["hail"] is True and gale["gust_mph"] == 48
 
 
 def test_a_ride_in_the_dark_asks_for_lights(tools, api) -> None:

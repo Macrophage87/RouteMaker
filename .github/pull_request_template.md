@@ -2,16 +2,19 @@
 
 <!-- One or two lines a rider or the owner would understand. Link the issue or thread. -->
 
-## How it was checked
+## What I tried, and what happened
 
-<!-- The tests run, and what was looked at in the app (screens, routes, sizes). -->
+<!-- What you did in the app or with real data to see that this does what was asked, and what you
+saw. A screen change: at 320 and 390 px wide. A new job or data format: at the beta's memory and
+data size. Then the tests run. If you could not try it, say so. -->
+
+## Where else this is used or described
+
+<!-- What you searched for, and the places you found and changed or left: callers and copies of the
+rule, Go, Plan and Ride, the connector, every map area, the languages, the help pages
+(docs/generator/), in-app text, the runbooks. -->
 
 ## Defaults and data
 
 - [ ] Every new default value is labelled "our default" in code, docs and the description, and "unmeasured" where it is.
 - [ ] No GPS tracks, rider names, ride dates or server-identifying details in the code, fixtures or this text.
-- [ ] Docs that describe this change are updated (help pages through `docs/generator/`, never by hand).
-
-## Review lenses
-
-Correctness, operations, spec, scope, tests, accessibility, simplicity (taps, walls of text, scrolling; flags wordy new text and proposes the shorter wording, the owner, 2026-12-15: "We don't want a novel on a routing app"), docs.

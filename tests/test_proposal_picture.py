@@ -28,3 +28,18 @@ def test_it_draws_a_png() -> None:
 
 def test_nothing_to_draw_without_the_change() -> None:
     assert proposal_picture.draw({"change_line": [], "trips": []}) is None
+
+
+def test_a_phones_curly_quotes_and_accents_are_drawn_as_their_plain_letters() -> None:
+    from core import route_picture, share_preview
+
+    def drawn(words: str) -> bytes:
+        canvas = route_picture.Canvas(400, 60)
+        canvas.text(5, 40, words, small=False)
+        return bytes(canvas.px)
+
+    assert drawn("Ben\u2019s Caf\u00e9 \u2026") == drawn("Ben's Cafe ...")
+    assert drawn("Ben\u2019s") != drawn("Ben?s")
+    assert share_preview.text_width("Caf\u00e9 \u2013 \u2026") == share_preview.text_width(
+        "Cafe - ..."
+    )

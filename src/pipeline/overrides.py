@@ -382,6 +382,10 @@ class Override:
     # for finding it again where OSM split or merged it: from the reviewed file
     # that loaded the row. None for a row typed into the admin.
     fingerprint: dict | None = None
+    # The fingerprint is an older file's, not this row's own: a row written by hand after the
+    # file (the road panel, Review, the re-rate agent, the admin) is for the way as it was
+    # then, so the file's line only finds the way where its id is gone (`rematch.resolve`).
+    fingerprint_is_older: bool = False
 
 
 @dataclass(frozen=True)
@@ -467,10 +471,17 @@ def load_approved(model=None, fingerprints=None) -> list[Override]:
     # evidence and facts, and the whole result set at once is every approved row as a
     # model instance (the standing-set lens, 2026-12-22).
     found = [
-        (row.kind, row.osm_way_id, row.value, row.reason or "", getattr(row, "fingerprint", None))
+        (
+            row.kind,
+            row.osm_way_id,
+            row.value,
+            row.reason or "",
+            getattr(row, "fingerprint", None),
+            getattr(row, "source", "file") == "file",
+        )
         for row in model.objects.filter(approved=True, superseded_by__isnull=True)
         .order_by("osm_way_id", "id")
-        .only("kind", "osm_way_id", "value", "reason", "fingerprint")
+        .only("kind", "osm_way_id", "value", "reason", "fingerprint", "source")
         .iterator(chunk_size=2000)
     ]
     if fingerprints is None:
@@ -482,11 +493,16 @@ def load_approved(model=None, fingerprints=None) -> list[Override]:
             osm_way_id=way_id,
             value=value,
             reason=reason,
-            # The reviewed file's fingerprint, else the one the row carries (a road-panel
-            # edit writes its own where it can).
-            fingerprint=fingerprints.get((kind, way_id)) or own,
+            # A file's row takes the file's fingerprint; one written by hand its own, and an
+            # older file's only to find a way that is gone.
+            fingerprint=(
+                fingerprints.get((kind, way_id)) or own
+                if from_file
+                else own or fingerprints.get((kind, way_id))
+            ),
+            fingerprint_is_older=not from_file and own is None and (kind, way_id) in fingerprints,
         )
-        for kind, way_id, value, reason, own in found
+        for kind, way_id, value, reason, own, from_file in found
     ]
 
 

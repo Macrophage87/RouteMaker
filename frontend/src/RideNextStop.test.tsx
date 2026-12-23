@@ -12,6 +12,7 @@ import type { LonLat } from "./lib/geo.ts";
 import { haversineM } from "./lib/geo.ts";
 import { readRidePrefs } from "./lib/rideOutput.ts";
 import { VIA_MARKS } from "./lib/pointKinds.ts";
+import type { WaterPoint } from "./lib/waterRestrooms.ts";
 import type { RideView } from "./rideStart.ts";
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
@@ -64,7 +65,7 @@ const key = (p: LonLat) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`;
 const name = (p: LonLat) => NAMES.get(key(p));
 
 /** A ride through `points`, with what it asked the planner and what it drew. */
-async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[] | Promise<number[]>, fixed = false, prefs = readRidePrefs(null)) {
+async function rideThrough(points: LonLat[], names: Record<number, string> = {}, order?: (stops: LonLat[]) => number[] | Promise<number[]>, fixed = false, prefs = readRidePrefs(null), startFirst = false, water?: () => Promise<WaterPoint[]>) {
   NAMES.clear();
   for (const [i, n] of Object.entries(names)) NAMES.set(key(points[Number(i)]), n);
   const routes: LonLat[][] = [];
@@ -77,6 +78,7 @@ async function rideThrough(points: LonLat[], names: Record<number, string> = {},
       const o = await order(body.points);
       return new Response(JSON.stringify({ order: o, changed: o.some((v, i) => v !== i), by: "straight_line", exact: true, before_s: null, after_s: null, before_m: 1, after_m: 1 }), { status: 200 });
     }
+    if (String(url) === "/api/nearest" && water) return new Response(JSON.stringify({ by: "riding", places: body.points.slice(1).map(() => ({ distance_m: 400, time_s: 80 })) }), { status: 200 });
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
     routes.push(body.points);
     if (routeHeld) await routeHeld;
@@ -105,6 +107,8 @@ async function rideThrough(points: LonLat[], names: Record<number, string> = {},
       geoEnv={geo as never}
       stopName={name}
       fixed={fixed}
+      startFirst={startFirst}
+      water={water}
     />,
   );
   const realNow = Date.now;
@@ -1030,5 +1034,124 @@ test("a stop's side: a named stop's small print 'Stop 1 · on your left' with a 
   } finally {
     unnamed.done();
     sides = {};
+  }
+});
+
+// Started away from the start, the way there first: the planned route is put back near the start, but not over what the
+// rider changed on the way.
+const START_SAID = /You are at the start of the ride/;
+async function toTheStart(change?: (r: Awaited<ReturnType<typeof rideThrough>>) => Promise<void>) {
+  const r = await rideThrough([along(0), along(1000, 500), along(2000), along(3000)], { 1: "Garden", 2: "Market" }, undefined, false, readRidePrefs(null), true);
+  await r.fix(along(0, -900), 0);
+  await click(r.screen.button("Go to the start"));
+  await r.settle();
+  for (let n = -885; n <= -600; n += 15) await r.fix(along(0, n), 0);
+  const asked = r.routes.length;
+  if (change) {
+    await change(r);
+    await r.settle();
+    assert.ok(r.routes.length > asked, "the change is planned");
+  }
+  // Within 200 m of the start, before the ride is off the route put back there.
+  for (let n = -585; n <= -180; n += 15) await r.fix(along(0, n), 0);
+  await r.settle();
+  return r;
+}
+/** The route on the map, whether it passes a point. */
+const passes = (r: { views: RideView[] }, p: LonLat) => r.views[r.views.length - 1].route.geometry.coordinates.some((c) => haversineM(c as LonLat, p) < 5);
+
+test("reaching the start with nothing changed, the planned route is back", async () => {
+  const r = await toTheStart();
+  try {
+    assert.match(r.screen.text(), START_SAID);
+    assert.ok(haversineM(r.views[r.views.length - 1].route.geometry.coordinates[0] as LonLat, along(0)) < 5, "from its own start");
+    assert.ok(passes(r, along(1000, 500)));
+  } finally {
+    r.done();
+  }
+});
+
+test("a stop skipped on the way to the start stays skipped once there, the start still the next stop", async () => {
+  const r = await toTheStart(async (ride) => {
+    const view = ride.views[ride.views.length - 1];
+    const garden = view.stops?.find((s) => s.name === "Garden");
+    assert.ok(garden && view.onStop);
+    await act(async () => view.onStop?.(garden));
+    await click(ride.screen.button(/^Skip/));
+  });
+  try {
+    assert.ok(!passes(r, along(1000, 500)), "not ridden to again");
+    assert.ok(passes(r, along(2000)), "the other stop is kept");
+    assert.equal(nextOf(r.screen), "Next: Stop 1 of 3", "the start");
+    assert.doesNotMatch(r.screen.text(), START_SAID);
+  } finally {
+    r.done();
+  }
+});
+
+for (const [press, inMore] of [[/^Less traffic/, true], [/^Go round/, false]] as const) {
+  test(`${press.source.slice(1)} pressed on the way to the start: its route stays once there`, async () => {
+    const r = await toTheStart(async (ride) => {
+      if (inMore) await click(ride.screen.button(/^More: /));
+      await click(ride.screen.all("button", press)[0]);
+    });
+    try {
+      assert.doesNotMatch(r.screen.text(), START_SAID);
+      assert.ok(haversineM(r.views[r.views.length - 1].route.geometry.coordinates[0] as LonLat, along(0, -600)) < 20, "the route planned from the press");
+      assert.equal(nextOf(r.screen), "Next: Stop 1 of 3", "the start");
+    } finally {
+      r.done();
+    }
+  });
+}
+
+test("Less traffic still being planned as the rider reaches the start: its route is taken, not dropped", async () => {
+  let answer = () => {};
+  const r = await rideThrough([along(0), along(3000)], {}, undefined, false, readRidePrefs(null), true);
+  try {
+    await r.fix(along(0, -900), 0);
+    await click(r.screen.button("Go to the start"));
+    await r.settle();
+    for (let n = -885; n <= -225; n += 15) await r.fix(along(0, n), 0);
+    routeHeld = new Promise((resolve) => (answer = resolve));
+    await click(r.screen.button(/^More: /));
+    await click(r.screen.button(/^Less traffic/));
+    for (let n = -210; n <= -150; n += 15) await r.fix(along(0, n), 0);
+    answer();
+    await r.settle();
+    await r.fix(along(0, -135), 0);
+    assert.doesNotMatch(r.screen.text(), START_SAID);
+    assert.ok(haversineM(r.views[r.views.length - 1].route.geometry.coordinates[0] as LonLat, along(0, -225)) < 20);
+  } finally {
+    routeHeld = null;
+    answer();
+    r.done();
+  }
+});
+
+test("a water stop still being planned as the rider reaches the start: it is taken, not dropped", async () => {
+  let answer = () => {};
+  const tap = along(300, -200);
+  const r = await rideThrough([along(0), along(3000)], {}, undefined, false, readRidePrefs(null), true, async () => [{ id: "n1", lon: tap[0], lat: tap[1], water: "p" }]);
+  try {
+    await r.fix(along(0, -900), 0);
+    await click(r.screen.button("Go to the start"));
+    await r.settle();
+    for (let n = -885; n <= -225; n += 15) await r.fix(along(0, n), 0);
+    await click(r.screen.button(/^Detour:/));
+    await click(r.screen.button("Water"));
+    await r.settle();
+    routeHeld = new Promise((resolve) => (answer = resolve));
+    await click(r.screen.all("button", /^Detour here: /)[0]);
+    for (let n = -210; n <= -150; n += 15) await r.fix(along(0, n), 0);
+    answer();
+    await r.settle();
+    await r.fix(along(0, -135), 0);
+    assert.doesNotMatch(r.screen.text(), START_SAID);
+    assert.ok(passes(r, tap), "by way of the water");
+  } finally {
+    routeHeld = null;
+    answer();
+    r.done();
   }
 });

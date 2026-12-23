@@ -127,7 +127,7 @@
   <nav class="docs" aria-label="RouteMaker documentation">
   <ul>
     <li><span class="group">Start here</span>
-      <ul><li><a href="/about/how-it-works.html" aria-current="page">Overview</a></li><li><a href="/about/using.html">Using RouteMaker</a></li><li><a href="/about/accessibility.html">Accessibility</a></li></ul></li>
+      <ul><li><a href="/about/how-it-works.html" aria-current="page">Overview</a></li><li><a href="/about/coverage.html">Where it works</a></li><li><a href="/about/using.html">Using RouteMaker</a></li><li><a href="/about/accessibility.html">Accessibility</a></li></ul></li>
     <li><span class="group">How routes are chosen</span>
       <ul><li><a href="/about/ride-types.html">Ride types</a></li><li><a href="/about/stress.html">Stress ratings</a></li><li><a href="/about/routing.html">Routing</a></li></ul></li>
     <li><span class="group">Special rides</span>
@@ -248,7 +248,8 @@ then looks for the route with the least stress for the kind of ride you chose.</
 </figure>
 <ul>
 <li><strong>Start here:</strong> <a href="/about/using.html">Using RouteMaker</a>, how to use Go, Plan, the
-ride screen and the rest; <a href="/about/accessibility.html">Accessibility</a>, for screen readers, the
+ride screen and the rest; <a href="/about/coverage.html">Where it works</a>, the areas the map covers and what
+each has; <a href="/about/accessibility.html">Accessibility</a>, for screen readers, the
 keyboard, high contrast and spoken cues.</li>
 <li><strong>How routes are chosen:</strong> <a href="/about/ride-types.html">Ride types</a>, then
 <a href="/about/stress.html">Stress ratings</a> and <a href="/about/routing.html">Routing</a> for the
@@ -385,7 +386,7 @@ wins.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 180" role="img" aria-labelledby="fig-calm-miles-t fig-calm-miles-d" focusable="false" style="min-width:460px">
 <title id="fig-calm-miles-t">Calm miles: how a route adds up its cost</title>
-<desc id="fig-calm-miles-d">A mile of quiet street costs 1 calm mile. On the Default ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
+<desc id="fig-calm-miles-d">A mile of quiet street costs 1 calm mile. On the Everyday ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
 <defs><marker id="ah-calm-miles" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="20" y="20" width="300" height="36" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/><text class="tk" x="170.0" y="42.5" text-anchor="middle">Quiet street: 1 mi</text>
 <path class="ar" d="M326,38 L372,38" marker-end="url(#ah-calm-miles)"/>
@@ -402,7 +403,7 @@ wins.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 260" role="img" aria-labelledby="fig-calm-miles-n-t fig-calm-miles-n-d" focusable="false">
 <title id="fig-calm-miles-n-t">Calm miles: how a route adds up its cost</title>
-<desc id="fig-calm-miles-n-d">A mile of quiet street costs 1 calm mile. On the Default ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
+<desc id="fig-calm-miles-n-d">A mile of quiet street costs 1 calm mile. On the Everyday ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
 <defs><marker id="ah-calm-miles-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="10" y="10" width="300" height="40" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/><text class="tk" x="160.0" y="34.5" text-anchor="middle">Quiet street: 1 mi</text>
 <text class="t" x="10" y="76" text-anchor="start">costs 1 calm mile</text>
@@ -413,12 +414,12 @@ wins.</p>
 <text class="t" x="10" y="244" text-anchor="start">adds about 0.76 calm mile</text>
 </svg>
 </div>
-<figcaption>The Default ride type. Other ride types weigh busy roads more or less.</figcaption>
+<figcaption>The Everyday ride type. Other ride types weigh busy roads more or less.</figcaption>
 </figure>
 <details class="more"><summary>More: From ratings to a route</summary>
 <div class="more-body">
 <ul>
-<li><strong>Per mile, by level</strong> (Default ride type, at its starting slider): LTS 1 costs 1, LTS 3 about
+<li><strong>Per mile, by level</strong> (Everyday ride type, at its starting slider): LTS 1 costs 1, LTS 3 about
 2.9 to 5.8, LTS 4 about 13 to 16 calm miles. Faster and wider roads of a level cost more within its range. These are
 our figures, set from route-choice studies, not measured on riders here <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>.</li>
 <li><strong>Junctions</strong>: each movement through a junction (across, a left, straight on along the busiest road)
@@ -441,8 +442,8 @@ More: <a href="/about/ride-types.html">every ride type compared</a>.</p>
 <details class="more"><summary>More: Ride types</summary>
 <div class="more-body">
 <ul>
-<li>A mile of LTS 4 costs about 2.1 to 2.3 calm miles on Fast, 5.4 to 6.3 on Road Bike and Group Ride, 13 to 16 on
-Default, Gravel and E-bike, and 16 to 19 on Tandem and Cargo Bike with passengers. The slider moves these up or
+<li>A mile of LTS 4 costs about 2.1 to 2.3 calm miles on Direct, 5.4 to 6.3 on Road Bike and Group Ride, 13 to 16 on
+Everyday, Gravel and E-bike, and 16 to 19 on Tandem and Cargo with passengers. The slider moves these up or
 down <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>.</li>
 <li>Four ride types use methods of their own. <a href="/about/mass-ride.html">Mass Ride</a>, for a large group that
 takes the lane, plans by how many riders a road can carry and where corkers are needed, not by traffic stress.
@@ -524,19 +525,19 @@ in the repository <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</
   <li id="ref-1">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
   <li id="ref-2">Peter G. Furth. <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">Level of Traffic Stress criteria</a> (version 2.0, 2017). Northeastern University. Also: <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables, version 2.2 (2022)</a>.</li>
   <li id="ref-3">Capital Bikeshare. <a href="https://capitalbikeshare.com/system-data">System trip history</a> (October 2025 to September 2026, 2026). Capital Bikeshare Data License Agreement; named as the source only, not an endorsement.</li>
-  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.47.2/docs/stress">docs/stress</a> (v0.47.2).</li>
-  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.47.2).</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.47.2).</li>
-  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.47.2).</li>
-  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.47.2).</li>
+  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.48.0/docs/stress">docs/stress</a> (v0.48.0).</li>
+  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.48.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.48.0).</li>
+  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.48.0).</li>
+  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.48.0).</li>
   <li id="ref-9">U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>. Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.47.2).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.47.2).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.48.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.48.0).</li>
 </ol>
-<p class="next">Next: <a href="/about/using.html">Using RouteMaker</a></p>
+<p class="next">Next: <a href="/about/coverage.html">Where it works</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.47.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.48.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

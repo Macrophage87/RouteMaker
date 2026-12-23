@@ -151,7 +151,7 @@ test("no place is named, so a Home never is: the name is the ride type and dista
     const file = latin1(cueSheetPdf(route, kind));
     assert.ok(!file.includes("Home"));
     assert.ok(!file.includes("H\\000o"), "nor in the UTF-16 title");
-    assert.equal(cueSheetTitle(route, kind), kind === "sheet" ? "Cue sheet, Default route, 1.9 mi (3.0 km)" : "Handlebar cue strip, Default route, 1.9 mi (3.0 km)");
+    assert.equal(cueSheetTitle(route, kind), kind === "sheet" ? "Cue sheet, Everyday route, 1.9 mi (3.0 km)" : "Handlebar cue strip, Everyday route, 1.9 mi (3.0 km)");
   }
   assert.equal(cueSheetFileName(route, "sheet"), "routemaker-default-1_9mi-cues.pdf");
   assert.equal(cueSheetFileName(route, "strip"), "routemaker-default-1_9mi-strip.pdf");
@@ -346,4 +346,47 @@ test("a blazed trail's long one-word name is made smaller to fit beside its blaz
     const shown = shownText(latin1(cueSheetPdf(sampleRoute({ description } as never), kind)));
     assert.ok(shown.some((t) => t.trim() === name), `${kind}: ${name} whole (${shown.filter((t) => name.startsWith(t.trim()) && t.trim()).join(" / ")})`);
   }
+});
+
+/** A route turning at 500 m by `turn`, and again 40 m later where `then` is given. */
+function turning(turn: object, street: string, then?: { movement: string; street: string; exit?: object }) {
+  const stretch = (from: number, to: number, on: string, made: object | null) =>
+    ({ kind: "stretch", from_m: from, to_m: to, from_mi: 0, to_mi: 0, street: on, tier: 1, facility: null, turn: made && { onto: on, control: null, severity: null, ...made }, text: "A stretch." }) as unknown as DescriptionEntry;
+  return sampleRoute({
+    description: [stretch(0, 500, "Q Street Northwest", null), stretch(500, 540, street, turn), ...(then ? [stretch(540, 3000, then.street, { movement: then.movement, ...(then.exit ? { exit: then.exit } : {}) })] : [])],
+    leg_ends: [300],
+  } as never);
+}
+const words = (route: ReturnType<typeof turning>, kind: "strip" | "sheet") => shownText(latin1(cueSheetPdf(route, kind))).join("").replace(/\s+/g, " ");
+
+test("the strip prints a jog's later turns under the road", () => {
+  const route = turning({ movement: "right" }, "10th Street Northwest", { movement: "left", street: "I Street Northwest" });
+  assert.match(words(route, "strip"), /10th St NW ?then left onto I St NW/);
+});
+
+test("a circle's exit keeps its number as a jog's later turn", () => {
+  const route = turning({ movement: "right" }, "18th Street Northwest", { movement: "left", street: "19th Street Northwest", exit: { number: 4, circle: "Dupont Circle Northwest" } });
+  assert.match(words(route, "strip"), /18th St NW ?then 4th exit onto 19th St NW/);
+});
+
+test("the strip leaves no blank line above a later turn where the road crossed has no name", () => {
+  const route = turning({ movement: "left", cross: "the road" }, "path", { movement: "right", street: "Bethesda Trolley Trail" });
+  const strip = latin1(cueSheetPdf(route, "strip"));
+  /** A word's size and how far down the page it is, from its own text run. */
+  const [cross, then] = ["Cross", "then right"].map((word) => {
+    const run = new RegExp(`/F\\d ([\\d.]+) Tf [\\d.]+ ([\\d.]+) Td \\(${word}`).exec(strip);
+    assert.ok(run, word);
+    return { size: Number(run[1]), y: Number(run[2]) };
+  });
+  assert.ok(then.y >= cross.y, `${cross.y - then.y} pt lower than the turn it goes with`);
+});
+
+test("a turn across a road and a circle's exit are said on the sheet and the strip", () => {
+  const across = turning({ movement: "left", across: "14th Street Northeast" }, "14th Street Northeast bike lane");
+  assert.match(words(across, "sheet"), /Cross 14th Street Northeast, then left onto/);
+  assert.match(words(across, "strip"), /Left ?Cross 14th St NE14th/);
+  const circle = turning({ movement: "left", exit: { number: 3, circle: "Dupont Circle Northwest" } }, "P Street Northwest");
+  assert.match(words(circle, "sheet"), /Take the 3rd exit onto P Street Northwest at Dupont Circle Northwest/);
+  assert.match(words(circle, "strip"), /3rd exit/);
+  assert.equal(cueRows(turning({ movement: "left", across: "the road" }, "path"), "strip").find((r) => r.turn === "Left")?.reason, "Cross the road");
 });
