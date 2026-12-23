@@ -225,8 +225,8 @@ services:
       # once (config.settings: 3 routes + 2 lookups + 1 waiter + 1 tile draw at
       # worst, and a worker free again within about a second).
       # Raise it here only with the `cpus:` limit below; the two are one
-      # decision. A worker is ~40 MB resident here (5 held 207 MiB), so 7 sit
-      # well inside the 2 GB.
+      # decision. On 2026-12-23 all 7 held about 700 MB together under a stub
+      # router (docs/DEVELOPMENT.md, "Whole-map data in the api's memory").
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-7}
       # Discord sign-in, identify scope only. The client id and the redirect are
       # not secrets - they are in every authorize URL - but without them the URL

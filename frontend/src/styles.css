@@ -8413,10 +8413,37 @@ details.fold > summary .icon {
   min-height: 44px;
 }
 
+/* Detour's kinds as tiles in even columns (Stephen, 2026-12-23), like Go's ride types: three across, two where the menu is
+   narrow. The last row's tiles share its width, so five leave no gap. */
 .ride-menu .nearest-kinds button {
-  display: inline-flex;
+  flex: 1 1 max(5.25rem, calc((100% - 12px) / 3));
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 1px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px;
+  background: var(--bg-soft);
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* A place's buttons in two even columns, a third (Instead of stop 2) on its own row. */
+.ride-menu .nearest-list .actions {
+  flex: 1 1 100%;
+  margin-top: 0;
+}
+
+.ride-menu .nearest-list .actions button {
+  flex: 1 1 calc(50% - 3px);
+  min-width: 0;
+  padding-inline: 4px;
 }
 
 /* Detour's search box (lib/detourSearch.ts): a label over the box and its Find, each a full-size target. */

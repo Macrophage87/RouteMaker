@@ -645,8 +645,8 @@ while watching a ride, and rides without Share live keep the riders count as a b
 a screen reader hears in words.</li>
 <li><strong>Detour</strong> has five buttons, <strong>Water</strong>, <strong>Restroom</strong>, <strong>Eat</strong>,
 <strong>Repair</strong> (repair stands and bike shops) and <strong>Campsite</strong>, each listing the three nearest by bike, and a
-<strong>Search</strong> box for anything else. Below them, <strong>Go round: road closed ahead</strong> does what Go
-round does, for when you pressed Detour at a closure's sign. What you type there, at least 3 letters, is matched against the
+<strong>Search</strong> box for anything else. Beside the five, <strong>Go round</strong> does what the Go round button at the top
+does, for when you pressed Detour at a closure's sign. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
 for any name, shop or address ("grocery", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
 across. The matches from both are measured by bike together and the three nearest are listed. A word for one of the
