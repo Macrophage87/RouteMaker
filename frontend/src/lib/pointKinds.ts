@@ -21,7 +21,7 @@
  * (`moved`). Only the points between the start and the end have a kind that matters; the ends are neither.
  */
 import { addPoint, type LonLat } from "./geo.ts";
-import { LOOP_START_NAME } from "./summary.ts";
+import { LOOP_START_NAME } from "./loop.ts";
 import { t } from "./i18n.ts";
 import { isNoteIcon, type NoteIcon } from "./routeNotes.ts";
 

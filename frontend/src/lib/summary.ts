@@ -14,6 +14,7 @@ function ceilingTimes(ceilingM: number, targetM: number): number {
 }
 import { detour, pathLengthM, type LonLat } from "./geo.ts";
 import { LOOP_START_NAME, loopNote } from "./loop.ts";
+import { VIA_MARKS, namePoints, type PointNaming } from "./pointKinds.ts";
 import { mtbSaid } from "./mtbMode.ts";
 import { roadBikeNote } from "./roadBike.ts";
 import { barrierNote } from "./barriers.ts";
@@ -396,7 +397,7 @@ export function announceRoute(route: RouteResponse, points: readonly LonLat[] = 
     t("{distance}, {time} moving time, climb {climb}.", { distance: formatDistanceSpoken(route.distance_m), time: formatDurationSpoken(route.duration_s), climb: formatClimbSpoken(route.climb_m) });
   const others = !how.chosen && how.others ? othersSaid(how.others) : null;
   // A Mass Ride's rider-marked hazards (FOLLOWUP-MASSRIDE-MAP part 3, 325: "announced"), after the junctions.
-  return [figures, movedPointsNote(route, points.length), walkInNote(route), noviceWalksNote(route), outsideDcNote(route), detourSaid(route, points), redJunctionsSaid(route), hazardsSaid(route), roadHazardsSaid(route), steepGradesSaid(route), targetSaid(route), loopNote(route), mtbSaid(route.mtb), easyMtbNote(route)?.text ?? null, offRoadMapNote(route)?.text ?? null, barrierNote(route)?.text ?? null, roadBikeNote(route), others]
+  return [figures, movedPointsNote(route, points), walkInNote(route), noviceWalksNote(route), outsideDcNote(route), detourSaid(route, points), redJunctionsSaid(route), hazardsSaid(route), roadHazardsSaid(route), steepGradesSaid(route), targetSaid(route), loopNote(route), mtbSaid(route.mtb), easyMtbNote(route)?.text ?? null, offRoadMapNote(route)?.text ?? null, barrierNote(route)?.text ?? null, roadBikeNote(route), others]
     .filter(Boolean)
     .join(" ");
 }
@@ -407,21 +408,22 @@ export function announceRoute(route: RouteResponse, points: readonly LonLat[] = 
  * where the rider put it. Shown in the route view and said with the route (REBUILD-BUNDLE spec review S4).
  * "End: This point is inside the National Zoo, ... The route goes to the racks." Null where none moved.
  */
-export function movedPointsNote(route: Pick<RouteResponse, "moved_points" | "point_notes">, count = 0): string | null {
+export function movedPointsNote(route: Pick<RouteResponse, "moved_points" | "point_notes" | "loop">, points: readonly LonLat[] = []): string | null {
   // With them, the notes on a stop or the end (the API's `point_notes`; the owner, 2026-10-29): "End: This end point
   // is not typically open to the public, make sure you're authorized to go here." In point order.
   const noted = [...(route.moved_points ?? []), ...(route.point_notes ?? [])].sort((a, b) => a.index - b.index);
   if (noted.length === 0) return null;
-  const n = Math.max(count, ...noted.map((m) => m.index + 1));
-  return noted.map((m) => pointNoted(m.index, n, m.note)).join(" ");
+  // Each point as the points list and the map name it.
+  const names = namePoints(points, VIA_MARKS.isVia, !!route.loop);
+  return noted.map(({ index, note }) => pointNoted(names[index], index, note)).join(" ");
 }
 
 /** "End: <note>", "Stop 2: <note>", "Start: <note>", in the app's language (the v0.15.0 end review). */
-export function pointNoted(index: number, count: number, note: string): string {
-  const name = pointName(index, count);
-  if (name === "Start") return t("Start: {note}", { note });
-  if (name === "End") return t("End: {note}", { note });
-  return t("Stop {number}: {note}", { number: index, note });
+function pointNoted(point: PointNaming | undefined, index: number, note: string): string {
+  if (point?.role === "start") return t("Start: {note}", { note });
+  if (point?.role === "end") return t("End: {note}", { note });
+  if (point?.role === "via") return t("Via point: {note}", { note });
+  return t("Stop {number}: {note}", { number: point?.number ?? index, note });
 }
 
 /**

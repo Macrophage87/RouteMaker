@@ -676,7 +676,7 @@ function noteLines(
   const lines: NoteLine[] = [];
   // A point inside the National Zoo was moved to its bike racks (291(4)): shown here, and said with the route.
   // A stop or the end not open to the public is a warning, shown with the route's alerts under its totals (RouteAlerts).
-  const moved = movedPointsNote({ ...route, point_notes: [] }, points.length);
+  const moved = movedPointsNote({ ...route, point_notes: [] }, points);
   if (moved) lines.push({ key: "moved", className: "notice moved-points", icon: "pin", text: moved });
   // The ride stops short of a point, and the rider walks the bike the rest (the API's `walk_in`).
   const walkIn = walkInNote(route);
@@ -738,14 +738,14 @@ function noteLines(
  * whole sentence is read), with Avoid it beside it, and a count of the route's other warnings (the roads
  * best avoided, a traffic-tolerant ride, what the hills search found), listed behind it.
  */
-const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, around, onAround, pointCount }: { route: RouteResponse; answer: RouteResponse | null; choice: number; around: boolean; onAround: (around: boolean) => void; pointCount: number }) {
+const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, around, onAround, points }: { route: RouteResponse; answer: RouteResponse | null; choice: number; around: boolean; onAround: (around: boolean) => void; points: readonly LonLat[] }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const others = facilityNoticeCount(route);
   const hasAvoid = avoidNoticeFor(answer, choice) !== null;
   // A stop or the end on a road not open to the public (the owner, 2026-10-29): shown and counted with the
   // warnings (the v0.15.0 end review). Said with the route (lib/summary.ts announceRoute).
-  const notPublic = route.point_notes?.length ? movedPointsNote({ point_notes: route.point_notes }, pointCount) : null;
+  const notPublic = route.point_notes?.length ? movedPointsNote({ ...route, moved_points: [] }, points) : null;
   if (!hasAvoid && others === 0 && !notPublic) return null;
   return (
     <div className="route-alerts">
@@ -1075,7 +1075,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const heldBusy = heldBusyText(route);
   const alerts = (
     <>
-      <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} pointCount={points.length} />
+      <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} points={points} />
       <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} go={goMode} />
       {/* Trailmaxxing: a heavy-traffic road it could not get round, flagged in one line (lib/heldBusy.ts). */}
       {heldBusy && (
