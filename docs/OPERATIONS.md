@@ -10749,7 +10749,8 @@ the defaults, so build those here.
    `rebuild`, and fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run
    key). When the job succeeds (or fails after its swap, which `out/MANIFEST.txt` then says)
    it builds the after-build files (below), then renames the box's new `live` schema to
-   `staging`, dumps it, tars each graph's build directory and the rebuild's reports
+   `staging`, dumps it, tars each graph's build directory (without the loose `tiles/` folder
+   `tiles.tar` was packed from, which nothing reads after the build) and the rebuild's reports
    (`reports.tar`, for reading; the import does not use it), uploads them with the checksums
    last, and powers the box off.
 

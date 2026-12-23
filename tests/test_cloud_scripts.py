@@ -1166,6 +1166,8 @@ def built_tiles(data: Path) -> None:
             build = root / variant / BUILD
             build.mkdir(parents=True, exist_ok=True)
             (build / "tiles.tar").write_text(variant)
+            (build / "tiles" / "2").mkdir(parents=True, exist_ok=True)
+            (build / "tiles" / "2" / "000.gph").write_text("packed in tiles.tar")
 
 
 def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -> None:
@@ -4448,6 +4450,36 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+
+
+def test_the_graphs_go_home_without_the_loose_tiles_they_were_packed_from(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    for variant in VARIANTS:
+        assert tar_names(fake.in_bucket("out") / f"tiles-{variant}.tar") == [
+            f"{variant}/{BUILD}/tiles.tar"
+        ]
+
+
+def test_shipping_loose_tiles_a_cloud_build_lacks_is_refused_by_name(fake, home) -> None:
+    live, data = home
+    (live / "compose.yaml").write_text("")
+    build = data / "tiles" / "standard" / BUILD
+    build.mkdir(parents=True)
+    (build.parent / "current").symlink_to(BUILD)
+    for name in ("tiles.tar", "admin.sqlite", "tz_world.sqlite", "build-config.json"):
+        (build / name).write_text(name)
+
+    without = ("elevation", "basemap", "photon", "transit", "packs", "frontend", "db")
+    done = fake.run(
+        REPO / "scripts" / "beta" / "ship-data.sh",
+        "--live-dir", str(live), "--stage", str(fake.root / "stage"), "--no-transfer",
+        "--with-tile-dirs", *(arg for part in without for arg in ("--without", part)),
+    )  # fmt: skip
+
+    assert done.returncode == 2
+    assert f"--with-tile-dirs: standard/{BUILD} has no unpacked tiles/" in done.stderr
 
 
 def test_a_failing_after_step_is_a_warning_and_the_run_still_uploads(fake, home) -> None:

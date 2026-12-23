@@ -97,7 +97,7 @@
 #   export    first waits for the extras' jobs (3 hours at most); then a room check
 #             (python -m pipeline.tiles export-room; a FAIL names how much); then
 #             the new segment schema renamed to `staging` and dumped, each graph's build
-#             directory tarred, the rebuild's reports tarred (reports.tar, kept for
+#             directory tarred (tiles.tar, not the loose tiles/ it was packed from), the rebuild's reports tarred (reports.tar, kept for
 #             reading; the import does not use it), the clipped OSM extract the build read
 #             (extract.tar), the elevation tiles the rebuild fetched that in/elevation.tar
 #             lacks (elevation-new.tar), the after step's files (after-build.tar, and
@@ -1904,7 +1904,9 @@ if ! done_already export; then
 	compose exec -T postgis pg_dump -U "$pguser" -d "$pgdb" -Fc -n staging </dev/null >"$work/out/staging.dump"
 	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
 		[ -f "$data_root/tiles/$variant/$build/tiles.tar" ] || die "$variant has no build $build"
-		$SUDO tar -C "$data_root/tiles" --numeric-owner -cf "$work/out/tiles-$variant.tar" "$variant/$build"
+		# Without the loose tiles tiles.tar was packed from: nothing reads them after the build.
+		$SUDO tar -C "$data_root/tiles" --numeric-owner --exclude="$variant/$build/tiles" \
+			-cf "$work/out/tiles-$variant.tar" "$variant/$build"
 	done
 	if [ -d "$data_root/rebuild/reports" ]; then
 		$SUDO tar -C "$data_root/rebuild" --numeric-owner -cf "$work/out/reports.tar" reports
