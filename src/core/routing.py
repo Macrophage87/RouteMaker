@@ -13158,6 +13158,9 @@ def _plan(
                 # What was planned, not what was asked: Mass Ride is always trails-off.
                 "trails_off": trails_off or preset.variant == Variant.NO_TRAIL.value,
                 "easy_mtb": bool(easy_asked),
+                # Level 0 (no MTB trails) is planned as `mtb_done`.
+                "mtb_level": 0 if dials.mtb_done else dials.mtb_level,
+                "mtb_preferred": dials.mtb_preferred,
                 "target_distance_m": int(target_m) if target_m else None,
                 # Echoed wherever given: the hills price weighs a climb by it at every
                 # setting (`HillPrice`), not only the top's effort model (review 2026-12-02,

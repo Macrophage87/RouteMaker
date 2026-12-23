@@ -1313,9 +1313,13 @@ export interface RouteResponse {
     paved?: boolean;
     trails_off?: boolean;
     easy_mtb?: boolean;
+    /** The trail levels asked for (0: no MTB trails); null at the defaults. */
+    mtb_level?: number | null;
+    mtb_preferred?: number | null;
     target_distance_m?: number | null;
     system_weight_kg?: number | null;
     loop?: boolean;
+    out_and_back?: boolean;
   };
   /**
    * Present when the hills slider was past its detent. "calm_first": at the top
