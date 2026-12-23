@@ -81,6 +81,28 @@ test("Campsite is a button in a ride's Detour and Roam's Nearby: one press lists
   }
 });
 
+test("a ride's Detour has six tiles, the last Go round by its full name, which closes the menu; Roam's Nearby has the five", async () => {
+  answerNearest();
+  const tiles = (screen: Screen) => [...screen.container.querySelectorAll(".ride-detour .nearest-kinds button")].map((b) => b.textContent);
+  const ride = await render(<RideMode {...shared} route={ROUTE} points={[LINE[0], LINE[49]]} loop={false} onPrefs={() => {}} />);
+  const roam = await render(<RoamMode {...shared} getMap={() => null} onDetour={async () => null} onLocationOff={() => {}} />);
+  await settle();
+  const five = ["Water", "Restroom", "Eat", "Repair", "Campsite"];
+  await click(ride.button(/^Detour/));
+  assert.deepEqual(tiles(ride), [...five, "Go round"]);
+  const tile = ride.container.querySelector<HTMLButtonElement>(".detour-road-closed");
+  assert.ok(tile);
+  assert.equal(tile.getAttribute("aria-label"), "Go round: road closed ahead");
+  // The planner not yet answered, so what is said on the press is still there: a toast, not words in the hidden menu.
+  globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
+  await click(tile);
+  assert.equal(ride.button(/^Detour/).getAttribute("aria-expanded"), "false");
+  assert.match(ride.container.querySelector(".ride-toast")?.textContent ?? "", /Road closed\. Finding a way round\./);
+  assert.equal(document.activeElement?.getAttribute("aria-label"), "Where am I?");
+  await click(roam.button(/^Nearby/));
+  assert.deepEqual(tiles(roam), five);
+});
+
 test("starting a ride or Roam fetches the campsites, before any search, so they are kept for no signal", async () => {
   answerNearest();
   let asked = 0;

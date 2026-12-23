@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 from collections import OrderedDict
 
+from routemaker import compact
 from routemaker import profile as profile_rules
 
 from . import hillseek, routing
@@ -58,10 +59,7 @@ def find(climb_id: str) -> hillseek.Climb | None:
     climbs = hillseek.load()
     if climbs is None:
         raise Unavailable("there is no climbs file")
-    for climb in climbs:
-        if climb.id == climb_id:
-            return climb
-    return None
+    return compact.by_id(climbs, climb_id)
 
 
 def request_for(climb: hillseek.Climb) -> dict:
