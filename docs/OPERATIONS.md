@@ -6783,7 +6783,9 @@ shows it the same day. It almost always means the page or layer changed shape (A
 turning into an HTML list in 2026), or a changed field made the parser drop most items: fetch it by
 hand and compare with its sample in `tests/data/closures`. A source that is often empty or small
 (Montgomery County's closures) never trips it, and MPD and AlertDC are left out (their closures end
-in the reading, so few or none left is real news). Once the kept copy is past its "Dropped after"
+in the reading, so few or none left is real news). Whatever the counts, a reply cut off on the way,
+one without its list (an error, a new format) and a newsroom page with no release on it are failed
+reads. Once the kept copy is past its "Dropped after"
 age the read is taken and the counts start again from it, so the source is not judged again until
 it has 3 reads of its new size. Counts are zones and notices,
 so a closure along several stretches counts each. 8, 3, 5, 20 and a fifth are our default,
@@ -7124,7 +7126,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
   read that does not, but none of a page's are ended while the map cannot be read for one of its
   closures, nor on the day one is first not placed (it may be the live one, worded anew). A C&O,
-  Anne Arundel or NOVA Parks page without its own layout counts as not read. One longer than 6.2 mi
+  Anne Arundel or NOVA Parks page without its own layout counts as not read (one with it and nothing
+  closed is read as clear), as does any page that is blank or cut off on the way. One longer than 6.2 mi
   (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
   the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not

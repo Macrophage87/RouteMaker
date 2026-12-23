@@ -68,7 +68,7 @@ from django.utils import timezone
 from routemaker import coverage, dc_closures, nps_units, osm_place
 from routemaker import park_alerts as pa
 
-from . import closure_feed, closure_sources, stress_edits
+from . import closure_feed, closure_sources, feed_sense, stress_edits
 from . import reviewed_closures as rc
 from .models import BikeshareFeedCache, ReviewedClosure
 from .runs import STALE_AFTER
@@ -746,7 +746,7 @@ def http_get(url: str, limit: int = PAGE_READ_MAX, opener=None, headers: dict | 
         )
         try:
             with opener.open(request, timeout=FETCH_TIMEOUT_S) as answer:
-                return answer.read(limit).decode("utf-8", "replace")
+                return feed_sense.body(answer, limit).decode("utf-8", "replace")
         except urllib.error.HTTPError as answer:
             if answer.code not in (301, 302, 303, 307, 308):
                 raise
@@ -891,8 +891,21 @@ def read(
     return f"{text}\n\nThe park's alerts:\n{found}".lstrip()
 
 
-# The park links in NOVA Parks' home page's menu: a page without them is not that page.
-NOVA_LAYOUT = 'href="/parks'
+# What each watched agency's page always has, with or without a closure: one without it is another
+# page. NOVA Parks' menu links its parks, the C&O gives each place a state ("Open"), and Anne
+# Arundel's entries have a list to be in.
+LAYOUT = {
+    "nova": re.compile('href="/parks'),
+    "choh": re.compile(r"(?is)<h4>.*?<li>\s*<span\b"),
+    "aacounty": re.compile('class="alerts-list-paragraph"'),
+}
+
+
+def _agency_page(agency: pa.Agency, get) -> str:
+    page = get(agency.page)
+    if not LAYOUT[agency.key].search(page):
+        raise ValueError(f"not {agency.name}'s page")
+    return page
 
 
 def _read(source: Source, get, today: date | None, clock) -> str:
@@ -909,21 +922,20 @@ def _read(source: Source, get, today: date | None, clock) -> str:
             texts.append(f"{url}\n{mpd_release(get(url))}")
         return "\n\n".join(texts)
     if source.key == "nova":
-        home = get(pa.NOVA.page)
-        if NOVA_LAYOUT not in home:
-            raise ValueError("not NOVA Parks' home page")
+        home = _agency_page(pa.NOVA, get)
         items = [pa.nova_item(url, get(url)) for url in pa.nova_links(home)]
         if None in items:
             raise ValueError("a NOVA Parks alert without its title")
     elif source.key == "choh":
-        items = pa.choh_items(get(pa.CHOH.page))
+        items = pa.choh_items(_agency_page(pa.CHOH, get))
     elif source.key == "aacounty":
-        items = pa.aacounty_items(get(pa.AACOUNTY.page))
+        items = pa.aacounty_items(_agency_page(pa.AACOUNTY, get))
     else:
-        return page_text(get(source.page))
-    if not items and source.key != "nova":
-        # NOVA may have no alert; these two pages always list places or entries.
-        raise ValueError(f"{source.name}'s page listed nothing")
+        text = page_text(get(source.page))
+        if not text:
+            # Blank text means "no closures" (`run`): a page is never blank, only broken.
+            raise ValueError(f"{source.name}'s page was blank")
+        return text
     return "\n\n".join(f"{i.place}: {i.text} ({i.link})" for i in items)
 
 
