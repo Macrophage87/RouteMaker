@@ -91,11 +91,25 @@ def test_a_turn_across_a_road_and_a_circles_exit_say_so() -> None:
     )
     assert [r["reason"] for r in rows] == [
         "",
-        "Cross 16th St NW first",
-        "Cross the road first",
+        "Cross 16th St NW",
+        "Cross the road",
         "3rd exit",
         "",
     ]
+
+
+def test_a_circles_exit_keeps_its_number_as_a_later_turn() -> None:
+    circle = {"number": 4, "circle": "Dupont Circle Northwest"}
+    rows = cue_cards.cue_rows(
+        _answer(
+            [
+                _stretch(0, "P Street"),
+                _stretch(500, "18th Street Northwest", "right"),
+                _stretch(540, "19th Street Northwest", "left", exit=circle),
+            ]
+        )
+    )
+    assert rows[1]["then"] == "then 4th exit onto 19th St NW"
 
 
 def test_a_jog_is_one_row_and_one_arrow_through_its_turns() -> None:

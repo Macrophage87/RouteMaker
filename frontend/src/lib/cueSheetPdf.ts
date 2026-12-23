@@ -89,12 +89,12 @@ function rowOf(cue: RouteCue): CueRow {
     // A flagged crossing is a note to a course (it can be dropped there) but a caution on paper, as Ride says it.
     // A U-turn is a left to a course (course.ts fromRide) but "U-turn" on paper, as its arrow draws it.
     turn: hazard ? "Caution" : crossTurn ? "Cross" : cue.kind === "turn" && cue.movement === "uturn" ? "U-turn" : cue.type === "stop" ? cue.name : TURN_WORDS[cue.type],
-    reason: hazard ? (REASONS[cue.source ?? ""] ?? "") : cue.exit ? `${ordinalEn(cue.exit)} exit` : cue.acrossRoad ? `Cross ${abbreviateStreet(crossedRoad(cue.acrossRoad)) || CROSS_UNNAMED} first` : "",
+    reason: hazard ? (REASONS[cue.source ?? ""] ?? "") : cue.exit ? `${ordinalEn(cue.exit)} exit` : cue.acrossRoad ? `Cross ${abbreviateStreet(crossedRoad(cue.acrossRoad)) || CROSS_UNNAMED}` : "",
     road: crossTurn ? (cue.crossRoad ?? "") : (cue.street ?? ""),
     // A turn's words are the turn and the street, already in the row; "Start." and "Stop 1." say no more either.
     notes: plainTurn || cue.type === "start" || cue.type === "stop" ? "" : cue.text,
     arrow: arrowOf(cue, hazard),
-    then: (cue.then ?? []).map((t) => `then ${THEN_WORDS[t.movement]}${t.street ? ` onto ${abbreviateStreet(t.street)}` : ""}`).join(", "),
+    then: (cue.then ?? []).map((t) => `then ${t.exit ? `${ordinalEn(t.exit)} exit` : THEN_WORDS[t.movement]}${t.street ? ` onto ${abbreviateStreet(t.street)}` : ""}`).join(", "),
     // Only where the road shown is the street the blaze is for (not a crossed road).
     ...(cue.blaze && !crossTurn && cue.street ? { blaze: cue.blaze } : {}),
   };

@@ -310,7 +310,7 @@ export interface RouteCue {
   turnText?: string;
   /** Ride's turn, for a picture of it (lib/cueArrow.ts): the movement, a jog's later turns, and a crossing first. */
   movement?: TurnMovement;
-  then?: readonly { movement: TurnMovement; street: string | null }[];
+  then?: readonly { movement: TurnMovement; street: string | null; exit?: number }[];
   /** A turn onto a path just across a road (Ride's `across`): drawn across the road's two edges. */
   across?: boolean;
   /** That road, and a circle's exit by number: said on the cue sheet, where the turn and street alone leave them out. */
@@ -353,7 +353,7 @@ export function routeCues(route: CompiledRoute, vias: readonly number[] = [], na
       ...(cue.joined ? { joined: true } : {}),
       ...(cue.then && cue.movement ? { turnText: cue.cross ? crossWords(cue.cross) : turnWords(cue.movement, cue.street, cue.stay === true, cue.exit ?? null, cue.toward ?? null) } : {}),
       ...(cue.kind === "turn" && cue.movement ? { movement: cue.movement } : {}),
-      ...(cue.kind === "turn" && cue.then?.length ? { then: cue.then.map((t) => ({ movement: t.movement, street: named(t.street) })) } : {}),
+      ...(cue.kind === "turn" && cue.then?.length ? { then: cue.then.map((t) => ({ movement: t.movement, street: named(t.street), ...(t.exit ? { exit: t.exit.number } : {}) })) } : {}),
       ...(cue.kind === "turn" && cue.across ? { across: true, acrossRoad: cue.across } : {}),
       ...(cue.kind === "turn" && cue.exit ? { exit: cue.exit.number } : {}),
       ...((cue.kind === "turn" && cue.cross) || cue.kind === "crossing" ? { cross: true } : {}),
