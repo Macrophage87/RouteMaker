@@ -210,11 +210,11 @@ MAX_AGE_S = 300
 # reached yet (or a z15-16 tile, which the map does not ask for).
 DRAW_TIMEOUT_MS = 2000
 
-# The pre-draw's own limit per tile. It runs right after the swap, not during one. A tile it
-# gives up on is missing from the map, as the api's 2 s will not draw it either: z7-10 tiles over
-# DC went missing on the beta after v0.48.0 at 20 s, the likely cause. 120 s is our default,
-# unmeasured.
-PREDRAW_TIMEOUT_MS = 120_000
+# The pre-draw's own limit per tile. It runs right after the swap, not during one, but must end
+# inside a swap's 35 s of tries (pipeline.swap) should the two meet. A tile it gives up on stays
+# missing, as the 2 s above will not draw it either. 30 s is our default, unmeasured (20 s until
+# v0.48.2, when z7-10 tiles over DC were missing on the beta).
+PREDRAW_TIMEOUT_MS = 30_000
 
 # What a refused or cut-off draw asks the client to wait.
 RETRY_AFTER_S = 1
