@@ -7507,8 +7507,9 @@ TOOLS = [
             "Light and weather for riding a draft at a time: whether it is dark at the start"
             " and the finish (civil dawn and dusk, as the app's Dawn and Dusk), the arrival"
             " time at the draft's pace, and within 48 hours the National Weather Service"
-            " alerts along the route and the first place rain is forecast as the rider gets"
-            " there. For a commute, try the times the rider could leave. Times are New York's."
+            " alerts along the route and the first place rain, a thunderstorm or a gale is"
+            " forecast as the rider gets there. For a commute, try the times the rider could"
+            " leave. Times are New York's."
         ),
         "inputSchema": {
             "type": "object",
@@ -9940,15 +9941,19 @@ class Server:
             except ToolError as error:
                 out["weather"] = {"checked": False, "why": str(error)}
             else:
-                rain = found.get("rain")
-                if isinstance(rain, dict) and isinstance(rain.get("index"), int):
-                    route_mi = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
-                    rain = {
-                        "at_mi": round(route_mi * rain["index"] / max(1, len(asked) - 1), 1),
-                        "starts": eastern(now + timedelta(seconds=rain.get("starts_in_s") or 0)),
-                        "inches_in_15_min": rain.get("inches"),
-                        "heavy": bool(rain.get("heavy")),
+                route_mi = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
+
+                def placed(key: str, **said) -> dict | None:
+                    row = found.get(key)
+                    if not isinstance(row, dict) or not isinstance(row.get("index"), int):
+                        return None
+                    return {
+                        "at_mi": round(route_mi * row["index"] / max(1, len(asked) - 1), 1),
+                        "starts": eastern(now + timedelta(seconds=row.get("starts_in_s") or 0)),
+                        **{name: row.get(field) for name, field in said.items()},
                     }
+
+                rain = placed("rain", inches_in_15_min="inches", heavy="heavy")
                 keys = ("event", "severity", "onset", "ends", "area", "instruction", "url")
                 out["weather"] = {
                     "checked": True,
@@ -9956,8 +9961,10 @@ class Server:
                         {k: a.get(k) for k in keys if a.get(k)} for a in found.get("alerts") or []
                     ],
                     "first_rain": rain,
+                    "first_thunderstorm": placed("storm", hail="hail"),
+                    "first_gale": placed("gale", gust_mph="gust_mph"),
                     "unchecked": found.get("unchecked") or [],
-                    "source": "National Weather Service alerts; Open-Meteo (NOAA HRRR) rain",
+                    "source": "National Weather Service alerts; Open-Meteo (NOAA HRRR) forecast",
                 }
         return out
 

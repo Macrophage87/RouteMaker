@@ -742,6 +742,23 @@ def test_a_dark_commute_says_so_and_checks_the_weather_along_it(tools, api) -> N
     assert weather["first_rain"]["at_mi"] == pytest.approx(4.0 / (len(points) - 1), abs=0.1)
 
 
+def test_a_forecast_storm_or_gale_is_said_with_its_mile(tools, api, monkeypatch) -> None:
+    draft = plan(tools)
+    found = {"index": 1, "offset_s": 600, "starts_in_s": 900}
+    answer = {
+        "alerts": [],
+        "rain": None,
+        "storm": {**found, "hail": True},
+        "gale": {**found, "gust_mph": 48},
+    }
+    monkeypatch.setattr(api, "weather_check", lambda points: answer)
+    weather = tools.call("ride_conditions", {"draft_id": draft["draft_id"]})["weather"]
+    assert weather["first_rain"] is None
+    storm, gale = weather["first_thunderstorm"], weather["first_gale"]
+    assert storm["at_mi"] == gale["at_mi"] > 0 and storm["starts"] == gale["starts"]
+    assert storm["hail"] is True and gale["gust_mph"] == 48
+
+
 def test_a_ride_in_the_dark_asks_for_lights(tools, api) -> None:
     draft = plan(tools)
     out = tools.call(
