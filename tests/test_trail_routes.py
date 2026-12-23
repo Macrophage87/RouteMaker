@@ -1223,6 +1223,27 @@ class TestRoadside:
         got = roadsides(staging)
         assert (got[3], got[4]) == (False, False)
 
+    def test_three_fifths_of_the_places_along_it_decide(self, segment_schemas) -> None:
+        """Places up to 20 m apart, both ends counted: just under 80 m of trail is five places."""
+        _live, staging = segment_schemas
+        road(staging, 1, None, (0, 0), (100, 0), tier=2, calm=None)
+        # Along the road's side, then square away from it: just under 80 m, so five places.
+        trail(staging, 2, (0, 10), (38, 10), (38, 48))  # three of five, exactly the fraction
+        trail(staging, 3, (0, 10), (10, 10), (10, 76))  # two of five
+        trail_routes.derive_roadside(staging)
+        got = roadsides(staging)
+        assert (got[2], got[3]) == (True, False)
+
+    def test_a_trail_of_no_length_is_judged_where_it_stands(self, segment_schemas) -> None:
+        _live, staging = segment_schemas
+        road(staging, 1, None, (0, 0), (100, 0), tier=2, calm=None)
+        road(staging, 2, None, (500, 0), (500, 0), tier=2, calm=None)
+        trail(staging, 3, (50, 10), (50, 10))
+        trail(staging, 4, (50, 300), (50, 300))
+        trail(staging, 5, (490, 0), (490, 0))  # beside a road of no length
+        assert trail_routes.derive_roadside(staging) == 2
+        assert roadsides(staging) == {1: False, 2: False, 3: True, 4: False, 5: True}
+
     def test_a_schema_name_is_validated(self) -> None:
         with pytest.raises(ValueError):
             trail_routes.roadside_sql("live; DROP SCHEMA public")
