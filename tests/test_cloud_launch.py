@@ -42,9 +42,9 @@ case " $* " in
     for a in start stop; do
       case "$*" in *"ec2 $a-instances"*)
         if [ -e "$FAKE_DIR/${a}_denied" ]; then
-          echo "An error occurred (UnauthorizedOperation) when calling the ${a^}Instances operation" >&2
+          echo "An error occurred (UnauthorizedOperation) when calling ${a^}Instances" >&2
         else
-          echo "An error occurred (DryRunOperation) when calling the ${a^}Instances operation: Request would have succeeded, but DryRun flag is set." >&2
+          echo "An error occurred (DryRunOperation) when calling ${a^}Instances" >&2
         fi
         exit 254 ;;
       esac
@@ -85,7 +85,8 @@ case "$1 $2" in
   "ec2 stop-instances") [ ! -e "$FAKE_DIR/stop_fails" ] || exit 255; echo stopping ;;
   "ssm describe-instance-information") next "$FAKE_DIR/ping" || echo Online ;;
   "ssm send-command")
-    [ ! -e "$FAKE_DIR/send_denied" ] || { echo "An error occurred (AccessDeniedException)" >&2; exit 254; }
+    [ ! -e "$FAKE_DIR/send_denied" ] ||
+      { echo "An error occurred (AccessDeniedException)" >&2; exit 254; }
     # The box's checks (box-rebuild.sh --preflight-only): their own command id.
     case "$*" in *"--comment RouteMaker box preflight"*)
       while [ $# -gt 0 ]; do
@@ -104,7 +105,8 @@ case "$1 $2" in
     case "$*" in
       *preflight000*)
         if [ -e "$FAKE_DIR/preflight" ]; then cat "$FAKE_DIR/preflight"; else
-          printf 'Success\tTest 1 of 1: room on the box ... PASS\nBOX PREFLIGHT: ALL 1 PASSED\nbox-preflight-passed\n'
+          printf 'Success\tTest 1 of 1: room on the box ... PASS\n'
+          printf 'BOX PREFLIGHT: ALL 1 PASSED\nbox-preflight-passed\n'
         fi ;;
       *"--query Status"*)
         next "$FAKE_DIR/invocation" || echo InProgress ;;
@@ -173,8 +175,11 @@ fi
 
 # git: the live checkout is on COMMIT (FAKE_DIR/head: another).
 FAKE_GIT = r"""#!/usr/bin/env bash
-case "$*" in *"rev-parse HEAD"*) cat "$FAKE_DIR/head" 2>/dev/null || echo "%s" ;; *) exit 1 ;; esac
-""" % COMMIT
+case "$*" in
+  *"rev-parse HEAD"*) cat "$FAKE_DIR/head" 2>/dev/null || echo "COMMIT" ;;
+  *) exit 1 ;;
+esac
+""".replace("COMMIT", COMMIT)
 
 
 # sudo: recorded apart from the AWS calls; FAKE_DIR/sudo_refused: the password is not given.
@@ -1449,7 +1454,9 @@ def walk_away_then_signal(fake, sig) -> subprocess.Popen:
     return proc
 
 
-@pytest.mark.parametrize("sig", [signal.SIGHUP, signal.SIGINT, signal.SIGTERM], ids=["HUP", "INT", "TERM"])
+@pytest.mark.parametrize(
+    "sig", [signal.SIGHUP, signal.SIGINT, signal.SIGTERM], ids=["HUP", "INT", "TERM"]
+)
 def test_a_closed_window_after_the_hand_off_leaves_the_box_running(fake, sig) -> None:
     proc = walk_away_then_signal(fake, sig)
 
@@ -1464,7 +1471,9 @@ def test_a_key_that_may_not_start_the_box_fails_before_anything_is_sent(fake) ->
     done = fake.run(URL)
 
     assert done.returncode == 2
-    assert f"Test 7 of 10: the sign-in may start and stop the box {INSTANCE} ... FAIL" in done.stderr
+    assert (
+        f"Test 7 of 10: the sign-in may start and stop the box {INSTANCE} ... FAIL" in done.stderr
+    )
     assert "ec2:StartInstances" in done.stderr
     assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
 
@@ -1610,7 +1619,9 @@ def test_a_box_carrying_this_run_on_after_a_reclaim_skips_its_preflight(fake) ->
     done = fake.run(URL)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "--preflight-only) ... SKIPPED (this run's own box-rebuild.sh carries it on" in done.stdout
+    assert (
+        "--preflight-only) ... SKIPPED (this run's own box-rebuild.sh carries it on" in done.stdout
+    )
     assert fake.called("--comment RouteMaker rebuild")
 
 
@@ -1640,7 +1651,9 @@ def test_every_ssm_comment_fits_awss_limit(fake) -> None:
     done = fake.run(url, "--census", "--beta")
 
     assert done.returncode == 0, done.stdout + done.stderr
-    comments = [re.search(r"--comment (.*?) --parameters", c).group(1) for c in fake.called("--comment")]
+    comments = [
+        re.search(r"--comment (.*?) --parameters", c).group(1) for c in fake.called("--comment")
+    ]
     assert comments and all(len(c) <= 100 for c in comments), comments
 
 
@@ -1704,7 +1717,9 @@ def test_a_failed_rebuild_shows_the_boxs_reason(fake) -> None:
     done = fake.run(URL)
 
     assert done.returncode == 1
-    assert "the box says why: wait: the rebuild container was killed for memory (OOM)" in done.stderr
+    assert (
+        "the box says why: wait: the rebuild container was killed for memory (OOM)" in done.stderr
+    )
 
 
 # --- send-inputs.sh --restamp and its lock -------------------------------------------------
@@ -1773,7 +1788,9 @@ def s3(tmp_path):
     (state / "head").write_text(COMMIT + "\n")
     live = tmp_path / "live"
     (live / "data").mkdir(parents=True)
-    (live / ".env").write_text(f"DATA_ROOT={live / 'data'}\nRM_COVERAGE_AREAS=dc-baltimore,pittsburgh\n")
+    (live / ".env").write_text(
+        f"DATA_ROOT={live / 'data'}\nRM_COVERAGE_AREAS=dc-baltimore,pittsburgh\n"
+    )
     bucket = tmp_path / "s3" / "bucket"
     old = bucket / "rebuild-checkpoints" / "transfer" / "cloud-20261222-map" / "in"
     old.mkdir(parents=True)
@@ -1821,7 +1838,8 @@ def s3(tmp_path):
 
         def copies_in_s3(self) -> list[str]:
             return [
-                c for c in self.calls()
+                c
+                for c in self.calls()
                 if c.startswith("aws s3 cp s3://") and c.split()[4].startswith("s3://")
             ]
 
@@ -1875,10 +1893,13 @@ def test_restamp_is_refused_when_a_migration_changed(s3) -> None:
     done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
 
     assert done.returncode == 2
-    assert "nothing that shapes the dump changed since run cloud-20261222-map's commit ... FAIL" in (
-        done.stderr
+    assert (
+        "nothing that shapes the dump changed since run cloud-20261222-map's commit ... FAIL"
+        in (done.stderr)
     )
-    assert "src/core/migrations/0042_new.py" in done.stderr and "send the inputs again" in done.stderr
+    assert (
+        "src/core/migrations/0042_new.py" in done.stderr and "send the inputs again" in done.stderr
+    )
     assert not s3.new_in.exists()
 
 
@@ -1892,7 +1913,11 @@ def test_restamp_is_refused_for_an_old_run_that_was_never_all_sent(s3) -> None:
 
 
 def test_restamp_is_refused_for_other_areas(s3) -> None:
-    text = (s3.old_in / "MANIFEST.txt").read_text().replace("areas=dc-baltimore,pittsburgh", "areas=dc-baltimore")
+    text = (
+        (s3.old_in / "MANIFEST.txt")
+        .read_text()
+        .replace("areas=dc-baltimore,pittsburgh", "areas=dc-baltimore")
+    )
     (s3.old_in / "MANIFEST.txt").write_text(text)
     sums = (s3.old_in / "SHA256SUMS").read_text().splitlines()
     sums[-1] = f"{hashlib.sha256(text.encode()).hexdigest()}  MANIFEST.txt"
