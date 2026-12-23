@@ -303,9 +303,9 @@ Dependabot's) and by hand (Actions, "CI", Run workflow), not on the push to main
 CI runs once per release, and the release workflow and the beta's release agent
 take the merged pull request head's run for main's commit when the trees are
 identical. Pull requests into a release branch start no run.
-`tests/test_mutants_apply.py` runs every `scripts/mutants_*.py --check` (a text
-match, no tests): a change that rewrites a line a mutant targets fails there, and
-re-anchors or drops that mutant in the same change.
+The mutation scripts (`scripts/mutants_*.py`) that later sections name were removed in v0.48.0:
+nobody ran the passes, and keeping their text matches current failed CI more often than anything
+else. They are in git history before that release.
 
 Then the database and the suite, from the checkout:
 
