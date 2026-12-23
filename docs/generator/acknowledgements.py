@@ -68,6 +68,11 @@ domain</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86">National
 Park Service, National Capital Region</a></th><td>Which park roads in the Washington area are open to cars, for the
 national park bike rule, from its NCR Road Centerlines layer</td><td>U.S. public domain (a federal work)</td></tr>
+<tr><th scope="row"><a href="https://ridb.recreation.gov/">Recreation.gov</a></th><td>Federal campgrounds on the
+Campsites layer. Data Source: Recreation.gov</td><td>Free with that credit</td></tr>
+<tr><th scope="row"><a href="https://www.nps.gov/choh/planyourvisit/primitive-campsites.htm">National Park Service, C&amp;O
+Canal</a> and <a href="https://gaptrail.org/amenities/">Great Allegheny Passage Conservancy</a></th><td>Fees, water and
+limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); facts, linked (Conservancy)</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.fhwa.dot.gov/bridge/nbi.cfm">FHWA National Bridge Inventory</a></th><td>Sidewalk widths on bridges, for reviewed bridge sidewalk ratings</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">U.S. Census Bureau TIGER/Line</a></th><td>Urban areas (for default speeds), counties (for change reports), state and county lines (for the
