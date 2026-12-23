@@ -4835,7 +4835,9 @@ read from `.env`, which holds every secret the stack has. The image is
 `curlimages/curl`, pinned by digest, which carries curl, tar, sha256sum and cut;
 no sudo is needed, only the docker group. Both directories must exist first
 (`prepare_data_root.sh` makes them; Docker would make a missing one as root).
-From the repository root:
+From the repository root, with `-e RM_COVERAGE_AREAS=<the .env's areas>` added where the
+deployment serves more than the home area (the script holds every area's boxes, and refuses a
+name it does not know):
 
 ```sh
 docker run --rm -u 10001:10001 -e DATA_ROOT=<DATA_ROOT> \

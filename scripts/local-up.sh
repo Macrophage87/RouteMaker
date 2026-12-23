@@ -18,7 +18,8 @@
 #      publish (docs/DEPLOYMENT.md, "The public front end").
 #   6. Builds the api and pipeline images (`docker compose build`; cached, so a
 #      rerun with nothing changed takes seconds). --no-build skips it.
-#   7. Starts the stack:
+#   7. Starts the stack (with routing data, bringing the database up to this code's
+#      migrations where the api is started or recreated):
 #        - with routing data (tiles/standard/current/tiles.tar under DATA_ROOT),
 #          through scripts/boot/start-stack.sh, the ordered and checked start the
 #          home machine already uses; anything after `--` is passed to it, e.g.
@@ -277,8 +278,10 @@ if [ -f "$DATA_ROOT/basemap/region.pmtiles" ]; then
   say "base map: present"
 else
   say "base map: fetching (about 300 MB)"
+  # The map's areas as compose reads them: the shell's, else the env file's.
+  areas=${RM_COVERAGE_AREAS:-$(env_get RM_COVERAGE_AREAS)}
   run "$DOCKER" run --rm --quiet -u 10001:10001 -e "DATA_ROOT=$DATA_ROOT" \
-    -e "RM_COVERAGE_AREAS=${RM_COVERAGE_AREAS:-dc-baltimore}" \
+    -e "RM_COVERAGE_AREAS=${areas:-dc-baltimore}" \
     -v "$DATA_ROOT/basemap:$DATA_ROOT/basemap" \
     -v "$DATA_ROOT/backups/basemap:$DATA_ROOT/backups/basemap" \
     -v "$REPO_DIR/scripts/fetch_basemap.sh:/fetch_basemap.sh:ro" \
@@ -318,15 +321,37 @@ if [ "$BUILD" = 1 ]; then
 fi
 
 # --- 7. The stack ----------------------------------------------------------------
+# The project's running container of a service, if any (with an extra filter).
+running() { # service [filter]
+  "$DOCKER" ps -q --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.service=$1" --filter status=running ${2:+--filter "$2"} 2>/dev/null || true
+}
 health() { "$CURL" -s -o /dev/null -m 10 -w '%{http_code}' "$BASE_URL/healthz" 2>/dev/null || true; }
 
 if [ -f "$DATA_ROOT/tiles/standard/current/tiles.tar" ]; then
   say "routing data found: starting through scripts/boot/start-stack.sh"
   boot_args=(${STACK_ARGS[@]+"${STACK_ARGS[@]}"})
   [ "$DRY_RUN" = 1 ] && boot_args+=(--dry-run)
+  # start-stack.sh never migrates (a boot has nothing new to run), so an api it starts from new
+  # images needs this. Before it where postgis is up already; else right after, as only
+  # start-stack.sh checks that Docker sees the real data before postgis starts.
+  migrate=0
+  case " ${STACK_ARGS[*]-} " in *" --force-recreate-all "*) migrate=1 ;; esac
+  [ -n "$(running api)" ] || migrate=1
+  if [ "$migrate" = 1 ] && [ -n "$(running postgis health=healthy)" ]; then
+    say "database: running the migrations this code brings"
+    run dc run --rm --no-deps -T migrate </dev/null ||
+      die "the migrations failed (above); no service was restarted"
+    migrate=0
+  fi
   rc=0
   BOOT_ENV_FILE="$ENV_FILE" BOOT_DOCKER="$DOCKER" BOOT_CURL="$CURL" BOOT_BASE_URL="$BASE_URL" \
     BOOT_DATA_ROOT="$DATA_ROOT" "$START_STACK" ${boot_args[@]+"${boot_args[@]}"} || rc=$?
+  # 2: started, but a smoke check failed, which an unmigrated database can cause.
+  if [ "$migrate" = 1 ] && { [ "$rc" = 0 ] || [ "$rc" = 2 ]; }; then
+    say "database: running the migrations this code brings"
+    run dc run --rm --no-deps -T migrate </dev/null || die "the migrations failed (above); the stack is running on an older database"
+  fi
   [ "$rc" = 0 ] || { warn "start-stack.sh exited $rc; it printed why above, and its log is under ${BOOT_LOG_DIR:-$HOME/rmdata/boot}"; exit "$rc"; }
   HAVE_DATA=1
 else
