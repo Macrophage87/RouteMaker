@@ -411,6 +411,28 @@ class TestEndpoint:
         assert urls[-1] == f"{routing.settings.VALHALLA_UPSTREAMS['standard']}/sources_to_targets"
         assert down == set(), "not remembered as down: it had less than its own limit"
 
+    @pytest.mark.parametrize(
+        ("variant", "matrix_on"),
+        [
+            ("no-trail", "no-trail"),
+            ("ebike", "ebike"),
+            ("standard", "standard"),
+            ("paved-weekend", "paved"),
+        ],
+    )
+    def test_legs_out_of_time_leave_the_matrix_to_the_rides_own_graph_or_its_fallback(
+        self, monkeypatch, variant, matrix_on
+    ) -> None:
+        self._weekend(monkeypatch)
+
+        def late(*args):
+            raise routing.DeadlineExceeded("late")
+
+        monkeypatch.setattr(routing, "_call", late)
+        deadline = routing.Deadline(routing.clock() + 10, 5)
+        got = stoporder._leg_costs(variant, POINTS, {}, "weekend", deadline)
+        assert got == (None, matrix_on)
+
     def test_a_weekend_router_that_drops_part_way_leaves_every_leg_to_the_standard_graph(
         self, client, router, monkeypatch
     ) -> None:
@@ -585,6 +607,23 @@ class TestEndpoint:
         assert urls[0].startswith(routing.settings.VALHALLA_UPSTREAMS["weekend"])
         assert urls[1].startswith(routing.settings.VALHALLA_UPSTREAMS["standard"])
         assert marked == [("weekend", False)]
+
+    def test_one_slow_matrix_is_not_a_router_that_is_down(
+        self, client, router, monkeypatch
+    ) -> None:
+        """As a plan counts it: one timeout falls back alone, the second in a row marks it."""
+        monkeypatch.setattr(routing, "_is_promoted", lambda variant: True)
+        matrix = matrix_answer(along_the_line(POINTS))
+        slow = routing.RouterTimedOut("slow")
+        fake = router(MatrixOnly({"sources_to_targets": [slow, matrix, slow, matrix]}))
+        ride = {"points": POINTS, "preset": "default", "when": "weekend"}
+        assert post(client, ride).json()["by"] == "riding_time"
+        assert not routing._twin_down("weekend")
+        assert post(client, ride).json()["by"] == "riding_time"
+        assert routing._twin_down("weekend")
+        urls = [url for url, _ in fake.calls if url.endswith("/sources_to_targets")]
+        weekend = routing.settings.VALHALLA_UPSTREAMS["weekend"]
+        assert [url.startswith(weekend) for url in urls] == [True, False, True, False]
 
     def test_a_weekend_router_with_no_tiles_leaves_it_to_the_standard_graph(
         self, client, router, monkeypatch

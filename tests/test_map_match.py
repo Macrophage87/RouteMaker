@@ -491,6 +491,16 @@ class TestTheRidesGraph:
         assert fake.calls[-1][0].startswith(settings.VALHALLA_UPSTREAMS["offroad"] + "/")
         assert post(client, {**body, "when": "weekend"}).status_code == 200
         assert fake.calls[-1][0].startswith(settings.VALHALLA_UPSTREAMS["weekend"] + "/")
+        # Harder trails than the easy ones: the Mountain Bike graph, where they are open.
+        level = {**body, "easy_mtb": True, "mtb_level": 3}
+        assert post(client, level).status_code == 200
+        assert fake.calls[-1][0].startswith(settings.VALHALLA_UPSTREAMS["mtb"] + "/")
+        # Mountain Bike with no mountain-bike trails: the graph that closes them.
+        no_trails = {**body, "preset": "mountain-bike", "mtb_level": 0, "when": "weekday_offpeak"}
+        assert post(client, no_trails).status_code == 200
+        assert fake.calls[-1][0].startswith(settings.VALHALLA_UPSTREAMS["standard"] + "/")
+        assert post(client, {**body, "mtb_level": 5}).status_code == 400
+        assert post(client, {**body, "mtb_level": True}).status_code == 400
         # Easy MTB trails only on the ride types that offer it.
         # (Every bike of the rider's own on the standard graph since 2026-11-21; not E-bike.)
         assert post(client, {**body, "preset": "ebike", "easy_mtb": True}).status_code == 200

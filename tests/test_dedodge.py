@@ -740,6 +740,19 @@ class TestSplicing:
                 self.leg["summary"][key_] * (1 - share) + self.sub["summary"][key_]
             )
 
+    def test_the_dodges_turns_go_with_it(self) -> None:
+        """Three turns onto, along and off the side street; none on the main road."""
+
+        def move(kind: int, at: int, end: int) -> dict:
+            return {"type": kind, "begin_shape_index": at, "end_shape_index": end, "time": 60.0}
+
+        self.leg["maneuvers"] = [move(1, 0, 1), move(10, 1, 2), move(15, 2, 3), move(10, 3, 4)]
+        self.leg["maneuvers"].append({**move(4, 4, 4), "time": 0.0})
+        self.sub["maneuvers"] = [move(1, 0, 1), {**move(4, 1, 1), "time": 0.0}]
+        moves = self.splice()["maneuvers"]
+        assert [m["type"] for m in moves] == [1, 8, 8, 4]
+        assert [m["begin_shape_index"] for m in moves] == [0, 1, 2, 3]
+
     def test_the_elevation_is_the_legs_around_the_routers(self) -> None:
         new = self.splice()
         start = round(400.0 / 30.0)

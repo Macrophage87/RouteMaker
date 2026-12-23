@@ -132,15 +132,16 @@ def _ask(variant: str, endpoint: str, payload: dict, deadline) -> tuple[dict, st
     twin graph (`routing.plan`): a weekend or off-road router gets at most
     `routing.WEEKEND_TIMEOUT_S`, and one that does not answer, or has no tiles
     (170/171), leaves the graph it falls back to answer (`routing.twin_fallback`, down the chain
-    to one served: Road Bike's weekend twin to the paved graph) and is remembered as down.
+    to one served: Road Bike's weekend twin to the paved graph) and is remembered as down (one
+    that is only slow at its second timeout in a row, `routing._twin_unanswered`).
     Raises RouterUnavailable, RouterRefused or DeadlineExceeded."""
     if variant not in routing.TWIN_VARIANTS:
         return routing._call(variant, endpoint, payload, deadline), variant
     twin = routing.Deadline(deadline.at, min(deadline.per_call_s, routing.WEEKEND_TIMEOUT_S))
     try:
         answer = routing._call(variant, endpoint, payload, twin)
-    except routing.RouterUnavailable:
-        routing._mark_twin(variant, False)
+    except routing.RouterUnavailable as error:
+        routing._twin_unanswered(variant, error)
         fallback = routing._served_variant(routing.twin_fallback(variant))
         return routing._call(fallback, endpoint, payload, deadline), fallback
     except routing.RouterRefused as refusal:
@@ -216,7 +217,8 @@ def _leg_costs(
     Every cost is from one graph: a weekend or off-road router that stops
     answering part way leaves the standard graph to answer them all again. One
     still silent when the legs' time runs out is not remembered as down (it had
-    less than its own limit), but the matrix asks the standard graph. Only the
+    less than its own limit), but the matrix asks the graph it falls back to; any
+    other graph is the ride's own, and the matrix asks it too. Only the
     variant and the router's error are logged, never the points."""
     n = len(request_points)
     cost = [[None] * n for _ in range(n)]
@@ -251,7 +253,9 @@ def _leg_costs(
                 answer, answered = _ask(variant, "route", payload, deadline)
             except routing.DeadlineExceeded as error:
                 logger.warning("the %s router gave no leg costs: %s", variant, error)
-                return None, routing.Variant.STANDARD.value
+                if variant not in routing.TWIN_VARIANTS:
+                    return None, variant
+                return None, routing._served_variant(routing.twin_fallback(variant))
             except (routing.RouterUnavailable, routing.RouterRefused) as error:
                 logger.warning("the %s router gave no leg costs: %s", variant, error)
                 return None, variant

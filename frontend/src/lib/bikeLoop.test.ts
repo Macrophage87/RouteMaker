@@ -109,6 +109,10 @@ test("the request carries the start, the distance, the ride type and the dials",
   assert.equal(body.trails_off, true);
   assert.equal(body.when, "weekend");
   assert.equal("loop" in body, false);
+  assert.equal("mtb_level" in body, false);
+  // The hardest trail level goes with the trails, as in the plan.
+  const level = JSON.parse(loopShapesBody(START, "default", { ...startDials("default"), easyMtb: true, mtbLevel: 3 }, 32_000));
+  assert.deepEqual([level.easy_mtb, level.mtb_level], [true, 3]);
 });
 
 test("the answer's shapes, or the error as a route's", async () => {

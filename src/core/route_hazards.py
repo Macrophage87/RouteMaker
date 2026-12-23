@@ -49,12 +49,12 @@ def kinds_of(pieces: list) -> list[tuple[str, ...]]:
     if not pieces:
         return []
     none: list[tuple[str, ...]] = [()] * len(pieces)
+    from .routing import _skipped_for_time, plan_cursor
+
     try:
         schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
         if not segment_info.has_columns(schema, HAZARD_COLUMN):
             return none
-        from .routing import plan_cursor
-
         with plan_cursor() as cursor:
             cursor.execute(
                 _HAZARD_JOIN.format(schema=schema, column=HAZARD_COLUMN),
@@ -67,6 +67,7 @@ def kinds_of(pieces: list) -> list[tuple[str, ...]]:
             rows = cursor.fetchall()
     except Exception:  # noqa: BLE001 - a table that fails, or a plan out of time, says none
         logger.warning("the route's hazards could not be read", exc_info=True)
+        _skipped_for_time()
         return none
     return decoded([row[0] for row in rows])
 
