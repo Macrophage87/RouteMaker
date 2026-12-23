@@ -397,7 +397,7 @@ def changed_roads(schema: str) -> list[Road]:
                 ways=[item.osm_way_id],
                 name=item.name,
                 old_step=item.new_step,
-                old_why=_old_why(_pinned(item.osm_way_id)),
+                old_why="",  # read when the road is asked about (`run`), not for the whole list
                 changed=item.reason.removeprefix("Facts changed since rated: "),
                 facts=[],
             )
@@ -583,6 +583,8 @@ def run(
                 waiting += 1
                 continue
             road.edited = edited.date().isoformat()
+        if road.source == RerateDraft.Source.FACTS_CHANGED:
+            road.old_why = _old_why(_pinned(road.way))
         road.facts = stress_review._facts_of(schema, road.way)
         asked += 1
         try:
@@ -679,10 +681,11 @@ def week_line(now: datetime | None = None) -> str:
     """The owner's one line a week: what the agent re-rated in the last seven days."""
     now = now or timezone.now()
     week = RerateDraft.objects.filter(created__gte=now - timedelta(days=7))
+    rows = list(week.values_list("old_step", "level", "cost_usd"))
     moved = sum(
         1
-        for d in week
-        if d.old_step is None or step_of(d.level) is None or abs(step_of(d.level) - d.old_step) >= 1
+        for old, level, _ in rows
+        if old is None or step_of(level) is None or abs(step_of(level) - old) >= 1
     )
     agreed = week.filter(
         status__in=(
@@ -694,9 +697,9 @@ def week_line(now: datetime | None = None) -> str:
     ).count()
     disputed = week.filter(status=RerateDraft.Status.DISPUTED).count()
     applied = RerateDraft.objects.filter(applied_at__gte=now - timedelta(days=7)).count()
-    cost = sum(d.cost_usd for d in week)
+    cost = sum(usd for _, _, usd in rows)
     return (
-        f"Re-rated {week.count()} roads this week: {moved} moved a level or more, {agreed} agreed"
+        f"Re-rated {len(rows)} roads this week: {moved} moved a level or more, {agreed} agreed"
         f" by the skeptic, {disputed} disputed; {applied} applied to the map; ${cost:.2f}."
     )
 
@@ -953,20 +956,20 @@ def _safety_net(schema: str, now: datetime, tally: Tally) -> None:
     decision wins). An edit someone undid makes the draft `replaced`."""
     from .models import StressEdit
 
-    drafts = list(
+    applied = dict(
         RerateDraft.objects.filter(
             status=RerateDraft.Status.APPLIED, applied_edit__isnull=False
-        ).order_by("id")
+        ).values_list("pk", "applied_edit")
     )
-    ids = [d.applied_edit for d in drafts]
+    ids = list(applied.values())
     present = set(StressEdit.objects.filter(pk__in=ids).values_list("pk", flat=True))
     undone = set(StressEdit.objects.filter(undoes_id__in=ids).values_list("undoes_id", flat=True))
-    for draft in drafts:
+    # Only these are read whole: the list grows until the drafts are exported.
+    wanted = [pk for pk, edit in applied.items() if edit in undone or edit not in present]
+    for draft in RerateDraft.objects.filter(pk__in=wanted).order_by("id").iterator(chunk_size=100):
         if draft.applied_edit in undone:
             _replaced(draft, "undone")
             tally.held["undone"] += 1
-            continue
-        if draft.applied_edit in present:
             continue
         missing, other = [], []
         for way in draft.ways:
@@ -1013,7 +1016,11 @@ def apply_agreed(
     _safety_net(schema, now, tally)
     applied: list[RerateDraft] = []
     try:
-        for draft in RerateDraft.objects.filter(status=RerateDraft.Status.AGREED).order_by("id"):
+        for draft in (
+            RerateDraft.objects.filter(status=RerateDraft.Status.AGREED)
+            .order_by("id")
+            .iterator(chunk_size=100)
+        ):
             if tally.applied >= APPLY_PER_NIGHT:
                 tally.held["the nightly cap"] += 1
                 continue

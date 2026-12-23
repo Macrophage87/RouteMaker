@@ -55,7 +55,7 @@ screen on during a ride and tells you if it can't (then set Auto-Lock to Never).
 <details class="more" id="everyone"><summary>Everyone</summary>
 <div class="more-body">
 <ul>
-<li><strong>Something went wrong?</strong> Settings, About, <strong>Send feedback</strong>. No account
+<li><strong>Something went wrong?</strong> Settings, Account, <strong>Send feedback</strong>. No account
 needed. What you write, with details such as the app version, browser and ride type, is posted to the project's
 <a href="https://discord.gg/Qwz6BEt6gc">Discord</a>, and nothing is kept on our server: see
 <a href="/privacy">Privacy</a>. Or tell us on Discord yourself.</li>
