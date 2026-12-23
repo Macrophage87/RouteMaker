@@ -268,15 +268,11 @@ navigation's commit and its `onPageStarted`.
 
 ## When Android stops the page for memory
 
-On a long ride Android may stop the WebView's page process (its renderer) to free memory. Before v0.48.0 nothing
-answered that (Capacitor's client reports it unhandled without a `WebViewListener`), so Android closed the whole app.
-Now `RendererGone.java`, registered in `MainActivity` with `bridge.addWebViewListener`, destroys the dead WebView
-(Android never lets it be used again) and makes the activity again: a new bridge and WebView load the site. The ride's
-location service and turn card stop with the old activity (the page that ran them is gone); the site's own
-"Resume your ride?" (`frontend/src/lib/rideResume.ts`, kept in the WebView's `localStorage`) offers the ride back, and
-Resume starts the watch and the card again. Resume is a tap, so with the phone locked the ride waits for the rider to
-open the app. A second loss within a minute of the first is a page that cannot load: the app closes, as before, rather
-than reload over and over. Android 8 and later (older phones have no such callback).
+On a long ride Android may stop the WebView's page process to free memory. Capacitor leaves that unhandled, so
+before v0.48.0 Android closed the app. Now `RendererGone.java` destroys the dead WebView and recreates the activity,
+which loads the site again. The ride's location service and turn card stop with it; the site's "Resume your ride?"
+offers the ride back (a tap, so a locked phone waits for the rider). A second loss within a minute closes the app,
+rather than reloading in a loop. Android 8 and later.
 
 ## Privacy
 

@@ -22,7 +22,7 @@ final class RendererGone extends WebViewListener {
     static final long LOOP_MS = 60_000;
 
     /** The last recovery (elapsed realtime), for the whole process: a recreated activity keeps it. */
-    private static long lastRecovery = Long.MIN_VALUE;
+    private static long lastRecovery = -LOOP_MS;
 
     private final Activity activity;
 
@@ -30,9 +30,9 @@ final class RendererGone extends WebViewListener {
         this.activity = activity;
     }
 
-    /** Whether to recover now, given the last recovery (Long.MIN_VALUE for none). */
+    /** Whether to recover now, given the last recovery. */
     static boolean recovers(long now, long last) {
-        return last == Long.MIN_VALUE || now - last >= LOOP_MS || now < last;
+        return now - last >= LOOP_MS;
     }
 
     @Override

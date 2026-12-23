@@ -8,7 +8,9 @@ import org.junit.Test;
 public class RendererGoneTest {
     @Test
     public void theFirstRendererLossRecovers() {
-        assertTrue(RendererGone.recovers(5_000, Long.MIN_VALUE));
+        // The first: no recovery yet, from the start of elapsed realtime (the phone's boot).
+        assertTrue(RendererGone.recovers(0, -RendererGone.LOOP_MS));
+        assertTrue(RendererGone.recovers(5_000, -RendererGone.LOOP_MS));
     }
 
     @Test
