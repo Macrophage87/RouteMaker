@@ -359,11 +359,10 @@ def stale_task_details(now=None) -> list[dict]:
     set the rebuild is paused whatever its rows say (`paused_by_setting`): the beta runs
     no rebuild worker, so its tick never runs and writes no row.
 
-    A task that has never succeeded but has been seen (`first_seen_at`: a run row or a
-    queued job) is measured from that sighting, not the epoch, so a task added in a
-    release is not stale before its own window has passed. One on the worker's
-    schedule and never seen has not had its first tick yet, and is not stale; once
-    anything at all has run here, that is the only way it can have no row and no job.
+    A task that has never succeeded is measured from its first sighting (`first_seen_at`),
+    so a task added in a release is not stale before its own window has passed; one on
+    the schedule and never seen has not had its first tick, and is not stale. The cost: a
+    worker still running code without the task never queues it, and nothing says so.
 
     What this does not do is excuse a task that is never registered at all. The
     windows keep running from the epoch, so a task missing from the worker's

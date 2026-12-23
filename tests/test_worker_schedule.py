@@ -2475,7 +2475,9 @@ def test_no_dump_is_kept_past_the_week_deleted_accounts_are_promised() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_the_heartbeat_task_writes_a_row_that_the_alert_reads(monkeypatch) -> None:
+def test_the_heartbeat_task_writes_a_row_that_the_alert_reads(
+    monkeypatch, no_jobs_left_over
+) -> None:
     """The plan's worker health check. A stalled worker stops writing every
     other alert row too, but their windows are 26 and 12 hours, so without this
     a dead worker takes half a day to notice."""
@@ -2483,7 +2485,8 @@ def test_the_heartbeat_task_writes_a_row_that_the_alert_reads(monkeypatch) -> No
     from core.models import ScheduledRun
     from core.runs import stale_tasks
 
-    # Off the schedule: a scheduled task never seen is one whose first tick has not come.
+    # Off the schedule, and no job left queued by an earlier test: a task never seen is then
+    # one never queued, not one whose first tick has not come.
     monkeypatch.setattr(runs, "scheduled_task_names", lambda: set())
 
     now = timezone.now()
