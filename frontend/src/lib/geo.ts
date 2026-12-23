@@ -44,7 +44,7 @@ export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
 /**
  * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box and every separate area the
  * site may serve (settings.KNOWN_COVERAGE_AREAS) until GET /api/coverage answers, then one ring per area it
- * serves. Starting with them keeps a link into Southwest Florida that is read before the answer (the page's own
+ * serves (with last visit's rings before them meanwhile, lib/openingView.ts). Starting with them keeps a link into Southwest Florida that is read before the answer (the page's own
  * #p=, a shared /s/ link) from losing its points; a site that does not serve the area refuses the route itself.
  * Virginia's joined boxes are not among them until their map is built. A later area (Southwest Florida, the
  * owner, 2026-11-23) is its own island of roads, so a point is covered in any of them and the land between them
@@ -71,6 +71,14 @@ export function coverageAreas(): readonly Box[] {
 /** Take the areas as boxes; an empty list keeps the ones held. */
 export function setCoverageAreas(next: readonly Box[]): void {
   if (next.length > 0) areas = next.map(boxRing);
+}
+
+/**
+ * Last visit's rings (lib/openingView.ts restoreAreas), held before the built-in ones until GET /api/coverage
+ * answers, so a far-away spot is on the map at once and a link into a built-in area keeps its points.
+ */
+export function addKeptRings(kept: readonly (readonly number[])[][]): void {
+  if (kept.length > 0) areas = [...kept.map((ring) => ring.map((p) => [p[0], p[1]] as LonLat)), ...[COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX].map(boxRing)];
 }
 
 /** Take the areas' rings GET /api/coverage served; an empty list keeps the ones held. */

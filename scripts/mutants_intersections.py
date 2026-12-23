@@ -1659,13 +1659,20 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "span edge (long calm)",
         G,
-        "        and straight_span_m(points) > refine.LONG_CALM_SPAN_M\n    )",
-        "        and straight_span_m(points) >= refine.LONG_CALM_SPAN_M\n    )",
+        "        and len(points) >= 2\n        and straight_span_m(points) > refine.LONG_CALM_SPAN_M\n    )",
+        "        and len(points) >= 2\n        and straight_span_m(points) >= refine.LONG_CALM_SPAN_M\n    )",
         [
             "tests/test_route_intersections.py",
             "tests/test_longcalm.py",
             "tests/test_longcalm_api.py",
         ],
+    ),
+    (
+        "span edge (corridors first)",
+        G,
+        "        and not fixed\n        and straight_span_m(points) > refine.LONG_CALM_SPAN_M\n    )",
+        "        and not fixed\n        and straight_span_m(points) >= refine.LONG_CALM_SPAN_M\n    )",
+        ["tests/test_calmer_later.py"],
     ),
 ]
 

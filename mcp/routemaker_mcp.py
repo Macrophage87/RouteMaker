@@ -27,6 +27,7 @@ import base64
 import bisect
 import contextvars
 import dataclasses
+import hashlib
 import itertools
 import json
 import math
@@ -45,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.46.1"
+SERVER_VERSION = "0.47.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -108,7 +109,8 @@ THINK: contextvars.ContextVar[dict | None] = contextvars.ContextVar("THINK", def
 THOUGHT = {
     "looking": "a longer look for a calmer route has started: send the same call again after"
     " retry_after_s",
-    "found": "found a calmer route: use this draft, not the first; don't send again",
+    "found": "found a calmer route: use this draft, not the first; other corridors: see"
+    " alternatives; don't send again",
     "replanned": "the calmer route was re-planned to add a station or drop an out-and-back;"
     " use this draft",
     "none": "no calmer route: the first call's draft stands; don't send again",
@@ -158,16 +160,31 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 VIRGINIA_ENVELOPE = (-79.49, 37.1, -76.02, 39.72)
 # Western Maryland and Pittsburgh's, the same way (src/config/areas/western-md-pittsburgh.json).
 WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 38.2, -78.05, 41.18)
+# The rest of Virginia's, West Virginia's, and Maryland and Delaware's (src/config/areas/
+# virginia-rest.json, west-virginia.json, maryland-delaware.json), the same way.
+VIRGINIA_REST_ENVELOPE = (-83.7, 36.52, -75.22, 38.62)
+WEST_VIRGINIA_ENVELOPE = (-82.67, 37.18, -79.4, 40.66)
+MARYLAND_DELAWARE_ENVELOPE = (-76.6, 37.88, -75.03, 39.86)
 COVERAGE_AREAS = (
     COVERAGE_BBOX,
     (-82.75, 25.65, -80.70, 27.45),
     VIRGINIA_ENVELOPE,
     WESTERN_MD_PITTSBURGH_ENVELOPE,
+    VIRGINIA_REST_ENVELOPE,
+    WEST_VIRGINIA_ENVELOPE,
+    MARYLAND_DELAWARE_ENVELOPE,
 )
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
 # 50 s, or LONG_CALM_RIDE_BUDGET_S, 90 s, at Trailmaxxing's top) after a wait for its one long
 # slot.
 ROUTE_TIMEOUT_S = 120
+# A long trip told to wait its turn (the site's 503 `long_queued`): the assistant is asked to send
+# it again after this, longer than the site's own Retry-After, so agents resend less; and how long
+# a body's first wait is remembered, for the site's `X-Queued-S` (it plans a long trip that has
+# waited long enough however busy, core/api.py LONG_QUEUE_AGED_S, 90 s), no longer than the page
+# waits (QUEUE_PATIENCE_S, 180 s). Our defaults, unmeasured.
+QUEUE_RETRY_S = 15
+QUEUE_KEEP_S = 180.0
 
 # How long one tools/call waits, in all its lookups, for the site's busy answers (429, or a 503
 # "busy") to clear before it gives up with `Busy`: an assistant that sends three calls at once
@@ -263,19 +280,26 @@ class Thinking(ToolError):
         )
 
 
+def long_queued() -> Busy:
+    """What a long trip told to wait its turn (the site's 503 `long_queued`) says: busy at once,
+    sent again after QUEUE_RETRY_S. Both connectors' (this `Api`, and the site's InProcessApi)."""
+    return Busy("The route planner", QUEUE_RETRY_S, "; long trips wait their turn")
+
+
 class NoCalmer(Exception):
     """The later look (`think`) found no calmer route: the call answers THOUGHT["none"] and
     makes no new draft."""
 
 
 class Busy(ToolError):
-    """The site was busy with the rider's other calls for longer than a lookup waits: nothing is
-    wrong with the request. `retry_after_s`: when to send it again."""
+    """The site was busy with the rider's other calls for longer than a lookup waits, or a long
+    trip waits its turn behind shorter ones (`why`): nothing is wrong with the request.
+    `retry_after_s`: when to send it again."""
 
-    def __init__(self, what: str, retry_after_s: int):
+    def __init__(self, what: str, retry_after_s: int, why: str = " with this rider's other calls"):
         self.retry_after_s = max(1, int(retry_after_s))
         super().__init__(
-            f"{what} is busy with this rider's other calls (retry_after_s: {self.retry_after_s});"
+            f"{what} is busy{why} (retry_after_s: {self.retry_after_s});"
             f" send the same call again in {self.retry_after_s} s. Nothing is wrong with the"
             " request."
         )
@@ -660,18 +684,31 @@ class Api:
 
     def route(self, body: dict, headers: dict | None = None) -> dict:
         """POST /api/route, waiting out one busy answer (a 429, or a 503 that is not a long
-        ride that ran out of time) for its Retry-After, up to 30 s. `headers`: think_header
-        where the plan thinks."""
-        asked = headers
+        ride that ran out of time) for its Retry-After, up to 30 s; a long trip told to wait
+        its turn (`long_queued`) is `Busy` at once, after QUEUE_RETRY_S, and its resends say
+        how long it has waited (`X-Queued-S`). `headers`: think_header where the plan thinks."""
+        now = time.monotonic()
+        # Kept by a digest of the body (no ride in memory), pruned as it is read.
+        waiting = {k: v for k, v in getattr(self, "_queued", {}).items() if now - v < QUEUE_KEEP_S}
+        self._queued = waiting
+        key = hashlib.sha256(_body_key(body).encode()).hexdigest()
+        asked = dict(headers or {})
+        if key in waiting:
+            asked["X-Queued-S"] = str(int(now - waiting[key]))
         for attempt in range(2):
             status, payload, headers = self._request(
-                "POST", "/api/route", body, headers=asked, timeout=ROUTE_TIMEOUT_S
+                "POST", "/api/route", body, headers=asked or None, timeout=ROUTE_TIMEOUT_S
             )
             if status == 200 and isinstance(payload, dict):
+                waiting.pop(key, None)
                 return payload
             message = (payload or {}).get("error") if isinstance(payload, dict) else None
             code = (payload or {}).get("code") if isinstance(payload, dict) else None
             busy = status == 429 or (status == 503 and code != "long_ride_timed_out")
+            # A long trip waiting its turn is said at once: no worker sleeps on it.
+            if busy and code == "long_queued":
+                waiting.setdefault(key, now)
+                raise long_queued()
             if busy and attempt == 0:
                 try:
                     wait = float(headers.get("Retry-After", "5"))
@@ -779,8 +816,7 @@ class Api:
         return payload.get("intervals", [])
 
     def survey_spots_near(self, near: tuple[float, float], miles: float) -> list[dict]:
-        """GET /api/survey/near: the survey spots near a point, nearest first (the signed-in
-        rider's answered ones left out)."""
+        """GET /api/survey/near: the survey spots near a point, nearest first."""
         params = {"lon": near[0], "lat": near[1], "miles": miles}
         status, payload, _ = patient_request(
             self,
@@ -5899,6 +5935,7 @@ ALTERNATIVES = {
         " compare, revise, read with route_segments or save. An alternative's draft keeps"
         " its own line when revised (a new pace, another ride type) until its points change"
         " or a road is avoided: then it plans through its points."
+        " Past 19 mi (30 km): also other named corridors."
     ),
 }
 
@@ -6810,10 +6847,9 @@ TOOLS = [
             " lane, traffic, speed sign) help rate the road, and long DDOT permits that allow"
             " closing a road, which ask only whether it is closed (permit: its link,"
             " permit_until: its last day; level null). Each has road, county, its level"
-            " now (low and high), [lon, lat], the questions it asks and away_mi. Spots the rider"
-            " has answered are left out. To ride past them, plan_route through their points as"
-            " via points (or a loop from home through them); answers are given in the app, on"
-            " the spot's card."
+            " now (low and high), [lon, lat], the questions it asks and away_mi. To ride past"
+            " them, plan_route through their points as via points (or a loop from home"
+            " through them); answers are given in the app, on the spot's card."
         ),
         "inputSchema": {
             "type": "object",
@@ -8031,6 +8067,26 @@ TOOLS = [
                             "place": {"type": "integer", "minimum": 0, "default": 0},
                             "alt_text": {"type": "string", "minLength": 1, "maxLength": 300},
                             "caption": {"type": "string", "maxLength": 300},
+                            "data_file": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "description": (
+                                    "Optional: one of this post's files to draw live, with"
+                                    " view. The picture stays as the Image choice."
+                                ),
+                            },
+                            "view": {
+                                "type": "object",
+                                "description": (
+                                    'How to draw data_file. "areas" (GeoJSON polygons) or'
+                                    ' "points": {kind, name, value, bins (ascending lower'
+                                    ' edges), colors ("#rrggbb", one per bin), labels?,'
+                                    " extra? (up to 4 more properties), unit?}, points also"
+                                    ' size?. "bars" (CSV or JSON rows): {kind, category,'
+                                    " series: [{key, label, color}], unit?}. At most 8 bins"
+                                    " or series."
+                                ),
+                            },
                         },
                         "required": ["alt_text"],
                     },
@@ -8998,6 +9054,9 @@ class Server:
                 "figures": fig,
                 "main_roads": [r["road"] for r in longest],
             }
+            if (found.get("corridor") or {}).get("name"):
+                # The later look's other corridor, by its way through the trip's middle.
+                row["corridor"] = found["corridor"]["name"]
             if check is not None:
                 row["metro_check_ok"] = check["ok"]
             mtb = mtb_said(found.get("mtb"))
@@ -9205,7 +9264,8 @@ class Server:
                 **{
                     k: v
                     for k, v in plan.sent.items()
-                    if k not in ("points", "confirm_long", "candidates") and v is not None
+                    if k not in ("points", "confirm_long", "candidates", "corridors")
+                    and v is not None
                 },
                 "stress": self._dials(plan)["stress"],
                 "hills": self._dials(plan)["hills"],
@@ -10094,7 +10154,10 @@ class Server:
         trim = bool(args.get("trim_spurs", draft.trim_spurs))
         first = alternatives = None
         if args.get("alternatives"):
-            first = self._plan(call, points, vias, preset, {**options, "candidates": True}, limit)
+            # Both: the site decides whether a long trip's other corridors apply (Stephen,
+            # 2026-12-22: "Have the MCP server present options too").
+            asked = {**options, "candidates": True, "corridors": True}
+            first = self._plan(call, points, vias, preset, asked, limit)
             alternatives = self._alternatives(first, options, limit)
         revised, notes = self._plan_and_fix(
             call, points, vias, preset, options, limit, rounds, trim, first=first
@@ -10196,7 +10259,10 @@ class Server:
                 {row["point_given"]: k for k, row in enumerate(ordered["order"])},
             )
         elif args.get("alternatives"):
-            first = self._plan(call, points, vias, preset, {**options, "candidates": True}, limit)
+            # Both: the site decides whether a long trip's other corridors apply (Stephen,
+            # 2026-12-22: "Have the MCP server present options too").
+            asked = {**options, "candidates": True, "corridors": True}
+            first = self._plan(call, points, vias, preset, asked, limit)
             alternatives = self._alternatives(first, options, limit)
         thinking = THINK.set(think)
         try:
@@ -10207,6 +10273,16 @@ class Server:
             return {"think": THOUGHT["none"]}
         finally:
             THINK.reset(thinking)
+        if (
+            think is not None
+            and think.get("state") == "found"
+            and plan.answer is think.get("route")
+            and plan.answer.get("candidates")
+        ):
+            # The look's other calm corridors through a long trip's middle (Stephen,
+            # 2026-12-22: "Possibly show the different corridors if they exist"), each a draft of
+            # its own, as alternatives are.
+            alternatives = self._alternatives(plan, options, limit)
         if avoided:
             notes.append("left out of the plan (not ridden along or across): " + "; ".join(avoided))
         if ordered:
@@ -10248,7 +10324,9 @@ class Server:
             if think.get("state") == "looking":
                 out["retry_after_s"] = THINK_RETRY_S
         if alternatives is not None:
-            out["alternatives"] = self._alternatives_said(alternatives, plan is not first)
+            out["alternatives"] = self._alternatives_said(
+                alternatives, first is not None and plan is not first
+            )
         why = self._why(call, plan, options)
         if why is not None:
             out["why"] = why
@@ -10258,7 +10336,7 @@ class Server:
     def _alternatives_said(alternatives: list[dict], replanned: bool) -> dict:
         out: dict = {"routes": alternatives}
         if not alternatives:
-            out["note"] = "the site found no other route that rides differently at another stress"
+            out["note"] = "no other route found"
         elif replanned:
             out["note"] = (
                 "extra miles and minutes are against the first plan; this draft was planned"
