@@ -73,6 +73,23 @@ test("saving under a name already used replaces that one; names are folded and c
   assert.deepEqual(parseOwn([{ id: "a1", name: "x", plan: "#preset=fast&q=1,2" }]), [], "never a route's points");
 });
 
+test("picking an own ride type keeps the trip: its loop, Out and back and Leave at", async () => {
+  setOwn(withSaved([], "Coffee", "fast", { ...coffee, loop: true, outAndBack: true }, "a1"));
+  const trip = { loop: true, outAndBack: true, startAt: "2026-12-26T09:00" };
+  const picked: Dials[] = [];
+  const picker = (dials: Dials) => <RideTypePicker preset="default" dials={dials} onChoose={(_id, next) => picked.push(next)} />;
+  const screen = await render(picker(startDials("default")));
+  const pick = async (dials: Dials) => {
+    await screen.rerender(picker(dials));
+    await click(screen.button(/^Default/));
+    await click(screen.button(/^Coffee/));
+  };
+  await pick({ ...startDials("default"), ...trip });
+  assert.deepEqual(picked[0], { ...coffee, ...trip });
+  await pick(startDials("default"));
+  assert.deepEqual(picked[1], coffee, "and brings no trip of its own");
+});
+
 // The owner, 2026-12-12: "The extra spot for make go's default is making things more spread out." One "Go starts on"
 // select at the top of the list, not a button under every card.
 test("the ride type list has one Go starts on select, not a button under each card; it sets a built-in or own ride type", async () => {

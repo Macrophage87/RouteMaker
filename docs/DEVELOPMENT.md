@@ -7416,8 +7416,8 @@ here", "Add as stop"), announcements and the GPX (`summary.pointName`, `pointTex
 `gpx.planPointName`, `loop.loopStops`). Inside a sentence the start is "the start" ("Stop 2 added,
 between Stop 1 and the start"), and a change that renames the points is announced: the toggle, a
 ride type into or out of Mass Ride (which has no loop), and an undo or redo that brings another loop
-state back (`pointText.loopChangeSaid`). A new ride type keeps the toggle, as it keeps Keep to roads
-(`rideTypeDialog.choose`), so only Mass Ride turns the loop off; it keeps the flag unused (it is no
+state back (`pointText.loopChangeSaid`). A new ride type, the rider's own ones included, keeps the toggle
+with Out and back and Leave at where it takes them (`rideTypeDialog.tripKept`), as it keeps Keep to roads, so only Mass Ride turns the loop off; it keeps the flag unused (it is no
 moved setting there, and Reset keeps it), and the next ride type brings the loop back.
 Dragging the route line works on the closing leg too: the
 legs run over the points and the start again (`lineEdit.legPoints`), so the API's `leg_ends` fit
