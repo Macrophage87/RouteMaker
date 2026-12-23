@@ -143,7 +143,7 @@
 <p class="lead">Three of RouteMaker's ride types leave the pavement: Gravel, Mountain Goat and Mountain
 Bike. Each plans differently from the everyday ride types. This page covers the trails they use, how
 trails are rated, the Climbs and topo layers, and what a tap on a trail tells you. For every other ride
-type, see <a href="/about/ride-types.html#adventure">Adventure ride types</a>.</p>
+type, see <a href="/about/ride-types.html">Ride types</a>.</p>
 
 <div class="glance">
 <h2 id="glance">At a glance</h2>
@@ -230,8 +230,8 @@ hardest level you choose, and links them with calm roads.</li>
 <li><strong>Mountain Goat</strong> is for climbing. It looks for categorized climbs near your line.</li>
 <li><strong>Gravel</strong> is for mixed surfaces. Unpaved roads and paths cost nothing extra, so they
 compete with pavement.</li>
-<li>Gravel and Mountain Goat may also ride unrated trails and the easiest rated ones (Green). So do Default, Trailmaxxing and the other ride types with
-Surface's <a href="#easy-mtb">Easy MTB trails</a>, and up to a harder level with MTB trails up to Level 2, 3 or 4. Other ride types never plan onto a trail, and most route to a point you put on an unrated dirt trail.</li>
+<li>Gravel and Mountain Goat also ride unrated and Green trails. Other ride types stay off trails unless you
+turn on Surface's <a href="#easy-mtb">Easy MTB trails</a> or MTB trails up to Level 2, 3 or 4.</li>
 <li>Tap a trail for its surface, an elevation profile and who can ride it. Tap a climb's marker for its
 profile.</li>
 </ul>
@@ -261,17 +261,18 @@ profile.</li>
 looking for them, and it plans on its own map, where mountain-bike trails are open.</p>
 <details class="more"><summary>More: Mountain Bike: for trails</summary>
 <div class="more-body">
+<h3>Trail levels and trail seeking</h3>
 
 <ul>
 <li><strong>Hardest trail level:</strong> Ride settings' Surface, Easy MTB trails (1) or MTB trails up to Level
-2 (the default), 3 or 4; Gravel and Paved only ride no mountain-bike trail. Routes skip trails above it. If a
+2 (the default), 3 or 4; Paved and gravel or Paved only rides no mountain-bike trail. Routes skip trails above it. If a
 route cannot avoid one, RouteMaker still shows it and warns you.</li>
 <li><strong>Preferred trail level:</strong> 1 to 4, default 2, never above the hardest level. Trails
-near it are favored. Not shown with Gravel or Paved only.</li>
+near it are favored. Not shown with Paved and gravel or Paved only.</li>
 <li><strong>Trail seeking:</strong> a mile of mountain-bike trail counts as half a mile of road when routes
 are compared. A mile at your preferred level counts as 0.4, and one level away as 0.45. A mile of unpaved path that
 is not a mountain-bike trail, such as a gravel towpath, counts as 0.75, so singletrack at your level wins over a
-gravel path beside it (the owner's call; 0.75 is our default, not measured). Between two points, and on a loop's
+gravel path beside it (0.75 is our default, not measured). Between two points, and on a loop's
 way out and its way back, it also asks for routes through the mountain-bike trails near the line, up to your
 hardest level, and compares them the same way, on a plan for ice too. It asks only for trail that could be worth
 its extra distance by that count. A loop's way back that rides a trail it went looking for is kept as it is. Such
@@ -284,17 +285,23 @@ allowed a tenth of the trail it asks for more than the direct route does, for th
 trail park's loops. A route that does not ride at least a quarter mile [0.4 km] more of the stretch it was asked
 through is dropped; a route of no use is replaced by the next stretch, up to six asks. On a plan for ice, a route
 found this way is compared with its ice counted. These figures are our defaults, not measured.</li>
-<li><strong>Connecting roads:</strong> LTS 1 and 2 freely. LTS 3 only for gaps under 0.5 mi
+</ul>
+<h3>Roads between trails</h3>
+<ul>
+<li><strong>Connecting roads:</strong> Level of Traffic Stress (LTS) 1 and 2 freely. LTS 3 only for gaps under 0.5 mi
 [0.8 km]; a short LTS 4 stretch in the middle of a busy road does not split it into two gaps. LTS 4 and Avoid only where no route without them exists (160 ft [50 m] of either, a crossing,
 does not decide it). Where every route rides more of them than that, none is without, and they are a price like the
 long LTS 3 run: each mile of LTS 4 or Avoid counts as 7 miles of road, so a much longer way round is not taken to
-ride a little less of them (the owner, 2026-12-11; the 7 is our default, not measured). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
+ride a little less of them (the 7 is our default, not measured). A longer LTS 3 run is a price when routes are compared, not a bar: each mile of LTS 3 in a
 run of half a mile or more counts as 4 miles of road, so a way round is taken where it is not that much longer,
 and no longer at any length. Where the route still has such a road, or LTS 4 or Avoid, the router is asked once
 more for a way round it, and the better of the two is kept. LTS 4 and Avoid are counted as ridden: where
 the route starts with a short walk past its own beginning, what is on the stretch walked does not count. The 4
 and the 160 ft are our defaults, not measured. See
 <a href="/about/stress.html">stress ratings in detail</a>.</li>
+</ul>
+<h3>Loops, wet trails and ending early</h3>
+<ul>
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
 <li><strong>Wet trails:</strong> a trail mapped as closed when wet <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> is never used. RouteMaker
@@ -305,6 +312,7 @@ Parks).</li>
 <li><strong>End mountain biking</strong>, under Go round during a ride, plans the rest of the ride off mountain-bike
 trails. From on a trail, the way off may ride it or an easier or shorter trail joined to it, never a harder one.</li>
 </ul>
+<h3>How trails look</h3>
 <p>In Mountain Bike, trails up to your hardest level are drawn as lines to ride. Harder ones keep
 their level's look.</p>
 <p>On any ride type, where a route follows a mountain-bike trail its line takes the trail's map color (green, blue,
@@ -313,45 +321,101 @@ stress ribbon does the same. An Avoid stretch keeps its magenta.</p>
 
 </div></details>
 <h2 id="goat">Mountain Goat: for climbs</h2>
-<p>Mountain Goat's job is to find climbs. It starts the hills slider at the top, where it seeks climbs. It asks the router for
-routes, adds routes through categorized climbs near your line and the plain road route between the
-same two points, and picks the one whose climbing is worth most. A route may be up to half again as long as the most direct one (1.5 times). Lower on the slider the
-allowance shrinks: at 50 it is 1.25 times. Only sustained climbs count (a 3% grade or more that gains at least
-40 ft [12 m]), not humps and rollers. A longer route must add at least 79 ft of sustained climbing for each
-extra mile [15 m a km] over the direct route (half of a 3% grade, since a detour to a hill rides up and back
-down), and its extra turns, junction waits and busy roads count as extra miles too; where no route earns that,
-you get the direct one. The 40 ft and the 79 ft a mile are our defaults, not measured. A shorter rise counts
-at half: one of 2% or more over at least 500 ft [150 m] that gains 16 ft [5 m] or more, so rolling country
-earns something and humps still nothing (the 2% and the half are our defaults, not measured). It asks first for
-the climbs worth most for their extra distance by that same rule; a climb that turns back from your end is
-counted with its own length again, since it is ridden back down. It asks only for a climb whose estimated route
-leaves room in the budget (at most 85% of it), single climbs before a pair, three at once, and replaces a route
-that comes back too long or doubling back with the next climb, up to twelve asks inside the search's 8 seconds.
-On a loop, or with stops, it looks along each leg between your points,
-within that leg's share of the budget, and asks the best of each leg together too; it also asks the router for
-other routes along each leg, up to three legs, since the router offers those only between two points. A loop's
-way back that rides a climb it went looking for is kept as it is. A route that adds more than 160 ft [50 m] of
-LTS 4 or Avoid road over the direct one, on the climb or on the way to it, gives way to a calmer route that
-climbs at least 80% as much, where there is one. Such a route is also weighed by its sustained climbs alone: the
-half credit for shorter rises does not count for it, so rolling road is not a reason to ride a heavy-traffic one.
-The 85%, the twelve asks and the 160 ft are our defaults, not measured.</p>
+<p>Mountain Goat looks for climbs. It compares the direct route with routes through nearby categorized
+climbs, and picks the one whose climbing is worth the extra distance, up to half again as long. It avoids busy
+roads where a calmer route climbs nearly as much.</p>
+<figure id="fig-goat-budget" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 640 232" role="img" aria-labelledby="fig-goat-budget-t fig-goat-budget-d" focusable="false" style="min-width:460px">
+<title id="fig-goat-budget-t">When Mountain Goat takes a detour to a climb</title>
+<desc id="fig-goat-budget-d">A direct route of 10 miles and a 13-mile route over a climb. The detour is taken only if its 3 extra miles add at least 237 ft of sustained climbing, 79 ft for each extra mile, and no route may be longer than 15 miles, 1.5 times the direct one.</desc>
+<defs><marker id="ah-goat-budget" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="ln2" d="M60,150 L580,150"/>
+<path class="ln" d="M60,150 C190.0,130 260.0,60 320.0,60 S450.0,130 580,150"/>
+<polygon points="294.0,90 320.0,52 346.0,90" fill="none" stroke="var(--fg)" stroke-width="1.5"/>
+<circle cx="60" cy="150" r="6" fill="var(--fg)"/>
+<circle cx="580" cy="150" r="6" fill="var(--fg)"/>
+<text class="tb" x="60" y="172" text-anchor="middle">Start</text>
+<text class="tb" x="580" y="172" text-anchor="middle">End</text>
+<text class="ts" x="320.0" y="142" text-anchor="middle">Direct: 10 mi</text>
+<text class="tb" x="320.0" y="44" text-anchor="middle">Via a climb: 13 mi</text>
+<text class="ts" x="320" y="200" text-anchor="middle">3 extra miles must add at least 237 ft of sustained climbing (79 ft a mile).</text>
+<text class="ts" x="320" y="220" text-anchor="middle">Longest route allowed: 15 mi (1.5 times the direct one, hills slider at 100).</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 254" role="img" aria-labelledby="fig-goat-budget-n-t fig-goat-budget-n-d" focusable="false">
+<title id="fig-goat-budget-n-t">When Mountain Goat takes a detour to a climb</title>
+<desc id="fig-goat-budget-n-d">A direct route of 10 miles and a 13-mile route over a climb. The detour is taken only if its 3 extra miles add at least 237 ft of sustained climbing, 79 ft for each extra mile, and no route may be longer than 15 miles, 1.5 times the direct one.</desc>
+<defs><marker id="ah-goat-budget-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="ln2" d="M30,150 L290,150"/>
+<path class="ln" d="M30,150 C95.0,130 100.0,64 160.0,64 S225.0,130 290,150"/>
+<polygon points="134.0,94 160.0,56 186.0,94" fill="none" stroke="var(--fg)" stroke-width="1.5"/>
+<circle cx="30" cy="150" r="6" fill="var(--fg)"/>
+<circle cx="290" cy="150" r="6" fill="var(--fg)"/>
+<text class="tb" x="30" y="172" text-anchor="middle">Start</text>
+<text class="tb" x="290" y="172" text-anchor="middle">End</text>
+<text class="ts" x="160.0" y="142" text-anchor="middle">Direct: 10 mi</text>
+<text class="tb" x="160.0" y="48" text-anchor="middle">Via a climb: 13 mi</text>
+<text class="ts" x="10" y="200" text-anchor="start">3 extra miles must add at least</text>
+<text class="ts" x="10" y="218" text-anchor="start">237 ft of sustained climbing.</text>
+<text class="ts" x="10" y="242" text-anchor="start">Longest allowed: 15 mi (1.5 times).</text>
+</svg>
+</div>
+<figcaption>A detour must earn its extra miles in climbing. The figures are our defaults, not measured.</figcaption>
+</figure>
 <details class="more"><summary>More: Mountain Goat: for climbs</summary>
 <div class="more-body">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Mountain Goat's climb search">
+<table>
+<caption>Mountain Goat's climb search</caption>
+<thead><tr><th scope="col">Rule</th><th scope="col">Value</th><th scope="col">Label</th></tr></thead>
+<tbody>
+<tr><th scope="row">Longest route, hills slider at 100 (its start)</th><td>1.5 times the most direct one</td><td>Our default</td></tr>
+<tr><th scope="row">Longest route, hills slider at 50</th><td>1.25 times</td><td>Our default</td></tr>
+<tr><th scope="row">A sustained climb</th><td>3% or more, gaining at least 40 ft [12 m]</td><td>Our default, not measured</td></tr>
+<tr><th scope="row">Climbing an extra mile must add</th><td>79 ft [15 m a km], half of a 3% grade</td><td>Our default, not measured</td></tr>
+<tr><th scope="row">A shorter rise, counted at half</th><td>2% or more over at least 500 ft [150 m], gaining 16 ft [5 m] or more</td><td>Our default, not measured</td></tr>
+<tr><th scope="row">A climb is asked for only if its estimated route uses</th><td>at most 85% of the budget</td><td>Our default, not measured</td></tr>
+<tr><th scope="row">Asks</th><td>up to twelve, three at once, within 8 seconds</td><td>Our default, not measured</td></tr>
+<tr><th scope="row">Busy-road limit</th><td>more than 160 ft [50 m] of extra LTS 4 or Avoid gives way to a calmer route that climbs at least 80% as much</td><td>Our default, not measured</td></tr>
+</tbody>
+</table>
+</div>
+<p>It asks the router for routes, adds routes through categorized climbs near your line and the plain road route
+between the same two points, and picks the one whose climbing is worth most. A route's extra turns, junction waits
+and busy roads count as extra miles too; where no route earns its extra miles, you get the direct one. It asks first
+for the climbs worth most for their extra distance; a climb that turns back from your end is counted with its own
+length again, since it is ridden back down. It asks single climbs before a pair, and replaces a route that comes back
+too long or doubling back with the next climb.</p>
+<p>On a loop, or with stops, it looks along each leg between your points, within that leg's share of the budget,
+and asks the best of each leg together too; it also asks the router for other routes along each leg, up to three
+legs, since the router offers those only between two points. A loop's way back that rides a climb it went looking
+for is kept as it is. A route weighed against the busy-road limit counts its sustained climbs alone: the half
+credit for shorter rises does not count for it, so rolling road is not a reason to ride a heavy-traffic one.
+LTS 4 and Avoid are the two busiest levels (see <a href="/about/stress.html#levels">Stress ratings</a>).</p>
 
 <p>Start and end in one place with no stop between, and it adds no climb routes: they would only go up
 a climb and back down. Rough surfaces cost very little. It may ride unrated trails and Green trails, as Gravel does.</p>
 
+
 </div></details>
 <h2 id="gravel">Gravel: for mixed surfaces</h2>
-<p>Gravel's job is a ride that mixes pavement with gravel and dirt. It plans as a cyclocross bike. Unpaved roads and paths cost nothing extra, so a gravel road
-competes with pavement on distance and traffic alone. Between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths
-near the line and keeps the route with the largest unpaved share, up to a quarter longer than the direct
-one (1.25 times). It does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt to the
-route you already have. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at
-least as much as the extra distance, and never for busier roads. These figures are our defaults, not
-measured. It may ride unrated trails and Green trails. The traffic slider starts at 70, as on Default.</p>
+<p>Gravel mixes pavement with gravel and dirt. Unpaved roads cost nothing extra, and it will go up to a
+quarter longer to ride more of them, but never onto busier roads.</p>
+<details class="more"><summary>More: Gravel: for mixed surfaces</summary>
+<div class="more-body">
+<ul>
+<li><strong>Bike:</strong> it plans with the router's cyclocross bike type <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>, which takes gravel in its stride. Unpaved roads and paths cost nothing extra, so a gravel road competes with pavement on distance and traffic alone.</li>
+<li><strong>Search:</strong> between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths near the line and keeps the route with the largest unpaved share, up to 1.25 times as long as the direct one.</li>
+<li><strong>Limits:</strong> it does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at least as much as the extra distance, and never for busier roads. These figures are our defaults, not measured.</li>
+<li><strong>Trails:</strong> it may ride unrated trails and Green trails.</li>
+<li><strong>Traffic slider:</strong> starts at 70, as on Default.</li>
+</ul>
 
+</div></details>
 <h2 id="ratings">Trail ratings and who may ride them</h2>
+<p>OpenStreetMap mappers rate trails on two scales. RouteMaker merges them into four levels, Green to Red, and takes the harder one when they differ. A trail with no rating is drawn brown.</p>
 <figure id="fig-scales" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 830 424" role="img" aria-labelledby="fig-scales-t fig-scales-d" focusable="false" style="min-width:597px">
@@ -508,7 +572,7 @@ S3 to S6 are blocky, steep or exposed ground that few riders can ride. It says n
 length, climbing or how easy it is to get lost.</li>
 <li><strong>The IMBA rating</strong> is the American trailhead system, borrowed from ski slopes: a
 green circle (easy), a blue square (more difficult), a black diamond (very difficult) and a double
-black diamond (extremely difficult) <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. It rates the whole trail as a ride, taking in its
+black diamond (extremely difficult) <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>, <a href="#ref-13" aria-label="Source 13">13</a>)</span>. It rates the whole trail as a ride, taking in its
 width, grade, surface and obstacles. It is what the signs at local trail systems show.</li>
 </ul>
 <p>Mappers around here use one tag, the other, or both, and they do not always agree. A route needs one
@@ -554,7 +618,7 @@ bikes are allowed is closed. The panel shows both, where mapped <span class="cit
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 834 390" role="img" aria-labelledby="fig-access-t fig-access-d" focusable="false" style="min-width:600px">
 <title id="fig-access-t">Which mountain-bike trails each ride type may use</title>
-<desc id="fig-access-d">A grid of ride types against trail ratings. Mountain Bike: unrated trails yes, counted as level 2; level 1 Green yes; level 2 Blue yes, the default limit; level 3 Black only if you allow level 3; level 4 Red only if you allow level 4. Gravel and Mountain Goat: unrated yes, Green yes, Blue, Black and Red no. Default and Trailmaxxing with Easy MTB trails on: unrated yes, Green yes, Blue, Black and Red no. Every other ride type: an unrated trail only to reach a point on it, or once you are riding one or your route uses one (not E-bike, Road Bike, Mass Ride, electric assist or weekends), and no rated trail. Trails closed to bikes, or where access is unclear, are closed to every ride type.</desc>
+<desc id="fig-access-d">A grid of ride types against trail ratings. Mountain Bike: unrated trails yes, counted as level 2; level 1 Green yes; level 2 Blue yes, the default limit; level 3 Black only if you allow level 3; level 4 Red only if you allow level 4. Gravel and Mountain Goat: unrated yes, Green yes, Blue, Black and Red no. Default, Trailmaxxing, Group Ride, Fast, Cargo Bike, Novice and Tandem with Surface's Easy MTB trails: unrated and Green yes; with MTB trails up to Level 2, 3 or 4, also every trail up to that level. Every other ride type: an unrated trail only to reach a point on it, or once you are riding one or your route uses one (not Road Bike or Mass Ride), and no rated trail. Trails closed to bikes, or where access is unclear, are closed to every ride type.</desc>
 <defs><marker id="ah-access" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="248.0" y="22" text-anchor="middle">Unrated</text>
 <line x1="210" y1="44" x2="286" y2="44" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/><line x1="210" y1="44" x2="286" y2="44" stroke="#7a5536" stroke-width="3.5"/><circle cx="248.0" cy="44" r="5" fill="none" stroke="#ffffff" stroke-width="6.5"/><circle cx="248.0" cy="44" r="5" fill="none" stroke="#7a5536" stroke-width="2.5"/>
@@ -611,17 +675,17 @@ bikes are allowed is closed. The panel shows both, where mapped <span class="cit
 <text class="tb" x="664.0" y="219.5" text-anchor="middle">No</text>
 <rect class="bx" x="720" y="190" width="96" height="50" rx="6"/>
 <text class="tb" x="768.0" y="219.5" text-anchor="middle">No</text>
-<text class="tb" x="188" y="278.0" text-anchor="end">Easy MTB trails on</text>
+<text class="tb" x="188" y="278.0" text-anchor="end">Surface MTB choices</text>
 <rect class="bxa" x="200" y="248" width="96" height="50" rx="6"/>
 <text class="tb" x="248.0" y="277.5" text-anchor="middle">Yes</text>
 <rect class="bxa" x="304" y="248" width="96" height="50" rx="6"/>
 <text class="tb" x="352.0" y="277.5" text-anchor="middle">Yes</text>
 <rect class="bx" x="408" y="248" width="96" height="50" rx="6"/>
-<text class="tb" x="456.0" y="277.5" text-anchor="middle">No</text>
+<text class="tb" x="456.0" y="277.5" text-anchor="middle">With level 2+</text>
 <rect class="bx" x="512" y="248" width="96" height="50" rx="6"/>
-<text class="tb" x="560.0" y="277.5" text-anchor="middle">No</text>
+<text class="tb" x="560.0" y="277.5" text-anchor="middle">With level 3+</text>
 <rect class="bx" x="616" y="248" width="96" height="50" rx="6"/>
-<text class="tb" x="664.0" y="277.5" text-anchor="middle">No</text>
+<text class="tb" x="664.0" y="277.5" text-anchor="middle">With level 4</text>
 <rect class="bx" x="720" y="248" width="96" height="50" rx="6"/>
 <text class="tb" x="768.0" y="277.5" text-anchor="middle">No</text>
 <text class="tb" x="188" y="336.0" text-anchor="end">Every other ride type</text>
@@ -638,13 +702,13 @@ bikes are allowed is closed. The panel shows both, where mapped <span class="cit
 <text class="tb" x="664.0" y="335.5" text-anchor="middle">No</text>
 <rect class="bx" x="720" y="306" width="96" height="50" rx="6"/>
 <text class="tb" x="768.0" y="335.5" text-anchor="middle">No</text>
-<text class="ts" x="508" y="378" text-anchor="middle">Unrated and Green trails: open to the off-road ride types and Easy MTB trails. Blue, Black, Red: Mountain Bike only.</text>
+<text class="ts" x="508" y="378" text-anchor="middle">Unrated and Green: the off-road ride types and Easy MTB trails. Blue, Black, Red: Mountain Bike, or Surface's MTB levels.</text>
 </svg>
 </div>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 1350" role="img" aria-labelledby="fig-access-n-t fig-access-n-d" focusable="false">
 <title id="fig-access-n-t">Which mountain-bike trails each ride type may use</title>
-<desc id="fig-access-n-d">A grid of ride types against trail ratings. Mountain Bike: unrated trails yes, counted as level 2; level 1 Green yes; level 2 Blue yes, the default limit; level 3 Black only if you allow level 3; level 4 Red only if you allow level 4. Gravel and Mountain Goat: unrated yes, Green yes, Blue, Black and Red no. Default and Trailmaxxing with Easy MTB trails on: unrated yes, Green yes, Blue, Black and Red no. Every other ride type: an unrated trail only to reach a point on it, or once you are riding one or your route uses one (not E-bike, Road Bike, Mass Ride, electric assist or weekends), and no rated trail. Trails closed to bikes, or where access is unclear, are closed to every ride type.</desc>
+<desc id="fig-access-n-d">A grid of ride types against trail ratings. Mountain Bike: unrated trails yes, counted as level 2; level 1 Green yes; level 2 Blue yes, the default limit; level 3 Black only if you allow level 3; level 4 Red only if you allow level 4. Gravel and Mountain Goat: unrated yes, Green yes, Blue, Black and Red no. Default, Trailmaxxing, Group Ride, Fast, Cargo Bike, Novice and Tandem with Surface's Easy MTB trails: unrated and Green yes; with MTB trails up to Level 2, 3 or 4, also every trail up to that level. Every other ride type: an unrated trail only to reach a point on it, or once you are riding one or your route uses one (not Road Bike or Mass Ride), and no rated trail. Trails closed to bikes, or where access is unclear, are closed to every ride type.</desc>
 <defs><marker id="ah-access-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="20" text-anchor="start">Mountain Bike</text>
 <line x1="12" y1="58.0" x2="52" y2="58.0" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/><line x1="12" y1="58.0" x2="52" y2="58.0" stroke="#7a5536" stroke-width="3.5"/><circle cx="32.0" cy="58.0" r="5" fill="none" stroke="#ffffff" stroke-width="6.5"/><circle cx="32.0" cy="58.0" r="5" fill="none" stroke="#7a5536" stroke-width="2.5"/>
@@ -725,7 +789,7 @@ bikes are allowed is closed. The panel shows both, where mapped <span class="cit
 <text class="ts" x="12" y="894.0" text-anchor="start">or unclear access</text>
 <rect class="bx" x="170" y="858" width="140" height="42" rx="6"/>
 <text class="tb" x="240.0" y="884.5" text-anchor="middle">No</text>
-<text class="tb" x="10" y="940" text-anchor="start">Easy MTB trails on</text>
+<text class="tb" x="10" y="940" text-anchor="start">Surface MTB choices</text>
 <line x1="12" y1="965.0" x2="52" y2="965.0" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/><line x1="12" y1="965.0" x2="52" y2="965.0" stroke="#7a5536" stroke-width="3.5"/><circle cx="32.0" cy="965.0" r="5" fill="none" stroke="#ffffff" stroke-width="6.5"/><circle cx="32.0" cy="965.0" r="5" fill="none" stroke="#7a5536" stroke-width="2.5"/>
 <text class="t" x="62" y="970.0" text-anchor="start">Unrated</text>
 <rect class="bxa" x="170" y="950" width="140" height="30" rx="6"/>
@@ -737,15 +801,15 @@ bikes are allowed is closed. The panel shows both, where mapped <span class="cit
 <line x1="12" y1="1037.0" x2="52" y2="1037.0" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/><line x1="12" y1="1037.0" x2="52" y2="1037.0" stroke="#1565c0" stroke-width="3.5"/><rect x="25.75" y="1030.75" width="12.5" height="12.5" fill="#1565c0" stroke="#ffffff" stroke-width="4" paint-order="stroke"/>
 <text class="t" x="62" y="1042.0" text-anchor="start">2 Blue</text>
 <rect class="bx" x="170" y="1022" width="140" height="30" rx="6"/>
-<text class="tb" x="240.0" y="1042.5" text-anchor="middle">No</text>
+<text class="tb" x="240.0" y="1042.5" text-anchor="middle">With level 2+</text>
 <line x1="12" y1="1073.0" x2="52" y2="1073.0" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/><line x1="12" y1="1073.0" x2="52" y2="1073.0" stroke="#1c1917" stroke-width="3.5"/><polygon points="32.0,1065.0 40.0,1073.0 32.0,1081.0 24.0,1073.0" fill="#1c1917" stroke="#ffffff" stroke-width="4" paint-order="stroke"/>
 <text class="t" x="62" y="1078.0" text-anchor="start">3 Black</text>
 <rect class="bx" x="170" y="1058" width="140" height="30" rx="6"/>
-<text class="tb" x="240.0" y="1078.5" text-anchor="middle">No</text>
+<text class="tb" x="240.0" y="1078.5" text-anchor="middle">With level 3+</text>
 <line x1="12" y1="1109.0" x2="52" y2="1109.0" stroke="#ffffff" stroke-width="7" stroke-linecap="butt"/><line x1="12" y1="1109.0" x2="52" y2="1109.0" stroke="#c62828" stroke-width="3.5"/><polygon points="25.0,1101.0 33.0,1109.0 25.0,1117.0 17.0,1109.0" fill="#ffffff" stroke="#ffffff" stroke-width="4" paint-order="stroke"/><polygon points="39.0,1101.0 47.0,1109.0 39.0,1117.0 31.0,1109.0" fill="#ffffff" stroke="#ffffff" stroke-width="4" paint-order="stroke"/><polygon points="25.0,1101.0 33.0,1109.0 25.0,1117.0 17.0,1109.0" fill="#c62828"/><polygon points="39.0,1101.0 47.0,1109.0 39.0,1117.0 31.0,1109.0" fill="#c62828"/>
 <text class="t" x="62" y="1114.0" text-anchor="start">4 Red</text>
 <rect class="bx" x="170" y="1094" width="140" height="30" rx="6"/>
-<text class="tb" x="240.0" y="1114.5" text-anchor="middle">No</text>
+<text class="tb" x="240.0" y="1114.5" text-anchor="middle">With level 4</text>
 <text class="t" x="12" y="1148.0" text-anchor="start">Closed to bikes</text>
 <text class="ts" x="12" y="1166.0" text-anchor="start">or unclear access</text>
 <rect class="bx" x="170" y="1130" width="140" height="42" rx="6"/>
@@ -754,12 +818,12 @@ bikes are allowed is closed. The panel shows both, where mapped <span class="cit
 <rect class="bxa" x="10" y="1222" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="1244.5" text-anchor="middle">Unrated: to a point on it</text>
 <text class="ts" x="160.0" y="1264.5" text-anchor="middle">Rated: no, at every level</text>
-<text class="ts" x="10" y="1302" text-anchor="start">Unrated and Green trails: open to the</text>
-<text class="ts" x="10" y="1321" text-anchor="start">off-road ride types and Easy MTB trails.</text>
-<text class="ts" x="10" y="1340" text-anchor="start">Blue, Black, Red: Mountain Bike only.</text>
+<text class="ts" x="10" y="1302" text-anchor="start">Unrated and Green: off-road ride types</text>
+<text class="ts" x="10" y="1321" text-anchor="start">and Easy MTB trails. Blue, Black, Red:</text>
+<text class="ts" x="10" y="1340" text-anchor="start">Mountain Bike, or Surface's MTB levels.</text>
 </svg>
 </div>
-<figcaption>Each level has its own color and its own trail sign along the line, so color is never the only cue. A rating comes from OpenStreetMap's mtb:scale <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span> or IMBA rating <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, whichever is harder. <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span></figcaption>
+<figcaption>Each level has its own color and its own trail sign along the line, so color is never the only cue. A rating comes from OpenStreetMap's mtb:scale <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span> or IMBA rating <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, whichever is harder. Surface's MTB choices are on Default, Trailmaxxing, Group Ride, Fast, Cargo Bike, Novice and Tandem: Easy MTB trails opens unrated and Green trails, and MTB trails up to Level 2, 3 or 4 every trail up to that level. <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span></figcaption>
 </figure>
 <p>Some trails stay closed to every ride type:</p>
 <ul>
@@ -786,7 +850,7 @@ Once you are riding a dirt trail, or your route takes you onto one, every re-rou
 use any dirt trail.
 Pressing Go round on a dirt trail during a ride keeps that ride's re-routes off dirt trails, even
 to a stop on one, until you plan again; a road that only crosses a dirt trail does not count. Rated singletrack (Green and up) stays closed to
-them. This is not on E-bike, Road Bike or Mass Ride, with electric assist or "Keep to roads, not trails" on.</p>
+them. This is not on Road Bike or Mass Ride, or with "Keep to roads, not trails" on.</p>
 
 <h3 id="easy-mtb">Easy MTB trails</h3>
 <p>On Default, Trailmaxxing, Group Ride, Fast, Cargo Bike, Novice and Tandem,
@@ -801,11 +865,9 @@ e-bike map, where no mountain-bike trail is open, so Easy MTB trails are not use
 
 </div></details>
 <h2 id="tap">Tapping a trail</h2>
-<p>Turn on Layers, Trails and terrain, Mountain-bike trails. Trails show from zoom 12; farther out, each trail area has a badge (park name, miles, a bar by difficulty): tap it to zoom in. In the Mountain Bike ride type
-they show at every zoom: below zoom 12 each is one thin solid line in its level's color (Not rated in dark brown),
-with no white edge or trail signs. While they
-show, a small key under the zoom buttons lists each look: Unrated, 1 Green, 2 Blue, 3 Black and
-4 Red. The key is not shown in Go; the Layers sheet has it there.</p>
+<p>Tap a trail to see what it is like: its surface, its difficulty and what that is based on, an
+elevation profile, and which ride types may use it. Trails show with Layers, Trails and terrain,
+Mountain-bike trails.</p>
 <figure id="fig-tap" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 770 240" role="img" aria-labelledby="fig-tap-t fig-tap-d" focusable="false" style="min-width:554px">
@@ -869,6 +931,13 @@ show, a small key under the zoom buttons lists each look: Unrated, 1 Green, 2 Bl
 </figure>
 <details class="more"><summary>More: Tapping a trail</summary>
 <div class="more-body">
+<h3>When trails show</h3>
+<p>Trails show from zoom 12; farther out, each trail area has a badge (park name, miles, a bar by difficulty):
+tap it to zoom in. In the Mountain Bike ride type they show at every zoom: below zoom 12 each is one thin solid
+line in its level's color (Not rated in dark brown), with no white edge or trail signs. While they show, a small
+key under the zoom buttons lists each look: Unrated, 1 Green, 2 Blue, 3 Black and 4 Red. The key is not shown in
+Go; the Layers sheet has it there.</p>
+<h3>What the panel shows</h3>
 
 
 <ul>
@@ -896,14 +965,12 @@ Florida State Parks or Virginia State Parks. A trail is placed by its name or by
 link.</li>
 </ul>
 
+
 </div></details>
 <h2 id="climbs">The Climbs layer</h2>
-<p>The Climbs layer marks every categorized climb on the roads, paths and trails a bike may use, with a
-symbol at its top. The number in the symbol is the climb's category, from 5 (smallest) to 1, then HC
-(the biggest). The shape is how steep it is on average: a circle is gentle (under 4%), a square
-moderate (4% to 7.9%) and a diamond steep (8% or more). The color is what most of the climb is ridden
-on: a road, a paved path with no traffic, gravel or dirt, or a mountain-bike trail. Mountain Goat turns
-the layer on, and its climb search uses the same climbs.</p>
+<p>The Climbs layer marks every categorized climb a bike may ride, with a symbol at its top. The number
+is its category, from 5 (smallest) to 1, then HC (the biggest). The shape shows how steep it is, and the color what
+it is ridden on. Mountain Goat turns the layer on and uses the same climbs.</p>
 <figure id="fig-climbs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 276" role="img" aria-labelledby="fig-climbs-t fig-climbs-d" focusable="false" style="min-width:576px">
@@ -965,7 +1032,7 @@ the layer on, and its climb search uses the same climbs.</p>
 <ul>
 <li><strong>Number:</strong> the category. 5 is a short rise you notice; 3 is a real mountain climb
 for this region.</li>
-<li><strong>Circle, square or diamond:</strong> the average grade over the whole climb. A long gentle
+<li><strong>Circle, square or diamond:</strong> the average grade over the whole climb. A circle is gentle (under 4%), a square moderate (4% to 7.9%) and a diamond steep (8% or more). A long gentle
 climb and a short steep one can share a category, so the shape tells them apart.</li>
 <li><strong>Color by surface:</strong> what more than half the climb is ridden on. A mountain-bike
 trail is checked first, then gravel or dirt, then a paved path with no traffic. Anything else is a
@@ -974,7 +1041,7 @@ road. The color says what bike suits it; it never changes the category.</li>
 the same color. Summit symbols show from zoom 9.</li>
 </ul>
 <h3 id="climb-names">How a climb is named</h3>
-<p>Once the climb list is next rebuilt, each climb is named from OpenStreetMap <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>: by its
+<p>Each climb is named from OpenStreetMap <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>: by its
 roads and, where it has one, the named hill or gap it climbs.</p>
 <ul>
 <li><strong>Roads:</strong> any named road (or route number, such as MD 77) that carries at least a
@@ -1025,8 +1092,7 @@ flat or downhill stretch ends it only past a quarter of the length so far (at le
 at most 1 mi [1.6 km]).</li>
 <li><strong>Gentle ends trimmed:</strong> a near-flat approach is cut off, so a short wall after a long
 flat is listed as the wall.</li>
-<li><strong>Minimums:</strong> at least 0.31 mi [500 m] long and at least 1% on average. Rail trails
-can count. Garmin's minimum grade is 3%.</li>
+<li><strong>Minimums:</strong> at least 0.31 mi [500 m] long, as Garmin's ClimbPro <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>, and at least 1% on average (owner's choice; Garmin's minimum grade is 3%), so rail trails can count.</li>
 </ul>
 <h3>How a climb is rated</h3>
 <p>Climb categories come from bike racing. The Tour de France ranks the climbs on each stage,
@@ -1395,8 +1461,8 @@ the roles above stay the same.</p>
 <thead><tr><th scope="col"></th><th scope="col">Gravel</th><th scope="col">Mountain Goat</th><th scope="col">Mountain Bike</th></tr></thead>
 <tbody>
 <tr><th scope="row">Aims for</th><td>Mixed roads and gravel</td><td>Climbs</td><td>Mountain-bike trails</td></tr>
-<tr><th scope="row">Traffic slider starts</th><td>40</td><td>40</td><td>80</td></tr>
-<tr><th scope="row">Hills slider starts</th><td>8%</td><td>100, seeks climbs</td><td>12%</td></tr>
+<tr><th scope="row">Traffic slider starts</th><td>70</td><td>40</td><td>80</td></tr>
+<tr><th scope="row">Hills slider starts</th><td>0: climbs cost extra above 8%</td><td>100: seeks climbs</td><td>50: climbs cost extra above about 11.5%</td></tr>
 <tr><th scope="row">Unpaved surfaces</th><td>Cost nothing extra</td><td>Cost very little</td><td>Cost nothing extra</td></tr>
 <tr><th scope="row">Trails it may use</th><td>Unrated and Green</td><td>Unrated and Green</td><td>Unrated (as level 2) up to your hardest level</td></tr>
 <tr><th scope="row">Pace for times</th><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails (our default)</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails (our default)</td><td>About 10 mph [16 km/h]; 6.2 mph [10 km/h] on trails</td></tr>
@@ -1404,19 +1470,14 @@ the roles above stay the same.</p>
 </tbody>
 </table>
 </div>
-<p>Paces are only for estimating times.</p>
+<p>Paces are only for estimating times. The hills slider sets the grade past which a climb costs extra effort, in a straight line from 1% at −100 through 8% at 0 to 15% at 100 (owner's choice); on Mountain Goat its right half seeks climbs instead.</p>
 
-<div class="short">
-<p><strong>Note on map data</strong></p>
-<p>Some of this waits for the climb list to be rebuilt. Until then, every climb draws in the road
-color and climbs have no names.</p>
-</div>
 
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
   <li id="ref-1">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale">Key:mtb:scale</a>. CC BY-SA 2.0.</li>
-  <li id="ref-2">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale:imba">Key:mtb:scale:imba</a>. CC BY-SA 2.0. Also: <a href="https://www.imba.com/">IMBA</a>.</li>
+  <li id="ref-2">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:mtb:scale:imba">Key:mtb:scale:imba</a>. CC BY-SA 2.0.</li>
   <li id="ref-3">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:surface">Key:surface</a>. CC BY-SA 2.0. Also: <a href="https://wiki.openstreetmap.org/wiki/Key:smoothness">smoothness</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:width">width</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:trail_visibility">trail_visibility</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:sac_scale">sac_scale</a>.</li>
   <li id="ref-4">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Key:natural">Key:natural</a>. CC BY-SA 2.0. Also: <a href="https://wiki.openstreetmap.org/wiki/Key:mountain_pass">mountain_pass</a>, <a href="https://wiki.openstreetmap.org/wiki/Key:place">place</a>.</li>
   <li id="ref-5">OpenStreetMap wiki. <a href="https://wiki.openstreetmap.org/wiki/Conditional_restrictions">Conditional restrictions</a>. CC BY-SA 2.0.</li>
@@ -1427,6 +1488,7 @@ color and climbs have no names.</p>
   <li id="ref-10">OpenTopoMap. <a href="https://opentopomap.org/">OpenTopoMap (the look only; no style code copied)</a>.</li>
   <li id="ref-11">Valhalla contributors. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a> (3.9.1). MIT.</li>
   <li id="ref-12">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/MTB-TOPO-PLAN.md">Mountain biking, topo and climbs plan</a> (docs/MTB-TOPO-PLAN.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.46.1).</li>
+  <li id="ref-13">International Mountain Bicycling Association. <a href="https://www.imba.com/sites/default/files/resource_1/IMBA_Trail%20Solutions%20Book.pdf">Trail Solutions: IMBA's Guide to Building Sweet Singletrack</a> (Trail Difficulty Rating System, pages 72 to 75, 2004).</li>
 </ol>
 <p class="next">Next: <a href="/about/mass-ride.html">Mass Ride</a></p>
 </main>

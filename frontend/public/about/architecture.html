@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="How RouteMaker is built: the running system, the weekly map rebuild, how a route is planned and how the map is drawn.">
+<meta name="description" content="How RouteMaker is built: the running system, the map rebuild, how a route is planned and how the map is drawn.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Architecture - RouteMaker</title>
 <style>
@@ -140,9 +140,10 @@
 </header>
 <main id="main">
 
-<p class="lead">RouteMaker is a web app backed by one server. A weekly rebuild turns OpenStreetMap and
-public agency data into a rated road network and routing graphs; the app server plans routes on them
-and adds live data such as closures, bikeshare and transit. Everything is open source <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.</p>
+<p class="lead">RouteMaker is a web app on one server. A regular map rebuild turns OpenStreetMap
+and agency data into rated roads and routing graphs; the server plans routes on them and adds live data such as
+closures, bikeshare and transit. Roads are rated by Level of Traffic Stress (LTS): 1 is calmest, 4 busiest. It is all
+open source <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.</p>
 
 <div class="glance">
 <h2 id="glance">At a glance</h2>
@@ -150,7 +151,7 @@ and adds live data such as closures, bikeshare and transit. Everything is open s
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 172" role="img" aria-labelledby="fig-glance-arch-t fig-glance-arch-d" focusable="false" style="min-width:547px">
 <title id="fig-glance-arch-t">Architecture at a glance</title>
-<desc id="fig-glance-arch-d">OpenStreetMap and agency data feed a weekly rebuild, which rates every road and builds the routing graphs and map tiles for one server. The server runs Caddy, Django on PostgreSQL with PostGIS, Valhalla for routing and Photon for search, and reads live feeds for closures, bikeshare and transit. It serves the web app, the Android app and AI assistants through the MCP connector.</desc>
+<desc id="fig-glance-arch-d">OpenStreetMap and agency data feed a map rebuild, which rates every road and builds the routing graphs and map tiles for one server. The server runs a web server, Django on PostgreSQL with PostGIS, Valhalla for routing and Photon for search, and reads live feeds for closures, bikeshare and transit. It serves the web app, the Android app and AI assistants through the MCP connector.</desc>
 <defs><marker id="ah-glance-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="20" width="220" height="50" rx="6"/>
 <text class="tb" x="120.0" y="41.5" text-anchor="middle">OpenStreetMap</text>
@@ -159,12 +160,12 @@ and adds live data such as closures, bikeshare and transit. Everything is open s
 <text class="tb" x="120.0" y="111.5" text-anchor="middle">Live feeds</text>
 <text class="ts" x="120.0" y="127.5" text-anchor="middle">closures, bikeshare, transit</text>
 <rect class="bxa" x="270" y="14" width="220" height="62" rx="6"/>
-<text class="tb" x="380.0" y="33.5" text-anchor="middle">Weekly rebuild</text>
+<text class="tb" x="380.0" y="33.5" text-anchor="middle">Map rebuild</text>
 <text class="ts" x="380.0" y="49.5" text-anchor="middle">rates every road, builds</text>
 <text class="ts" x="380.0" y="65.5" text-anchor="middle">routing graphs and tiles</text>
 <rect class="bxa" x="270" y="96" width="220" height="62" rx="6"/>
 <text class="tb" x="380.0" y="115.5" text-anchor="middle">One server</text>
-<text class="ts" x="380.0" y="131.5" text-anchor="middle">Caddy, Django, PostGIS,</text>
+<text class="ts" x="380.0" y="131.5" text-anchor="middle">Web server, Django, PostGIS,</text>
 <text class="ts" x="380.0" y="147.5" text-anchor="middle">Valhalla, Photon</text>
 <path class="ar" d="M232,45 L268,45" marker-end="url(#ah-glance-arch)"/>
 <path class="ar" d="M232,115 L268,125" marker-end="url(#ah-glance-arch)"/>
@@ -186,14 +187,14 @@ and adds live data such as closures, bikeshare and transit. Everything is open s
 <div class="fig-narrow">
 <svg viewBox="0 0 320 578" role="img" aria-labelledby="fig-glance-arch-n-t fig-glance-arch-n-d" focusable="false">
 <title id="fig-glance-arch-n-t">Architecture at a glance</title>
-<desc id="fig-glance-arch-n-d">OpenStreetMap and agency data feed a weekly rebuild, which rates every road and builds the routing graphs and map tiles for one server. The server runs Caddy, Django on PostgreSQL with PostGIS, Valhalla for routing and Photon for search, and reads live feeds for closures, bikeshare and transit. It serves the web app, the Android app and AI assistants through the MCP connector.</desc>
+<desc id="fig-glance-arch-n-d">OpenStreetMap and agency data feed a map rebuild, which rates every road and builds the routing graphs and map tiles for one server. The server runs a web server, Django on PostgreSQL with PostGIS, Valhalla for routing and Photon for search, and reads live feeds for closures, bikeshare and transit. It serves the web app, the Android app and AI assistants through the MCP connector.</desc>
 <defs><marker id="ah-glance-arch-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="8" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="30.5" text-anchor="middle">OpenStreetMap</text>
 <text class="ts" x="160.0" y="50.5" text-anchor="middle">and agency data</text>
 <path class="ar" d="M160.0,64 L160.0,86" marker-end="url(#ah-glance-arch-n)"/>
 <rect class="bxa" x="10" y="90" width="300" height="74" rx="6"/>
-<text class="tb" x="160.0" y="112.5" text-anchor="middle">Weekly rebuild</text>
+<text class="tb" x="160.0" y="112.5" text-anchor="middle">Map rebuild</text>
 <text class="ts" x="160.0" y="132.5" text-anchor="middle">rates every road, builds</text>
 <text class="ts" x="160.0" y="152.5" text-anchor="middle">routing graphs and tiles</text>
 <path class="ar" d="M70,166 L70,294" marker-end="url(#ah-glance-arch-n)"/>
@@ -205,7 +206,7 @@ and adds live data such as closures, bikeshare and transit. Everything is open s
 <path class="ar" d="M220,280 L220,294" marker-end="url(#ah-glance-arch-n)"/>
 <rect class="bxa" x="10" y="298" width="300" height="74" rx="6"/>
 <text class="tb" x="160.0" y="320.5" text-anchor="middle">One server</text>
-<text class="ts" x="160.0" y="340.5" text-anchor="middle">Caddy, Django, PostGIS,</text>
+<text class="ts" x="160.0" y="340.5" text-anchor="middle">Web server, Django, PostGIS,</text>
 <text class="ts" x="160.0" y="360.5" text-anchor="middle">Valhalla, Photon</text>
 <path class="ar" d="M24,374 L24,543"/>
 <rect class="bx" x="42" y="392" width="268" height="54" rx="6"/>
@@ -227,16 +228,14 @@ and adds live data such as closures, bikeshare and transit. Everything is open s
 <ul>
 <li><strong>Front end:</strong> React and MapLibre in the browser, installable as an app, plus a thin
 Android shell.</li>
-<li><strong>Back end:</strong> Django on PostgreSQL with PostGIS, Valhalla for routing, Photon for place
-search, all behind one Caddy web server.</li>
-<li><strong>Data:</strong> rebuilt weekly from OpenStreetMap and agency data; live feeds read every
-few minutes.</li>
-<li><strong>Privacy:</strong> signed-out plans are never stored; sign-in is through Discord, Google or Apple
-and keeps no token (from Google or Apple only a keyed account number). Usage is counted as anonymous daily
-totals: a day, a tool's name and a number, with no route, place, account or address. Live ride sharing from the app is end-to-end encrypted: phones seal their dots, alerts
-and the leader's path with AES-256-GCM, using a key derived by HKDF-SHA-256 from a secret in the link
-after the #, each value padded to a fixed size so its length says little, and the server holds only
-sealed text, for 2 minutes.</li>
+<li><strong>Back end:</strong> Django on PostgreSQL with PostGIS, Valhalla for routing and Photon for place
+search, behind one web server.</li>
+<li><strong>Data:</strong> a map rebuilt from OpenStreetMap and agency data, weekly when scheduled or by hand;
+live feeds read every few minutes.</li>
+<li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes, or 5 while it looks for a
+calmer route between typed places, and never written to
+disk unless you save or share it. Sign-in keeps no password or token. Live ride sharing is end-to-end encrypted
+(<a href="#apps">how</a>). More: the <a href="/privacy">privacy page</a>.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> How roads are rated: <a href="/about/stress.html">Stress ratings</a>. Planning from Claude or another assistant: <a href="/about/assistants.html">AI assistants</a>. Every data source and license: <a href="/about/acknowledgements.html">Acknowledgements</a>.</p>
 </div>
@@ -245,7 +244,7 @@ sealed text, for 2 minutes.</li>
 <p><strong>On this page</strong></p>
 <ul>
 <li><a href="#runtime">The running system</a></li>
-<li><a href="#rebuild">The weekly rebuild</a></li>
+<li><a href="#rebuild">The map rebuild</a></li>
 <li><a href="#request">Planning a route</a></li>
 <li><a href="#map">Drawing the map</a></li>
 <li><a href="#live">Live data</a></li>
@@ -256,18 +255,21 @@ sealed text, for 2 minutes.</li>
 </nav>
 
 <h2 id="runtime">The running system</h2>
+<p>RouteMaker runs on one computer. A web server answers your browser, an app server plans
+routes, a database holds the map's ratings and your saved routes, and a background worker keeps closures and feeds up
+to date.</p>
 <figure id="fig-runtime" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 960 400" role="img" aria-labelledby="fig-runtime-t fig-runtime-d" focusable="false" style="min-width:600px">
 <title id="fig-runtime-t">The parts of the running system</title>
-<desc id="fig-runtime-d">Your browser or the Android app talks only to the web server, Caddy. Caddy serves the app&#x27;s files, the base map and the contours itself and passes everything else to the app server, Django. The app server asks the Valhalla routers for routes, Photon for place search and the PostGIS database for ratings and saved routes, and reads live data such as bikeshare and transit. A background worker keeps closures and feeds up to date in the database. A weekly rebuild writes a new database table and new router tiles.</desc>
+<desc id="fig-runtime-d">Your browser or the Android app talks only to the web server. It serves the app&#x27;s files, the base map and the contours itself and passes everything else to the app server, Django. The app server asks the Valhalla routers for routes, Photon for place search and the PostGIS database for ratings and saved routes, and reads live data such as bikeshare and transit. A background worker keeps closures and feeds up to date in the database. A map rebuild writes a new database table and new router tiles.</desc>
 <defs><marker id="ah-runtime" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="150" width="150" height="70" rx="6"/>
 <text class="tb" x="85.0" y="181.5" text-anchor="middle">Your browser</text>
 <text class="ts" x="85.0" y="197.5" text-anchor="middle">or the Android app</text>
 <rect class="bx" x="220" y="150" width="140" height="70" rx="6"/>
 <text class="tb" x="290.0" y="181.5" text-anchor="middle">Web server</text>
-<text class="ts" x="290.0" y="197.5" text-anchor="middle">Caddy: TLS, files</text>
+<text class="ts" x="290.0" y="197.5" text-anchor="middle">TLS, files</text>
 <rect class="bxa" x="420" y="150" width="160" height="70" rx="6"/>
 <text class="tb" x="500.0" y="181.5" text-anchor="middle">App server</text>
 <text class="ts" x="500.0" y="197.5" text-anchor="middle">Django + Ninja</text>
@@ -290,8 +292,8 @@ sealed text, for 2 minutes.</li>
 <text class="tb" x="500.0" y="306.5" text-anchor="middle">Live data</text>
 <text class="ts" x="500.0" y="322.5" text-anchor="middle">bikeshare, transit, alerts</text>
 <rect class="bx" x="660" y="330" width="190" height="60" rx="6"/>
-<text class="tb" x="755.0" y="356.5" text-anchor="middle">Weekly rebuild</text>
-<text class="ts" x="755.0" y="372.5" text-anchor="middle">new map every week</text>
+<text class="tb" x="755.0" y="356.5" text-anchor="middle">Map rebuild</text>
+<text class="ts" x="755.0" y="372.5" text-anchor="middle">weekly, or by hand</text>
 <path class="ar" d="M162,185 L218,185" marker-end="url(#ah-runtime)"/>
 <path class="ar" d="M362,185 L418,185" marker-end="url(#ah-runtime)"/>
 <path class="ar" d="M290,148 L290,50 L418,50" marker-end="url(#ah-runtime)"/>
@@ -308,7 +310,7 @@ sealed text, for 2 minutes.</li>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 694" role="img" aria-labelledby="fig-runtime-n-t fig-runtime-n-d" focusable="false">
 <title id="fig-runtime-n-t">The parts of the running system</title>
-<desc id="fig-runtime-n-d">Your browser or the Android app talks only to the web server, Caddy. Caddy serves the app&#x27;s files, the base map and the contours itself and passes everything else to the app server, Django. The app server asks the Valhalla routers for routes, Photon for place search and the PostGIS database for ratings and saved routes, and reads live data such as bikeshare and transit. A background worker keeps closures and feeds up to date in the database. A weekly rebuild writes a new database table and new router tiles.</desc>
+<desc id="fig-runtime-n-d">Your browser or the Android app talks only to the web server. It serves the app&#x27;s files, the base map and the contours itself and passes everything else to the app server, Django. The app server asks the Valhalla routers for routes, Photon for place search and the PostGIS database for ratings and saved routes, and reads live data such as bikeshare and transit. A background worker keeps closures and feeds up to date in the database. A map rebuild writes a new database table and new router tiles.</desc>
 <defs><marker id="ah-runtime-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="30.5" text-anchor="middle">Your browser</text>
@@ -316,7 +318,7 @@ sealed text, for 2 minutes.</li>
 <path class="ar" d="M80,62 L80,86" marker-end="url(#ah-runtime-n)"/>
 <rect class="bx" x="10" y="90" width="140" height="74" rx="6"/>
 <text class="tb" x="80.0" y="112.5" text-anchor="middle">Web server</text>
-<text class="ts" x="80.0" y="132.5" text-anchor="middle">Caddy: TLS,</text>
+<text class="ts" x="80.0" y="132.5" text-anchor="middle">TLS and</text>
 <text class="ts" x="80.0" y="152.5" text-anchor="middle">files</text>
 <rect class="bx" x="170" y="90" width="140" height="74" rx="6"/>
 <text class="tb" x="240.0" y="112.5" text-anchor="middle">Static files</text>
@@ -349,8 +351,8 @@ sealed text, for 2 minutes.</li>
 <text class="ts" x="165.0" y="586.5" text-anchor="middle">closures, feeds, backups</text>
 <path class="ar" d="M165,544 L165,520" marker-end="url(#ah-runtime-n)"/>
 <rect class="bx" x="40" y="632" width="250" height="54" rx="6"/>
-<text class="tb" x="165.0" y="654.5" text-anchor="middle">Weekly rebuild</text>
-<text class="ts" x="165.0" y="674.5" text-anchor="middle">new map every week</text>
+<text class="tb" x="165.0" y="654.5" text-anchor="middle">Map rebuild</text>
+<text class="ts" x="165.0" y="674.5" text-anchor="middle">weekly, or by hand</text>
 <path class="ard" d="M290,659 L306,659 L306,293 L292,293" marker-end="url(#ah-runtime-n)"/>
 <path class="ard" d="M306,491 L292,491" marker-end="url(#ah-runtime-n)"/>
 <text class="ts" x="298" y="622" text-anchor="end">new map</text>
@@ -362,22 +364,25 @@ sealed text, for 2 minutes.</li>
 <div class="more-body">
 
 <ul>
-<li><strong>Web server:</strong> Caddy <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span> handles encryption, serves the app's files and
-the map archives, and passes everything else to the app server. It refuses to be framed by other
-sites and sends a strict content security policy.</li>
-<li><strong>App server:</strong> Django and Django Ninja <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>, the planning API, accounts,
-saved and shared routes, and the stress tiles.</li>
-<li><strong>Routers:</strong> one Valhalla <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> process per graph variant (below).</li>
-<li><strong>Database:</strong> PostgreSQL with PostGIS <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>: every rated road segment,
-accounts, saved routes, closures and the job queue.</li>
-<li><strong>Background worker:</strong> Procrastinate <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>, a job queue kept in the same
-database, for closures, feeds, alerts on saved routes and backups.</li>
-<li><strong>Place search:</strong> a self-hosted Photon <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span> index of the region, so searches
-never leave the server.</li>
+<li><strong>Web server:</strong> Caddy <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span> (2.10) in the standard setup (the beta uses nginx). It handles encryption (TLS),
+serves the app's files and the map archives, and passes everything else to the app server. It refuses to be framed
+by other sites and sends a strict content security policy.</li>
+<li><strong>App server:</strong> Django and Django Ninja <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span> under gunicorn: 7 worker processes unless set
+(our default), each request ended at 100 seconds. It holds the planning API, accounts, saved and shared routes, and
+the stress tiles.</li>
+<li><strong>Routers:</strong> Valhalla 3.9.1 <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, one process per graph (table below). Each graph is about
+2.2 GB on disk.</li>
+<li><strong>Database:</strong> PostgreSQL 16 with PostGIS 3.4 <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>: every rated road segment, accounts,
+saved routes, closures and the job queue.</li>
+<li><strong>Background worker:</strong> Procrastinate <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>, a job queue kept in the same database, for
+closures, feeds, alerts on saved routes and backups (4 jobs at once; the rebuild has a worker of its own, one job
+at a time).</li>
+<li><strong>Place search:</strong> a self-hosted Photon <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span> (2.4.0) index of the region, so searches never
+leave the server.</li>
 </ul>
 <div class="table-wrap" tabindex="0" role="region" aria-label="The eight router graphs">
 <table>
-<caption>The eight router graphs</caption>
+<caption>The eight router graphs (LTS: Level of Traffic Stress)</caption>
 <thead><tr><th scope="col">Graph</th><th scope="col">What is different</th><th scope="col">Used by</th></tr></thead>
 <tbody>
 <tr><th scope="row">Standard</th><td>Every legal way, with stress written in</td><td>Most ride types</td></tr>
@@ -393,11 +398,14 @@ never leave the server.</li>
 </div>
 
 </div></details>
-<h2 id="rebuild">The weekly rebuild</h2>
+<h2 id="rebuild">The map rebuild</h2>
+<p>The map is rebuilt from a fresh copy of OpenStreetMap: every road is rated again and new routing maps are made. A
+person checks what changed before the new map goes live, and the one before it is kept in case it must be put
+back.</p>
 <figure id="fig-rebuild" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 900 310" role="img" aria-labelledby="fig-rebuild-t fig-rebuild-d" focusable="false" style="min-width:600px">
-<title id="fig-rebuild-t">The weekly map rebuild</title>
+<title id="fig-rebuild-t">The map rebuild</title>
 <desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="10" width="240" height="58" rx="6"/>
@@ -440,7 +448,7 @@ never leave the server.</li>
 </div>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 664" role="img" aria-labelledby="fig-rebuild-n-t fig-rebuild-n-d" focusable="false">
-<title id="fig-rebuild-n-t">The weekly map rebuild</title>
+<title id="fig-rebuild-n-t">The map rebuild</title>
 <desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="8" width="300" height="50" rx="6"/>
@@ -483,17 +491,26 @@ never leave the server.</li>
 <text class="ts" x="160" y="654" text-anchor="middle">kept for rollback.</text>
 </svg>
 </div>
-<figcaption>The rebuild runs weekly, or on a rented cloud machine when needed <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>, <a href="#ref-3" aria-label="Source 3">3</a>, <a href="#ref-4" aria-label="Source 4">4</a>, <a href="#ref-5" aria-label="Source 5">5</a>)</span>.</figcaption>
+<figcaption>The rebuild runs weekly when scheduled, or by hand, for example on a rented cloud machine <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>, <a href="#ref-3" aria-label="Source 3">3</a>, <a href="#ref-4" aria-label="Source 4">4</a>, <a href="#ref-5" aria-label="Source 5">5</a>)</span>.</figcaption>
 </figure>
-<details class="more"><summary>More: The weekly rebuild</summary>
+<details class="more"><summary>More: The map rebuild</summary>
 <div class="more-body">
 
 <p>The rebuild downloads OpenStreetMap extracts <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>, merges and clips them to the coverage
 area with Osmium <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, and converts USGS elevation <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> into the height files Valhalla
 reads. It then rates every road (see <a href="/about/stress.html#which-rating">Which rating
 wins</a>), writes the levels into the map data with a Lua script that Valhalla's graph builder runs, and
-builds each router graph. A new map goes live only after a report of every rating that changed, by
-county, has been checked; the old map is kept so a bad build can be rolled back.</p>
+builds each router graph.</p>
+<ul>
+<li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
+and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in.</li>
+<li><strong>Checks that stop it.</strong> Before the swap, automatic checks fail the build if a reference busy
+street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if a rating rule is
+broken, or if the router tiles cannot be read back. Then a report of every rating that changed, totaled by county,
+is read by a person; that report has no automatic threshold.</li>
+<li><strong>Rollback.</strong> Two full map sets are kept: the live one and the one before it (our default), so a
+bad build can be put back.</li>
+</ul>
 <figure id="fig-time" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 860 95" role="img" aria-labelledby="fig-time-t fig-time-d" focusable="false" style="min-width:600px">
@@ -534,16 +551,19 @@ county, has been checked; the old map is kept so a bad build can be rolled back.
 rebuild). Each router graph is about 2.2 GB on disk, 17.2 GB for all eight.</figcaption>
 </figure>
 <p>The base map, contour lines, place search index and transit timetables are refreshed on their own,
-less often. Contours are drawn every 20 to 1,000 ft [6 to 305 m], by zoom, from USGS 1/3 arc-second
+less often. Contours are drawn every 20 to 1,000 ft [6 to 305 m], by zoom (our default), from USGS 1/3 arc-second
 elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14">14</a>)</span>.</p>
 
 </div></details>
 <h2 id="request">Planning a route</h2>
+<p>When you ask for a route, the server asks the router for a path, looks up how stressful
+each road on it is, and, for a calm ride, tries again around the worst parts. The answer is held in memory for a
+couple of minutes, so Undo is instant, and never written to disk.</p>
 <figure id="fig-request" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 880 475" role="img" aria-labelledby="fig-request-t fig-request-d" focusable="false" style="min-width:600px">
 <title id="fig-request-t">What happens when you plan a route</title>
-<desc id="fig-request-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. The whole plan has a 40-second budget and an answer is cached for 2 minutes.</desc>
+<desc id="fig-request-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory for 2 minutes (5 for a calmer look between typed places).</desc>
 <defs><marker id="ah-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="60" y="22" text-anchor="middle">You</text>
 <line class="grid" x1="60" y1="32" x2="60" y2="470"/>
@@ -569,13 +589,13 @@ elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14"
 <text class="t" x="420.0" y="348.5" text-anchor="middle">5. score, pick, write cues</text>
 <path class="ard" d="M420,395 L234,395" marker-end="url(#ah-request)"/><text class="ts" x="327.0" y="391.0" text-anchor="middle">route, stress breakdown, cues</text>
 <path class="ard" d="M230,420 L64,420" marker-end="url(#ah-request)"/><text class="ts" x="147.0" y="416.0" text-anchor="middle">shown on the map</text>
-<text class="ts" x="430" y="460" text-anchor="middle">A 40-second budget for the whole plan; an answer is cached for 2 minutes.</text>
+<text class="ts" x="430" y="460" text-anchor="middle">A 40 s budget (up to 90 s on long rides); answers held in memory 2 min.</text>
 </svg>
 </div>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 704" role="img" aria-labelledby="fig-request-n-t fig-request-n-d" focusable="false">
 <title id="fig-request-n-t">What happens when you plan a route</title>
-<desc id="fig-request-n-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. The whole plan has a 40-second budget and an answer is cached for 2 minutes.</desc>
+<desc id="fig-request-n-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory for 2 minutes (5 for a calmer look between typed places).</desc>
 <defs><marker id="ah-request-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="26" y="18" text-anchor="middle">You</text>
 <text class="tb" x="86" y="38" text-anchor="middle">Web server</text>
@@ -615,41 +635,64 @@ elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14"
 <path class="ard" d="M150,594 L90,594" marker-end="url(#ah-request-n)"/>
 <text class="ts" x="65.6" y="624" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">shown on the map</text>
 <path class="ard" d="M86,636 L30,636" marker-end="url(#ah-request-n)"/>
-<text class="ts" x="160" y="674" text-anchor="middle">A 40-second budget for the whole plan;</text>
-<text class="ts" x="160" y="693" text-anchor="middle">an answer is cached for 2 minutes.</text>
+<text class="ts" x="160" y="674" text-anchor="middle">A 40 s budget (90 s for long rides);</text>
+<text class="ts" x="160" y="693" text-anchor="middle">answers held in memory 2 minutes.</text>
 </svg>
 </div>
-<figcaption>Solid arrows are requests; dashed arrows are answers. Signed-out plans are never stored.</figcaption>
+<figcaption>Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes (5 for a calmer look between typed places) and never written to disk unless you save or share it.</figcaption>
 </figure>
 <details class="more"><summary>More: Planning a route</summary>
 <div class="more-body">
 
-<p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot
-slow everyone else. The calm search runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the
-top of the traffic slider is refined leg by leg past 19 mi [30 km], long rides over 93 mi [150 km] included. If the calmer-route search runs
-out of time or skips a long trip, the route shows at once and the search goes on when the planner is free; a calmer route
-found is offered with one button. Nothing is kept past 2 minutes (5 when every point is a searched or picked place, not
-your location or Home). A route can have
-2 to 25
-points; very long plans over 93 mi [150 km] ask for confirmation when signed out. A long leg is rated along its whole
-length where the router can trace it; a part it cannot read is said under the route ("... of this route could not
-be read for traffic stress"). The app gives a route request 105 seconds, just over the server's own limit of 100 (a long ride at
-Trailmaxxing's top may plan for a minute and a half), then says "The request did
-not get through. Check your connection and try again."; Cancel stops it at once. During a ride, a Detour search,
-the dock list and the search box give up after 20 seconds the same way.</p>
-<p>A plan's answer is kept for up to 2 minutes, as a "From my location" start is a live location (not at all
-for Bikeshare or transit, whose answers are live, or Walk, planned as transit is, or Run, planned by its own planner), so asking
-for the same route again (Undo, or opening it again) is answered at once. On the beta server the app server's workers share these answers through a small
-memcached kept only in memory (48 MB of answers); if it is down or slow, the route is simply planned again.
-Each worker also keeps the router's own answers to the questions a plan asks it, up to 8 MB for 2 minutes, in its
-memory only and never on disk, so a repeat plan (a slider nudge, Undo, Go's full plan after its quick one) asks the
-router less. When
-you change a plan in Go after its first route is shown but while its full plan is still being worked out, the app
-cancels that full plan (<code>/api/route/cancel</code>): the server stops it at its next call to the router, and
-the new plan goes without waiting for it to finish.</p>
+<p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot slow
+everyone else <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Planning limits">
+<table>
+<caption>Planning limits</caption>
+<thead><tr><th scope="col">Limit</th><th scope="col">Value</th><th scope="col">Source of the number</th></tr></thead>
+<tbody>
+<tr><th scope="row">Points in a route</th><td>2 to 200 (Best order up to 25)</td><td>Our default: a guard against
+abuse; what binds a rider is the span below</td></tr>
+<tr><th scope="row">Span</th><td>124 mi [200 km] of straight lines between points; over 93 mi [150 km] asks to
+confirm when signed out</td><td>Our default</td></tr>
+<tr><th scope="row">Plan budget</th><td>40 s; 50 s past 93 mi [150 km]; 90 s for Trailmaxxing at the top of the
+traffic slider past 93 mi</td><td>40 s our default; 50 s owner's choice; 90 s our default, unmeasured</td></tr>
+<tr><th scope="row">One router call</th><td>35 s at most (45 s on a long ride)</td><td>Measured: a loaded host's
+longest calls took 21 to 44 s</td></tr>
+<tr><th scope="row">Server's hard stop</th><td>100 s (gunicorn), ten seconds past the longest budget</td><td>Our
+default</td></tr>
+<tr><th scope="row">Calm search</th><td>Up to five rounds; on a trip in one piece up to 37 mi [60 km]; leg by leg
+past 19 mi [30 km] only for Trailmaxxing at the top of the slider</td><td>Our default</td></tr>
+<tr><th scope="row">Plans</th><td>60 a minute per account, or per address when signed out; a request of more than 25 points counts as one plan per 25;
+one long ride at a time on the whole server</td><td>Our default</td></tr>
+<tr><th scope="row">App's wait</th><td>105 s for a plan, then "The request did not get through. Check your
+connection and try again."; 20 s for a Detour, the dock list and search during a ride</td><td>Our default</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Later look.</strong> If the calm search runs out of time or skips a long trip, the route shows at once
+and the search goes on when the planner is free; a calmer route found is offered with one button. On a trip over
+about 19 mi [30 km] it first tries a few calm corridors, such as long trails, and stops while others are planning.
+Plan lists any other corridor that works to choose from. When the planner is busy, a long trip waits behind shorter
+ones.</li>
+<li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes (5 for the
+later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
+opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
+share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. Each
+worker also keeps the router's own answers, up to 8 MB for 2 minutes, in its memory only. Nothing of a plan is
+written to disk unless you save or share it.</li>
+<li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
+trace_attributes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>) and reads each road's level from the database. A part it cannot match is said under the
+route ("... of this route could not be read for traffic stress").</li>
+<li><strong>Cancel.</strong> When you change a plan in Go while its full plan is still being worked out, the app
+cancels that plan (<code>/api/route/cancel</code>): the server stops it at its next call to the router.</li>
+</ul>
 
 </div></details>
 <h2 id="map">Drawing the map</h2>
+<p>The map is drawn in your browser in layers: a base map, contour lines, roads colored by
+stress, live closures and docks, and your route on top.</p>
 <figure id="fig-layers" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 720 280" role="img" aria-labelledby="fig-layers-t fig-layers-d" focusable="false" style="min-width:518px">
@@ -706,9 +749,74 @@ the new plan goes without waiting for it to finish.</p>
 stress tile also holds a second layer of the long trails' names, one joined and smoothed line per name, so a name
 has room to fit along it.</figcaption>
 </figure>
+<details class="more"><summary>More: Drawing the map</summary>
+<div class="more-body">
+
+<ul>
+<li><strong>Stress tiles</strong> are Mapbox Vector Tiles <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span> with one layer, drawn by PostGIS's ST_AsMVT
+<span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span> for zooms 7 to 16. Zooms 7 to 11 hold only the long traffic-free trails; from 12 every road is drawn,
+merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
+14 and draws 15 and 16 from it.</li>
+<li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
+browser that has a tile gets "not modified" until the map is rebuilt. Every tile from zoom 7 to 14 over the region is drawn
+ahead after each new map and kept in the database; tiles past 14, asked for only by other clients, are drawn on
+request and kept up to 256 MB, oldest out first (our default).</li>
+<li><strong>Trail names.</strong> Each stress tile holds a second layer of the long trails' names, one joined and
+smoothed line per name, so a name has room to fit along it.</li>
+<li><strong>Base map and contours</strong> are single PMTiles archives <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span> read a piece at a time with HTTP range
+requests, served by the web server.</li>
+</ul>
+
+</div></details>
 
 <h2 id="live">Live data</h2>
 <p>Closures, bikeshare docks, transit and park alerts are read by the server, from every 45 seconds to every 6 hours, and cached, so your browser talks only to RouteMaker.</p>
+<figure id="fig-live-flow" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 160" role="img" aria-labelledby="fig-live-flow-t fig-live-flow-d" focusable="false" style="min-width:547px">
+<title id="fig-live-flow-t">How live data reaches you</title>
+<desc id="fig-live-flow-d">Agencies&#x27; feeds for closures, bikeshare docks, transit, park alerts and weather are read by the RouteMaker server, each on its own schedule from every 45 seconds to every 6 hours, and cached there with any API keys they need. Your browser asks only RouteMaker, never the agencies.</desc>
+<defs><marker id="ah-live-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="10" y="30" width="220" height="92" rx="6"/>
+<text class="tb" x="120.0" y="64.5" text-anchor="middle">Agencies&#x27; feeds</text>
+<text class="ts" x="120.0" y="80.5" text-anchor="middle">closures, docks, transit,</text>
+<text class="ts" x="120.0" y="96.5" text-anchor="middle">park alerts, weather</text>
+<rect class="bxa" x="270" y="30" width="220" height="92" rx="6"/>
+<text class="tb" x="380.0" y="64.5" text-anchor="middle">RouteMaker server</text>
+<text class="ts" x="380.0" y="80.5" text-anchor="middle">reads each on its own clock,</text>
+<text class="ts" x="380.0" y="96.5" text-anchor="middle">45 s to 6 h; keeps any keys</text>
+<rect class="bx" x="530" y="30" width="220" height="92" rx="6"/>
+<text class="tb" x="640.0" y="64.5" text-anchor="middle">Your browser</text>
+<text class="ts" x="640.0" y="80.5" text-anchor="middle">asks RouteMaker only,</text>
+<text class="ts" x="640.0" y="96.5" text-anchor="middle">never the agencies</text>
+<path class="ar" d="M232,76 L266,76" marker-end="url(#ah-live-flow)"/>
+<path class="ar" d="M492,76 L526,76" marker-end="url(#ah-live-flow)"/>
+<text class="ts" x="380" y="146" text-anchor="middle">Keys stay on the server; your browser never contacts an agency.</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 346" role="img" aria-labelledby="fig-live-flow-n-t fig-live-flow-n-d" focusable="false">
+<title id="fig-live-flow-n-t">How live data reaches you</title>
+<desc id="fig-live-flow-n-d">Agencies&#x27; feeds for closures, bikeshare docks, transit, park alerts and weather are read by the RouteMaker server, each on its own schedule from every 45 seconds to every 6 hours, and cached there with any API keys they need. Your browser asks only RouteMaker, never the agencies.</desc>
+<defs><marker id="ah-live-flow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="10" y="10" width="300" height="86" rx="6"/>
+<text class="tb" x="160.0" y="38.5" text-anchor="middle">Agencies&#x27; feeds</text>
+<text class="ts" x="160.0" y="58.5" text-anchor="middle">closures, docks, transit,</text>
+<text class="ts" x="160.0" y="78.5" text-anchor="middle">park alerts, weather</text>
+<rect class="bxa" x="10" y="130" width="300" height="86" rx="6"/>
+<text class="tb" x="160.0" y="158.5" text-anchor="middle">RouteMaker server</text>
+<text class="ts" x="160.0" y="178.5" text-anchor="middle">reads each on its own clock,</text>
+<text class="ts" x="160.0" y="198.5" text-anchor="middle">45 s to 6 h; keeps any keys</text>
+<rect class="bx" x="10" y="250" width="300" height="86" rx="6"/>
+<text class="tb" x="160.0" y="278.5" text-anchor="middle">Your browser</text>
+<text class="ts" x="160.0" y="298.5" text-anchor="middle">asks RouteMaker only,</text>
+<text class="ts" x="160.0" y="318.5" text-anchor="middle">never the agencies</text>
+<path class="ar" d="M160,98 L160,126" marker-end="url(#ah-live-flow-n)"/>
+<path class="ar" d="M160,218 L160,246" marker-end="url(#ah-live-flow-n)"/>
+</svg>
+</div>
+<figcaption>Your browser asks only RouteMaker; the server reads the agencies' feeds.</figcaption>
+</figure>
 <details class="more"><summary>More: Live data</summary>
 <div class="more-body">
 
@@ -717,95 +825,220 @@ has room to fit along it.</figcaption>
 <caption>Live data and how often it is read</caption>
 <thead><tr><th scope="col">Feed</th><th scope="col">Read</th><th scope="col">Used for</th></tr></thead>
 <tbody>
-<tr><th scope="row">Capital Bikeshare (GBFS) <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
+<tr><th scope="row">Capital Bikeshare (GBFS) <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>, <a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span></th><td>About every minute, when shown</td><td>Docks, bikes and e-bikes</td></tr>
-<tr><th scope="row">WMATA <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
+<tr><th scope="row">WMATA <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>, <a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime) <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
-<tr><th scope="row">Maryland and Virginia work zones (WZDx)</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
-<tr><th scope="row">Maryland Road Closure Reporter</th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
+<tr><th scope="row">Maryland and Virginia work zones (WZDx) <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span></th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
+<tr><th scope="row">Maryland Road Closure Reporter <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span></th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
 <tr><th scope="row">Montgomery County DOT road closures</th><td>Every 15 minutes</td><td>Closures on Montgomery County's roads, which it does not post to the state's Reporter</td></tr>
-<tr><th scope="row">MPD</th><td>Every 15 minutes, and hourly by the scheduled agent</td><td>Closures in the District</td></tr>
-<tr><th scope="row">AlertDC</th><td>Every minute, read again only when the page changed (and at least every 15 minutes)</td><td>Closures in the District, police activity and crashes included</td></tr>
-<tr><th scope="row">DDOT project advisories</th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
-<tr><th scope="row">Purple Line construction updates</th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
-<tr><th scope="row">Fairfax County Park Authority park alerts</th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
-<tr><th scope="row">NOVA Parks, the C&amp;O Canal and Anne Arundel trail alerts</th><td>Every hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it
-can place, a day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to the
-owner</td><td>Trail closures in those parks</td></tr>
+<tr><th scope="row">Metropolitan Police Department (MPD) <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 15 minutes, and hourly by the scheduled agent</td><td>Closures in the District</td></tr>
+<tr><th scope="row">AlertDC <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every minute, read again only when the page changed (and at least every 15 minutes)</td><td>Closures in the District, police activity and crashes included</td></tr>
+<tr><th scope="row">DDOT project advisories <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
+<tr><th scope="row">Purple Line construction updates <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span></th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
+<tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
+<tr><th scope="row">About 50 park, trail and county alert pages <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every
+hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
+day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to a reviewer. A page
+is read only while its area is served.</td><td>Trail and park closures, from NOVA Parks, the C&amp;O Canal and
+Montgomery Parks to the Great Allegheny Passage and Southwest Florida's parks</td></tr>
 <tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
 a plan for ice asks; between storms only the storm list</td><td>Descents on plowed DC streets count as
 clear</td></tr>
-<tr><th scope="row">DDOT TOPS permits</th><td>Every hour</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">DDOT ProTrack+ capital projects</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">DC Water active work zones</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">WSSC Water main construction</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">National Park Service alerts</th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
+<tr><th scope="row">DDOT TOPS permits <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span></th><td>Every hour</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DDOT ProTrack+ capital projects <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DC Water active work zones <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">WSSC Water main construction <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">National Park Service alerts <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
 <tr><th scope="row">Transit timetables (GTFS)</th><td>Refreshed about every 45 days</td><td>Scheduled transit times</td></tr>
 </tbody>
 </table>
 </div>
 <p>Feeds are read by the server and cached, so your browser contacts only RouteMaker. Feeds that need a
-key keep it on the server. Street photos from Mapillary are fetched through the server too.</p>
+key keep it on the server. Street photos from Mapillary are fetched through the server too. "When asked" and "when
+shown" mean the server reads the feed only while someone is looking at it.</p>
 
 </div></details>
 <h2 id="apps">Apps, accounts and AI assistants</h2>
-<p>RouteMaker installs as an app, has a thin Android shell for rides, signs in through Discord, Google or Apple without keeping a token, and keeps your data only when you ask it to.</p>
+<p>RouteMaker installs as an app, with a thin Android shell for rides. Sign-in goes through
+Discord, Google or Apple and keeps no token. Your data is kept only when you ask, and other services see the server,
+not you.</p>
 <details class="more"><summary>More: Apps, accounts and AI assistants</summary>
 <div class="more-body">
 
+<h3 id="apps-app">The app</h3>
 <ul>
-<li><strong>Installable app.</strong> The site installs as an app. Its service worker keeps the app's
-own files for offline starts but never caches routes, tiles or account data unless you choose Keep for
-offline on a planned route (up to 10).</li>
-<li><strong>Ride on first use.</strong> Ride mode's code is not in the first download: it loads when a ride starts,
-or in the background once the page is idle. The service worker keeps it with the app's other files, so once the
-app has opened with a signal, rides start offline as before. With neither, Start says the ride needs a connection,
-and you stay where you were.</li>
-<li><strong>Android app.</strong> A thin Capacitor <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span> shell around the site that adds
-background location, a screen wake lock and spoken cues during a ride, and, from its next update, Android's own share sheet for sharing a route or ride.</li>
-<li><strong>Accounts.</strong> Sign-in uses Discord with the narrowest permission (your user id), or, where
-they are set up, Google or Apple through OpenID Connect, asking for nothing past the sign-in itself (Google's
-<code>openid</code> scope; no scope for Apple). RouteMaker exchanges the
-sign-in code once (for Google at oauth2.googleapis.com, for Apple at appleid.apple.com) and keeps no token; from
-Google or Apple it keeps only the account's subject, keyed with HMAC. Sign-in methods links them to one
-account.</li>
+<li><strong>Installable app.</strong> The site installs as an app. Its service worker keeps the app's own files for
+offline starts but never caches routes, tiles or account data unless you choose Keep for offline on a planned route
+(up to 10).</li>
+<li><strong>Ride on first use.</strong> Ride mode's code loads when a ride starts, or in the background once the page
+is idle, and is then kept with the app's other files, so rides start offline. With neither, Start says the ride
+needs a connection.</li>
+<li><strong>Android app.</strong> A thin Capacitor <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span> shell around the site that adds background location, a
+screen wake lock and spoken cues during a ride, a picture-in-picture ride view, a turn card on the lock screen, and
+Android's own share sheet for sharing a route or ride.</li>
+</ul>
+<h3 id="apps-accounts">Accounts and sign-in</h3>
+<ul>
+<li><strong>Discord</strong> sign-in asks only for the <code>identify</code> scope, your user id
+<span class="cite">(<a href="#ref-32" aria-label="Source 32">32</a>)</span>. <strong>Google or Apple</strong>, where set up, use OpenID Connect <span class="cite">(<a href="#ref-31" aria-label="Source 31">31</a>)</span>,
+asking for nothing past the sign-in itself (Google's <code>openid</code> scope; no scope for Apple).</li>
+<li>RouteMaker trades the sign-in code once (for Google at oauth2.googleapis.com, for Apple at appleid.apple.com)
+and keeps no token. From Google or Apple it keeps only the account's subject identifier, keyed with HMAC
+<span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span>, so the stored value is not the provider's id. Sign-in methods links them to one account.</li>
 <li><strong>Usage totals.</strong> The server adds one to a daily count per tool used (routes planned, searches,
 rides started, connector tools): each row is a day, a tool's name and a number, with no route, place, account,
 internet address or time of day. Connector calls marked as tests and ride links are not counted.</li>
-<li><strong>Garmin and Wahoo.</strong> When you connect Garmin or Wahoo in Settings, Account, the server
-keeps that service's sign-in token, encrypted under a key that is never in the database. It contacts
-Garmin (diauth.garmin.com to sign in and renew the token, apis.garmin.com for the rest) or api.wahooligan.com only to send the routes you choose, read your account number once, and end the
-connection when you disconnect or delete your account. Deleting your account also removes from Wahoo up to 100 routes RouteMaker sent there.</li>
-<li><strong>Weather.</strong> For the weather along a route, your browser sends this server a few points on the
-line still to ride or, in Roam, where you are. The server rounds each to 0.01 degree, about 0.7 mi [1.1 km], and asks api.weather.gov (the
-National Weather Service's alerts) and api.open-meteo.com (Open-Meteo's rain, thunderstorm and wind forecast) about the rounded points,
-so they see this server, never you. It keeps the answers 2 minutes in memory, logs no point and writes
-nothing. For Ride weather it also gets the line every 0.25 mi [400 m]; the server asks api.tidesandcurrents.noaa.gov
-(NOAA CO-OPS) for the nearest station's tides by station id only, keeps the station list a day and each station's tides
-6 hours, and leaves tides out if NOAA takes over 3 seconds.</li>
+</ul>
+<h3 id="apps-kept">What the server keeps, and for how long</h3>
+<figure id="fig-who-sees" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 254" role="img" aria-labelledby="fig-who-sees-t fig-who-sees-d" focusable="false" style="min-width:547px">
+<title id="fig-who-sees-t">Who sees what</title>
+<desc id="fig-who-sees-d">Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places); it keeps saved and shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station&#x27;s id, the street photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or Apple your sign-in.</desc>
+<defs><marker id="ah-who-sees" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="tb" x="115" y="20" text-anchor="middle">Your phone or browser</text>
+<text class="tb" x="380" y="20" text-anchor="middle">RouteMaker server</text>
+<text class="tb" x="645" y="20" text-anchor="middle">Other services</text>
+<rect class="bx" x="10" y="32" width="210" height="100" rx="6"/>
+<text class="tb" x="115.0" y="70.5" text-anchor="middle">Holds</text>
+<text class="ts" x="115.0" y="86.5" text-anchor="middle">your settings, Home,</text>
+<text class="ts" x="115.0" y="102.5" text-anchor="middle">kept routes, ride keys</text>
+<rect class="bxa" x="275" y="32" width="210" height="100" rx="6"/>
+<text class="tb" x="380.0" y="70.5" text-anchor="middle">Sees while planning</text>
+<text class="ts" x="380.0" y="86.5" text-anchor="middle">the points you send;</text>
+<text class="ts" x="380.0" y="102.5" text-anchor="middle">answers in memory 2 min</text>
+<rect class="bxa" x="275" y="142" width="210" height="100" rx="6"/>
+<text class="tb" x="380.0" y="180.5" text-anchor="middle">Keeps when you ask</text>
+<text class="ts" x="380.0" y="196.5" text-anchor="middle">saved and shared routes;</text>
+<text class="ts" x="380.0" y="212.5" text-anchor="middle">sealed ride text 2 min</text>
+<path class="ar" d="M222,82 L271,82" marker-end="url(#ah-who-sees)"/>
+<rect class="bx" x="540" y="32" width="210" height="38" rx="6"/>
+<text class="tb" x="645.0" y="48.0" text-anchor="middle">Weather services</text>
+<text class="ts" x="645.0" y="63.0" text-anchor="middle">points rounded to 0.7 mi</text>
+<path class="ar" d="M487,120 L536,51" marker-end="url(#ah-who-sees)"/>
+<rect class="bx" x="540" y="76" width="210" height="38" rx="6"/>
+<text class="tb" x="645.0" y="92.0" text-anchor="middle">NOAA tides</text>
+<text class="ts" x="645.0" y="107.0" text-anchor="middle">a station id</text>
+<path class="ar" d="M487,120 L536,95" marker-end="url(#ah-who-sees)"/>
+<rect class="bx" x="540" y="120" width="210" height="38" rx="6"/>
+<text class="tb" x="645.0" y="136.0" text-anchor="middle">Street photos</text>
+<text class="ts" x="645.0" y="151.0" text-anchor="middle">a box around a road</text>
+<path class="ar" d="M487,120 L536,139" marker-end="url(#ah-who-sees)"/>
+<rect class="bx" x="540" y="164" width="210" height="38" rx="6"/>
+<text class="tb" x="645.0" y="180.0" text-anchor="middle">Garmin or Wahoo</text>
+<text class="ts" x="645.0" y="195.0" text-anchor="middle">routes you choose to send</text>
+<path class="ar" d="M487,120 L536,183" marker-end="url(#ah-who-sees)"/>
+<rect class="bx" x="540" y="208" width="210" height="38" rx="6"/>
+<text class="tb" x="645.0" y="224.0" text-anchor="middle">Discord, Google, Apple</text>
+<text class="ts" x="645.0" y="239.0" text-anchor="middle">your sign-in, once</text>
+<path class="ar" d="M487,120 L536,227" marker-end="url(#ah-who-sees)"/>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 676" role="img" aria-labelledby="fig-who-sees-n-t fig-who-sees-n-d" focusable="false">
+<title id="fig-who-sees-n-t">Who sees what</title>
+<desc id="fig-who-sees-n-d">Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places); it keeps saved and shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station&#x27;s id, the street photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or Apple your sign-in.</desc>
+<defs><marker id="ah-who-sees-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="tb" x="10" y="22" text-anchor="start">Your phone or browser</text>
+<rect class="bx" x="10" y="32" width="300" height="74" rx="6"/>
+<text class="tb" x="160.0" y="64.5" text-anchor="middle">Holds</text>
+<text class="ts" x="160.0" y="84.5" text-anchor="middle">settings, Home, ride keys</text>
+<path class="ar" d="M160,108 L160,128" marker-end="url(#ah-who-sees-n)"/>
+<text class="tb" x="10" y="148" text-anchor="start">RouteMaker server</text>
+<rect class="bxa" x="10" y="158" width="300" height="74" rx="6"/>
+<text class="tb" x="160.0" y="190.5" text-anchor="middle">Sees while planning</text>
+<text class="ts" x="160.0" y="210.5" text-anchor="middle">points; in memory 2 min</text>
+<rect class="bxa" x="10" y="240" width="300" height="74" rx="6"/>
+<text class="tb" x="160.0" y="272.5" text-anchor="middle">Keeps when you ask</text>
+<text class="ts" x="160.0" y="292.5" text-anchor="middle">saved and shared routes</text>
+<path class="ar" d="M160,316 L160,336" marker-end="url(#ah-who-sees-n)"/>
+<text class="tb" x="10" y="356" text-anchor="start">Other services</text>
+<rect class="bx" x="10" y="366" width="300" height="56" rx="6"/>
+<text class="tb" x="160.0" y="389.5" text-anchor="middle">Weather services</text>
+<text class="ts" x="160.0" y="409.5" text-anchor="middle">points rounded to 0.7 mi</text>
+<rect class="bx" x="10" y="428" width="300" height="56" rx="6"/>
+<text class="tb" x="160.0" y="451.5" text-anchor="middle">NOAA tides</text>
+<text class="ts" x="160.0" y="471.5" text-anchor="middle">a station id</text>
+<rect class="bx" x="10" y="490" width="300" height="56" rx="6"/>
+<text class="tb" x="160.0" y="513.5" text-anchor="middle">Street photos</text>
+<text class="ts" x="160.0" y="533.5" text-anchor="middle">a box around a road</text>
+<rect class="bx" x="10" y="552" width="300" height="56" rx="6"/>
+<text class="tb" x="160.0" y="575.5" text-anchor="middle">Garmin or Wahoo</text>
+<text class="ts" x="160.0" y="595.5" text-anchor="middle">routes you choose to send</text>
+<rect class="bx" x="10" y="614" width="300" height="56" rx="6"/>
+<text class="tb" x="160.0" y="637.5" text-anchor="middle">Discord, Google, Apple</text>
+<text class="ts" x="160.0" y="657.5" text-anchor="middle">your sign-in, once</text>
+</svg>
+</div>
+<figcaption>What each part sees. The other services see RouteMaker's server, not you, except for sign-in, which you do in their own page.</figcaption>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="What the server keeps">
+<table>
+<caption>What the server keeps</caption>
+<thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">How long</th><th scope="col">Source of the number</th></tr></thead>
+<tbody>
+<tr><th scope="row">A plan's answer</th><td>Memory only</td><td>2 min (5 for the later look between typed places);
+Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Weather and street-photo answers</th><td>Memory only, by rounded point or road</td><td>2 min</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Live ride dots, alerts and paths, sealed</th><td>Memory only</td><td>2 min</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Tide stations and tides</th><td>Memory, by station</td><td>Station list a day; tides 6 h</td><td>Our default</td></tr>
+<tr><th scope="row">An AI assistant's drafts</th><td>Database</td><td>7 days</td><td>Our default</td></tr>
+<tr><th scope="row">Shared route</th><td>Database</td><td>1 year after last opened, unless a signed-in sharer picks
+Permanently or a date</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Saved routes and settings</th><td>Database</td><td>Until you delete them or your account</td><td>Your choice</td></tr>
+<tr><th scope="row">Snow and ice reports</th><td>Database, no account</td><td>730 days</td><td>Our default</td></tr>
+<tr><th scope="row">Nightly backups</th><td>Server and the operator's own computer, encrypted</td><td>Newest 7</td><td>Our default</td></tr>
+<tr><th scope="row">Copies taken just before an update</th><td>Server, not encrypted</td><td>At most 6.5 days</td><td>Our default</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
 <li><strong>Snow and ice reports.</strong> A report from Ride (POST /api/winter-reports) is a row of spot (to 5
 decimal places, about 3 ft), day and level, with no account, address or time; 30 an hour per address. The map reads
-the last week's reports by box, spots to 4 places (about 36 ft); the nightly backup task deletes reports older than
-730 days.</li>
+the last week's reports by box, spots to 4 places (about 36 ft).</li>
+<li><strong>Backups</strong> are encrypted with age <span class="cite">(<a href="#ref-28" aria-label="Source 28">28</a>)</span> to the site operator's X25519
+<span class="cite">(<a href="#ref-29" aria-label="Source 29">29</a>)</span> public key. The private key is kept off the server, so the server can write a backup but never
+read one.</li>
+</ul>
+<h3 id="apps-others">Other services the server contacts</h3>
+<ul>
+<li><strong>Weather.</strong> For the weather along a route, your browser sends this server a few points on the line
+still to ride or, in Roam, where you are. The server rounds each to 0.01 degree, about 0.7 mi [1.1 km], and asks the
+National Weather Service <span class="cite">(<a href="#ref-21" aria-label="Source 21">21</a>)</span> (api.weather.gov: alerts, and for Ride weather its point and gridpoint
+forecasts for heat and thunder) and Open-Meteo <span class="cite">(<a href="#ref-22" aria-label="Source 22">22</a>)</span> (rain, thunderstorms and wind) about the rounded
+points, so they see this server, never you. It holds the answers 2 minutes in memory, logs no point and writes
+nothing. For Ride weather it also gets the line every 0.25 mi [400 m] and asks NOAA CO-OPS <span class="cite">(<a href="#ref-23" aria-label="Source 23">23</a>)</span> for
+the nearest station's tides by station id only, and leaves tides out if NOAA takes over 3 seconds.</li>
+<li><strong>Garmin and Wahoo.</strong> When you connect one in Settings, Account, the server keeps that service's
+sign-in token, encrypted under a key that is never in the database. It contacts Garmin (diauth.garmin.com to sign in
+and renew the token, apis.garmin.com for the rest) or api.wahooligan.com only to send the routes you choose, read your
+account number once, and end the connection when you disconnect or delete your account. Deleting your account also
+removes from Wahoo up to 100 routes RouteMaker sent there.</li>
+<li><strong>Street photos</strong> from Mapillary are fetched through the server by a box around the road, so
+Mapillary sees the server, not you.</li>
+</ul>
+<h3 id="apps-pages">Featured routes, Network and advocacy, sharing</h3>
+<ul>
 <li><strong>Featured routes.</strong> Each post, at /routes/ and its name, is a page the server makes whole, so it
 reads without JavaScript and link previews see it; a script, /post.js, then draws the live map and charts and turns on
 Send to Garmin and Send to Wahoo. A post's route is copied when it is written and kept permanently, owned by no
 account; a route that starts, ends or stops near its author's Home is refused. For a post's link picture, an admin's
-browser draws the post's map at 1200 by 630 pixels and sends it to the server. Nothing about the reader is kept:
-the pages are the same for every reader.</li>
+browser draws the post's map at 1200 by 630 pixels and sends it to the server. Nothing about the reader is kept: the
+pages are the same for every reader.</li>
 <li><strong>Network and advocacy.</strong> A second blog, at /network/, for analyses of the bike network grouped by
-region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server as Featured routes' are and read
-without JavaScript; a script then draws the headline map and turns the places into cards that open beside it. Each post's maps and charts are kept as PNG or JPEG with only what draws the picture, and its data files
-(CSV, GeoJSON or JSON) download as they were sent.</li>
-<li><strong>Sharing.</strong> A shared route stores the exact line under a random link, kept for a year
-after it was last opened, unless a signed-in sharer picks Permanently or a date; a signed-out link always
-gets the year. Where the route starts, ends or stops near Home, its preview image leaves out the route and pins inside Home's circle and keeps the map there.</li>
-<li><strong>Live ride sharing.</strong> Share ride, Share live, Group Ride and Mass Ride links from the app are
-end-to-end encrypted: the server passes on sealed dots, alerts and the leader's path and, except where it keeps the
-key (below), cannot read them. Nothing
-about the method is secret; only the key is.
-<details class="more"><summary>How the encryption works (technical details)</summary>
-<div class="more-body">
+region, with an Atom feed at /network/feed.xml. Its pages are made whole by the server and read without JavaScript;
+a script then draws the headline map and turns the places into cards. Each post's maps and charts are kept as PNG or
+JPEG with only what draws the picture; a figure can also be drawn live from one of the post's data files, with a
+switch back to the picture. Data files (CSV, GeoJSON or JSON) download as they were sent.</li>
+<li><strong>Sharing.</strong> A shared route stores the exact line under a random link. Where the route starts, ends
+or stops near Home, its preview image leaves out the route and pins inside Home's circle and keeps the map
+there.</li>
+</ul>
+<h3 id="apps-ride">Live ride sharing</h3>
+<p>Share ride, Share live, Group Ride and Mass Ride links from the app are end-to-end encrypted: the server passes on
+sealed dots, alerts and the leader's path and, except where it keeps the key (below), cannot read them. Nothing about
+the method is secret; only the key is <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span>.</p>
 <figure id="fig-ride-seal" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 528" role="img" aria-labelledby="fig-ride-seal-t fig-ride-seal-d" focusable="false" style="min-width:547px">
@@ -943,66 +1176,59 @@ about the method is secret; only the key is.
 </figure>
 <ul>
 <li><strong>The key</strong> is 16 random bytes from the browser's cryptographic random source
-(<code>crypto.getRandomValues</code>), or from the server's (Python's <code>secrets</code> module) for a ride
-post's link, written as 22 base64url characters in the link's fragment as <code>k=</code>. An older link's 32-byte,
-43-character key still works. Every ride link carries one. A browser never sends the fragment, the part after #,
-to any server.</li>
-<li><strong>Derivation.</strong> HKDF with SHA-256 (salt "routemaker ride seal v1") derives two things from the key:
-with info "ride id", 256 bits written as 64 hex digits, the name the server knows the live ride by; with info
-"ride key", a 256-bit AES-GCM key that the browser keeps non-extractable (Web Crypto). The ride id cannot be turned
-back into the key.</li>
+(<code>crypto.getRandomValues</code> <span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span>), or from the server's (Python's <code>secrets</code>
+module) for a ride post's link, written as 22 base64url characters in the link's fragment as <code>k=</code>. An
+older link's 32-byte, 43-character key still works. A browser never sends the fragment, the part after #, to any
+server <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>)</span>.</li>
+<li><strong>Derivation.</strong> HKDF with SHA-256 <span class="cite">(<a href="#ref-24" aria-label="Source 24">24</a>)</span> (salt "routemaker ride seal v1") derives two
+things from the key: with info "ride id", 256 bits written as 64 hex digits, the name the server knows the live ride
+by; with info "ride key", a 256-bit AES-GCM key that the browser keeps non-extractable (Web Crypto
+<span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span>). The ride id cannot be turned back into the key.</li>
 <li><strong>Sealing.</strong> Each dot, alert and leader path is written as JSON and padded with spaces to a whole
 number of 128 bytes (a dot), 512 bytes (an alert) or 4,096 bytes (a path), so its size gives away neither a role, an
-alert's kind nor the length of its words. It is then encrypted with AES-256-GCM under a fresh random 12-byte nonce,
-with its kind and the ride id bound in as associated data, so a dot cannot pass as an alert, nor one ride's data as
-another's. What is sent is the nonce, the ciphertext and GCM's 128-bit tag, in base64url.</li>
-<li><strong>Positions.</strong> Each phone sends its position as its GPS measures it, to 6 decimal places of a
-degree (about 4 in [0.1 m]), sealed, and an alert's spot the same way; a leader's route and ridden path go to 5
-decimal places (about 3 ft [1 m]), at most 600 points each. A phone sends nothing outside the map's area, and
-merges matching alerts as it reads them. The server refuses a position or alert that is not sealed.</li>
+alert's kind nor the length of its words. It is then encrypted with AES-256-GCM <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span> under a fresh
+random 12-byte nonce, with its kind and the ride id bound in as associated data, so a dot cannot pass as an alert,
+nor one ride's data as another's. What is sent is the nonce, the ciphertext and GCM's 128-bit tag, in base64url.</li>
+<li><strong>Positions.</strong> Each phone sends its position as its GPS measures it, to 6 decimal places of a degree
+(about 4 in [0.1 m]), sealed, and an alert's spot the same way; a leader's route and ridden path go to 5 decimal
+places (about 3 ft [1 m]), at most 600 points each. A phone sends nothing outside the map's area. The server refuses
+a position or alert that is not sealed, and holds sealed text for 2 minutes, in memory only.</li>
 <li><strong>Who is who.</strong> Each phone posts under its own random code for the ride (16 random bytes). A
-leader's link also carries <code>lead=</code>, the first 16 bytes of the SHA-256 of the leader's code as 22
-base64url characters (the phone sends the server the same 16 bytes as 32 hex digits), so riders can tell which dot
-is the leader's; only the leader's phone, which holds the code, can post as that dot.</li>
+leader's link also carries <code>lead=</code>, the first 16 bytes of the SHA-256 of the leader's code as 22 base64url
+characters, so riders can tell which dot is the leader's; only the leader's phone, which holds the code, can post as
+that dot.</li>
 <li><strong>What the server still sees:</strong> the ride id, each phone's random code, when and how often phones
 send and ask, the padded sizes, each dot's age and which one is the leader's, and the internet address a request
-comes from, as for any page. It cannot read a dot, an alert or the leader's live path, except on a ride whose key
-it made or was given and keeps: a ride post's Group or Mass Ride link, and a ride link an AI assistant app planned or
-opened (kept with that app's draft). A Share ride or Share live link is also a shared route, so its planned line is kept on
-the server like any shared link.</li>
-<li><strong>Backups.</strong> Nightly database backups are encrypted with age to the owner's X25519 public key. The
-private key is kept on the owner's computer, not on the server, so the server can write a backup but never read
-one. A copy of each encrypted backup is also kept on the owner's computer, the newest seven, as on the server. The
-copies taken just before RouteMaker is updated are not encrypted; they stay on the server for at most 6.5 days.</li>
-<li>The ride encryption is <code>frontend/src/lib/rideSeal.ts</code> in the open source repository, for anyone to
-check.</li>
+comes from, as for any page. It cannot read a dot, an alert or the leader's live path, except on a ride whose key it
+made or was given and keeps: a ride post's Group or Mass Ride link, and a ride link an AI assistant app planned or
+opened (kept with that app's draft). A Share ride link, or Share live from a ride (not from Roam), is also a shared
+route, so its planned line is kept on the server like any shared link.</li>
 </ul>
-</div></details></li>
-<li><strong>AI assistants.</strong> RouteMaker has a Model Context Protocol <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span> server, so an AI
-assistant can find places and plan and revise routes. Through the site's connector, after you sign
-in, it can save routes to your account, and Settings, Account, lists each connected assistant with a Disconnect
-button; instance admins can also have it draft Featured routes posts. Run on your own computer, the
-server plans and writes GPX files only. The connector shows a route map and graphs in apps that support MCP
-Apps, and draws route pictures and cue images. See <a href="/about/assistants.html">AI
-assistants</a>.</li>
-</ul>
+<h3 id="apps-ai">AI assistants</h3>
+<p>RouteMaker has a Model Context Protocol <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span> server, so an AI assistant can find places and plan and revise
+routes. Through the site's connector, after you sign in, it can save routes to your account, and Settings, Account,
+lists each connected assistant with a Disconnect button; site admins can also have it draft posts. Run on your own
+computer, the server plans and writes GPX files only. See <a href="/about/assistants.html">AI assistants</a>.</p>
 
 </div></details>
 <h2 id="quality">Accessibility and testing</h2>
-<p>Accessibility is a requirement: WCAG 2.2 AA outside the map and a non-map way to do everything. Thousands of automated tests and reference routes guard each release.</p>
+<p>Accessibility is a requirement: WCAG 2.2 AA, the web's accessibility standard, outside the map, and a non-map way
+to do everything. Thousands of automated tests guard each release.</p>
 <details class="more"><summary>More: Accessibility and testing</summary>
 <div class="more-body">
 
 <ul>
-<li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span> for
-everything outside the map canvas, nothing shown by color alone, and a non-map way to do every
-route-shaping action. Screen-reader users and blind stokers on tandems are part of the intended
-audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests:</strong> thousands of Python tests run against a real PostGIS database, frontend
-tests run in Node, and a browser check drives the app in Chromium for focus order, contrast and
-screen-reader names. Reference routes are the quality bar for routing changes.</li>
-<li><strong>Releases</strong> ship on release branches, are tested as a whole, and are tagged. Each
-release has short rider-facing notes.</li>
+<li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span> for everything outside the
+map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
+blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
+<li><strong>Tests</strong> (counted on this release's code): about 14,000 Python tests, run against a real PostGIS
+database, and about 5,000 front-end tests in some 450 files, run in Node. A browser check drives the app in Chromium
+(through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
+<li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
+release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>. It reports;
+it does not block a release on its own.</li>
+<li><strong>Releases</strong> ship on release branches, are tested as a whole, and are tagged. Each release has
+short rider-facing notes.</li>
 </ul>
 
 </div></details>
@@ -1028,6 +1254,32 @@ release has short rider-facing notes.</li>
   <li id="ref-18">MobilityData. <a href="https://gtfs.org/">GTFS: static and realtime transit data</a>.</li>
   <li id="ref-19">MobilityData. <a href="https://gbfs.org/">General Bikeshare Feed Specification</a>.</li>
   <li id="ref-20">POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>.</li>
+  <li id="ref-21">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
+  <li id="ref-22">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
+  <li id="ref-23">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
+  <li id="ref-24">Krawczyk and Eronen. <a href="https://www.rfc-editor.org/rfc/rfc5869">HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</a> (RFC 5869, 2010). IETF.</li>
+  <li id="ref-25">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
+  <li id="ref-26">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
+  <li id="ref-27">Berners-Lee, Fielding and Masinter. <a href="https://www.rfc-editor.org/rfc/rfc3986#section-3.5">Uniform Resource Identifier (URI): Generic Syntax</a> (RFC 3986, section 3.5, 2005). IETF.</li>
+  <li id="ref-28">C2SP. <a href="https://github.com/C2SP/C2SP/blob/main/age.md">age: file encryption format</a> (v1).</li>
+  <li id="ref-29">Langley, Hamburg and Turner. <a href="https://www.rfc-editor.org/rfc/rfc7748">Elliptic Curves for Security</a> (RFC 7748, 2016). IETF.</li>
+  <li id="ref-30">Krawczyk, Bellare and Canetti. <a href="https://www.rfc-editor.org/rfc/rfc2104">HMAC: Keyed-Hashing for Message Authentication</a> (RFC 2104, 1997). IETF.</li>
+  <li id="ref-31">Sakimura, Bradley, Jones, de Medeiros and Mortimore. <a href="https://openid.net/specs/openid-connect-core-1_0.html">OpenID Connect Core 1.0 incorporating errata set 2</a> (2023). OpenID Foundation.</li>
+  <li id="ref-32">Discord. <a href="https://docs.discord.com/developers/topics/oauth2">OAuth2: scopes</a>. Discord Developer Documentation.</li>
+  <li id="ref-33">WMATA. <a href="https://developer.wmata.com/">Developer API and static GTFS</a>. WMATA Transit Data Terms of Use. Also: <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html">Bikes on Metrorail</a>, <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html">Bikes on Metrobus</a>.</li>
+  <li id="ref-34">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>.</li>
+  <li id="ref-35">Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement. U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>.</li>
+  <li id="ref-36">Maryland DOT State Highway Administration. <a href="https://data.imap.maryland.gov/datasets/maryland-road-closures">Maryland Road Closures</a>. MD iMAP.</li>
+  <li id="ref-37">Metropolitan Police Department. <a href="https://mpdc.dc.gov/newsroom">Newsroom: traffic advisories</a>. DC Homeland Security and Emergency Management Agency. <a href="https://hsema.dc.gov/">AlertDC</a>. National Park Service. <a href="https://www.nps.gov/subjects/developer/api-documentation.htm">NPS API: alerts</a>. Public domain.</li>
+  <li id="ref-38">District Department of Transportation. <a href="https://projects.ddot.dc.gov/">Project sites: traffic advisories and construction updates</a>.</li>
+  <li id="ref-39">Maryland Transit Administration and Purple Line Transit Partners. <a href="https://purplelinemd.com/updates">Purple Line construction updates</a>.</li>
+  <li id="ref-40">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
+  <li id="ref-41">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
+  <li id="ref-42">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
+  <li id="ref-43">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.46.1).</li>
+  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.46.1).</li>
+  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/refine.py">refine.py</a> (v0.46.1).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.46.1).</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>

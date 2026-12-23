@@ -140,9 +140,9 @@
 </header>
 <main id="main">
 
-<p class="lead">RouteMaker can be used from an AI assistant such as Claude. You describe the ride you
-want in your own words, and the assistant plans it with RouteMaker's own planner, shows you a link to
-look at it in the app, changes it when you ask, and saves it when you say so: to My routes on the web, or as a GPX file on your own computer.</p>
+<p class="lead">Plan RouteMaker routes from an AI assistant such as Claude. Describe the ride in your own
+words. The assistant plans it, sends a link to check it in the app, changes it when you ask, and saves it when you
+say so. Roads are rated by Level of Traffic Stress (LTS): 1 is calmest, 4 busiest.</p>
 
 <div class="glance">
 <h2 id="glance">At a glance</h2>
@@ -199,14 +199,14 @@ look at it in the app, changes it when you ask, and saves it when you say so: to
 <figcaption>Plan, look, change, save: nothing is kept until you say so.</figcaption>
 </figure>
 <ul>
-<li>Ask for a route in your own words, for example a 100 mile loop round DC on low-stress roads that
+<li>Ask for a route in your own words, for example a 100 mile loop around DC on low-stress roads that
 never strays more than 5 miles from Metro.</li>
 <li>The assistant plans through the same route request as the app, so the route is exactly what the app
 would plan.</li>
-<li>Every route is a draft with a link to open it in the app. Nothing is saved until you say so. On the web,
-drafts are kept a week (our default) and listed in the app's Load route; an assistant's test plans are
-archived and left out.</li>
-<li>For riders, the connection on the web can add routes to My routes, read them, and tag, archive or restore them when you ask, but never rename them or delete one of its own accord. Instance admins can also have it write draft Featured routes and Network and advocacy posts.</li>
+<li>Every route is a draft with a link to open it in the app. Nothing is saved until you say so; drafts are kept a
+week in Load route.</li>
+<li>It can add, read, tag, archive and restore your routes when you ask, but never renames or deletes them on its
+own.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> How the planner works: <a href="/about/routing.html">Routing</a>. How the site is built: <a href="/about/architecture.html">Architecture</a>.</p>
 </div>
@@ -227,10 +227,9 @@ archived and left out.</li>
 </nav>
 
 <h2 id="what">What it is</h2>
-<p>RouteMaker speaks the Model Context Protocol <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>, an open standard that lets an AI assistant
-use outside tools. Any assistant app that supports it can plan routes with RouteMaker, not only Claude.
-There are two ways in: Claude on the web and the phone apps connect to the site itself, and assistant
-apps on your own computer can run RouteMaker's server there <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</p>
+<p>RouteMaker speaks the Model Context Protocol (MCP) <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>, an open standard that lets an AI assistant use outside
+tools. Claude on the web and the phone apps connect to the site itself; assistant apps on your own computer can run
+RouteMaker's server there <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</p>
 <figure id="fig-mcp-paths" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 196" role="img" aria-labelledby="fig-mcp-paths-t fig-mcp-paths-d" focusable="false" style="min-width:547px">
@@ -296,21 +295,24 @@ apps on your own computer can run RouteMaker's server there <span class="cite">(
 <details class="more"><summary>More: What it is</summary>
 <div class="more-body">
 
-
-<p>Either way, the assistant goes through the same route request the app makes <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>, so a
-route has the same ratings, costs, closures and ride types as one planned in the app. On the web each
-rider's requests count against their own limits, as in the app.</p>
+<p>Either way, the assistant goes through the same route request the app makes <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>, so a route has the same
+ratings, costs, closures and ride types as one planned in the app.</p>
+<ul>
+<li><strong>On the web</strong> the connector answers at the site's <code>/mcp</code> path over MCP's Streamable HTTP
+transport <span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span> in its plainest form: each POST carries one JSON-RPC message and gets one JSON
+answer, with no stream and no session. The same tool code runs inside the site and calls the planning API in-process
+as the signed-in rider, so each rider counts against their own limits (60 plans a minute, our default), not the
+assistant company's shared address. Drafts are kept in the database for a week (our default).</li>
+<li><strong>On your own computer</strong> the server speaks MCP over stdio (newline-delimited JSON-RPC 2.0)
+<span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span> and plans through the site's public API over HTTP. Its drafts live only in that process's
+memory.</li>
+</ul>
 
 </div></details>
 <h2 id="asking">Asking for a route</h2>
-<p>Ask in your own words, look at the draft in the app, ask for changes, and say save when it is right.
-The assistant chooses the ride type and settings that fit what you ask, and you can name them yourself.
-Assistants that offer ready-made prompts list five: <strong>Plan a commute</strong>, <strong>Family trail
-ride</strong>, <strong>Loop of N miles</strong>, <strong>Bike plus Metro</strong> and <strong>Plan a mass
-ride</strong>. A one-way bike route of up to 25 mi between its points (in straight lines) also says why it goes the way it
-does, when there is time for the extra plan: how much longer it is than Fast's route
-through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves Georgia
-Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points once more on the server.</p>
+<p>Ask in your own words, look at the draft in the app, ask for changes, and say save when it is
+right. The assistant chooses the ride type and settings that fit what you ask, and you can name them yourself. For a
+shorter one-way ride it can also say why the route goes the way it does.</p>
 <figure id="fig-mcp-drafts" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 134" role="img" aria-labelledby="fig-mcp-drafts-t fig-mcp-drafts-d" focusable="false" style="min-width:547px">
@@ -372,6 +374,13 @@ Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points on
 <details class="more"><summary>More: Asking for a route</summary>
 <div class="more-body">
 
+<p>Assistants that offer ready-made prompts list five: <strong>Plan a commute</strong>, <strong>Family trail
+ride</strong>, <strong>Loop of N miles</strong>, <strong>Bike plus Metro</strong> and <strong>Plan a mass
+ride</strong>.</p>
+<p><strong>Why it goes this way.</strong> A one-way bike route of up to 25 mi between its points, in straight lines
+(our default), says why it goes the way it does when there is time for the extra plan: how much longer it is than
+Fast's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
+Georgia Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points once more on the server.</p>
 
 <p>Things you might ask:</p>
 <ul>
@@ -380,22 +389,25 @@ miles from a Metro station."</li>
 <li>"Plan a calm ride from Union Station to the National Arboretum on a Capital Bikeshare e-bike."</li>
 <li>"Go by the Capital Crescent Trail instead." "Make it calmer." "Save it as Metro century."</li>
 </ul>
-<p>Every ride type the app has is available, bikeshare and bike plus transit included, with every
-setting: traffic stress, hills, target distance, ride time, trails, Surface (Paved only, Paved and gravel, Easy MTB trails or MTB trails up to a level), rider weight, riding speed, cargo,
-trail levels, the bikeshare bike and where to end, and departure time. Each answer gives the distance,
-time, climbing and how much of the route is on each stress level, the roads it takes in order (with miles, stress
-level and designations such as Montgomery County Rustic Roads, scenic byways, the East Coast Greenway
-and US Bicycle Routes), the busy stretches on stress level 3 and above, the very-high-stress junctions
-and any small detours, so the assistant can tell you the busy parts before you open the route, and a link, kept for a week, that opens
-that exact route in the app. You can change the route in the app yourself and paste the
-page's address back: the assistant picks it up as a new draft. On the traffic slider, 70 is the app's
-Default and 80 keeps to low-stress ways unless avoiding them takes much longer; above 80 the calm
-search runs, which is slower on a long ride.</p>
+<p>Every ride type the app has is available, bikeshare and bike plus transit included, with every setting:</p>
+<ul>
+<li>traffic stress, hills, target distance, ride time and departure time;</li>
+<li>trails, trail levels and Surface (Paved only, Paved and gravel, Easy MTB trails or MTB trails up to a level);</li>
+<li>rider weight, riding speed and cargo;</li>
+<li>the bikeshare bike and where to end.</li>
+</ul>
+<p>On the traffic slider, 70 is the app's Default and 80 keeps to low-stress ways unless avoiding them takes much
+longer; above 80 the calm search runs, which is slower on a long ride (our defaults).</p>
+<p>Each answer gives the distance, time, climbing and how much of the route is on each stress level; the roads it
+takes in order, with miles, stress level and designations such as Montgomery County Rustic Roads, scenic byways, the
+East Coast Greenway and US Bicycle Routes; the busy stretches at LTS 3 and above, the very-high-stress junctions and
+any small detours; and a link, kept for a week, that opens that exact route in the app. You can change the route in
+the app yourself and paste the page's address back: the assistant picks it up as a new draft.</p>
 <p>A place you name is looked for near the route's points that are already known (coordinates, Metro
 stations or places found before it), so "Moore Road" means the one near your ride. If a name matches
 places far apart and none is near those points, the assistant asks you which one you mean; with
 nothing yet to go by, it takes the search's first match and says what else the name could have been.
-Where the route would reach a via point by riding out and back 0.2 mi [0.3 km] or more, the point is
+Where the route would reach a via point by riding out and back 0.2 mi [0.3 km] or more (our default), the point is
 moved to where that spur leaves the road and the route is planned again, and the new plan is kept if
 it comes out shorter (and no farther from Metro when you set a Metro limit). When planning or revising
 a route you can ask to keep the points where they are.</p>
@@ -406,16 +418,21 @@ sidewalk beside the trail it meant, and move it.</p>
 
 </div></details>
 <h2 id="tools">What an assistant can do</h2>
-<p>The assistant has twenty-four tools for planning routes, described here, and five for advocacy
-(<a href="#advocacy">below</a>); instance admins get six more on the web. Only <code>save_route</code> adds to My routes and only <code>organize_route</code> tags, archives or restores a saved route, each only when you ask, and <code>archive_draft</code> only hides the assistant's own drafts; an admin's <code>draft_route_post</code> and <code>draft_network_post</code> write draft posts that only
-admins see.</p>
-<p>In an assistant app that shows MCP Apps (Claude does), a planned route appears under the answer: a map colored
-by traffic stress, a stress ribbon over the elevation profile, and buttons to open it in the app, get its GPX file,
-get a picture (on the web) or ask to save it. On a Mass Ride the map and graphs show rider flow and the corkers
-needed, with the junctions to cork marked. Other assistant apps get the same answer as text.</p>
+<p>The assistant has about two dozen tools: find places, plan and change routes, check closures,
+weather and climbs, and save to My routes when you ask. Five more help make the case for a street change
+(<a href="#advocacy">below</a>). It changes your saved routes only when you ask, and never renames or deletes one by
+itself.</p>
+<p>In Claude and other apps that show MCP Apps <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>, a planned route appears right in the chat: a map
+colored by traffic stress and an elevation chart, with buttons to open it, get its GPX file or save it.</p>
 <details class="more"><summary>More: What an assistant can do</summary>
 <div class="more-body">
 
+<p>Only <code>save_route</code> adds to My routes and only <code>organize_route</code> tags, archives or
+restores a saved route, each only when you ask; <code>archive_draft</code> only hides the assistant's own drafts.
+Site admins get six more tools on the web: <code>draft_route_post</code> and <code>draft_network_post</code> write
+draft posts that only admins see, and four tools serve the park-closure agent. In an app that shows MCP Apps, the
+route's card also offers a picture on the web, and on a Mass Ride the map and graphs show rider flow and the corkers
+needed, with the junctions to cork marked. Other assistant apps get the same answer as text.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Route planning tools">
 <table>
 <caption>Route planning tools</caption>
@@ -424,28 +441,20 @@ needed, with the junctions to cork marked. Other assistant apps get the same ans
 <tr><th scope="row"><code>find_place</code></th><td>Searches RouteMaker's place search for a place, address or street, around a point if given.</td></tr>
 <tr><th scope="row"><code>metro_stations</code></th><td>Lists the 98 Metrorail stations, or those near a point, with miles and direction.</td></tr>
 <tr><th scope="row"><code>scenic_roads_near</code></th><td>Lists the Montgomery County Rustic Roads, scenic byways, East Coast Greenway and US Bicycle Routes within 5 mi [8 km] of a point, or up to 15 mi [24 km] if asked, nearest first and at most 25, each with its miles in reach, its miles on each stress level and a point on it to route through. So a ride on rustic roads can be asked for in words alone.</td></tr>
-<tr><th scope="row"><code>climbs_near</code></th><td>Lists the categorised climbs near a point, with name, miles, gain, grade and surface. For interval training it keeps those long enough for one effort, steepest first, and plans up the first few to check that an effort fits with no stop, signal, busy crossing or sharp turn: hill repeats, up for the effort and down to recover.</td></tr>
+<tr><th scope="row"><code>climbs_near</code></th><td>Lists the categorized climbs near a point, with name, miles, gain, grade and surface. For interval training it keeps those long enough for one effort, steepest first, and plans up the first few to check that an effort fits with no stop, signal, busy crossing or sharp turn: hill repeats, up for the effort and down to recover.</td></tr>
 <tr><th scope="row"><code>intervals_near</code></th><td>Lists the Interval stretches near a point (3 mi [5 km]
 unless asked, up to 15 mi [24 km]): unbroken stretches of 3 minutes or more at 18 mph (less ground up a climb), flat or uphill, quiet and paved unless
 asked otherwise, with each one's minutes at a pace (18 mph unless asked) and the bollards it rides through
 (<code>no_bollards</code> leaves those out); with a length of effort, those long enough for it, longest first.</td></tr>
 <tr><th scope="row"><code>survey_spots_near</code></th><td>Lists the survey spots near a point, nearest first,
-leaving out those you have answered: each one's road, county, its level now as a range, the questions it asks and how
+the same list for everyone: each one's road, county, its level now as a range, the questions it asks and how
 far away it is. A long DDOT permit that allows closing a road is a spot too: it asks only whether the road is
 closed, and gives the permit's link and last day. An assistant can plan a route through them as via points; you
 answer in the app, on the spot's card.</td></tr>
 <tr><th scope="row"><code>closures_near</code></th><td>Lists the trail and road closures and construction in force now near a point, nearest first: what is closed, until when, how far away, the source and its link. So an assistant can check a park or trail before suggesting a ride there.</td></tr>
-<tr><th scope="row"><code>plan_route</code></th><td>Plans through 2 to 200 points (places, station names or coordinates; on Rebalance Ride one, the start alone, from which it finds the crowded dock and one that needs bikes; on Walk and the transit ride types a start, up to 3 stops and an end, with no via points, and on Bikeshare a start and an end) on any ride type and setting, as a loop if asked (except on Bikeshare, Rebalance Ride, Mass Ride, Walk and the transit ride types). Reports distance, time, climbing and the share on each stress level, and the bikeshare or transit plan on those ride types. A town typed by name, such as "Leesburg, VA", is found ahead of same-named streets and shops (our default). Can check the distance from Metro and add stations where the route strays. Its answer, like every other plan's, also lists what the route rides: its roads in order with miles, stress level and any scenic designation, where it is on stress level 3 or above (leaving out a busy bit of 0.1 mi [160 m] or less at a Metro station end, our default), its very-high-stress junctions, and small detours where it leaves a road and comes back to it. It also lists the closures on and around the route and warns whenever the route rides through one (a blocked bike lane is listed, not warned about), naming any stop or via point that sits on a closed stretch, and lists the notices to check before you go at the ride's time, such as park alerts and the parks' deer-management closures. It also lists the permits and planned work along the
-route (DDOT permits, DDOT ProTrack+, DC Water, WSSC Water) that may close the road or bike lane in their window, with
-their miles, source and link; they are never routed round. For interval training it can check where efforts can run with no stop, signal, busy crossing, sharp turn, descent or stress level 4 road, how many sets fit in one session, and which climbs suit up-and-back repeats. For an alleycat or errands it can keep the start and finish and ride the checkpoints between in the quickest order. On Mass Ride it takes the ride size, and its answer says what that size needs, the narrowest point, the narrow stretches by street and the corkers, so an assistant can move a via point onto a wider street and plan again. To help an assistant improve a route,
-it also gives the unpaved miles, the minutes spent waiting at signals and stop signs, the miles, minutes, climb and
-busy miles between stops (for food, water or an overnight stop), and where the steep grades and road hazards such as
-cobbles and rails are. It can time the route at your own pace, weigh waits at lights and stop signs more than the
-ride type does (up to five times), leave out a road, follow a line you already have, and
-answer the other routes its search found at the same settings, each as its own draft with its extra miles and
-minutes against the chosen route. <code>exact_points</code> ("start", "end", "vias" or a point's number) keeps those
-points exactly where they are, as Plan's Exact spot box does. For a trip that can wait,
-<code>think</code> looks longer for a calmer route; the assistant asks again later.</td></tr>
+<tr><th scope="row"><code>plan_route</code></th><td>Plans a route through 2 to 200 points on
+any ride type and setting, and reports what it rides; see <a href="#plan-route">plan_route in detail</a>
+below.</td></tr>
 <tr><th scope="row"><code>reach</code></th><td>Says where you can get to in 15, 30, 45 and 60 minutes (or other
 minutes, 5 to 60) from or to one to five places, by a bike ride type, Walk or Run: each ring's area and the Metro
 stations, bike racks, places to eat and places to see inside, by default the same at Low-stress too, and a link that
@@ -459,7 +468,7 @@ only.</td></tr>
 <tr><th scope="row"><code>revise_route</code></th><td>Changes a draft (add, move or remove points; another ride type or setting; roads to avoid, by name, by a stretch of miles or as a line) and plans it again as a new draft. The old one stays. Its answer gives each figure before and after (miles, minutes, climb, miles on stress level 3 and up and on 4 and up, unpaved miles, junctions and junction waits), so the assistant can tell whether a change helped.</td></tr>
 <tr><th scope="row"><code>route_notes</code></th><td>Puts notes on a draft's route: a caution (a dangerous intersection) or a point of interest, each at a spot, a place or a mile along, in a few of your words, with an icon if you like. A note within 200 ft [60 m] of the route (our default) is a cue on the app's cue sheets and phone images, and Ride says it; one up to 0.25 mi [400 m] off is moved onto the route. Notes travel in the link.</td></tr>
 <tr><th scope="row"><code>route_segments</code></th><td>Reads a draft stretch by stretch: miles, road, stress level, bike facility, surface, average and steepest grade, climb, one-way, miles on bridges and minutes, plus every higher- and very-high-stress junction with its reason, steep grades and hazards. A long ride is read a page at a time.</td></tr>
-<tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain is first forecast, through the site's own weather check (points rounded, nothing kept).</td></tr>
+<tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain is first forecast, through the site's own weather check (points rounded to about 0.7 mi; answers held in memory 2 minutes, never written to disk).</td></tr>
 <tr><th scope="row"><code>my_routes</code></th><td>Through the connector on the web: lists your saved routes with their tags and whether each is fixed (narrowed by a tag or by words in the name or tags, or the archived ones instead), or opens one by name ("my commute") as a draft to read or revise (a fixed route with closures on its line comes
 with the suggestion to plan it again around them); opening one counts as opening it in the app. It never changes My routes. A connection allowed before this tool existed cannot read them until you disconnect and connect again. On your own computer the site refuses it.</td></tr>
 <tr><th scope="row"><code>my_drafts</code></th><td>Lists the routes the assistant planned for you and you have not saved, the newest version of each, newest first: name, miles, ride type, when it was made, days left and link, narrowed by words in the name if you ask, or the archived ones instead. So a recent one-off ("the sandwich shop loop from Tuesday") can be found again. <code>plan_route</code>, <code>plan_metro_loop</code> and <code>revise_route</code> take an optional name for the draft, the name Load route shows. <code>plan_route</code>
@@ -473,15 +482,56 @@ on its line offers Update route. Otherwise it saves the route by its via points 
 <tr><th scope="row"><code>gpx_route</code></th><td>Gives a draft as a GPX track: a file on your computer, or a download link on the web.</td></tr>
 <tr><th scope="row"><code>route_picture</code></th><td>Through the connector on the web, when you ask for a picture: the draft's map and graphs (on a Mass Ride, its flow and corkers too) as one image, with a link to share that works while the draft is kept.</td></tr>
 <tr><th scope="row"><code>cue_cards</code></th><td>Through the connector on the web, when you ask for turn cues as images: phone-sized images, as Plan's cue sheet image, each row the miles, an arrow, the turn and the road, with stops by number or by the names you give. Dark images for a night ride if you ask. A long route takes several images, Part 1 of N; the last holds the credits.</td></tr>
-<tr><th scope="row"><code>draft_route_post</code></th><td>Instance admins only, on the web: writes a Featured routes post as a draft around a draft route or a line to follow, for an admin to publish (see <a href="#mcp-posts">below</a>).</td></tr>
-<tr><th scope="row"><code>draft_network_post</code></th><td>Instance admins only, on the web:
+<tr><th scope="row"><code>draft_route_post</code></th><td>Site admins only, on the web: writes a Featured routes post as a draft around a draft route or a line to follow, for an admin to publish (see <a href="#mcp-posts">below</a>).</td></tr>
+<tr><th scope="row"><code>draft_network_post</code></th><td>Site admins only, on the web:
 writes a Network and advocacy post as a draft: an analysis with a summary, sections, maps and charts, and data
 files to download (CSV, GeoJSON or JSON), for an admin to publish (see <a href="#mcp-network-posts">below</a>).</td></tr>
 <tr><th scope="row"><code>mark_closed</code>, <code>extend_closure</code>, <code>end_closure</code> and
-<code>agent_closures</code></th><td>Instance admins only, on the web, for the park-closure agent: close a stretch
+<code>agent_closures</code></th><td>Site admins only, on the web, for the park-closure agent: close a stretch
 named in a park agency's alert, extend it a day while the alert stays, end it once the alert is gone, and list the
 agent's closures in force or to come. They extend, end and list only the agent's own closures.</td></tr>
 <tr><th scope="row"><code>plan_metro_loop</code></th><td>Builds a loop of about a target length, 5 to 200 mi [8 to 322 km], that stays within a set distance of a Metro station, 5 mi [8 km] unless you say otherwise.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="plan_route in detail">
+<table id="plan-route">
+<caption>plan_route in detail</caption>
+<thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row">Points</th><td>2 to 200 places, station names or coordinates. Rebalance Ride takes the start alone
+and finds the crowded dock and one that needs bikes; Walk and the transit ride types take a start, up to 3 stops and
+an end, with no via points; Bikeshare a start and an end. A town typed by name, such as "Leesburg, VA", is found ahead
+of same-named streets and shops (our default). <code>exact_points</code> ("start", "end", "vias" or a point's number)
+keeps those points exactly where they are, as Plan's Exact spot box does.</td></tr>
+<tr><th scope="row">Loops</th><td>As a loop if asked, except on Bikeshare, Rebalance Ride, Mass Ride, Walk and the
+transit ride types.</td></tr>
+<tr><th scope="row">Figures</th><td>Distance, time, climbing and the share on each stress level; the bikeshare or
+transit plan on those ride types; the unpaved miles; the minutes waiting at signals and stop signs; the miles,
+minutes, climb and busy miles between stops (for food, water or an overnight stop); and where the steep grades and
+hazards such as cobbles and rails are.</td></tr>
+<tr><th scope="row">What it rides</th><td>Its roads in order with miles, stress level and any scenic designation;
+where it is at LTS 3 or above (leaving out a busy bit of 0.1 mi [160 m] or less at a Metro station end, our default);
+its very-high-stress junctions; and small detours where it leaves a road and comes back to it.</td></tr>
+<tr><th scope="row">Closures and notices</th><td>The closures on and around the route, with a warning whenever the
+route rides through one (a blocked bike lane is listed, not warned about), naming any stop or via point on a closed
+stretch; the notices to check at the ride's time, such as park alerts and deer-management closures; and the permits
+and planned work along it (DDOT permits, DDOT ProTrack+, DC Water, WSSC Water) that may close the road or bike lane in
+their window, with miles, source and link. Those are never routed around.</td></tr>
+<tr><th scope="row">Metro</th><td>Can check the distance from Metro and add stations where the route strays.</td></tr>
+<tr><th scope="row">Training</th><td>Where efforts can run with no stop, signal, busy crossing, sharp turn, descent or
+LTS 4 road; how many sets fit in one session; and which climbs suit up-and-back repeats.</td></tr>
+<tr><th scope="row">Errands</th><td>For an alleycat or errands, keeps the start and finish and rides the checkpoints
+between in the quickest order.</td></tr>
+<tr><th scope="row">Mass Ride</th><td>Takes the ride size; says what that size needs, the narrowest point, the narrow
+stretches by street and the corkers, so an assistant can move a via point onto a wider street and plan again.</td></tr>
+<tr><th scope="row">Options</th><td>Time the route at your own pace; weigh waits at lights and stop signs more than
+the ride type does (up to five times); leave out a road; follow a line you already have.</td></tr>
+<tr><th scope="row">Alternatives</th><td>The other routes its search found at the same settings, each as its own draft
+with its extra miles and minutes against the chosen route. Past 19 mi [30 km], other named calm corridors through the
+trip's middle instead.</td></tr>
+<tr><th scope="row"><code>think</code></th><td>For a trip that can wait, looks longer for a calmer route; the assistant
+asks again later.</td></tr>
 </tbody>
 </table>
 </div>
@@ -491,6 +541,66 @@ agent's closures in force or to come. They extend, end and list only the agent's
 <p>These tools help you show how a proposed change to a street or trail would help riders, with numbers from
 RouteMaker's own ratings and each answer's weak points said alongside them, so the case holds up when someone pushes
 back. They read and plan only: nothing is saved or kept as a draft.</p>
+<figure id="fig-gaps" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 220" role="img" aria-labelledby="fig-gaps-t fig-gaps-d" focusable="false" style="min-width:547px">
+<title id="fig-gaps-t">What gaps_near looks for</title>
+<desc id="fig-gaps-d">Two islands of calm streets, rated LTS 1 or 2, sit on either side of a busy road rated LTS 3 or 4. The gap between them is a crossing that is hard to make, or a busy stretch of up to about a third of a mile. Each gap is ranked by the calm miles of the smaller island it would join, per mile of fix.</desc>
+<defs><marker id="ah-gaps" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="ln" d="M20,50 L200,50"/>
+<path class="ln" d="M50,40 L50,120"/>
+<path class="ln" d="M20,80 L200,80"/>
+<path class="ln" d="M110,40 L110,120"/>
+<path class="ln" d="M20,110 L200,110"/>
+<path class="ln" d="M170,40 L170,120"/>
+<text class="tb" x="110" y="148" text-anchor="middle">Calm island A</text>
+<text class="ts" x="110" y="164" text-anchor="middle">streets at LTS 1 or 2</text>
+<path class="ln" d="M560,50 L740,50"/>
+<path class="ln" d="M590,40 L590,120"/>
+<path class="ln" d="M560,80 L740,80"/>
+<path class="ln" d="M650,40 L650,120"/>
+<path class="ln" d="M560,110 L740,110"/>
+<path class="ln" d="M710,40 L710,120"/>
+<text class="tb" x="650" y="148" text-anchor="middle">Calm island B</text>
+<text class="ts" x="650" y="164" text-anchor="middle">streets at LTS 1 or 2</text>
+<text class="tb" x="380" y="14" text-anchor="middle">The gap: a hard crossing, or a busy stretch up to about 1/3 mi</text>
+<path class="ard" d="M380,28 L380,150"/>
+<path class="ln" d="M200,80 L560,80" style="stroke-width:5"/>
+<text class="ts" x="380" y="168" text-anchor="middle">Busy road, LTS 3 or 4</text>
+<text class="ts" x="380" y="200" text-anchor="middle">Rank = calm miles of the smaller island joined, per mile of fix</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 470" role="img" aria-labelledby="fig-gaps-n-t fig-gaps-n-d" focusable="false">
+<title id="fig-gaps-n-t">What gaps_near looks for</title>
+<desc id="fig-gaps-n-d">Two islands of calm streets, rated LTS 1 or 2, sit on either side of a busy road rated LTS 3 or 4. The gap between them is a crossing that is hard to make, or a busy stretch of up to about a third of a mile. Each gap is ranked by the calm miles of the smaller island it would join, per mile of fix.</desc>
+<defs><marker id="ah-gaps-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="ln" d="M40,30 L220,30"/>
+<path class="ln" d="M70,20 L70,100"/>
+<path class="ln" d="M40,60 L220,60"/>
+<path class="ln" d="M130,20 L130,100"/>
+<path class="ln" d="M40,90 L220,90"/>
+<path class="ln" d="M190,20 L190,100"/>
+<text class="tb" x="130" y="128" text-anchor="middle">Calm island A</text>
+<text class="ts" x="130" y="144" text-anchor="middle">streets at LTS 1 or 2</text>
+<path class="ard" d="M10,190 L310,190"/>
+<text class="ts" x="10" y="212" text-anchor="start">Busy road, LTS 3 or 4</text>
+<path class="ln" d="M190,152 L190,290" style="stroke-width:5"/>
+<text class="tb" x="200" y="172" text-anchor="start">The gap</text>
+<path class="ln" d="M40,290 L220,290"/>
+<path class="ln" d="M70,280 L70,360"/>
+<path class="ln" d="M40,320 L220,320"/>
+<path class="ln" d="M130,280 L130,360"/>
+<path class="ln" d="M40,350 L220,350"/>
+<path class="ln" d="M190,280 L190,360"/>
+<text class="tb" x="130" y="388" text-anchor="middle">Calm island B</text>
+<text class="ts" x="130" y="404" text-anchor="middle">streets at LTS 1 or 2</text>
+<text class="ts" x="160" y="440" text-anchor="middle">Rank = calm miles joined</text>
+<text class="ts" x="160" y="460" text-anchor="middle">per mile of fix</text>
+</svg>
+</div>
+<figcaption>A gap splits calm streets into islands; fixing it joins them.</figcaption>
+</figure>
 <details class="more"><summary>More: Advocacy tools</summary>
 <div class="more-body">
 
@@ -522,19 +632,21 @@ protected lanes and injury risk, intersection designs and drivers turning across
 ride, and networks of calm streets. Each comes with its citation and link, how it was done, what it found, and its
 weak spot, to say alongside it. Studies of kinds of street only, never crash records of one particular
 road.</td></tr>
-<tr><th scope="row"><code>who_lives_along</code></th><td>The Census Bureau's figures for the census tracts
-along a street or corridor, next to their county, state and the whole US: people, how workers get to work (drive,
+<tr><th scope="row"><code>who_lives_along</code></th><td>The Census Bureau's American Community Survey
+2020-2024 five-year figures <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span> for the census tracts within 0.25 mi (up to 1 mi if asked) of a
+street or corridor given as 2 to 20 points, next to their county, state and the whole US: people, how workers get to work (drive,
 transit, bike, walk, work from home), households with no car, and median household income (for the tracts, their
 medians averaged by households, which is not a true median). Figures only, nothing said about a neighborhood, and
 with what they cannot show, such as that few car commutes come with density and transit as much as with bike
 lanes. US only.</td></tr>
 <tr><th scope="row"><code>gaps_near</code></th><td>The gaps that split the calm streets (LTS 2 or calmer)
 near a spot into islands: an intersection that is hard to cross (a busy road with no calm crossing, or a junction
-of quiet streets the raters found hard), or a short busy stretch (up to about a third of a mile) between two
+of quiet streets the raters found hard), or a short busy stretch (up to about a third of a mile, our default) between two
 islands. A street ridden straight on through a junction is not split there. Each gap gives the intersections at it as
 the raters found them: its control, and the level and wait to cross, to turn
-left and to go along. Ranked by the calm miles fixing each would join for each mile of fix, after Furth,
-Mekuria and Nixon's 2016 study of calm islands. Each gap names its busy roads and their level, counts the homes and
+left and to go along. Ranked by the calm miles of the smaller island it would join, per mile of fix, with a crossing
+counted as 0.05 mi of fix and islands under a quarter mile left out (our defaults, unmeasured), after Furth, Mekuria
+and Nixon's study of calm islands <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>, <a href="#ref-14" aria-label="Source 14">14</a>)</span>. Each gap names its busy roads and their level, counts the homes and
 jobs within half a mile of it, and gives the line of the fix, which <code>what_if</code> can then test with real
 trips. Roads only, nothing said about a neighborhood; it says that miles joined are not riders.</td></tr>
 </tbody>
@@ -549,7 +661,7 @@ by train. Distances to Metro are in a straight line, from the same station file 
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 140" role="img" aria-labelledby="fig-mcp-loop-t fig-mcp-loop-d" focusable="false" style="min-width:547px">
 <title id="fig-mcp-loop-t">How a Metro loop is built</title>
-<desc id="fig-mcp-loop-d">The Metro loop tool places a ring of points at or just past Metro stations around DC, plans the loop on the ride type asked for, rescales the ring once if the loop is more than 12% off the target length, and repairs it by adding the nearest station where it strays past the Metro limit. It makes up to 4 plans by default, 6 at most, and the best loop found becomes the draft.</desc>
+<desc id="fig-mcp-loop-d">The Metro loop tool places a ring of points at or just past Metro stations around DC, plans the loop on the ride type asked for, rescales the ring once if the loop is more than 12% off the target length (our default), and repairs it by adding the nearest station where it strays past the Metro limit. It makes up to 4 plans by default, 6 at most (our defaults), and the best loop found becomes the draft.</desc>
 <defs><marker id="ah-mcp-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="24" width="170" height="72" rx="6"/>
 <text class="tb" x="95.0" y="48.5" text-anchor="middle">Ring of points</text>
@@ -576,7 +688,7 @@ by train. Distances to Metro are in a straight line, from the same station file 
 <div class="fig-narrow">
 <svg viewBox="0 0 320 388" role="img" aria-labelledby="fig-mcp-loop-n-t fig-mcp-loop-n-d" focusable="false">
 <title id="fig-mcp-loop-n-t">How a Metro loop is built</title>
-<desc id="fig-mcp-loop-n-d">The Metro loop tool places a ring of points at or just past Metro stations around DC, plans the loop on the ride type asked for, rescales the ring once if the loop is more than 12% off the target length, and repairs it by adding the nearest station where it strays past the Metro limit. It makes up to 4 plans by default, 6 at most, and the best loop found becomes the draft.</desc>
+<desc id="fig-mcp-loop-n-d">The Metro loop tool places a ring of points at or just past Metro stations around DC, plans the loop on the ride type asked for, rescales the ring once if the loop is more than 12% off the target length (our default), and repairs it by adding the nearest station where it strays past the Metro limit. It makes up to 4 plans by default, 6 at most (our defaults), and the best loop found becomes the draft.</desc>
 <defs><marker id="ah-mcp-loop-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="60" rx="6"/>
 <text class="tb" x="160.0" y="33" text-anchor="middle">Ring of points</text>
@@ -606,26 +718,21 @@ by train. Distances to Metro are in a straight line, from the same station file 
 <li>The loop is centered on DC unless you name another center or a start.</li>
 <li>On Default it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
 keep their own starting setting. Mass Ride and the two-point ride types do not plan loops.</li>
-<li>The site plans at most 124 mi [200 km] of straight lines between points, so past about 150 mi
+<li>The site plans at most 124 mi [200 km] of straight lines between points (our default), so past about 150 mi
 [241 km] the ring is kept smaller and the loop comes out short. The answer says so.</li>
 <li>A point the loop reaches only by going out and back is moved to where the spur leaves the loop.</li>
 </ul>
 
 </div></details>
 <h2 id="reach">What it can and cannot see</h2>
-<p>For riders, the connection on the web can add routes to My routes, read them, and tag, archive or
-restore them, but never rename them or delete one of its own accord. It can plan routes, add the ones you ask it
-to save, read your saved routes when you ask it to plan from one, and tag, archive or restore the ones you name;
-it cannot change anything else. A connection you allowed before it could read your
-routes cannot read them until you disconnect it and connect again. In the same way, one allowed before
-version 0.22.0 cannot tag, archive or replace your routes until you connect it again, and until then a save
-to a full account is refused rather than deleting an archived route. The server on your own computer
-cannot see My routes and saves nothing to the site at all.</p>
+<p>On the web, the assistant can plan routes, save the ones you ask for, and read, tag or archive your saved routes
+when you ask. It never renames a route or deletes one by itself. Run on your own computer, it can only plan and write
+GPX files.</p>
 <figure id="fig-mcp-reach" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 276" role="img" aria-labelledby="fig-mcp-reach-t fig-mcp-reach-d" focusable="false" style="min-width:547px">
 <title id="fig-mcp-reach-t">What an assistant can and cannot do</title>
-<desc id="fig-mcp-reach-d">An assistant connected to RouteMaker can search places and Metro stations, plan and revise routes on any ride type, open a RouteMaker link you paste, add a route to My routes when you ask (through the connector on the web; on your own computer it writes a GPX file instead), read your saved routes on the web when you ask it to plan from one, and give a route as GPX. It cannot change or delete any route, sign in to the site as you, change your account or settings, or see anything about other riders. For instance admins, the connector can also write a Featured routes post as a draft.</desc>
+<desc id="fig-mcp-reach-d">An assistant connected to RouteMaker can search places and Metro stations, plan and revise routes on any ride type, open a RouteMaker link you paste, read your saved routes on the web when you ask, save, tag or archive routes in My routes when you ask (on your own computer it writes a GPX file instead), and give a route as GPX. It cannot rename a route, delete one of its own accord, sign in to the site as you, change your account or settings, or see anything about other riders.</desc>
 <defs><marker id="ah-mcp-reach" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="185" y="20" text-anchor="middle">Can</text>
 <text class="tb" x="575" y="20" text-anchor="middle">Cannot</text>
@@ -638,11 +745,11 @@ cannot see My routes and saves nothing to the site at all.</p>
 <rect class="bxa" x="10" y="152" width="350" height="32" rx="6"/>
 <text class="ts" x="185.0" y="172.5" text-anchor="middle">Read My routes on the web, when you ask</text>
 <rect class="bxa" x="10" y="192" width="350" height="32" rx="6"/>
-<text class="ts" x="185.0" y="212.5" text-anchor="middle">Save to My routes on the web, when you ask</text>
+<text class="ts" x="185.0" y="212.5" text-anchor="middle">Save, tag or archive routes, when you ask</text>
 <rect class="bxa" x="10" y="232" width="350" height="32" rx="6"/>
 <text class="ts" x="185.0" y="252.5" text-anchor="middle">Give a route as GPX</text>
 <rect class="bx" x="400" y="32" width="350" height="32" rx="6"/>
-<text class="ts" x="575.0" y="52.5" text-anchor="middle">Change or delete any route</text>
+<text class="ts" x="575.0" y="52.5" text-anchor="middle">Rename a route, or delete one on its own</text>
 <rect class="bx" x="400" y="72" width="350" height="32" rx="6"/>
 <text class="ts" x="575.0" y="92.5" text-anchor="middle">Sign in to the site as you</text>
 <rect class="bx" x="400" y="112" width="350" height="32" rx="6"/>
@@ -652,33 +759,32 @@ cannot see My routes and saves nothing to the site at all.</p>
 </svg>
 </div>
 <div class="fig-narrow">
-<svg viewBox="0 0 320 564" role="img" aria-labelledby="fig-mcp-reach-n-t fig-mcp-reach-n-d" focusable="false">
+<svg viewBox="0 0 320 534" role="img" aria-labelledby="fig-mcp-reach-n-t fig-mcp-reach-n-d" focusable="false">
 <title id="fig-mcp-reach-n-t">What an assistant can and cannot do</title>
-<desc id="fig-mcp-reach-n-d">An assistant connected to RouteMaker can search places and Metro stations, plan and revise routes on any ride type, open a RouteMaker link you paste, add a route to My routes when you ask (through the connector on the web; on your own computer it writes a GPX file instead), read your saved routes on the web when you ask it to plan from one, and give a route as GPX. It cannot change or delete any route, sign in to the site as you, change your account or settings, or see anything about other riders. For instance admins, the connector can also write a Featured routes post as a draft.</desc>
+<desc id="fig-mcp-reach-n-d">An assistant connected to RouteMaker can search places and Metro stations, plan and revise routes on any ride type, open a RouteMaker link you paste, read your saved routes on the web when you ask, save, tag or archive routes in My routes when you ask (on your own computer it writes a GPX file instead), and give a route as GPX. It cannot rename a route, delete one of its own accord, sign in to the site as you, change your account or settings, or see anything about other riders.</desc>
 <defs><marker id="ah-mcp-reach-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="26" text-anchor="start">Can</text>
 <rect class="bxa" x="10" y="38" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="63" text-anchor="middle">Search places and Metro stations</text>
+<text class="ts" x="160.0" y="63.5" text-anchor="middle">Search places and Metro stations</text>
 <rect class="bxa" x="10" y="84" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="109" text-anchor="middle">Plan and revise routes, any ride type</text>
+<text class="ts" x="160.0" y="109.5" text-anchor="middle">Plan and revise routes, any ride type</text>
 <rect class="bxa" x="10" y="130" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="155" text-anchor="middle">Open a RouteMaker link you paste</text>
+<text class="ts" x="160.0" y="155.5" text-anchor="middle">Open a RouteMaker link you paste</text>
 <rect class="bxa" x="10" y="176" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="201" text-anchor="middle">Read My routes on the web, when you ask</text>
-<rect class="bxa" x="10" y="222" width="300" height="60" rx="6"/>
-<text class="ts" x="160.0" y="247" text-anchor="middle">Save to My routes on the web, when you</text>
-<text class="ts" x="160.0" y="267" text-anchor="middle">ask</text>
-<rect class="bxa" x="10" y="288" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="313" text-anchor="middle">Give a route as GPX</text>
-<text class="tb" x="10" y="366" text-anchor="start">Cannot</text>
-<rect class="bx" x="10" y="378" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="403" text-anchor="middle">Change or delete any route</text>
-<rect class="bx" x="10" y="424" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="449" text-anchor="middle">Sign in to the site as you</text>
-<rect class="bx" x="10" y="470" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="495" text-anchor="middle">Change your account or settings</text>
-<rect class="bx" x="10" y="516" width="300" height="40" rx="6"/>
-<text class="ts" x="160.0" y="541" text-anchor="middle">See anything about other riders</text>
+<text class="ts" x="160.0" y="201.5" text-anchor="middle">Read My routes on the web, when you ask</text>
+<rect class="bxa" x="10" y="222" width="300" height="40" rx="6"/>
+<text class="ts" x="160.0" y="247.5" text-anchor="middle">Save, tag or archive routes, when you ask</text>
+<rect class="bxa" x="10" y="268" width="300" height="40" rx="6"/>
+<text class="ts" x="160.0" y="293.5" text-anchor="middle">Give a route as GPX</text>
+<text class="tb" x="10" y="336" text-anchor="start">Cannot</text>
+<rect class="bx" x="10" y="346" width="300" height="40" rx="6"/>
+<text class="ts" x="160.0" y="371.5" text-anchor="middle">Rename a route, or delete one on its own</text>
+<rect class="bx" x="10" y="392" width="300" height="40" rx="6"/>
+<text class="ts" x="160.0" y="417.5" text-anchor="middle">Sign in to the site as you</text>
+<rect class="bx" x="10" y="438" width="300" height="40" rx="6"/>
+<text class="ts" x="160.0" y="463.5" text-anchor="middle">Change your account or settings</text>
+<rect class="bx" x="10" y="484" width="300" height="40" rx="6"/>
+<text class="ts" x="160.0" y="509.5" text-anchor="middle">See anything about other riders</text>
 </svg>
 </div>
 <figcaption>For riders, the connection can add to My routes, read it, and tag or archive routes in it, but never rename or delete one of its own accord.</figcaption>
@@ -686,29 +792,40 @@ cannot see My routes and saves nothing to the site at all.</p>
 <details class="more"><summary>More: What it can and cannot see</summary>
 <div class="more-body">
 
-
 <ul>
-<li><strong>On the web</strong>, the connection uses OAuth <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>: your assistant app registers
-itself, you sign in to RouteMaker as usual and choose Allow, and the app gets a token for
-routes only. RouteMaker keeps only SHA-256 fingerprints of the tokens, never the tokens themselves. A
-token lasts an hour and is renewed while you use it; a connection unused for 30 days has to be
-connected again.</li>
-<li><strong>On your own computer</strong>, the server does not sign in, so it cannot save to My
-routes: it plans and writes GPX files. To keep a route, open its link and press Save in the app. The
-save-only key it once used is retired.</li>
-<li><strong>Instance admins</strong> can also have the connector write a Featured routes post, always as
-a draft that only admins see. Publishing it is still an admin's choice in the admin, and the connector
-cannot change a post once it has left draft.</li>
-<li><strong>Your conversation</strong> is between you and your assistant app, under that app's own
-terms. RouteMaker sees the routes it is asked to plan, as it does for the app.</li>
+<li><strong>Sign-in on the web.</strong> The connection uses OAuth 2.1 <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>, still an IETF draft, with PKCE
+<span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>: your assistant app finds the sign-in through the metadata at
+<code>/.well-known/oauth-protected-resource</code> <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span> and
+<code>/.well-known/oauth-authorization-server</code> <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>, registers itself at
+<code>/oauth/register</code> (dynamic client registration <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>), sends you to <code>/oauth/authorize</code>, where
+you sign in to RouteMaker as usual and choose Allow, and trades the code at <code>/oauth/token</code>. Only the
+authorization-code and refresh-token grants are offered, the PKCE method must be S256, and the one scope is
+<code>routes</code>.</li>
+<li><strong>Tokens.</strong> RouteMaker keeps only SHA-256 fingerprints of the code and the tokens, never the
+tokens themselves. A sign-in code lasts 5 minutes and an access token an hour; the refresh token is replaced at each
+use and lasts 30 days from then, so a connection unused for 30 days has to be connected again (our defaults). A
+refresh token used twice within a minute (two chats at once) gets the same new pair; used again later, it ends the
+connection.</li>
+<li><strong>What a connection may do</strong> was widened twice, and a connection keeps what it was allowed when you
+chose Allow: one allowed before the connector could read routes cannot read them, and an older one cannot tag,
+archive or replace them (a save to a full account is then refused rather than deleting an archived route), until you
+disconnect it and connect again.</li>
+<li><strong>On your own computer</strong>, the server does not sign in, so it cannot save to My routes: it plans
+and writes GPX files. To keep a route, open its link and press Save in the app.</li>
+<li><strong>Test plans.</strong> Plans an assistant makes only to test the app are archived and left out of Load
+route.</li>
+<li><strong>Site admins</strong> can also have the connector write a Featured routes post, always as a draft that
+only admins see. Publishing it is still an admin's choice in the admin, and the connector cannot change a post once
+it has left draft.</li>
+<li><strong>Your conversation</strong> is between you and your assistant app, under that app's own terms.
+RouteMaker sees the routes it is asked to plan, as it does for the app.</li>
 </ul>
 
 </div></details>
 <h2 id="connect">Connecting an assistant</h2>
-<p>Most riders want the connector: on claude.ai or a Claude phone app, add RouteMaker as a
-connector and sign in, and it plans routes and saves the ones you ask for to My routes. Running the
-server on your own computer, from a copy of the code, plans the same routes but only writes GPX files.
-The table compares the two.</p>
+<p>Most riders want the connector: add RouteMaker on claude.ai or the Claude app, sign in, and it
+plans routes and saves the ones you ask for. Running the server yourself plans the same routes but only writes GPX
+files. The table compares the two.</p>
 <details class="more"><summary>More: Connecting an assistant</summary>
 <div class="more-body">
 
@@ -729,7 +846,8 @@ The table compares the two.</p>
 </div>
 <h3 id="mcp-web">On claude.ai and the Claude phone apps</h3>
 <ol>
-<li>In Claude, open <strong>Settings &gt; Connectors &gt; Add custom connector</strong>.</li>
+<li>In Claude, open the <strong>Connectors</strong> page, choose <strong>+ Add</strong>, then
+<strong>Add custom connector</strong> <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>.</li>
 <li>Name it RouteMaker and give the address you open RouteMaker at, followed by <code>/mcp</code>
 (for example <code>https://routes.example.org/mcp</code>).</li>
 <li>Choose <strong>Connect</strong>. RouteMaker's sign-in opens: sign in as usual and
@@ -738,8 +856,8 @@ choose <strong>Allow</strong>.</li>
 <p>Settings &gt; Account &gt; AI assistants lists each connected assistant with a Disconnect
 button.</p>
 <p>The assistant can then plan routes and save the ones you ask for to My routes.</p>
-<h3 id="mcp-posts">Featured routes posts, for instance admins</h3>
-<p>Signed in as an instance admin, the connector also lets you ask the assistant to write a Featured
+<h3 id="mcp-posts">Featured routes posts, for site admins</h3>
+<p>Signed in as a site admin, the connector also lets you ask the assistant to write a Featured
 routes post (title, about, who it is for, season, and highlighted sections with their miles) and send
 it to the site <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. The post always lands as a draft: only admins see its page, and you
 publish it yourself in the admin under <strong>Status &gt; Published</strong>, where you can change
@@ -753,15 +871,15 @@ stops in your Home circle is refused.</li>
 rewrites that draft. Without replace, a draft
 already there, such as one you started in the admin, is left alone. Once a post has left draft, the
 connector cannot change it.</li>
-<li>The assistant can describe up to 20 photos you showed it, each with alt text, an optional
-caption and the section it goes under, and gets an upload link for each, where it can send the photo itself
-as a JPEG (at most 2048 px a side and 900 KB), once, within 24 hours and only while the post is a draft, with the
-spot it was taken when the file has none. A described photo it does not send waits on the draft's page, under
-<strong>For admins</strong>, <strong>Photos</strong>, for an admin to add its file. Asking again with replace swaps the photos still waiting for their file for the new descriptions;
-photos already added stay.</li>
+<li>Photos: up to 20, each described with alt text, an optional caption and its section.</li>
+<li>Each photo gets an upload link: a JPEG of at most 2048 px a side and 900 KB, sent once, within 24 hours, while the
+post is a draft, with the spot it was taken when the file has none.</li>
+<li>A photo not sent waits on the draft's page, under <strong>For admins</strong>, <strong>Photos</strong>, for an
+admin to add its file. Asking again with replace swaps the photos still waiting for the new descriptions; photos
+already added stay.</li>
 <li>Disconnecting the assistant in Settings ends it.</li>
 </ul>
-<h3 id="mcp-network-posts">Network and advocacy posts, for instance admins</h3>
+<h3 id="mcp-network-posts">Network and advocacy posts, for site admins</h3>
 <p>Network and advocacy, at /network/ on the site, is the blog for analyses of the bike network, such as
 which streets and crossings hold back the calm streets, grouped by region. The connector can write one as a draft
 with <code>draft_network_post</code>, under the same rules as Featured routes posts: always a draft, replace to
@@ -771,6 +889,8 @@ rewrite it, and nothing once it has left draft.</p>
 each data file (its name and title), and gets an upload link for each. It sends a figure as a PNG or JPEG of at most
 4 MB, or a file as CSV, GeoJSON or JSON of at most 5 MB, once, within 24 hours, while the post is a draft. Text,
 dates and camera details in a picture are removed.</li>
+<li>A figure can also name one of the post's data files and a view of it (areas or points on a map, or bars), so
+the page draws it live, with a switch back to the picture.</li>
 <li>A figure or file not sent waits on the draft's page, under <strong>For admins</strong>, for an admin to send
 it.</li>
 <li>A section's text is plain: a blank line starts a paragraph, a line starting <code>## </code> a subheading, and lines
@@ -804,25 +924,27 @@ Windows with the copy in WSL.</p>
 
 </div></details>
 <h2 id="limits">Limits</h2>
-<p>The planner works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest Florida (one area per route). A long loop can take a while: about a minute per request on
-the web, a few minutes on your own computer.</p>
+<p>The planner works from Pittsburgh and Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest
+Florida (one area per route). A long loop can take a while: up to a minute per request on the web, a few minutes on
+your own computer.</p>
 <details class="more"><summary>More: Limits</summary>
 <div class="more-body">
 
 <ul>
 <li><strong>Coverage.</strong> Points outside the areas the site serves are refused.</li>
-<li><strong>Time.</strong> Each plan of a long ride can take up to a minute, or a minute and a half for one at
-Trailmaxxing's top. On the web a request
-answers within about a minute, so a long loop may be planned in fewer rounds; the answer says when it
-stopped early, and asking for a revision can still fix it. On your own computer, if the assistant gives
-up first, raise its tool timeout (Claude Code: <code>MCP_TOOL_TIMEOUT=600000</code>) or ask for fewer
-plans. A request the assistant gives up on keeps nothing.</li>
-<li><strong>Calls sent together.</strong> An assistant that sends several requests at once has their place
-searches wait their turn, about 4 seconds in all per request (our default), and a busy route planner is waited out
-once, up to 30 seconds; past that it is told to try again shortly.</li>
-<li><strong>Changes in between.</strong> If closures or the map change between planning and opening the
-route in the app, a route planned again may differ a little. A saved route keeps the line exactly as
-planned.</li>
+<li><strong>Time on the web.</strong> One tool call may spend 55 seconds, and leaves 15 of them for saving and drawing
+after a long plan (our defaults). A long loop may be planned in fewer rounds; the answer says when it stopped early,
+and asking for a revision can still fix it. Each plan of a long ride can take up to 50 seconds, or 90 for one at
+Trailmaxxing's top <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.</li>
+<li><strong>Time on your own computer.</strong> One route request may wait 120 seconds (our default). If the
+assistant gives up first, raise its tool timeout (Claude Code: <code>MCP_TOOL_TIMEOUT=600000</code>, in
+milliseconds) or ask for fewer plans.</li>
+<li><strong>Calls sent together.</strong> Their place searches wait their turn, about 4 seconds in all per request
+(our default). A busy route planner is waited out once, for the time it asks and at most 30 seconds; past that the
+assistant is told to try again shortly. A long trip the planner puts behind shorter ones is told at once to ask again
+in 15 seconds (our default); after 90 seconds of waiting it is planned however busy the planner is.</li>
+<li><strong>Changes in between.</strong> If closures or the map change between planning and opening the route in
+the app, a route planned again may differ a little. A saved route keeps the line exactly as planned.</li>
 </ul>
 
 </div></details>
@@ -832,7 +954,16 @@ planned.</li>
   <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.46.1).</li>
   <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.46.1).</li>
   <li id="ref-4">DC GIS. <a href="https://opendata.dc.gov/datasets/ab5661e1a4d74a338ee51cd9533ac787">Metro Station Entrances in DC</a> (item ab5661e1a4d74a338ee51cd9533ac787). DC Open Data. CC BY 4.0.</li>
-  <li id="ref-5"><a href="https://oauth.net/2.1/">OAuth 2.1</a>. Also: <a href="https://www.rfc-editor.org/rfc/rfc7591">RFC 7591, Dynamic Client Registration</a>.</li>
+  <li id="ref-5">Parecki, Hardt and Lodderstedt. <a href="https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/">The OAuth 2.1 Authorization Framework</a> (Internet-Draft draft-ietf-oauth-v2-1-18, work in progress, 2026). IETF. Richer, Jones, Bradley, Machulak and Hunt. <a href="https://datatracker.ietf.org/doc/html/rfc7591">OAuth 2.0 Dynamic Client Registration Protocol</a> (RFC 7591, 2015). IETF.</li>
+  <li id="ref-6">Sakimura, Bradley and Agarwal. <a href="https://www.rfc-editor.org/rfc/rfc7636">Proof Key for Code Exchange by OAuth Public Clients</a> (RFC 7636, 2015). IETF.</li>
+  <li id="ref-7">Jones, Sakimura and Bradley. <a href="https://www.rfc-editor.org/rfc/rfc8414">OAuth 2.0 Authorization Server Metadata</a> (RFC 8414, 2018). IETF.</li>
+  <li id="ref-8">Jones, Hunt and Parecki. <a href="https://www.rfc-editor.org/rfc/rfc9728">OAuth 2.0 Protected Resource Metadata</a> (RFC 9728, 2025). IETF.</li>
+  <li id="ref-9"><a href="https://modelcontextprotocol.io/specification/2025-06-18/basic/transports">Model Context Protocol specification: Transports</a> (2025-06-18).</li>
+  <li id="ref-10"><a href="https://modelcontextprotocol.io/docs/extensions/apps">MCP Apps</a>.</li>
+  <li id="ref-11">Anthropic. <a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">Get started with custom connectors using remote MCP</a>. Claude Help Center.</li>
+  <li id="ref-12">Furth, Mekuria and Nixon. <a href="https://doi.org/10.3141/2587-06">Network Connectivity for Low-Stress Bicycling</a> (Transportation Research Record 2587(1), 41-49, 2016).</li>
+  <li id="ref-13">U.S. Census Bureau. <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">American Community Survey 5-Year Data (2009-2024)</a> (2020-2024 estimates; tables B01003, B08301, B25044 and B19013). U.S. public domain.</li>
+  <li id="ref-14">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/pipeline/gap_list.py">Gaps in the calm network</a> (src/pipeline/gap_list.py) (v0.46.1).</li>
 </ol>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>

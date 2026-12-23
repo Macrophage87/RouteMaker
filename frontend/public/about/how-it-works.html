@@ -140,7 +140,7 @@
 </header>
 <main id="main">
 
-<p class="lead">RouteMaker plans bike routes from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest Florida. They keep
+<p class="lead">RouteMaker plans bike routes from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest Florida. Its routes keep
 you away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 
@@ -150,91 +150,98 @@ then looks for the route with the least stress for the kind of ride you chose.</
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 840 330" role="img" aria-labelledby="fig-overview-t fig-overview-d" focusable="false" style="min-width:600px">
 <title id="fig-overview-t">From map data to your route</title>
-<desc id="fig-overview-d">OpenStreetMap map data and street facts such as speeds, lanes and traffic counts feed a weekly rebuild that gives every road a level, LTS 1 to 4, 4.5 or Avoid. Agency stress ratings are only shown beside ours, and say where bikes are banned. The raters&#x27; reasoned calls, from the same data and riders&#x27; input, feed the same rebuild and win over everything. The rebuild produces the stress map and the routing graph. The routing graph, together with live closures, produces your route in Go, Plan or a ride.</desc>
+<desc id="fig-overview-d">Map data from OpenStreetMap, street facts such as speeds, lanes and traffic counts, and riders&#x27; input go to AI raters, who set each road&#x27;s level; a second rater checks big changes. Each map update carries every road&#x27;s level, LTS 1 to 4, 4.5 or Avoid, into the stress map and the route finder (Valhalla). The route finder and live closures give your route in Go, Plan or a ride. Agency stress ratings are shown beside ours but never used.</desc>
 <defs><marker id="ah-overview" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<rect class="bx" x="10" y="20" width="170" height="58" rx="6"/>
-<text class="tb" x="95.0" y="45.5" text-anchor="middle">Map data</text>
-<text class="ts" x="95.0" y="61.5" text-anchor="middle">OpenStreetMap</text>
-<rect class="bx" x="10" y="92" width="170" height="58" rx="6"/>
-<text class="tb" x="95.0" y="117.5" text-anchor="middle">Agency ratings</text>
-<text class="ts" x="95.0" y="133.5" text-anchor="middle">shown, bans only</text>
-<rect class="bx" x="10" y="164" width="170" height="58" rx="6"/>
-<text class="tb" x="95.0" y="189.5" text-anchor="middle">Street facts</text>
-<text class="ts" x="95.0" y="205.5" text-anchor="middle">speeds, counts, lanes</text>
-<rect class="bxa" x="232" y="78" width="170" height="86" rx="6"/>
-<text class="tb" x="317.0" y="109.5" text-anchor="middle">Weekly rebuild</text>
-<text class="ts" x="317.0" y="125.5" text-anchor="middle">rates every road</text>
-<text class="ts" x="317.0" y="141.5" text-anchor="middle">LTS 1 to 4, 4.5, Avoid</text>
-<rect class="bx" x="454" y="40" width="170" height="58" rx="6"/>
-<text class="tb" x="539.0" y="65.5" text-anchor="middle">Stress map</text>
-<text class="ts" x="539.0" y="81.5" text-anchor="middle">colors and dashes</text>
-<rect class="bx" x="454" y="144" width="170" height="58" rx="6"/>
-<text class="tb" x="539.0" y="169.5" text-anchor="middle">Routing graph</text>
-<text class="ts" x="539.0" y="185.5" text-anchor="middle">Valhalla</text>
-<rect class="bx" x="454" y="248" width="170" height="58" rx="6"/>
-<text class="tb" x="539.0" y="273.5" text-anchor="middle">Live closures</text>
-<text class="ts" x="539.0" y="289.5" text-anchor="middle">work zones, police</text>
-<rect class="bxa" x="676" y="144" width="150" height="58" rx="6"/>
-<text class="tb" x="751.0" y="169.5" text-anchor="middle">Your route</text>
-<text class="ts" x="751.0" y="185.5" text-anchor="middle">Go, Plan, Ride</text>
-<path class="ar" d="M182,49 L230,121" marker-end="url(#ah-overview)"/>
-<path class="ar" d="M182,121 L230,121" marker-end="url(#ah-overview)"/>
-<path class="ar" d="M182,193 L230,121" marker-end="url(#ah-overview)"/>
-<path class="ar" d="M404,110 L452,72" marker-end="url(#ah-overview)"/>
-<path class="ar" d="M404,130 L452,172" marker-end="url(#ah-overview)"/>
-<path class="ar" d="M626,173 L674,173" marker-end="url(#ah-overview)"/>
-<path class="ar" d="M626,277 L650,277 L650,190 L674,190" marker-end="url(#ah-overview)"/>
-<rect class="bxa" x="10" y="248" width="170" height="58" rx="6"/>
-<text class="tb" x="95.0" y="273.5" text-anchor="middle">Raters&#x27; calls</text>
-<text class="ts" x="95.0" y="289.5" text-anchor="middle">all the data, rider input</text>
-<path class="ard" d="M182,277 L317,277 L317,166" marker-end="url(#ah-overview)"/>
-<text class="ts" x="250" y="296" text-anchor="middle">win over everything</text>
+<rect class="bx" x="10" y="20" width="160" height="54" rx="6"/>
+<text class="tb" x="90.0" y="43.5" text-anchor="middle">Map data</text>
+<text class="ts" style="font-size:13px" x="90.0" y="59.5" text-anchor="middle">OpenStreetMap</text>
+<rect class="bx" x="10" y="86" width="160" height="54" rx="6"/>
+<text class="tb" x="90.0" y="109.5" text-anchor="middle">Street facts</text>
+<text class="ts" style="font-size:13px" x="90.0" y="125.5" text-anchor="middle">speeds, counts, lanes</text>
+<rect class="bx" x="10" y="152" width="160" height="54" rx="6"/>
+<text class="tb" x="90.0" y="175.5" text-anchor="middle">Riders&#x27; input</text>
+<text class="ts" style="font-size:13px" x="90.0" y="191.5" text-anchor="middle">suggestions, surveys</text>
+<path class="ar" d="M172,47 L218,95" marker-end="url(#ah-overview)"/>
+<path class="ar" d="M172,113 L218,95" marker-end="url(#ah-overview)"/>
+<path class="ar" d="M172,179 L218,95" marker-end="url(#ah-overview)"/>
+<rect class="bx" x="220" y="50" width="180" height="90" rx="6"/>
+<text class="tb" x="310.0" y="83.5" text-anchor="middle">AI raters</text>
+<text class="ts" style="font-size:13px" x="310.0" y="99.5" text-anchor="middle">set each road&#x27;s level;</text>
+<text class="ts" style="font-size:13px" x="310.0" y="115.5" text-anchor="middle">a second rater checks</text>
+<path class="ar" d="M310,142 L310,188" marker-end="url(#ah-overview)"/>
+<rect class="bxa" x="220" y="190" width="180" height="74" rx="6"/>
+<text class="tb" x="310.0" y="215.5" text-anchor="middle">Map update</text>
+<text class="ts" style="font-size:13px" x="310.0" y="231.5" text-anchor="middle">every road: LTS 1 to 4,</text>
+<text class="ts" style="font-size:13px" x="310.0" y="247.5" text-anchor="middle">4.5 or Avoid</text>
+<rect class="bx" x="450" y="40" width="170" height="58" rx="6"/>
+<text class="tb" x="535.0" y="65.5" text-anchor="middle">Stress map</text>
+<text class="ts" style="font-size:13px" x="535.0" y="81.5" text-anchor="middle">colors and dashes</text>
+<rect class="bx" x="450" y="144" width="170" height="58" rx="6"/>
+<text class="tb" x="535.0" y="169.5" text-anchor="middle">Route finder</text>
+<text class="ts" style="font-size:13px" x="535.0" y="185.5" text-anchor="middle">Valhalla</text>
+<rect class="bx" x="450" y="248" width="170" height="58" rx="6"/>
+<text class="tb" x="535.0" y="273.5" text-anchor="middle">Live closures</text>
+<text class="ts" style="font-size:13px" x="535.0" y="289.5" text-anchor="middle">work zones, alerts</text>
+<path class="ar" d="M402,212 L448,72" marker-end="url(#ah-overview)"/>
+<path class="ar" d="M402,232 L448,172" marker-end="url(#ah-overview)"/>
+<rect class="bxa" x="670" y="144" width="160" height="58" rx="6"/>
+<text class="tb" x="750.0" y="169.5" text-anchor="middle">Your route</text>
+<text class="ts" style="font-size:13px" x="750.0" y="185.5" text-anchor="middle">Go, Plan, Ride</text>
+<path class="ar" d="M622,173 L668,173" marker-end="url(#ah-overview)"/>
+<path class="ar" d="M622,277 L645,277 L645,190 L668,190" marker-end="url(#ah-overview)"/>
+<rect class="bx" x="10" y="240" width="160" height="58" rx="6"/>
+<text class="tb" x="90.0" y="265.5" text-anchor="middle">Agency ratings</text>
+<text class="ts" style="font-size:13px" x="90.0" y="281.5" text-anchor="middle">MoCo, DDOT, MDOT SHA</text>
+<path class="ard" d="M172,269 L190,269 L190,316 L436,316 L436,84 L448,84" marker-end="url(#ah-overview)"/>
+<text class="ts" style="font-size:13px" x="312" y="310" text-anchor="middle">shown beside ours, never used</text>
 </svg>
 </div>
 <div class="fig-narrow">
-<svg viewBox="0 0 320 656" role="img" aria-labelledby="fig-overview-n-t fig-overview-n-d" focusable="false">
+<svg viewBox="0 0 320 680" role="img" aria-labelledby="fig-overview-n-t fig-overview-n-d" focusable="false">
 <title id="fig-overview-n-t">From map data to your route</title>
-<desc id="fig-overview-n-d">OpenStreetMap map data and street facts such as speeds, lanes and traffic counts feed a weekly rebuild that gives every road a level, LTS 1 to 4, 4.5 or Avoid. Agency stress ratings are only shown beside ours, and say where bikes are banned. The raters&#x27; reasoned calls, from the same data and riders&#x27; input, feed the same rebuild and win over everything. The rebuild produces the stress map and the routing graph. The routing graph, together with live closures, produces your route in Go, Plan or a ride.</desc>
+<desc id="fig-overview-n-d">Map data from OpenStreetMap, street facts such as speeds, lanes and traffic counts, and riders&#x27; input go to AI raters, who set each road&#x27;s level; a second rater checks big changes. Each map update carries every road&#x27;s level, LTS 1 to 4, 4.5 or Avoid, into the stress map and the route finder (Valhalla). The route finder and live closures give your route in Go, Plan or a ride. Agency stress ratings are shown beside ours but never used.</desc>
 <defs><marker id="ah-overview-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<rect class="bx" x="42" y="8" width="268" height="54" rx="6"/>
-<text class="tb" x="176.0" y="30.5" text-anchor="middle">Map data</text>
-<text class="ts" x="176.0" y="50.5" text-anchor="middle">OpenStreetMap</text>
-<path class="ar" d="M42,35 L24,35"/>
-<rect class="bx" x="42" y="70" width="268" height="54" rx="6"/>
-<text class="tb" x="176.0" y="92.5" text-anchor="middle">Agency ratings</text>
-<text class="ts" x="176.0" y="112.5" text-anchor="middle">shown, bans only</text>
-<path class="ar" d="M42,97 L24,97"/>
-<rect class="bx" x="42" y="132" width="268" height="54" rx="6"/>
-<text class="tb" x="176.0" y="154.5" text-anchor="middle">Street facts</text>
-<text class="ts" x="176.0" y="174.5" text-anchor="middle">speeds, counts, lanes</text>
-<path class="ar" d="M42,159 L24,159"/>
-<rect class="bxa" x="42" y="194" width="268" height="54" rx="6"/>
-<text class="tb" x="176.0" y="216.5" text-anchor="middle">Raters&#x27; calls</text>
-<text class="ts" x="176.0" y="236.5" text-anchor="middle">all the data, rider input</text>
-<path class="ar" d="M24,35 L24,286" marker-end="url(#ah-overview-n)"/>
-<path class="ard" d="M150,250 L150,286" marker-end="url(#ah-overview-n)"/>
-<text class="ts" x="162" y="274" text-anchor="start">win over everything</text>
-<rect class="bxa" x="10" y="290" width="300" height="74" rx="6"/>
-<text class="tb" x="160.0" y="312.5" text-anchor="middle">Weekly rebuild</text>
-<text class="ts" x="160.0" y="332.5" text-anchor="middle">rates every road</text>
-<text class="ts" x="160.0" y="352.5" text-anchor="middle">LTS 1 to 4, 4.5, Avoid</text>
-<path class="ar" d="M24,366 L24,473"/>
-<rect class="bx" x="42" y="384" width="268" height="54" rx="6"/>
-<text class="tb" x="176.0" y="406.5" text-anchor="middle">Stress map</text>
-<text class="ts" x="176.0" y="426.5" text-anchor="middle">colors and dashes</text>
-<path class="ar" d="M24,411 L40,411" marker-end="url(#ah-overview-n)"/>
-<rect class="bx" x="42" y="446" width="268" height="54" rx="6"/>
-<text class="tb" x="176.0" y="468.5" text-anchor="middle">Routing graph</text>
-<text class="ts" x="176.0" y="488.5" text-anchor="middle">Valhalla</text>
-<path class="ar" d="M24,473 L40,473" marker-end="url(#ah-overview-n)"/>
-<path class="ar" d="M90,502 L90,590" marker-end="url(#ah-overview-n)"/>
-<rect class="bx" x="150" y="516" width="160" height="54" rx="6"/>
-<text class="tb" x="230.0" y="538.5" text-anchor="middle">Live closures</text>
-<text class="ts" x="230.0" y="558.5" text-anchor="middle">work zones, police</text>
-<path class="ar" d="M230,572 L230,590" marker-end="url(#ah-overview-n)"/>
-<rect class="bxa" x="10" y="594" width="300" height="54" rx="6"/>
-<text class="tb" x="160.0" y="616.5" text-anchor="middle">Your route</text>
-<text class="ts" x="160.0" y="636.5" text-anchor="middle">Go, Plan, Ride</text>
+<rect class="bx" x="42" y="8" width="268" height="50" rx="6"/>
+<text class="tb" x="176.0" y="28.5" text-anchor="middle">Map data</text>
+<text class="ts" x="176.0" y="48.5" text-anchor="middle">OpenStreetMap</text>
+<path class="ar" d="M42,33 L24,33"/>
+<rect class="bx" x="42" y="66" width="268" height="50" rx="6"/>
+<text class="tb" x="176.0" y="86.5" text-anchor="middle">Street facts</text>
+<text class="ts" x="176.0" y="106.5" text-anchor="middle">speeds, counts, lanes</text>
+<path class="ar" d="M42,91 L24,91"/>
+<rect class="bx" x="42" y="124" width="268" height="50" rx="6"/>
+<text class="tb" x="176.0" y="144.5" text-anchor="middle">Riders&#x27; input</text>
+<text class="ts" x="176.0" y="164.5" text-anchor="middle">suggestions, surveys</text>
+<path class="ar" d="M42,149 L24,149"/>
+<path class="ar" d="M24,33 L24,180" marker-end="url(#ah-overview-n)"/>
+<rect class="bx" x="10" y="184" width="300" height="74" rx="6"/>
+<text class="tb" x="160.0" y="206.5" text-anchor="middle">AI raters</text>
+<text class="ts" x="160.0" y="226.5" text-anchor="middle">set each road&#x27;s level;</text>
+<text class="ts" x="160.0" y="246.5" text-anchor="middle">a second rater checks</text>
+<path class="ar" d="M160,260 L160,280" marker-end="url(#ah-overview-n)"/>
+<rect class="bxa" x="10" y="284" width="300" height="74" rx="6"/>
+<text class="tb" x="160.0" y="306.5" text-anchor="middle">Map update</text>
+<text class="ts" x="160.0" y="326.5" text-anchor="middle">every road: LTS 1 to 4,</text>
+<text class="ts" x="160.0" y="346.5" text-anchor="middle">4.5 or Avoid</text>
+<path class="ar" d="M82,360 L82,380" marker-end="url(#ah-overview-n)"/>
+<path class="ar" d="M237,360 L237,380" marker-end="url(#ah-overview-n)"/>
+<rect class="bx" x="10" y="384" width="145" height="54" rx="6"/>
+<text class="tb" x="82.5" y="406.5" text-anchor="middle">Stress map</text>
+<text class="ts" x="82.5" y="426.5" text-anchor="middle">colors, dashes</text>
+<rect class="bx" x="165" y="384" width="145" height="54" rx="6"/>
+<text class="tb" x="237.5" y="406.5" text-anchor="middle">Route finder</text>
+<text class="ts" x="237.5" y="426.5" text-anchor="middle">Valhalla</text>
+<rect class="bx" x="10" y="462" width="145" height="54" rx="6"/>
+<text class="tb" x="82.5" y="484.5" text-anchor="middle">Live closures</text>
+<text class="ts" x="82.5" y="504.5" text-anchor="middle">work zones</text>
+<path class="ar" d="M237,440 L237,540" marker-end="url(#ah-overview-n)"/>
+<path class="ar" d="M82,518 L82,540" marker-end="url(#ah-overview-n)"/>
+<rect class="bxa" x="10" y="544" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="566.5" text-anchor="middle">Your route</text>
+<text class="ts" x="160.0" y="586.5" text-anchor="middle">Go, Plan, Ride</text>
+<rect class="bx" x="10" y="618" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="640.5" text-anchor="middle">Agency ratings</text>
+<text class="ts" x="160.0" y="660.5" text-anchor="middle">shown beside ours, never used</text>
 </svg>
 </div>
 <figcaption>The whole system in one picture. The <a href="/about/architecture.html">architecture page</a> has the detail.</figcaption>
@@ -277,6 +284,8 @@ steps for roads between two levels.</p>
 </tbody>
 </table>
 </div>
+<p>LTS 1 to 4 come from the research <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>)</span>. LTS 4.5, Avoid and the half steps are RouteMaker's own
+(owner's choice), and so are the 4.5 limits of 55 mph and 18,000 vehicles a day.</p>
 <p>More: <a href="/about/stress.html#levels">the levels and how they look on the map</a>,
 <a href="/about/stress.html#rating">how a road gets its rating</a>,
 <a href="/about/stress.html#formula">the starting tables in detail</a> and
@@ -288,70 +297,224 @@ route. More: <a href="/about/stress.html#popular">popular corridors</a>.</p>
 
 </div></details>
 <h2 id="which-rating">Which rating wins</h2>
-<p>Our raters, AI agents, set each road's level from all the data held for it: OpenStreetMap, traffic
-counts, speeds, lanes, bike facilities and riders' input. They start from the published LTS criteria and may depart
-from them, saying why; big departures get a second, skeptical review. The road panel's Why line shows their reasons.
-Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT's and Maryland SHA's
-ratings are shown beside ours on the road panel, but never used as the level, and the raters don't see them; a road Maryland SHA rates 5
-(bicycles prohibited) is still closed to bikes. Every place publishes different data, so the evidence
-behind a rating changes when you cross a county or state line. More:
-<a href="/about/stress.html#which-rating">which rating wins and why</a> and
-<a href="/about/stress.html#places">what each place tells us</a>.</p>
+<p>AI raters set each road's level from all the data we hold: the map, traffic counts, speeds, lanes, bike
+lanes and riders' input. They start from the published LTS tables and explain any change. Big changes get a
+second, skeptical review. County and state ratings are shown beside ours but never used.</p>
+<figure id="fig-rating-flow" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 704 176" role="img" aria-labelledby="fig-rating-flow-t fig-rating-flow-d" focusable="false" style="min-width:506px">
+<title id="fig-rating-flow-t">How a road gets its level</title>
+<desc id="fig-rating-flow-d">An AI rater reads all the data held for a road and sets its level, starting from the published LTS tables. A big change from the tables goes to a second, skeptical rater. The level carries a Why line. Agency ratings are shown beside it but never used.</desc>
+<defs><marker id="ah-rating-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="10" y="30" width="150" height="70" rx="6"/>
+<text class="tb" x="85.0" y="53.5" text-anchor="middle">All our data</text>
+<text class="ts" x="85.0" y="69.5" text-anchor="middle">map, counts, speeds,</text>
+<text class="ts" x="85.0" y="85.5" text-anchor="middle">riders&#x27; input</text>
+<path class="ar" d="M162,65 L196,65" marker-end="url(#ah-rating-flow)"/>
+<rect class="bx" x="198" y="30" width="150" height="70" rx="6"/>
+<text class="tb" x="273.0" y="53.5" text-anchor="middle">AI rater</text>
+<text class="ts" x="273.0" y="69.5" text-anchor="middle">starts from the</text>
+<text class="ts" x="273.0" y="85.5" text-anchor="middle">LTS tables</text>
+<path class="ar" d="M350,65 L384,65" marker-end="url(#ah-rating-flow)"/><text class="ts" x="367" y="24" text-anchor="middle">big change</text>
+<rect class="bx" x="386" y="30" width="150" height="70" rx="6"/>
+<text class="tb" x="461.0" y="53.5" text-anchor="middle">Second rater</text>
+<text class="ts" x="461.0" y="69.5" text-anchor="middle">checks it,</text>
+<text class="ts" x="461.0" y="85.5" text-anchor="middle">skeptically</text>
+<path class="ar" d="M538,65 L572,65" marker-end="url(#ah-rating-flow)"/>
+<rect class="bxa" x="574" y="30" width="120" height="70" rx="6"/>
+<text class="tb" x="634.0" y="61.5" text-anchor="middle">The level</text>
+<text class="ts" x="634.0" y="77.5" text-anchor="middle">with a Why line</text>
+<rect class="bx" x="386" y="120" width="308" height="46" rx="6"/>
+<text class="tb" x="540.0" y="147.5" text-anchor="middle">Agency ratings: shown beside it, never used</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 380" role="img" aria-labelledby="fig-rating-flow-n-t fig-rating-flow-n-d" focusable="false">
+<title id="fig-rating-flow-n-t">How a road gets its level</title>
+<desc id="fig-rating-flow-n-d">An AI rater reads all the data held for a road and sets its level, starting from the published LTS tables. A big change from the tables goes to a second, skeptical rater. The level carries a Why line. Agency ratings are shown beside it but never used.</desc>
+<defs><marker id="ah-rating-flow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="10" y="8" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="30.5" text-anchor="middle">All our data</text>
+<text class="ts" x="160.0" y="50.5" text-anchor="middle">map, counts, speeds, riders</text>
+<path class="ar" d="M160,64 L160,84" marker-end="url(#ah-rating-flow-n)"/>
+<rect class="bx" x="10" y="88" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="110.5" text-anchor="middle">AI rater</text>
+<text class="ts" x="160.0" y="130.5" text-anchor="middle">starts from the LTS tables</text>
+<path class="ar" d="M160,144 L160,164" marker-end="url(#ah-rating-flow-n)"/>
+<text class="ts" x="170" y="158" text-anchor="start">big change</text>
+<rect class="bx" x="10" y="168" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="190.5" text-anchor="middle">Second rater</text>
+<text class="ts" x="160.0" y="210.5" text-anchor="middle">checks it, skeptically</text>
+<path class="ar" d="M160,224 L160,244" marker-end="url(#ah-rating-flow-n)"/>
+<rect class="bxa" x="10" y="248" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="270.5" text-anchor="middle">The level</text>
+<text class="ts" x="160.0" y="290.5" text-anchor="middle">with a Why line</text>
+<rect class="bx" x="10" y="318" width="300" height="54" rx="6"/>
+<text class="tb" x="160.0" y="340.5" text-anchor="middle">Agency ratings</text>
+<text class="ts" x="160.0" y="360.5" text-anchor="middle">shown beside it, never used</text>
+</svg>
+</div>
+<figcaption>The raters and the second check are Claude, an AI model made by Anthropic.</figcaption>
+</figure>
+<details class="more"><summary>More: Which rating wins</summary>
+<div class="more-body">
+<ul>
+<li>The raters are Claude, an AI model made by Anthropic. The road panel's Why line gives each rater's reasons.
+A road not yet rated takes the level the LTS tables give it <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
+<li>Montgomery County's, DDOT's and Maryland SHA's ratings (<a href="/about/acknowledgements.html#data">sources</a>)
+are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
+exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
+<li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), and a second rater
+checks each answer. Where the two agree, the new level goes on the live map that night, with no map update, and the
+change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
+right first (our default, unmeasured) <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>.</li>
+<li>Every place publishes different data, so the evidence behind a rating changes when you cross a county or state line:
+<a href="/about/stress.html#which-rating">which rating wins and why</a>,
+<a href="/about/stress.html#places">what each place tells us</a>.</li>
+</ul>
 <p>Every road in the region has also been rated again from all the data RouteMaker
 holds, and each rating that differed from an agency's, the tables' estimate or the map was checked by skeptical
 reviewers. Where an agency rates a road differently, the road panel shows both and says why: <a href="/about/stress.html#review">the 2026 review of every road</a>.</p>
+</div></details>
 
 <h2 id="routing">From ratings to a route</h2>
-<p>A route is chosen by adding up what every stretch, junction and closure costs, in calm miles: a mile
-of quiet street counts as 1, and a busier mile counts as more, as if it were longer. Busy junctions cost
-extra too, so a quiet street that crosses a highway at a stop sign is not treated as quiet. More:
-<a href="/about/routing.html#costs">what each level costs</a>,
+<p>A route is chosen by adding up costs in "calm miles". A mile of quiet street counts as 1. A busier
+mile counts as more, as if it were longer. Busy junctions cost extra too. The route with the fewest calm miles
+wins.</p>
+<figure id="fig-calm-miles" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 640 180" role="img" aria-labelledby="fig-calm-miles-t fig-calm-miles-d" focusable="false" style="min-width:460px">
+<title id="fig-calm-miles-t">Calm miles: how a route adds up its cost</title>
+<desc id="fig-calm-miles-d">A mile of quiet street costs 1 calm mile. On the Default ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
+<defs><marker id="ah-calm-miles" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect x="20" y="20" width="300" height="36" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/><text class="tk" x="170.0" y="42.5" text-anchor="middle">Quiet street: 1 mi</text>
+<path class="ar" d="M326,38 L372,38" marker-end="url(#ah-calm-miles)"/>
+<text class="t" x="380" y="43" text-anchor="start">costs 1 calm mile</text>
+<rect x="20" y="74" width="300" height="36" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/><text class="tw" x="170.0" y="96.5" text-anchor="middle">Busy LTS 4 road: 1 mi</text>
+<path class="ar" d="M326,92 L372,92" marker-end="url(#ah-calm-miles)"/>
+<text class="t" x="380" y="97" text-anchor="start">costs about 13 to 16 calm miles</text>
+<rect class="bx" x="20" y="128" width="300" height="36" rx="6"/>
+<text class="tb" x="170.0" y="150.5" text-anchor="middle">Crossing an LTS 4 road at a stop sign</text>
+<path class="ar" d="M326,146 L372,146" marker-end="url(#ah-calm-miles)"/>
+<text class="t" x="380" y="151" text-anchor="start">adds about 0.76 calm mile</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 260" role="img" aria-labelledby="fig-calm-miles-n-t fig-calm-miles-n-d" focusable="false">
+<title id="fig-calm-miles-n-t">Calm miles: how a route adds up its cost</title>
+<desc id="fig-calm-miles-n-d">A mile of quiet street costs 1 calm mile. On the Default ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
+<defs><marker id="ah-calm-miles-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect x="10" y="10" width="300" height="40" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/><text class="tk" x="160.0" y="34.5" text-anchor="middle">Quiet street: 1 mi</text>
+<text class="t" x="10" y="76" text-anchor="start">costs 1 calm mile</text>
+<rect x="10" y="94" width="300" height="40" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/><text class="tw" x="160.0" y="118.5" text-anchor="middle">Busy LTS 4 road: 1 mi</text>
+<text class="t" x="10" y="160" text-anchor="start">costs about 13 to 16 calm miles</text>
+<rect class="bx" x="10" y="178" width="300" height="40" rx="6"/>
+<text class="tb" x="160.0" y="203.5" text-anchor="middle">Crossing an LTS 4 road at a stop sign</text>
+<text class="t" x="10" y="244" text-anchor="start">adds about 0.76 calm mile</text>
+</svg>
+</div>
+<figcaption>The Default ride type. Other ride types weigh busy roads more or less.</figcaption>
+</figure>
+<details class="more"><summary>More: From ratings to a route</summary>
+<div class="more-body">
+<ul>
+<li><strong>Per mile, by level</strong> (Default ride type, at its starting slider): LTS 1 costs 1, LTS 3 about
+2.9 to 5.8, LTS 4 about 13 to 16 calm miles. Faster and wider roads of a level cost more within its range. These are
+our figures, set from route-choice studies, not measured on riders here <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>.</li>
+<li><strong>Junctions</strong>: each movement through a junction (across, a left, straight on along the busiest road)
+is rated on the same scale. Below 2.5 it costs nothing (owner's choice), except a crossing or left rated 2 where you
+give way to traffic that does not stop: about 0.08 calm mi [400 ft]. From 2.5: about 0.15 calm mi at 2.5, 0.30 at 3,
+0.53 at 3.5, 0.76 at 4, 1.4 at 4.5 and 2 at 5 (our defaults, unmeasured). Rush hour multiplies these <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
+<li><strong>Ice and snow</strong>: on icy days, descents, bridges and riders' snow and ice reports cost more
+(<a href="/about/routing.html#ice">Ice and snow</a>).</li>
+<li>More: <a href="/about/routing.html#costs">what each level costs</a>,
 <a href="/about/routing.html#penalties">everything a route pays for</a>,
 <a href="/about/routing.html#junctions">junctions</a> and
-<a href="/about/routing.html#example">a worked example</a>. On icy days, descents, bridges and riders' snow
-and ice reports cost more (<a href="/about/routing.html#ice">Ice and snow</a>).</p>
+<a href="/about/routing.html#example">a worked example</a>.</li>
+</ul>
+</div></details>
 
 <h2 id="ride-types">Ride types</h2>
 <p>Your ride type and the traffic slider decide how much extra distance a calmer road is worth, how fast
 you are assumed to ride, and how hills and surfaces count. They change the costs, never the ratings.
-More: <a href="/about/ride-types.html">every ride type compared</a>. Three ride types use methods of
-their own:</p>
+More: <a href="/about/ride-types.html">every ride type compared</a>.</p>
 <details class="more"><summary>More: Ride types</summary>
 <div class="more-body">
-
 <ul>
-<li><a href="/about/mass-ride.html">Mass Ride</a>, for a large group that takes the lane, plans by how
-many riders a road can carry and where corkers are needed, not by traffic stress.</li>
-<li><a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a> seek trails, climbs or
-unpaved roads, using trail ratings and elevation.</li>
+<li>A mile of LTS 4 costs about 2.1 to 2.3 calm miles on Fast, 5.4 to 6.3 on Road Bike and Group Ride, 13 to 16 on
+Default, Gravel and E-bike, and 16 to 19 on Tandem and Cargo Bike with passengers. The slider moves these up or
+down <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>.</li>
+<li>Four ride types use methods of their own. <a href="/about/mass-ride.html">Mass Ride</a>, for a large group that
+takes the lane, plans by how many riders a road can carry and where corkers are needed, not by traffic stress.
+<a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a> seek trails, climbs or unpaved roads, using
+trail ratings and elevation.</li>
 </ul>
-
 </div></details>
+
 <h2 id="closures">Closures</h2>
-<p>Real closures move a route: state work zones, police and city alerts, DDOT's project advisories, Purple Line construction updates, Fairfax County Park Authority and other park agencies' trail alerts, Maryland's county and town closures,
-Montgomery County's own road closures, and closures a reviewer has
-confirmed. DC's planned-work permits never do. More: <a href="/about/routing.html#closures">closures</a>.</p>
-<p>Closed sites, such as military bases and secured federal compounds, are shaded on the map and marked "No public
-access". A route to a point inside one goes to the site's nearest gate.</p>
+<p>Real closures move a route: Maryland and Virginia work zones, police and city alerts, county and town closures,
+and road and trail alerts from parks and agencies. Closures a reviewer confirms count too. DC's planned-work
+permits never move a route.</p>
+<details class="more"><summary>More: Closures</summary>
+<div class="more-body">
+<ul>
+<li><strong>Feeds</strong>: Maryland's and Virginia's work zones, in the national Work Zone Data Exchange format,
+read every 5 minutes <span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span>; Maryland's county and town closures and Montgomery County's own road closures, every
+15 minutes; DC police advisories and AlertDC; DDOT's project advisories and Purple Line construction updates, mapped
+by a reviewer.</li>
+<li><strong>Pages with no feed</strong>: an AI agent (Claude) reads park, county and state pages every hour, such as
+the Fairfax County Park Authority's park alerts, county public works pages, FDOT District One RoadWatch in Southwest
+Florida, WV511 and PennDOT District 9 detours. Only a page whose text changed is read again. Each closure it finds is
+placed on the map with OpenStreetMap's place search; one it cannot place is left out, never guessed <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>.</li>
+<li><strong>Never move a route</strong>: DC's TOPS permits and planned work (Plan's Potential closures layer), and
+National Park Service alerts, shown as park-wide notes. Where the hourly agent can place a closure an alert names,
+that stretch is closed like any other.</li>
+<li>Closed sites, such as military bases and secured federal compounds, are shaded on the map and marked "No public
+access". A route to a point inside one goes to the site's nearest gate.</li>
+<li>More: <a href="/about/routing.html#closures">closures</a>.</li>
+</ul>
+</div></details>
 
 <h2 id="riding">While you ride</h2>
-<p>Turn cues come before each turn, and if you leave the route RouteMaker plans on from where you are,
-in the direction you are heading. The 311 button, and Log for 311 when you right-click a road, add a
-problem to your 311 checklist in Reports, under the website that takes it. Sharing a ride live
-from the app (Share ride, Share live, Group Ride and Mass Ride) is end-to-end encrypted, and the server keeps what
-it passes on for 2 minutes. More: <a
-href="/about/routing.html#riding">while you ride</a>.</p>
+<p>Turn cues come before each turn. If you leave the route, RouteMaker plans on from where you are, in the
+direction you are heading. Sharing a ride live from the app is end-to-end encrypted: see
+<a href="/privacy">Privacy</a>.</p>
+<details class="more"><summary>More: While you ride</summary>
+<div class="more-body">
+<ul>
+<li><strong>Cues</strong>: the first about 27 seconds before a turn, the second about 10 seconds before, and "now" at
+the turn. More: <a href="/about/routing.html#riding">while you ride</a>.</li>
+<li><strong>Live sharing</strong> (Share ride, Share live, Group Ride and Mass Ride): the link carries a 128-bit
+secret after the #, which a browser never sends to a server. Each phone derives an AES-GCM 256-bit key from it
+(HKDF, SHA-256) and seals its position, alerts and the leader's path before sending. The server passes on only the
+sealed text, keeps it in memory, never on disk or in a log, and drops it after 2 minutes <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>.</li>
+<li>A ride link from a ride post, or one an AI assistant planned or opened, has a key the server keeps, so the
+server can read that ride: <a href="/privacy">Privacy</a> has the detail.</li>
+</ul>
+</div></details>
 
 <h2 id="corrections">Corrections and community input</h2>
-<p>Map data is not always right. Riders who are signed in can suggest a level from the road panel.
-Every suggestion is reviewed and never applied automatically. Each weekly map rebuild produces a report
-of every rating that changed, by county, before the new map goes live. More:
-<a href="/about/stress.html#corrections">corrections</a> and
-<a href="/about/stress.html#report">reporting a wrong rating</a>.</p>
+<p>Map data is not always right. Anyone can suggest a level from the road panel, signed in or not. A person
+reviews every suggestion before it changes the map. The 311 button helps you report a street problem to the city.</p>
+<details class="more"><summary>More: Corrections and community input</summary>
+<div class="more-body">
+<ul>
+<li>A suggestion from someone not signed in keeps no account, address or location trail; each device may send
+up to 10 a day and one per road, and e-mail addresses and phone numbers are taken out of its words <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>. See
+<a href="/privacy">Privacy</a>.</li>
+<li>The nightly re-rates (above) change a level only where two AI raters agree, and each change is logged.</li>
+<li>Each map update comes with a report of every rating that changed, by county, before the new map goes live.</li>
+<li>The 311 button, and Log for 311 when you right-click a road, add a problem to your 311 checklist in Reports,
+under the website that takes it.</li>
+<li>More: <a href="/about/stress.html#corrections">corrections</a> and
+<a href="/about/stress.html#report">reporting a wrong rating</a>.</li>
+</ul>
+</div></details>
+
 
 <h2 id="more">How it is built, and who made it possible</h2>
-<p><a href="/about/architecture.html">Architecture</a> describes the app, the router and the weekly map
-build. <a href="/about/assistants.html">AI assistants</a> explains how to plan routes from Claude or
+<p><a href="/about/architecture.html">Architecture</a> describes the app, the router and how the map is
+built. <a href="/about/assistants.html">AI assistants</a> explains how to plan routes from Claude or
 another assistant. <a href="/about/acknowledgements.html">Acknowledgements</a> credits every data
 source and open source project. The developer notes, with every threshold and the reasons for each, are
 in the repository <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>.</p>
@@ -362,6 +525,13 @@ in the repository <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</
   <li id="ref-2">Peter G. Furth. <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">Level of Traffic Stress criteria</a> (version 2.0, 2017). Northeastern University. Also: <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables, version 2.2 (2022)</a>.</li>
   <li id="ref-3">Capital Bikeshare. <a href="https://capitalbikeshare.com/system-data">System trip history</a> (October 2025 to September 2026, 2026). Capital Bikeshare Data License Agreement; named as the source only, not an endorsement.</li>
   <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.46.1/docs/stress">docs/stress</a> (v0.46.1).</li>
+  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.46.1).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.46.1).</li>
+  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.46.1).</li>
+  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.46.1).</li>
+  <li id="ref-9">U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>. Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement.</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.46.1).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.46.1).</li>
 </ol>
 <p class="next">Next: <a href="/about/using.html">Using RouteMaker</a></p>
 </main>

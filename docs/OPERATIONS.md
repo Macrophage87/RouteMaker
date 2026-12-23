@@ -6645,7 +6645,7 @@ export reads; where no ratings are loaded there it is left out, and the export s
    comfort categories read as 1 to 4, the owner, 2026-11-05: "assuming that LTS1 is "most
    comfortable" to LTS4 being "Not Recommended""). If the service is down it says so and
    leaves Arlington out; `--no-arlington` skips it.
-2. Copy `agency-comparison.json` into the docs generator's folder, beside its `content.py`
+2. Copy `agency-comparison.json` into the docs generator's folder, beside its `agency_compare.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
 3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
    should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,

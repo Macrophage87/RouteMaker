@@ -141,7 +141,8 @@
 <main id="main">
 
 <p class="lead">How to use RouteMaker, screen by screen. Each section starts with the short version;
-open More for the detail.</p>
+open More for the detail. Roads are rated by level of traffic stress (LTS), from LTS 1, calm enough for
+anyone, to LTS 4 and Avoid (<a href="/about/stress.html">Stress ratings</a>).</p>
 
 <div class="glance">
 <h2 id="glance">At a glance</h2>
@@ -205,11 +206,10 @@ open More for the detail.</p>
 <li><strong>Go</strong>, for a quick trip: say where, choose a line, Start ride.</li>
 <li><strong>Plan</strong>, for building a route: points, ride type, directions.</li>
 <li>Both show the same route; the switch at the top changes between them.</li>
-<li><strong>Layers</strong> and <strong>Settings</strong> (the gear) are on Go's top bar, and <strong>Save &amp;
-load</strong> and <strong>Reports</strong> are at the top of Go's Settings. In Plan, all four are on the bottom bar, after <strong>Planner</strong>, which goes back to the planner.</li>
-<li>On a phone, Settings, Ride type, Layers, Save &amp; load, Reports and the lists of the nearest places open as a
-popup at most one screen high, with Close at the top; Escape, or a tap on the dimmed map, closes it. On a computer
-they open in the side panel.</li>
+<li><strong>Layers</strong> and <strong>Settings</strong> are on Go's top bar; <strong>Save &amp;
+load</strong> and <strong>Reports</strong> are in Go's Settings. In Plan, all four are on the bottom bar.</li>
+<li>On a phone these open as a popup (Close, Escape or a tap on the map closes it); on a computer, in the side
+panel.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> How routes are chosen: <a href="/about/routing.html">Routing</a>. The ride types: <a href="/about/ride-types.html">Ride types</a>. Screen reader and keyboard use: <a href="/about/accessibility.html">Accessibility</a>.</p>
 </div>
@@ -342,19 +342,21 @@ destination</strong>, which opens Where to? ready to type.</li>
 <strong>Places to see</strong>, <strong>Load route</strong>, <strong>Featured routes</strong> and Change home. The first press of Home asks where home is: search for it or
 tap the map; once it is set, the route home is planned too. Signed in, Home is <strong>Favorites</strong> instead. It pops out Home (or Set Home),
 Work (or Set Work), then your other saved places in the order you set, and one tap rides to one.
-Favorites hold 20 places besides Home, Work among them; a spot outside the area the map covers can't be
+</li>
+<li><strong>Favorites</strong> hold 20 places besides Home, Work among them (our default); a spot outside the area the map covers can't be
 saved. <strong>Add a place</strong> searches for one, and <strong>Edit</strong> has Change Home and
 Remove, so More leaves out Change home, and <strong>Move up</strong> and <strong>Move down</strong> for each place
 after Work (Home and Work stay first); the new order is kept with your account. Favorites are kept with your account, never in a log, and are deleted with it; while you are signed in a copy is
 kept on this phone or computer for searching with no signal, and removed when you sign out;
-riding to one puts it in that plan's link, as any destination is. <strong>Load route</strong> opens the same popup as Plan's <strong>Load route</strong>
+riding to one puts it in that plan's link, as any destination is.</li>
+<li><strong>Load route</strong> (in More) opens the same popup as Plan's <strong>Load route</strong>
 (<strong>Sign in</strong> first when you are signed out, <strong>Open GPX file</strong>, then your
 saved routes, with the same search, tag chips and Archive, and the routes kept on this device); one tap opens a route in Go, ready for <strong>Start ride</strong>.
 In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly as drawn</strong> applies in Plan
 only.</li>
 <li><strong>The route card</strong> shows the start, the stops and via points between, counted apart ("1 stop · 3 via points"), and the destination; Edit
 opens the points. In Go the line and pins stay put on the map until Edit is open, so a stray drag or tap
-changes nothing (the owner's ask); a tap on a pin then says "Route locked. Open Edit route to change it." <strong>Add a stop</strong> under it puts a place where it adds the least distance,
+changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>Add a stop</strong> under it puts a place where it adds the least distance,
 and <strong>Best order</strong> appears with two or more stops. Undo takes a stop back out. With a route to
 a place, the three nearest bike racks within 500 ft [152 m] of its end are pins. For a destination you picked or pressed in Go,
 <strong>End at the bike rack</strong> under the card moves the end to the nearest in one change, so Undo puts it back; <strong>Ride here</strong> on a rack's card
@@ -373,11 +375,12 @@ Surface's Paved only), kept in a link. Best order, the nearest places, Reach and
 up to two notches more tolerant of traffic and is shown only when it saves at least a minute.
 Calmer is planned at the top of the traffic slider and is shown only when it takes at least
 250 ft [80 m] off busy riding. In Go, the two options that gain the most for what they cost sit above <strong>Start ride</strong>,
-with what each changes, such as "−4 min, +0.6 mi busy"; one press starts the ride on it. <strong>Less
+with what each changes, such as "−4 min, +0.6 mi busy"; one press starts the ride on it. </li>
+<li><strong>Less
 waiting</strong> (Go only) avoids lights and stop signs where it can. You can also press a line on the map to choose
 it, and Start ride then rides that line. Your own setting doesn't change. Plan shows Fewer turns and All paved under
 Other routes; Go's routes chip lists the routes planned at the top of the traffic slider and the other
-options.</li>
+options. All the thresholds here are our defaults, unmeasured.</li>
 <li><strong>Arrival time:</strong> beside the route's time, Go's route sheet and Plan's totals give when
 you would arrive if you left now, such as "1 h 48 min · arrive 8:27 AM" (in the app's language, with your device's 12- or 24-hour clock when the device is set to that language), kept up to date each minute. A screen
 reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. It isn't
@@ -388,17 +391,21 @@ hears that day and time too.</li>
 (<strong>Send link</strong> or <strong>Share live</strong>),
 kept at its bottom edge however far the sheet is pulled up; it is Go's only Start ride. From the top, it shows the
 time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> and the bike rack
-button on one row under it, then the ride types. A plain line says how the
+button on one row under it, then the ride types. </li>
+<li><strong>How it rides:</strong> a plain line says how the
 route rides, such as "Mostly calm · 1.1 mi on paths and protected lanes · busy road for 0.2 mi", with the gravel
 and dirt miles added where it has 0.05 mi [80 m] or more of unpaved riding (Plan's line too), over a bar of its
 stress levels, half steps ridden in their own colors, and a slim strip for its traffic-free paths and protected lanes; a tap on the bar flies the map to the
 route's worst stretch (LTS 3 or more), and the line names its street, as in "busy road for 0.2 mi, worst on K
-Street". The color key is in Layers. A screen reader hears every level's share, half steps included. A National Weather Service alert is one line under
+Street". The color key is in Layers. A screen reader hears every level's share, half steps included.</li>
+<li><strong>Under the totals:</strong> a National Weather Service alert <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span> is one line under
 the totals, red for a Severe or Extreme one. <strong>Details</strong> has the rest, with the sources behind
 <strong>Data sources</strong>. The time, distance and stress bar come first, before any Bikeshare stations; Go's
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.
-Clear says "Route cleared". If the calmer-route search runs out of time or skips a long trip, it keeps
-looking after the route shows; a calmer route found comes with a <strong>Use it</strong> button.</li>
+Clear says "Route cleared". </li>
+<li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
+about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Fast); a calmer route found
+comes with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>.</li>
 <li><strong>Transit offer:</strong> on Novice and Nervous, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
@@ -421,7 +428,7 @@ a change, a short line says what it did to the route, such as "Re-planned: flatt
 RouteMaker as the destination.</li>
 <li><strong>Coordinates and plus codes:</strong> every place box (Where to?, the start and stops,
 Plan's From, To and Add a stop, Home and favorites) also takes coordinates (38.8893, -77.0023 or
-38°53'21.5"N 77°00'08.3"W) and plus codes (87C4VXQX+P3, or VXQX+P3 Washington). The app reads them itself;
+38°53'21.5"N 77°00'08.3"W) and plus codes (87C4VXQX+P3, or VXQX+P3 Washington) <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>. The app reads them itself;
 nothing is sent to a search. A short plus code is placed nearest the route's start, else your location or the
 map's view; the town after it is ignored, so use the full code for a place far away.</li>
 <li><strong>When something goes wrong</strong>, Go keeps the trip on screen and says what to do next: "No route to
@@ -440,7 +447,8 @@ season</strong> fold. Each is a page of its own you can share, with, where the p
 season, a row of figures (distance, climbing, descent, riding time and ride type), the map, <strong>Open in
 RouteMaker</strong>, <strong>Download GPX</strong>, <strong>Send to Garmin</strong> and <strong>Send to
 Wahoo</strong>, Plan's elevation and traffic stress charts, then <strong>About this ride</strong>, <strong>Who it's
-for</strong> and <strong>Highlights</strong>; a highlight whose stretch the post marks has a small map of it. The route is a copy kept as it was when the post was written, so a
+for</strong> and <strong>Highlights</strong>; a highlight whose stretch the post marks has a small map of it.</li>
+<li><strong>A Featured route's copy and photos:</strong> The route is a copy kept as it was when the post was written, so a
 map update or an edit of the saved route does not change it. Only the site's admins write them, and a draft's link shows only to admins who are signed in: signed out, it
 says there is no post there and offers <strong>Sign in</strong>. A link to a post
 shows its map as the picture once an admin has set it, and the route's line on a map of the streets around it until then. A post can carry up to 20 photos, under About this ride or under a highlight, each
@@ -471,8 +479,9 @@ read from the map already on your phone, so nothing is sent.</li>
 <strong>Repair</strong> (repair stands and bike shops), each listing the three nearest by bike, and a
 <strong>Search</strong> box for anything else. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
-for any name, shop or address ("grocery", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
-across. The matches from both are measured by bike together and the three nearest are listed. A word for one of the
+for any name, shop or address ("grocery", "bike shop"), with your position rounded to 0.01 degree, a grid about
+0.6 mile [1 km] across (our default) <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>. The matches from both are measured by bike
+together and the three nearest are listed. A word for one of the
 buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Ride here</strong> starts an ordinary ride there, and
 ending that ride brings you back to roaming.</li>
 <li><strong>Large text</strong> and <strong>311</strong> work as they do in a ride; Roam's 311 logs the road you are
@@ -486,7 +495,8 @@ hold it, right-click it or press Shift+F10. Following someone's Share live link 
 <li>The next sunrise and sunset show in the corner, with the minutes left to the first of them once it is within the
 hour (a screen reader hears both).</li>
 <li><strong>End roam</strong> is slid, like End ride, so a bump does not end it.</li>
-<li>Your position stays on your phone, except when you search Nearby or ride to a place it finds (a typed search also sends your words, with the rounded position, to the place search), for the weather check every 5 minutes (rounded on the server to about 0.7 mi [1.1 km] before anyone else is asked), and while
+<li>Your position stays on your phone, except when you search Nearby or ride to a place it finds (a typed search also sends your words, with the rounded position, to the place search), for the weather check every 5 minutes (rounded on the server to 0.01 degree, about 0.7 mi [1.1 km], before
+anyone else is asked; our default) <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>, and while
 you share live, when the server keeps it for 2 minutes.</li>
 </ul>
 
@@ -566,7 +576,7 @@ see the map.</p>
 <text class="ts" x="160.0" y="494.5" text-anchor="middle">every change to the points</text>
 </svg>
 </div>
-<figcaption>Up to 200 points (a start, up to 3 stops and an end on Walk, the transit ride types and Bikeshare; a start alone on Rebalance Ride). Points can also be added by tapping the map.</figcaption>
+<figcaption>Plan's points list, then how the route should ride.</figcaption>
 </figure>
 <details class="more"><summary>More: Plan</summary>
 <div class="more-body">
@@ -581,7 +591,7 @@ has short editing tips: taps and press-and-hold on a phone, the keys on a comput
 <strong>Route</strong> button's place) sets your start where you are.</li>
 <li>Type places into <strong>From</strong>, <strong>To</strong> and <strong>Add a stop</strong>, or tap
 the map: in Plan, the first tap or search is the start (on a loop, the start and finish), then the end; what later
-taps add is below. Up to 200 points in all; on Walk, Walk + transit, both bike + transit types and Bikeshare, a start, up
+taps add is below. Up to 200 points in all (our default); on Walk, Walk + transit, both bike + transit types and Bikeshare, a start, up
 to 3 stops and an end, with no via points, and on Rebalance Ride a start alone. Each shows its street or neighborhood under its name.</li>
 <li>Once there is a start and an end, a tap or click on the map adds a <strong>via point</strong> (in a loop, a tap adds a stop), a small
 hollow ring that only shapes the route: it has no number and is never a cue on the ride.
@@ -624,7 +634,7 @@ defaults) and press <strong>Find loops</strong>. RouteMaker
 tries triangle-shaped loops in six directions and keeps up to three, each read as "Heads north" and so on with its
 length, climb and how much of it is quiet (traffic stress 1 or 2). The best is planned at once; pick another shape
 to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with two via points, so
-it saves, shares and exports like any other. Plan only (the owner's choice). The start, the distance and your
+it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass
 Ride, Bikeshare, transit ride types or Run. While this box shows, Ride settings' Target distance is hidden.</li>
 <li>While you plan, bold lines with arrows join your points in the order you'll ride them. A loop also
@@ -706,7 +716,7 @@ and its GPX file.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
-opens a map of the six areas, where you download, update or delete one area or all of them. With no signal, a ride finds its way back to the route
+opens a map of the areas, where you download, update or delete one area or all of them. With no signal, a ride finds its way back to the route
 anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
 on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
@@ -744,15 +754,20 @@ facilities</strong>, <strong>Directions</strong> (one line a step, with <strong>
 download as text, and the route's notices in one closed line before step 1, such as "8 alerts on this
 route"), <strong>Junctions to watch</strong>, <strong>Other routes</strong> (up to three
 more, planned at the top of the traffic slider or, for Fewer turns and All paved, at your own setting; each with
-its turns, waiting at lights and stops, and unpaved miles) and <strong>Water and restrooms</strong> along the way. Each
+its turns, waiting at lights and stops, and unpaved miles; on a trip over about 19 mi [30 km], also up to two
+other calm corridors found by the later look, each named for its way through the middle, such as "via W&amp;OD
+Trail", Plan only) <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span> and <strong>Water and restrooms</strong> along the way. Each
 starts closed, and opening one of them closes the one that was open. A line under the time gives dawn and sunrise, or sunset and dusk, when the first of them still ahead
 falls during the ride or within
 about an hour of arriving (leaving at Plan's <strong>Leave at</strong> time when one is set), worked out on your device <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.
-Dawn and dusk are civil dawn and civil dusk, when the sun's center is 6 degrees below the horizon:
+</p>
+<p>Dawn and dusk are civil dawn and civil dusk, when the sun's center is 6 degrees below the horizon:
 about half an hour before sunrise and after sunset in the DC area.
-On a screen at least 1200 px wide, the route's results (its totals, Start ride, GPX, Link and these folds)
+</p>
+<p>On a screen at least 1200 px wide, the route's results (its totals, Start ride, GPX, Link and these folds)
 sit in their own card on the right of the map, and the planner on the left keeps the points, the ride type,
-its settings and the Route button. On the map, the route line carries the name of each street or path it follows, in Plan, Go and
+its settings and the Route button. </p>
+<p>On the map, the route line carries the name of each street or path it follows, in Plan, Go and
 rides. A white dot marks every mile along it (every kilometer in metric), and every fifth is a larger dot with its
 number, counted as the turn list counts; the dots show as you zoom in, the numbered ones sooner.</p>
 <p><strong>The chart in Plan.</strong> Click the elevation chart (or press Enter on it) to center the map there.
@@ -765,8 +780,9 @@ full width under the map while it is open. Not on Mass Ride or a transit trip.</
 route while you would ride it, such as a thunderstorm, ice, heat, strong gusts or a National Weather Service alert, with
 "+2" for two more, or just the temperature at the start when nothing is of note. Until it comes, the route's warnings
 show any NWS alert in force along it, each with an <strong>NWS notice</strong> link, and a rain line such as "Rain
-expected in about 20 min, near mile 5.0 (8.0 km)." with <strong>Forecast: Open-Meteo</strong> beside it. Leaving now,
-or at a plan's start time up to 40 hours ahead (not when the plan's traffic is set to a time of week). The line opens
+expected in about 20 min, near mile 5.0 (8.0 km)." with <strong>Forecast: Open-Meteo</strong> beside it <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>, <a href="#ref-9" aria-label="Source 9">9</a>)</span>. Leaving now,
+or at a plan's start time up to 40 hours ahead (not when the plan's traffic is set to a time of week). </p>
+<p>The line opens
 <strong>Ride weather</strong>, which nearly fills the screen: <strong>Leaving</strong> (Now, or any half hour in the next
 day); the most urgent issue and what it does to a rider; for heat, cold, wind, rain or a thunderstorm, its figure hour by
 hour with the hours past its mark highlighted; when it eases ("Dry until 4:00 PM"); every other issue, each a line that
@@ -781,7 +797,8 @@ descents, bridges and riders' reports, and a card before Start says so: <strong>
 snow</strong>, how strongly (very light to strong) and up to three reasons, such as "0.4 in of snow fell in the last 24
 hours". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
 <strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
-its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. In Ride,
+its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. </p>
+<p>In Ride,
 a <strong>snowflake</strong> at the map's top left opens <strong>Report snow or ice</strong>: five levels, from "Some
 snow or ice, easy to ride around" to "Impassable", and, near an earlier report, "No snow or ice now", which clears it.
 Reports from the last week show on the map as numbered snowflakes, larger and darker the worse they are; a press says
@@ -794,10 +811,8 @@ Details: <a href="/about/routing.html#ice">Ice and snow</a>.</p>
 
 </div></details>
 <h2 id="ride">On the ride screen</h2>
-<p>Start ride follows you along the route with turn cues, re-plans if you leave it, and keeps the map
-for the route in case you lose signal. Start ride is made for a phone on your bike, so on a computer it first asks
-(<strong>This looks like a computer</strong>): <strong>Go back</strong>, or <strong>Start anyway</strong>,
-which isn't asked again in that tab.</p>
+<p>Start ride follows you with turn-by-turn cues, finds a new way if you leave the route, and keeps the map
+in case you lose signal. It's built for a phone on your handlebars.</p>
 <figure id="fig-use-ride" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 316" role="img" aria-labelledby="fig-use-ride-t fig-use-ride-d" focusable="false" style="min-width:547px">
@@ -879,7 +894,94 @@ which isn't asked again in that tab.</p>
 </figure>
 <details class="more"><summary>More: On the ride screen</summary>
 <div class="more-body">
-
+<div class="table-wrap" tabindex="0" role="region" aria-label="The ride&#x27;s main thresholds">
+<table>
+<caption>The ride's main thresholds</caption>
+<thead><tr><th scope="col">What</th><th scope="col">Value</th><th scope="col">Kind</th></tr></thead>
+<tbody>
+<tr><th scope="row">First good GPS fix</th><td>within 165 ft [50 m]</td><td>our default</td></tr>
+<tr><th scope="row">Away from the start: asks</th><td>more than 650 ft [200 m] from the start, off the line</td><td>our default</td></tr>
+<tr><th scope="row">Stop reached on the way past</th><td>within about 165 ft [50 m]</td><td>our default</td></tr>
+<tr><th scope="row">Via point reached on the way past</th><td>within about 0.25 mi [400 m]</td><td>our default</td></tr>
+<tr><th scope="row">Via point dropped after a wrong turn</th><td>adds more than about 5 min (asked) or 15 min (automatic)</td><td>our default</td></tr>
+<tr><th scope="row">Stop out of order counts</th><td>30 s within 165 ft [50 m], off the line</td><td>our default, unmeasured</td></tr>
+<tr><th scope="row">Undo after Skip, Mark done or Make next</th><td>about 8 s</td><td>our default</td></tr>
+<tr><th scope="row">Map left alone goes back to you</th><td>30 s</td><td>our default</td></tr>
+<tr><th scope="row">Turns said together</th><td>each within 330 ft [100 m], up to three</td><td>our default</td></tr>
+<tr><th scope="row">Map kept for no signal</th><td>about 1,000 ft [300 m] each side of the route</td><td>our default</td></tr>
+<tr><th scope="row">Closures checked / asked about</th><td>every minute / within 10 mi [16 km]</td><td>our default / owner's choice</td></tr>
+<tr><th scope="row">Weather checked</th><td>every 5 min</td><td>our default</td></tr>
+<tr><th scope="row">Wind said at once</th><td>gusts 46 mph [74 km/h], wind 31 mph [50 km/h]</td><td>NWS Wind Advisory level</td></tr>
+<tr><th scope="row">Pause to save battery</th><td>10 min in one place</td><td>our default</td></tr>
+<tr><th scope="row">Resume offered / without asking</th><td>within 12 h / within 2 h</td><td>our default</td></tr>
+</tbody>
+</table>
+</div>
+<figure id="fig-use-offroute" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 256" role="img" aria-labelledby="fig-use-offroute-t fig-use-offroute-d" focusable="false" style="min-width:547px">
+<title id="fig-use-offroute-t">Off the route</title>
+<desc id="fig-use-offroute-d">When you leave the route with a good GPS fix: on a fixed saved route the ride shows the way back and plans again only when you tap Reroute. If you picked another line than the first, it first looks for a way back to that line ahead, and plans again to the end only if there is none. Otherwise it plans again from where you are, keeping the stops and via points still ahead. Keep going stops re-planning until you are back on the line, and with rough GPS for about 15 seconds the cues pause and Reroute shows.</desc>
+<defs><marker id="ah-use-offroute" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="10" width="170" height="50" rx="6"/>
+<text class="tb" x="95.0" y="31.5" text-anchor="middle">You leave the line</text>
+<text class="ts" x="95.0" y="47.5" text-anchor="middle">GPS fix is good</text>
+<rect class="bx" x="220" y="10" width="170" height="50" rx="6"/>
+<text class="tb" x="305.0" y="31.5" text-anchor="middle">Fixed saved route?</text>
+<text class="ts" x="305.0" y="47.5" text-anchor="middle"></text>
+<rect class="bx" x="430" y="10" width="320" height="50" rx="6"/>
+<text class="tb" x="590.0" y="31.5" text-anchor="middle">Yes: show the way back</text>
+<text class="ts" x="590.0" y="47.5" text-anchor="middle">Reroute plans again only when tapped</text>
+<rect class="bx" x="220" y="90" width="170" height="50" rx="6"/>
+<text class="tb" x="305.0" y="111.5" text-anchor="middle">Picked another</text>
+<text class="ts" x="305.0" y="127.5" text-anchor="middle">line than the first?</text>
+<rect class="bx" x="430" y="90" width="320" height="50" rx="6"/>
+<text class="tb" x="590.0" y="111.5" text-anchor="middle">Yes: look for a way back to it ahead</text>
+<text class="ts" x="590.0" y="127.5" text-anchor="middle">none found: plan again to the end</text>
+<rect class="bx" x="220" y="170" width="170" height="50" rx="6"/>
+<text class="tb" x="305.0" y="191.5" text-anchor="middle">No: plan again</text>
+<text class="ts" x="305.0" y="207.5" text-anchor="middle">from where you are</text>
+<rect class="bx" x="430" y="170" width="320" height="50" rx="6"/>
+<text class="tb" x="590.0" y="191.5" text-anchor="middle">Stops and via points ahead are kept</text>
+<text class="ts" x="590.0" y="207.5" text-anchor="middle">(rules in the table above)</text>
+<path class="ar" d="M180,35 L218,35" marker-end="url(#ah-use-offroute)"/>
+<path class="ar" d="M390,35 L428,35" marker-end="url(#ah-use-offroute)"/>
+<path class="ar" d="M305,60 L305,88" marker-end="url(#ah-use-offroute)"/><text class="ts" x="320" y="78" text-anchor="middle">no</text>
+<path class="ar" d="M390,115 L428,115" marker-end="url(#ah-use-offroute)"/>
+<path class="ar" d="M305,140 L305,168" marker-end="url(#ah-use-offroute)"/><text class="ts" x="320" y="158" text-anchor="middle">no</text>
+<path class="ar" d="M390,195 L428,195" marker-end="url(#ah-use-offroute)"/>
+<text class="ts" x="380" y="244" text-anchor="middle">Keep going stops re-planning until you are back on the line; GPS rough for about 15 s: cues pause and Reroute shows.</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 392" role="img" aria-labelledby="fig-use-offroute-n-t fig-use-offroute-n-d" focusable="false">
+<title id="fig-use-offroute-n-t">Off the route</title>
+<desc id="fig-use-offroute-n-d">When you leave the route with a good GPS fix: on a fixed saved route the ride shows the way back and plans again only when you tap Reroute. If you picked another line than the first, it first looks for a way back to that line ahead, and plans again to the end only if there is none. Otherwise it plans again from where you are, keeping the stops and via points still ahead. Keep going stops re-planning until you are back on the line, and with rough GPS for about 15 seconds the cues pause and Reroute shows.</desc>
+<defs><marker id="ah-use-offroute-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="6" width="300" height="44" rx="6"/>
+<text class="tb" x="160.0" y="33.5" text-anchor="middle">You leave the line</text>
+<path class="ar" d="M160,50 L160,66" marker-end="url(#ah-use-offroute-n)"/>
+<rect class="bx" x="10" y="68" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="94.5" text-anchor="middle">Fixed saved route?</text>
+<text class="ts" x="160.0" y="114.5" text-anchor="middle">yes: show the way back</text>
+<path class="ar" d="M160,130 L160,146" marker-end="url(#ah-use-offroute-n)"/>
+<rect class="bx" x="10" y="148" width="300" height="82" rx="6"/>
+<text class="tb" x="160.0" y="174.5" text-anchor="middle">Picked another line?</text>
+<text class="ts" x="160.0" y="194.5" text-anchor="middle">yes: look for a way</text>
+<text class="ts" x="160.0" y="214.5" text-anchor="middle">back to it ahead</text>
+<path class="ar" d="M160,230 L160,246" marker-end="url(#ah-use-offroute-n)"/>
+<rect class="bx" x="10" y="248" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="274.5" text-anchor="middle">Otherwise: plan again</text>
+<text class="ts" x="160.0" y="294.5" text-anchor="middle">from where you are</text>
+<text class="ts" x="160" y="336" text-anchor="middle">Stops and via points ahead</text>
+<text class="ts" x="160" y="356" text-anchor="middle">are kept. Keep going stops</text>
+<text class="ts" x="160" y="376" text-anchor="middle">re-planning.</text>
+</svg>
+</div>
+<figcaption>What the ride does when you leave the line.</figcaption>
+</figure>
+<p>On a computer, Start ride first asks (<strong>This looks like a computer</strong>): <strong>Go back</strong>,
+or <strong>Start anyway</strong>, which isn't asked again in that tab.</p>
 
 <ul>
 <li><strong>Start ride starts at once</strong>, in Plan as in Go, with the cues set in Settings,
@@ -1012,7 +1114,8 @@ here." (or "no less steep way"). Press again for the next step; at the last one 
 route." or "Already the flattest route." (On a Mass Ride, whose traffic level is set, Less traffic always says so.)
 The steps last for this ride only, Plan's sliders stay as they were, and a step that finds no route, or only one
 leading back to the old line, is undone. These two are hidden on a shared or fixed route and once you have arrived, and pressing one closes
-the column. Then comes one bubble for each graph of the next 2 mi [3.2 km] the route can draw: <strong>Stress</strong>
+the column. </li>
+<li><strong>More's graphs:</strong> after those comes one bubble for each graph of the next 2 mi [3.2 km] the route can draw: <strong>Stress</strong>
 and <strong>Elevation</strong>, with <strong>Flow</strong> and <strong>Corkers</strong> first on a Mass Ride. Each
 turns its graph on or off and says so; More stays open, and the graphs change once it closes. While you are on the route, the graphs that are on stack at the top of the bottom panel on
 one distance axis, with a strip marking turns, stops (each its icon, or its number in a disc) and busy junctions; on a shared ride they reach back to the last rider,
@@ -1027,7 +1130,8 @@ there may not be room for every graph that is on: the graphs are then drawn as s
 name and no height axis, and where even the turns' strip has no room the turns are drawn on the ribbon itself. Where
 the slim strips still do not fit, only the first ones in More's order are drawn, or none, and a line names the rest, or, with no room for that line either, the app says "No room on this screen for: Elevation." once.
 With no room for a graph beside the ribbon, the ribbon is drawn alone, and with no room even for that it is said
-instead. <strong>Topo lines</strong> (the contour icon), before Weather and the gear, is always there. It
+instead. </li>
+<li><strong>More's map and settings buttons:</strong> <strong>Topo lines</strong> (the contour icon), before Weather and the gear, is always there. It
 turns the map's contour lines on or off, the same switch as Topo lines in Layers, and says "Topo lines on."
 or "Topo lines off.", and like those it closes the column; a screen reader hears its name and whether it is on. Where the server has no contours it
 says they are not available, and with no signal it says it needs a connection. <strong>Weather</strong>, after it, opens <strong>Ride weather</strong> (as
@@ -1039,12 +1143,13 @@ the page in a ride: the ride carries on, and the screen, the cue list and the vo
 away. The rest of the app follows with one reload when you press Done on the ride summary. Done, Escape, the back
 gesture, or a tap on the map around the popup closes it (being left alone does not), and the focus goes back to the gear;
 while it is open, cues are still said to a screen reader. Pressing More again, or Escape, closes the column. Opening
-Detour, a dock list or 311 closes it too. The round <strong>compass</strong> at the map's top left, under the turn
+Detour, a dock list or 311 closes it too. </li>
+<li>The round <strong>compass</strong> at the map's top left, under the turn
 card, turns with the map, and a press switches between north up and the map turning to your heading, the default, kept
 on this device. On a day with possible ice or snow, a <strong>snowflake</strong> there reports snow or ice
 (<a href="#winter">Snow and ice</a>). Until GPS knows which way you are going, which needs you moving, the map turns to the way the phone
 faces, from its compass; on an iPhone, Start ride or Roam asks for motion and orientation access first.
-A screen reader hears each in full, such as "Less traffic: plan again from here",
+A screen reader hears More's buttons in full, such as "Less traffic: plan again from here",
 the gear as "Ride settings", and the button as "More: change the route or the map, and ride settings".</li>
 <li>The stops still ahead are drawn on the ride's map with their numbers and names; via
 points are not.</li>
@@ -1102,12 +1207,12 @@ the route. A new alert is said once ("Weather alert: Severe Thunderstorm Warning
 the NWS gives the end time), and again only if the NWS changes its end time or severity, interrupting
 for an Extreme alert or a Severe warning; rain is said when it is first forecast, when it comes within 15 minutes,
 and when it turns heavy. A thunderstorm, or gusts of 46 mph [74 km/h] or wind of 31 mph [50 km/h] (the NWS
-Wind Advisory level), forecast where you will be is said at once ("Thunderstorm in about 30 min, near mile 9.0
+Wind Advisory level <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>), forecast where you will be is said at once ("Thunderstorm in about 30 min, near mile 9.0
 (14.5 km). Find shelter."), and again when it comes within 15 minutes. They stay in the bottom panel until you press the big <strong>Dismiss</strong> button (an X) beside them; an alert you have not dismissed, or rain
 coming within 15 minutes or turning heavy, brings them back.</li>
 <li><strong>Sudden closures</strong>, such as police activity or a crash, are watched on a bike ride: each minute
 (our default) the ride asks whether the closures in force changed, and only then checks the rest of the route. A new
-closure within 10 mi [16 km] along the route (the owner's choice) is said at once ("Road closed ahead, 2.1 miles:
+closure within 10 mi [16 km] along the route (owner's choice) is said at once ("Road closed ahead, 2.1 miles:
 Police activity: streets closed near 15th St &amp; P St NW") and a pop-up offers <strong>Reroute around it</strong>
 (where the focus starts) or <strong>Keep going</strong>. One further away is said quietly, then asked about once it
 is within 10 mi [16 km]. Escape is Keep going, and the pop-up closes as Keep going once you pass the closure or
@@ -1124,7 +1229,8 @@ accessibility mode nothing closes on its own. A map card's close button (X) is 4
 and <strong>Keep going</strong> appear just under End ride and Go round, as big as they are. On a route you picked over the top-ranked
 one (another line from the routes to choose from, or an option chosen in Go), it first looks for a way back to that route ahead and
 shows (and, by your voice setting, says) "New route found. It rejoins your
-route ahead."; only with no way back does it plan again to the end. Whenever the ride plans again (off the route,
+route ahead."; only with no way back does it plan again to the end. </li>
+<li><strong>What a new route keeps.</strong> Whenever the ride plans again (off the route,
 Reroute, Go round, Less traffic, Fewer hills or a Detour), it keeps every stop and every via point still ahead, except the next one if you came within about
 165 ft [50 m] of a stop, or about a quarter mile [400 m] of a via point (our default), and rode on: that counts as
 reached, so you are never sent back to touch it. The route's own way to it has to be that short too, on the route,
@@ -1137,7 +1243,8 @@ defaults), it is left out too, so a via point you placed to make the ride longer
 by your voice setting, says) "Skipping via point. New route found." Only that one via point is ever left out this
 way, never a later one or a stop, and not on a Detour, Less traffic, Fewer hills or when you start again part
 way. <strong>Keep going</strong>
-stops that until you are back on it, and shows the way back instead. On a fixed saved route the ride never plans
+stops that until you are back on it, and shows the way back instead. </li>
+<li><strong>Fixed route and weak GPS.</strong> On a fixed saved route the ride never plans
 again on its own: off the line it shows the way back to it, and <strong>Reroute</strong> still plans again when you
 tap it. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
 seconds it says "GPS is weak: turn cues paused." once and shows Reroute.</li>
@@ -1208,18 +1315,15 @@ ride</a>.</li>
 
 </div></details>
 <h2 id="layers">Layers and the road panel</h2>
-<p>Layers turns the map's extras on and off, one switch per section, with each section's key inside
-it. In Go it opens with a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
-comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line. Tap a level
-in the key to fade it on the map so the rest stand out; tap it again or <strong>Show all</strong> to bring it back.
-In Plan, stress, surface and bike facilities are separate filters, each with its own <strong>Show all</strong>. Hold a row (or Ctrl-click it) to show only that one. The mountain-bike
-trails' key in Layers works the same way. It resets on reload or when a ride starts. Pressing and holding a road, or right-clicking it, opens the road panel.</p>
+<p>Layers turns the map's extras on and off: traffic stress, water and restrooms, stations, bikeshare,
+sights and trails. Each has its own key. Press and hold a road (or right-click it) to see why it got its stress
+level.</p>
 <figure id="fig-use-layers" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 256" role="img" aria-labelledby="fig-use-layers-t fig-use-layers-d" focusable="false" style="min-width:547px">
 <title id="fig-use-layers-t">The Layers sheet</title>
 <desc id="fig-use-layers-d">Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
-also has Scenic and Potential closures, and Mass Ride has federal land.</desc>
+also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="12" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="32.5" text-anchor="middle">Traffic stress</text>
@@ -1251,7 +1355,7 @@ also has Scenic and Potential closures, and Mass Ride has federal land.</desc>
 <svg viewBox="0 0 320 568" role="img" aria-labelledby="fig-use-layers-n-t fig-use-layers-n-d" focusable="false">
 <title id="fig-use-layers-n-t">The Layers sheet</title>
 <desc id="fig-use-layers-n-d">Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
-also has Scenic and Potential closures, and Mass Ride has federal land.</desc>
+also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="31.5" text-anchor="middle">Traffic stress</text>
@@ -1288,6 +1392,14 @@ also has Scenic and Potential closures, and Mass Ride has federal land.</desc>
 <details class="more"><summary>More: Layers and the road panel</summary>
 <div class="more-body">
 
+<h3>The map key</h3>
+<p>In Go, Layers opens with a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
+comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line. Tap a level
+in the key to fade it on the map so the rest stand out; tap it again or <strong>Show all</strong> to bring it back.
+In Plan, stress, surface and bike facilities are separate filters, each with its own <strong>Show all</strong>.
+Hold a row (or Ctrl-click it) to show only that one. The mountain-bike trails' key in Layers works the same way.
+It resets on reload or when a ride starts. Zoom levels below are the map's own: zoom 12 shows a whole town,
+zoom 17 a couple of blocks.</p>
 
 <h3>The layers</h3>
 <ul>
@@ -1313,7 +1425,8 @@ lanes or paths, a calm street joining a short bit of lane or path to the rest, a
 about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, while a short bit that joins
 nothing and a dead end such as a cul-de-sac wait for zoom 14. On- and off-ramps wait for zoom 14 everywhere
 unless they have a bike lane or path or are a popular corridor.
-Where lines cross, the calmer way is drawn on top. On Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Novice and Nervous, Cargo Bike, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
+Where lines cross, the calmer way is drawn on top.</li>
+<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Novice and Nervous, Cargo Bike, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
 marks: a rounded orange square where the grade is over 5% and a red one over 8%, uphill or downhill (on E-bike,
 downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
@@ -1332,12 +1445,12 @@ and restroom icons draw just over the route's line. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed stations struck through and elevator
-outages on the station icons. A MARC station's card gives the next scheduled train each way, and from the next timetable update
-names its line, such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops show a bus.
+outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
+such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). From the next map update, live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each, and POGOH's in Pittsburgh.</li>
+at each, and POGOH's in Pittsburgh, from each system's live feed <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span>.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
 on.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
@@ -1347,14 +1460,14 @@ Interval stretches beside Climbs): trail ratings, climbs and topo lines; see
 changes the route.</li>
 <li>In Go and Plan, <strong>Interval stretches</strong>, under Trails, terrain and training beside Climbs (off by
 default, kept on this device), glows pink under the stress
-line on stretches of 3 minutes or more at 18 mph on the flat (the owner's choice; a climb slows the pace, so
+line on stretches of 3 minutes or more at 18 mph on the flat (owner's choice; a climb slows the pace, so
 it needs less ground) for an interval effort: no signal, stop or give-way sign, gate or railway crossing, no busy
 road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards and blocks are ridden through and
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 28,232 stretches in all (December 18, 2026).
-LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes,
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 28,232 stretches in all (measured on the map built December 18, 2026).
+LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
 varies by rider), which way it holds, and any bollards, then its elevation profile. It changes no route.</li>
@@ -1366,15 +1479,18 @@ as a range such as AM rush, 7 to 10 AM, then one to four questions about that ro
 lane, each with Not sure. Only When must be answered, and you need to be signed in. Send keeps the answers and the
 spot leaves your map; Cancel keeps nothing. The answers are evidence for the next rating of that road, never a
 rating by themselves. An answer keeps the spot, the day, your answers and the time-of-day range, never the time and
-no account; your account keeps only which spots you answered and whether you said Today, for your count, which
-Layers shows. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
+not with your account. Which spots you have answered is kept on this device, so they leave your map; your account
+keeps only two counts, the spots you answered and those you answered Today (your Freezing Saddles count), which Layers
+shows. One answer per spot a day: a one-way code of your account and the spot, deleted within 2 days, stops a second
+one. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
 the spots you passed and have not answered, one at a time ("2 of 5"); <strong>Skip</strong> moves on
 without sending. Each card maps its spot.</li>
 <li>A long DDOT road-closure permit shows as a spot asking <strong>Is this road closed?</strong> ("Fully open", "Debris, no
 delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully closed" before routes change.</li>
 <li><strong>Closures</strong> in force now show on the map from zoom 12 even with no route (a route's own
 closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Each leaves the map
-once it ends. DDOT's permits and planned work by DDOT, DC Water and WSSC Water show only with
+once it ends. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
+(the Washington Suburban Sanitary Commission) <span class="cite">(<a href="#ref-14" aria-label="Source 14">14</a>)</span> show only with
 Potential closures on, as a dashed line marked by a barrier on a dashed ring with a question mark. More:
 <a href="/about/routing.html#closures">Closures</a>.</li>
 <li><strong>Closed sites</strong>, such as military bases, secured federal compounds and the closed part of the
@@ -1401,7 +1517,7 @@ Water, Restroom and Metro lists has <strong>Show on map</strong>; on a phone it 
 lettered pins, which stay until another sheet opens. In Eat, Water, Repair and Places to see, each row's first
 button is a filled <strong>Ride here</strong>, then <strong>Show on map</strong>, which opens the place's card.</li>
 <li><strong>Reach</strong>, the last of Plan's Find buttons, draws rings on the map of where you can get to in 15, 30,
-45 and 60 minutes from the plan's points, by the plan's ride type and Ride settings (Walk and Run on foot; Bikeshare on the share bike, the classic at 8 mph
+45 and 60 minutes (our defaults) from the plan's points, by the plan's ride type and Ride settings (Walk and Run on foot; Bikeshare on the share bike, the classic at 8 mph
 [13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). At Calm and Calmest the rings
 are drawn at Low-stress, since they show where low-stress ways reach in the time, not a calm route's long detours.
 Mountain Bike's rings take trails of every level, and say so; a plan keeps to yours. A point off the ride type's map
@@ -1429,19 +1545,19 @@ one) and an (i) note: speed
 limit, traffic, through lanes, bike lane, shoulder, bike lane width, parking beside the lane, and the setting, such
 as "Suburban: about 1,600 people and about 390 jobs within half a mile of a spot here" (from the 2020 Census and the
 Census Bureau's job counts, once loaded). The band is a label only; whether the road is urban or rural, from Census
-urban areas, is what the level reads, and until the counts are loaded the line says just Urban or Rural. In DC, pavement from DDOT's survey
+urban areas <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>, is what the level reads, and until the counts are loaded the line says just Urban or Rural. In DC, pavement from DDOT's survey
 shows too; it does not change the level either. From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only. Paths and trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one, and <strong>Edit in
-OSM</strong> to fix the map itself.</li>
+<li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span>, and <strong>Edit in
+OSM</strong> to fix OpenStreetMap, the map itself <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>.</li>
 <li><strong>Suggest a change…</strong>: a road's level, a junction, or a hazard on a Mass Ride.</li>
 </ul>
 
 </div></details>
 <h2 id="save">Save, share and export</h2>
-<p>Save &amp; load, on Plan's bottom bar or at the top of Go's Settings, keeps, shares and exports routes, and opens files from other apps. Its <strong>My routes</strong> button, at
-the bottom, opens your saved and kept routes in a popup of their own, with <strong>Back to Save &amp; load</strong>.</p>
+<p>Save &amp; load keeps your routes, shares them, sends them to a bike computer, and opens route files from
+other apps. <strong>My routes</strong> lists what you have saved.</p>
 <figure id="fig-use-save" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 286" role="img" aria-labelledby="fig-use-save-t fig-use-save-d" focusable="false" style="min-width:547px">
@@ -1520,14 +1636,15 @@ the bottom, opens your saved and kept routes in a popup of their own, with <stro
 
 <h3>Keep</h3>
 <ul>
-<li><strong>Save route</strong> (signed in) puts the route in <strong>My routes</strong>, up to 200.
+<li><strong>Save route</strong> (signed in) puts the route in <strong>My routes</strong>, up to 200 (our default).
 My routes is its own popup, opened by the <strong>My routes</strong> button at the bottom of Save &amp; load: it
 lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row,
 here and in Load route, shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
 share quiet (LTS 1 or 2), such as "4.7 mi [7.6 km], 266 ft [81 m] climb, 78% quiet"; a figure not known is left
 out. Each saved route has a
 <strong>More</strong> button that opens its GPX, Rename, Versions and Tags (both in Plan) and Delete. A row
-shows its tags, and Archived if it is. A search box finds a route by its name or tags. In Plan, once the route is up to date and you've picked it (when there is more than one line
+shows its tags, and Archived if it is. A search box finds a route by its name or tags. </li>
+<li><strong>Saving in Plan:</strong> once the route is up to date and you've picked it (when there is more than one line
 to choose from), the big button at the top of the map, where <strong>Update route</strong> sits, becomes <strong>Save route</strong>, with <strong>Start ride</strong>
 beside it (on a phone they read Save and Start). The GPX button on the route row downloads the file. Not
 signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for offline does, and says so with
@@ -1535,10 +1652,12 @@ signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for 
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
 already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
 A fixed route keeps its exact line and is never re-routed: off it, Ride shows the way back, and only a closure on
-its line offers Update route. Each saved route records when it was last opened. At 200 routes a save first deletes the route archived
+its line offers Update route. Each saved route records when it was last opened. </li>
+<li><strong>When My routes is full:</strong> at 200 routes a save first deletes the route archived
 longest and says which; with none archived, it asks whether to delete the route you have gone longest without opening
 (counted from when it was saved, if never opened), with Cancel first. Any change to the plan brings
-Update route back. With nothing planned yet, that button is <strong>Load route</strong>, which
+Update route back. </li>
+<li><strong>Load route:</strong> with nothing planned yet, Plan's big button is <strong>Load route</strong>, which
 opens a short list. Not signed in, <strong>Sign in</strong> comes first (where
 available). Then <strong>Open GPX file</strong> asks the ride type and whether to <strong>Snap to roads</strong>
 (streets and paths bikes may ride; the default) or keep it <strong>Exactly as drawn</strong> (even where bikes may not ride), then
@@ -1552,7 +1671,7 @@ use) filters the list in one tap. Each saved route has <strong>Archive</strong>,
 <strong>Undo</strong> for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived ones, each with
 <strong>Restore</strong>.</li>
 <li><strong>Keep for offline</strong> (signed in; signed out, Save does it) keeps a planned route on this
-device, up to 10, so it opens
+device, up to 10 (our default), so it opens
 from My routes without signal, in the installed app, the Android app or a browser tab. The last ride is kept too.</li>
 <li>Before a route is exported or kept, RouteMaker warns if it goes through a closure.</li>
 </ul>
@@ -1566,10 +1685,10 @@ it their own way. <strong>Share ride</strong>: everyone rides this exact route, 
 and each can choose to show where they are (see <a href="#suggest">ride links</a>). They open your device's share
 sheet; with none, or where it fails, they copy the link and say "Link copied."; if the copy fails too, the link
 shows in a box to select and copy.</li>
-<li><strong>Keep shared link</strong>, under Plan's Share when signed in: 1 year after last opened, Permanently, or
-Until a date. Shared links are listed in My routes in Plan, where you
+<li><strong>Keep shared link</strong>, under Plan's Share when signed in: 1 year after last opened (the
+default), Permanently, or Until a date. Shared links are listed in My routes in Plan, where you
 can turn one off. The site makes up to 500 signed-out links a day in all, and an account keeps up to 500
-working links: turn some off to share more.</li>
+working links (our defaults): turn some off to share more.</li>
 <li><strong>Share as image</strong> (Plan) draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
 1350, Story 1080 × 1920 or Landscape 1200 × 630, with a QR code if you want one.</li>
 <li>A shared link shows a preview in text messages, Discord and other chat apps: the route's line
@@ -1590,20 +1709,21 @@ file each, cut at a stop where one falls.</li>
 <li><strong>Send to Garmin</strong> sends the course to Garmin Connect. With
 <a href="#settings">Garmin connected in Settings, Account</a> it adds the course to Garmin Connect directly, under the
 route's saved name (or its file name when it is not saved), and sending a saved route again updates that course
-instead of adding a copy; your Garmin picks it up at its next sync. Without a connection the course goes as a FIT
+instead of adding a copy; your Garmin picks it up at its next sync <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span>. Without a connection the course goes as a FIT
 file, as before, and so it does if Garmin turns the course down or cannot be reached: the line under the button
 gives the reason first.</li>
 <li><strong>Send to Wahoo</strong> appears once you are signed in and <a href="#settings">Wahoo is connected
 in Settings, Account</a>. It adds
 the route to your Wahoo app as a FIT course with turn cues, fitted to a Wahoo ELEMNT, and the app sends it to
-your ELEMNT. Sending a saved route again updates it. If Wahoo turns it down, cannot be reached or is no longer
+your ELEMNT <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span>. Sending a saved route again updates it. If Wahoo turns it down, cannot be reached or is no longer
 connected, the FIT course is saved instead, for the Wahoo app to open, and the line under the button gives the
 reason first.</li>
 </ul>
 <h3>Open a file</h3>
 <ul>
-<li><strong>Open GPX…</strong> reads a file in your browser; it is never uploaded. Up to 20 MB and
-100,000 points. A file's points without a name, and the points added to fit a track,
+<li><strong>Open GPX…</strong> reads a file in your browser. It is uploaded only if you save or share the
+route, and then as it came, with any times or heart rate in it. Up to 20 MB and
+100,000 points (our defaults). A file's points without a name, and the points added to fit a track,
 become via points. Named points become stops and keep their names; a name that only says what the point is,
 such as Stop 2 or Start, is dropped, and a point named Via point, as RouteMaker writes them, stays a via
 point.</li>
@@ -1617,17 +1737,73 @@ mile's weight; busy sections within a tenth of a mile [160 m] are one stretch). 
 length and its level at worst; press it to show the stretch and its calmer way on the map. Under it, a calmer
 way round, planned on your ride type at the calmest traffic setting between points about 500 ft [150 m] outside
 the stretch, drawn dashed green, with how much longer it is. None is offered where nothing nearby is calmer, or
-where it would be more than twice as long as the stretch plus a mile [1.6 km]. <strong>Use this way</strong> (the
-owner's choice) puts it into the route and plans it at once, and a download is then the route with it; Undo takes
+where it would be more than twice as long as the stretch plus a mile [1.6 km]. <strong>Use this way</strong> (owner's choice) puts it into the route and plans it at once, and a download is then the route with it; Undo takes
 it out, then press Update route. All these numbers are our defaults, not measured.</li>
 </ul>
 
 </div></details>
 <h2 id="settings">Settings and your account</h2>
-<p>Settings has three tabs: <strong>Riding</strong> (My Go first), <strong>Display</strong> (Language, Units and Colors
-first) and
-<strong>Account</strong> (the app install and About too). Sign in to
+<p>Settings is where you choose how routes ride, how the app looks and speaks, and your account. Sign in to
 keep your settings and routes on every device.</p>
+<figure id="fig-use-settings" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 148" role="img" aria-labelledby="fig-use-settings-t fig-use-settings-d" focusable="false" style="min-width:547px">
+<title id="fig-use-settings-t">Settings&#x27; three tabs</title>
+<desc id="fig-use-settings-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Map for no signal and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
+<defs><marker id="ah-use-settings" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="10" width="240" height="128" rx="6"/>
+<text class="tb" x="130.0" y="38.5" text-anchor="middle">Riding</text>
+<text class="ts" x="130.0" y="54.5" text-anchor="middle">My Go: Home, first ride type</text>
+<text class="ts" x="130.0" y="70.5" text-anchor="middle">voice cues</text>
+<text class="ts" x="130.0" y="86.5" text-anchor="middle">rider and bike weight</text>
+<text class="ts" x="130.0" y="102.5" text-anchor="middle">Map for no signal</text>
+<text class="ts" x="130.0" y="118.5" text-anchor="middle">avoid stairs on walks</text>
+<rect class="bx" x="260" y="10" width="240" height="128" rx="6"/>
+<text class="tb" x="380.0" y="38.5" text-anchor="middle">Display</text>
+<text class="ts" x="380.0" y="54.5" text-anchor="middle">Language (21)</text>
+<text class="ts" x="380.0" y="70.5" text-anchor="middle">Units</text>
+<text class="ts" x="380.0" y="86.5" text-anchor="middle">Colors, high contrast</text>
+<text class="ts" x="380.0" y="102.5" text-anchor="middle">map sign pictures</text>
+<text class="ts" x="380.0" y="118.5" text-anchor="middle">screen reader detail</text>
+<rect class="bx" x="510" y="10" width="240" height="128" rx="6"/>
+<text class="tb" x="630.0" y="38.5" text-anchor="middle">Account</text>
+<text class="ts" x="630.0" y="54.5" text-anchor="middle">Sign in, sign out</text>
+<text class="ts" x="630.0" y="70.5" text-anchor="middle">AI assistants</text>
+<text class="ts" x="630.0" y="86.5" text-anchor="middle">Garmin, Wahoo</text>
+<text class="ts" x="630.0" y="102.5" text-anchor="middle">install the app</text>
+<text class="ts" x="630.0" y="118.5" text-anchor="middle">About, Send feedback</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 444" role="img" aria-labelledby="fig-use-settings-n-t fig-use-settings-n-d" focusable="false">
+<title id="fig-use-settings-n-t">Settings&#x27; three tabs</title>
+<desc id="fig-use-settings-n-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Map for no signal and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
+<defs><marker id="ah-use-settings-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="6" width="300" height="138" rx="6"/>
+<text class="tb" x="160.0" y="30.5" text-anchor="middle">Riding</text>
+<text class="ts" x="160.0" y="50.5" text-anchor="middle">My Go: Home, first ride type</text>
+<text class="ts" x="160.0" y="70.5" text-anchor="middle">voice cues</text>
+<text class="ts" x="160.0" y="90.5" text-anchor="middle">rider and bike weight</text>
+<text class="ts" x="160.0" y="110.5" text-anchor="middle">Map for no signal</text>
+<text class="ts" x="160.0" y="130.5" text-anchor="middle">avoid stairs on walks</text>
+<rect class="bx" x="10" y="152" width="300" height="138" rx="6"/>
+<text class="tb" x="160.0" y="176.5" text-anchor="middle">Display</text>
+<text class="ts" x="160.0" y="196.5" text-anchor="middle">Language (21)</text>
+<text class="ts" x="160.0" y="216.5" text-anchor="middle">Units</text>
+<text class="ts" x="160.0" y="236.5" text-anchor="middle">Colors, high contrast</text>
+<text class="ts" x="160.0" y="256.5" text-anchor="middle">map sign pictures</text>
+<text class="ts" x="160.0" y="276.5" text-anchor="middle">screen reader detail</text>
+<rect class="bx" x="10" y="298" width="300" height="138" rx="6"/>
+<text class="tb" x="160.0" y="322.5" text-anchor="middle">Account</text>
+<text class="ts" x="160.0" y="342.5" text-anchor="middle">Sign in, sign out</text>
+<text class="ts" x="160.0" y="362.5" text-anchor="middle">AI assistants</text>
+<text class="ts" x="160.0" y="382.5" text-anchor="middle">Garmin, Wahoo</text>
+<text class="ts" x="160.0" y="402.5" text-anchor="middle">install the app</text>
+<text class="ts" x="160.0" y="422.5" text-anchor="middle">About, Send feedback</text>
+</svg>
+</div>
+<figcaption>What each Settings tab holds.</figcaption>
+</figure>
 <details class="more"><summary>More: Settings and your account</summary>
 <div class="more-body">
 
@@ -1669,13 +1845,15 @@ in the language and spoken in English. Spot a wrong word? The note under the lan
 new version is ready, a line says so with Reload; it never interrupts a ride.</li>
 <li><strong>When something is down,</strong> a line at the top of Go and Plan says so, such as "Updating. Back in a
 few minutes." or "Route planning is down right now." It is checked when the app opens or comes back to the front, or a
-plan fails, and every minute while it shows (our default). It is not shown while you are offline.</li>
+plan fails, and every minute while it shows (our default). It is not shown while you are offline. When the
+planner is busy, a long trip waits its turn behind short ones: Go and Plan say "Busy; long trips wait their turn." and
+keeps asking for up to 3 minutes (our default, unmeasured) before it says it could not plan.</li>
 <li><strong>About</strong> also says how old the data is, such as "Map data from Nov 10, 2026. Places and racks from
 Oct 9, 2026." The places, water, food and mapped racks are refreshed after each map rebuild and reach the app with its
 next update; the date is the oldest of them.</li>
 <li><strong>Send feedback</strong> (under About, and in the Beta note): say what happened, in 3 to 2,000 characters,
-with no account needed. It goes to the owner on Discord with the app version, browser, ride type, language, Go or
-Plan, and web or Android app ("Sent with the app version, browser and ride type. Never where you are."); RouteMaker's server keeps no copy.</li>
+with no account needed. It is posted to the RouteMaker team's Discord forum with the app version, browser, ride type, language, Go or
+Plan, and web or Android app ("Sent with the app version, browser and ride type. Never where you are."); RouteMaker's server keeps no copy: the words pass through for the length of the request only <span class="cite">(<a href="#ref-23" aria-label="Source 23">23</a>)</span>.</li>
 <li><strong>Account:</strong> <strong>Sign in</strong> keeps My Go, starred ride types and
 saved routes with your account. It opens a choice of Discord, Google or Apple, each where it is set up (in the
 Android app, Discord only); with Discord alone the button reads <strong>Sign in with Discord</strong>. From Google
@@ -1690,12 +1868,12 @@ Disconnect, and links to <a href="/about/assistants.html">AI assistants</a> for 
 <li><strong>Garmin</strong> (signed in, where offered): <strong>Connect Garmin</strong> takes
 you to Garmin's page to allow it and brings you back to Settings, which says whether it worked. RouteMaker only
 sends the courses you choose and reads nothing from Garmin but your account number. It keeps Garmin's sign-in
-token, encrypted, that number, which course each saved route was sent as, and when you connected and last sent
+token, encrypted on the server (AES-GCM, bound to your account), that number, which course each saved route was sent as, and when you connected and last sent
 one. <strong>Disconnect</strong> asks first, and Send to Garmin then goes back to
 the file. More: the <a href="/privacy">privacy page</a>.</li>
 <li><strong>Wahoo</strong> (signed in, where offered): <strong>Connect Wahoo</strong> works as Connect Garmin
 does, through Wahoo's page. RouteMaker only sends the routes you choose and reads nothing from Wahoo but your
-account number. It keeps Wahoo's sign-in token, encrypted, that number, which routes it sent, and when you
+account number. It keeps Wahoo's sign-in token, encrypted as Garmin's is (AES-GCM) <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span>, that number, which routes it sent, and when you
 connected and last sent one. <strong>Disconnect</strong> asks first, and the routes already sent stay in your
 Wahoo app. Deleting your account also removes from Wahoo up to 100 routes sent through your current
 connection; any it cannot reach stay in the Wahoo app.</li>
@@ -1703,9 +1881,66 @@ connection; any it cannot reach stay in the Wahoo app.</li>
 
 </div></details>
 <h2 id="suggest">Reports and ride links</h2>
-<p><strong>Reports</strong> holds your 311 checklist, for problems on the street you report to
-the city, and the ways to suggest a correction to the map's admins. Ride links let a group see each other
-on the route.</p>
+<p><strong>Reports</strong> keeps a list of street problems to report to the city's 311 service, and lets you
+suggest a fix to the map. Ride links let a group see each other on the map; what they share is locked so
+only the group can read it.</p>
+<figure id="fig-use-ridelink" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 266" role="img" aria-labelledby="fig-use-ridelink-t fig-use-ridelink-d" focusable="false" style="min-width:547px">
+<title id="fig-use-ridelink-t">A ride link, end to end</title>
+<desc id="fig-use-ridelink-d">The leader&#x27;s phone seals its dot, path and alerts with a key made from the secret after the # in the link. The server passes the sealed text on and keeps it in memory for 2 minutes, but cannot read it. A rider&#x27;s phone opens the link and reads it with the same key. The secret goes phone to phone, never to the server, except for a Featured route&#x27;s ride link or one an AI assistant planned, whose secret the server keeps.</desc>
+<defs><marker id="ah-use-ridelink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="40" width="200" height="84" rx="6"/>
+<text class="tb" x="110.0" y="70.5" text-anchor="middle">Leader&#x27;s phone</text>
+<text class="ts" x="110.0" y="86.5" text-anchor="middle">seals dot, path, alerts</text>
+<text class="ts" x="110.0" y="102.5" text-anchor="middle">with the key from the link</text>
+<rect class="bx" x="280" y="40" width="200" height="84" rx="6"/>
+<text class="tb" x="380.0" y="70.5" text-anchor="middle">RouteMaker server</text>
+<text class="ts" x="380.0" y="86.5" text-anchor="middle">passes on sealed text</text>
+<text class="ts" x="380.0" y="102.5" text-anchor="middle">memory only, 2 minutes</text>
+<rect class="bxa" x="550" y="40" width="200" height="84" rx="6"/>
+<text class="tb" x="650.0" y="70.5" text-anchor="middle">Rider&#x27;s phone</text>
+<text class="ts" x="650.0" y="86.5" text-anchor="middle">opens it with the</text>
+<text class="ts" x="650.0" y="102.5" text-anchor="middle">same key</text>
+<path class="ar" d="M210,82 L278,82" marker-end="url(#ah-use-ridelink)"/><text class="ts" x="244.0" y="78.0" text-anchor="middle">sealed</text>
+<path class="ar" d="M480,82 L548,82" marker-end="url(#ah-use-ridelink)"/><text class="ts" x="514.0" y="78.0" text-anchor="middle">sealed</text>
+<text class="ts" x="380" y="22" text-anchor="middle">Cannot read it: no key</text>
+<path class="ard" d="M110,124 L110,170 L650,170 L650,126" marker-end="url(#ah-use-ridelink)"/>
+<text class="ts" x="380" y="188" text-anchor="middle">The link&#x27;s secret after # goes phone to phone (share sheet, QR code);</text>
+<text class="ts" x="380" y="205" text-anchor="middle">browsers leave it out of what they send to a server.</text>
+<rect class="bx" x="150" y="222" width="460" height="36" rx="6"/>
+<text class="ts" x="380.0" y="236.5" text-anchor="middle">Not for a Featured route&#x27;s ride link or one an AI assistant planned:</text>
+<text class="ts" x="380.0" y="252.5" text-anchor="middle">the server keeps those secrets, so it can read those rides.</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 440" role="img" aria-labelledby="fig-use-ridelink-n-t fig-use-ridelink-n-d" focusable="false">
+<title id="fig-use-ridelink-n-t">A ride link, end to end</title>
+<desc id="fig-use-ridelink-n-d">The leader&#x27;s phone seals its dot, path and alerts with a key made from the secret after the # in the link. The server passes the sealed text on and keeps it in memory for 2 minutes, but cannot read it. A rider&#x27;s phone opens the link and reads it with the same key. The secret goes phone to phone, never to the server, except for a Featured route&#x27;s ride link or one an AI assistant planned, whose secret the server keeps.</desc>
+<defs><marker id="ah-use-ridelink-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="6" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="32.5" text-anchor="middle">Leader&#x27;s phone</text>
+<text class="ts" x="160.0" y="52.5" text-anchor="middle">seals dot, path, alerts</text>
+<path class="ar" d="M160,68 L160,96" marker-end="url(#ah-use-ridelink-n)"/>
+<rect class="bx" x="10" y="98" width="300" height="82" rx="6"/>
+<text class="tb" x="160.0" y="124.5" text-anchor="middle">RouteMaker server</text>
+<text class="ts" x="160.0" y="144.5" text-anchor="middle">passes on sealed text</text>
+<text class="ts" x="160.0" y="164.5" text-anchor="middle">memory only, 2 minutes</text>
+<path class="ar" d="M160,180 L160,208" marker-end="url(#ah-use-ridelink-n)"/>
+<rect class="bxa" x="10" y="210" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="236.5" text-anchor="middle">Rider&#x27;s phone</text>
+<text class="ts" x="160.0" y="256.5" text-anchor="middle">opens it with the same key</text>
+<text class="ts" x="160" y="298" text-anchor="middle">The key comes from the secret</text>
+<text class="ts" x="160" y="318" text-anchor="middle">after # in the link, which goes</text>
+<text class="ts" x="160" y="338" text-anchor="middle">phone to phone,</text>
+<text class="ts" x="160" y="358" text-anchor="middle">never to the server.</text>
+<text class="tb" x="160" y="388" text-anchor="middle">Featured route and AI-planned</text>
+<text class="tb" x="160" y="408" text-anchor="middle">ride links: the server keeps</text>
+<text class="tb" x="160" y="428" text-anchor="middle">the secret.</text>
+</svg>
+</div>
+<figcaption>Ride links are sealed on the phones; the server only passes them on.</figcaption>
+</figure>
 <details class="more"><summary>More: Reports and ride links</summary>
 <div class="more-body">
 
@@ -1726,7 +1961,51 @@ logs it where you are, with no note to type. In Plan, the map's right-click or l
 <li>The log is a checklist in Reports, grouped by the 311 website for each place (DC 311 <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>,
 Montgomery County, Prince George's County, Baltimore and others). Report each one there, then check it
 off. Each entry says when it was logged, and once checked off, when it was reported. The log is kept with your account.</li>
-<li>An entry left unchecked for 30 days moves to <strong>Archived</strong> by itself, marked not
+<figure id="fig-use-311" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 500 190" role="img" aria-labelledby="fig-use-311-t fig-use-311-d" focusable="false" style="min-width:360px">
+<title id="fig-use-311-t">The 311 log</title>
+<desc id="fig-use-311-d">A problem is logged with one tap on the ride. When you have reported it to the city&#x27;s 311 site, you check it off and it is Reported. Left unchecked for 30 days it moves to Archived, marked not reported; checking it off there still records it as reported.</desc>
+<defs><marker id="ah-use-311" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="30" width="180" height="56" rx="6"/>
+<text class="tb" x="100.0" y="54.5" text-anchor="middle">Logged</text>
+<text class="ts" x="100.0" y="70.5" text-anchor="middle">one tap on the ride</text>
+<rect class="bx" x="300" y="30" width="180" height="56" rx="6"/>
+<text class="tb" x="390.0" y="54.5" text-anchor="middle">Reported</text>
+<text class="ts" x="390.0" y="70.5" text-anchor="middle">you checked it off</text>
+<rect class="bx" x="300" y="120" width="180" height="56" rx="6"/>
+<text class="tb" x="390.0" y="144.5" text-anchor="middle">Archived</text>
+<text class="ts" x="390.0" y="160.5" text-anchor="middle">marked not reported</text>
+<path class="ar" d="M190,58 L298,58" marker-end="url(#ah-use-311)"/><text class="ts" x="244.0" y="54.0" text-anchor="middle">you report it</text>
+<path class="ar" d="M120,86 L298,148" marker-end="url(#ah-use-311)"/><text class="ts" x="160" y="150" text-anchor="middle">30 days unchecked</text>
+<path class="ar" d="M390,120 L390,88" marker-end="url(#ah-use-311)"/><text class="ts" x="440" y="108" text-anchor="middle">check it off</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 262" role="img" aria-labelledby="fig-use-311-n-t fig-use-311-n-d" focusable="false">
+<title id="fig-use-311-n-t">The 311 log</title>
+<desc id="fig-use-311-n-d">A problem is logged with one tap on the ride. When you have reported it to the city&#x27;s 311 site, you check it off and it is Reported. Left unchecked for 30 days it moves to Archived, marked not reported; checking it off there still records it as reported.</desc>
+<defs><marker id="ah-use-311-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="6" width="300" height="52" rx="6"/>
+<text class="tb" x="160.0" y="27.5" text-anchor="middle">Logged</text>
+<text class="ts" x="160.0" y="47.5" text-anchor="middle">one tap on the ride</text>
+<path class="ar" d="M80,58 L80,120" marker-end="url(#ah-use-311-n)"/>
+<text class="ts" x="90" y="94" text-anchor="start">you report it</text>
+<path class="ar" d="M240,58 L240,196" marker-end="url(#ah-use-311-n)"/>
+<text class="ts" x="232" y="150" text-anchor="end">30 days</text>
+<rect class="bx" x="10" y="122" width="140" height="56" rx="6"/>
+<text class="tb" x="80.0" y="145.5" text-anchor="middle">Reported</text>
+<text class="ts" x="80.0" y="165.5" text-anchor="middle">checked off</text>
+<rect class="bx" x="170" y="198" width="140" height="56" rx="6"/>
+<text class="tb" x="240.0" y="221.5" text-anchor="middle">Archived</text>
+<text class="ts" x="240.0" y="241.5" text-anchor="middle">not reported</text>
+<path class="ar" d="M170,226 L80,226 L80,180" marker-end="url(#ah-use-311-n)"/>
+<text class="ts" x="90" y="244" text-anchor="start">check it off</text>
+</svg>
+</div>
+<figcaption>What happens to a 311 entry.</figcaption>
+</figure>
+<li>An entry left unchecked for 30 days (our default) moves to <strong>Archived</strong> by itself, marked not
 reported. It is kept there, and checking it off there still records it as reported.</li>
 <li>When you end a ride with problems still to report, the ride summary says how many and that Reports is
 at the top of Go's Settings and on Plan's bottom bar, with an <strong>Open Reports</strong> button.</li>
@@ -1735,7 +2014,7 @@ at the top of Go's Settings and on Plan's bottom bar, with an <strong>Open Repor
 <ul>
 <li><strong>Share live</strong>, a choice of <strong>Share</strong> beside Start ride in Plan and Go, opens your phone's
 share sheet with a link to the route. Once you send it, your ride starts and you are its leader. No account is needed, to lead or to follow. Where
-there is no share sheet (some computer browsers, such as Firefox, and the Android app until its next update), or where the share sheet fails to open, it copies the link and
+there is no share sheet (some computer browsers, such as Firefox, ), or where the share sheet fails to open, it copies the link and
 starts the ride all the same, with you leading, and the ride screen says &quot;Live link copied. Paste it to your riders: they follow you once they open it.&quot; If the route isn't ready, or neither the share nor the copy works, it says so beside the button and
 nothing starts. Closing the share sheet without sending isn't a failure: nothing is copied, nothing starts and
 nothing is said (in the Android app, backing out still counts as sent; see below). Share live and Share ride
@@ -1797,21 +2076,27 @@ row and filled in Send alert's yellow, below a line that sets them off from Send
 instead, which closes the box and drops the words. Closing the panel stops listening. The
 panel's buttons are 56 px tall with 18 px text, and Speak and Send alert are 64 px. Speak shows on the website where
 your browser supports it, and in the Android app, which uses the phone's own speech input (Google's on most phones)
-and listens once; an app version from before this one shows no Speak. It needs a connection: your browser's maker
+and listens once. It needs a connection: your browser's maker
 (such as Google for Chrome or Apple for Safari), or the phone's speech input in the app, turns the recording into
 text.</li>
 <li>Share ride, Share live (Roam's too), Group Ride and Mass Ride links shared from the app are end-to-end
-encrypted. The link carries a secret after the #, which browsers never send to a server. Each phone
-locks its dot, its alerts and the leader's path with a key made from that secret (AES-256-GCM), so the
+encrypted. The link carries a secret after the #: the part of a link that browsers keep for themselves and leave out
+of what they ask a server for <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span>. Each phone
+locks its dot, its alerts and the leader's path with a key made from that secret (AES-256-GCM, the key derived with HKDF-SHA-256 in the browser's own Web
+Crypto) <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>, <a href="#ref-21" aria-label="Source 21">21</a>, <a href="#ref-22" aria-label="Source 22">22</a>)</span>, so the
 server passes on sealed text it cannot read, and it refuses a position that is not sealed. Every ride link
-carries a secret, a Featured route post's Group or Mass Ride link and a link an AI assistant planned included;
-the server keeps the secret for those two, so it can read those rides. A link without a secret, such as an
+carries a secret.</li>
+<li><strong>Two exceptions:</strong> a Featured route post's Group or Mass Ride link and a ride link an AI assistant
+planned also carry a secret, but the server keeps that secret, so it can read those rides' dots, paths and
+alerts, for the same 2 minutes as any ride.</li>
+<li> A link without a secret, such as an
 old one, gets a new one when opened, so it starts a ride of its own. Each Group or Mass Ride plan has its own
 secret. When you change a plan after its link went out, or its link went out more than 12 hours ago, copying or
 sharing it again, Broadcast or Start ride first asks "Same ride or a new one?": Same ride keeps the link that went
 out, so its riders see you on the changed route; New ride makes a new link, and those with the earlier link do not
 see the new ride. The full method is on the <a href="/about/architecture.html#apps">architecture page</a>.</li>
-<li>The server keeps dots, the leader's route and path, and alerts in memory only, for 2 minutes. A
+<li>The server keeps dots, the leader's route and path, and alerts in memory only, for 2 minutes (our default,
+<code>DOT_TTL_S = 120</code>) <span class="cite">(<a href="#ref-22" aria-label="Source 22">22</a>)</span>. A
 phone's random ride code and its alert counts are forgotten 2 minutes after it last checked in.</li>
 <li>Planning a Mass Ride: <a href="/about/mass-ride.html">Mass Ride</a>.</li>
 </ul>
@@ -1819,23 +2104,69 @@ phone's random ride code and its alert counts are forgotten 2 minutes after it l
 </div></details>
 <h2 id="android">The Android app</h2>
 <p>The Android app is RouteMaker with cues that keep going when the screen is locked <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</p>
+<figure id="fig-use-android" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 760 128" role="img" aria-labelledby="fig-use-android-t fig-use-android-d" focusable="false" style="min-width:547px">
+<title id="fig-use-android-t">What the Android app adds to a ride</title>
+<desc id="fig-use-android-d">At Start ride the Android app starts a location service with a notification. With the screen locked, GPS keeps going and the phone&#x27;s own voice says the cues. The lock screen shows the next turn, and the phone buzzes at each turn. End ride stops the service and clears the card.</desc>
+<defs><marker id="ah-use-android" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="20" width="220" height="70" rx="6"/>
+<text class="tb" x="120.0" y="43.5" text-anchor="middle">Start ride</text>
+<text class="ts" x="120.0" y="59.5" text-anchor="middle">a location service starts,</text>
+<text class="ts" x="120.0" y="75.5" text-anchor="middle">with a notification</text>
+<rect class="bx" x="270" y="20" width="220" height="70" rx="6"/>
+<text class="tb" x="380.0" y="43.5" text-anchor="middle">Screen locked</text>
+<text class="ts" x="380.0" y="59.5" text-anchor="middle">GPS keeps going;</text>
+<text class="ts" x="380.0" y="75.5" text-anchor="middle">the phone&#x27;s voice says cues</text>
+<rect class="bx" x="530" y="20" width="220" height="70" rx="6"/>
+<text class="tb" x="640.0" y="43.5" text-anchor="middle">Lock screen</text>
+<text class="ts" x="640.0" y="59.5" text-anchor="middle">next turn card;</text>
+<text class="ts" x="640.0" y="75.5" text-anchor="middle">a buzz at each turn</text>
+<path class="ar" d="M230,55 L268,55" marker-end="url(#ah-use-android)"/>
+<path class="ar" d="M490,55 L528,55" marker-end="url(#ah-use-android)"/>
+<text class="ts" x="380" y="116" text-anchor="middle">End ride stops the service and clears the card.</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 266" role="img" aria-labelledby="fig-use-android-n-t fig-use-android-n-d" focusable="false">
+<title id="fig-use-android-n-t">What the Android app adds to a ride</title>
+<desc id="fig-use-android-n-d">At Start ride the Android app starts a location service with a notification. With the screen locked, GPS keeps going and the phone&#x27;s own voice says the cues. The lock screen shows the next turn, and the phone buzzes at each turn. End ride stops the service and clears the card.</desc>
+<defs><marker id="ah-use-android-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bxa" x="10" y="6" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="32.5" text-anchor="middle">Start ride</text>
+<text class="ts" x="160.0" y="52.5" text-anchor="middle">location service starts</text>
+<path class="ar" d="M160,68 L160,84" marker-end="url(#ah-use-android-n)"/>
+<rect class="bx" x="10" y="86" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="112.5" text-anchor="middle">Screen locked</text>
+<text class="ts" x="160.0" y="132.5" text-anchor="middle">GPS and spoken cues go on</text>
+<path class="ar" d="M160,148 L160,164" marker-end="url(#ah-use-android-n)"/>
+<rect class="bx" x="10" y="166" width="300" height="62" rx="6"/>
+<text class="tb" x="160.0" y="192.5" text-anchor="middle">Lock screen</text>
+<text class="ts" x="160.0" y="212.5" text-anchor="middle">next turn card, buzzes</text>
+<text class="ts" x="160" y="254" text-anchor="middle">End ride stops it all.</text>
+</svg>
+</div>
+<figcaption>Why the app keeps going with the screen locked.</figcaption>
+</figure>
 <details class="more"><summary>More: The Android app</summary>
 <div class="more-body">
 
 <ul>
-<li>On first launch it asks for the site's address.</li>
+<li>The Play Store app opens RouteMaker straight away. A test build, which carries no address, asks for the
+site's address once and checks it before keeping it; holding the app's icon offers <strong>Site address</strong> to
+change it.</li>
+<li>It runs on Android 7.0 and later. During a ride it keeps a location service running, with a "Riding with
+RouteMaker" notification, so GPS and the phone's own text-to-speech go on with the screen locked; End ride stops
+it. Leaving the app mid-ride shrinks the turn card to a small window (Android 8 and later).</li>
 <li>A tapped link to RouteMaker's map, a ride type or a shared route, Share live links included, opens the app
 from the Play Store instead of the browser. The privacy policy, these guides and Featured routes posts still open in
-the browser. Android checks this when the app is installed, so it needs the app's store build from after this
-update.</li>
-<li>RouteMaker links shared to the app open in it. From the app's next update, Share live, Share route and
+the browser. Android checks this when the app is installed, so it needs the Play Store build (a test build takes no tapped links).</li>
+<li>RouteMaker links shared to the app open in it. Share live, Share route and
 Share ride open Android's own share sheet. Android doesn't tell the app when you back out of that sheet, so
 backing out still counts as sent: Share live starts sharing, and Share ride makes you its leader.</li>
 <li><strong>Send to Garmin</strong> hands the course to the Garmin Connect app, or adds it to
-Garmin Connect directly once Garmin is connected. Connecting works in the app from its next update; until
-then, connect on the website and the connection works in the app too.</li>
-<li><strong>Send to Wahoo</strong> works the same way once Wahoo is connected; connecting it in the app works
-from the app's next update.</li>
+Garmin Connect directly once Garmin is connected. Connecting works in the app, and a connection made on the website works in the app too.</li>
+<li><strong>Send to Wahoo</strong> works the same way once Wahoo is connected; it connects in the app too.</li>
 <li>At a Start ride, if the phone saves battery on RouteMaker and its maker is known
 to stop apps mid-ride, a line says "Your phone may stop RouteMaker during a ride." Its button, <strong>Set battery to
 Unrestricted</strong>, opens the app's settings, where you set its battery use to Unrestricted. Shown once (our
@@ -1852,6 +2183,23 @@ default).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
   <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/mobile/README.md">The Android app</a> (mobile/README.md) (v0.46.1).</li>
+  <li id="ref-7">Google. <a href="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md">Open Location Code Specification</a>.</li>
+  <li id="ref-8">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
+  <li id="ref-9">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/weather.py">src/core/weather.py</a> (v0.46.1).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.46.1).</li>
+  <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
+  <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
+  <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
+  <li id="ref-15">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>. POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>.</li>
+  <li id="ref-16">OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
+  <li id="ref-17">Garmin. <a href="https://developer.garmin.com/gc-developer-program/enterprise/courses-api/">Garmin Connect Developer Program: Courses API</a>. Garmin Connect Developer Program agreement.</li>
+  <li id="ref-18">Wahoo Fitness. <a href="https://cloud-api.wahooligan.com/">Wahoo Fitness API Reference (routes and OAuth tokens)</a>.</li>
+  <li id="ref-19">Fielding, Nottingham and Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-7.1">HTTP Semantics</a> (RFC 9110, section 7.1, 2022). IETF.</li>
+  <li id="ref-20">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
+  <li id="ref-21">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
+  <li id="ref-22">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.46.1).</li>
+  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.46.1).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
