@@ -93,10 +93,12 @@ test("a ride's Detour has six tiles, the last Go round by its full name, which c
   const tile = ride.container.querySelector<HTMLButtonElement>(".detour-road-closed");
   assert.ok(tile);
   assert.equal(tile.getAttribute("aria-label"), "Go round: road closed ahead");
+  // The planner not yet answered, so what is said on the press is still there: a toast, not words in the hidden menu.
+  globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
   await click(tile);
-  await settle();
   assert.equal(ride.button(/^Detour/).getAttribute("aria-expanded"), "false");
-  assert.match(ride.text(), /Road closed\. Finding a way round\.|No new route found\./);
+  assert.match(ride.container.querySelector(".ride-toast")?.textContent ?? "", /Road closed\. Finding a way round\./);
+  assert.equal(document.activeElement?.getAttribute("aria-label"), "Where am I?");
   await click(roam.button(/^Nearby/));
   assert.deepEqual(tiles(roam), five);
 });
