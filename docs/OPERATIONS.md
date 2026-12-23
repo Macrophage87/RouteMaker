@@ -1929,11 +1929,13 @@ added in place is not a 304.
 Caddy compresses the tiles (an `encode` in the api's block matched on the
 vector-tile content type); nothing else the api answers is compressed.
 
-**The overview index.** The zoomed-out tiles read through a partial GiST index,
+**The overview index.** The zoomed-out tiles read their trails through a partial GiST index,
 `segment_overview_geom_idx`, holding only the paths and trails
 (`pipeline.schema.OVERVIEW_INDEX_PREDICATE`), which
 `pipeline.schema.create_segment_schema` creates with the rest of the schema on
-every rebuild. It speeds the pre-draw: without an index the z10 downtown tile
+every rebuild. The popular and calm ways are read through `segment_zoomed_out_geom_idx` and
+the mountain-bike trails through `segment_ride_geom_idx`, each as a part of its own
+(`core.stress_tiles.picked_rules`). It speeds the pre-draw: without an index the z10 downtown tile
 took 0.27 s rather than 0.06 s, and z10-12 took 8.7 s rather than 5.9 s. A live
 table promoted before this change has the index built on the old predicate
 (busy roads and the trail network). **Do nothing, and do not drop it:** it

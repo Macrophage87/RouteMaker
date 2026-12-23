@@ -2150,6 +2150,57 @@ class TestMtbEveryZoom:
         assert layer is not None
         assert [f.properties.get("mtb") for f in layer.features] == [True]
 
+    def test_a_zoomed_out_tile_reads_no_quiet_street(self, segment_schemas):
+        """With `OR s.mtb_only` the tile read every road in it, once for the lines and again for
+        the names, and the beta's widest tiles over DC ran past the draw's limit (v0.48.0)."""
+        from django.db import transaction
+
+        from pipeline.schema import create_segment_schema, drop_segment_schema
+
+        live, _ = segment_schemas
+        drop_segment_schema(live)
+        create_segment_schema(live)
+        busy, trails = 4_000, 500
+        z, x, y = tile_of(*CENTRE, 10)
+        west, south, east, north = stress_tiles.tile_bounds(z, x, y)
+        # Quiet streets, busy ones, then trails that meet all three rules at once.
+        kinds = [
+            (16_000, 1, "none", False, 0),
+            (busy, 4, "none", False, 0),
+            (trails, 1, "path", True, 3),
+        ]
+
+        def rows_read(cursor) -> int:
+            cursor.execute(
+                "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables"
+                " WHERE schemaname = %s AND relname = 'segment'",
+                [live],
+            )
+            return cursor.fetchone()[0]
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT setseed(0.5)")
+            for way, (n, tier, facility, trail, mark) in enumerate(kinds):
+                cursor.execute(
+                    f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                    "stress_rule, facility, is_trail_class, mtb_only, trail_route, bike_popular) "
+                    "SELECT %s, i, ST_SetSRID(ST_MakeLine(ST_MakePoint(lon, lat), "
+                    "ST_MakePoint(lon + 0.002, lat)), 4326), %s, 'x', %s, %s, %s, %s, %s "
+                    "FROM (SELECT i, %s + random() * %s AS lon, %s + random() * %s AS lat "
+                    "FROM generate_series(1, %s) AS i) AS p",
+                    [way, tier, facility, trail, trail, mark, mark,
+                     west, east - west - 0.002, south, north - south, n],
+                )  # fmt: skip
+            cursor.execute(f"ANALYZE {live}.segment")
+            _, optional = stress_tiles.live_table()
+            with transaction.atomic():
+                before = rows_read(cursor)
+                _, tile = stress_tiles.render(z, x, y, optional)
+                read = rows_read(cursor) - before
+        assert lines_in(tile) == trails
+        # The busy roads share the trails' index; each other rule reads the trails again.
+        assert read <= busy + 3 * trails, f"read {read} rows for {trails} trails"
+
     def test_the_scales_are_carried_on_a_rated_trail(self, client, live) -> None:
         self.put(
             live, 3702, 0, True, 3, {"mtb:scale": "2", "mtb:scale:imba": "3", "surface": "dirt"}
