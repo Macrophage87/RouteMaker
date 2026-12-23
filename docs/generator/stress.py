@@ -431,7 +431,7 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
     raise a side street (owner's choice): the through streets linking two main roads were
     checked by hand instead, and those that carry more, such as buses, shops or a campus, keep the higher level with
     that evidence in the Why line. Sparse homes never take a street below LTS 2. The thresholds are our
-    default and have not been measured. The review's results are loaded as corrections once approved.
+    default and have not been measured.
     Country roads follow the rural table in
     <a href="#special">Special cases</a>.</p>
   
