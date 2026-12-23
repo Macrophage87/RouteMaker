@@ -542,7 +542,7 @@ ANNOTATION_STATUSES = ("proposed", "approved")
 ADJUSTMENT_UP, ADJUSTMENT_DOWN, ADJUSTMENT_SAME = "up", "down", "same"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class StressAdjustment:
     """One curated adjustment, as it applies to one way.
 
@@ -613,7 +613,7 @@ class StressAdjustment:
         }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class StressResult:
     """A tier plus the provenance of the inputs that produced it.
 

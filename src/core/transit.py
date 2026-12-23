@@ -3901,6 +3901,11 @@ class MapStop:
     # The lines' colours at a rail station, in the system's order of its lines (`System.colors`):
     # its diamond on the map and its card's chips. Empty for a bus stop or a line with none.
     colors: tuple[str, ...] = ()
+    # A commuter bus stop: only peak-only patterns (`_peak_only`) serve it, or its system is
+    # systems.json `commuter`. The map shows it only fully zoomed in, in its own colour (the
+    # owner, 2026-12-23: "Only show the commuter bus at full zoom, as they are way less
+    # frequent"). Never a rail station.
+    commuter: bool = False
 
 
 def map_bike(system: System, stop: Stop) -> str:
@@ -3909,6 +3914,19 @@ def map_bike(system: System, stop: Stop) -> str:
     if system.vehicle == "none" or not stop.bike:
         return BIKE_NO
     return BIKE_UNCLEAR if system.unclear else BIKE_YES
+
+
+@lru_cache(maxsize=1)
+def _commuter_systems(path: Path = SYSTEMS_PATH) -> frozenset[str]:
+    """The bus systems systems.json marks `commuter` (MTA's Commuter Bus), by id: read from the
+    committed file, so a schedule built before the flag needs no rebuild."""
+    return frozenset(s["id"] for s in json.loads(path.read_text())["systems"] if s.get("commuter"))
+
+
+def _peak_only(pattern: Pattern) -> bool:
+    """A pattern that runs at rush hour and never at midday: commuter service. An owl or an
+    evening-only pattern is not."""
+    return pattern.runs[2] is None and any(pattern.runs[i] is not None for i in RUSH_BANDS)
 
 
 _map_stops: dict[int, tuple[Schedule, tuple[MapStop, ...]]] = {}
@@ -3921,12 +3939,19 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
     cached = _map_stops.get(id(schedule))
     if cached is not None and cached[0] is schedule:
         return cached[1]
-    # The lines through each rail stop, by name.
+    # The lines through each rail stop, by name; and the stops a pattern serves at midday (or
+    # off the rush): a bus stop none of whose poles has one is a commuter stop.
     routes: dict[int, set[str]] = {}
+    all_day: set[int] = set()
     for pattern in schedule.patterns:
         if schedule.systems[pattern.system].colors:
             for index in pattern.stops:
                 routes.setdefault(index, set()).add(pattern.route)
+        if not _peak_only(pattern):
+            all_day.update(pattern.stops)
+    commuter_systems = _commuter_systems()
+    # A bus stop's place in `buses` -> whether a pole of it is served all day.
+    bus_all_day: dict[int, bool] = {}
     rail: list[MapStop] = []
     buses: list[MapStop] = []
     # (system, name) -> [(point, the stop's place in its list, the lines it gathers)]
@@ -3941,8 +3966,12 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
         if near is not None:
             # A platform of a station kept already: its lines are the station's too.
             near[2].update(routes.get(stop.index, ()))
+            if not stop.rail and stop.index in all_day and system.id not in commuter_systems:
+                bus_all_day[near[1]] = True
             continue
         out_list = rail if stop.rail else buses
+        if not stop.rail:
+            bus_all_day[len(buses)] = stop.index in all_day and system.id not in commuter_systems
         same.append((stop.point, len(out_list), set(routes.get(stop.index, ()))))
         out_list.append(
             MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
@@ -3956,6 +3985,9 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
             colours = tuple(dict.fromkeys(c for name, c in system.colors if name in lines))
             if colours:
                 rail[at] = replace(rail[at], colors=colours)
+    for at, served in bus_all_day.items():
+        if not served:
+            buses[at] = replace(buses[at], commuter=True)
     out = tuple(rail + buses)
     while len(_map_stops) >= MAP_STOPS_KEPT:
         del _map_stops[next(iter(_map_stops))]

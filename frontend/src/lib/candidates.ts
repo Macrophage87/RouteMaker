@@ -10,6 +10,18 @@ import { NEIGHBOUR_NAME } from "./neighbours.ts";
 import { turnTotal, unpavedMetres } from "./quickFigures.ts";
 import { overTarget, type AnnounceHow } from "./summary.ts";
 
+/** Whether the route's others include the later look's other calm corridors (core/calmer_later.py). */
+export function hasCorridors(route: RouteResponse | null): boolean {
+  return !!route?.candidates?.some((c) => c.corridor);
+}
+
+/** The route without its other corridors (Go keeps the one route found: one control a feature). */
+export function withoutCorridors(route: RouteResponse): RouteResponse {
+  if (!hasCorridors(route)) return route;
+  const others = (route.candidates ?? []).filter((c) => !c.corridor);
+  return { ...route, candidates: others.length ? others : null, rank: others.length ? route.rank : null };
+}
+
 /** The answer and its candidates, in rank order (the answer first). */
 export function routesOf(answer: RouteResponse | null): RouteResponse[] {
   if (!answer) return [];
@@ -145,9 +157,14 @@ export function candidateRows(answer: RouteResponse | null): CandidateRow[] | nu
     const name =
       i === 0
         ? `${yours ? YOUR_SETTING : rankName(1, calmest)} ${distance}`
-        : `${rankName(s.rank)} ${distance}, ${distanceAgainstFirst(s.distanceM, stats[0].distanceM)}`;
+        : `${corridorName(rankName(s.rank), routes[i].corridor?.name)} ${distance}, ${distanceAgainstFirst(s.distanceM, stats[0].distanceM)}`;
     return { name, line: statsLine(s) };
   });
+}
+
+/** "Route 2, via W&OD Trail:" for another corridor with a name; the rank's name otherwise. */
+function corridorName(name: string, way: string | null | undefined): string {
+  return way ? `${name.slice(0, -1)}, via ${way}:` : name;
 }
 
 /** The rider's own route's name where the others are only More direct and Calmer. */

@@ -892,8 +892,50 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "plan: a candidate is passed through too (review r0 item 3: the answer's alone)",
         RT,
-        "            refine.analyse(found, refine_context, deadline)" + NL,
-        "            found, _ = dedodge.apply(found, refine_context)"
+        "        try:"
+        + NL
+        + "            refine.analyse(found, refine_context, deadline)"
+        + NL
+        + "            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)"
+        + NL
+        + "            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)"
+        + NL
+        + '            candidate["walk_in"] = walk_in_for(candidate, body)'
+        + NL
+        + "            if maxcalm",
+        "        try:"
+        + NL
+        + "            found, _ = dedodge.apply(found, refine_context)"
+        + NL
+        + "            refine.analyse(found, refine_context, deadline)"
+        + NL
+        + "            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)"
+        + NL
+        + "            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)"
+        + NL
+        + '            candidate["walk_in"] = walk_in_for(candidate, body)'
+        + NL
+        + "            if maxcalm",
+        TP,
+    ),
+    (
+        "plan: another corridor is passed through too (the answer's alone)",
+        RT,
+        "                _skipped_for_time()"
+        + NL
+        + "            break"
+        + NL
+        + "        try:"
+        + NL
+        + "            refine.analyse(found, refine_context, deadline)"
+        + NL,
+        "                _skipped_for_time()"
+        + NL
+        + "            break"
+        + NL
+        + "        try:"
+        + NL
+        + "            found, _ = dedodge.apply(found, refine_context)"
         + NL
         + "            refine.analyse(found, refine_context, deadline)"
         + NL,
@@ -1455,8 +1497,15 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "r0 review: candidates dedodged (turned round: r1 passes the answer alone)",
         RT,
-        "            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)\n",
-        "            found, _ = dedodge.apply(found, refine_context)\n            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)\n",
+        '            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)\n            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)\n            candidate["walk_in"] = walk_in_for(candidate, body)\n            if maxcalm',
+        '            found, _ = dedodge.apply(found, refine_context)\n            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)\n            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)\n            candidate["walk_in"] = walk_in_for(candidate, body)\n            if maxcalm',
+        TD + TP,
+    ),
+    (
+        "r0 review: other corridors dedodged (the answer's alone)",
+        RT,
+        '            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)\n            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)\n            candidate["walk_in"] = walk_in_for(candidate, body)\n            candidate["corridor"]',
+        '            found, _ = dedodge.apply(found, refine_context)\n            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)\n            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)\n            candidate["walk_in"] = walk_in_for(candidate, body)\n            candidate["corridor"]',
         TD + TP,
     ),
     (

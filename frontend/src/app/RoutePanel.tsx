@@ -4,7 +4,7 @@
 // each note, Start with GPX, Share and Keep for offline beside it, then one closed line for each fold. Go shows the same
 // route in a few lines: the time, the distance, the stress bar, the warning line and Start. App.tsx keeps
 // the state and the effects; the questions, the errors and Start ride are as they were.
-import { choiceColours } from "../lib/routeChoice.ts";
+import { choiceColours, choicesShownFor } from "../lib/routeChoice.ts";
 import { useId, useMemo, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { GROUP_RIDE_NO_TRAILS, routeErrorShown, type BikeshareOption, type RouteError, type RouteResponse } from "../lib/api.ts";
 import { placeLetter } from "../lib/letteredPlaces.ts";
@@ -93,7 +93,7 @@ import { planScoped } from "../lib/planScope.ts";
 export type Status =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "waiting"; seconds: number }
+  | { kind: "waiting"; seconds: number; queued?: true }
   | { kind: "ok" }
   | { kind: "error"; error: RouteError }
   | { kind: "confirm"; error: RouteError };
@@ -416,8 +416,9 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
   // route chosen (a ride on it just ended, or its line pressed on the map), the group holds every route, so the chosen
   // one shows checked (the v0.41.0 accessibility review, S1): none checked would say no route is chosen.
   const startChosen = choice > 0 && isStartOption(candidateRoute(answer, choice)?.neighbour);
-  const pickable = goMode && !startChosen ? withoutStartOptions(answer) : answer;
-  const pickerRows = candidateRows(pickable);
+  // Go's answer comes without the later look's other calm corridors that Plan lists (App's goAnswer; Stephen, 2026-12-22).
+  const goRoutes = goMode && !startChosen ? withoutStartOptions(answer) : answer;
+  const pickerRows = candidateRows(goRoutes);
   return (
     <section key="route" aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
       <h2 id="route-heading" ref={routeHeadingRef} tabIndex={-1} className={goMode ? "visually-hidden" : undefined}>
@@ -488,7 +489,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           onScrub={setScrubPoint}
           picker={
             pickerRows === null ? null : (
-              <CandidatePicker answer={pickable} choice={choice} onChoose={choose} colours={goMode ? choiceColours(pickable) : null} />
+              <CandidatePicker answer={goRoutes} choice={choice} onChoose={choose} colours={choicesShownFor(goMode, goRoutes) ? choiceColours(goRoutes) : null} />
             )
           }
           pickerCount={pickerRows?.length ?? 0}

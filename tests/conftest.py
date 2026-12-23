@@ -166,10 +166,15 @@ def _kept_while_unchanged(load, default_dir):
 
 @pytest.fixture(scope="session", autouse=True)
 def _overrides_read_once():
-    from pipeline import rematch
+    from pipeline import forked, rematch
     from routemaker import agency_roads
 
     with pytest.MonkeyPatch.context() as mp:
+        # The rebuild reads the override files in a forked child (`forked.run_apart`), whose
+        # parse would not fill the answers kept here (nor `rated_facts`' own cache): read
+        # here, as before, so each test process reads them once. tests/
+        # test_conflation_parallel.py runs `run_apart` with its fork.
+        mp.setattr(forked, "RUN_APART", False)
         mp.setattr(
             rematch,
             "load_fingerprints",

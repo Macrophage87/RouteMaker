@@ -53,7 +53,8 @@ export function SurveyCard({
   spot: SurveySpot | null;
   origin: string;
   signedIn: boolean;
-  /** After a send the server took: the rider's done list and count. The card says thanks and stays till closed. */
+  /** After a send the server took (the spot is kept as answered on this device): the rider's count. The card says
+   * thanks and stays till closed. */
   onSent: (spot: SurveySpot, mine: SurveyMine) => void;
   /** `sent` when it closes on Done after a send (the next spot passed may follow); false on Cancel or Escape. */
   onClose: (sent: boolean) => void;

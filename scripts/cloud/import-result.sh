@@ -646,6 +646,13 @@ if [ "$approve" = 1 ]; then
 		[ "$(sed -n 's/^read_at=//p' "$gd/in.txt" | tail -n1)" = "$read_at" ]; then
 		launch=$(sed -n 's/^ratings=//p' "$gd/in.txt" | tail -n1)
 	fi
+	# A fingerprint made another way (its first word, fp=N; none before fp=2) never matches
+	# one made now, so the go then compares times only, as for a launch with no fingerprint.
+	fp_way() { case "$1" in fp=*) echo "${1%% *}" ;; *) echo fp=1 ;; esac; }
+	if [ -n "$launch" ] && [ "$(fp_way "$launch")" != "$(fp_way "$now")" ]; then
+		note "the launch's ratings fingerprint ($(fp_way "$launch")) was made another way than now's ($(fp_way "$now")); comparing times only"
+		launch=""
+	fi
 	newest=${now##*newest=}
 	late=no
 	if [ -n "$launch" ] && [ "$launch" != "$now" ]; then late=yes; fi
@@ -827,6 +834,7 @@ if [ "$installed" = 0 ] && [ "$safety" = 1 ]; then
 		--exclude-table-data='*.django_session' --exclude-table-data='*.rate_limit_window' \
 		--exclude-table-data='*.stress_tile_cache' --exclude-table-data='*.bikeshare_feed_cache' \
 		--exclude-table-data='*.signed_out_send' --exclude-table-data='*.garmin_link' \
+		--exclude-table-data='*.survey_answer_code' --exclude-table-data='*.survey_day_salt' \
 		--exclude-table-data='*.wahoo_link' \
 		</dev/null >"$dump")
 fi

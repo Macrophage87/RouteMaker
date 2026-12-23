@@ -164,9 +164,14 @@ API_IMAGE="ghcr.io/macrophage87/routemaker-api"
 #                                     Django's default table name). Never shipped.
 #   daily_usage                       each site's own anonymous daily totals per tool (v0.27.0,
 #                                     core.usage): the beta counts its own, never home's.
-#   survey_answer survey_done         survey spot answers and who has answered which spot
-#                                     (v0.31.0, core.survey_spots): survey_done.user_id ->
+#   survey_answer survey_tally        survey spot answers, and each account's survey count
+#                                     (v0.31.0, core.survey_spots): survey_tally.user_id ->
 #                                     app_user. Each site keeps its own riders'; never shipped.
+#   survey_done                       each account's answered spots before migration 0084: kept
+#                                     here while a home not yet migrated could still dump it.
+#   survey_answer_code survey_day_salt  one answer per spot per day: one-way daily codes and
+#                                     each day's salt (core.survey_spots), kept until their day
+#                                     is over; never shipped.
 #   rerate_draft                      the re-rate agent's drafts (v0.34.0, core.rerate_agent): its
 #                                     `asked` holds riders' survey answers; never shipped.
 # tests/test_beta_overlay.py asserts this list, and that every table pointing at one of these is
@@ -181,7 +186,8 @@ EXCLUDED_TABLE_DATA=(
 	review_item review_ruling review_queue_state
 	stress_suggestion_review assistant_key connector_client connector_grant connector_draft
 	report311_log garmin_link wahoo_link route_post route_post_section route_post_photo
-	core_signinidentity daily_usage survey_answer survey_done rerate_draft
+	core_signinidentity daily_usage survey_answer survey_tally survey_done
+	survey_answer_code survey_day_salt rerate_draft
 	network_post network_post_section network_post_figure network_post_file
 )
 # Tables the beta needs from home that also name a person or carry a rider's words: shipped with
