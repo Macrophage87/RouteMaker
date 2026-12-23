@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Download the region's static GTFS feeds on the host, once per data refresh.
+"""Download the region's static GTFS feeds.
+
+The beta's worker runs this for each feed (core.transit_refresh); it also runs by hand on a PC.
 
 TRANSIT-ASSIST. One zip per feed in src/core/transitdata/systems.json (WMATA Metro and Metrobus,
 MDOT MTA, VRE, the region's bus agencies, Pittsburgh Regional Transit and the rest; a zip several
@@ -15,10 +17,9 @@ read from the environment variable the system names (`WMATA_API_KEY`) and sent o
 writes each system's zip under the name systems.json gives it, and a README beside them with
 the URL, size, sha256 and retrieval time of each. Then `scripts/build_transit_schedule.py`
 compacts them into the file the API reads (docs/OPERATIONS.md, "Transit schedule"). The zips
-are the agencies' data: they stay on the host and are never committed.
+are the agencies' data: they are never committed (LeeTran's seed is the one exception).
 
-Standard library only, so it runs on the host without the virtualenv. The cloud proxy cannot
-reach the agencies' servers, which is why this runs on the home PC.
+Standard library only, so it runs on the host without the virtualenv.
 """
 
 from __future__ import annotations

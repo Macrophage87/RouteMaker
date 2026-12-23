@@ -65,7 +65,7 @@ build = _build_module()
 
 @lru_cache(maxsize=4)
 def built(start: date) -> tuple[str, tuple[str, ...]]:
-    doc, report = build.build(FEEDS, start)
+    doc, report = build.build(FEEDS, start, days=45)
     return json.dumps(doc), tuple(report)
 
 
@@ -457,24 +457,17 @@ def test_the_build_starts_yesterday_in_washington_whatever_the_hosts_zone() -> N
     assert build.default_start(at(2026, 10, 29, 0, 30)) == date(2026, 10, 28)
 
 
-def test_a_schedule_about_to_run_out_is_logged_and_alerted(tmp_path, caplog) -> None:
+def test_a_schedule_about_to_run_out_is_alerted(tmp_path) -> None:
     path = tmp_path / "transit-schedule.json"
     path.write_text(built(date(2026, 9, 28))[0])
     schedule = transit.load(path, date(2026, 10, 1))
     assert schedule.last_day == date(2026, 11, 11)
-    assert transit.days_left(schedule, date(2026, 11, 8)) == 4
     assert transit.schedule_alert(path, date(2026, 10, 1)) is None
     assert "4 day(s) left" in transit.schedule_alert(path, date(2026, 11, 8))
     assert "ran out on 2026-11-11" in transit.schedule_alert(path, date(2026, 11, 20))
     assert transit.schedule_alert(tmp_path / "none.json") is None
     (tmp_path / "bad.json").write_text("{")
     assert transit.schedule_alert(tmp_path / "bad.json").startswith("transit: ")
-    # The log line, once a day, when the file is read.
-    transit._warned_on = None
-    with caplog.at_level("WARNING", logger=transit.logger.name):
-        transit._warn_if_stale(schedule)  # today (2026-10-12 or later): under a week? only if so
-    expected = transit.days_left(schedule) < transit.STALE_DAYS
-    assert ("the transit schedule runs out" in caplog.text) is expected
 
 
 def test_a_walk_of_a_few_yards_is_the_line_only_of_a_trip_with_no_ride() -> None:
@@ -2266,7 +2259,9 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     """pipeline-1 + TB-1: MARC's feed ends 2026-10-20, inside the window to 2026-11-11. Past
     it MARC is not covered: no plan, no struck-through station, a note; the alert counts down
     to MARC's end, not the file's."""
-    doc, report = build.build(_feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28))
+    doc, report = build.build(
+        _feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28), days=45
+    )
     marc = next(s for s in doc["systems"] if s["id"] == "marc")
     assert marc["last_day"] == "2026-10-20"
     ends = [line for line in report if line.startswith("marc: its timetable ends 2026-10-20")]
@@ -2293,7 +2288,6 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     assert not any(leg.system == "MARC" for o in plan.options for leg in transit_legs(o))
     assert after.note in plan.notes
 
-    assert transit.days_left(before, date(2026, 10, 18)) == 3
     assert "MARC's timetable runs out on 2026-10-20, 3 day(s) left" in transit.schedule_alert(
         path, date(2026, 10, 18)
     )

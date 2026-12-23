@@ -67,7 +67,9 @@ import re
 import statistics
 import sys
 import zipfile
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -85,8 +87,16 @@ BANDS = (
     (1140, 1320, "evening"),
     (1320, 1800, "late night"),  # to 30:00: owl trips past 27:00 included
 )
-# The calendar window kept, in days from --date: a fortnight's refresh with room to spare.
-DAYS = 45
+# The calendar window kept, in days from --date. Over a year, though it is rebuilt every few days:
+# an agency whose site stops answering then runs on what is held until its own feed's last day. A
+# day costs one character a service (45 days to 400: 0.15 MB of a 10 MB file, 2 KB gzipped,
+# measured 2026-12-23 on 50 feeds).
+DAYS = 400
+# Run times are those of the services that run this soon, where there are any: a feed may hold next
+# season's timetable too.
+RUN_TIME_DAYS = 45
+# A feed ending within this many days of --date is reported.
+ENDS_SOON_DAYS = 45
 MATCH_M = 400.0
 # Parentless platforms of one name, but for their way, this close are one station.
 PLATFORM_M = 200.0
@@ -242,14 +252,41 @@ def _active(calendar, exceptions, day: date) -> set[str]:
     return active
 
 
-def service_calendar(feed, start: date, days: int = DAYS) -> dict[str, str]:
-    """Each service id that runs in the window: a string of `days` 0s and 1s from `start`."""
+def _nth_weekday(day: date, weekday: int, nth: int) -> bool:
+    """Whether `day` is its month's nth such weekday (Monday is 0); -1 is the last."""
+    if day.weekday() != weekday:
+        return False
+    return (
+        (day + timedelta(days=7)).month != day.month if nth < 0 else (day.day - 1) // 7 == nth - 1
+    )
+
+
+# The holidays systems.json `no_service.days` may name.
+HOLIDAYS = {
+    "New Year's Day": lambda d: (d.month, d.day) == (1, 1),
+    "Memorial Day": lambda d: d.month == 5 and _nth_weekday(d, 0, -1),
+    "July 4": lambda d: (d.month, d.day) == (7, 4),
+    "Labor Day": lambda d: d.month == 9 and _nth_weekday(d, 0, 1),
+    "Thanksgiving": lambda d: d.month == 11 and _nth_weekday(d, 3, 4),
+    "Christmas": lambda d: (d.month, d.day) == (12, 25),
+}
+
+
+def service_calendar(
+    feed, start: date, days: int = DAYS, no_service: Iterable[str] = ()
+) -> dict[str, str]:
+    """Each service id that runs in the window: a string of `days` 0s and 1s from `start`.
+    Nothing runs on a `no_service` holiday (`HOLIDAYS`), whatever the feed says."""
+    closed = [HOLIDAYS[name] for name in no_service]
     calendar, exceptions = _calendar(feed)
     ids = {row["service_id"] for row in calendar}
     ids |= {sid for rows in exceptions.values() for sid, _e in rows}
     bits = {sid: ["0"] * days for sid in ids}
     for offset in range(days):
-        for service in _active(calendar, exceptions, start + timedelta(days=offset)):
+        day = start + timedelta(days=offset)
+        if any(is_closed(day) for is_closed in closed):
+            continue
+        for service in _active(calendar, exceptions, day):
             bits[service][offset] = "1"
     return {sid: "".join(b) for sid, b in sorted(bits.items()) if "1" in b}
 
@@ -498,13 +535,15 @@ def patterns(
     times: dict[str, list[tuple[int, str, int]]] = {}
     # (trip, stop sequence) -> (riders may get on, and off), where they may not do both
     limits: dict[tuple[str, int], tuple[bool, bool]] = {}
+    # One copy of each time and stop id: a big city's feed repeats them a million times over.
+    clock = lru_cache(maxsize=None)(_seconds)
     for row in _rows(feed, "stop_times.txt"):
         trip = row["trip_id"]
         if trip not in trips:
             continue
-        seconds = _seconds(row.get("departure_time"))
+        seconds = clock(row.get("departure_time"))
         if seconds is None:
-            seconds = _seconds(row.get("arrival_time"))
+            seconds = clock(row.get("arrival_time"))
         distance = (row.get("shape_dist_traveled") or "").strip()
         no_on, no_off = _barred(row.get("pickup_type")), _barred(row.get("drop_off_type"))
         if no_on or no_off:
@@ -512,7 +551,7 @@ def patterns(
         times.setdefault(trip, []).append(
             (
                 int(row["stop_sequence"]),
-                row["stop_id"],
+                sys.intern(row["stop_id"]),
                 seconds,
                 float(distance) if distance else None,
             )
@@ -523,7 +562,7 @@ def patterns(
             (_seconds(row["start_time"]), _seconds(row["end_time"]), int(row["headway_secs"]))
         )
     # (name, stops, no_board, no_alight) ->
-    # {"runs": band -> [runs], "trips": service -> [encoded departures]}
+    # {"runs": band -> [runs], "later" the same, "trips": service -> [encoded departures]}
     found: dict[tuple, dict] = {}
     for trip, raw in times.items():
         raw.sort(key=lambda r: r[0])
@@ -556,7 +595,7 @@ def patterns(
             ]
         pattern = found.setdefault(
             (names.get(route, route), tuple(stops), no_board, no_alight),
-            {"runs": {}, "trips": {}, "shape": ""},
+            {"runs": {}, "later": {}, "trips": {}, "shape": ""},
         )
         # The first trip's track that names one: the pattern's line on the map (shapes.txt).
         if not pattern["shape"] and shape_of.get(trip):
@@ -564,13 +603,14 @@ def patterns(
         for first in starts:
             band = band_index(first / 60)
             if band is not None:
-                pattern["runs"].setdefault(band, []).append(runs)
+                soon = "1" in services[service][:RUN_TIME_DAYS]
+                pattern["runs" if soon else "later"].setdefault(band, []).append(runs)
             pattern["trips"].setdefault(service, []).append((first // 60) * 2 + bike)
     out = []
     for (name, stops, no_board, no_alight), found_pattern in sorted(found.items()):
         runs = []
         for index in range(len(BANDS)):
-            rows = found_pattern["runs"].get(index)
+            rows = found_pattern["runs"].get(index) or found_pattern["later"].get(index)
             runs.append(
                 [round(statistics.median(r[i] for r in rows)) for i in range(len(stops))]
                 if rows
@@ -872,7 +912,11 @@ def load_systems(path: Path = SYSTEMS) -> list[dict]:
 
 
 def build(
-    feeds: dict[str, Path], start: date, data: Path = RAIL_DATA, systems_path: Path = SYSTEMS
+    feeds: dict[str, Path],
+    start: date,
+    data: Path = RAIL_DATA,
+    systems_path: Path = SYSTEMS,
+    days: int = DAYS,
 ) -> tuple[dict, list[str]]:
     report: list[str] = []
     stops = _Stops()
@@ -888,19 +932,20 @@ def build(
             continue
         system = len(systems)
         with open_feed(path) as feed:
-            calendar = service_calendar(feed, start)
+            no_service = (config.get("no_service") or {}).get("days", ())
+            calendar = service_calendar(feed, start, days, no_service)
             if not calendar:
-                report.append(f"{config['id']}: no service in the {DAYS} days from {start}")
+                report.append(f"{config['id']}: no service in the {days} days from {start}")
             # Past it the system is "not covered", not closed (core.transit.load leaves it out
             # and says so), and the freshness alert counts down to the earliest such end.
             daily = daily_trips(feed)
             last_day = last_service_day(feed, daily)
-            window_end = start + timedelta(days=DAYS - 1)
+            window_end = start + timedelta(days=min(days, ENDS_SOON_DAYS) - 1)
             if last_day is not None and last_day < window_end:
                 stray = stray_service_days(daily, last_day)
                 report.append(
-                    f"{config['id']}: its timetable ends {last_day}, before the window's last day"
-                    f" ({window_end}); it is left out of plans after that: fetch a newer feed"
+                    f"{config['id']}: its timetable ends {last_day}, before {window_end}; it is"
+                    " left out of plans after that: fetch a newer feed"
                     + (
                         f" (service on {len(stray)} later day(s), the last {stray[-1]}, such as a"
                         " holiday or special date, is left out with it)"
@@ -1004,7 +1049,7 @@ def build(
         "built": datetime.now().astimezone().isoformat(timespec="seconds"),
         "bands": [list(b) for b in BANDS],
         "start": start.isoformat(),
-        "days": DAYS,
+        "days": days,
         "systems": systems,
         "services": services,
         "stops": [stops.rows[old] for old in used],
@@ -1049,7 +1094,7 @@ def main(argv: list[str] | None = None) -> int:
     for line in report:
         print(f"warning: {line}", file=sys.stderr)
     if not doc["patterns"]:
-        print("no patterns were found: nothing written", file=sys.stderr)
+        print("nothing written: the feed has no trips in the window", file=sys.stderr)
         return 2
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_suffix(".tmp")
