@@ -608,12 +608,16 @@ else
 		0:*) die "the box's shutdown behavior is '$behavior', so a power-off would terminate it. Set it to Stop in EC2 (Instance settings, Change shutdown behavior)" ;;
 		*) sf_skip "needs ec2:DescribeInstanceAttribute" ;;
 	esac
-	# Before hours of upload: S3 answers three times in a row, each within the timeouts.
+	# Before hours of upload: S3 answers three times in a row, each within the timeouts. A
+	# head-object of a key nobody writes needs no s3:ListBucket (the launcher lacks it): 0 or
+	# 254 (S3's own 403/404) is an answer; 255 is no connection.
 	sf_test "S3 answers three times in a row"
+	nb=${url#s3://}; nb=${nb%%/*}
 	for try in 1 2 3; do
 		rc=0
-		aws_s3 ls "$url/" --cli-connect-timeout 10 --cli-read-timeout 20 >/dev/null 2>&1 || rc=$?
-		[ "$rc" -le 1 ] ||
+		aws_s3api head-object --bucket "$nb" --key "${url#s3://"$nb"/}/in/.s3-check" \
+			--cli-connect-timeout 10 --cli-read-timeout 20 >/dev/null 2>&1 || rc=$?
+		[ "$rc" = 0 ] || [ "$rc" = 254 ] ||
 			die "S3 did not answer (try $try of 3, aws exited $rc); nothing was sent. Check the network and launch again"
 	done
 	sf_pass
