@@ -1574,6 +1574,27 @@ def test_a_far_trip_from_the_location_keeps_two_minutes(held_threads) -> None:
     assert until == pytest.approx(routing.clock() + calmer_later.KEEP_S, abs=1)
 
 
+def test_no_far_look_while_memory_is_tight(held_threads, monkeypatch, tmp_path) -> None:
+    # Beta, 2026-12-23: a worker OOM-killed about every two minutes once every far trip looked.
+    limit, stat = tmp_path / "memory.max", tmp_path / "memory.stat"
+    limit.write_text("2147483648\n")
+    stat.write_text(f"anon {int(0.8 * 2147483648)}\nfile 100\n")
+    monkeypatch.setattr(ratelimit, "MEMORY_FILES", ((str(limit), str(stat), "anon"),))
+    answered, original = answered_as(None)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert offered is answered and held_threads == []
+    # A search that ran out of time is still looked at again.
+    answered, original = answered_as("time")
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert offered["calm_search"]["later"]
+    # Room again, or no limit to read: the far look runs.
+    stat.write_text(f"anon {int(0.5 * 2147483648)}\n")
+    assert not ratelimit.memory_tight()
+    limit.write_text("max\n")
+    stat.write_text(f"anon {int(0.9 * 2147483648)}\n")
+    assert not ratelimit.memory_tight()
+
+
 @pytest.mark.parametrize(("limited", "loop"), [(None, True), ("seeking", False)])
 def test_no_far_look_for_a_loop_or_a_search_that_could_not_run(limited, loop, held_threads) -> None:
     answered, original = answered_as(limited)

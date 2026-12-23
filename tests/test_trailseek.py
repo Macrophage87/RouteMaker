@@ -511,6 +511,28 @@ class TestTheQuery:
         got = ts.corridor_segments(table, self.guide(), 1500.0, True, "weekday_offpeak", True)
         assert self.north_of(got) == [100, 200, 985]
 
+    def test_the_middle_window_is_read_the_nearest_first(self, table, monkeypatch) -> None:
+        from django.db import connection
+
+        far_end = (START[0] + 0.5, START[1])  # 43 km: the window is the middle 24 km
+        with connection.cursor() as cursor:
+            for way, lon0, north_m in ((20, 0.245, 200), (21, 0.245, 1_200), (22, 0.40, 300)):
+                self.add(
+                    cursor,
+                    table,
+                    way,
+                    self.wkt(north_m, lon0, lon0 + 0.01),
+                    facility="path",
+                    trail=True,
+                    rule=sorted(PATH_RULES)[0],
+                )
+        got = ts.midline_segments(table, START, far_end, 1500.0, True, "weekday_offpeak")
+        # The ways near the start (2 km along) and at 35 km are past the window.
+        assert self.north_of(list(got)) == [200, 1200] and not got.capped
+        monkeypatch.setattr(ts, "CORRIDOR_MAX_SEGMENTS", 1)
+        got = ts.midline_segments(table, START, far_end, 1500.0, True, "weekday_offpeak")
+        assert self.north_of(list(got)) == [200] and got.capped
+
     def test_avoiding_winding_trails_leaves_the_zigzag_out(self, table) -> None:
         # Road Bike: its graph prices a winding trail as an LTS 3 street, so the seek must
         # not offer one (routemaker.winding).
@@ -1066,6 +1088,88 @@ def test_the_band_and_the_count_are_held() -> None:
     assert all(abs(c.across_m) <= ts.corridor_band_m(0.5 * KX) for c in found)
     far = run_east(0.05, 0.45, 9_000.0)
     assert ts.midline_corridors(far, START, FAR_END) == []
+
+
+def pieces(north_m: float, piece: float = 0.018, gap: float = 0.0035) -> list[list[tuple]]:
+    """A suburban trail east from START + 0.05 to + 0.45 degrees, `north_m` north of the line:
+    calm pieces of `piece` degrees (about 1.6 km) with street gaps of `gap` between them (about
+    300 m), one gap on the trip's middle (START + 0.25), so no calm way crosses it."""
+    ways: list[list[tuple]] = []
+    lon = 0.25 + gap / 2
+    while lon < 0.45:
+        ways += run_east(lon, min(lon + piece, 0.45), north_m)
+        lon += piece + gap
+    lon = 0.25 - gap / 2
+    while lon > 0.05:
+        ways += run_east(max(lon - piece, 0.05), lon, north_m)
+        lon -= piece + gap
+    return ways
+
+
+def test_trails_in_pieces_joined_by_short_streets_are_corridors(monkeypatch) -> None:
+    # Washington to Baltimore on beta (2026-12-23): two calm corridors and no candidate, as
+    # suburban trails are pieces joined by short streets and the middle fell on a street.
+    ways = pieces(3_000.0) + pieces(-4_000.0)
+    stats: dict = {}
+    found = ts.midline_corridors(ways, START, FAR_END, stats=stats)
+    assert [round(c.across_m / 100) for c in found] == [30, -40]
+    assert all(c.run_m > 0.35 * KX for c in found)
+    assert stats["chosen"] == 2 and stats["links"] > 0
+    # Each via is a calm way's end beside the middle, not a point on the street between.
+    for c in found:
+        assert abs(c.via[0] - (START[0] + 0.25)) == pytest.approx(0.00175, abs=1e-4)
+    # Without the short links (the old rule, calm ways alone): none.
+    monkeypatch.setattr(ts, "CORRIDOR_LINK_M", 0.0)
+    stats = {}
+    assert ts.midline_corridors(ways, START, FAR_END, stats=stats) == []
+    assert stats["crossings"] == 0
+
+
+def test_a_calm_piece_on_the_middle_alone_is_no_corridor_without_its_links(monkeypatch) -> None:
+    # The middle on a piece: the old rule saw 1.6 km of calm way and called it short.
+    ways = pieces(3_000.0)[:-4] + run_east(0.24, 0.26, 3_000.0)
+    stats: dict = {}
+    assert len(ts.midline_corridors(ways, START, FAR_END, stats=stats)) == 1
+    monkeypatch.setattr(ts, "CORRIDOR_LINK_M", 0.0)
+    stats = {}
+    assert ts.midline_corridors(ways, START, FAR_END, stats=stats) == []
+    assert stats["short"] >= 1
+
+
+def test_the_middle_search_reads_the_clock_while_it_joins_the_pieces() -> None:
+    with pytest.raises(ts.SeekOutOfTime):
+        ts.midline_corridors(pieces(3_000.0), START, FAR_END, stop_at=1.0, clock=lambda: 2.0)
+
+
+def test_pieces_too_far_apart_are_not_joined() -> None:
+    # A gap of about 1 km is a ride on a street, not a link between pieces of one trail.
+    assert ts.midline_corridors(pieces(3_000.0, gap=0.012), START, FAR_END) == []
+
+
+def test_the_middle_window_read_and_its_graph_are_kept_small() -> None:
+    import random
+    import tracemalloc
+
+    # The whole band of a 55 km trip held 30,000 ways in a graph of about 190 MB; the middle
+    # window's read is capped, and its graph keeps only ends, junctions and every 250 m.
+    assert ts.CORRIDOR_MAX_SEGMENTS <= 12_000
+    assert ts.CORRIDOR_READ_RUN_M <= 12_000.0 and ts.CORRIDOR_BAND_MAX_M <= 8_000.0
+    rnd = random.Random(7)
+    count = 1_500
+    ways = []
+    for _ in range(count):
+        lon, lat = START[0] + rnd.uniform(0.2, 0.3), START[1] + rnd.uniform(-0.035, 0.035)
+        ways.append([(lon + 0.0004 * i, lat + 0.0003 * (i % 3)) for i in range(10)])
+    rows = [("LINESTRING(" + ",".join(f"{a} {b}" for a, b in w) + ")", False) for w in ways]
+    del ways
+    tracemalloc.start()
+    try:
+        ts.midline_corridors(ts.MidLines(rows), START, FAR_END)
+        _now, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    # At most 3 KB a way (the old graph held about 6 KB): under 40 MB at the cap.
+    assert peak / count < 3_000
 
 
 def test_a_route_through_a_corridor_crosses_the_middle_near_it() -> None:

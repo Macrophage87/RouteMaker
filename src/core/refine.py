@@ -136,6 +136,7 @@ from . import (
     novice_walks,
     parallel,
     presets,
+    ratelimit,
     route_hazards,
     router_memo,
     routing,
@@ -6417,6 +6418,8 @@ def _start_leg(
 # unmeasured.
 CORRIDOR_SHARE = 1 / 3
 CORRIDOR_TABLE_TIMEOUT_S = 5.0
+# One corridor read and search at a time in a worker (the look's and the connector's stage).
+_corridor_read = threading.Lock()
 
 
 def corridor_first(
@@ -6443,32 +6446,14 @@ def corridor_first(
     if busy is not None and busy():
         info["limited"] = "busy"
         return trip, info
+    if ratelimit.memory_tight():
+        info["limited"] = "memory"
+        return trip, info
+    if not _corridor_read.acquire(blocking=False):
+        info["limited"] = "busy"
+        return trip, info
     try:
-        best = analyse(
-            trip, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s), with_events=False
-        )
-        if best is None:
-            info["limited"] = "untraceable"
-            return trip, info
-        shape = [
-            p
-            for leg in trip.get("legs") or []
-            for p in routing.decode_polyline6(leg.get("shape", ""))
-        ]
-        band = trailseek.corridor_band_m(haversine(Point(*start), Point(*end)))
-        segments = trailseek.corridor_segments(
-            ctx.schema,
-            [[tuple(start), tuple(end)]],
-            band,
-            ctx.with_facility,
-            routing.car_free_reading(ctx.when, ctx.variant),
-            ctx.avoid_gravel,
-            timeout_s=min(CORRIDOR_TABLE_TIMEOUT_S, max(0.1, stop_at - routing.clock())),
-            avoid_winding=ctx.avoid_gravel,
-        )
-        corridors = trailseek.midline_corridors(
-            segments, start, end, shape, band, stop_at=stop_at, clock=_cancellable_clock
-        )
+        corridors, best = _corridors(trip, ctx, start, end, stop_at)
     except routing.PlanCancelled:
         raise
     except (routing.DeadlineExceeded, routing.RouterUnavailable, trailseek.SeekOutOfTime):
@@ -6477,6 +6462,11 @@ def corridor_first(
     except Exception:  # noqa: BLE001 - the look searches the router's own route
         logger.warning("corridor first could not read the corridors", exc_info=True)
         info["limited"] = "table"
+        return trip, info
+    finally:
+        _corridor_read.release()
+    if best is None:
+        info["limited"] = "untraceable"
         return trip, info
     info["corridors"] = len(corridors)
     kept = trip
@@ -6506,6 +6496,38 @@ def corridor_first(
             kept, best = candidate, read
             info["chosen"] = round(corridor.run_m)
     return kept, info
+
+
+def _corridors(trip: dict, ctx: Context, start, end, stop_at: float):
+    """`corridor_first`'s corridors (`trailseek.midline_corridors` on the middle window's read,
+    `trailseek.midline_segments`) and the router's own trip's read, or ([], None) where that
+    cannot be traced. How many each rule removed is logged (counts only)."""
+    best = analyse(trip, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s), with_events=False)
+    if best is None:
+        return [], None
+    shape = [
+        p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg.get("shape", ""))
+    ]
+    band = trailseek.corridor_band_m(haversine(Point(*start), Point(*end)))
+    lines = trailseek.midline_segments(
+        ctx.schema,
+        start,
+        end,
+        band,
+        ctx.with_facility,
+        routing.car_free_reading(ctx.when, ctx.variant),
+        ctx.avoid_gravel,
+        timeout_s=min(CORRIDOR_TABLE_TIMEOUT_S, max(0.1, stop_at - routing.clock())),
+        avoid_winding=ctx.avoid_gravel,
+    )
+    stats = {"ways": len(lines), "capped": getattr(lines, "capped", False)}
+    try:
+        corridors = trailseek.midline_corridors(
+            lines, start, end, shape, band, stop_at=stop_at, clock=_cancellable_clock, stats=stats
+        )
+    finally:
+        logger.info("corridor filters: %s", stats)
+    return corridors, best
 
 
 def _cancellable_clock() -> float:

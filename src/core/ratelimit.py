@@ -670,6 +670,38 @@ CALMER_LATER_IN_FLIGHT = InFlight(
 SITE_WIDE = 0
 
 
+# The container's memory as the kernel counts it (cgroup v2, then v1): (limit file, stat file, the
+# stat's line for memory in use that cannot be dropped as cache).
+MEMORY_FILES = (
+    ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.stat", "anon"),
+    (
+        "/sys/fs/cgroup/memory/memory.limit_in_bytes",
+        "/sys/fs/cgroup/memory/memory.stat",
+        "total_rss",
+    ),
+)
+# Past this share of its limit the container's memory is tight (our default, unmeasured).
+MEMORY_TIGHT_SHARE = 0.75
+
+
+def memory_tight() -> bool:
+    """Whether the container uses past MEMORY_TIGHT_SHARE of its memory limit (anonymous memory,
+    not cache); False where there is no limit or it cannot be read."""
+    for limit_file, stat_file, line in MEMORY_FILES:
+        try:
+            with open(limit_file) as f:
+                limit = f.read().strip()
+            with open(stat_file) as f:
+                used = next((int(v) for k, v in (r.split() for r in f) if k == line), None)
+        except (OSError, ValueError):
+            continue
+        # cgroup v1 writes "no limit" as a huge number.
+        if not limit.isdigit() or int(limit) >= 1 << 60 or used is None:
+            return False
+        return used > MEMORY_TIGHT_SHARE * int(limit)
+    return False
+
+
 def take_background(limit: InFlight, client: int) -> list | None:
     """`limit`'s slots for work no request waits on, on this thread's connection: the pairs
     held, to hand to `release`, or None (nothing held) where they cannot be had now."""
