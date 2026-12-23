@@ -22,10 +22,15 @@ A doubted read is not taken: the caller keeps its last good copy (which ages out
 does) and fails the run, so the operations page names the source the same day. A frozen feed's
 read is taken (it is still the publisher's word) and fails the run too. Every number here is
 our default, unmeasured.
+
+Before any count, two rules for every reader: a reply cut off on the way (`body`), and one
+without the list it should hold (`rows`: an error in JSON, a new format), is a failed read, never
+"none".
 """
 
 from __future__ import annotations
 
+import http.client
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
@@ -35,6 +40,27 @@ EMPTY_USUAL = 5
 SHRUNK_USUAL = 20
 SHRUNK_SHARE = 0.2
 FROZEN_AFTER_S = 3 * 24 * 3600.0
+# What reading a reply of an unexpected shape raises, `rows`'s own ValueError included.
+MISREAD = (ValueError, TypeError, AttributeError, LookupError)
+
+
+def body(response, most: int) -> bytes:
+    """A reply's first `most` bytes, or IncompleteRead where it ended before the length it gave:
+    `read(most)` returns the part that came, and part of an HTML page still reads as a page."""
+    found = response.read(most)
+    missing = getattr(response, "length", None)  # what http.client still waits for
+    if missing and len(found) < most:
+        raise http.client.IncompleteRead(found, missing)
+    return found
+
+
+def rows(document: object, name: str) -> list:
+    """The list `name` in a JSON reply; ValueError where it has none. An empty list is an
+    answer; a missing one is not."""
+    found = document.get(name) if isinstance(document, Mapping) else None
+    if not isinstance(found, list):
+        raise ValueError(f"an answer without its {name}")
+    return found
 
 
 def usual_count(counts: Iterable | None) -> int | None:

@@ -175,10 +175,11 @@ prune_local
 newest=$(find "$dest" -maxdepth 1 -type f -name 'routemaker-*.dump.age' -printf '%f\n' | grep -E "$name_re" | sort -r | head -n 1 || true)
 kept=$(find "$dest" -maxdepth 1 -type f -name 'routemaker-*.dump.age' -printf '%f\n' | grep -cE "$name_re" || true)
 # The beta keeps its newest dump whatever its age, so a beta whose backups stopped still copies
-# "ok"; this is the line that says so. 48 h: one missed night is not yet an alarm.
+# "ok"; this is the line that says so. 30 h (it was 48 until a killed backup on 2026-12-23
+# went unnoticed): a day and a margin for the dump's own time.
 taken=$(taken_at "$newest") || taken=0
 age_h=$((($(date -u +%s) - taken) / 3600))
-[ "$age_h" -le 48 ] || fail "the newest dump ($newest) is ${age_h} h old: the beta's nightly backup has stopped (copied $copied, kept $kept)"
+[ "$age_h" -le 30 ] || fail "the newest dump ($newest) is ${age_h} h old: the beta's nightly backup has stopped (copied $copied, kept $kept)"
 
 # The beta's alert.sh watch reads this file's age (see the header). Not written, the run is still
 # ok here, and the beta reports the pull as stale once the file is over 36 h old.

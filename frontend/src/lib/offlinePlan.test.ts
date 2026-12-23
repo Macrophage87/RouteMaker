@@ -73,6 +73,7 @@ test("a route with a stop: legs end at the stop, turns are said, and the stress 
   const route = planOn(g, FACTORS, [at(0, 0), at(400, 200), at(800, 600)], "default");
   assert.ok(route);
   assert.equal(route.offline, true);
+  assert.equal(route.phone_plan, true, "the whole of it, not only a way back");
   assert.equal(route.preset, "default");
   assert.equal(route.leg_ends?.length, 2);
   const coords = route.geometry.coordinates;

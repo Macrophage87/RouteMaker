@@ -25,7 +25,7 @@ from django.db import connection
 from core import junctions, segment_info
 from routemaker import intersections as model
 from routemaker.intersections import Control, Movement, Road
-from routemaker.trace_junctions import RawJunction
+from routemaker.trace_junctions import PATH_USES, RawJunction
 
 db = pytest.mark.django_db(transaction=True)
 
@@ -587,6 +587,14 @@ class TestApproaches:
             if e["edge_id"]["value"] == 41:
                 shaped(e, north(40.0), north(17.0))
         assert self.control(far) is Control.SIGNAL
+
+    @pytest.mark.parametrize("use", sorted(PATH_USES | {"pedestrian_crossing"}))
+    def test_the_crosswalk_is_its_own_whatever_kind_of_path_it_is_mapped_as(self, use) -> None:
+        around = self.k_st_crosswalk()
+        for e in around["edges"]:
+            if e["edge_id"]["value"] == 42:
+                e["edge"]["classification"]["use"] = use
+        assert self.control(around) is Control.NONE
 
     @pytest.mark.parametrize("flag_edges", [False, True])
     def test_arriving_through_another_junction_its_crosswalk_stays_its_own(

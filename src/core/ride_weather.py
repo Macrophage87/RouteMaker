@@ -45,7 +45,9 @@ HOURLY = {
     "wind_speed_10m": "wind_mph",
     "wind_gusts_10m": "gust_mph",
     "wind_direction_10m": "wind_from",
-    "precipitation": "rain_in",
+    # Not `precipitation`, which counts snow as water too; showers are added to it (parse_forecast).
+    "rain": "rain_in",
+    "showers": "showers_in",
     "precipitation_probability": "rain_pct",
     "snow_depth": "snow_in",
     # New snow in the hour, inches (with `precipitation_unit` inch): the ice card says how much
@@ -57,8 +59,9 @@ HOURLY = {
 }
 # Open-Meteo gives snow depth and visibility in feet when asked for imperial units.
 FEET_TO = {"snow_in": 12.0, "vis_mi": 1 / 5280}
-# Decimal places kept; an hour's drying is a few thousandths of an inch.
-PLACES = {"et_in": 3}
+# Decimal places kept; an hour's drying is a few thousandths of an inch, and rain and showers are
+# rounded once added.
+PLACES = {"et_in": 3, "rain_in": 3, "showers_in": 3}
 FORECAST_DAYS = 3
 # The NWS's grid fields kept, by the page's names; NWS answers in degrees Celsius and percent.
 GRID_FIELDS = {"wetBulbGlobeTemperature": "wbgt_f", "probabilityOfThunder": "thunder_pct"}
@@ -133,6 +136,11 @@ def parse_forecast(doc: object, count: int) -> list[dict]:
                 else None
                 for v in raw
             ]
+        showers = cell.pop("showers_in")
+        cell["rain_in"] = [
+            None if r is None and s is None else round((r or 0.0) + (s or 0.0), 2)
+            for r, s in zip(cell["rain_in"], showers, strict=True)
+        ]
         out.append(cell)
     return out
 

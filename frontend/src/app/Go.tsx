@@ -659,7 +659,7 @@ export function GoSheet({
   /** Where to? takes the focus: Go warms the location up in the background (routing audit S28). */
   onWhereToFocus?: () => void;
   places: GoPlaces;
-  /** The ride type chips (RideChips), before there is a route; with one, the route holds them. */
+  /** The ride type button (app/Sheets.tsx RideTypeButton), before there is a route; with one, the route holds them. */
   rides: ReactNode;
   notice: string | null;
   /** The notice says what the route itself is (an Offline route planned on the phone): shown above it, not under the ride types. */

@@ -5,6 +5,7 @@
 #   scripts/beta/receive-data.sh --bundle DIR [--env-file FILE] COMMAND
 #   scripts/beta/receive-data.sh [--env-file FILE] snapshot-db --label NAME
 #   scripts/beta/receive-data.sh [--env-file FILE] restore-dump FILE
+#   scripts/beta/receive-data.sh [--env-file FILE] trade-junction-ratings
 #
 # COMMANDs, run in this order by docs/BETA-RUNBOOK.md:
 #   verify   sha256 of every file against SHA256SUMS. Changes nothing.
@@ -27,8 +28,9 @@
 #                transaction renames `live` to `live_old` and `live_next` to `live`, the same
 #                rename the home rebuild's swap makes (pipeline.swap.swap_schemas). The api and
 #                worker keep running throughout: requests queue while the rename holds its locks
-#                (a second or two; 5 tries of 3 s at worst, RECEIVE_DATA_SWAP_TRIES and
-#                RECEIVE_DATA_LOCK_TIMEOUT_MS, and then nothing changes). The same transaction replaces the data of `override`,
+#                (a second or two; at worst 5 tries, each waiting up to 3 s for a busy table,
+#                RECEIVE_DATA_SWAP_TRIES and RECEIVE_DATA_LOCK_TIMEOUT_MS, and then nothing
+#                changes). The same transaction replaces the data of `override`,
 #                `junction_override` (the approved junction ratings) and `avoid_junction` (home's
 #                Avoid junctions), all shipped with their person columns blanked; the beta's own
 #                half-step edit history goes with the overrides it pointed at, its own stress
@@ -43,9 +45,24 @@
 #                (no sudo needed). A later `db --update-data` with the same bundle reuses it, so
 #                the slow part can run before `files` moves the tile links and the rename follows
 #                within seconds of them.
+#              --junction-ratings: with --update-data, also switch in the bundle's rated junctions
+#                (core_junctionrater, and core_junctionallway and core_junctionratedfacts where it
+#                has rows). OFF unless given: they change riders' routes, so the owner asks for them
+#                map by map. They are staged and checked beside the served ones (`junction_next`)
+#                and trade places in the same transaction as the map; the replaced ones stay as
+#                `junction_old` until the next update.
+#                A load the beta already serves is not switched in again: that would put a copy of
+#                it in place of the replaced ones.
+#              --junction-ratings-only: the same without a map swap, for a server already on the
+#                bundle's map. No sudo. The map is compared by its tables' row counts only, so give
+#                it the served map's own bundle: another with the same counts would pass.
 #              --replace-db: replace the whole database with the bundle's. The bundle carries
 #                no accounts (OWNER-DECISIONS 367.3), so this deletes the beta's own; it is
 #                refused while any exist unless --delete-beta-accounts is given too.
+#   trade-junction-ratings
+#            put the rated junctions the last switch replaced back (`junction_old`), and those
+#            served now aside; run it again to undo it. The map stays. Refused, with nothing
+#            changed, once a release changed the tables' columns or indexes.
 #   snapshot-db --label NAME
 #            pg_dump the database to DATA_ROOT/backups/pre-NAME-<utc>.dump (or the same name
 #            under --backups-dir) and print its path.
@@ -63,6 +80,8 @@
 #   --env-file FILE          the server's .env [<repo>/.env]; DATA_ROOT is read out of it by sed
 #   --update-data            db: the new-data update path (above)
 #   --stage-only             db --update-data: stage only, rename nothing (above)
+#   --junction-ratings       db --update-data: the rated junctions too (above)
+#   --junction-ratings-only  db: the rated junctions alone, no map swap (above)
 #   --replace-db             db: replace a database that already holds data (above)
 #   --delete-beta-accounts   db: with --replace-db, accept that the beta's accounts go
 #   --label NAME             snapshot-db: a word naming the snapshot (release, before-x, ...)
@@ -95,6 +114,7 @@ repo=$(cd "${RECEIVE_DATA_REPO:-$here/../..}" && pwd)
 [ -x "$repo/scripts/beta/beta-compose.sh" ] || die "$repo has no scripts/beta/beta-compose.sh"
 
 bundle=""; env_file="$repo/.env"; replace_db=0; update_data=0; stage_only=0; delete_accounts=0
+junctions=0; junctions_only=0
 allow_sha=0; command_name=""; label=""; dump_file=""; backups_dir=""; prune_dumps=0
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
@@ -108,6 +128,8 @@ while [ $# -gt 0 ]; do
 		--replace-db) replace_db=1; shift ;;
 		--update-data) update_data=1; shift ;;
 		--stage-only) stage_only=1; shift ;;
+		--junction-ratings) junctions=1; shift ;;
+		--junction-ratings-only) junctions=1; junctions_only=1; shift ;;
 		--delete-beta-accounts) delete_accounts=1; shift ;;
 		--allow-sha-mismatch) allow_sha=1; shift ;;
 		--backups-dir) [ $# -ge 2 ] || die "$1 needs a value"; backups_dir=$2; shift 2 ;;
@@ -120,9 +142,15 @@ while [ $# -gt 0 ]; do
 			;;
 	esac
 done
-case "$command_name" in verify | files | db | snapshot-db | restore-dump) ;; *) die "give a command: verify, files, db, snapshot-db or restore-dump (--help)" ;; esac
+case "$command_name" in verify | files | db | snapshot-db | restore-dump | trade-junction-ratings) ;; *) die "give a command: verify, files, db, snapshot-db, restore-dump or trade-junction-ratings (--help)" ;; esac
 [ "$update_data$replace_db" != 11 ] || die "--update-data and --replace-db are two different paths; give one"
 [ "$stage_only" = 0 ] || { [ "$command_name" = db ] && [ "$update_data" = 1 ]; } || die "--stage-only goes with db --update-data"
+if [ "$junctions_only" = 1 ]; then
+	[ "$command_name" = db ] && [ "$update_data$replace_db" = 00 ] || die "--junction-ratings-only goes with db, without --update-data or --replace-db"
+	update_data=1
+elif [ "$junctions" = 1 ]; then
+	[ "$command_name" = db ] && [ "$update_data" = 1 ] || die "--junction-ratings goes with db --update-data"
+fi
 
 [ -r "$env_file" ] || die "cannot read $env_file"
 # Absolute, because beta-compose.sh runs from the checkout whatever the caller's directory.
@@ -372,7 +400,7 @@ if [ "$command_name" = files ]; then
 fi
 
 # ================================================================================================
-# db, snapshot-db, restore-dump: all need the running postgis
+# db, snapshot-db, restore-dump, trade-junction-ratings: all need the running postgis
 pguser=$(env_value PGUSER); pguser=${pguser:-routemaker}
 pgdatabase=$(env_value PGDATABASE); pgdatabase=${pgdatabase:-routemaker}
 if [ "$command_name" = db ]; then live_schema=$(manifest_value live_schema); else live_schema=$(env_value ROUTEMAKER_LIVE_SCHEMA); fi
@@ -385,7 +413,7 @@ case "$pguser$pgdatabase$live_schema" in *[!A-Za-z0-9_]*) die "odd database, use
 # read DATA_ROOT, which prepare_data_root.sh leaves 0755.) The lock is DATA_ROOT itself,
 # opened read-only: root and the login user can both open it, and no other user can make it
 # fail or hold it, as they could a file in /tmp.
-if [ "$command_name" = db ] || [ "$command_name" = restore-dump ]; then
+if [ "$command_name" != snapshot-db ]; then
 	exec 7<"$data_root" || die "cannot open $data_root to lock it"
 	flock -n 7 || die "another receive-data.sh db or restore-dump is running; wait for it"
 fi
@@ -555,6 +583,126 @@ if [ "$command_name" = restore-dump ]; then
 	exit 0
 fi
 
+# --- the rated junctions ----------------------------------------------------------------------
+# Staged as junction_next, switched into public, the replaced ones kept as junction_old. Moved
+# whole between schemas (ALTER TABLE ... SET SCHEMA), so every index, key and sequence keeps the
+# name Django gave it and no row is written while the lock is held.
+junction_tables=(core_junctionrater core_junctionallway core_junctionratedfacts)
+# The switch of the tables named in $2 on, once the locks are held. The mark ($1) says what a map
+# rollback (auto-release.sh rollback-map) does with them. 'with the map': they trade back too.
+# 'with the map, apart': they came with it, and one side has been traded on its own since, so
+# they stay. 'alone': they never came with a map, so they stay.
+# The locks: the tables nobody serves first. Autovacuum may be at work on one, and is only asked
+# to stop after a second (deadlock_timeout); waited for later, that second would be the riders'.
+junction_locks() { # table...
+	local aside
+	aside=$(psql_q "select string_agg('junction_old.' || tablename || ', ', '' order by tablename) from pg_tables where schemaname = 'junction_old'")
+	case "$aside" in *[!a-z0-9_.,\ ]*) die "odd table names in junction_old: $aside" ;; esac
+	printf '%s' "$aside"
+	printf 'junction_next.%s, ' "$@"
+	printf 'public.%s, ' "$@" | sed 's/, $//'
+}
+junction_switch_sql() { # mark table...
+	local mark=$1 t
+	shift
+	echo 'DROP SCHEMA IF EXISTS junction_old CASCADE;'
+	echo 'CREATE SCHEMA junction_old;'
+	echo "COMMENT ON SCHEMA junction_old IS '$mark';"
+	for t in "$@"; do
+		echo "ALTER TABLE public.$t SET SCHEMA junction_old;"
+		echo "ALTER TABLE junction_next.$t SET SCHEMA public;"
+	done
+	echo 'DROP SCHEMA junction_next;'
+	# The way back, kept beside the old rows: they and the served ones trade places. misfit()
+	# names the first table a release has since given other columns or indexes (null: none);
+	# trade() refuses then, and auto-release.sh rollback-map asks before it moves anything.
+	cat <<'SQL'
+CREATE FUNCTION junction_old.shape(name text, tab text) RETURNS text LANGUAGE sql STABLE AS $shape$
+	SELECT string_agg(line, E'\n' ORDER BY line) FROM (
+		SELECT attname || ' ' || format_type(atttypid, atttypmod) || ' ' || attnotnull AS line
+		FROM pg_attribute WHERE attrelid = to_regclass(format('%I.%I', name, tab)) AND attnum > 0 AND NOT attisdropped
+		UNION ALL
+		SELECT replace(indexdef, ' ' || name || '.', ' ') FROM pg_indexes WHERE schemaname = name AND tablename = tab
+	) AS lines
+$shape$;
+CREATE FUNCTION junction_old.misfit() RETURNS text LANGUAGE sql STABLE AS $misfit$
+	SELECT min(tablename::text) FROM pg_tables WHERE schemaname = 'junction_old'
+		AND junction_old.shape('public', tablename::text) IS DISTINCT FROM junction_old.shape('junction_old', tablename::text)
+$misfit$;
+CREATE FUNCTION junction_old.trade() RETURNS void LANGUAGE plpgsql AS $trade$
+DECLARE
+	t text;
+	tables text[] := array(SELECT tablename::text FROM pg_tables WHERE schemaname = 'junction_old' ORDER BY tablename <> 'core_junctionrater', tablename);
+BEGIN
+	FOREACH t IN ARRAY tables LOOP
+		EXECUTE format('LOCK TABLE junction_old.%I IN ACCESS EXCLUSIVE MODE', t); -- see junction_locks
+	END LOOP;
+	FOREACH t IN ARRAY tables LOOP
+		EXECUTE format('LOCK TABLE public.%I IN ACCESS EXCLUSIVE MODE', t);
+	END LOOP;
+	t := junction_old.misfit();
+	IF t IS NOT NULL THEN
+		RAISE EXCEPTION 'junction_old.% has other columns or indexes than the served table', t;
+	END IF;
+	CREATE SCHEMA junction_swap;
+	FOREACH t IN ARRAY tables LOOP
+		EXECUTE format('ALTER TABLE public.%I SET SCHEMA junction_swap', t);
+		EXECUTE format('ALTER TABLE junction_old.%I SET SCHEMA public', t);
+		EXECUTE format('ALTER TABLE junction_swap.%I SET SCHEMA junction_old', t);
+	END LOOP;
+	DROP SCHEMA junction_swap;
+END $trade$;
+SQL
+}
+# Runs the SQL in file $1 as one transaction, each lock waited for lock_timeout at most, tried
+# again only where a lock was the trouble (as the map's own swap below).
+in_one_short_transaction() {
+	local file=$1 err attempt ok=1
+	err=$(mktemp)
+	bc exec -T postgis sh -c 'cat > /tmp/beta-junctions.sql' <"$file"
+	for attempt in $(seq 1 "$swap_tries"); do
+		if bc exec -T postgis psql -U "$pguser" -d "$pgdatabase" -q -1 -v ON_ERROR_STOP=1 -c "SET LOCAL lock_timeout = '${lock_timeout_ms}ms'" -f /tmp/beta-junctions.sql </dev/null 2>"$err" >/dev/null; then
+			ok=0
+			break
+		fi
+		cat "$err" >&2
+		grep -Eq 'lock timeout|deadlock detected' "$err" || break
+		[ "$attempt" = "$swap_tries" ] || { note "waited too long for a reader (attempt $attempt of $swap_tries); trying again"; sleep $((2 * attempt)); }
+	done
+	rm -f "$err"
+	bc exec -T postgis rm -f /tmp/beta-junctions.sql </dev/null
+	return "$ok"
+}
+lock_timeout_ms=${RECEIVE_DATA_LOCK_TIMEOUT_MS:-3000}
+swap_tries=${RECEIVE_DATA_SWAP_TRIES:-5}
+[[ $lock_timeout_ms =~ ^[1-9][0-9]*$ ]] && [[ $swap_tries =~ ^[1-9][0-9]*$ ]] ||
+	die "RECEIVE_DATA_LOCK_TIMEOUT_MS and RECEIVE_DATA_SWAP_TRIES are whole numbers of 1 or more"
+rated_now() { # schema: how many rated nodes it holds, and when the newest was loaded
+	psql_q "select count(*) || ' rated nodes, loaded ' || coalesce(to_char(max(loaded_at) at time zone 'UTC', 'YYYY-MM-DD HH24:MI'), 'never') from \"$1\".core_junctionrater"
+}
+
+if [ "$command_name" = trade-junction-ratings ]; then
+	[ "$(psql_q "select to_regclass('junction_old.core_junctionrater') is not null")" = t ] ||
+		die "there are no replaced junction ratings (junction_old) to put back"
+	sql=$(mktemp)
+	# Ratings that came with the map are out of step with it after one trade, and in step again
+	# after a second: the mark follows, so a map rollback never pairs a map with the other's.
+	cat >"$sql" <<'SQL'
+DO $$ BEGIN
+	PERFORM junction_old.trade();
+	CASE obj_description('junction_old'::regnamespace, 'pg_namespace')
+		WHEN 'with the map' THEN COMMENT ON SCHEMA junction_old IS 'with the map, apart';
+		WHEN 'with the map, apart' THEN COMMENT ON SCHEMA junction_old IS 'with the map';
+		ELSE NULL;
+	END CASE;
+END $$;
+SQL
+	in_one_short_transaction "$sql" || { rm -f "$sql"; die "the trade failed and was rolled back (above); nothing has changed"; }
+	rm -f "$sql"
+	note "traded. Served now: $(rated_now public). Kept aside: $(rated_now junction_old)"
+	exit 0
+fi
+
 # --- db ---------------------------------------------------------------------------------------
 has_part db || die "this bundle carries no db part"
 [ -r "$bundle/db/routemaker.dump" ] && [ -r "$bundle/db/row-counts.tsv" ] || die "the bundle's db/ is incomplete"
@@ -577,12 +725,8 @@ if [ "$update_data" = 1 ]; then
 	if [ "$(psql_q "select to_regclass('public.rerate_draft') is not null")" = t ]; then
 		unexported=$(psql_q "select count(*) from public.rerate_draft where status = 'applied'") || unexported=0
 	fi
-	[ "${unexported:-0}" = 0 ] || note "WARNING: $unexported re-rate change(s) not exported to home yet; export them first (manage.py rerate_drafts --export)"
+	[ "${unexported:-0}" = 0 ] || [ "$junctions_only" = 1 ] || note "WARNING: $unexported re-rate change(s) not exported to home yet; export them first (manage.py rerate_drafts --export)"
 	# The api and worker keep running: the served tables are not touched until the rename.
-	lock_timeout_ms=${RECEIVE_DATA_LOCK_TIMEOUT_MS:-3000}
-	swap_tries=${RECEIVE_DATA_SWAP_TRIES:-5}
-	[[ $lock_timeout_ms =~ ^[1-9][0-9]*$ ]] && [[ $swap_tries =~ ^[1-9][0-9]*$ ]] ||
-		die "RECEIVE_DATA_LOCK_TIMEOUT_MS and RECEIVE_DATA_SWAP_TRIES are whole numbers of 1 or more"
 	staged="${live_schema}_next"
 	retired="${live_schema}_old"
 	scratch="${pgdatabase}_stage"
@@ -592,6 +736,26 @@ if [ "$update_data" = 1 ]; then
 		die "there is no $live_schema.segment to swap out; restore with db (first install) instead"
 	dump_sum=$(awk '$2 == "db/routemaker.dump" { print $1 }' "$bundle/SHA256SUMS")
 	[[ $dump_sum =~ ^[0-9a-f]{64}$ ]] || die "SHA256SUMS does not list db/routemaker.dump"
+	shipped_rows() { awk -F'\t' -v t="$1" '$1 == t { print $2 }' "$bundle/db/row-counts.tsv"; }
+	rated=$(shipped_rows public.core_junctionrater)
+	carried=()
+	if [ "$junctions" = 1 ]; then
+		[ "${rated:-0}" -gt 0 ] || die "this bundle carries no junction ratings (public.core_junctionrater); nothing has changed. For the map alone, leave --junction-ratings out"
+		for t in "${junction_tables[@]}"; do
+			if [ "$(shipped_rows "public.$t" | grep -c '^[1-9]')" = 1 ]; then carried+=("$t"); else note "this bundle has no rows of $t; the beta's are left as they are"; fi
+		done
+		if [ "$junctions_only" = 1 ]; then
+			# Read the same map: every live table with the rows this bundle's has.
+			while IFS=$'\t' read -r qualified expected; do
+				[[ $qualified == "$live_schema".* ]] || continue
+				actual=$(psql_q "select count(*) from \"$live_schema\".\"${qualified#*.}\"") || actual=none
+				[ "$actual" = "$expected" ] || die "the beta is not on this bundle's map ($qualified: shipped $expected, served $actual); nothing has changed. Ship the map with --junction-ratings instead"
+			done <"$bundle/db/row-counts.tsv"
+			note "the served map's tables have this bundle's row counts (only the counts are compared)"
+		fi
+	elif [ "${rated:-0}" -gt 0 ]; then
+		note "this bundle also carries $rated rated junction nodes; the beta's own stay (--junction-ratings switches them in)"
+	fi
 	toc=$(mktemp)
 	bc exec -T postgis pg_restore --list <"$dump" >"$toc" || die "could not read the dump's table of contents"
 	use=$(mktemp)
@@ -601,30 +765,60 @@ if [ "$update_data" = 1 ]; then
 	# not in the dump: they come blanked (db/blanked, below). (stress_tile_cache is not in the
 	# bundle: ship-data.sh says why.)
 	grep -E "^[0-9]+; [0-9]+ [0-9]+ ([A-Z][A-Z ]* $live_schema |SCHEMA - $live_schema )" "$toc" >"$use" || true
+	use_junctions=$(mktemp)
+	for t in ${carried[@]+"${carried[@]}"}; do
+		# Its sequence and indexes are entries of their own, named after it (one index is not).
+		names="${t}[ _]"
+		[ "$t" != core_junctionallway ] || names="(${t}[ _]|core_jallway_)"
+		grep -E "^[0-9]+; [0-9]+ [0-9]+ [A-Z][A-Z ]* public $names" "$toc" >>"$use_junctions" || true
+	done
 	rm -f "$toc"
 	grep -q "TABLE DATA $live_schema " "$use" || { rm -f "$use"; die "the dump has no $live_schema data to update from"; }
 	grep -qx override <<<"$(blanked_tables)" || { rm -f "$use"; die "the bundle has no override data (db/blanked/override.copy)"; }
 
 	psql_db() { bc exec -T postgis psql -U "$pguser" -d "$1" -v ON_ERROR_STOP=1 -At "${@:2}" </dev/null; }
-	staged_from=$(psql_q "select coalesce(obj_description(oid, 'pg_namespace'), '') from pg_namespace where nspname = '$staged'")
-	if [ "$staged_from" = "bundle $dump_sum" ]; then
-		rm -f "$use"
+	staged_from() { psql_q "select coalesce(obj_description(oid, 'pg_namespace'), '') from pg_namespace where nspname = '$1'"; }
+	to_stage=()
+	if [ "$junctions_only" = 1 ]; then
+		: >"$use"
+	elif [ "$(staged_from "$staged")" = "bundle $dump_sum" ]; then
+		: >"$use"
 		note "reusing $staged, staged earlier from this bundle"
+	else
+		to_stage+=("$staged")
+	fi
+	if [ "$junctions" = 0 ]; then
+		psql_q "drop schema if exists junction_next cascade" >/dev/null # an earlier staging, not asked for now
+	elif [ "$(staged_from junction_next)" = "bundle $dump_sum" ]; then
+		note "reusing junction_next, staged earlier from this bundle"
+	else
+		to_stage+=(junction_next)
+		cat "$use_junctions" >>"$use"
+	fi
+	rm -f "$use_junctions"
+	if [ ${#to_stage[@]} = 0 ]; then
+		rm -f "$use"
 	else
 		# Whatever an earlier staging left (another bundle's, or one cut short) goes first, so
 		# the room below is measured without it. WITH (FORCE): a restore left running in the
 		# container by an interrupted run would otherwise hold the scratch database open.
-		psql_q "drop schema if exists \"$staged\" cascade" >/dev/null
+		drop_staged() { local s; for s in "${to_stage[@]}"; do psql_q "drop schema if exists \"$s\" cascade" >/dev/null; done; }
+		drop_staged
 		psql_db postgres -c "drop database if exists \"$scratch\" with (force)" >/dev/null
 		# Room for the scratch copy, the staged one and the safety dump, beside the served and the
 		# retired tables, with some over for the restores' WAL.
-		live_bytes=$(psql_q "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')")
+		live_bytes=0
+		if [[ " ${to_stage[*]} " == *" $staged "* ]]; then
+			live_bytes=$(psql_q "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')")
+		fi
+		# About 640 bytes a rated node, the three tables and their indexes (measured, made-up rows).
+		if [[ " ${to_stage[*]} " == *" junction_next "* ]]; then live_bytes=$((live_bytes + rated * 650)); fi
 		avail=$(df -B1 --output=avail "$data_root" | tail -n 1 | tr -d ' ')
 		if [ "$avail" -lt $((live_bytes * 3)) ]; then
 			rm -f "$use"
 			die "not enough room on $data_root to stage beside the served tables: need about $((live_bytes * 3 / 1048576)) MiB, have $((avail / 1048576)) MiB"
 		fi
-		note "staging the bundle's $live_schema as $staged while the beta serves (a few minutes per GB; nothing served changes)"
+		note "staging the bundle's tables as ${to_stage[*]} while the beta serves (a few minutes per GB; nothing served changes)"
 		# A scratch database of its own: the dump names its tables $live_schema.*, a name the
 		# served database already uses. There it is renamed, then copied over under its new name.
 		# From here on, any way out (a failure, a die, Ctrl-C) drops it again.
@@ -645,31 +839,84 @@ if [ "$update_data" = 1 ]; then
 		if ! bc exec -T postgis pg_restore -U "$pguser" -d "$scratch" --no-owner --no-privileges --single-transaction --exit-on-error -L /tmp/beta.use <"$dump"; then
 			die "staging failed (above) and was discarded; nothing served has changed"
 		fi
-		psql_db "$scratch" -c "alter schema \"$live_schema\" rename to \"$staged\"" >/dev/null
+		copy_schemas=()
+		for s in "${to_stage[@]}"; do
+			copy_schemas+=(-n "$s")
+			if [ "$s" = "$staged" ]; then
+				psql_db "$scratch" -c "alter schema \"$live_schema\" rename to \"$staged\"" >/dev/null
+			else
+				psql_db "$scratch" -c "create schema junction_next" >/dev/null
+				for t in "${carried[@]}"; do psql_db "$scratch" -c "alter table public.$t set schema junction_next" >/dev/null; done
+			fi
+		done
 		# Into the served database in one transaction; pg_dump's own exit status is checked too,
 		# so a dump cut short is never taken for a whole one.
 		# shellcheck disable=SC2016 # the inner shell's
-		if ! bc exec -T postgis sh -c 'rc=$(mktemp); trap '\''rm -f "$rc"'\'' EXIT; { pg_dump -U "$1" -d "$2" --format=custom --no-owner -n "$4"; echo $? >"$rc"; } | pg_restore -U "$1" -d "$3" --no-owner --no-privileges --single-transaction --exit-on-error; r=$?; d=$(cat "$rc"); [ "$r" = 0 ] && [ "$d" = 0 ]' sh "$pguser" "$scratch" "$pgdatabase" "$staged" </dev/null; then
-			psql_q "drop schema if exists \"$staged\" cascade" >/dev/null
+		if ! bc exec -T postgis sh -c 'rc=$(mktemp); trap '\''rm -f "$rc"'\'' EXIT; user=$1 from=$2 to=$3; shift 3; { pg_dump -U "$user" -d "$from" --format=custom --no-owner "$@"; echo $? >"$rc"; } | pg_restore -U "$user" -d "$to" --no-owner --no-privileges --single-transaction --exit-on-error; r=$?; d=$(cat "$rc"); [ "$r" = 0 ] && [ "$d" = 0 ]' sh "$pguser" "$scratch" "$pgdatabase" "${copy_schemas[@]}" </dev/null; then
+			drop_staged
 			die "copying the staged tables in failed (above) and was discarded; nothing served has changed"
 		fi
 		unstage
 		trap - EXIT
 		# Counted before anything is renamed: a short table is refused here, not after the swap.
 		while IFS=$'\t' read -r qualified expected; do
-			[[ $qualified == "$live_schema".* ]] || continue
-			actual=$(psql_q "select count(*) from \"$staged\".\"${qualified#*.}\"")
-			[ "$actual" = "$expected" ] || die "MISMATCH $staged.${qualified#*.}: shipped $expected, staged $actual. Nothing served has changed; stage again"
+			into=$staged
+			case " ${carried[*]-} " in *" ${qualified#public.} "*) into=junction_next ;; *) [[ $qualified == "$live_schema".* ]] || continue ;; esac
+			[[ " ${to_stage[*]} " == *" $into "* ]] || continue
+			actual=$(psql_q "select count(*) from \"$into\".\"${qualified#*.}\"")
+			[ "$actual" = "$expected" ] || die "MISMATCH $into.${qualified#*.}: shipped $expected, staged $actual. Nothing served has changed; stage again"
 		done <"$bundle/db/row-counts.tsv"
-		for table in $(psql_q "select tablename from pg_tables where schemaname = '$staged'"); do
-			case "$table" in *[!a-z0-9_]*) die "odd table name '$table' in $staged" ;; esac
-			psql_q "analyze \"$staged\".\"$table\"" >/dev/null
+		for s in "${to_stage[@]}"; do
+			for table in $(psql_q "select tablename from pg_tables where schemaname = '$s'"); do
+				case "$table" in *[!a-z0-9_]*) die "odd table name '$table' in $s" ;; esac
+				# The large rated tables vacuumed too, so autovacuum finds nothing to do on them later.
+				psql_q "$([ "$s" = "$staged" ] || echo vacuum) analyze \"$s\".\"$table\"" >/dev/null
+			done
+			psql_q "comment on schema \"$s\" is 'bundle $dump_sum'" >/dev/null
+			note "staged: $s holds this bundle's $([ "$s" = "$staged" ] && echo "$live_schema" || echo "rated junctions")"
 		done
-		psql_q "comment on schema \"$staged\" is 'bundle $dump_sum'" >/dev/null
-		note "staged: $staged holds this bundle's $live_schema"
+	fi
+	already_in=0
+	if [ "$junctions" = 1 ]; then
+		# Asked every time, staged now or earlier: the served tables may have changed since. The
+		# same columns and indexes, or the app would fail or read the whole table for each route.
+		for t in "${carried[@]}"; do
+			shape() { psql_q "select string_agg(line, E'\n' order by line) from (select attname || ' ' || format_type(atttypid, atttypmod) || ' ' || attnotnull as line from pg_attribute where attrelid = to_regclass('$1.$t') and attnum > 0 and not attisdropped union all select replace(indexdef, ' $1.', ' ') from pg_indexes where schemaname = '$1' and tablename = '$t') as l"; }
+			[ "$(shape public)" = "$(shape junction_next)" ] ||
+				die "the bundle's $t does not have the columns and indexes of the beta's (another release?); nothing served has changed. For the map alone, leave --junction-ratings out"
+		done
+		# The very load already served (load_junction_raters writes every row with one time) is
+		# never switched in again: junction_old would become a copy of it, and the ratings it
+		# replaced, the way back, would be gone.
+		load() { psql_q "select count(*) || ' ' || coalesce(max(loaded_at)::text, 'never') from \"$1\".core_junctionrater"; }
+		if [ "$(load public)" = "$(load junction_next)" ]; then
+			already_in=1
+			note "the beta already serves this bundle's junction ratings ($(rated_now public)): they are left as they are, and so are the ones kept to go back to"
+		else
+			[ "$(psql_q "select coalesce((select max(loaded_at) from junction_next.core_junctionrater) >= (select max(loaded_at) from public.core_junctionrater), true)")" = t ] ||
+				die "the bundle's junction ratings ($(rated_now junction_next)) are older than the beta's ($(rated_now public)); nothing served has changed. For the map alone, leave --junction-ratings out"
+			note "junction ratings: $(rated_now public) will give way to $(rated_now junction_next)"
+		fi
 	fi
 	if [ "$stage_only" = 1 ]; then
 		note "stage only: nothing renamed. Next: files, then db --update-data (it reuses $staged and swaps within seconds)"
+		exit 0
+	fi
+
+	if [ "$junctions_only" = 1 ]; then
+		if [ "$already_in" = 1 ]; then
+			psql_q "drop schema if exists junction_next cascade" >/dev/null
+			note "nothing to switch"
+			exit 0
+		fi
+		sql=$(mktemp)
+		{
+			echo "LOCK TABLE $(junction_locks "${carried[@]}") IN ACCESS EXCLUSIVE MODE;"
+			junction_switch_sql alone "${carried[@]}"
+		} >"$sql"
+		in_one_short_transaction "$sql" || { rm -f "$sql"; die "the switch failed and was rolled back (above); the beta still serves its old junction ratings, and junction_next is kept for the next try"; }
+		rm -f "$sql"
+		note "the beta now serves $(rated_now public); nothing to restart. The old ones are kept: scripts/beta/receive-data.sh trade-junction-ratings puts them back"
 		exit 0
 	fi
 
@@ -693,6 +940,16 @@ if [ "$update_data" = 1 ]; then
 			note "this bundle carries no $t (db/blanked/$t.copy); the beta's are left as they are"
 		fi
 	done
+	if [ "$already_in" = 1 ]; then
+		# Both maps go with the served ratings, so a map rollback leaves them; the kept ones stay
+		# for trade-junction-ratings.
+		echo "DO \$\$ BEGIN IF to_regnamespace('junction_old') IS NOT NULL THEN COMMENT ON SCHEMA junction_old IS 'alone'; END IF; END \$\$;" >>"$extra.part"
+	elif [ "$junctions" = 1 ]; then
+		junction_switch_sql 'with the map' "${carried[@]}" >>"$extra.part"
+	else
+		# As live_old: what is kept to go back to is only ever the last update's.
+		echo 'DROP SCHEMA IF EXISTS junction_old CASCADE;' >>"$extra.part"
+	fi
 	mv "$extra.part" "$extra"
 	# After the blanked tables are read and checked, so a malformed one stops before the dump; a
 	# failed dump leaves no copy of them behind.
@@ -710,7 +967,9 @@ if [ "$update_data" = 1 ]; then
 	# panel edit takes them (segment, then the tile cache), so the two cannot deadlock and
 	# nothing else is held while this waits: requests already reading them finish first, later
 	# ones wait the moment the rename takes and then read the new tables. At worst (every attempt
-	# waiting its full timeout) that is about 35 s of queued requests, and then nothing changes. The beta's own stress_tile_cache is emptied in the same transaction: its rows are
+	# stopped by one busy table) requests queue five times for 3 s, 15 s in all, with 2 to 8 s
+	# between, and then nothing changes; the timeout is for each table, so an attempt that waits
+	# for several takes longer. The beta's own stress_tile_cache is emptied in the same transaction: its rows are
 	# keyed on the oid of the live table this replaces, so none could be served again (the
 	# runbook predraws afterwards). stress_edit is emptied with override (it points at the
 	# overrides it replaced); the beta's own stress suggestions are kept and let go of the edit
@@ -724,6 +983,9 @@ if [ "$update_data" = 1 ]; then
 	# join) must see both old or both new, and the rename itself locks no table.
 	lock_list=$(psql_q "select string_agg(format('%I.%I', schemaname, tablename), ', ' order by tablename <> 'segment', tablename) from pg_tables where schemaname = '$live_schema'")
 	[[ $lock_list =~ ^[a-z0-9_.,\ ]+$ ]] || die "odd table names in $live_schema: $lock_list"
+	# The rated junctions before segment: the map's dots read them in that order in one
+	# statement (core.junction_raters._BOX_SQL), and the other way round the two could deadlock.
+	[ "$junctions" = 0 ] || [ "$already_in" = 1 ] || lock_list="$(junction_locks "${carried[@]}"), $lock_list"
 	swap_err=$(mktemp)
 	swapped=0
 	for attempt in $(seq 1 "$swap_tries"); do
@@ -741,6 +1003,11 @@ if [ "$update_data" = 1 ]; then
 	bc exec -T postgis rm -f /tmp/beta-blanked.sql </dev/null
 	[ "$swapped" = 1 ] || die "the swap failed and was rolled back (above); the beta still serves the old $live_schema, and $staged is kept for the next try"
 	note "the swap is committed: the beta now serves the new $live_schema"
+	if [ "$already_in" = 1 ]; then
+		psql_q "drop schema if exists junction_next cascade" >/dev/null || note "WARNING: could not drop junction_next; the next update drops it"
+	elif [ "$junctions" = 1 ]; then
+		note "and $(rated_now public), from the next plan; the old ones are kept as junction_old"
+	fi
 	# The staged tables were analyzed before the rename; only the reloaded ones are new here.
 	psql_q "analyze public.override, public.junction_override, public.avoid_junction" >/dev/null
 	after_oid=$(psql_q "select coalesce(to_regclass('public.app_user')::oid::text, 'none')")

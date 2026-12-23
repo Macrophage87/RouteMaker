@@ -471,9 +471,9 @@ class TestBikeshareValidation:
                 {"bike": "classic", "ending": "outside_dock"},
                 "only an e-bike can end outside a dock",
             ),
-            ({"assist": True}, "assist applies to the Cargo Bike"),
+            ({"assist": True}, "assist applies to the Cargo ride type"),
             ({"loop": True}, "does not plan loops"),
-            ({"carrying": "cargo"}, "carrying applies to the Cargo Bike"),
+            ({"carrying": "cargo"}, "carrying applies to the Cargo ride type"),
         ],
     )
     def test_what_bikeshare_will_not_take(self, client, world, changes, message) -> None:

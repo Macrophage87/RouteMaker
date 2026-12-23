@@ -18,7 +18,8 @@
 #      publish (docs/DEPLOYMENT.md, "The public front end").
 #   6. Builds the api and pipeline images (`docker compose build`; cached, so a
 #      rerun with nothing changed takes seconds). --no-build skips it.
-#   7. Starts the stack:
+#   7. Starts the stack (with routing data, bringing the database up to this code's
+#      migrations where the api is started or recreated):
 #        - with routing data (tiles/standard/current/tiles.tar under DATA_ROOT),
 #          through scripts/boot/start-stack.sh, the ordered and checked start the
 #          home machine already uses; anything after `--` is passed to it, e.g.
@@ -277,8 +278,10 @@ if [ -f "$DATA_ROOT/basemap/region.pmtiles" ]; then
   say "base map: present"
 else
   say "base map: fetching (about 300 MB)"
+  # The map's areas as compose reads them: the shell's, else the env file's.
+  areas=${RM_COVERAGE_AREAS:-$(env_get RM_COVERAGE_AREAS)}
   run "$DOCKER" run --rm --quiet -u 10001:10001 -e "DATA_ROOT=$DATA_ROOT" \
-    -e "RM_COVERAGE_AREAS=${RM_COVERAGE_AREAS:-dc-baltimore}" \
+    -e "RM_COVERAGE_AREAS=${areas:-dc-baltimore}" \
     -v "$DATA_ROOT/basemap:$DATA_ROOT/basemap" \
     -v "$DATA_ROOT/backups/basemap:$DATA_ROOT/backups/basemap" \
     -v "$REPO_DIR/scripts/fetch_basemap.sh:/fetch_basemap.sh:ro" \
@@ -307,7 +310,7 @@ else
   # that are not there.
   run "$DOCKER" run --rm --quiet -u 10001:10001 \
     -v "$REPO_DIR/frontend/dist:/dist:ro" -v "$DATA_ROOT/frontend:/out" "$BUSYBOX" \
-    sh -c 'mkdir -p /out/assets && cp -n /dist/assets/* /out/assets/ && cp /dist/favicon.svg /dist/licenses.txt /out/ && cp /dist/favicon.ico /out/ && cp /dist/manifest.webmanifest /out/ && cp /dist/sw-kill.js /out/ && mkdir -p /out/icons && cp /dist/icons/apple-touch-icon.png /out/icons/ && cp /dist/icons/icon-192.png /out/icons/ && cp /dist/icons/icon-512.png /out/icons/ && cp /dist/icons/icon-maskable-192.png /out/icons/ && cp /dist/icons/icon-maskable-512.png /out/icons/ && mkdir -p /out/about && cp /dist/about/stress.html /out/about/.stress.html.new && mv /out/about/.stress.html.new /out/about/stress.html && cp /dist/about/route-example.webp /out/about/ && cp /dist/about/how-it-works.html /out/about/.how-it-works.html.new && mv /out/about/.how-it-works.html.new /out/about/how-it-works.html && cp /dist/about/using.html /out/about/.using.html.new && mv /out/about/.using.html.new /out/about/using.html && cp /dist/about/accessibility.html /out/about/.accessibility.html.new && mv /out/about/.accessibility.html.new /out/about/accessibility.html && cp /dist/about/routing.html /out/about/.routing.html.new && mv /out/about/.routing.html.new /out/about/routing.html && cp /dist/about/mass-ride.html /out/about/.mass-ride.html.new && mv /out/about/.mass-ride.html.new /out/about/mass-ride.html && cp /dist/about/trails.html /out/about/.trails.html.new && mv /out/about/.trails.html.new /out/about/trails.html && cp /dist/about/ride-types.html /out/about/.ride-types.html.new && mv /out/about/.ride-types.html.new /out/about/ride-types.html && cp /dist/about/architecture.html /out/about/.architecture.html.new && mv /out/about/.architecture.html.new /out/about/architecture.html && cp /dist/about/assistants.html /out/about/.assistants.html.new && mv /out/about/.assistants.html.new /out/about/assistants.html && cp /dist/about/acknowledgements.html /out/about/.acknowledgements.html.new && mv /out/about/.acknowledgements.html.new /out/about/acknowledgements.html && cp /dist/about/android-beta.html /out/about/.android-beta.html.new && mv /out/about/.android-beta.html.new /out/about/android-beta.html && cp /dist/about/welcome.html /out/about/.welcome.html.new && mv /out/about/.welcome.html.new /out/about/welcome.html && cp /dist/sw.js /out/.sw.js.new && mv /out/.sw.js.new /out/sw.js && cp /dist/index.html /out/.index.html.new && mv /out/.index.html.new /out/index.html && echo "$1" >/out/.local-up-source' \
+    sh -c 'mkdir -p /out/assets && cp -n /dist/assets/* /out/assets/ && cp /dist/favicon.svg /dist/licenses.txt /out/ && cp /dist/favicon.ico /out/ && cp /dist/manifest.webmanifest /out/ && cp /dist/sw-kill.js /out/ && mkdir -p /out/icons && cp /dist/icons/apple-touch-icon.png /out/icons/ && cp /dist/icons/icon-192.png /out/icons/ && cp /dist/icons/icon-512.png /out/icons/ && cp /dist/icons/icon-maskable-192.png /out/icons/ && cp /dist/icons/icon-maskable-512.png /out/icons/ && mkdir -p /out/about && cp /dist/about/stress.html /out/about/.stress.html.new && mv /out/about/.stress.html.new /out/about/stress.html && cp /dist/about/route-example.webp /out/about/ && cp /dist/about/how-it-works.html /out/about/.how-it-works.html.new && mv /out/about/.how-it-works.html.new /out/about/how-it-works.html && cp /dist/about/using.html /out/about/.using.html.new && mv /out/about/.using.html.new /out/about/using.html && cp /dist/about/accessibility.html /out/about/.accessibility.html.new && mv /out/about/.accessibility.html.new /out/about/accessibility.html && cp /dist/about/routing.html /out/about/.routing.html.new && mv /out/about/.routing.html.new /out/about/routing.html && cp /dist/about/mass-ride.html /out/about/.mass-ride.html.new && mv /out/about/.mass-ride.html.new /out/about/mass-ride.html && cp /dist/about/trails.html /out/about/.trails.html.new && mv /out/about/.trails.html.new /out/about/trails.html && cp /dist/about/coverage.html /out/about/.coverage.html.new && mv /out/about/.coverage.html.new /out/about/coverage.html && cp /dist/about/ride-types.html /out/about/.ride-types.html.new && mv /out/about/.ride-types.html.new /out/about/ride-types.html && cp /dist/about/architecture.html /out/about/.architecture.html.new && mv /out/about/.architecture.html.new /out/about/architecture.html && cp /dist/about/assistants.html /out/about/.assistants.html.new && mv /out/about/.assistants.html.new /out/about/assistants.html && cp /dist/about/acknowledgements.html /out/about/.acknowledgements.html.new && mv /out/about/.acknowledgements.html.new /out/about/acknowledgements.html && cp /dist/about/android-beta.html /out/about/.android-beta.html.new && mv /out/about/.android-beta.html.new /out/about/android-beta.html && cp /dist/about/welcome.html /out/about/.welcome.html.new && mv /out/about/.welcome.html.new /out/about/welcome.html && cp /dist/sw.js /out/.sw.js.new && mv /out/.sw.js.new /out/sw.js && cp /dist/index.html /out/.index.html.new && mv /out/.index.html.new /out/index.html && echo "$1" >/out/.local-up-source' \
     sh "$frontend_tree"
 fi
 
@@ -318,15 +321,37 @@ if [ "$BUILD" = 1 ]; then
 fi
 
 # --- 7. The stack ----------------------------------------------------------------
+# The project's running container of a service, if any (with an extra filter).
+running() { # service [filter]
+  "$DOCKER" ps -q --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.service=$1" --filter status=running ${2:+--filter "$2"} 2>/dev/null || true
+}
 health() { "$CURL" -s -o /dev/null -m 10 -w '%{http_code}' "$BASE_URL/healthz" 2>/dev/null || true; }
 
 if [ -f "$DATA_ROOT/tiles/standard/current/tiles.tar" ]; then
   say "routing data found: starting through scripts/boot/start-stack.sh"
   boot_args=(${STACK_ARGS[@]+"${STACK_ARGS[@]}"})
   [ "$DRY_RUN" = 1 ] && boot_args+=(--dry-run)
+  # start-stack.sh never migrates (a boot has nothing new to run), so an api it starts from new
+  # images needs this. Before it where postgis is up already; else right after, as only
+  # start-stack.sh checks that Docker sees the real data before postgis starts.
+  migrate=0
+  case " ${STACK_ARGS[*]-} " in *" --force-recreate-all "*) migrate=1 ;; esac
+  [ -n "$(running api)" ] || migrate=1
+  if [ "$migrate" = 1 ] && [ -n "$(running postgis health=healthy)" ]; then
+    say "database: running the migrations this code brings"
+    run dc run --rm --no-deps -T migrate </dev/null ||
+      die "the migrations failed (above); no service was restarted"
+    migrate=0
+  fi
   rc=0
   BOOT_ENV_FILE="$ENV_FILE" BOOT_DOCKER="$DOCKER" BOOT_CURL="$CURL" BOOT_BASE_URL="$BASE_URL" \
     BOOT_DATA_ROOT="$DATA_ROOT" "$START_STACK" ${boot_args[@]+"${boot_args[@]}"} || rc=$?
+  # 2: started, but a smoke check failed, which an unmigrated database can cause.
+  if [ "$migrate" = 1 ] && { [ "$rc" = 0 ] || [ "$rc" = 2 ]; }; then
+    say "database: running the migrations this code brings"
+    run dc run --rm --no-deps -T migrate </dev/null || die "the migrations failed (above); the stack is running on an older database"
+  fi
   [ "$rc" = 0 ] || { warn "start-stack.sh exited $rc; it printed why above, and its log is under ${BOOT_LOG_DIR:-$HOME/rmdata/boot}"; exit "$rc"; }
   HAVE_DATA=1
 else

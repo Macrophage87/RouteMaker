@@ -411,3 +411,45 @@ def test_every_route_is_rate_limited() -> None:
         elif isinstance(pattern, URLPattern) and not _limited(pattern.callback):
             unlimited.add(route)
     assert sorted(unlimited) == sorted(UNLIMITED_ON_PURPOSE)
+
+
+class TestMemoryTight:
+    """The container's memory, read as the kernel counts it (cgroup v2, then v1)."""
+
+    GIB = 1 << 30
+
+    def files(self, monkeypatch, tmp_path, limit: str, anon: int, v1: bool = False):
+        limit_file, stat_file = tmp_path / "limit", tmp_path / "stat"
+        limit_file.write_text(f"{limit}\n")
+        line = "total_rss" if v1 else "anon"
+        # cgroup v1's stat has `rss` (this cgroup) before `total_rss` (with its children).
+        stat_file.write_text(f"cache 100\nrss 1\n{line} {anon}\nfile 7\n")
+        missing = str(tmp_path / "missing")
+        v2 = (missing, missing, "anon") if v1 else (str(limit_file), str(stat_file), "anon")
+        v1_files = (str(limit_file), str(stat_file), "total_rss") if v1 else (missing, missing, "")
+        monkeypatch.setattr(ratelimit, "MEMORY_FILES", (v2, v1_files))
+
+    @pytest.mark.parametrize("v1", [False, True])
+    def test_past_the_share_of_the_limit_is_tight(self, monkeypatch, tmp_path, v1) -> None:
+        # Beta's api sat near 76% with idle workers holding memory (2026-12-23): not tight.
+        self.files(monkeypatch, tmp_path, str(2 * self.GIB), int(1.52 * self.GIB), v1)
+        assert not ratelimit.memory_tight()
+        self.files(monkeypatch, tmp_path, str(2 * self.GIB), int(1.9 * self.GIB), v1)
+        assert ratelimit.memory_tight()
+
+    @pytest.mark.parametrize(
+        ("limit", "v1"),
+        [("max", False), (str(9223372036854771712), True)],  # each version's "no limit"
+    )
+    def test_no_limit_is_never_tight(self, monkeypatch, tmp_path, limit, v1) -> None:
+        self.files(monkeypatch, tmp_path, limit, 64 * self.GIB, v1)
+        assert not ratelimit.memory_tight()
+
+    def test_nothing_to_read_is_not_tight(self, monkeypatch, tmp_path) -> None:
+        missing = str(tmp_path / "missing")
+        monkeypatch.setattr(ratelimit, "MEMORY_FILES", ((missing, missing, "anon"),))
+        assert not ratelimit.memory_tight()
+        # A stat with no such line: not tight either.
+        self.files(monkeypatch, tmp_path, str(2 * self.GIB), 0)
+        (tmp_path / "stat").write_text("file 7\n")
+        assert not ratelimit.memory_tight()

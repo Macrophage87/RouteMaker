@@ -5,7 +5,8 @@
  *
  * One switch in the Trails and terrain section (Go and Plan; Go since 2026-11-18), beside Climbs, off by default and kept on this device. The stretches are found once
  * per map build (`manage.py build_intervals`, src/pipeline/interval_layer.py: what counts is there) and shipped as
- * interval-data/intervals.json, fetched the first time the layer is turned on. Each is drawn as a wide pink
+ * interval-data/intervals.json, cut into squares at build time (lib/mapCells.mjs); those near the view are loaded while
+ * the layer is on (app/IntervalsOverlay.tsx). Each is drawn as a wide pink
  * highlight under the stress line (the stress colour stays on top), with arrows along it where it holds one way
  * only (flat or uphill that way). Nothing here changes a route. Written with createElement
  * so a test renders it.
@@ -110,13 +111,10 @@ function effortMinutes(lengthM: number, riseM: number, bothWays: boolean): numbe
 
 export type IntervalsStatus = "loading" | "ready" | "empty" | "unavailable";
 
-/** The file's stretches; null where it is not the file's shape. An entry without a line is left out. */
-export function parseIntervals(doc: unknown): IntervalStretch[] | null {
-  if (!doc || typeof doc !== "object") return null;
-  const { version, intervals } = doc as { version?: unknown; intervals?: unknown };
-  if (version !== 1 || !Array.isArray(intervals)) return null;
+/** The stretches of the file's rows (its version is checked as it is cut, lib/mapCells.mjs). One without a line is left out. */
+export function parseIntervals(rows: readonly unknown[]): IntervalStretch[] {
   const out: IntervalStretch[] = [];
-  for (const row of intervals as Record<string, unknown>[]) {
+  for (const row of rows as Record<string, unknown>[]) {
     const line = Array.isArray(row?.line) ? (row.line as unknown[]).filter((p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number")) : [];
     const lengthM = Number(row?.l);
     if (typeof row?.id !== "string" || line.length < 2 || !(lengthM > 0)) continue;
@@ -138,18 +136,6 @@ export function parseIntervals(doc: unknown): IntervalStretch[] | null {
     });
   }
   return out;
-}
-
-export async function loadIntervals(
-  url: string,
-  fetcher: (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }> = (u) => fetch(u),
-): Promise<IntervalStretch[] | null> {
-  try {
-    const response = await fetcher(url);
-    return response.ok ? parseIntervals(await response.json()) : null;
-  } catch {
-    return null;
-  }
 }
 
 /** The stretches that take at least `minutes` to ride. */

@@ -25,11 +25,15 @@ export const IMPORT_START_POINTS = 15;
 export const REFINE_ROUNDS = 3;
 export const REFINE_ADD = 5;
 export const REFINE_GOAL = 0.97;
-import { COVERAGE_BBOX, haversineM, insideCoverage, type LonLat } from "./geo.ts";
-import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxRoute } from "./gpx.ts";
+import { haversineM, knownOutside, type LonLat } from "./geo.ts";
+import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxPoint, type GpxRoute } from "./gpx.ts";
+import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
 import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
 import { cumulative, dedupe, fidelity, placesAlong, refineVias, significantIndexes, viaPoints, type Fidelity } from "./trackMatch.ts";
+
+/** On the map, or not yet known to be off it (a file opened before the site has said which areas it serves). */
+const onMap = (point: LonLat): boolean => !knownOutside(point);
 
 /** Most vertices the reference line keeps for drawing and measuring. */
 export const REFERENCE_MAX_VERTICES = 5000;
@@ -97,7 +101,7 @@ export function waypointMarks(file: GpxFile, source: ImportedPlan["source"], rou
   const take = (p: GpxFile["waypoints"][number], waypoint: boolean) => {
     const name = cleanWaypointName(p.name);
     const at: LonLat = [p.lon, p.lat];
-    if (!name || !insideCoverage(at) || marks.length >= WAYPOINT_MARKS_MAX) return;
+    if (!name || !onMap(at) || marks.length >= WAYPOINT_MARKS_MAX) return;
     const key = `${p.lon},${p.lat},${name}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -131,6 +135,8 @@ export interface ImportedPlan {
   dials?: Partial<Dials>;
   /** The names the file gives the plan's points, index for index (undefined where it gives none). */
   pointNames?: Array<string | undefined>;
+  /** The stops' details by index, from a RouteMaker export alone: another app's descriptions are not the rider's. */
+  pointDetails?: ReadonlyMap<number, string>;
   /** What the points came from. */
   source: "route" | "track" | "waypoints";
   /** The file's line inside the coverage box, simplified for drawing; empty when the file has none. */
@@ -204,9 +210,9 @@ export function clipToCoverage(line: readonly LonLat[]): { runs: LonLat[][]; out
       const d = haversineM(line[i - 1], p);
       total += d;
       const mid: LonLat = [(line[i - 1][0] + p[0]) / 2, (line[i - 1][1] + p[1]) / 2];
-      if (!insideCoverage(mid)) outside += d;
+      if (!onMap(mid)) outside += d;
     }
-    if (insideCoverage(p)) {
+    if (onMap(p)) {
       current.push(p);
     } else if (current.length) {
       runs.push(current);
@@ -317,6 +323,9 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   // The hardest trail level (the Surface setting), as a link's level=N; held to what the ride type takes.
   const level = Number(fields.level);
   if (fields.level !== undefined && fitTrailLevel(id, { ...dials, mtbLevel: level }) !== undefined) dials.mtbLevel = level;
+  const preferred = fitMtbLevel(Number(fields.prefer));
+  if (isMtb(id) && preferred !== undefined) dials.mtbPreferred = preferred;
+  if (fields.outback === "1") dials.outAndBack = true;
   // Plan's Fewer turns and wait weight (Ride settings popup), as a link's fewerturns=1 and waits=N.
   if (fields.fewerturns === "1" && offersStopsAndTurns(id)) dials.fewerTurns = true;
   const waits = fitWaitWeight(id, Number(fields.waits));
@@ -325,6 +334,9 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   if (sharp !== undefined) dials.sharpTurnWeight = sharp;
   return { preset: id, dials };
 }
+
+const detailsOf = (route: GpxRoute | undefined, points: readonly GpxPoint[]): ReadonlyMap<number, string> =>
+  new Map(route?.type?.startsWith(PLAN_TYPE_PREFIX) ? points.flatMap((p, i) => (p.desc ? [[i, p.desc] as const] : [])) : []);
 
 export function planFromGpx(file: GpxFile, maxPoints: number = IMPORT_MAX_POINTS): ImportedPlan {
   const notes: ImportNote[] = [];
@@ -366,11 +378,12 @@ export function planFromGpx(file: GpxFile, maxPoints: number = IMPORT_MAX_POINTS
   };
 
   // A route of at most 25 points, all inside the area: its points are the plan.
-  if (route && route.points.length <= maxPoints && routeLine.every(insideCoverage)) {
+  if (route && route.points.length <= maxPoints && routeLine.every(onMap)) {
     return withTail({
       points: routeLine,
       ...rideOf(route, notes),
       pointNames: route.points.map((p) => p.name),
+      pointDetails: detailsOf(route, route.points),
       source: "route",
     });
   }
@@ -379,28 +392,24 @@ export function planFromGpx(file: GpxFile, maxPoints: number = IMPORT_MAX_POINTS
     return withTail({ points: viaPoints(inside, start, "corners"), preset: null, source: "track" });
   }
   // A route partly outside the area and no track: its inside points, in order.
-  const routeInside = routeLine.filter(insideCoverage);
+  const routeInside = routeLine.filter(onMap);
   if (routeInside.length >= 2 && routeInside.length <= maxPoints) {
     notes.push({ kind: "outside", share: 1 - routeInside.length / routeLine.length });
-    const names = (route?.points ?? []).filter((p) => insideCoverage([p.lon, p.lat])).map((p) => p.name);
-    return withTail({ points: routeInside, ...rideOf(route, notes), pointNames: names, source: "route" });
+    const kept = (route?.points ?? []).filter((p) => onMap([p.lon, p.lat]));
+    return withTail({ points: routeInside, ...rideOf(route, notes), pointNames: kept.map((p) => p.name), pointDetails: detailsOf(route, kept), source: "route" });
   }
   const waypoints: LonLat[] = file.waypoints.map((p) => [p.lon, p.lat]);
-  const waypointsInside = waypoints.filter(insideCoverage);
+  const waypointsInside = waypoints.filter(onMap);
   if (waypointsInside.length >= 2 && waypointsInside.length <= maxPoints) {
     if (waypointsInside.length < waypoints.length) {
       notes.push({ kind: "outside", share: 1 - waypointsInside.length / waypoints.length });
     }
-    const names = file.waypoints.filter((p) => insideCoverage([p.lon, p.lat])).map((p) => p.name);
+    const names = file.waypoints.filter((p) => onMap([p.lon, p.lat])).map((p) => p.name);
     return withTail({ points: waypointsInside, preset: null, pointNames: names, source: "waypoints" });
   }
   const everything = [...trackLine, ...routeLine, ...waypoints];
-  if (everything.length > 0 && !everything.some(insideCoverage)) {
-    const [west, south, east, north] = COVERAGE_BBOX;
-    throw new ImportError(
-      "outside",
-      `Nothing in this file is inside the area this map covers (${south}° to ${north}° N, ${-east}° to ${-west}° W).`,
-    );
+  if (everything.length > 0 && !everything.some(onMap)) {
+    throw new ImportError("outside", "Nothing in this file is inside the area this map covers.");
   }
   if (waypointsInside.length > maxPoints) {
     throw new ImportError(

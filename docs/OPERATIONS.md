@@ -63,6 +63,7 @@ Contents:
 - [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
+- [Ratings sets (numbered copies of the ratings)](#ratings-sets-numbered-copies-of-the-ratings)
 - [Maryland traffic counts (MDOT SHA)](#maryland-traffic-counts-mdot-sha)
 - [DC closures (v0.7.0)](#dc-closures-v070)
 - [DDOT project advisories (v0.12.4)](#ddot-project-advisories-v0124)
@@ -71,6 +72,7 @@ Contents:
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
 - [DDOT bus lanes](#ddot-bus-lanes)
+- [Traffic estimates (HPMS)](#traffic-estimates-hpms)
 - [DC pavement condition (DC-PCI)](#dc-pavement-condition-dc-pci)
 - [Agency traffic signals (signals.json)](#agency-traffic-signals-signalsjson)
 - [Flashing beacons (no rebuild)](#flashing-beacons-no-rebuild)
@@ -1994,7 +1996,9 @@ Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX`, the box the
 route endpoint's validator enforces - with an hour's `Cache-Control`, limited
 to 60 a minute per address (`core.ratelimit.COVERAGE`). The map greys out
-everything outside it. Should the region become a drawn polygon, the validator
+everything outside it. Its `properties.ride_types` says where the bikeshare and transit
+ride types show (docs/DEVELOPMENT.md); a newly loaded timetable's stops count within the hour.
+Should the region become a drawn polygon, the validator
 and this endpoint change together (`core.api.coverage_ring`).
 
 ## Change LTS: an instance admin's stress edits (OWNER-DECISIONS 441g, 441h, 460)
@@ -2498,17 +2502,62 @@ day").
 
 ## Transit schedule (TRANSIT-ASSIST, v0.6.0)
 
-The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types read one file:
-`$DATA_ROOT/tiles/transit/transit-schedule.json` (`settings.TRANSIT_SCHEDULE_PATH`). It sits under
-the tiles folder, which the web container already mounts read-only, so there is no new mount, and
-a weekly rebuild leaves it alone (it replaces only its own variant folders). Without the file,
-transit plans use Metro alone, on its committed typical timetable
-(`src/core/transitdata/metro-typical.json`, from wmata.com; docs/SOURCES.md). A file that cannot
-be read answers 503 `transit_unavailable` ("Transit times are not available on this server right
-now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer 503 too
-(the station cards then show no times). Every other ride type is unaffected.
+The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types and the map's stops read one schedule, built from
+the agencies' GTFS. **It keeps itself current; there is nothing to do by hand.**
 
-**The map's transit layer (v0.44.0).** The same file feeds `GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
+**How it stays current.** Each night at 05:17 UTC the worker's `refresh_transit_schedule` looks at the
+last refresh. If it is three days old, or there is none (the first night after a deploy or a
+restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
+own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
+`transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
+31 s for 51 feeds on 2026-12-23, with the largest process at 172 MB; the stored schedule is 2.3 MB.
+WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
+schedule within a minute.
+
+- **A failed feed does not lose its agency.** Where it fails, is broken, empty or too big, or has
+  ended, the timetable held is kept, up to its own feed's last day. The run row and the
+  operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
+  A night with nothing fetched at all fails the run and is tried again the next night.
+- **The next timetable, posted early,** is stored beside the one held and takes over on its first
+  day. An agency with no other is left out until then.
+- **A feed with under half the trips held** over its next two weeks may be a broken one: the
+  timetable held is kept for 6 days, and then the feed is taken.
+- **After a restore** the database has no schedule (no dump carries it): run the refresh, below, or
+  wait for the night's.
+- **Run it now:** `docker compose exec worker ./manage.py refresh_transit_schedule` (a few minutes; it
+  prints where each timetable came from).
+- **A new agency** is one more entry in systems.json, its host in docs/BETA-RUNBOOK.md ("Outbound
+  hosts") and on the server's outbound list, and its line in docs/SOURCES.md. If the help page
+  "Where it works" lists it as missing, update `AREAS` in `docs/generator/coverage.py`.
+- **A site that refuses servers.** LeeTran's (leefl.gov) answers 403 to them. A trimmed copy of its
+  timetable is committed in `src/core/transitdata/seeds/`, used when the fetch fails and it runs
+  longer than what is held. When the alert says LeeTran is running out, open
+  <https://www.leefl.gov/620/General-Transit-Feed-Specification> in a browser, save the zip, and run
+  `python3 scripts/trim_gtfs.py <zip> src/core/transitdata/seeds/leetran-gtfs.zip`; the next release
+  carries it. Only an agency whose data may be republished can have one (docs/SOURCES.md).
+- **Holidays a feed gets wrong.** systems.json `no_service` names the days an agency says it does not
+  run (Collier CAT's feed lists service on them all).
+
+**The fallback, a file.** The api also reads `$DATA_ROOT/tiles/transit/transit-schedule.json`
+(`settings.TRANSIT_SCHEDULE_PATH`), if there is one; whichever was built later is used, and a
+stored copy that cannot be read gives way to the file. The file can be built on any PC:
+
+    export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
+    python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
+    python3 scripts/build_transit_schedule.py --feeds ~/rmdata/transit \
+        --out "$DATA_ROOT/tiles/transit/transit-schedule.json"
+
+The zips and the built file are the agencies' data: never commit them (docs/SOURCES.md, "Transit
+timetables"). `ship-data.sh`'s `transit` part carries the file to the beta (docs/BETA-RUNBOOK.md).
+
+With neither, transit plans use Metro alone, on its committed typical timetable
+(`src/core/transitdata/metro-typical.json`, from wmata.com; docs/SOURCES.md). A file that cannot be
+read, with nothing stored, answers 503 `transit_unavailable` ("Transit times are not available on this
+server right now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer
+503 too (the station cards then show no times). Every other ride type is unaffected.
+
+**The map's transit layer (v0.44.0).** The same schedule feeds
+`GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
 the stations and bus stops inside the map's view (`core.transit.map_stops`), each with `bike`
 `yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
 for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
@@ -2534,38 +2583,24 @@ draws such a station as a diamond of its lines' colours and its card with each l
 gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
 is rebuilt. No track lines.
 
-**No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
-"wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
-the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
-Once a build includes WMATA's rail GTFS, it replaces the typical timetable with no other step.
+**Without a WMATA key** Metro runs on the typical timetable and Metrobus is left out. Once a schedule
+includes WMATA's rail GTFS, it replaces the typical timetable with no other step.
 When WMATA changes its published hours or train frequency, edit `hours` and `lines` in
 metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line/<colour>/info`).
 
-**Build it on the home PC.** Some agencies' servers cannot be reached from the cloud.
+**What the build does.**
 
-    export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
-    python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
-    .venv/bin/python scripts/build_transit_schedule.py --feeds ~/rmdata/transit \
-        --out "$DATA_ROOT/tiles/transit/transit-schedule.json"
-
-- The fetch writes one zip per system in `src/core/transitdata/systems.json`, plus a README with
-  each zip's URL, size, sha256 and time. The key is read from the environment variable only and is
-  never printed. `--only marc` fetches one system. The systems: WMATA Metro and Metrobus (key),
-  MARC, Light RailLink, Metro SubwayLink, VRE and, since 2026-12-18, the bus agencies and
-  Pittsburgh's rail below (no key). A zip several systems share (`prt-gtfs.zip`: PRT's buses,
-  light rail and inclines; `hrt-gtfs.zip`) is fetched once. A failed download says its
-  HTTP status: a 401 or 403 from WMATA means the key is wrong or expired, and is not retried; a
-  5xx or a network error is retried 3 times.
-- The build prints a report: stops and patterns per system, any Metro platform it could not match
-  to the map's stations, and any system whose zip is missing (left out, not fatal).
-- The zips and the built file are the agencies' data. Keep them on the host and never commit them
-  (docs/SOURCES.md, "Transit timetables").
-- The web process reads the file again when it changes, so no restart is needed.
 - Rail lines follow their tracks (Stephen, 2026-11-04: "Can't you find the shape files for the
   routes?"). The build reads each rail feed's `shapes.txt` and stores each pattern's track, cut at
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
   `shapes.txt`, a bus, or Metro on its typical timetable is drawn straight from stop to stop, as
   before. A schedule built before this keeps working, with straight lines, until the next refresh.
+
+- Riders board only where the feed lets them on and get off only where it lets them off
+  (`pickup_type` and `drop_off_type` 1 in `stop_times.txt`: most commuter bus stops are one or the
+  other). A stop with neither (a rail yard) is left out, and so are the routes systems.json
+  `skip_routes` names (Fairfax Connector's test routes). A schedule built before 2026-12-23 keeps
+  working, with every stop taken as both, until the next build.
 
 **More systems (2026-12-18).** The owner: rail "if they allow bikes and have reasonable headways",
 and "Do all the busses too". systems.json now also lists LocalLink (MDOT MTA), Ride On, Fairfax
@@ -2603,42 +2638,30 @@ took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipp
 three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
 and Mid Mon Valley's 2027-01-17: the build warns, as above.
 
-**Feeds to check at each refresh.** These ran short of the 45 days when last fetched, or are
-fetched from an address with a date or version in it that the agency replaces with each new
-timetable; check each before building, and update systems.json's `feed.url` where it moved:
+**Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
+address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
+one and update systems.json's `feed.url`.
 
-- Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
-  Ride On, GRTC and WATA (each inside the 45 days).
-- A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
+**The window.** The schedule holds 400 days from the day before it was built, or to each feed's own end
+if that is sooner. A plan for a later date uses Metro's typical timetable alone, with the note "Only
+Metro is planned: the other timetables installed cover ... to ...". Planned closures reach the plans
+only through the published GTFS.
 
-A system whose timetable has run out drops from the map's transit layer and from plans on its last
-day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
-
-**Refresh at least every 45 days.** The file holds 45 days of service from the build date
-(`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on
-any host's time zone). A plan for a later date (or any plan once the file has run out) uses
-Metro's typical timetable alone, which needs no refresh, with the note "Only Metro is planned: the
-other timetables installed cover ... to ...". Refresh as well when an agency publishes a new
-timetable, for example a MARC or VRE schedule change or a Metro shutdown. Planned closures reach the plans
-only through the published GTFS. With fewer than 21 days left, the api logs "the transit schedule
-runs out ..." once a day, `manage.py check_operations` alerts ("transit: the schedule runs out
-on ..."; exit 1) and the admin operations page shows the same line under "Transit schedule". An
-unreadable file alerts too; no file installed does not. Three weeks leaves room for a refresh by
-hand when the end falls on a holiday week.
+**Alerts.** `manage.py check_operations` (exit 1) and the admin operations page name each agency whose
+timetable is about to run out, the day it ends and why no newer one is in: three weeks ahead where its
+feed cannot be fetched, one week where it can (agencies mostly post the next timetable near the end),
+and for two weeks after. On the beta they go to the alerts channel once a week, with no tag. If the
+refresh itself has not succeeded for eight nights (a schedule about ten days old), it is a stale task
+like any other.
 
 **A feed that ends inside the window.** The file records each system's own last day of regular
 service (`last_day`): the last day that runs at least a quarter of a usual day's trips inside a
 week of regular service, so a lone holiday or special date added after the timetable's end, or
-one special service with a far end date, is not taken for the end (it was, hunt M1). The build
-warns "<system>: its timetable ends ..., before the window's last day", and names any service
-on later days, which is left out with it. After that day the system is left out of plans and of the map's closed stations (it is not
+one special service with a far end date, is not taken for the end (it was, hunt M1).
+After that day the system is left out of plans and of the map's closed stations (it is not
 covered, not closed), with the note "MARC is not planned for this date: its installed timetable
-ends ..."; Metro's WMATA GTFS gives way to its typical timetable. The 21-day alert counts down to
-the earliest such end ("transit: MARC's timetable runs out on ..."): fetch a newer feed and build
-again.
-
-**The beta** gets the schedule in its data bundle (`ship-data.sh`'s `transit` part;
-docs/BETA-RUNBOOK.md). Ship it again after each refresh.
+ends ..."; Metro's WMATA GTFS gives way to its typical timetable. An agency carried over from an older
+schedule ends, the same way, where the days that schedule knew end.
 
 **Bike blackout dates** (Metro, special events): July 4 is built in. Add other dates by hand to
 `src/core/transitdata/metro-bike-blackouts.json` as WMATA announces them. On such a date Own Bike +
@@ -2695,9 +2718,9 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
 - **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
   asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
-- **The schedule must be rebuilt once** (`scripts/build_transit_schedule.py`, above): from v0.46.0
-  it carries each stop's GTFS stop ids and each route's id, which the predictions are matched by.
-  A schedule built before has none, and every card stays scheduled until the rebuild.
+- **The schedule carries each stop's GTFS stop ids and each route's id** (from v0.46.0), which the
+  predictions are matched by. One built before has none, and every card stays scheduled until the
+  worker's next refresh ("Transit schedule", above); there is no script to run.
 - **To check it is working:** open a bus stop's card in Pittsburgh or Fairfax County at a time
   buses run; its lines say "live" and the card ends with "Data: ..." for the agency.
 
@@ -2988,6 +3011,7 @@ And back on the server:
 ```sh
 docker compose up -d                    # 4. now the rest
 docker compose run --rm api ./manage.py collectstatic --noinput
+docker compose exec worker ./manage.py refresh_transit_schedule   # no dump carries the timetables
 ```
 
 To look inside a dump without restoring it, on the owner's computer:
@@ -3093,7 +3117,7 @@ under `sudo -n` (the folder is 0700, owned by the containers' uid), and, without
 marker file (the time of the last good pull) in the state folder for `alert.sh watch`. It writes `<name>.part`,
 checks the size against the beta's, renames, prunes old copies in that folder only, and adds
 one line to `pull-beta-backups.log` there. It asks nothing and exits 1 with the reason when
-ssh, the copy or `sudo` fails, or when the newest dump is over 48 h old (the beta's backup
+ssh, the copy or `sudo` fails, or when the newest dump is over 30 h old (the beta's backup
 stopped). `RM_BETA_SSH` (the beta's ssh alias) and `RM_BACKUP_DIR` (the folder above) are required: set them in
 the environment or, once, in `~/.config/routemaker/pull-beta-backups.env` (one `KEY=value` per line,
 outside the repo, so this PC's names stay out of it).
@@ -3311,6 +3335,12 @@ have not lately.
    routemaker_before_<time>`. The operations page shows `nightly_backup` stale until the next
    07:00 UTC ([It will page for the first few hours](#it-will-page-for-the-first-few-hours-and-that-is-the-restore)).
 
+6. **Fetch the transit timetables**, which no dump carries (else the worker does at 05:17 UTC):
+
+   ```sh
+   scripts/beta/beta-compose.sh exec worker ./manage.py refresh_transit_schedule
+   ```
+
 ## The rebuild's own budget
 
 One **attempt** of a rebuild has `REBUILD_TIMEOUT_S` seconds: **28800 (eight hours)
@@ -3426,8 +3456,11 @@ and every binary it starts. `anon` is memory the programs hold; `file` is page c
 the kernel takes back under pressure before it kills anything. `cgroup peak` (the kernel's
 `memory.peak`) and `maxrss` only ever rise, so they say which stage the attempt's peak was
 first reached in, and `anon max` and `in use max` are that stage's own highest values,
-sampled every 5 seconds (our default, unmeasured). Where the container has no cgroup v2
-memory files only `maxrss` is recorded. The timings only watch: nothing a stage computes or
+sampled every 5 seconds (our default, unmeasured). A step's `highest` (`anon_max_bytes` in the
+file) is the same for that step, read once more as it ends, so it names the step a stage's peak
+came from. A rise and fall between two samples is missed, so a step shorter than 5 seconds may
+show only what it held at its end. Where the container has no cgroup v2 memory files only
+`maxrss` is recorded. The timings only watch: nothing a stage computes or
 writes depends on them, and a timings file that cannot be written is logged and ignored.
 ## Variant extract writers
 
@@ -3545,7 +3578,7 @@ own does not leave them running, holding its output open.
 
 **Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
 threads on the production extracts (not yet recorded per graph), on top of what the
-rebuild's own process still holds. Two at once is meant for the 36 GB cap on the cloud
+rebuild's own process still holds. Two at once is meant for the 44 GB cap on the cloud
 box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
 the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
 1)**: two builds at once there are likely past the limit. A rebuild that dies with
@@ -3741,14 +3774,15 @@ count), so each worker copies the pages holding the way lines in its own slice. 
 workers together copy about one extra set of way lines (estimated 2-4 GB for the
 three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
 agency lines and their own answers. That extra memory is held only while a matcher
-runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (36 GB
-since 2026-12-23) and its observed peak 16.6 GB with the serial matching. Measured on
+runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (44 GB
+now) and its observed peak 16.6 GB with the serial matching. Measured on
 2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
 cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
 10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
 (`--conflation-workers`), and that build was refired with 2 workers and
-`--rebuild-memory 36G`, now the default. If a rebuild is short of memory while matching, give
+`--rebuild-memory 36G`. The default is 44G since v0.48.0 (our default): the 2026-12-23 build stages
+peaked at 23.2 GB, and the next map has about 1.4 times the roads. If a rebuild is short of memory while matching, give
 `box-rebuild.sh --refire` a lower `--conflation-workers` (1 is the old single-process
 matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the rebuild cap
 and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
@@ -4367,7 +4401,7 @@ Turned on together, by name, only with a map built from them:
 less the ones before it, so none overlap. As for the other joined areas, rerun
 `install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
 contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
-Not yet built: closure sources and the rest of their 311 sites.
+Still needed before they go on: the rest of their 311 sites. Closure sources wait for level 4.
 
 Each area's state road layers are fetched once per box (the owner's go per download), with a new
 `--out-dir`, and installed with the other street layers in one run of `install_reference_data.py`
@@ -4435,8 +4469,21 @@ Huntington).
 
 ## When the map grows to a new area
 
+The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
+
+- **Level 0:** scheduled.
+- **Level 1:** road ratings, with trails and the like, and 311 links; junctions are estimated.
+- **Level 2:** the transit network, mostly just the schedule, and bikeshare where available.
+- **Level 3:** rated junctions.
+- **Level 4:** automated closures and transit times.
+
+Start with as much on level 1 as possible and build up as warranted. So a new area needs its 311
+sites before it goes on, and its closure sources only when it goes to level 4 (the owner,
+2026-12-23: "311 at level 1, closures at level 4"). When an area's level or extras change, edit
+`AREAS` in `docs/generator/coverage.py` and rebuild the pages.
+
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
-area goes on, add its closure sources:
+area goes to level 4, add its closure sources:
 
 - **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
@@ -4444,12 +4491,23 @@ area goes on, add its closure sources:
   out, with why. Give the page's final address: the agent follows no redirect to another host.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
-  owner (docs/SOURCES.md, "Work zones").
+  owner (docs/SOURCES.md, "Work zones"). Name it in `NAMES`, and in `SOURCE_STATES` with its
+  state; a state new to the home map needs its outline in `src/core/geodata/state-outlines.geojson`,
+  feed or not, or a ride there is told of Maryland's feeds.
 - **Closure feeds** (`core.closure_sources`) and the NPS units in the area
   (`routemaker.nps_units.UNITS`).
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
+
+Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
+`tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
+fails is a rule that still has only the older areas in mind.
+
+When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
+reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
+and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
+`maryland-delaware`.
 
 The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
 mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
@@ -4481,15 +4539,11 @@ can't tell when a box has grown or overlaps an area already listed:
 
 ## Map chunks (groundwork)
 
-To grow toward the whole United States, the rebuild will prepare the map in chunks and then
-build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
-state (`pipeline.chunks`). Each chunk will be prepared with an overlap strip of its neighbors'
-roads, which is what lets a cut fall anywhere, a river or a land border, so a metro across a
-state line stays split between its states. A merge is the rare exception: DC is merged with
-Maryland because DC is too small to be a chunk of its own. Today's areas fall in five chunks:
-DC with Maryland, Virginia, West Virginia, Pennsylvania and Florida; Western Maryland and
-Pittsburgh spans the first, Pennsylvania and West Virginia. Today's rebuild is still one chunk,
-the whole map, and its output is unchanged.
+To grow toward the whole United States, the rebuild may later prepare the map in pieces of whole
+counties and then build the Valhalla graphs once over all of them; the plan, the pieces and when
+that is decided are in docs/CHUNKED-BUILD-PLAN.md. The code (`pipeline.chunks`) still has an
+earlier plan's table, one chunk a state. Today's rebuild is one chunk, the whole map, and its
+output is unchanged.
 
 Two things already go through the chunk. The ids the rebuild mints, for the border-control
 nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
@@ -4756,12 +4810,10 @@ water layer's refresh by hand, and a later refresh runs the same:
 (after a map rebuild, `scripts/refresh_places.py` runs it with the
 others), then records the printed counts, size and digest in
 `frontend/src/amenity-data/README.md` ("Places to eat", "Status") and commits
-the file. It is a hashed asset under `/assets/`, fetched on the first search
-only (2.3 MB, 555 KB with `gzip -9`, for the committed file) and left out of the service worker's
-precache, so installing the app does not download it (`LAZY_ASSET` in
-`frontend/src/sw/swCore.mjs`); no edge, compose or deploy change. The
-release's checks add: the hashed `food-*.json` asset gives 200, `immutable`,
-compressed, and a search for "pizza" in Washington lists places.
+the file. The build cuts it into zoom 9 squares, and a search fetches only those it needs, on first
+use (`docs/DEVELOPMENT.md`, "routemaker-app-cells"), so installing the app downloads none of it; no
+edge, compose or deploy change. The release's checks add: a `cell-food-*.json` asset gives 200,
+`immutable`, compressed, and a search for "pizza" in Washington lists places.
 
 Three more credits ride with the agency layers (`docs/DEVELOPMENT.md`,
 "Agency street layers"; sources and licences in `fixtures/datasets/README.md`),
@@ -4835,7 +4887,9 @@ read from `.env`, which holds every secret the stack has. The image is
 `curlimages/curl`, pinned by digest, which carries curl, tar, sha256sum and cut;
 no sudo is needed, only the docker group. Both directories must exist first
 (`prepare_data_root.sh` makes them; Docker would make a missing one as root).
-From the repository root:
+From the repository root, with `-e RM_COVERAGE_AREAS=<the .env's areas>` added where the
+deployment serves more than the home area (the script holds every area's boxes, and refuses a
+name it does not know):
 
 ```sh
 docker run --rm -u 10001:10001 -e DATA_ROOT=<DATA_ROOT> \
@@ -5314,9 +5368,13 @@ name in their `<head>`.
 `/sw.js` is written by the build (`frontend/src/sw/swPlugin.mjs` from `swCore.mjs`)
 and carries the build's id; `index.html` carries the same id in `<meta
 name="routemaker-build">`. What it does, and what it never touches, is the table
-in `frontend/src/sw/swCore.mjs`: it precaches the build's `/assets/*` (but
-the Find food places, `/assets/food-*.json`, kept only once a search fetches
-them) and `index.html`, answers a navigation to `/` from the network first (3 s, then the
+in `frontend/src/sw/swCore.mjs`: it precaches the build's `/assets/*` and
+`index.html`, but not the campsites, the federal land and the languages other than
+Spanish (kept in the build's cache once used), nor the map cells,
+`/assets/cell-*.json` and `cells-*.json` (the closed sites, climbs, intervals and
+places to eat, in squares: each kept, in a cache that updates leave, once a view, a
+kept route or a downloaded area fetches it). It answers a navigation to `/` from the
+network first (3 s, then the
 kept copy), and passes through everything else, `/api/*`, `/auth/*`, `/tiles/*`,
 the base map archive, the admin path and every non-GET included. It caches no API
 answer and nothing private.
@@ -6499,12 +6557,16 @@ failure to write one is a warning in the log and never fails the rebuild.
   count it unmatched), plus `drifted` rows whose way is present but no longer
   looks like the one the row was written for. The log line is "override
   re-match: N rows, ...". A row typed into the admin has no fingerprint and can
-  only fail. Since hunt D1 (2026-11-08) a present way is also judged by length
+  only fail. A row set by hand (the road panel, Review, the re-rate agent, the admin) on a
+  way a file also rated applies to that way as it is now, split or merged; the file's
+  fingerprint serves only to find the way where its id is gone. A row set in the road panel,
+  Review or by the agent also stores the way's own line as it was then: it stays on a merged
+  way (`drifted`) and reaches the new pieces of a split one (`rematched`). Since hunt D1 (2026-11-08) a present way is also judged by length
   (`rematch.drift`): OSM keeps one id when it splits or merges a way, so a way
   much shorter than the stored line (a split) takes the row onto the new pieces
   along the rest of its line too (`rematched`, or `drifted` on its own piece where
   they cannot be found), and a way much longer (a merge) does not take the row at
-  all (`failed`: re-point it), except an access row that closes the way to
+  all (`failed`: re-point it), except a row set by hand, an access row that closes the way to
   bicycles (330) and a stress row at LTS 4 or Avoid, which warn of the road
   rather than vouch for it. The curated speed limits (`fixtures/speed/`) and bike lanes
   (`fixtures/bike_lanes/`) follow the same rules for each row that stores a
@@ -6657,6 +6719,45 @@ export reads; where no ratings are loaded there it is left out, and the export s
    notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under GitHub's
    2 GiB limit per file.
 
+## Ratings sets (numbered copies of the ratings)
+
+The owner, 2026-12-23: numbered GitHub data releases are to become the master copy of the road and
+junction ratings. **Nothing uses them yet**: the PC's database stays the master until this has
+been tested beside it. The command below (`core.ratings_set`) only makes and checks the files; it
+publishes nothing.
+
+```sh
+python manage.py ratings_set export --set 2 --from 1 --out /data/sets --private /data/sets-private
+python manage.py ratings_set load /data/sets/ratings-2 --private /data/sets-private/ratings-2-private
+python manage.py ratings_set load /data/sets/ratings-2 --schema try2   # public part, in a new schema
+python manage.py ratings_set compare /data/sets/ratings-1 db --out /data/compare-1
+```
+
+- **Run it in the `rebuild` container**: export and compare read `fixtures/overrides/`, to tell which
+  reasons are already public, and refuse without it.
+- **Export** only reads the database. `ratings-2/` is what a release would carry: one gzipped JSON
+  Lines file a table, `manifest.json` (row counts, the set it came from, the fingerprint, what was
+  withheld and why), README.md and LICENSE.md (ODbL). The fingerprint is the same on any machine
+  with the same public ratings and override files. An export killed part-way is just run again.
+- **Before publishing, read `ratings-2-private/read-before-publishing.txt`**, all of it: every text
+  going out that no reviewed file carries (the road panel's, admin's, agents' and riders' notes,
+  junction names and Avoid reasons). The screen catches contacts, addresses and links, never a
+  person's plain name.
+- **Private folder**: `ratings-2-private/` has everything else, account ids, riders' words, mass-ride
+  hazards and the audit log's retirements included. Never attach it to a release, and do not keep it
+  longer than the privacy page promises for backups. Without it a set is not a master copy.
+- **What is public** is decided in `src/core/ratings_set.py`, whose first lines say the rules. A new
+  column, a new table that looks like ratings, or an unknown key in a JSON value stops the export
+  until someone decides there. A new column is private unless the owner says otherwise.
+- **Load** is one transaction. It refuses if any rating table holds a row, and reads everything back
+  to check the fingerprint before it keeps anything. With `--private` every column comes back, ids
+  and dates included (an account that is gone is left blank), and so do the retirements, so an old
+  override file still cannot bring a withdrawn row back. Without it, reasons, some notes, counts and
+  retirements are missing and every date is the day the set was made: do not build a map from that.
+- **Compare** takes two of: a set's folder, `db`, `db:NAME` (another database on the same server) or
+  `db:NAME/SCHEMA`. It writes `same`, `only-in-a`, `only-in-b` and `different`, by road and kind or
+  by junction, and prints the counts. It compares only what a set carries, never a private field.
+
 ## Maryland traffic counts (MDOT SHA)
 
 FOLLOWUP-MDOT-AADT (OWNER-DECISIONS 429; download approved for the v0.5.0 rebuild,
@@ -6773,7 +6874,9 @@ shows it the same day. It almost always means the page or layer changed shape (A
 turning into an HTML list in 2026), or a changed field made the parser drop most items: fetch it by
 hand and compare with its sample in `tests/data/closures`. A source that is often empty or small
 (Montgomery County's closures) never trips it, and MPD and AlertDC are left out (their closures end
-in the reading, so few or none left is real news). Once the kept copy is past its "Dropped after"
+in the reading, so few or none left is real news). Whatever the counts, a reply cut off on the way,
+one without its list (an error, a new format) and a newsroom page with no release on it are failed
+reads. Once the kept copy is past its "Dropped after"
 age the read is taken and the counts start again from it, so the source is not judged again until
 it has 3 reads of its new size. Counts are zones and notices,
 so a closure along several stretches counts each. 8, 3, 5, 20 and a fifth are our default,
@@ -6808,7 +6911,8 @@ unmeasured (`src/core/feed_sense.py`).
    records in a layer fails the read (`more than 2000 records`), keeping the last good copy.
 6. A segment that cannot be placed (Photon finds no street, or Valhalla's route between the
    cross streets leaves the named street) is shown as text with its link, never guessed;
-   it is looked for again after 6 hours.
+   it is looked for again after 6 hours. Where Photon, the router or the database did not answer,
+   it is looked for again at the next refresh (two in a row stop that refresh's look-ups).
 
 Closures follow the ride time (the When setting); with Plan's Leave at (v0.27.0, #1239: `depart_at`
 on a bike plan, not Bikeshare or Rebalance Ride) they are those in force at that start. Go
@@ -6844,7 +6948,7 @@ out.
 1. `python scripts/ddot_advisories.py watch --days 45` lists the dated advisories on every
    DDOT advisories page changed in that time whose link is not yet in the file's `seen`.
    It first prints a `CHECK:` line for each hand-kept date due a look: a guessed last day
-   (`"end_estimated": true`) within 30 days, this file, the Purple Line's or Fairfax's park alerts' not updated in 45
+   (`"end_estimated": true`) within 30 days or past (until the entry is changed or removed), this file, the Purple Line's or Fairfax's park alerts' not updated in 45
    days, and the deer schedules' assumed season (14 days ahead) or last night (30 days ahead).
 2. Read each one (the link is the release, PDF or Word). For a closure, add an entry:
    `id`, `project`, `page` (the advisories page, which the card links), `advisory` (the
@@ -7110,7 +7214,14 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   `a:SOURCE:HASH:n` are matched by their line): entered with the page's days (the last at most
   `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
   moved on at each read of the page's current text while it lists it (to the end of the region's
-  tomorrow); ended at the first read that does not. A page that cannot be read, or whose current
+  tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
+  read that does not, but none of a page's are ended on the day one of its closures is first not
+  placed, or first not read on the map (it may be the live one, worded anew). A C&O, Anne Arundel
+  or NOVA Parks page without its own layout, or changed in part, counts as not read (one with it
+  and nothing closed is read as clear), as does any page that is blank or cut off on the way. One
+  longer than 6.2 mi
+  (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
+  the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not
   moved on until Claude reads the page"), changes nothing, so an undated closure lapses by itself
   by the end of the next day at most. One a person ends (the road panel's list) is not entered
@@ -7197,7 +7308,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   A level set in the road panel or in Review stores the facts the live map held at that moment
   (`Override.facts`), so the road is listed again only when they move once more (2026-12-10:
   before, a level set in Review kept the road from the agent for good).
-- **The nightly facts check (2026-12-10).** `check_rated_facts` (07:11 UTC, on the worker;
+- **The nightly facts check (2026-12-10).** `check_rated_facts` (06:05 UTC, before the 07:00 backup, on the worker;
   `core.rated_facts_live`) compares the facts each pinned row was rated from with the live map
   (speed and lanes a direction as read, count, a road's bike facility) and lists the roads whose
   facts moved in that queue, beside the rebuild's own listings, so the agent answers them before
@@ -7276,15 +7387,19 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   it was rated. To reverse one, set the level in the road panel (the 30-minute undo is past by
   morning). The run line ends "applied N to the map" and, when any were held, "; held M (why)";
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
-- **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22: "Anytime this happens, have
-  it push to rating-changes, a private channel in discord"): each new level, with the rater's note
-  and a map link, by the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`) to `RATING_CHANGES_CHANNEL`
-  (default `rating-changes`, or its id). A level kept the same, or put back after a map update,
-  posts nothing. A failed post is not tried again; the run line says "N not posted to Discord".
+- **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
+  the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
+  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the
+  run or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured)
+  changes are in the post; more go in a thread under it, or in the channel where the bot may not
+  make one. A level kept the same, or put back after a map update, is not a change. A failed post
+  is not tried again; the run line says "not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
-  is tried again the next night, three times at most.
+  is tried again the next night, after three failures behind the others (the run line says how
+  many: "failed 3 times or more"). An outage, a refused sign-in or a rate limit is not counted
+  against the road.
 - **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
   level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
 - **Keeping them through a map update.** A beta map update replaces the override table and the
@@ -7351,6 +7466,35 @@ raters only (`pipeline.bus_lanes`): no level, price or graph tag reads them. To 
    a shared bus-bike lane on N, a bus lane on N, none on N)`. Without the file it logs
    `... ddot-bus-lanes.json is absent, so DDOT's bus lanes are not read`, and nothing else
    changes. The road panel's "Bus lane" line appears once the rebuilt table is live.
+
+## Traffic estimates (HPMS)
+
+A road no agency counted gets a labeled estimate for the road panel and the raters
+(`pipeline.traffic_estimates`; docs/SOURCES.md, "HPMS traffic figures (FHWA)"): the federal HPMS
+figure where one matches, else one from Census homes and jobs and counted roads like it. No level,
+price or graph tag reads it. The Census part needs `--census` on the box or an installed
+`setting.json`; without either the estimate comes from like roads alone and says so. To install HPMS:
+
+1. On the host, one run per state of the areas built (whole states; `--bbox=W,S,E,N` cuts one down):
+
+   ```
+   for s in DC MD VA WV PA DE FL; do python3 scripts/fetch_hpms.py --state $s --out-dir ~/rmdata/datasets; done
+   ```
+
+   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below.
+2. In the rebuild container, every state in one run (a rerun replaces the whole file, so check the
+   line it prints for each state):
+   `python scripts/install_reference_data.py --data-root /data --hpms
+   /data/reference/inputs/hpms-dc/hpms-dc.jsonl.gz --hpms ...`. It holds one state at a time:
+   two million made-up sections took 0.6 GB and 86 s (2026-12-23).
+3. The cloud box needs nothing more: `send-inputs.sh` sends the whole reference folder.
+4. The rebuild logs `traffic estimates: N roads with no count: N from HPMS (...), N from like
+   roads and the Census, N from like roads alone, N with none`. Without the file it warns and uses
+   the rest alone. An error leaves roads "Not counted" and the build goes on; running out of memory
+   would still stop it, so the lines are matched one half-degree tile at a time.
+   Measured on made-up maps of repeated DC-area roads (2026-12-23): 208,000 roads added 0.5 GB and
+   105 s on one worker; 624,000 added 1.4 GB and 139 s on four. Not yet measured on a real build;
+   by those, 2.5 million roads would add about 3 GB.
 
 ## DC pavement condition (DC-PCI)
 
@@ -7914,8 +8058,8 @@ Refresh it about once a year: the classes are for drawing, not routing, and chan
 ## Refreshing the places after a map rebuild
 
 Backlog item "Data that says how old it is" (2026-11-13). The places riders act on in the moment
-(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers), the
-restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
+(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers,
+campsites), the restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
 files built from the OSM extract, and the rebuild does not write them. So after every map rebuild,
 once the swap is done, refresh them all from that rebuild's extract in one step, on the build host
 (pyosmium; each builder reads the whole extract in turn, so under the heavy-job lock with at least
@@ -7934,12 +8078,15 @@ only its own build's extract there. A cloud run does this on the box: copy from
 `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
-already in the file are kept, with their old date. The extract's day is the file's modified day
+already in the file are kept, with their old date. Add `--campgrounds` each spring to fetch
+Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
+`agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
+open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:
 
 - `frontend/src/amenity-data/` `water-restrooms.json`, `food.json`, `places.json`,
-  `trail-miles.json`, `bike-parking.json`, and `as-of.json` (each file's extract day, and the day
+  `trail-miles.json`, `bike-parking.json`, `campsites.json`, and `as-of.json` (each file's extract day, and the day
   the cities' racks were fetched);
 - `frontend/src/restricted-data/restricted-sites.json` (the restricted sites and their gates; the
   api image copies it too);
@@ -8191,7 +8338,9 @@ running one and a wedged one. Let it finish, stop it, or clear it with
 schema becomes live again, each variant's `previous` tiles become `current`,
 and the settings rows name the build being served again. It is dry by default —
 run with no arguments it prints the build each variant would go back to and
-changes nothing — and `--confirm` is what performs it.
+changes nothing — and `--confirm` is what performs it. It then builds the offline
+region packs of the map put back, so phones stop fetching the withdrawn map's; if that
+fails it says so, and `build_offline_packs` does it.
 
 ```sh
 docker compose exec -T rebuild ./manage.py rollback_rebuild            # what would happen
@@ -10580,7 +10729,7 @@ the defaults, so build those here.
    Closing the window does not stop it. It fetches and checks the inputs, checks out
    the manifest's commit in a separate clone (`~/rm-build`), writes that clone's own
    `.env` (fresh random values for the four secrets, `WEEKLY_REBUILD_PAUSED=1`, `REBUILD_TILE_CONCURRENCY=4`)
-   and a `compose.override.yaml` giving `rebuild` 36 GiB (`--rebuild-memory`) and one retry
+   and a `compose.override.yaml` giving `rebuild` 44 GiB (`--rebuild-memory`) and one retry
    (`REBUILD_MAX_ATTEMPTS=2`; none for out of memory, HTTP 404, a full disk or a code
    error), unpacks the inputs, builds the two images, fetches the timezone database,
    restores `db.tar` into the database a fresh postgis volume starts with and loads the
@@ -10606,7 +10755,9 @@ the defaults, so build those here.
    graph folders under `DATA_ROOT/tiles` (their size kept in `tiles/deleted-set-bytes`, which
    the rebuild's disk gate reserves; the box serves nothing; build memory, 2026-12-22;
    `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages from, stay). A
-   run built but not uploaded keeps its files, and the checks name it. So a run that fails
+   run built but not uploaded keeps its files, and a new run stops at its checks until that
+   one is carried on (`box-rebuild.sh` with its URL, on the box) or given up (its `@reboot`
+   line and its folder on the box deleted). So a run that fails
    has already deleted the older finished runs' `out/`, `beta/` and input tars from the box;
    they remain in S3 until its 14-day lifecycle rule expires them. Before it fetches, a run
    checks the box has room (four times its inputs; a numbered FAIL line says how much is
@@ -10682,14 +10833,14 @@ the defaults, so build those here.
 
    PostgreSQL on the box is sized from the box's memory each time the script runs
    (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
-   memory left beside the rebuild's cap (`--rebuild-memory`, 36G) and 2 GiB for the
+   memory left beside the rebuild's cap (`--rebuild-memory`, 44G) and 2 GiB for the
    system, never less than compose's 4G; `shared_buffers` is a quarter of that (at most
    8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
    `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
    `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
    `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
-   of about 25 GiB, 8 GiB of shared buffers and 2 GiB for each index build. A box under
-   about 44 GiB needs a smaller `--rebuild-memory`: the box's pre-flight refuses a cap that
+   of about 16 GiB, 4 GiB of shared buffers and 1 GiB for each index build. A box under
+   about 50 GiB needs a smaller `--rebuild-memory`: the box's pre-flight refuses a cap that
    leaves PostGIS less than 4G.
    These change how fast the database works, not what it returns: no setting that steers
    the query planner (`work_mem`, the parallel query workers, `effective_cache_size`) is
@@ -10816,8 +10967,8 @@ The safety dump is the last resort.
 running, for a build id a rebuild would not write, when any graph lacks its `tiles.tar`
 or already serves the build, when `staging.segment` is missing or empty, when
 `--overrides-read-at` is not a UTC time in the past, and outside `rebuild`; `--confirm`
-also refuses while access overrides approved after `--overrides-read-at` are missing from
-the build, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
+also refuses while overrides approved after `--overrides-read-at` are missing from
+the build, or ones changed or deleted since (read from the audit log; not a note or walkers a file changed alone) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
 edits made after that time (from v0.4.0, the stress editor), as a rebuild does for edits
 made while it ran, that check gives way to the re-apply; the scripts pass the dump's
 time.
@@ -11001,7 +11152,8 @@ box stops with no result (the command often shows as failed with exit 143 first)
 start the box, the launcher waits 10 minutes and runs itself again with `--no-send` and
 the same options, up to N more times. If the spot request has started the box again by
 itself meanwhile, the re-run takes it as it is and still stops it at the end; if S3
-cannot be read, it does not carry on. It never adds `--refire`: the
+cannot be read, it does not carry on. A `--refire` (or `--fresh`) you gave is kept until
+the box has been given the run, then never added again: the
 rebuild job the reclaim interrupted is still `doing` in the box's database, and
 `box-rebuild.sh` puts it back (`unwedge_job`) so it resumes from its checkpoints.
 `--refire` would forget that job (it clears `fire.done` and `job` in the run's state on
@@ -11194,6 +11346,44 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
 
+### The change report from the box
+
+Every run writes `out/change-report.html`: the old map against the new one in one file, to read on
+a phone (the owner, 2026-12-23: ordinary rebuilds are approved from a report with test routes). It
+approves nothing by itself; its approval code lets the owner do so on the ship line ("Box straight
+to beta", below).
+
+- **What it shows:** a verdict from plain checks with the abnormal ones first, miles by stress
+  level, the biggest changes by road name with a map link, the test routes, and the home PC's own
+  county report, folded. Miles found in only one map are shown on their own. Every limit is our
+  default, unmeasured (`src/routemaker/change_report.py`).
+- **Not fully checked:** a part that was not finished (the comparison, a test route not reached or
+  answered as busy, a route with no old one beside it) is named, and the page is then never worded
+  as a pass. With no comparison at all there is still a page, which says so.
+- **Approval code:** 12 characters, the start of the sha256 of the beta bundle's `MANIFEST.txt` and
+  `SHA256SUMS`, with the verdict beside it unless every check passed. The export adds it, after the
+  beta step, because the page itself is made while the bundle still can change. With no beta bundle
+  there is no code. If the report failed, a short page says so beside the code.
+- **How:** `scripts/cloud/box-report.sh`, in the background beside the after and beta steps, while
+  the new map is `live` and the old one `live_old`. The `change_report` command compares them with
+  Review's rebuild list and `core.stress_changes`; then three routers and the api, with no port
+  published, plan the scorecard's 38 trips (`docs/SCORECARD.md`; no stability or contrast plans).
+- **Old test routes:** the old graphs are not on the box. Each build's answers are kept in
+  `s3://<bucket>/rebuild-checkpoints/cache/test-routes/<build>.json`, and a report reads the file
+  of the map its build was sent. Only a run that reached every trip is kept. None is there for a map
+  built before this, or past the bucket's 14-day rule; the page then shows the new routes alone.
+  Each side is planned by its own build's app version, so a routing change shows too.
+- **"Old" is the PC's live map at the send**, not the beta's: where the PC has skipped a swap, the
+  change riders would see differs.
+- **The export waits for it** for 30 minutes at most (`CLOUD_REPORT_WAIT_S`, 1800 seconds; our
+  default, unmeasured), and goes on as soon as it is done. Past that it is stopped, with a minute to
+  make its page from what it has; its commands in the rebuild container and its routers are cleared
+  after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a
+  WARNING with the end of `~/cloud-runs/<run>/report/report.log`, and that log says how long each
+  half took. A command run again while its report is still being made keeps that report.
+- **Private:** it reads the two segment schemas and `reference/counties.geojson`, never riders'
+  suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
+
 ### Notes for the noteless ratings on the box
 
 `--notes` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
@@ -11243,7 +11433,8 @@ box with `--beta-bundle`: after the rebuild it stages the beta's usual data bund
 and database, the parts BETA-RUNBOOK's "New data only" takes) with
 `scripts/beta/ship-data.sh`, from the box's own copy, so it holds exactly what a bundle
 made here would (no accounts, person columns blanked), checks that every graph in it is
-the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last.
+the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
+(`launch.sh --beta` stops the box only once they are there, or after 4 hours).
 That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
 remembers the flag. If the bundle cannot be made, the run says so and goes on: home's
 result never waits on the beta's, and that run then has no bundle for the beta.
@@ -11313,11 +11504,29 @@ The beta can take the box's map before home's live map does. The PC only reviews
    before any code ships (`import-result.sh --beta --check-go`), and `--swap` checks it
    again against the downloaded bundle.
 
+**By code, without the PC (not used on a real map yet):** read the run's change report, then on
+the beta add its approval code to the same line, in place of steps 1 and 2:
+`auto-release.sh ship-held vX.Y.Z --map "$RUN_URL" --go CODE --accept-later-overrides`. A code for
+any other bundle is refused before anything changes, and again at the swap. The code cannot tell
+whether ratings on the PC changed after the build started, so the line always needs
+`--accept-later-overrides`; any such ratings wait for the next map.
+`import-result.sh --beta --swap` takes the same options. The agent on the beta must be from a
+release that has `--go`; an older one refuses the option.
+
+**An older map is refused**, with either kind of go: `--check-go` and `--swap` compare the bundle's
+build id with the newest one the graphs' `current` links name on the beta. The same build passes,
+so a stopped swap can be run again. If either id cannot be read, the map is refused too.
+`--allow-older-map` installs it anyway. `rollback-map` is not affected. `receive-data.sh` run by
+hand does not make this check.
+
 A go for another run or another bundle is refused. If home's ratings changed after the
 box read them, the beta refuses until the map is rebuilt, or takes it anyway with
 `--accept-later-overrides` (on ship-held or `import-result.sh --beta --swap`); those
 ratings then wait for the next map, as at home. Approve again just before shipping if
-ratings may have changed since. Rollback is unchanged: `auto-release.sh rollback-map`.
+ratings may have changed since. The rated junctions stay the beta's own unless ship-held is given
+`--junction-ratings` (BETA-RUNBOOK, "New data only", step 3); the go does not check whether they
+changed since the box read them, but the update prints both load times. Rollback is `auto-release.sh
+rollback-map`, which takes the map's rated junctions back with it (`--keep-ratings`: the map alone).
 
 Home's live map does not change. It catches up later: swap the same build at home
 (`--swap`, with `-- --accept-later-overrides` if ratings changed), or take the next build;
@@ -11479,6 +11688,9 @@ Python 3.11 or later, standard library only.
   passes), and the changeset must be closed holding exactly the upload's changes. A failure, or a check
   that could not run, exits 3 with what differs.
   `python3 scripts/osm_edit.py check edit.json` runs it again later.
+- **A new path whose answer never came** (a timeout) is looked up in its own changeset before
+  the tool says whether it went in. Where OSM cannot say yet it exits 3 with the changeset's
+  address, and the same command later looks there again before it sends anything.
 
 ## Off-grid way back: the offline road network
 

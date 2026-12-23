@@ -162,7 +162,7 @@ CALM_MILES = """<figure id="fig-calm-miles" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 180" role="img" aria-labelledby="fig-calm-miles-t fig-calm-miles-d" focusable="false" style="min-width:460px">
 <title id="fig-calm-miles-t">Calm miles: how a route adds up its cost</title>
-<desc id="fig-calm-miles-d">A mile of quiet street costs 1 calm mile. On the Default ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
+<desc id="fig-calm-miles-d">A mile of quiet street costs 1 calm mile. On the Everyday ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
 <defs><marker id="ah-calm-miles" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="20" y="20" width="300" height="36" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/><text class="tk" x="170.0" y="42.5" text-anchor="middle">Quiet street: 1 mi</text>
 <path class="ar" d="M326,38 L372,38" marker-end="url(#ah-calm-miles)"/>
@@ -179,7 +179,7 @@ CALM_MILES = """<figure id="fig-calm-miles" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 260" role="img" aria-labelledby="fig-calm-miles-n-t fig-calm-miles-n-d" focusable="false">
 <title id="fig-calm-miles-n-t">Calm miles: how a route adds up its cost</title>
-<desc id="fig-calm-miles-n-d">A mile of quiet street costs 1 calm mile. On the Default ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
+<desc id="fig-calm-miles-n-d">A mile of quiet street costs 1 calm mile. On the Everyday ride type a mile of busy LTS 4 road costs about 13 to 16 calm miles, as if it were that much longer. Crossing an LTS 4 road from a stop sign adds about 0.76 calm mile. The route with the fewest calm miles wins.</desc>
 <defs><marker id="ah-calm-miles-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="10" y="10" width="300" height="40" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/><text class="tk" x="160.0" y="34.5" text-anchor="middle">Quiet street: 1 mi</text>
 <text class="t" x="10" y="76" text-anchor="start">costs 1 calm mile</text>
@@ -190,5 +190,5 @@ CALM_MILES = """<figure id="fig-calm-miles" class="has-narrow">
 <text class="t" x="10" y="244" text-anchor="start">adds about 0.76 calm mile</text>
 </svg>
 </div>
-<figcaption>The Default ride type. Other ride types weigh busy roads more or less.</figcaption>
+<figcaption>The Everyday ride type. Other ride types weigh busy roads more or less.</figcaption>
 </figure>"""

@@ -198,6 +198,28 @@ def test_a_declined_request_is_asked_again_outside_the_batch_with_the_fallback(t
 
 
 @db
+def test_a_declined_request_whose_second_ask_fails_counts_as_a_try(tmp_path):
+    folder = folder_with(tmp_path, [item("a")])
+    client = Client()
+    client.beta.messages.create = lambda **params: (_ for _ in ()).throw(ValueError("down"))
+    nb.submit(client, folder, nb.asks(nb.candidates(folder, nb.state())))
+    client.replies = {"r00000": message([], stop="refusal")}
+    nb.collect(client, folder)
+    assert nb.state()["tries"] == {"a": 1}
+
+
+@db
+def test_collect_passes_over_a_batch_of_another_work_folder(tmp_path):
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    there = folder_with(tmp_path / "a", [item("a")])
+    client = Client(replies={"r00000": message([{"id": "a", "note": GOOD}])})
+    nb.submit(client, there, nb.asks(nb.candidates(there, nb.state())))
+    assert nb.collect(client, folder_with(tmp_path / "b", [item("b")])).accepted == 0
+    assert nb.collect(client, there).accepted == 1
+
+
+@db
 def test_a_submit_past_the_month_cap_sends_nothing(tmp_path):
     folder = folder_with(tmp_path, [item("a")])
     found = nb.state()

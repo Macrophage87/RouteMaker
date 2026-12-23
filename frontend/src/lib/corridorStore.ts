@@ -40,7 +40,10 @@ import {
   type RangeStore,
   type TileJob,
 } from "./corridor.ts";
+import { climbCells, readClimbsFrom, readClimbsOn } from "./climbs.ts";
 import type { LonLat } from "./geo.ts";
+import { keptDatabase, resultOf } from "./keptDatabase.ts";
+import { readIntervalsLayer } from "./intervals.ts";
 import { keptRanges, keptTile } from "./offlineRouteStore.ts";
 import { fetchTile, httpUrl } from "./stressProtocol.ts";
 
@@ -54,35 +57,23 @@ const REV_HEADER = "X-Corridor-Rev";
 const budget = new ByteBudget();
 
 function indexedDbStore(): RangeStore & { all(): Promise<KeptRange[]> } {
-  let opened: Promise<IDBDatabase> | null = null;
-  const db = () =>
-    (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(CORRIDOR_DB, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("ranges", { keyPath: "key" });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => {
-        opened = null;
-        reject(request.error);
-      };
-    }));
-  const read = async <T>(act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
-    const store = (await db()).transaction("ranges", "readonly").objectStore("ranges");
-    return new Promise<T>((resolve, reject) => {
-      const request = act(store);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  };
+  const db = keptDatabase(CORRIDOR_DB, (made) => void made.createObjectStore("ranges", { keyPath: "key" }));
+  function read<T>(act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    return db("ranges", "readonly", (tx) => resultOf(act(tx.objectStore("ranges"))));
+  }
   // A write is done when its transaction completes; a quota error arrives as the transaction's abort.
-  const write = async (act: (store: IDBObjectStore) => void): Promise<void> => {
-    const tx = (await db()).transaction("ranges", "readwrite");
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error ?? new DOMException("aborted", "AbortError"));
-      tx.onerror = () => reject(tx.error);
-      act(tx.objectStore("ranges"));
-    });
-  };
+  const write = (act: (store: IDBObjectStore) => void): Promise<void> =>
+    db(
+      "ranges",
+      "readwrite",
+      (tx) =>
+        new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error ?? new DOMException("aborted", "AbortError"));
+          tx.onerror = () => reject(tx.error);
+          act(tx.objectStore("ranges"));
+        }),
+    );
   return {
     get: (key) => read<KeptRange | undefined>((s) => s.get(key) as IDBRequest<KeptRange | undefined>),
     put: (range) => write((s) => void s.put(range)),
@@ -211,6 +202,10 @@ async function fetchJob(job: TileJob, signal: AbortSignal): Promise<boolean> {
   return corridorStress.keep(url, data);
 }
 
+/** The map cells along `line` (lib/cellStore.ts), the climbs' and intervals' too while their layer is on, fetched for the service worker to keep. Best effort: whether all are in. */
+export const keepSquares = (line: readonly LonLat[], signal?: AbortSignal): Promise<boolean> =>
+  import("./cellStore.ts").then((m) => m.mapCells.keep(line, signal, [...(readClimbsOn() ? climbCells(readClimbsFrom()) : []), ...(readIntervalsLayer() ? ["intervals"] : [])])).catch(() => false);
+
 // ---- The ride's corridor --------------------------------------------------------------------------
 
 let done = new Set<string>();
@@ -312,6 +307,7 @@ export async function keepCorridor(line: readonly LonLat[], first = false): Prom
   keepingStress = true;
   source.keeping = true;
   stamp();
+  void keepSquares(line, controller.signal);
   const result = await prefetchCorridor(line, { fetch: fetchJob, extras: done.size ? undefined : fetchExtras, full: () => budget.full, signal: controller.signal, done });
   // The bytes kept, for a later page's budget.
   if (running === controller) stamp();

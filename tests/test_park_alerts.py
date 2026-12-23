@@ -443,3 +443,14 @@ def _towpath_lines_before_gap(first_mile: float, last_mile: float, data: dict) -
             out.append([list(p) for p in cut])
     out.sort(key=lambda line: -line[0][0])
     return out
+
+
+def test_a_canal_state_in_its_own_paragraph_is_read() -> None:
+    """As at MP 64.4 on 2026-12-23: a towpath detour, which was passed over."""
+    page = (
+        "<h4>Towpath Below Dargan Bend Boat Ramp (MP 64.4)</h4>\n<ul>\n<li>\n<p>"
+        '<span style="color:#f39c12;">Towpath Detour</span><span>.</span> Due to a washout</p></li>'
+        "</ul>"
+    )
+    (item,) = pa.choh_items(page)
+    assert "Towpath Detour" in item.text and item.miles == (64.4, 64.4)

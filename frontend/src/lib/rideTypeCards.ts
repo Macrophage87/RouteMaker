@@ -15,6 +15,7 @@ import { FavoriteStar } from "./favoriteRides.ts";
 import { t } from "./i18n.ts";
 import { lineIcon } from "./sidebarParts.ts";
 import { forgetRemovedOwn, ownSetup, undoRemoveOwn, useRemovedOwn, type OwnRideType } from "./ownRideTypes.ts";
+import { makesSense, useRidePlaces } from "./ridePlaces.ts";
 import { rideSummaryParts } from "./rideSummary.ts";
 import { planScoped } from "../lib/planScope.ts";
 
@@ -28,7 +29,7 @@ export interface GoDefault {
   onSet: (key: string) => void;
 }
 
-/** One of the rider's own in a line: its ride type, then what its sliders set ("Fast · balanced traffic · waits count 3x"). */
+/** One of the rider's own in a line: its ride type, then what its sliders set ("Direct · balanced traffic · waits count 3x"). */
 export function ownSummary(own: OwnRideType): string {
   const { preset, dials } = ownSetup(own);
   return [presetLabel(preset), ...rideSummaryParts(preset, dials).slice(1).filter((part) => part !== t("now"))].join(" · ");
@@ -44,6 +45,8 @@ export const takesGoDefault = (key: string) => key !== "mass-ride";
  */
 export const GoStartsOn = planScoped(function GoStartsOn({ go, own, id }: { go: GoDefault; own: readonly OwnRideType[]; id: string }): ReactElement {
   const option = (value: string, words: string) => h("option", { key: value, value }, words);
+  // Only what makes sense at the trip's start, and always the one chosen (lib/ridePlaces.ts).
+  const here = useRidePlaces();
   const mine = own.filter((o) => takesGoDefault(ownSetup(o).preset));
   return h(
     "div",
@@ -53,7 +56,7 @@ export const GoStartsOn = planScoped(function GoStartsOn({ go, own, id }: { go: 
       "select",
       { id, value: go.current, onChange: (event: { currentTarget: HTMLSelectElement }) => go.onSet(event.currentTarget.value) },
       option("default", presetSaid("default")),
-      PRESETS.filter((p) => p.id !== "default" && takesGoDefault(p.id)).map((p) => option(p.id, presetSaid(p.id))),
+      PRESETS.filter((p) => p.id !== "default" && takesGoDefault(p.id) && (p.id === go.current || makesSense(p.id, here))).map((p) => option(p.id, presetSaid(p.id))),
       mine.length > 0 ? h("optgroup", { label: t("My ride types") }, mine.map((o) => option(`own:${o.id}`, o.name))) : null,
     ),
   );
@@ -61,7 +64,7 @@ export const GoStartsOn = planScoped(function GoStartsOn({ go, own, id }: { go: 
 
 /**
  * "My ride types" (lib/ownRideTypes.ts): each of the rider's own as a card, its name over its ride type and sliders
- * ("Fast · balanced traffic · ..."), pressed where it is what is in use (`inUse`), and Remove. What Go starts on is
+ * ("Direct · balanced traffic · ..."), pressed where it is what is in use (`inUse`), and Remove. What Go starts on is
  * chosen once, above the list (GoStartsOn).
  */
 export const OwnRideCards = planScoped(function OwnRideCards({

@@ -107,6 +107,17 @@ test("a new version found later is offered once it has installed; a first instal
   assert.deepEqual(first, []);
 });
 
+test("a new version already installing at load is offered once it has installed", async () => {
+  const ready: boolean[] = [];
+  const env = fakeEnv();
+  const installing = fakeWorker();
+  env.registration.installing = installing;
+  await new AppWorker(env.env, (r) => ready.push(r)).start();
+  assert.deepEqual(ready, []);
+  installing.become("installed");
+  assert.deepEqual(ready, [true]);
+});
+
 test("Reload sends SKIP_WAITING to the waiting worker, and the page reloads once when it takes over", async () => {
   const waiting = fakeWorker("installed");
   const env = fakeEnv({ waiting });

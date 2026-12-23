@@ -1109,12 +1109,19 @@ def _mapped_problem(edit: dict, line: list) -> str | None:
     root = fetch_area(edit["server"], *middle, reach)
     nodes = {n.get("id"): (float(n.get("lat")), float(n.get("lon"))) for n in root.iter("node")}
     segments = []
+    ends = {str(edit["from_node"]), str(edit["to_node"])}
     for way in root.iter("way"):
         tags = current_tags(way)
         if "highway" not in tags or tags["highway"] in ("construction", "proposed"):
             continue
-        refs = [nodes[nd.get("ref")] for nd in way.iter("nd") if nd.get("ref") in nodes]
-        segments += list(zip(refs, refs[1:], strict=False))
+        ids = [nd.get("ref") for nd in way.iter("nd")]
+        refs = [nodes[ref] for ref in ids if ref in nodes]
+        own = list(zip(refs, refs[1:], strict=False))
+        if {*ids[:1], *ids[-1:]} == ends and all(
+            any(_segment_m(p, a, b) <= ALREADY_MAPPED_M for a, b in own) for p in edit["points"]
+        ):
+            return f"way {way.get('id')} already joins these two nodes along the drawn line"
+        segments += own
     inner = [
         p for p in edit["points"] if min(_metres(*p, *line[0]), _metres(*p, *line[-1])) > NEAR_END_M
     ]
@@ -1164,19 +1171,39 @@ def show_new_path(edit: dict) -> int:
     return 0
 
 
-def _new_path_logged(edit: dict) -> str | None:
+def _new_path_logged(edit: dict) -> dict | None:
+    """The log's entry of a path between these two nodes: the one uploaded, else the last one
+    whose upload was begun (`created` false)."""
     log = _log_path()
     if not log.exists():
         return None
+    begun = None
     for line in log.read_text().splitlines():
         entry = json.loads(line)
         if (
-            entry.get("created")
+            "created" in entry
             and entry["server"] == edit["server"]
             and {entry.get("from_node"), entry.get("to_node")}
             == {edit["from_node"], edit["to_node"]}
         ):
-            return entry["url"]
+            if entry["created"]:
+                return entry
+            begun = entry
+    return begun
+
+
+def _made_in(server: str, changeset: int) -> ET.Element | None:
+    """The way a changeset made, read back from OSM, or None once it is closed without one;
+    EditError where that cannot be told yet."""
+    url = f"{api_base(server)}/changeset/{changeset}"
+    status, body = _request("GET", url)
+    # Its state is read before what it holds: a closed changeset takes no more.
+    found = ET.fromstring(body).find("changeset") if status == 200 else None
+    status, body = _request("GET", f"{url}/download")
+    if status == 200 and (way := ET.fromstring(body).find("create/way")) is not None:
+        return way
+    if status != 200 or found is None or found.get("open") != "false":
+        raise EditError(f"changeset {changeset} could not be read back")
     return None
 
 
@@ -1210,31 +1237,53 @@ def osmchange_xml(edit: dict, changeset: int) -> bytes:
 
 def _write_new_path_result(edit_path: Path, edit: dict, result: dict) -> None:
     _result_path(edit_path).write_text(json.dumps(result, indent=2) + "\n")
+    _log_new_path(edit, result)
+
+
+def _log_new_path(edit: dict, result: dict) -> None:
     log = _log_path()
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a") as handle:
         handle.write(json.dumps({"server": edit["server"], **result}) + "\n")
 
 
+def _settle(edit_path: Path, edit: dict, begun: dict) -> int | None:
+    """An upload whose answer never came, looked up on OSM: the exit code where it went in (it
+    is recorded and checked) or cannot be told yet, None where it did not."""
+    try:
+        way = _made_in(edit["server"], begun["changeset"])
+    except (EditError, ET.ParseError) as error:
+        print(
+            f"OSM did not say whether the path went in ({error}). Look at {begun['url']}; "
+            "the same command again checks it before sending anything.",
+            file=sys.stderr,
+        )
+        return 3
+    if way is None:
+        return None
+    result = {key: value for key, value in begun.items() if key != "server"}
+    result |= {"id": int(way.get("id")), "version": int(way.get("version") or 1), "created": True}
+    _write_new_path_result(edit_path, edit, result)
+    print(f"Uploaded: {result['url']} (way {result['id']})")
+    return report_new_path_check(edit, result)
+
+
 def upload_new_path(edit_path: Path, edit: dict, *, live: bool) -> int:
     _upload_guards(edit_path, edit, live=live)
     if (earlier := _new_path_logged(edit)) is not None:
-        raise EditError(f"a path between these two nodes was already uploaded in {earlier}")
+        if earlier["created"]:
+            raise EditError(
+                f"a path between these two nodes was already uploaded in {earlier['url']}"
+            )
+        _close_changeset(edit["server"], earlier["changeset"], _read_token(edit["server"]))
+        if (code := _settle(edit_path, edit, earlier)) is not None:
+            return code
     line, _, _ = _new_path_ready(edit)
     if problem := _mapped_problem(edit, line):
         raise EditError(problem)
     token = _read_token(edit["server"])
     changeset = _open_changeset(edit, token)
-    try:
-        url = f"{api_base(edit['server'])}/changeset/{changeset}/upload"
-        status, body = _request("POST", url, body=osmchange_xml(edit, changeset), token=token)
-    finally:
-        _close_changeset(edit["server"], changeset, token)
-    if status != 200:
-        raise EditError(f"OSM answered {status} saving the path: {body[:200]!r}")
     web = SERVERS[edit["server"]]["web"]
-    # OSM has the path now: it is recorded whatever the answer says, so an odd answer can
-    # never lead to a second upload.
     result = {
         "changeset": changeset,
         "url": f"{web}/changeset/{changeset}",
@@ -1242,12 +1291,34 @@ def upload_new_path(edit_path: Path, edit: dict, *, live: bool) -> int:
         "id": None,
         "version": 1,
         "set": edit["tags"],
-        "created": True,
+        "created": False,
         "from_node": edit["from_node"],
         "to_node": edit["to_node"],
         "changes": len(edit["points"]) + 1,
         "uploaded_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    # Logged before it is sent, so a rerun looks this changeset up whatever stops this run.
+    _log_new_path(edit, result)
+    failed = None
+    try:
+        url = f"{api_base(edit['server'])}/changeset/{changeset}/upload"
+        status, body = _request("POST", url, body=osmchange_xml(edit, changeset), token=token)
+        if status != 200:
+            failed = EditError(f"OSM answered {status} saving the path: {body[:200]!r}")
+    except EditError as error:
+        failed, status = error, None
+    finally:
+        _close_changeset(edit["server"], changeset, token)
+    if failed is not None:
+        # No answer, or a gateway's: OSM may have saved the path all the same.
+        if (status is None or status >= 500) and (
+            code := _settle(edit_path, edit, result)
+        ) is not None:
+            return code
+        raise failed
+    # OSM has the path now: it is recorded whatever the answer says, so an odd answer can
+    # never lead to a second upload.
+    result["created"] = True
     try:
         way = ET.fromstring(body).find("way")
     except ET.ParseError:
