@@ -37,9 +37,13 @@
 #      repository to ~/RouteMaker if it is missing, checks out the run's commit there and
 #      runs box-rebuild.sh from it, its output appended to ~/cloud-rebuild.log on the box;
 #      it does nothing when the run already has a result
-#   5. says you can walk away once box-rebuild.sh holds its lock on the box (asked over
-#      SSM), never before; waits for RUN_URL/out/SHA256SUMS (box-rebuild.sh uploads it
-#      last), watching the command (get-command-invocation) and the box: a failed
+#      Before that command, the box's own checks run as a numbered test
+#      (box-rebuild.sh --preflight-only, the same options, over SSM; SKIPPED when the run's
+#      commit has no such option): a failure there stops the box before any work.
+#   5. says "ALL Y TESTS PASSED. You can walk away." once box-rebuild.sh has fired the rebuild
+#      job (asked over SSM). A window closed once box-rebuild.sh holds its lock on the box leaves
+#      it running (follow it with --attach). Waits for RUN_URL/out/SHA256SUMS (box-rebuild.sh
+#      uploads it last), watching the command (get-command-invocation) and the box: a failed
 #      command, or a box that stops with no result (a failed rebuild powers itself off; so does a spot reclaim), ends
 #      the wait with the reason and the last lines of the box's output
 #   6. stops the box, then import-result.sh: install and its dry run; with --swap, the
@@ -50,7 +54,7 @@
 # the box left as it is, when it does not). The wait watches the result and the box's state; the box is stopped only once the
 # result is there, never if the wait is given up or interrupted, since the rebuild is still
 # running on it.
-# However it ends, a box this script started and that is still running is stopped (never
+# However else it ends, a box this script started and that is still running is stopped (never
 # terminated): its disk keeps the run's state, and `launch.sh --no-send RUN_URL` carries
 # on where it stopped (add --refire after a failed rebuild); every failure prints that
 # command with this run's URL.
@@ -74,6 +78,12 @@
 #   --repo-url URL       the box's clone of the repository
 #                        [https://github.com/Macrophage87/RouteMaker.git]
 #   --allow-dirty        passed to send-inputs.sh
+#   --allow-commit SHA   build SHA although this checkout (--live-dir) is on another commit;
+#                        without it, inputs whose MANIFEST.txt names another commit than the
+#                        checkout's HEAD are refused (a numbered test), as the import at the
+#                        end would refuse their result
+#   --allow-sha-mismatch passed to import-result.sh: install a result built from another
+#                        commit than this checkout's
 #   --no-send            the inputs are in RUN_URL/in/ already; carry that run on
 #   --attach RUN_URL     wait for and finish a run already running on the box (above)
 #   --refire             passed to box-rebuild.sh: fire a new job after a failed one; it
@@ -85,6 +95,9 @@
 #   --photon             passed to box-rebuild.sh: also build the place search index on the
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
+#   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (36G)
+#   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
+#                        --timeout-hours
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
 #                        homes and jobs near each road; downloads the Census files of the
 #                        build's states before it, which the build counts against its own roads;
@@ -117,7 +130,11 @@
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SEND, CLOUD_IMPORT [the scripts beside
 # this one], CLOUD_LAUNCH_POLL_S [60], CLOUD_LAUNCH_START_POLL_S [10],
 # CLOUD_LAUNCH_START_WAIT_S [900], CLOUD_LAUNCH_TIMEOUT_S [--timeout-hours in seconds],
-# CLOUD_LAUNCH_RESUME_WAIT_S [600, the wait before --keep-resuming carries the run on].
+# CLOUD_LAUNCH_RESUME_WAIT_S [600, the wait before --keep-resuming carries the run on],
+# CLOUD_GIT [git], CLOUD_LAUNCH_TRIES [4] and CLOUD_LAUNCH_BACKOFF_S [15] (an AWS call with no
+# answer, exit 255, is tried again, the wait doubling; any other exit is AWS's answer),
+# CLOUD_LAUNCH_PREFLIGHT_WAIT_S [1800], CLOUD_LAUNCH_CONFIRM_S [120, between asks whether
+# the job was fired].
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -137,6 +154,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 census=0 notes=0
+rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -154,6 +172,10 @@ while [ $# -gt 0 ]; do
 		--timeout-hours) [ $# -ge 2 ] || die "$1 needs a value"; timeout_hours=$2; shift 2 ;;
 		--keep-resuming) [ $# -ge 2 ] || die "$1 needs a value"; keep_resuming=$2; shift 2 ;;
 		--resumed) resumed=1; shift ;; # internal: a --keep-resuming re-run of this run
+		--rebuild-memory) [ $# -ge 2 ] || die "$1 needs a value"; rebuild_memory=$2; shift 2 ;;
+		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
+		--allow-commit) [ $# -ge 2 ] || die "$1 needs a value"; allow_commit=$2; shift 2 ;;
+		--allow-sha-mismatch) allow_mismatch=1; shift ;;
 		--allow-dirty) allow_dirty=1; shift ;;
 		--no-send) send=0; shift ;;
 		--attach)
@@ -221,6 +243,16 @@ fi
 [ "$keep_resuming" = 0 ] || [ "$box_kind" = spot ] ||
 	die "--keep-resuming is for the spot box: the on-demand box is never reclaimed"
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
+[ -z "$rebuild_memory" ] || [[ "$rebuild_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
+	die "--rebuild-memory must look like 36G"
+if [ -n "$deadline_hours" ]; then
+	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
+		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"
+fi
+[ -z "$allow_commit" ] || [[ "$allow_commit" =~ ^[0-9a-f]{40}$ ]] ||
+	die "--allow-commit takes the whole 40-character commit, not $allow_commit"
+[ -z "$allow_commit" ] || [ "$send" = 0 ] ||
+	die "--allow-commit goes with --no-send: a send always sends this checkout's commit"
 if [ "$attach" = 1 ]; then
 	[ "$refire" = 0 ] && [ "$use_running" = 0 ] && [ "$dry_run" = 0 ] ||
 		die "--attach starts nothing: it takes no --refire, --use-running or --dry-run"
@@ -246,6 +278,13 @@ common=()
 passed=()
 [ -z "$profile" ] || passed+=(--profile "$profile")
 [ -z "$live_dir" ] || passed+=(--live-dir "$live_dir")
+import_args=("${passed[@]}")
+[ "$allow_mismatch" = 0 ] || import_args+=(--allow-sha-mismatch)
+GIT=${CLOUD_GIT:-git}
+TRIES=${CLOUD_LAUNCH_TRIES:-4}
+BACKOFF_S=${CLOUD_LAUNCH_BACKOFF_S:-15}
+PREFLIGHT_WAIT_S=${CLOUD_LAUNCH_PREFLIGHT_WAIT_S:-1800}
+CONFIRM_S=${CLOUD_LAUNCH_CONFIRM_S:-120}
 
 # Every AWS call goes through here: printed (and not run) with --dry-run. The box's own
 # region for EC2 and SSM; S3 in the bucket's region.
@@ -289,7 +328,8 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--run | --bucket | --prefix) i=$((i + 2)) ;;
 		--no-send | --refire | --fresh | --dry-run | --resumed) i=$((i + 1)) ;;
 		--attach | --keep-resuming) i=$((i + 2)) ;;
-		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours)
+		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
+			--rebuild-memory | --deadline-hours | --allow-commit)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL
@@ -299,8 +339,31 @@ resume() {
 	quoted scripts/cloud/launch.sh --no-send "${kept[@]}" "$@" "$url"
 }
 # The same launch again, for a send that stopped (a drop, a PC restart): send-inputs.sh keeps
-# the stage and what arrived, and carries a part-sent file on.
-again() { quoted scripts/cloud/launch.sh "${kept[@]}" "$url"; }
+# the stage and what arrived, and carries a part-sent file on. A --no-send run never sends:
+# its own command again.
+again() {
+	if [ "$send" = 1 ]; then quoted scripts/cloud/launch.sh "${kept[@]}" "$url"; else resume; fi
+}
+attach_cmd() { quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"; }
+# An AWS call that got no answer (exit 255: the network, the Wi-Fi dropping) is tried again,
+# up to $TRIES times, the wait doubling; any other exit is AWS's answer and is returned.
+net() {
+	local try=1 wait=$BACKOFF_S rc
+	while :; do
+		rc=0
+		"$@" || rc=$?
+		[ "$rc" = 255 ] && [ "$try" -lt "$TRIES" ] || return "$rc"
+		echo "launch: $(date -u +%H:%M:%SZ) no answer from AWS (try $try of $TRIES); trying again in ${wait}s" >&2
+		sleep "$wait"
+		try=$((try + 1)) wait=$((wait * 2))
+	done
+}
+# Every SSM command goes through here: AWS refuses a comment over 100 characters.
+ssm_send() { # comment, parameters JSON
+	local c="RouteMaker $1"
+	net aws_box ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+		--comment "${c:0:100}" --parameters "$2" --query Command.CommandId --output text
+}
 # On the spot box, where else the run can go when spot room is short.
 more_room() {
 	[ "$box_kind" = spot ] && [ -n "$ondemand_instance" ] || return 0
@@ -353,6 +416,8 @@ box_args=()
 [ "$contours" = 0 ] || box_args+=(--contours)
 [ "$photon" = 0 ] || box_args+=(--photon)
 [ "$census" = 0 ] || box_args+=(--census)
+[ -z "$rebuild_memory" ] || box_args+=(--rebuild-memory "$rebuild_memory")
+[ -z "$deadline_hours" ] || box_args+=(--deadline-hours "$deadline_hours")
 if [ "$notes" = 1 ]; then
 	box_args+=(--notes)
 	for pair in "--notes-rule:${CLOUD_NOTES_RULE_ID:-}" "--notes-org:${CLOUD_NOTES_ORG_ID:-}" \
@@ -409,6 +474,47 @@ tail -n 40 "$HOME/cloud-rebuild.log"
 exit "$rc"
 EOF
 }
+# The box's own checks, before the rebuild's command: as ubuntu, the run's commit checked out
+# in ~/RouteMaker, then box-rebuild.sh --preflight-only with the same options (it changes
+# nothing on disk). Never while a box-rebuild.sh runs there (it runs from that checkout). Its
+# last line says which: box-preflight-passed, box-preflight-failed, box-preflight-busy (another
+# run's), box-preflight-carrying (this run's own copy, the @reboot line's after a reclaim: the
+# rebuild's command waits for it) or box-preflight-unsupported (a commit whose box-rebuild.sh
+# has no --preflight-only).
+preflight_script() {
+	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q\n' "$url" "$1" "$repo_url" "$bucket_region"
+	printf 'box_args=('
+	[ "${#box_args[@]}" = 0 ] || printf '%q ' "${box_args[@]}"
+	printf ')\n'
+	cat <<'EOF'
+set -uo pipefail
+export PATH="$PATH:/snap/bin" AWS_REGION="$bucket_region" AWS_DEFAULT_REGION="$bucket_region"
+l=$HOME/cloud-runs/.box-rebuild.lock
+if i=$(stat -c %i "$l" 2>/dev/null) && grep -q ":$i " /proc/locks; then
+	h=$(cat "$HOME/cloud-runs/.box-rebuild.run" 2>/dev/null || true)
+	if [ "${h%/}" = "$run_url" ]; then echo box-preflight-carrying; exit 0; fi
+	echo box-preflight-busy; exit 1
+fi
+cd "$HOME" && { [ -d RouteMaker/.git ] || git clone --quiet "$repo_url" RouteMaker; } &&
+	cd RouteMaker && git fetch --quiet --tags origin && git checkout --quiet --detach "$commit" ||
+	{ echo "box-preflight-failed: could not check out $commit in ~/RouteMaker"; exit 1; }
+grep -q -- '--preflight-only' scripts/cloud/box-rebuild.sh || { echo box-preflight-unsupported; exit 0; }
+rc=0
+scripts/cloud/box-rebuild.sh --preflight-only "${box_args[@]}" "$run_url" </dev/null 2>&1 || rc=$?
+if [ "$rc" = 0 ]; then echo box-preflight-passed; else echo "box-preflight-failed: exit $rc"; exit 1; fi
+EOF
+}
+preflight_root_script() {
+	printf 'ubuntu_b64=%q\n' "$(preflight_script "$1" | base64 | tr -d '\n')"
+	cat <<'EOF'
+export PATH="$PATH:/snap/bin"
+command -v aws >/dev/null 2>&1 || snap install aws-cli --classic >/dev/null 2>&1 || echo "launch: could not install the AWS CLI"
+f=$(mktemp /tmp/routemaker-preflight.XXXXXX)
+echo "$ubuntu_b64" | base64 -d >"$f"
+chmod 0644 "$f"
+exec sudo -iu ubuntu bash "$f"
+EOF
+}
 # The run marker: "<when launched> <RUN_URL>" of the newest launch, so a command SSM runs
 # again later knows whether it is still the box's run.
 launched=$(date +%s)
@@ -455,7 +561,7 @@ EOF
 }
 
 # --- the end, however it comes -----------------------------------------------------------
-started=0 stopped=0
+started=0 stopped=0 handed_off=0 on_box=0
 stop_box() {
 	[ "$started" = 1 ] && [ "$stopped" = 0 ] || return 0
 	stopped=1
@@ -479,7 +585,13 @@ on_exit() {
 	trap - EXIT
 	# The import step's copy of its output (step 6), however the run ends.
 	[ -z "${import_log:-}" ] || rm -f "$import_log"
-	stop_box
+	# Once box-rebuild.sh runs on the box, a closed window (HUP), Ctrl-C or a shutdown leaves it
+	# running: the box stops itself (its own power-off, the idle stop, the dead-man switch).
+	if [ "$on_box" = 1 ] && { [ "$rc" = 130 ] || [ "$rc" = 143 ]; }; then
+		echo "launch: the rebuild carries on on the box; follow it with: $(attach_cmd)" >&2 || true
+	else
+		stop_box
+	fi
 	sf_finish "$rc"
 	exit "$rc"
 }
@@ -494,12 +606,21 @@ if [ "$dry_run" = 1 ]; then
 	sf_begin launch 0
 	note "--dry-run: these are the commands, in order; nothing is run"
 else
-	if [ "$attach" = 1 ]; then sf_begin launch 3; else sf_begin launch 6; fi
+	if [ "$attach" = 1 ]; then sf_begin launch 3; else sf_begin launch 10; fi
 	sf_log_to "${CLOUD_RUNS:-$HOME/cloud-runs}/$run/logs/launch-$(date -u +%Y%m%dT%H%M%SZ).log"
 fi
 note "run $run at $url; the $box_kind box $instance in $box_region, the bucket in $bucket_region"
 
 # --- 1. checks, then the inputs ---------------------------------------------------------
+# The commit the box builds: the last commit= in RUN_URL/in/MANIFEST.txt, whole and with Unix
+# line ends (box-rebuild.sh reads it as it is).
+read_manifest() {
+	manifest=$(net aws_s3 cp "$url/in/MANIFEST.txt" - 2>/dev/null) ||
+		die "cannot read $url/in/MANIFEST.txt (not sent, or no answer); the box was not started. Then: $(again)"
+	commit=$(sed -n 's/^commit=//p' <<<"$manifest" | tail -n1)
+	[[ "$commit" =~ ^[0-9a-f]{40}$ ]] ||
+		die "$url/in/MANIFEST.txt names no commit (the whole 40 characters, Unix line ends)"
+}
 wait_for() { # what, seconds, test command...
 	local what=$1 limit=$2 waited=0
 	shift 2
@@ -519,18 +640,19 @@ ssm_online() {
 # Whether box-rebuild.sh runs on the box, asked over SSM: it holds its lock
 # (~ubuntu/cloud-runs/.box-rebuild.lock) for as long as it runs. Read from /proc/locks, never
 # by taking the lock (a `flock -n` here could make a starting box-rebuild.sh think another
-# copy runs). 0 running, 1 not, 2 no answer.
+# copy runs). 0 running, 1 not, 2 no answer. fired=1 when this run's job has been fired
+# (~ubuntu/cloud-runs/<run>/state/fire.done: box-rebuild.sh is past every check before it).
+fired=0
 box_rebuild_running() { # comment
 	local id out tries=0
-	local check='l=/home/ubuntu/cloud-runs/.box-rebuild.lock; if i=$(stat -c %i $l 2>/dev/null) && grep -q \":$i \" /proc/locks; then echo box-rebuild-running; else echo box-rebuild-idle; fi'
-	id=$(aws_box ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
-		--comment "RouteMaker $1 $run" --parameters "{\"commands\":[\"$check\"]}" \
-		--query Command.CommandId --output text 2>/dev/null) || return 2
+	local check='l=/home/ubuntu/cloud-runs/.box-rebuild.lock; f=/home/ubuntu/cloud-runs/'"$run"'/state/fire.done; if i=$(stat -c %i $l 2>/dev/null) && grep -q \":$i \" /proc/locks; then if [ -e $f ]; then echo box-rebuild-running-fired; else echo box-rebuild-running; fi; else echo box-rebuild-idle; fi'
+	id=$(ssm_send "$1 $run" "{\"commands\":[\"$check\"]}" 2>/dev/null) || return 2
 	[ -n "$id" ] && [ "$id" != None ] || return 2
 	while [ "$tries" -lt 30 ]; do
 		out=$(aws_box ssm get-command-invocation --command-id "$id" --instance-id "$instance" \
 			--query '[Status,StandardOutputContent]' --output text 2>/dev/null) || out=""
 		case "$out" in
+			Success*box-rebuild-running-fired*) fired=1; return 0 ;;
 			Success*box-rebuild-running*) return 0 ;;
 			Success*box-rebuild-idle*) return 1 ;;
 			Failed* | Cancelled* | TimedOut*) return 2 ;;
@@ -573,7 +695,7 @@ elif [ "$dry_run" = 1 ]; then
 	aws_s3 ls "$url/out/SHA256SUMS"
 else
 	sf_test "the box $instance answers (sign-in, instance id, region)"
-	state=$(box_state) ||
+	state=$(net box_state) ||
 		die "cannot describe $instance in $box_region: signed in (aws login --remote${profile:+ --profile $profile})? the right --instance-id and --box-region? the permissions in OPERATIONS.md?"
 	sf_pass
 	sf_test "the box is free for this run ($state)"
@@ -583,13 +705,13 @@ else
 			# A --keep-resuming re-run: the persistent spot request started this run's box
 			# again by itself after the reclaim.
 			[ "$use_running" = 1 ] || [ "$resumed" = 1 ] ||
-				die "the box $instance is already $state. If it is carrying this run on (it resumes itself after a spot reclaim), follow it with: $(quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"). If another run is using it, wait for that one; otherwise stop it, or pass --use-running (the launcher then does not stop it; box-rebuild.sh still powers it off at the end)" ;;
+				die "the box $instance is already $state. If it is carrying this run on (it resumes itself after a spot reclaim), follow it with: $(attach_cmd). If another run is using it, wait for that one; otherwise stop it, or pass --use-running (the launcher then does not stop it; box-rebuild.sh still powers it off at the end)" ;;
 		*) die "the box $instance is $state; it cannot be started" ;;
 	esac
 	sf_pass
 	sf_test "the run has no result yet"
 	rc=0
-	aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1 || rc=$?
+	net aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1 || rc=$?
 	case "$rc" in
 		0) die "$url already has a result. Install it with scripts/cloud/import-result.sh $url, or name a new run (--run)" ;;
 		1) ;; # nothing there
@@ -600,7 +722,7 @@ else
 	# behavior but Stop, that would terminate it and lose its disk.
 	sf_test "the box's own power-off stops it, never terminates it"
 	rc=0
-	behavior=$(aws_box ec2 describe-instance-attribute --instance-id "$instance" \
+	behavior=$(net aws_box ec2 describe-instance-attribute --instance-id "$instance" \
 		--attribute instanceInitiatedShutdownBehavior \
 		--query InstanceInitiatedShutdownBehavior.Value --output text 2>/dev/null) || rc=$?
 	case "$rc:$behavior" in
@@ -625,6 +747,33 @@ else
 	sf_sudo_first "the inputs (send-inputs.sh) and the install at the end (import-result.sh)" ||
 		die "sudo was not given; nothing was sent or started"
 	sf_pass
+	# No cost (--dry-run): AWS answers DryRunOperation when the key may, UnauthorizedOperation
+	# when its policy lacks this box.
+	sf_test "the sign-in may start and stop the box $instance"
+	for action in start stop; do
+		out=$(net aws_box ec2 "$action-instances" --dry-run --instance-ids "$instance" 2>&1 >/dev/null) || true
+		case "$out" in
+			*DryRunOperation*) ;;
+			*UnauthorizedOperation*)
+				die "the sign-in may not $action $instance: add the box to ec2:${action^}Instances in the launcher key's policy (docs/OPERATIONS.md, \"The launcher\")" ;;
+			*) die "AWS did not say whether the sign-in may $action $instance: $(head -n1 <<<"${out:-no answer}")" ;;
+		esac
+	done
+	sf_pass
+	# The import at the end refuses a result built from another commit than this checkout's:
+	# found now, not hours from now.
+	sf_test "the inputs build this checkout's commit"
+	checkout=${live_dir:-$here/../..}
+	here_commit=$("$GIT" -c safe.directory="$checkout" -C "$checkout" rev-parse HEAD 2>/dev/null) ||
+		die "$checkout is not a git checkout (--live-dir names the live stack's)"
+	if [ "$send" = 1 ]; then
+		sf_pass # send-inputs.sh sends this checkout's commit; checked again after the send
+	else
+		read_manifest
+		[ "$commit" = "$here_commit" ] || [ "$commit" = "$allow_commit" ] ||
+			die "$url's inputs build $commit, but this checkout is on $here_commit, so the import at the end would refuse the result. Check out $commit here first, or pass --allow-commit $commit (with --allow-sha-mismatch to install it anyway)"
+		sf_pass
+	fi
 fi
 if [ "$attach" = 1 ]; then
 	:
@@ -645,10 +794,11 @@ elif [ "$dry_run" = 1 ]; then
 	aws_s3 cp "$url/in/MANIFEST.txt" -
 	commit="<the commit in MANIFEST.txt>"
 else
-	manifest=$(aws_s3 cp "$url/in/MANIFEST.txt" - 2>/dev/null) ||
-		die "$url/in/ has no MANIFEST.txt: the inputs were not sent. Send them: scripts/cloud/launch.sh${profile:+ --profile $profile} $url"
-	commit=$(sed -n 's/^commit=//p' <<<"$manifest" | tail -n1)
-	[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "$url/in/MANIFEST.txt names no commit"
+	if [ "$send" = 1 ]; then
+		read_manifest
+		[ "$commit" = "$here_commit" ] ||
+			die "$url/in/MANIFEST.txt names $commit, not this checkout's $here_commit; the box was not started"
+	fi
 	note "the box builds commit $commit"
 fi
 
@@ -658,11 +808,11 @@ fi
 inputs_arrived() {
 	local sums sum name got bucket key
 	bucket=${url#s3://}; bucket=${bucket%%/*}; key=${url#s3://"$bucket"/}/in
-	sums=$(aws_s3 cp "$url/in/SHA256SUMS" - 2>/dev/null) ||
+	sums=$(net aws_s3 cp "$url/in/SHA256SUMS" - 2>/dev/null) ||
 		{ echo "$url/in/ has no SHA256SUMS (the upload did not finish)"; return 1; }
 	while read -r sum name; do
 		[ -n "$name" ] || continue
-		got=$(aws_s3api head-object --bucket "$bucket" --key "$key/$name" \
+		got=$(net aws_s3api head-object --bucket "$bucket" --key "$key/$name" \
 			--query Metadata.sha256 --output text 2>/dev/null) ||
 			{ echo "$name is not in $url/in/"; return 1; }
 		[ "$got" = None ] || [ "$got" = "$sum" ] ||
@@ -674,7 +824,7 @@ if [ "$dry_run" = 1 ]; then
 	aws_s3api head-object --bucket "<bucket>" --key "<each file it names>" --query Metadata.sha256 --output text
 elif [ "$attach" = 0 ]; then
 	why=$(inputs_arrived) ||
-		fail "not every input has arrived: $why. The box was not started. Send them again: $(again)"
+		fail "not every input has arrived: $why. The box was not started. $([ "$send" = 1 ] && echo "Send them again: $(again)" || echo "Send them (scripts/cloud/send-inputs.sh), then: $(resume)")"
 	note "every input has arrived in $url/in/ (checked against SHA256SUMS)"
 fi
 
@@ -685,9 +835,12 @@ elif [ "$dry_run" = 1 ]; then
 	aws_box ec2 start-instances --instance-ids "$instance"
 	aws_box ssm describe-instance-information --filters "Key=InstanceIds,Values=$instance" \
 		--query 'InstanceInformationList[0].PingStatus' --output text
+	aws_box ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+		--comment "RouteMaker box preflight $run" --parameters "<box-rebuild.sh --preflight-only ${box_args[*]} $url, base64>" \
+		--query Command.CommandId --output text
 else
 	# Again: sending took a while.
-	state=$(box_state) || die "cannot describe $instance any more (signed out?). Then: $(resume)"
+	state=$(net box_state) || die "cannot describe $instance any more (signed out?). Then: $(resume)"
 	if [ "$state" = stopping ]; then
 		note "the box is stopping; waiting for it to stop before starting it"
 		wait_for "the box did not stop" "$START_WAIT_S" is_stopped
@@ -698,7 +851,7 @@ else
 			note "starting the box $instance"
 			# No signal between the start and `started=1`, or the trap would not stop it.
 			trap '' INT TERM HUP
-			if ! aws_box ec2 start-instances --instance-ids "$instance" --output text >/dev/null; then
+			if ! net aws_box ec2 start-instances --instance-ids "$instance" --output text >/dev/null; then
 				carry_on "AWS did not start $instance"
 				fail "AWS did not start $instance ($([ "$box_kind" = spot ] && echo "no spot room just now is the usual reason" || echo "no on-demand room of that type in its zone just now, or the sign-in"))$(more_room). Try again later: $(resume)"
 			fi
@@ -721,6 +874,36 @@ else
 	wait_for "the box is not running" "$START_WAIT_S" is_running
 	wait_for "the box's SSM agent is not online" "$START_WAIT_S" ssm_online
 	note "the box is up"
+	# The box's own checks (disk room, its state for this run, the inputs' checksums, memory):
+	# a failure here stops the box before any work. The box's output goes to the log only.
+	sf_test "the box's own checks (box-rebuild.sh --preflight-only)"
+	pb64=$(preflight_root_script "$commit" | base64 | tr -d '\n')
+	pid=$(ssm_send "box preflight $run" "{\"commands\":[\"echo $pb64 | base64 -d >/tmp/rm-preflight.sh && bash /tmp/rm-preflight.sh\"],\"executionTimeout\":[\"$PREFLIGHT_WAIT_S\"]}") ||
+		die "could not send the box its checks over SSM (AWS's message is above; ssm:SendCommand on $instance in the launcher key's policy?)"
+	waited=0
+	while :; do
+		out=$(net aws_box ssm get-command-invocation --command-id "$pid" --instance-id "$instance" \
+			--query '[Status,StandardOutputContent]' --output text 2>/dev/null) || out=""
+		case "$out" in Success* | Failed* | Cancelled* | TimedOut*) break ;; esac
+		[ "$waited" -lt "$PREFLIGHT_WAIT_S" ] ||
+			die "the box's checks gave no answer in $((PREFLIGHT_WAIT_S / 60)) minutes. Then: $(resume)"
+		sleep "$START_POLL_S"
+		waited=$((waited + START_POLL_S))
+	done
+	[ -z "${sf_log:-}" ] || printf '%s\n' "box preflight:" "$out" >>"$sf_log"
+	case "$out" in
+		*box-preflight-unsupported*) sf_skip "box-rebuild.sh at $commit has no --preflight-only" ;;
+		*box-preflight-carrying*) sf_skip "this run's own box-rebuild.sh carries it on there already" ;;
+		Success*box-preflight-passed*)
+			sf_pass
+			grep 'WARNING' <<<"$out" || true ;;
+		*box-preflight-busy*)
+			die "box-rebuild.sh already runs on the box $instance: another run is using it. Wait for it, or follow it with --attach" ;;
+		*)
+			why=$(grep -m1 ' FAIL' <<<"$out" | sed 's/^[A-Za-z]*[[:space:]]*//' || true)
+			said=$(grep '^box-rebuild: \|^box-preflight-failed' <<<"$out" | tail -n1 || true)
+			die "the box's own checks failed: ${why:-${out%%$'\n'*}}${said:+; $said}. Nothing was started there. Fix that, then: $(resume)" ;;
+	esac
 fi
 
 # --- 4. the rebuild ----------------------------------------------------------------------
@@ -743,18 +926,15 @@ if [ "$dry_run" = 1 ]; then
 		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box powers off)"
 	fi
 	aws_box ec2 stop-instances --instance-ids "$instance"
-	iargs=("${passed[@]}")
-	script "$IMPORT" "${iargs[@]}" "$url"
-	[ "$swap" = 0 ] || script "$IMPORT" "${iargs[@]}" --swap "$url"
+	script "$IMPORT" "${import_args[@]}" "$url"
+	[ "$swap" = 0 ] || script "$IMPORT" "${import_args[@]}" --swap "$url"
 	exit 0
 fi
 if [ "$attach" = 1 ]; then
 	command_id=""
 else
 	note "starting the rebuild on the box (box-rebuild.sh; hours)"
-	command_id=$(aws_box ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
-		--comment "RouteMaker rebuild $run" --parameters "$params" \
-		--query Command.CommandId --output text) || fail "ssm send-command failed"
+	command_id=$(ssm_send "rebuild $run" "$params") || fail "ssm send-command failed"
 	[ -n "$command_id" ] && [ "$command_id" != None ] || fail "ssm send-command returned no command id"
 	note "command $command_id sent; waiting for the rebuild to start on the box"
 fi
@@ -769,7 +949,10 @@ box_output() {
 # A failed box-rebuild.sh uploads its logs to RUN_URL/failed/ before it powers off: say
 # where, and show the end of the newest rebuild log, so a failure is read from here.
 failed_log() {
-	local name
+	local name reason
+	# The box's one line on why (box-rebuild.sh writes it on a failure, naming the step).
+	reason=$(aws_s3 cp "$url/failed/REASON.txt" - 2>/dev/null | head -n3) || reason=""
+	[ -z "$reason" ] || echo "launch: the box says why: $reason" >&2
 	name=$(aws_s3 ls "$url/failed/" 2>/dev/null | awk '{print $NF}' | grep '^rebuild-.*\.log\.gz$' |
 		sort | tail -n1) || name=""
 	if [ -z "$name" ]; then
@@ -780,14 +963,30 @@ failed_log() {
 	{ aws_s3 cp "$url/failed/$name" - 2>/dev/null | gzip -dc 2>/dev/null | tail -n 40 |
 		sed 's/^/  log | /'; } >&2 || true
 }
+# The box's own one-line status (box-rebuild.sh writes RUN_URL/status.txt every 10 minutes).
+box_status() { aws_s3 cp "$url/status.txt" - 2>/dev/null | head -n1 || true; }
+# The last test: walking away is said only once box-rebuild.sh holds its lock on the box and
+# has fired this run's job (asked over SSM every CONFIRM_S while the command runs), never when
+# the checks pass. A closed window leaves the box running from the lock on (on_exit).
+# shellcheck disable=SC2154 # sf_total: set by sf_begin (scripts/lib/script-format.sh)
+walk_away() {
+	handed_off=1 on_box=1
+	sf_pass
+	echo "ALL $sf_total TESTS PASSED. You can walk away."
+	note "if this window closes, the rebuild carries on; follow it with: $(attach_cmd)"
+}
 began=$(date +%s)
 deadline=$((began + TIMEOUT_S))
 last_report=$began
 failing=0
-# Walking away is said only once box-rebuild.sh holds its lock on the box (asked over SSM
-# while the command runs, up to 15 times), never when the checks pass.
-confirm_tries=0
-[ "$attach" = 0 ] || confirm_tries=15
+last_confirm=0
+if [ "$attach" = 1 ]; then
+	walk_away
+	st=$(box_status)
+	[ -z "$st" ] || note "the box's last status: $st"
+else
+	sf_test "the rebuild job started on the box (box-rebuild.sh fired it)"
+fi
 while :; do
 	if aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1; then
 		break
@@ -809,13 +1008,16 @@ while :; do
 	else
 		failing=0
 	fi
-	if [ "$status" = InProgress ] && [ "$confirm_tries" -lt 15 ]; then
-		confirm_tries=$((confirm_tries + 1))
+	if [ "$handed_off" = 0 ] && [ "$status" = InProgress ] && [ $(($(date +%s) - last_confirm)) -ge "$CONFIRM_S" ]; then
+		last_confirm=$(date +%s)
+		fired=0
 		if box_rebuild_running "job check"; then
-			confirm_tries=15
-			note "the rebuild is running on the box. You can walk away; if this window closes, resume with: $(quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url")"
-		elif [ "$confirm_tries" = 15 ]; then
-			note "WARNING: could not confirm that box-rebuild.sh runs on the box; keep this window open"
+			if [ "$fired" = 1 ]; then
+				walk_away
+			elif [ "$on_box" = 0 ]; then
+				on_box=1
+				note "the box has the run now: closing this window no longer stops it. The last test is still to come"
+			fi
 		fi
 	fi
 	case "$status" in
@@ -861,11 +1063,16 @@ while :; do
 		fail "no result after $((TIMEOUT_S / 3600)) hours (command ${status:-unknown}); $([ "$started" = 1 ] && echo "stopping the box" || echo "the box is not this launcher's to stop, so it is left running: stop it in the console when done"). Its state is kept; carry the run on: $(resume)"
 	if [ $((now - last_report)) -ge 600 ]; then
 		el=$((now - began))
-		note "still rebuilding: $((el / 3600))h$(printf %02d $((el % 3600 / 60)))m, command ${status:-unknown}, box ${state:-unknown}"
+		st=$(box_status)
+		note "still rebuilding: $((el / 3600))h$(printf %02d $((el % 3600 / 60)))m, command ${status:-unknown}, box ${state:-unknown}${st:+; the box: $st}$([ "$handed_off" = 1 ] || echo "; the last test has not passed yet")"
 		last_report=$now
 	fi
 	sleep "$POLL_S"
 done
+if [ "$handed_off" = 0 ]; then # the result came before the job was seen fired
+	sf_pass
+	echo "ALL $sf_total TESTS PASSED."
+fi
 note "the result is at $url/out/"
 
 # --- 5b. the notes (--notes) -------------------------------------------------------------
@@ -903,7 +1110,7 @@ note "installing the result here (import-result.sh, then its dry run; nothing se
 # real install ran, which ends with its own "import-result: installed." line (cloud-20261016b
 # ran with the import step switched off and still said it).
 import_log=$(mktemp "${TMPDIR:-/tmp}/routemaker-import.XXXXXX")
-script "$IMPORT" "${passed[@]}" "$url" | tee "$import_log" ||
+script "$IMPORT" "${import_args[@]}" "$url" | tee "$import_log" ||
 	fail "import-result.sh failed; fix what it says and run scripts/cloud/import-result.sh $url"
 installed=0
 grep -q '^import-result: installed\.' "$import_log" && installed=1
@@ -911,7 +1118,7 @@ if [ "$installed" = 0 ] && [ "$dry_run" = 0 ]; then
 	note "the import step did not install the result here (it did not report \"installed\"); install it with scripts/cloud/import-result.sh${profile:+ --profile $profile} $url"
 elif [ "$swap" = 1 ]; then
 	note "--swap: swapping the result in (import-result.sh --swap)"
-	script "$IMPORT" "${passed[@]}" --swap "$url" || fail "the swap failed; see import-result.sh's message above"
+	script "$IMPORT" "${import_args[@]}" --swap "$url" || fail "the swap failed; see import-result.sh's message above"
 	note "done: swapped. Now the post-swap closure probes (OPERATIONS.md, \"Bicycle closures in the tiles\", step 3)"
 elif [ "$dry_run" = 1 ]; then
 	note "dry run: nothing was installed"

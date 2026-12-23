@@ -262,13 +262,42 @@ class RebuildAlreadyRunning(JobAborted):
     """
 
 
+def rebuild_max_attempts() -> int | None:
+    """`REBUILD_MAX_ATTEMPTS`, the most runs one rebuild job gets, the first among them
+    (the cloud box sets 2: one retry for a blip). Unset, `RETRY`'s count stands; a value
+    that is not a whole number of at least 1 is logged and ignored."""
+    raw = os.environ.get("REBUILD_MAX_ATTEMPTS", "").strip()
+    if not raw:
+        return None
+    if raw.isdigit() and int(raw) >= 1:
+        return int(raw)
+    import logging
+
+    logging.getLogger(__name__).warning(
+        "REBUILD_MAX_ATTEMPTS=%r is not a whole number of at least 1; ignored", raw
+    )
+    return None
+
+
+class RebuildRetry(RetryStrategy):
+    """`RETRY` for the rebuild, cut to `REBUILD_MAX_ATTEMPTS` runs when it is set. The cap
+    also ends the retries a timed-out run earns by its progress (owner decision 459a). Read
+    at each decision, so the box's environment is what counts, not the import's."""
+
+    def get_retry_decision(self, *, exception, job):  # type: ignore[override]
+        most = rebuild_max_attempts()
+        if most is not None and job.attempts + 1 >= most:
+            return None
+        return super().get_retry_decision(exception=exception, job=job)
+
+
 @app.periodic(cron=WEEKLY_REBUILD_CRON)
 @app.task(
     name="weekly_rebuild",
     queue="rebuild",
     queueing_lock="weekly_rebuild",
     pass_context=True,
-    retry=RetryStrategy(
+    retry=RebuildRetry(
         max_attempts=RETRY.max_attempts,
         exponential_wait=RETRY.exponential_wait,
         retry_exceptions=[],  # filled below, once the exception class is importable
@@ -635,6 +664,11 @@ def _run_and_classify(context, run_rebuild, build_handlers):
                     "the same budget and is not made."
                 ) from error
             raise RebuildAbandoned(str(error)) from error
+        # Only where the attempts are capped (the cloud box): elsewhere every failure keeps its
+        # retries, as before.
+        final = final_reason(error.cause) if rebuild_max_attempts() is not None else None
+        if final is not None:
+            raise RebuildAbandoned(f"{error}. Not retried: {final}.") from error
         raise
     except RebuildTimedOut as error:
         # Only a timeout that names no stage reaches this, which `run_rebuild`
@@ -852,6 +886,66 @@ def terminal_causes() -> tuple[type[Exception], ...]:
         AgencyRatingsMissing,
         AgencyRatingsInvalid,
     )
+
+
+# What a failure's text says when a download found nothing at its address: the same address
+# answers the same on the next attempt (curl -f's words, urllib's, and the status line's).
+_NOT_FOUND = re.compile(r"returned error: 404|HTTP Error 404|\b404 Not Found\b")
+# A child killed by SIGKILL, which on the box is the kernel's or the container's OOM killer.
+_KILLED = (-9, 137)
+
+
+def _chain(cause: BaseException):
+    """The cause and what it was raised from or during, each once."""
+    seen: set[int] = set()
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        yield cause
+        cause = cause.__cause__ or cause.__context__
+
+
+# A bug in the code: the same on every attempt.
+_CODE_ERRORS = (TypeError, AttributeError, NameError, LookupError)
+
+
+def final_reason(cause: BaseException) -> str | None:
+    """Why a failure outside `terminal_causes` is not worth a retry on the cloud box, or None.
+
+    A retry re-runs hours of classification (no checkpoint exists before VALIDATE_SEGMENTS).
+    Only what is known to repeat is named here: out of memory, an address that answers 404, a
+    full disk and a bug. Anything else is retried, a download that failed its checksum or was
+    cut short among them."""
+    import concurrent.futures.process
+    import errno
+    import subprocess
+    import urllib.error
+
+    from pipeline.run import CommandFailed
+
+    commands = (CommandFailed, subprocess.CalledProcessError)
+    for link in _chain(cause):
+        if isinstance(link, MemoryError):
+            return "out of memory; raise --rebuild-memory"
+        if isinstance(link, concurrent.futures.process.BrokenProcessPool) or (
+            isinstance(link, RuntimeError) and "process died" in str(link)
+        ):
+            return (
+                "a worker process died, most likely out of memory; raise --rebuild-memory "
+                "or lower --extract-writers / --conflation-workers"
+            )
+        code = getattr(link, "returncode", None)
+        if isinstance(link, commands) and code in _KILLED:
+            return f"a command was killed (exit {code}), most likely out of memory"
+        if isinstance(link, urllib.error.HTTPError) and link.code == 404:
+            return f"HTTP 404 from {link.url}"
+        if isinstance(link, (*commands, urllib.error.URLError)):
+            if _NOT_FOUND.search(f"{link} {getattr(link, 'stderr', '') or ''}"):
+                return "a download answered HTTP 404"
+        if isinstance(link, OSError) and link.errno == errno.ENOSPC:
+            return "the disk is full"
+    if all(isinstance(link, _CODE_ERRORS) for link in _chain(cause)):
+        return f"{type(cause).__name__} is a code error, the same on every attempt"
+    return None
 
 
 def _retry_only_rebuild_failures() -> None:

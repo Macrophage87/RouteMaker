@@ -5,6 +5,7 @@
 #
 #   scripts/cloud/import-result.sh [options] RUN_URL          install, then a dry run
 #   scripts/cloud/import-result.sh [options] --swap RUN_URL   the swap, then the routers
+#   scripts/cloud/import-result.sh --preflight-only [options] RUN_URL   step 1's checks alone
 #   scripts/cloud/import-result.sh --beta [options] RUN_URL   on the beta server (below)
 #   scripts/cloud/import-result.sh --approve-beta RUN_URL     at home: the owner's go for the beta
 #
@@ -15,8 +16,9 @@
 #      bucket's listing: the result is finished; the box built the commit this checkout is on
 #      (or --allow-sha-mismatch); no rebuild is queued or running here; there is no staging
 #      schema and no graph is serving or keeping the box's build id; there is room for the
-#      download in --stage and for the graphs under DATA_ROOT/tiles; then sudo, asked for once
-#      and kept fresh. The run's output is kept in ~/cloud-runs/<run>/logs/, and its last
+#      download in --stage, the graphs under DATA_ROOT/tiles, the safety dump and the staging
+#      restore, summed for each disk they share (on WSL usually one); then sudo, asked for once
+#      and kept fresh. --preflight-only stops here, having downloaded and changed nothing. The run's output is kept in ~/cloud-runs/<run>/logs/, and its last
 #      line says PASSED or FAILED and names that log
 #   2. downloads RUN_URL/out/ to --stage and checks every file against SHA256SUMS; and
 #      RUN_URL/notes/ (box-rebuild.sh --notes) to --stage/notes when it has its SHA256SUMS,
@@ -103,6 +105,7 @@
 #   --stage DIR             where the result is downloaded [~/cloud-runs/<run>/out]
 #   --profile NAME          the AWS CLI profile (`aws login --remote --profile NAME` first)
 #   --swap                  the second stage above, after an install and its dry run
+#   --preflight-only        step 1's numbered checks, then stop: nothing downloaded or changed
 #   --no-safety-dump        skip step 3 (rollback_rebuild still works without it)
 #   --remove-tars           delete the downloaded tars once they are unpacked
 #   --allow-sha-mismatch    install a build made from another commit than this checkout's
@@ -111,7 +114,7 @@
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_RECEIVE, CLOUD_BETA_COMPOSE, CLOUD_SMOKE [the scripts/beta/ ones],
 # CLOUD_WARM [scripts/beta/warm-routers.sh], CLOUD_MEMINFO [/proc/meminfo, the --beta router
-# gate's], RM_CD_PAVED_MIN_MIB [10748],
+# gate's], RM_CD_PAVED_MIN_MIB [11004],
 # CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer],
 # CLOUD_PHOTON_WAIT_S [300, the longest wait for a recreated photon to answer].
 set -Eeuo pipefail
@@ -122,7 +125,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 die() { sf_fail_open; echo "import-result: $*" >&2; exit 2; }
 note() { echo "import-result: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
-stage="" profile="" swap=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
+stage="" profile="" swap=0 preflight=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
 beta=0 incoming=${RM_INCOMING:-} beta_state=${RM_STATE:-$HOME/routemaker-beta-state}
 approve=0 check_go=0 accept_late=0
 while [ $# -gt 0 ]; do
@@ -131,6 +134,7 @@ while [ $# -gt 0 ]; do
 		--stage) [ $# -ge 2 ] || die "$1 needs a value"; stage=$2; shift 2 ;;
 		--profile) [ $# -ge 2 ] || die "$1 needs a value"; profile=$2; shift 2 ;;
 		--swap) swap=1; shift ;;
+		--preflight-only) preflight=1; shift ;;
 		--no-safety-dump) safety=0; shift ;;
 		--allow-sha-mismatch) allow_mismatch=1; shift ;;
 		--remove-tars) remove_tars=1; shift ;;
@@ -151,6 +155,8 @@ url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
 [[ "$run" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die "the run name '$run' must be lowercase letters, digits and hyphens"
+[ "$preflight" = 0 ] || [ "$approve$beta$swap" = 000 ] ||
+	die "--preflight-only is the install's checks, without --swap, --beta or --approve-beta"
 [ "$approve" = 0 ] || [ "$beta$swap" = 00 ] || die "--approve-beta runs at home, without --beta or --swap"
 [ "$beta" = 1 ] || [ "$check_go$accept_late" = 00 ] ||
 	die "--check-go and --accept-later-overrides are --beta's (at home: --swap RUN_URL -- --accept-later-overrides)"
@@ -509,7 +515,7 @@ if [ "$beta" = 1 ]; then
 	# Road Bike's two routers start only with room for their startup peak, the agent's own gate
 	# (scripts/beta/auto-release.sh, RM_CD_PAVED_MIN_MIB): available memory plus what this
 	# project's running containers hold. A running one is recreated whatever the reading.
-	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10748}
+	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-11004}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
 	paved_room_mib() {
 		local avail ids held=0
@@ -613,14 +619,24 @@ case "$stage/" in
 	"$(realpath -m "$data_root")"/* | "$(realpath -m "$live_dir")"/*)
 		die "--stage $stage is inside DATA_ROOT or the checkout; put it elsewhere" ;;
 esac
-mkdir -p "$stage"
-manifest() { sed -n "s/^$1=//p" "$stage/MANIFEST.txt" | tail -n1; }
+# The pre-flight alone creates nothing in --stage: it reads the MANIFEST from a scratch copy.
+manifest_file="$stage/MANIFEST.txt"
+if [ "$preflight" = 1 ]; then
+	scratch=$(mktemp -d)
+	manifest_file="$scratch/MANIFEST.txt"
+else
+	mkdir -p "$stage"
+fi
+manifest() { sed -n "s/^$1=//p" "$manifest_file" | tail -n1; }
 read_manifest() {
 	build=$(manifest build)
 	read_at=$(manifest read_at)
 	commit=$(manifest commit)
 	[[ "$build" =~ ^[0-9]{8}T[0-9]{6}Z(-[0-9]+)?$ ]] || die "MANIFEST.txt names no build id"
 	[[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
+	if [ "$(manifest job_status)" = failed-after-swap ]; then
+		note "WARNING: build $build is whole, but its job failed after its swap, so what comes after it (the drift report, the offline packs) may be missing: $(manifest job_reason)"
+	fi
 }
 import_cmd() {
 	compose exec -T rebuild ./manage.py import_cloud_build "$build" --overrides-read-at "$read_at" "$@" </dev/null
@@ -709,7 +725,7 @@ sf_test "the result in $url/out/ is finished (SHA256SUMS, MANIFEST.txt, every gr
 listing=$(aws_ s3 ls "$url/out/") || die "cannot read $url/out/: signed in? the right run?"
 s3_size() { awk -v n="$1" '$4 == n { print $3 }' <<<"$listing" | tail -n1; }
 [ -n "$(s3_size SHA256SUMS)" ] || die "$url/out/ has no SHA256SUMS: the box did not finish its upload"
-aws_ s3 cp "$url/out/MANIFEST.txt" "$stage/MANIFEST.txt" --only-show-errors ||
+aws_ s3 cp "$url/out/MANIFEST.txt" "$manifest_file" --only-show-errors ||
 	die "$url/out/ has no MANIFEST.txt: the box did not finish its upload"
 read_manifest
 for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
@@ -750,40 +766,73 @@ else
 	done
 fi
 sf_pass
-# Sizes from the bucket's listing, so a full disk is found before hours of download.
-sf_test "room on disk for the download (--stage) and the graphs (DATA_ROOT/tiles)"
+# Sizes from the bucket's listing, so a full disk is found before hours of download. Each need
+# is charged to the disk it lands on, and needs on one disk are summed: on WSL --stage and
+# DATA_ROOT are usually the same disk, and each passing alone said nothing about the sum.
+sf_test "room on disk for the download, the graphs, the safety dump and the restore"
 # Listed whole (subfolders too: the download takes everything under out/), by each object's key.
-want=0
 everything=$(aws_ s3 ls --recursive "$url/out/") || die "cannot list $url/out/"
 prefix=${url#s3://}
 prefix="${prefix#*/}/out/"
+want=0 graphs=0 dump_size=0 unpacked=0
 while read -r _ _ size key; do
 	name=${key#"$prefix"}
 	[ -n "$name" ] && [ "$name" != "$key" ] || continue
+	case "$name" in
+		tiles-*.tar) graphs=$((graphs + size)) ;;
+		staging.dump) dump_size=$size ;;
+		reports.tar | extract.tar) unpacked=$((unpacked + size)) ;;
+	esac
 	# Once a build is installed its graph tars are not downloaded again.
 	if [ "$installed" = 1 ]; then case "$name" in tiles-*.tar) continue ;; esac; fi
 	[ -e "$stage/$name" ] || want=$((want + size))
 done <<<"$everything"
-free=$(df -B1 --output=avail "$stage" | tail -n1 | tr -d ' ')
-[ "$free" -gt $((want + want / 10)) ] ||
-	die "$stage has $((free / 1073741824)) GB free and the download needs $((want / 1073741824)) GB and a margin; make room first (old runs' files under ~/cloud-runs)"
+# The disk a path is on, by its nearest folder that exists (--stage may not yet).
+declare -A room_need room_path room_what
+room_add() {
+	local at=$1 bytes=$2 what=$3 dev
+	[ "$bytes" -gt 0 ] || return 0
+	until [ -e "$at" ]; do at=$(dirname "$at"); done
+	dev=$(stat -c %d "$at") || die "cannot stat $at"
+	room_need[$dev]=$((${room_need[$dev]:-0} + bytes))
+	room_path[$dev]=${room_path[$dev]:-$at}
+	room_what[$dev]="${room_what[$dev]:+${room_what[$dev]}, }$what $((bytes / 1073741824)) GB"
+}
+room_add "$stage" "$want" download
+room_add "$data_root/rebuild" "$unpacked" "reports and extract"
 if [ "$installed" = 0 ]; then
-	need=0
 	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
-		need=$((need + $(s3_size "tiles-$variant.tar")))
 		# A directory left by an unpack that stopped is removed before unpacking again.
 		if [ -d "$data_root/tiles/$variant/$build" ]; then
-			need=$((need - $($SUDO du -sb "$data_root/tiles/$variant/$build" | cut -f1)))
+			graphs=$((graphs - $($SUDO du -sb "$data_root/tiles/$variant/$build" | cut -f1)))
 		fi
 	done
-	free=$(df -B1 --output=avail "$data_root/tiles" | tail -n1 | tr -d ' ')
-	[ "$free" -gt $((need + need / 10)) ] ||
-		die "$data_root/tiles has $((free / 1073741824)) GB free and the graphs need $((need / 1073741824)) GB and a margin; make room first"
+	room_add "$data_root/tiles" "$graphs" graphs
+	# The staging restore: its table and indexes, about three times the dump (a guess).
+	room_add "$data_root/postgres" $((dump_size * 3)) "staging restore"
+	if [ "$safety" = 1 ]; then
+		# The last safety dump's size, else the database's (larger than its dump, so safe).
+		last=$({ find "$HOME/cloud-runs" "$stage" -maxdepth 3 -type f -name 'before-import-*.dump' \
+			-printf '%T@ %s\n' 2>/dev/null || true; } | sort -n | tail -n1 | cut -d' ' -f2)
+		[ -n "$last" ] || last=$(psql_ "SELECT pg_database_size(current_database())") || last=0
+		room_add "$stage" "${last:-0}" "safety dump"
+	fi
 fi
+for dev in "${!room_need[@]}"; do
+	need=${room_need[$dev]} at=${room_path[$dev]}
+	free=$(df -B1 --output=avail "$at" | tail -n1 | tr -d ' ')
+	[ "$free" -gt $((need + need / 10)) ] ||
+		die "the disk under $at has $((free / 1073741824)) GB free and needs $((need / 1073741824)) GB (${room_what[$dev]}) and a margin; make room first (old runs' files under ~/cloud-runs), or skip the safety dump with --no-safety-dump"
+done
 sf_pass
 sf_test "sudo, for the graphs' files under DATA_ROOT"
 sf_sudo_first "the graphs' files under DATA_ROOT" || die "sudo was not given; nothing was downloaded or installed"
 sf_pass
+if [ "$preflight" = 1 ]; then
+	rm -rf "${scratch:?}"
+	note "pre-flight only: nothing was downloaded or changed"
+	exit 0
+fi
 
 # --- 2. download -------------------------------------------------------------------------
 note "downloading $url/out/ to $stage"

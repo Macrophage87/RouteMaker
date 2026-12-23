@@ -66,11 +66,13 @@
 #                                                          each; the tiles.tar is paged in as asked
 #   valhalla-paved      600M    2.0   (new)                Road Bike's: 2 workers (our default,
 #                                                          unmeasured; 1 in 320M until 2026-12-13)
-#   worker              512M    0.5   0.07 GB              nightly pg_dump (streamed), sweeps, and the
+#   worker              768M    0.5   0.07 GB              nightly pg_dump (streamed), sweeps, and the
 #                                                          map update's stress-tile pre-draw (`exec worker
 #                                                          manage.py predraw_stress_tiles`, a second Django
 #                                                          process in this cgroup). 256M until 2026-10-25:
-#                                                          the pre-draw was OOM-killed at that cap
+#                                                          the pre-draw was OOM-killed at that cap;
+#                                                          512M until 2026-12-23: the backup was
+#                                                          OOM-killed at that cap
 #   memcached            64M    0.25  ~20 MiB full at -m 16 the api workers' shared answer cache
 #                                                          (audit S14): -m 48 holds 48 MiB of
 #                                                          answers (our default, unmeasured; -m 16
@@ -78,16 +80,16 @@
 #                                                          20 MiB resident full, 2026-10-27)
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
-#   resident total: 1024 + 2048 + 1300 + 1280 + 1024 + 2*640 + 3*320 + 600 + 512 + 64
-#   = 10092 MiB = 9.86 GiB, under the 9.9 GiB ceiling (the owner's choice 2026-12-13, on the
-#   card "Raise to 9.9 GiB": the ceiling raised from 9.3 GiB for the smaller worker set: the
-#   standard router at 3 workers, 3 cpus and 1280M, Road Bike's at 2 workers, 2 cpus and 600M,
-#   memcached at -m 48 in 64M; the worker counts and caps are our default, unmeasured),
-#   against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB available
-#   plus the 4478 MiB the stack held), so a spike in every container at once still leaves
-#   about 1.4 GiB. The startup peak adds the largest one-shot (migrate, 256M): 10348 MiB =
-#   10.11 GiB, which leaves about 1.19 GiB. It was 9516 MiB = 9.29 GiB resident (ceiling
-#   9.3 GiB) and a 9772 MiB peak from 2026-11-14 to 2026-12-13.
+#   resident total: 1024 + 2048 + 1300 + 1280 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
+#   = 10348 MiB = 10.11 GiB, under the 10.15 GiB ceiling (the owner's choice 2026-12-23, card
+#   "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was OOM-killed at
+#   512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB
+#   available plus the 4478 MiB the stack held). The startup peak adds the largest one-shot
+#   (migrate, 256M): 10604 MiB = 10.36 GiB, which leaves about 0.94 GiB. It was 10092 MiB =
+#   9.86 GiB under 9.9 GiB from 2026-12-13 (the owner's card "Raise to 9.9 GiB", for the
+#   smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's at 2
+#   workers, 2 cpus and 600M, memcached at -m 48 in 64M; our default, unmeasured), and 9516
+#   MiB = 9.29 GiB (ceiling 9.3 GiB) from 2026-11-14 to 2026-12-13.
 #   The owner, 2026-11-14, on the card "Fix beta's out-of-memory crashes how?": "Raise memory
 #   caps" (the standard and weekend routers to about 1 GB, the api to about 2 GB), after the
 #   standard router and the api were OOM-killed at 640M and 1450M. The figure of 8.6 GiB
@@ -261,10 +263,10 @@ services:
         bind: { create_host_path: false }
     # The token's group, so this service's user may read it and nothing else of the host's.
     group_add: ["${ANTHROPIC_WIF_GID:-986}"]
-    memswap_limit: 512M
+    memswap_limit: 768M
     deploy:
       resources:
-        limits: { memory: 512M, cpus: "0.5" }
+        limits: { memory: 768M, cpus: "0.5" }
 
   migrate:
     <<: *beta-yield

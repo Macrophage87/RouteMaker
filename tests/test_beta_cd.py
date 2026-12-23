@@ -1530,21 +1530,21 @@ def _predraw(tmp_path: Path, **env: str) -> tuple[subprocess.CompletedProcess, l
 def test_predraw_raises_the_workers_cap_for_its_run_and_puts_it_back(tmp_path: Path) -> None:
     done, calls = _predraw(tmp_path, STUB_PREDRAW_RC="3")
     assert done.returncode == 3, done.stdout + done.stderr
-    raised = "docker update --memory 805306368 --memory-swap 805306368 w1"
+    raised = "docker update --memory 1073741824 --memory-swap 1073741824 w1"
     back = "docker update --memory 536870912 --memory-swap 536870912 w1"
     exec_ = "compose exec -T worker ./manage.py predraw_stress_tiles"
     assert calls.index(raised) < calls.index(exec_) < calls.index(back), calls
     assert calls.count(back) == 1
-    assert "768M for the pre-draw (was 512M)" in done.stdout and "back to 512M" in done.stdout
+    assert "1.0G for the pre-draw (was 512M)" in done.stdout and "back to 512M" in done.stdout
 
 
 def test_predraw_takes_its_cap_from_the_environment(tmp_path: Path) -> None:
-    done, calls = _predraw(tmp_path, RM_PREDRAW_WORKER_MEM="1G")
+    done, calls = _predraw(tmp_path, RM_PREDRAW_WORKER_MEM="1536M")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "docker update --memory 1073741824 --memory-swap 1073741824 w1" in calls
+    assert "docker update --memory 1610612736 --memory-swap 1610612736 w1" in calls
 
 
-@pytest.mark.parametrize("mem", ["805306368", "1073741824", "0"])
+@pytest.mark.parametrize("mem", ["1073741824", "1610612736", "0"])
 def test_predraw_never_lowers_a_cap(tmp_path: Path, mem: str) -> None:
     done, calls = _predraw(tmp_path, STUB_MEM=mem, STUB_SWAP=mem)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -1556,7 +1556,7 @@ def test_predraw_leaves_a_recreated_worker_alone(tmp_path: Path) -> None:
     done, calls = _predraw(tmp_path, STUB_RECREATE="1")
     assert done.returncode == 0, done.stdout + done.stderr
     assert [c for c in calls if c.startswith("docker update")] == [
-        "docker update --memory 805306368 --memory-swap 805306368 w1"
+        "docker update --memory 1073741824 --memory-swap 1073741824 w1"
     ]
     assert "recreated meanwhile" in done.stdout
 
@@ -2069,7 +2069,7 @@ def test_road_bike_s_router_starts_where_available_plus_held_memory_reaches_the_
     beta: Beta,
 ) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7683))  # 7683 + 3065 = 10748
+    done = beta.agent("run", **_paved_host(beta, 7939))  # 7939 + 3065 = 11004
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -2081,10 +2081,10 @@ def test_a_host_short_of_memory_leaves_road_bike_s_router_stopped_and_still_depl
     """2026-11-03: the agent started valhalla-paved with no memory check; the deploy now leaves
     it stopped with a warning where available plus held memory is under the threshold."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7682))  # 10747
+    done = beta.agent("run", **_paved_host(beta, 7938))  # 11003
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved left stopped: 10747 MiB of the 10748" in done.stdout
+    assert "valhalla-paved left stopped: 11003 MiB of the 11004" in done.stdout
     assert not _paved_started(beta.calls())
 
 
@@ -2103,10 +2103,10 @@ def _paved_weekend_started(calls: str) -> bool:
 def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: Beta) -> None:
     """The owner, 2026-11-08, "New weekend graph": valhalla-paved-weekend is a trail router,
     started once its tiles are on the host, and measured against the same threshold (the
-    startup peak with it, 10348 MiB since 2026-12-13, plus the 0.39 GiB margin: 10748 MiB)."""
+    startup peak with it, 10604 MiB since 2026-12-23, plus the 0.39 GiB margin: 11004 MiB)."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7683))
+    done = beta.agent("run", **_paved_host(beta, 7939))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved valhalla-paved-weekend" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -2115,10 +2115,10 @@ def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: B
 def test_a_host_short_of_memory_leaves_road_bike_s_weekend_router_stopped(beta: Beta) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7682))
+    done = beta.agent("run", **_paved_host(beta, 7938))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved-weekend left stopped: 10747 MiB of the 10748" in done.stdout
+    assert "valhalla-paved-weekend left stopped: 11003 MiB of the 11004" in done.stdout
     assert "a weekend Road Bike ride is planned on the paved graph" in done.stdout
     assert not _paved_weekend_started(beta.calls())
 
