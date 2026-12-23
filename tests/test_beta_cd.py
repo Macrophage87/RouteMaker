@@ -3102,6 +3102,18 @@ def test_rollback_puts_the_previous_release_back_and_holds_the_undone_one(beta: 
     assert beta.head() == beta.v1
 
 
+def test_rollback_puts_the_previous_releases_agent_back(beta: Beta) -> None:
+    older = (BETA / "cd_logic.py").read_text() + "\n# v0.2.0's agent\n"
+    beta.release("v0.2.0", {"scripts/beta/cd_logic.py": older})
+    assert beta.agent("run", **UP).returncode == 0
+    beta.release("v0.3.0", {"scripts/beta/cd_logic.py": older + "# v0.3.0's agent\n"})
+    assert beta.agent("run", **UP).returncode == 0
+    assert (beta.cd / "bin" / "cd_logic.py").read_text().endswith("# v0.3.0's agent\n")
+    done = beta.agent("rollback", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.cd / "bin" / "cd_logic.py").read_text() == older
+
+
 def test_rollback_needs_a_database_choice_when_the_release_carried_a_migration(beta: Beta) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n", **MIG})
     assert beta.agent("run", **UP, STUB_PENDING="1").returncode == 0
@@ -3574,6 +3586,18 @@ def test_ship_held_deploys_the_code_then_installs_and_swaps_the_map(beta: Beta) 
     assert not (beta.cd / "hold" / "v0.2.0").exists() and not (beta.cd / "PAUSED").exists()
     beta.agent("run", **UP)
     assert "up-to-date: v0.2.0" in beta.status()
+
+
+@pytest.mark.parametrize("how", [("--no-map",), ("--map", RUN)])
+def test_ship_held_reinstalls_the_agent_a_release_changed(beta: Beta, how) -> None:
+    newer = (BETA / "cd_logic.py").read_text() + "\n# a newer agent\n"
+    sha = _map_release(beta, {"scripts/beta/cd_logic.py": newer})
+    assert (beta.cd / "bin" / "cd_logic.py").read_text() != newer
+    # Reinstalled once the code is live, whatever the map's swap does after it.
+    beta.agent("ship-held", "v0.2.0", *how, STUB_SWAP_RC="1", **UP)
+    assert (beta.cd / "deployed-tag").read_text() == "v0.2.0\n"
+    assert (beta.cd / "bin" / "cd_logic.py").read_text() == newer
+    assert (beta.cd / "bin" / "FROM").read_text().strip() == sha
 
 
 def test_ship_held_with_a_map_asks_for_sudo_before_anything_changes(beta: Beta) -> None:

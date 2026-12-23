@@ -82,11 +82,11 @@
 #      are warmed (scripts/beta/warm-routers.sh: their tiles.tar read on the host and one short
 #      route each; never a reason to fail or roll back),
 #      `migrate --check` and collectstatic run in the api, and the local smoke tests run. The
-#      release is then recorded as deployed. Last,
-#      if a tile FORMAT_VERSION changed, the pre-draw runs and is waited for (OWNER-DECISIONS 436);
-#      a pre-draw that fails is a warning, not a rollback. After a deploy, a release that changed
-#      the agent's own files has them reinstalled in $RM_STATE/cd/bin for the next pass, and old
-#      api images, build cache and node_modules copies are pruned (never the previous release's).
+#      release is then recorded as deployed. Last, if a tile FORMAT_VERSION changed, the pre-draw
+#      runs and is waited for (OWNER-DECISIONS 436); a pre-draw that fails is a warning, not a
+#      rollback. After a deploy (ship-held's and rollback's too), a release that changed the
+#      agent's own files has them reinstalled in $RM_STATE/cd/bin for the next pass, and old api
+#      images, build cache and node_modules copies are pruned (never the previous release's).
 #   7. any failure in 6 before the release is recorded rolls back automatically (cd_logic.py
 #      rollback: rollback A/C as the runbook defines them) and the tag is marked failed; a failed
 #      rollback marks the agent BROKEN. Each step is written to $RM_STATE/cd/in-progress before it
@@ -1779,7 +1779,7 @@ cmd_ship_held() {
 #   --force       go on although the release being undone changed things outside the code (the map's
 #                 tag transform or pipeline, nginx, compose images): the code goes back, they do not
 rollback_pass() { # dry-run keep-db restore-db force
-	local dry=$1 keep_db=$2 restore_db=$3 force=$4 cur cur_sha prev prev_sha fwd gate_file reasons other why snap=""
+	local dry=$1 keep_db=$2 restore_db=$3 force=$4 cur cur_sha prev prev_sha fwd gate_file reasons other why snap="" agent_changed
 	cur=$(deployed_tag); cur_sha=$(deployed_sha)
 	[ ! -f "$cd_dir/BROKEN" ] || { finish broken "a rollback failed earlier and needs the owner (see $cd_dir/BROKEN)"; return 1; }
 	[ "$(leftover)" = none ] || { finish error "a stopped pass left $progress; let a pass deal with it first (auto-release.sh status)"; return 1; }
@@ -1836,6 +1836,7 @@ rollback_pass() { # dry-run keep-db restore-db force
 		echo "migrations=0"
 		if [ -n "$snap" ] || [ "$(kv predraw "$fwd")" = 1 ]; then echo "predraw=1"; else echo "predraw=0"; fi
 	} >"$gate_file"
+	agent_changed=$(kv agent_changed "$fwd")
 	rm -f "$fwd"
 	if [ "$(kv frontend "$gate_file")" = 1 ]; then
 		why=$(frontend_ready "$prev_sha") || { rm -f "$gate_file"; finish error "$prev's front end cannot be rebuilt here: $why"; return 1; }
@@ -1853,6 +1854,7 @@ rollback_pass() { # dry-run keep-db restore-db force
 	rm -f "$gate_file"
 	if [ "$rc" = 0 ]; then
 		{ echo "$(utc) $cur held: rolled back to $prev by auto-release.sh rollback"; cat "$report"; } >"$cd_dir/hold/$cur"
+		[ "$agent_changed" != 1 ] || reinstall_agent
 		prune
 		finish deployed "$prev ($prev_sha), rolled back from $cur, which is held (auto-release.sh retry $cur lets it deploy again)${predraw_warning:+; WARNING: $predraw_warning}"
 		return 0

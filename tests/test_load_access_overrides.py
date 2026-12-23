@@ -792,6 +792,7 @@ class TestStressAdjustments:
         path = write_rows(tmp_path, self.rows(ADJUSTMENT))
         load(path, "--actor", str(admin.discord_user_id), "--confirm")
         (row,) = Override.objects.all()
+        Override.objects.update(source=Override.Source.AGENT)
         approved = {**ADJUSTMENT, "annotation_status": "approved"}
         # The owner's words and the evidence for the approval are the new
         # row's, not the old one's (L3).
@@ -808,6 +809,7 @@ class TestStressAdjustments:
         (after,) = Override.objects.all()
         assert (after.pk, after.value, after.approved) == (row.pk, approved, True)
         assert (after.reason, after.evidence) == ("Approved as written.", "owner, 2026-09-28")
+        assert after.source == Override.Source.FILE, "its words are the file's now"
         change = AuditLogEntry.objects.get(action="change")
         assert '"proposed"' in change.detail and '"approved"' in change.detail
         assert "update" not in load(path, "--actor", str(admin.discord_user_id)), "then present"
@@ -830,6 +832,22 @@ class TestStressAdjustments:
             "--confirm",
         )
         assert Override.objects.get().value == ADJUSTMENT
+
+    def test_a_half_step_or_floor_change_is_said_where_the_tier_is_the_same(
+        self, admin, tmp_path
+    ) -> None:
+        from core.models import AuditLogEntry, Override
+
+        half = {**ADJUSTMENT, "tier": 3, "half": True, "at_least": True}
+        plain = {**ADJUSTMENT, "tier": 3}
+        Override.objects.create(
+            kind="stress", osm_way_id=100, value=half, reason="r", evidence="e", approved=True
+        )
+        path = write_rows(tmp_path, self.rows(plain))
+        assert "level at least 3.5 -> 3" in load(path, "--actor", str(admin.discord_user_id))
+        load(path, "--actor", str(admin.discord_user_id), "--confirm")
+        change = AuditLogEntry.objects.get(action="change")
+        assert "level at least 3.5 -> 3" in change.detail and "unchanged" not in change.detail
 
     def test_a_different_tier_is_still_a_conflict(self, admin, tmp_path) -> None:
         from core.models import Override

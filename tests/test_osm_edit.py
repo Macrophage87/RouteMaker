@@ -74,6 +74,9 @@ class FakeOsm:
         self.saved: dict[str, str] = {}
         self.refuse: set[str] = set()
         self.refuse_upload = False
+        # "before": the upload never arrives; "after": it is saved, and the answer is lost.
+        self.lose_upload: str | None = None
+        self.unreadable = False  # changesets answer 503
         self.calls: list[tuple[str, str, bytes, str | None]] = []
 
 
@@ -110,6 +113,11 @@ def osm(tmp_path, monkeypatch):
                     tags = '<tag k="name" v="Corner"/>' + state.extra
                 node = NODE.format(version=state.version, changeset=state.changeset, tags=tags)
                 self._send(200, node)
+            elif "/changeset/555" in self.path and state.unreadable:
+                self._send(503, "")
+            elif self.path.endswith("/changeset/555/download"):
+                made = state.saved.get("way/8001", "") if state.changes else ""
+                self._send(200, f'<osmChange version="0.6"><create>{made}</create></osmChange>')
             elif self.path.endswith("/changeset/555"):
                 open_ = "true" if state.changeset_open else "false"
                 self._send(200, CHANGESET.format(open=open_, count=state.changes))
@@ -147,6 +155,9 @@ def osm(tmp_path, monkeypatch):
                 if state.refuse_upload:
                     self._send(409, "Precondition failed: node 204 has been deleted")
                     return
+                if state.lose_upload == "before":
+                    self.close_connection = True
+                    return
                 # A new path: new nodes get 9001, 9002, ...; the way gets 8001.
                 created = ET.fromstring(body).find("create")
                 answer = []
@@ -160,6 +171,9 @@ def osm(tmp_path, monkeypatch):
                 state.saved["way/8001"] = ET.tostring(way, encoding="unicode")
                 answer.append(f'<way old_id="{way.get("id")}" new_id="8001" new_version="1"/>')
                 state.changes += len(answer)
+                if state.lose_upload == "after":
+                    self.close_connection = True
+                    return
                 self._send(200, f'<diffResult version="0.6">{"".join(answer)}</diffResult>')
                 return
             state.token_form = parse_qs(body.decode())
@@ -1363,6 +1377,59 @@ def test_an_answer_naming_no_way_still_records_the_upload(osm, tmp_path, monkeyp
     assert osm_edit.main(["upload", str(path), "--approved"]) == 3
     assert json.loads((tmp_path / "path.uploaded.json").read_text())["id"] is None
     assert osm_edit.main(["upload", str(path), "--approved"]) == 1
+
+
+def _posts(osm) -> int:
+    return sum(1 for method, *_ in osm.calls if method == "POST")
+
+
+def test_a_new_path_whose_answer_was_lost_is_read_back(osm, tmp_path, capsys):
+    osm.lose_upload = "after"
+    assert osm_edit.main(["upload", str(_new_path(tmp_path)), "--approved"]) == 0
+    assert json.loads((tmp_path / "path.uploaded.json").read_text())["id"] == 8001
+    out = capsys.readouterr()
+    assert "Uploaded: " in out.out and "Not uploaded" not in out.err
+
+
+def test_a_new_path_that_could_not_be_read_back_is_not_sent_again(osm, tmp_path, capsys):
+    osm.lose_upload, osm.unreadable = "after", True
+    path = str(_new_path(tmp_path))
+    assert osm_edit.main(["upload", path, "--approved"]) == 3
+    assert "Not uploaded" not in capsys.readouterr().err
+    # Still unreadable: nothing is sent.
+    assert osm_edit.main(["upload", path, "--approved"]) == 3
+    assert _posts(osm) == 1
+    osm.unreadable = False
+    assert osm_edit.main(["upload", path, "--approved"]) == 0
+    assert _posts(osm) == 1
+    assert json.loads((tmp_path / "path.uploaded.json").read_text())["id"] == 8001
+
+
+def test_a_new_path_that_never_arrived_goes_up_on_a_rerun(osm, tmp_path, capsys):
+    osm.lose_upload = "before"
+    path = str(_new_path(tmp_path))
+    assert osm_edit.main(["upload", path, "--approved"]) == 1
+    assert "Not uploaded" in capsys.readouterr().err
+    osm.lose_upload = None
+    assert osm_edit.main(["upload", path, "--approved"]) == 0
+    assert _posts(osm) == 2
+
+
+def test_a_short_path_already_mapped_between_its_ends_is_refused(osm, tmp_path, capsys):
+    # Too short for any drawn point to be clear of both ends.
+    edit = json.loads(_new_path(tmp_path).read_text())
+    line = [[39.0, -77.0], [39.0001, -77.0001], [39.0002, -77.0]]
+    edit["points"] = [line[1]]
+    osm.area = (
+        '<osm version="0.6"><node id="205" lat="39.0" lon="-77.0"/>'
+        '<node id="9" lat="39.0001" lon="-77.0001"/><node id="204" lat="39.0002" lon="-77.0"/>'
+        '<way id="7"><nd ref="204"/><nd ref="9"/><nd ref="205"/><tag k="highway" v="path"/></way>'
+        "</osm>"
+    )
+    assert "way 7" in osm_edit._mapped_problem(edit, line)
+    # A path that takes another line between the same two nodes is a new one.
+    line[1] = edit["points"][0] = [39.0001, 0.0003 - 77]
+    assert osm_edit._mapped_problem(edit, line) is None
 
 
 def test_apply_and_check_take_a_new_path(osm, tmp_path, capsys):

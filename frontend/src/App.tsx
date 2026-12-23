@@ -14,7 +14,8 @@ const RoadInfoDialog = later(() => import("./RoadInfoDialog.tsx").then((m) => m.
 import { GoSpotDialog, type SpotRequest } from "./GoSpotDialog.tsx";
 import { routeSpotAt, routeSpotToleranceM } from "./lib/routeSpot.ts";
 import { MapTools } from "./MapTools.tsx";
-import { ReachSheet } from "./ReachSheet.tsx";
+// The rings, on first use (the first-load budget); the sheet itself, below, opens at once.
+const ReachSheet = later(() => import("./ReachSheet.tsx").then((m) => m.ReachSheet));
 import { REACH_DEFAULT, reachFromHash, type ReachView } from "./lib/reach.ts";
 import { t } from "./lib/i18n.ts";
 import { APP_VERSION, versionShort } from "./lib/appVersion.ts";
@@ -44,7 +45,7 @@ import {
   type RailStatus,
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
-import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, insideCoverage, setCoverageRings, type LonLat } from "./lib/geo.ts";
+import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, type LonLat } from "./lib/geo.ts";
 import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
@@ -52,7 +53,7 @@ import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
-import { keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
+import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -145,7 +146,7 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, hillsWords, offersParty, partyOf, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
@@ -164,7 +165,7 @@ import { movePoint, planEdits, travelSaid, type Snapshot as PlanSnapshot } from 
 import { mapWhen } from "./lib/rideTime.ts";
 import { registerStressProtocol } from "./lib/stressProtocol.ts";
 import { corridorStress } from "./lib/corridorStore.ts";
-import { refreshStressTiles } from "./lib/mapStyle.ts";
+import { OPENING_ZOOM, refreshStressTiles } from "./lib/mapStyle.ts";
 import * as maplibregl from "maplibre-gl";
 import {
   FINDING_LOCATION,
@@ -205,7 +206,7 @@ import {
   withWork,
   type FavoritePlace,
 } from "./lib/favoritePlaces.ts";
-import { BottomBar } from "./Sidebar.tsx";
+import { BottomBar, SheetFrame } from "./Sidebar.tsx";
 import {
   copyText,
   COPY_LINK_DONE,
@@ -514,6 +515,7 @@ const OPEN_AT = atFromHash(window.location.hash);
 // Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
 // areas, so it neither opens on DC nor holds the spot outside its pan limits.
 restoreAreas();
+holdLinked(OPEN_AT ? [OPEN_AT, ...initialPlan.points] : initialPlan.points);
 const OPEN_NEAR = OPEN_AT ? null : readLastSpot();
 // A shared route's link (v0.7.0, "share the identical route"; lib/sharedRoutes.ts): the exact line it names is
 // read before the link's first plan is answered, so the line opens unchanged rather than planned again.
@@ -1883,6 +1885,7 @@ export function App() {
       setGroupSecret(linked ?? newRideSecret());
       ownSecrets.current!.forget();
       editedFrom.current = null;
+      if (!own) forgetOpenRoute();
       setConfirmedKm(null);
       // Another plan: undo does not reach back into the one before it.
       history.current.clear();
@@ -1897,6 +1900,8 @@ export function App() {
       setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
       // And its start or end asked for exactly where it is (`ex`, 2026-12-14), on the same pairs, before they are drawn.
       VIA_MARKS.markExact(plan.points, plan.exact);
+      // Its points stay where they are, at a station too.
+      plan.points.forEach((point) => wayInKept.current.add(lonLatKey(point)));
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -2730,7 +2735,7 @@ export function App() {
   // A point at a station's way in moves to the one quickest to ride to (lib/stationWayIn.ts; Stephen 2026-10-20 at
   // Shady Grove: "Somehow it missed one of the metro entrances"): asked once for each point and where its leg comes
   // from, with a bike only, never during a ride. The moves of one change are one edit and one sentence, so Undo puts
-  // them back. Kept as they are: the plan's points when the page opened (a link, a saved plan), an elevator the
+  // them back. Kept as they are: the points of a plan opened (a link, a saved plan, a file), an elevator the
   // rider tapped, and a way in a move left (so an Undo of it stands).
   const wayInAsked = useRef(new Set<string>());
   const wayInKept = useRef(new Set<string>(initialPlan.points.map(lonLatKey)));
@@ -2744,7 +2749,7 @@ export function App() {
     });
     if (asking.length === 0) return;
     const asked = points;
-    void Promise.all(asking.map((check) => requestNearest(check.from, wayInPlaces(check), preset, dials))).then((results) => {
+    void Promise.all(asking.map((check) => requestNearest(check.from, wayInPlaces(check), preset, planDials))).then((results) => {
       // Only onto the plan as it was asked about: a later edit has its own question.
       const current = pointsRef.current;
       if (ridingNow.current || rideRef.current.preset !== preset || current.length !== asked.length || current.some((p, i) => p !== asked[i])) {
@@ -2942,7 +2947,8 @@ export function App() {
         stations: RAIL_STATIONS,
         closedReason: (station) => closedReason(station, { metro: true, marc: false }, railClosures),
         onFoot: () => endsOnFoot(ride.preset),
-        request: (from, places) => requestNearest(from, places, ride.preset, ride.dials),
+        // With what the plan adds to its request (planDials): the rider's speed and closure choices.
+        request: (from, places) => requestNearest(from, places, ride.preset, planDialsNow.current),
         route: nearestRoute.current,
       });
       if (outcome.fix) {
@@ -3849,7 +3855,7 @@ export function App() {
     orderingRef.current = true;
     setOrdering(true);
     announce(FINDING_ORDER_SAID);
-    const result = await requestStopOrder(stops.points, ride.preset, ride.dials);
+    const result = await requestStopOrder(stops.points, ride.preset, planDialsNow.current);
     orderingRef.current = false;
     setOrdering(false);
     const now = rideRef.current;
@@ -3898,6 +3904,7 @@ export function App() {
     const opened = plan.points.slice(0, MAX_POINTS);
     const kinds = importedKinds(plan.pointNames, opened.length);
     VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names);
+    opened.forEach((point) => wayInKept.current.add(lonLatKey(point)));
     // A file is a new plan: the notes of the one before do not come with it (Undo brings them back, notesCleared).
     notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
     setNotes([]);
@@ -4603,6 +4610,7 @@ export function App() {
     // The kept plan carries its own Mass Ride ride size (keptPlanKey): the route was chosen for it.
     const hash = kept.plan;
     if (window.location.hash !== hash) {
+      forgetOpenRoute();
       ownHashOpen.current = true;
       window.location.hash = hash;
     }
@@ -4674,13 +4682,22 @@ export function App() {
   const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true } | null>(null);
   const [myRoutesVersion, setMyRoutesVersion] = useState(0);
   // The saved route on screen (opened from My routes, or saved last): in Plan, saved again under its own name it
-  // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a shared route or Clear forget it.
+  // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a link, a kept or shared route or Clear forget it.
   const openSavedRoute = useRef<OpenSaved | null>(null);
   // A fixed saved route's line (the owner, 2026-11-10), while it is the route shown: a ride on it is never re-routed
   // (lib/rideTrip.ts fixedRide), off it the way back. Matched by the line's own array, which no re-plan reuses.
   const fixedLine = useRef<RouteResponse["geometry"]["coordinates"] | null>(null);
   // The assistant's draft on screen, if one was opened (lib/drafts.ts).
   const draftOpen = useRef<OpenDraft | null>(null);
+  // Counts the routes and files opened, so a file read late does not open over the plan opened after it.
+  const opens = useRef(0);
+  /** Another plan opened in its place: the next save is a new saved route. */
+  const forgetOpenRoute = () => {
+    opens.current += 1;
+    openSavedRoute.current = null;
+    draftOpen.current = null;
+    fixedLine.current = null;
+  };
   // A full account's question (FullAccountDialog): the save waiting on it, sent again with make_room on Delete.
   const [roomAsk, setRoomAsk] = useState<{ propose: RoomProposal; body: SaveBody; name: string } | null>(null);
   // After a save (here, or after a full account's Delete): the route on screen is that saved route in Plan, and saved
@@ -4752,10 +4769,10 @@ export function App() {
     const pressed = why !== "open";
     if (pressed && closureChecking.current) return;
     if (pressed) closureChecking.current = true;
-    // At the plan's ride time (its When), with the closures it routes through anyway (v0.7.0).
+    // At the plan's ride time (its When or Leave at; Start ride is now), with the closures it routes through anyway (v0.7.0).
     // Go, and Start ride from either view, check only the closures known to be on (v0.9.1, lib/dials.ts closuresNow).
     const nowOnly = !!planDials.closuresNow || why === "ride";
-    const found = await checkClosures(origin, line, fetch, { when: planDials.when, bypass: planDials.closureBypass, nowOnly }).finally(() => {
+    const found = await checkClosures(origin, line, fetch, { when: planDials.when, startAt: why === "ride" ? undefined : planDials.startAt, bypass: planDials.closureBypass, nowOnly }).finally(() => {
       if (pressed) closureChecking.current = false;
     });
     if (!found || found.closures.length === 0) {
@@ -4796,6 +4813,7 @@ export function App() {
       retry();
       return;
     }
+    const asked = pointsRef.current;
     const stretches = closedStretches(pending.line, pending.closures, pending.index);
     announce(t("Finding a way round the closures."));
     const detours = await Promise.all(
@@ -4812,6 +4830,10 @@ export function App() {
         return result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null;
       }),
     );
+    // Onto the plan it was asked for alone: not one changed or opened meanwhile (a fitting round's points are the
+    // file's own). The file is checked again on its next download or ride.
+    const now = pointsRef.current;
+    if (rideRef.current.imported !== file || (now !== asked && now !== importBase.current?.points)) return;
     const failed = detours.filter((d) => d === null).length;
     announce(reroutedSaid(stretches.length, failed));
     if (failed === stretches.length) return;
@@ -4834,6 +4856,8 @@ export function App() {
     const { matched: _snapped, ...unsnapped } = file;
     const next: ImportedPlan = { ...unsnapped, verbatim: { text: null, track }, reference: track.map(([lon, lat]) => [lon, lat] as LonLat) };
     commit(kept, { ...rideRef.current, imported: next });
+    // Planned at once, as an opened file is: one press, no Update route after it.
+    setRouteAsk((n) => n + 1);
     pending.afterGpx?.(track);
   };
   // Check a route's Use this way (CheckRoute.tsx, the owner's pick 2026-11-13): the calmer way goes into the file's
@@ -5273,6 +5297,7 @@ export function App() {
     const plan = choice ? withGpxChoice(asOpened, choice) : asOpened;
     // Another file is not the saved route on screen (a saved file reopened sets it again, openSaved).
     openSavedRoute.current = null;
+    opens.current += 1;
     openImported(plan);
     if (plan.verbatim && check) void checkThen("open", plan.verbatim.track, true, () => {});
   };
@@ -5285,6 +5310,7 @@ export function App() {
   }, [route]);
   // My routes: open as saved (the line unchanged), or export.
   const openSaved = (saved: Pick<SavedRoute, "name" | "source" | "distance_m" | "line" | "inputs" | "answer" | "gpx" | "tags" | "fixed"> & { id?: number | string; draft_until?: string | null }, said = saved.fixed ? OPENED_FIXED_SAID(saved.name) : OPENED_SAID(saved.name), check = true) => {
+    const opening = (opens.current += 1);
     // A choice from Load route's popup is for a file picked there, not a saved route.
     gpxChoice.current = null;
     // Nor are the last saved route's quiet requests, not yet sent, this one's.
@@ -5311,6 +5337,7 @@ export function App() {
       // The link's own plan (the same points) is answered by that line too while the file is read.
       keepShown();
       void readGpx(new Blob([saved.gpx])).then((outcome) => {
+        if (opening !== opens.current) return;
         if (!outcome.ok) {
           announce(outcome.message);
           return;
@@ -7990,6 +8017,8 @@ export function App() {
                 [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD],
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
+              // A spot link's place, now known to be off this map: the map opens as usual.
+              if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
             }
           });
@@ -8768,7 +8797,7 @@ export function App() {
                 // Snapping an opened track (lib/gpxMatch.ts) opens the plan along the snapped line: one edit, like the file.
                 ...(mode === "go" ? {} : {
                   match: {
-                    preset, trailsOff: trailsAreOff(preset, dials), assist: dials.assist === true, easyMtb: easyMtbOn(preset, dials), when: dials.when ?? null, onMatched: openImported,
+                    preset, trailsOff: trailsAreOff(preset, dials), assist: dials.assist === true, easyMtb: easyMtbOn(preset, dials), mtbLevel: fitTrailLevel(preset, dials), when: dials.when ?? null, onMatched: openImported,
                     ...(importBase.current && !importEdited ? { exact: importBase.current.exact === true, offer: iceUndo.current !== null, onExact: setFollowExact } : {}),
                   },
                 }),
@@ -8823,22 +8852,24 @@ export function App() {
                 signInAvailable: me.sign_in,
               }}
             />
-            <ReachSheet
-              open={view === "reach" && !goMode && !riding}
-              onBack={sheetNav.back}
-              backLabel={sheetNav.backLabel("reach")}
-              getMap={getMap}
-              mapReady={mapReady}
-              points={points}
-              loop={loopVias}
-              preset={preset}
-              dials={dials}
-              runPaceKmh={paceKmh(runPace)}
-              view={reachView}
-              onView={setReachView}
-              home={myGo.home?.point ?? null}
-              onRideSettings={(opener) => openView("ride", opener, true)}
-            />
+            <SheetFrame id="sheet-reach" title={SHEET_TITLES.reach} open={view === "reach" && !goMode && !riding} onBack={sheetNav.back} backLabel={sheetNav.backLabel("reach")}>
+              <Once when={view === "reach"}>
+                <ReachSheet
+                  open={view === "reach" && !goMode && !riding}
+                  getMap={getMap}
+                  mapReady={mapReady}
+                  points={points}
+                  loop={loopVias}
+                  preset={preset}
+                  dials={dials}
+                  runPaceKmh={paceKmh(runPace)}
+                  view={reachView}
+                  onView={setReachView}
+                  home={myGo.home?.point ?? null}
+                  onRideSettings={(opener) => openView("ride", opener, true)}
+                />
+              </Once>
+            </SheetFrame>
             <NearestSheet nav={sheetNav}>
               <NearestFinder {...nearestProps} folded={false} />
             </NearestSheet>

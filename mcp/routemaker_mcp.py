@@ -1790,6 +1790,9 @@ def plan_fragment(
         parts.append(f"targetmi={dials['target_distance_m'] / METRES_PER_MILE:.1f}")
     if dials.get("loop"):
         parts.append("loop=1")
+    # Out and back (planHash.ts `outback`): the same way back.
+    if sent.get("out_and_back"):
+        parts.append("outback=1")
     if sent.get("bike"):
         parts.append(f"bike={sent['bike']}")
         if sent["bike"] == "ebike" and sent.get("ending") == "outside_dock":
@@ -1801,6 +1804,8 @@ def plan_fragment(
         parts.append(f"prefer={sent['mtb_preferred']}")
     if preset == "mass-ride" and sent.get("ride_size"):
         parts.append(f"riders={sent['ride_size']}")
+    if sent.get("party"):
+        parts.append(f"party={sent['party']}")
     return "#" + "&".join(parts)
 
 
@@ -1820,6 +1825,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
         "trailsOff": bool(dials.get("trails_off")),
         "loop": bool(dials.get("loop")),
     }
+    if sent.get("out_and_back"):
+        kept["outAndBack"] = True
     if dials.get("easy_mtb"):
         kept["easyMtb"] = True
     # The page's fitDials keeps it on `PAVED_PRESETS` alone.
@@ -1835,6 +1842,7 @@ def page_dials(dials: dict, sent: dict) -> dict:
         "mtbLevel": sent.get("mtb_level"),
         "mtbPreferred": sent.get("mtb_preferred"),
         "rideSize": sent.get("ride_size"),
+        "party": sent.get("party"),
         "waitWeight": half_step(sent["wait_weight"], 1)
         if sent.get("wait_weight") and half_step(sent["wait_weight"], 1) > 1
         else None,
@@ -1848,6 +1856,12 @@ def page_dials(dials: dict, sent: dict) -> dict:
 
 
 PRESET_ALIASES = {"kids": "novice"}  # planHash.ts PRESET_ALIASES
+# The ride types planned from the docks as they are now (core/presets.py BIKESHARE_PRESETS): the
+# site refuses a departure time on them.
+DOCK_PRESETS = frozenset({"bikeshare", "rebalance"})
+# Those that take a party, and its most riders (dials.ts offersParty; core/bikeshare.py PARTY_MAX).
+PARTY_PRESETS = DOCK_PRESETS | {"bikeshare-transit"}
+PARTY_MAX = 8
 # presets.ts AVOID_GRAVEL_BECOMES: the ride types an old Avoid gravel link turns into Road Bike.
 AVOID_GRAVEL_BECOMES = ("default", "fast", "gravel", "mountain-goat")
 STRESS_DEFAULT_AT = 70  # dials.ts: the stress slider's Default
@@ -1946,7 +1960,8 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
 
     points = [point for point in fragment_points(params) if inside_coverage(point)]
     points = points[:MAX_POINTS]  # the page opens the first MAX_POINTS too
-    if len(points) < 2:
+    # A Rebalance Ride's link holds its start alone.
+    if len(points) < (1 if one("preset") == "rebalance" else 2):
         raise ToolError("that link holds no route (it needs at least a start and an end)")
     vias = sorted(
         int(i)
@@ -1998,12 +2013,17 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "wait_weight": weight("waits", 1),
         "sharp_turn_weight": weight("sharpturns", 0),
         "loop": one("loop") == "1",
+        # Not on Run, as the page reads it (dials.ts fitDials).
+        "out_and_back": one("outback") == "1" and preset != "run",
         "bike": one("bike") if one("bike") in ("classic", "ebike") else None,
         "ending": "outside_dock" if one("ending") == "outside" else None,
         "mtb_level": number("level"),
         "mtb_preferred": number("prefer"),
         "ride_size": (None if number("riders") is None else min(2000, max(100, number("riders")))),
     }
+    # How many ride together on share bikes, 2 to 8, as the page reads it (dials.ts fitParty).
+    party = number("party") if preset in PARTY_PRESETS else None
+    options["party"] = min(PARTY_MAX, party) if party is not None and party >= 2 else None
     # The trail level as the page reads it (dials.ts fitTrailLevel): Mountain Bike's 0 to 4,
     # elsewhere 2 to 4 beside Easy MTB trails, never with Paved only.
     level = options["mtb_level"]
@@ -3105,6 +3125,15 @@ def _way_kind(entry: dict) -> str:
     )
 
 
+def _leg_ends(plan: Plan) -> list[int]:
+    """The answer's `leg_ends`, where they fit the plan's points: one a point after the first,
+    and on a loop whose last point is not its first, one more for the leg back; else none."""
+    ends = plan.answer.get("leg_ends") or []
+    legs = len(plan.points) - 1
+    fits = len(ends) == legs or (plan.answer.get("loop") and len(ends) == legs + 1)
+    return list(ends) if fits else []
+
+
 def point_ways(plan: Plan) -> list[dict]:
     """Where the route takes each point the planner set (the start, each stop and via point,
     the finish): `set_at` as sent, `rides_at` where the route reaches it (its leg's end on the
@@ -3117,9 +3146,8 @@ def point_ways(plan: Plan) -> list[dict]:
     is left out."""
     stretches = _stretches(plan.answer)
     line = plan.line if plan.answer.get("geometry") else []
-    ends = plan.answer.get("leg_ends") or []
-    legs = len(plan.points) - (0 if plan.answer.get("loop") else 1)
-    if not stretches or len(line) < 2 or len(ends) != legs:
+    ends = _leg_ends(plan)
+    if not stretches or len(line) < 2 or not ends:
         return []
     cum = [0.0]
     for p, q in itertools.pairwise(line):
@@ -3963,10 +3991,10 @@ def _resampled_lonlat(line: list, step_mi: float = 0.02) -> list[tuple[float, fl
 
 def _points_along(plan: Plan) -> list[tuple[int, float]]:
     """Each stop or via point and the metres along the route where it is reached (the end of
-    its leg, `leg_ends`), on the answer's own scale."""
-    ends = plan.answer.get("leg_ends") or []
+    its leg, `leg_ends`), on the answer's own scale; a loop's last point is a stop too."""
+    ends = _leg_ends(plan)
     line = plan.line
-    if len(ends) != len(plan.points) - 1 or len(line) < 2:
+    if not ends or len(line) < 2:
         return []
     cum = [0.0]
     for p, q in zip(line, line[1:], strict=False):
@@ -4095,6 +4123,12 @@ def route_closures(plan: Plan) -> dict:
     cells = _route_cells(flat_route)
     total_mi = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
     scale = total_mi / cum[-1] if total_mi and cum and cum[-1] else 1.0
+    # Each stretch of the route on a closure, by its id: the closure's own row has the first alone.
+    ridden: dict[object, list[tuple[float, float]]] = {}
+    for p in zones.get("on_route") or []:
+        if p.get("from_m") is not None and p.get("to_m") is not None:
+            ridden.setdefault(p.get("id"), []).append((p["from_m"], p["to_m"]))
+    stretches: dict[tuple, list[tuple[float, float]]] = {}
     for row in zones.get("closures") or []:
         if row.get("effect") == "possible":
             # A permit or planned work on the map round the route: it may close the road (or
@@ -4117,14 +4151,30 @@ def route_closures(plan: Plan) -> dict:
             continue
         key = (_closure_id(row), row.get("effect"))
         kept = rows.setdefault(key, _closure_row(row))
-        if row.get("from_m") is not None and row.get("to_m") is not None:
-            a = round(row["from_m"] / METRES_PER_MILE, 1)
-            b = round(row["to_m"] / METRES_PER_MILE, 1)
+        passed = ridden.get(row.get("id"), [])
+        if not passed and row.get("from_m") is not None and row.get("to_m") is not None:
+            passed = [(row["from_m"], row["to_m"])]
+        for from_m, to_m in passed:
+            a = round(from_m / METRES_PER_MILE, 1)
+            b = round(to_m / METRES_PER_MILE, 1)
             kept["from_mi"] = min(kept.get("from_mi", a), a)
             kept["to_mi"] = max(kept.get("to_mi", b), b)
+            stretches.setdefault(key, []).append((from_m, to_m))
             # A blocked bike lane leaves the road open: listed, not warned about.
             if row["effect"] == "on_route" and row.get("kind") != "lane":
-                spans.append((row["from_m"], row["to_m"], key))
+                spans.append((from_m, to_m, key))
+    for key, passed in stretches.items():
+        # Ridden in stretches apart: each is given, as the road between them is open.
+        apart: list[list[float]] = []
+        for from_m, to_m in sorted(passed):
+            if apart and from_m <= apart[-1][1] + ON_CLOSURE_M:
+                apart[-1][1] = max(apart[-1][1], to_m)
+            else:
+                apart.append([from_m, to_m])
+        if len(apart) > 1:
+            rows[key]["stretches_mi"] = [
+                [round(a / METRES_PER_MILE, 1), round(b / METRES_PER_MILE, 1)] for a, b in apart
+            ]
     notices = [_notice_row(n) for n in zones.get("notices") or [] if isinstance(n, dict)]
     if not rows and not notices and not potential:
         return {}
@@ -4613,7 +4663,8 @@ def leg_rows(plan: Plan) -> list[dict]:
             cuts.append(metres / METRES_PER_MILE)
             stops.append(index)
     cuts.append(total_mi)
-    stops.append(len(plan.points) - 1)
+    # A loop's last leg ends back at the start.
+    stops.append(0 if len(along) == len(plan.points) - 1 else len(plan.points) - 1)
     if len(cuts) <= 2:
         return []
     clock = _clock(answer)
@@ -7507,8 +7558,9 @@ TOOLS = [
             "Light and weather for riding a draft at a time: whether it is dark at the start"
             " and the finish (civil dawn and dusk, as the app's Dawn and Dusk), the arrival"
             " time at the draft's pace, and within 48 hours the National Weather Service"
-            " alerts along the route and the first place rain is forecast as the rider gets"
-            " there. For a commute, try the times the rider could leave. Times are New York's."
+            " alerts along the route and the first place rain, a thunderstorm or a gale is"
+            " forecast as the rider gets there. For a commute, try the times the rider could"
+            " leave. Times are New York's."
         ),
         "inputSchema": {
             "type": "object",
@@ -9032,6 +9084,7 @@ class Server:
                 {**found, "candidates": None},
                 check,
                 sent,
+                names=dict(first.names),
                 details=dict(first.details),
             )
             draft_id = self.drafts.put(
@@ -9076,7 +9129,11 @@ class Server:
         straight = sum(haversine_mi(a, b) for a, b in itertools.pairwise(plan.points))
         if straight > WHY_MAX_MI or not call.time_for_another_plan():
             return None
-        direct_options = {"when": options.get("when"), "loop": False}
+        direct_options = {
+            "when": options.get("when"),
+            "depart_at": options.get("depart_at"),
+            "loop": False,
+        }
         try:
             direct = self._plan(call, plan.points, plan.vias, "fast", direct_options, None)
         except ToolError:
@@ -9324,7 +9381,8 @@ class Server:
         self, call: Call, points, vias, preset, options, limit, rounds, trim_spurs=True, first=None
     ):
         """The plan through the points (or `first`, one already planned through them), with
-        Metro fixes and spurs trimmed as asked, and notes on what was done."""
+        Metro fixes and spurs trimmed as asked, notes on what was done, and the plan's options:
+        a station put in moves the stops' marks (names, icons, exact points)."""
         notes: list[str] = []
         call.report(0, rounds + 1, "planning the route")
         plan = first or self._plan(call, points, vias, preset, options, limit)
@@ -9392,7 +9450,14 @@ class Server:
             # and short spurs"): it moves to where the spur leaves the road and is planned again.
             new_points, new_vias, moved = pruned
             call.report(rounds + 1, rounds + 2, "planning again without out-and-backs")
-            again = self._plan(call, new_points, new_vias, preset, current, limit)
+            try:
+                again = self._plan(call, new_points, new_vias, preset, current, limit)
+            except Cancelled:
+                raise
+            except ToolError as error:
+                # The plan already made stands, as after a Metro fix.
+                notes.append(f"taking out an out-and-back failed ({error}); kept the plan")
+                return plan, notes, current
             if again.answer["distance_m"] < plan.answer["distance_m"] and (
                 again.check is None
                 or again.check["miles_over_limit"] <= plan.check["miles_over_limit"]
@@ -9409,7 +9474,7 @@ class Server:
                     " shorter). Plan again with trim_spurs false to keep them where they were."
                 )
                 plan = again
-        return plan, notes
+        return plan, notes, current
 
     # gpx_route
     def gpx_route(self, args: dict, call: Call) -> dict:
@@ -9734,7 +9799,7 @@ class Server:
             details = dict(options.get("stop_details") or {})
             plan = Plan(list(points), list(vias), preset, answer, check, sent, names, details)
             return self._draft(plan, options, limit, [], name, ride_key=ride_key)
-        plan, notes = self._plan_and_fix(call, points, vias, preset, options, limit, 0)
+        plan, notes, options = self._plan_and_fix(call, points, vias, preset, options, limit, 0)
         return self._draft(plan, options, limit, notes, name, ride_key=ride_key)
 
     # my_routes
@@ -9940,15 +10005,19 @@ class Server:
             except ToolError as error:
                 out["weather"] = {"checked": False, "why": str(error)}
             else:
-                rain = found.get("rain")
-                if isinstance(rain, dict) and isinstance(rain.get("index"), int):
-                    route_mi = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
-                    rain = {
-                        "at_mi": round(route_mi * rain["index"] / max(1, len(asked) - 1), 1),
-                        "starts": eastern(now + timedelta(seconds=rain.get("starts_in_s") or 0)),
-                        "inches_in_15_min": rain.get("inches"),
-                        "heavy": bool(rain.get("heavy")),
+                route_mi = (plan.answer.get("distance_m") or 0.0) / METRES_PER_MILE
+
+                def placed(key: str, **said) -> dict | None:
+                    row = found.get(key)
+                    if not isinstance(row, dict) or not isinstance(row.get("index"), int):
+                        return None
+                    return {
+                        "at_mi": round(route_mi * row["index"] / max(1, len(asked) - 1), 1),
+                        "starts": eastern(now + timedelta(seconds=row.get("starts_in_s") or 0)),
+                        **{name: row.get(field) for name, field in said.items()},
                     }
+
+                rain = placed("rain", inches_in_15_min="inches", heavy="heavy", snow="snow")
                 keys = ("event", "severity", "onset", "ends", "area", "instruction", "url")
                 out["weather"] = {
                     "checked": True,
@@ -9956,8 +10025,10 @@ class Server:
                         {k: a.get(k) for k in keys if a.get(k)} for a in found.get("alerts") or []
                     ],
                     "first_rain": rain,
+                    "first_thunderstorm": placed("storm", hail="hail"),
+                    "first_gale": placed("gale", gust_mph="gust_mph"),
                     "unchecked": found.get("unchecked") or [],
-                    "source": "National Weather Service alerts; Open-Meteo (NOAA HRRR) rain",
+                    "source": "National Weather Service alerts; Open-Meteo (NOAA HRRR) forecast",
                 }
         return out
 
@@ -10042,8 +10113,13 @@ class Server:
                 "sharp_turn_weight",
             )
             if preset != "run":
-                # A riding speed is no running pace: the run starts at Run's own.
-                kept = (*kept, "cycling_speed_kmh")
+                # A riding speed is no running pace: the run starts at Run's own. Nor does Run
+                # come back the same way.
+                kept = (*kept, "cycling_speed_kmh", "out_and_back")
+            if preset not in DOCK_PRESETS:
+                kept = (*kept, "depart_at")
+            if preset in PARTY_PRESETS:
+                kept = (*kept, "party")
             if preset in EASY_MTB_PRESETS:
                 kept = (*kept, "easy_mtb")
                 # A harder trail level beside it (the Surface setting) stays with it.
@@ -10159,7 +10235,7 @@ class Server:
             asked = {**options, "candidates": True, "corridors": True}
             first = self._plan(call, points, vias, preset, asked, limit)
             alternatives = self._alternatives(first, options, limit)
-        revised, notes = self._plan_and_fix(
+        revised, notes, options = self._plan_and_fix(
             call, points, vias, preset, options, limit, rounds, trim, first=first
         )
         out = self._draft(
@@ -10266,7 +10342,7 @@ class Server:
             alternatives = self._alternatives(first, options, limit)
         thinking = THINK.set(think)
         try:
-            plan, notes = self._plan_and_fix(
+            plan, notes, options = self._plan_and_fix(
                 call, points, vias, preset, options, limit, rounds, trim, first=first
             )
         except NoCalmer:

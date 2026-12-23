@@ -746,7 +746,9 @@ def _own_context(fn):
 
 
 def _skipped_for_time() -> None:
-    """A check left out because too little of the budget was left for it: counted as a
+    """A check left out because too little of the budget was left for it, or a read of the
+    segment table that failed (its names, walks or notes are then missing), or a road look-up
+    of a router that is down (`beside_roads`, `street_front`): counted as a
     failed router call, so the plan answered without it is not kept in the answer cache
     (`core.route_cache.keepable`)."""
     timing.record_call(0.0, True)
@@ -2939,6 +2941,15 @@ def _twin_timed_out(variant: str) -> bool:
         return True
     _twin_timeouts[variant] = (count, now)
     return False
+
+
+def _twin_unanswered(variant: str, error: RouterUnavailable) -> None:
+    """Remember that twin `variant`'s router did not answer: down at once where it could not be
+    reached, and where it was only slow at the second timeout in a row (`_twin_timed_out`)."""
+    if not isinstance(error, RouterTimedOut):
+        _mark_twin(variant, False)
+    elif not _twin_timed_out(variant):
+        logger.warning("the %s router timed out; this request alone falls back", variant)
 
 
 def _mark_twin(variant: str, ok: bool) -> None:
@@ -5369,14 +5380,13 @@ def straight_leg(a, b, speed_kmh: float, heights=None) -> dict:
 
 
 def samples_along(a, b, interval_m: float) -> list[tuple[float, float]]:
-    """Points every `interval_m` along the straight line `a`-`b`, its ends included: where a
-    router's leg has its elevations (`elevation_interval`)."""
+    """Points every `interval_m` along the straight line `a`-`b`, and its end: where a router's
+    leg has its elevations (`elevation_interval`) and `grade_profile` places them."""
     metres = haversine(Point(*a), Point(*b))
-    steps = max(1, round(metres / interval_m)) if interval_m else 1
-    return [
-        (a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps)
-        for i in range(steps + 1)
-    ]
+    # A last step under a centimetre is rounding, not a sample of its own.
+    steps = max(1, math.ceil((metres - 0.01) / interval_m)) if interval_m else 1
+    shares = [i * interval_m / metres for i in range(steps)] if steps > 1 else [0.0]
+    return [(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s) for s in [*shares, 1.0]]
 
 
 def _heights(variant: str, line: list, deadline: Deadline) -> list | None:
@@ -5758,6 +5768,7 @@ def trail_level_spans(leg_runs: list, pieces: list[Piece]) -> list[dict]:
         traits = mtb.way_traits([p.way_id for p in pieces])
     except Exception:  # noqa: BLE001 - a route is answered without its trail levels
         logger.warning("the trail levels could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     # An unrated mountain-bike trail is level 0 (Stephen, 2026-11-07: "on unrated, give that a
     # color too"); an ordinary path or road has none.
@@ -5812,6 +5823,7 @@ def walk_spans(leg_runs: list, pieces: list[Piece]) -> list[tuple[float, float]]
             walking = {row[0] for row in cursor.fetchall()}
     except Exception:  # noqa: BLE001 - a route is answered without its walk notes
         logger.warning("the walk-your-bike ways could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     if not walking:
         return []
@@ -5926,6 +5938,7 @@ def _tagged_button_ways(ways: list[int]) -> frozenset[int] | None:
         raise
     except Exception:  # noqa: BLE001 - a route is timed without the map's beg buttons
         logger.warning("the button-operated crossings could not be read", exc_info=True)
+        _skipped_for_time()
         return None
 
 
@@ -6567,6 +6580,7 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
             return names
     except Exception:  # noqa: BLE001 - the description says "path" without them
         logger.warning("the street-side names of unnamed ways could not be read", exc_info=True)
+        _skipped_for_time()
         return {}
 
 
@@ -6593,6 +6607,7 @@ def way_blazes_of(pieces: list[Piece]) -> dict[int, str]:
             return {int(way): str(blaze) for way, blaze, count in cursor.fetchall() if count == 1}
     except Exception:  # noqa: BLE001 - the directions show no blaze without them
         logger.warning("the trails' blaze colors could not be read", exc_info=True)
+        _skipped_for_time()
         return {}
 
 
@@ -6637,6 +6652,7 @@ def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> 
             }
     except Exception:  # noqa: BLE001 - the description says "path" without them
         logger.warning("the unnamed blazed ways could not be read", exc_info=True)
+        _skipped_for_time()
         return {}
 
 
@@ -8349,7 +8365,9 @@ def _worth_first(
     own_read = read(own)
     if own_read is None:
         return own
-    options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
+    # The own route by its trip: `_fit_target` hands it back in a tuple of its own.
+    longer = [o for o in past if o[0] is not own[0]]
+    options = ([fit] if fit is not None else []) + longer + [own]
     middle: tuple | None = None
 
     def weigh() -> tuple:
@@ -8803,6 +8821,7 @@ def not_public_ends(pieces: list[Piece], leg_runs: list, count: int) -> list[dic
             closed = {int(row[0]) for row in cursor.fetchall()}
     except Exception:  # noqa: BLE001 - a route is answered without its end notes
         logger.warning("the not-public end roads could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     return [
         {"index": index, "reason": "not_public", "note": t(NOT_PUBLIC_NOTE)}
@@ -11040,10 +11059,7 @@ def _plan(
                 # failure is remembered for WEEKEND_FAILURE_TTL_S.
                 if variant not in TWIN_VARIANTS:
                     raise
-                if not isinstance(error, RouterTimedOut):
-                    _mark_twin(variant, False)
-                elif not _twin_timed_out(variant):
-                    logger.warning("the %s router timed out; this plan alone falls back", variant)
+                _twin_unanswered(variant, error)
                 if weekend_beside:
                     raise
                 fallback = twin_fallback(variant)
@@ -12464,7 +12480,7 @@ def _plan(
     if easy_held and easy_info is not None and trip is not easy_trip:
         again = easy_mtb.reread(trip, variant, trace_costing, deadline, traces, easy_asked)
         if again is not None:
-            easy_info.update({**again, "rounds": easy_info.get("rounds", 0)})
+            easy_info.update(easy_mtb.read_again(easy_info, again))
 
     timing.step("avoid")
     # A long calm plan searched in legs of its own answers in the plan's legs: the
@@ -13158,6 +13174,9 @@ def _plan(
                 # What was planned, not what was asked: Mass Ride is always trails-off.
                 "trails_off": trails_off or preset.variant == Variant.NO_TRAIL.value,
                 "easy_mtb": bool(easy_asked),
+                # Level 0 (no MTB trails) is planned as `mtb_done`.
+                "mtb_level": 0 if dials.mtb_done else dials.mtb_level,
+                "mtb_preferred": dials.mtb_preferred,
                 "target_distance_m": int(target_m) if target_m else None,
                 # Echoed wherever given: the hills price weighs a climb by it at every
                 # setting (`HillPrice`), not only the top's effort model (review 2026-12-02,
@@ -13356,39 +13375,27 @@ def _plan(
     )
     # What the start's pass rule cut and why (`pass_walk_start`); null where it cut nothing.
     answered["start_cut"] = start_cut
-    if start_cut is not None and mtb_level_held and mtb_info is not None:
+    cut_short = start_cut is not None or pass_walk is not None
+    if cut_short and mtb_level_held and mtb_info is not None:
         # Mountain Bike's figures are the route's as ridden (round 10; r9 panel 2026-12-11,
-        # Mountain Bike 1: `mtb.lts4_m` said 339 m of a route cut to 242 m). Read from the
-        # trace the answer just made of the route as cut; kept as they were where it cannot.
+        # Mountain Bike 1: `mtb.lts4_m` said 339 m of a route cut to 242 m), whichever end was
+        # cut. Read from the trace the answer just made of the route as cut; kept as they were
+        # where it cannot. Easy MTB trails' the same way.
         again = mtb.reread(
             trip, variant, trace_costing, when, deadline, traces, dials.mtb_level,
             dials.mtb_preferred,
         )  # fmt: skip
         if again is not None:
             mtb_info.update({**again, "limited": mtb_info.get("limited")})
+    if cut_short and easy_held and easy_info is not None:
+        again = easy_mtb.reread(trip, variant, trace_costing, deadline, traces, easy_asked)
+        if again is not None:
+            easy_info.update(easy_mtb.read_again(easy_info, again))
     # The pass that rule weighed, taken or not, and why not (`refused`); null where the route
     # never comes back past its start.
     answered["start_pass"] = start_pass or None
     # The same for the end's pass (`pass_walk_end`).
     answered["end_pass"] = end_pass or None
-    # The trip with its walk-ins: `distance_m` and `duration_s` are the ride's own (the app's
-    # moving time and pace), so a ride cut short for a walk read quicker than the trip is
-    # (round 10: 11.7 min beside a 3.8 min walk). Null where nothing is walked.
-    walks = [walk for walk in (answered["walk_in"] or {}).values() if walk]
-    answered["door_to_door"] = (
-        {
-            "distance_m": round(
-                answered["distance_m"] + sum(float(w["distance_m"]) for w in walks), 1
-            ),
-            "duration_s": round(
-                answered["duration_s"] + sum(float(w["duration_s"]) for w in walks), 1
-            ),
-            "walk_m": round(sum(float(w["distance_m"]) for w in walks), 1),
-            "walk_s": round(sum(float(w["duration_s"]) for w in walks), 1),
-        }
-        if walks
-        else None
-    )
     timing.step("walk_in")
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)
@@ -13514,6 +13521,21 @@ def _plan(
         )  # fmt: skip
 
     _with_mtb(body, mtb_info, easy_info, trip)
+    # The trip with its walk-ins: `distance_m` and `duration_s` are the ride's own (the app's
+    # moving time and pace), so a ride cut short for a walk read quicker than the trip is
+    # (round 10: 11.7 min beside a 3.8 min walk). Null where nothing is walked. Read
+    # once the ride has its own time, the slower sidewalks and singletrack in it.
+    walks = [walk for walk in (body["walk_in"] or {}).values() if walk]
+    body["door_to_door"] = (
+        {
+            "distance_m": round(body["distance_m"] + sum(float(w["distance_m"]) for w in walks), 1),
+            "duration_s": round(body["duration_s"] + sum(float(w["duration_s"]) for w in walks), 1),
+            "walk_m": round(sum(float(w["distance_m"]) for w in walks), 1),
+            "walk_s": round(sum(float(w["duration_s"]) for w in walks), 1),
+        }
+        if walks
+        else None
+    )
     body["avoid_search"] = avoid_info
     body["avoid_alternate"] = None
     if avoid_list:

@@ -2568,6 +2568,12 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
   `shapes.txt`, a bus, or Metro on its typical timetable is drawn straight from stop to stop, as
   before. A schedule built before this keeps working, with straight lines, until the next refresh.
 
+- Riders board only where the feed lets them on and get off only where it lets them off
+  (`pickup_type` and `drop_off_type` 1 in `stop_times.txt`: most commuter bus stops are one or the
+  other). A stop with neither (a rail yard) is left out, and so are the routes systems.json
+  `skip_routes` names (Fairfax Connector's test routes). A schedule built before 2026-12-23 keeps
+  working, with every stop taken as both, until the next build.
+
 **More systems (2026-12-18).** The owner: rail "if they allow bikes and have reasonable headways",
 and "Do all the busses too". systems.json now also lists LocalLink (MDOT MTA), Ride On, Fairfax
 Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_routes` takes the
@@ -2611,6 +2617,10 @@ timetable; check each before building, and update systems.json's `feed.url` wher
 - Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
   Ride On, GRTC and WATA (each inside the 45 days).
 - A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
+- LeeTran (Fort Myers): leegov.com now sends its zip to leefl.gov, which refuses the cloud (403 on
+  2026-12-23) and may refuse the script at home too. Then open <https://www.leefl.gov/leetran/gtfs> in a
+  browser and save the zip as `leetran-gtfs.zip` in the feeds folder before building. The last copy we
+  could read (the Mobility Database's, from April 2026) ended 2026-11-18.
 
 A system whose timetable has run out drops from the map's transit layer and from plans on its last
 day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
@@ -4844,7 +4854,9 @@ read from `.env`, which holds every secret the stack has. The image is
 `curlimages/curl`, pinned by digest, which carries curl, tar, sha256sum and cut;
 no sudo is needed, only the docker group. Both directories must exist first
 (`prepare_data_root.sh` makes them; Docker would make a missing one as root).
-From the repository root:
+From the repository root, with `-e RM_COVERAGE_AREAS=<the .env's areas>` added where the
+deployment serves more than the home area (the script holds every area's boxes, and refuses a
+name it does not know):
 
 ```sh
 docker run --rm -u 10001:10001 -e DATA_ROOT=<DATA_ROOT> \
@@ -6512,12 +6524,16 @@ failure to write one is a warning in the log and never fails the rebuild.
   count it unmatched), plus `drifted` rows whose way is present but no longer
   looks like the one the row was written for. The log line is "override
   re-match: N rows, ...". A row typed into the admin has no fingerprint and can
-  only fail. Since hunt D1 (2026-11-08) a present way is also judged by length
+  only fail. A row set by hand (the road panel, Review, the re-rate agent, the admin) on a
+  way a file also rated applies to that way as it is now, split or merged; the file's
+  fingerprint serves only to find the way where its id is gone. A row set in the road panel,
+  Review or by the agent also stores the way's own line as it was then: it stays on a merged
+  way (`drifted`) and reaches the new pieces of a split one (`rematched`). Since hunt D1 (2026-11-08) a present way is also judged by length
   (`rematch.drift`): OSM keeps one id when it splits or merges a way, so a way
   much shorter than the stored line (a split) takes the row onto the new pieces
   along the rest of its line too (`rematched`, or `drifted` on its own piece where
   they cannot be found), and a way much longer (a merge) does not take the row at
-  all (`failed`: re-point it), except an access row that closes the way to
+  all (`failed`: re-point it), except a row set by hand, an access row that closes the way to
   bicycles (330) and a stress row at LTS 4 or Avoid, which warn of the road
   rather than vouch for it. The curated speed limits (`fixtures/speed/`) and bike lanes
   (`fixtures/bike_lanes/`) follow the same rules for each row that stores a
@@ -6821,7 +6837,8 @@ unmeasured (`src/core/feed_sense.py`).
    records in a layer fails the read (`more than 2000 records`), keeping the last good copy.
 6. A segment that cannot be placed (Photon finds no street, or Valhalla's route between the
    cross streets leaves the named street) is shown as text with its link, never guessed;
-   it is looked for again after 6 hours.
+   it is looked for again after 6 hours. Where Photon, the router or the database did not answer,
+   it is looked for again at the next refresh (two in a row stop that refresh's look-ups).
 
 Closures follow the ride time (the When setting); with Plan's Leave at (v0.27.0, #1239: `depart_at`
 on a bike plan, not Bikeshare or Rebalance Ride) they are those in force at that start. Go
@@ -6857,7 +6874,7 @@ out.
 1. `python scripts/ddot_advisories.py watch --days 45` lists the dated advisories on every
    DDOT advisories page changed in that time whose link is not yet in the file's `seen`.
    It first prints a `CHECK:` line for each hand-kept date due a look: a guessed last day
-   (`"end_estimated": true`) within 30 days, this file, the Purple Line's or Fairfax's park alerts' not updated in 45
+   (`"end_estimated": true`) within 30 days or past (until the entry is changed or removed), this file, the Purple Line's or Fairfax's park alerts' not updated in 45
    days, and the deer schedules' assumed season (14 days ahead) or last night (30 days ahead).
 2. Read each one (the link is the release, PDF or Word). For a closure, add an entry:
    `id`, `project`, `page` (the advisories page, which the card links), `advisory` (the
@@ -7123,7 +7140,13 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   `a:SOURCE:HASH:n` are matched by their line): entered with the page's days (the last at most
   `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
   moved on at each read of the page's current text while it lists it (to the end of the region's
-  tomorrow); ended at the first read that does not. A page that cannot be read, or whose current
+  tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
+  read that does not, but none of a page's are ended on the day one of its closures is first not
+  placed, or first not read on the map (it may be the live one, worded anew). A C&O, Anne Arundel
+  or NOVA Parks page without its own layout counts as not read; one that lists nothing closed is
+  read. One longer than 6.2 mi
+  (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
+  the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not
   moved on until Claude reads the page"), changes nothing, so an undated closure lapses by itself
   by the end of the next day at most. One a person ends (the road panel's list) is not entered
@@ -7299,7 +7322,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
-  is tried again the next night, three times at most.
+  is tried again the next night, after three failures behind the others (the run line says how
+  many: "failed 3 times or more"). An outage, a refused sign-in or a rate limit is not counted
+  against the road.
 - **The week's line.** Monday's run line ends with it ("Re-rated N roads this week: M moved a
   level or more, ..."), and `manage.py rerate_drafts` prints it with the week's drafts.
 - **Keeping them through a map update.** A beta map update replaces the override table and the
@@ -8238,7 +8263,9 @@ running one and a wedged one. Let it finish, stop it, or clear it with
 schema becomes live again, each variant's `previous` tiles become `current`,
 and the settings rows name the build being served again. It is dry by default —
 run with no arguments it prints the build each variant would go back to and
-changes nothing — and `--confirm` is what performs it.
+changes nothing — and `--confirm` is what performs it. It then builds the offline
+region packs of the map put back, so phones stop fetching the withdrawn map's; if that
+fails it says so, and `build_offline_packs` does it.
 
 ```sh
 docker compose exec -T rebuild ./manage.py rollback_rebuild            # what would happen
@@ -10865,8 +10892,8 @@ The safety dump is the last resort.
 running, for a build id a rebuild would not write, when any graph lacks its `tiles.tar`
 or already serves the build, when `staging.segment` is missing or empty, when
 `--overrides-read-at` is not a UTC time in the past, and outside `rebuild`; `--confirm`
-also refuses while access overrides approved after `--overrides-read-at` are missing from
-the build, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
+also refuses while overrides approved after `--overrides-read-at` are missing from
+the build, or ones changed or deleted since (read from the audit log; not a note or walkers a file changed alone) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
 edits made after that time (from v0.4.0, the stress editor), as a rebuild does for edits
 made while it ran, that check gives way to the re-apply; the scripts pass the dump's
 time.
@@ -11050,7 +11077,8 @@ box stops with no result (the command often shows as failed with exit 143 first)
 start the box, the launcher waits 10 minutes and runs itself again with `--no-send` and
 the same options, up to N more times. If the spot request has started the box again by
 itself meanwhile, the re-run takes it as it is and still stops it at the end; if S3
-cannot be read, it does not carry on. It never adds `--refire`: the
+cannot be read, it does not carry on. A `--refire` (or `--fresh`) you gave is kept until
+the box has been given the run, then never added again: the
 rebuild job the reclaim interrupted is still `doing` in the box's database, and
 `box-rebuild.sh` puts it back (`unwedge_job`) so it resumes from its checkpoints.
 `--refire` would forget that job (it clears `fire.done` and `job` in the run's state on
@@ -11325,7 +11353,8 @@ box with `--beta-bundle`: after the rebuild it stages the beta's usual data bund
 and database, the parts BETA-RUNBOOK's "New data only" takes) with
 `scripts/beta/ship-data.sh`, from the box's own copy, so it holds exactly what a bundle
 made here would (no accounts, person columns blanked), checks that every graph in it is
-the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last.
+the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
+(`launch.sh --beta` stops the box only once they are there, or after 4 hours).
 That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
 remembers the flag. If the bundle cannot be made, the run says so and goes on: home's
 result never waits on the beta's, and that run then has no bundle for the beta.
@@ -11564,6 +11593,9 @@ Python 3.11 or later, standard library only.
   passes), and the changeset must be closed holding exactly the upload's changes. A failure, or a check
   that could not run, exits 3 with what differs.
   `python3 scripts/osm_edit.py check edit.json` runs it again later.
+- **A new path whose answer never came** (a timeout) is looked up in its own changeset before
+  the tool says whether it went in. Where OSM cannot say yet it exits 3 with the changeset's
+  address, and the same command later looks there again before it sends anything.
 
 ## Off-grid way back: the offline road network
 

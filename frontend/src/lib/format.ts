@@ -52,19 +52,34 @@ export function both(us: string, metric: string): string {
   return metricFirst() ? `${metric} (${us})` : `${us} (${metric})`;
 }
 
+const US_UNIT = "mi|ft|mph|miles?|millas?|feet|pies|calm mi|ميل|قدم";
+const METRIC_UNIT = "km|m|km\\/h|metros?|calm km|كم|متر";
+/**
+ * A figure or a range in one unit, then its twin in brackets. A range's words are the language's own ("0.4 à 1.2 mi",
+ * "от 0.4 до 1.2 mi", "0.4〜1.2 mi（"), so any short word is taken that the twin repeats.
+ */
+const pairRe = (first: string, second: string) => {
+  const n = "[+-]?\\d[\\d.,]*";
+  return new RegExp(`((?:(\\p{L}+ ?)|(?<![\\w.,]))${n}(?:( ?[^\\s\\d().,:;]{1,6} ?)${n})?) ?(${first})( ?[(（])(\\2${n}(?:\\3${n})?) ?(${second})([)）])`, "gu");
+};
+const PAIR_RE = pairRe(US_UNIT, METRIC_UNIT);
+const METRIC_PAIR_RE = pairRe(METRIC_UNIT, US_UNIT);
+const turned = (_all: string, a: string, _lead: string, joiner: string | undefined, aUnit: string, open: string, b: string, bUnit: string, close: string) => {
+  // "Route 29 and 1.2 mi (1.9 km)" is no range: its twin has one figure, so only the last one turns.
+  const from = joiner && !b.includes(joiner) ? a.lastIndexOf(joiner) + joiner.length : 0;
+  return `${a.slice(0, from)}${b} ${bUnit}${open}${a.slice(from)} ${aUnit}${close}`;
+};
+
 /**
  * Words written elsewhere (the API's descriptions and road facts) with a US figure and its metric in brackets,
  * turned round in metric mode: "1.1 to 1.8 mi (1.7 to 2.9 km)" to "1.7 to 2.9 km (1.1 to 1.8 mi)", "12 mph
  * (19 km/h)" to "19 km/h (12 mph)", "300 ft (91 m)" to "91 m (300 ft)". As written in US mode.
  */
-const PAIR_RE = /((?<![\w.,])[+-]?\d[\d.,]*(?: (?:to|a|–|-) [+-]?\d[\d.,]*)?) (mi|ft|mph|miles?|millas?|feet|pies|calm mi) \(([+-]?\d[\d.,]*(?: (?:to|a|–|-) [+-]?\d[\d.,]*)?) (km|m|km\/h|metros?|calm km)\)/g;
 export function unitsFirst(text: string): string {
   if (!text) return text;
   // Back the other way in US mode, for words kept while metric was chosen (a route saved then).
-  if (!metricFirst()) return text.replace(METRIC_PAIR_RE, (_all, metric: string, metricUnit: string, us: string, usUnit: string) => `${us} ${usUnit} (${metric} ${metricUnit})`);
-  return text.replace(PAIR_RE, (_all, us: string, usUnit: string, metric: string, metricUnit: string) => `${metric} ${metricUnit} (${us} ${usUnit})`);
+  return text.replace(metricFirst() ? PAIR_RE : METRIC_PAIR_RE, turned);
 }
-const METRIC_PAIR_RE = /((?<![\w.,])[+-]?\d[\d.,]*(?: (?:to|a|–|-) [+-]?\d[\d.,]*)?) (km|m|km\/h|metros?|calm km) \(([+-]?\d[\d.,]*(?: (?:to|a|–|-) [+-]?\d[\d.,]*)?) (mi|ft|mph|miles?|millas?|feet|pies|calm mi)\)/g;
 
 /**
  * An API answer with every sentence in it turned round as `unitsFirst` does (a planned route, a road's facts), so
@@ -105,8 +120,8 @@ export function unitsFirstDeep<T>(value: T): T {
 }
 const TURNED_METRIC = new WeakMap<object, object>();
 const TURNED_US = new WeakMap<object, object>();
-const PAIR_TEST = /\d (?:mi|ft|mph|miles?|millas?|feet|pies|calm mi) \(/;
-const METRIC_PAIR_TEST = /\d (?:km|m|km\/h|metros?|calm km) \(\S/;
+const PAIR_TEST = new RegExp(`\\d (?:${US_UNIT}) ?[(（]`);
+const METRIC_PAIR_TEST = new RegExp(`\\d (?:${METRIC_UNIT}) ?[(（]\\S`);
 
 function usable(value: number): boolean {
   return Number.isFinite(value) && value >= 0;

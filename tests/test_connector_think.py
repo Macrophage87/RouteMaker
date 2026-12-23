@@ -133,8 +133,8 @@ class TestThink:
 
         def fixed(self, *args, **kwargs):
             # As a Metro fix or a spur trim does: a plan made again, with no look.
-            plan_, notes = real(self, *args, **kwargs)
-            return dataclasses.replace(plan_, answer=dict(plan_.answer)), notes
+            plan_, *rest = real(self, *args, **kwargs)
+            return dataclasses.replace(plan_, answer=dict(plan_.answer)), *rest
 
         token = tokens_for()[1]["access_token"]
         plan(token, think=True)

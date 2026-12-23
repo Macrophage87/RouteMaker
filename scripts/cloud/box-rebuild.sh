@@ -338,8 +338,6 @@ fi
 # database and fire under the first. The lock goes when this process ends.
 lock_file="${work%/*}/.box-rebuild.lock"
 holder_file="${work%/*}/.box-rebuild.run"
-# The run whose restore the database holds.
-db_run_file="${work%/*}/.box-rebuild.db"
 if [ "$preflight_only" = 1 ]; then
 	: # a test below: it never takes the lock
 elif exec 9>"$lock_file" && ! flock -n 9; then
@@ -564,6 +562,29 @@ env_value() { sed -n "s/^$1=//p" "$build_dir/.env" | tail -n1; }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
 manifest_file="$work/in/MANIFEST.txt"
 manifest() { sed -n "s/^$1=//p" "$manifest_file" | tail -n1; }
+
+# Whose data the data root and its database hold: the box has one of each, shared by its runs.
+# A run carried on or refired after another used the box unpacks, restores and builds again from
+# its own inputs, as a new run does (what it had built there is gone). One already exported
+# has only its upload left, which reads none of it.
+data_owner_file="$data_root/.cloud-run"
+# The run's name alone, on a box last used before that record: read until this one is written.
+older_owner_file="${work%/*}/.box-rebuild.db"
+claim_data() { echo "$url" | $SUDO tee "$data_owner_file" >/dev/null && rm -f "$older_owner_file"; }
+data_owner=$(cat "$data_owner_file" 2>/dev/null || sed "s|^|${url%/*}/|" "$older_owner_file" 2>/dev/null || true)
+data_replaced=0
+if [ -n "$data_owner" ] && [ "$data_owner" != "$url" ] && ! done_already export &&
+	{ done_already data || done_already restore || done_already fire; }; then
+	data_replaced=1
+fi
+if [ "$data_replaced" = 1 ] && [ "$preflight_only" = 0 ]; then
+	note "$data_root and its database hold another run's data ($data_owner); this run unpacks, restores and builds again from its own inputs"
+	for x in data restore census fire wait after beta failed; do rm -f "$state/$x.done"; done
+	rm -f "$state/job" "$state/fired-before" "$state/fresh-wanted" "$state/failed-after-swap"
+	for f in reference.tar elevation.tar extracts.tar "$(manifest backup 2>/dev/null || true)"; do
+		[ -f "$work/in/$f" ] || rm -f "$state/fetch.done"
+	done
+fi
 G=1073741824
 # Size, used and free bytes of the volume a path is on (its nearest folder that exists).
 DF=${CLOUD_DF:-df}
@@ -771,21 +792,18 @@ started=$(cat "$state/commit" 2>/dev/null || true)
 	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
 sf_pass
 
-# One database serves every run on the box, and each restore replaces it. So a run that has not
-# restored stops while another's build may be only here, and one whose database a later run
-# replaced stops rather than build or export that run's map as its own.
+# One database serves every run on the box, and each restore replaces it. So a run that is to
+# restore (a new one, or one whose data a later run replaced) stops while another's build may be
+# only here.
 sf_test "the box's database is free for this run"
-db_run=$(cat "$db_run_file" 2>/dev/null || true)
-if ! done_already restore; then
+if [ "$data_replaced" = 1 ] || ! done_already restore; then
 	for other in "${work%/*}"/*/; do
 		other=$(basename "$other")
 		[ "$other" != "$run" ] && built_not_sent "$other" || continue
 		# Not exported, and its database replaced since: nothing is left to save.
-		[ -e "${work%/*}/$other/state/export.done" ] || [ "${db_run:-$other}" = "$other" ] || continue
+		[ -e "${work%/*}/$other/state/export.done" ] || [ "${data_owner##*/}" = "$other" ] || [ -z "$data_owner" ] || continue
 		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
 	done
-elif [ "${db_run:-$run}" != "$run" ] && ! done_already export; then
-	die "run $db_run has replaced this run's database. Send the inputs to a new run name, or remove $state to start this run again"
 fi
 sf_pass
 
@@ -796,7 +814,7 @@ early_paths=$(early_prune_paths)
 freed=0
 if [ -n "$early_paths" ]; then
 	mapfile -t early_list <<<"$early_paths"
-	freed=$($SUDO du -scb -- "${early_list[@]}" 2>/dev/null | tail -n1 | cut -f1)
+	freed=$($SUDO du -scb -- "${early_list[@]}" 2>/dev/null | tail -n1 | cut -f1) || true
 	[[ "$freed" =~ ^[0-9]+$ ]] || freed=0
 fi
 # What step prune-early frees counts: it runs before the fetch.
@@ -982,6 +1000,8 @@ fi
 
 # --- prune-early -------------------------------------------------------------------------
 step prune-early
+# The graphs below may be another run's: from here on the data root is this one's.
+if [ -d "$data_root" ] && ! done_already data; then claim_data; fi
 # The served set's size, before its graphs go: the rebuild's gate reserves it (tiles.py).
 if graphs_go && [ -d "$data_root/tiles" ]; then
 	set_bytes=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_bytes=0
@@ -1171,6 +1191,7 @@ step data
 if ! done_already data; then
 	note "preparing $data_root and unpacking the inputs"
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
+	claim_data
 	for part in reference elevation extracts; do
 		$SUDO rm -rf "${data_root:?}/$part"
 		$SUDO tar -C "$data_root" --numeric-owner -xf "$work/in/$part.tar"
@@ -1374,7 +1395,6 @@ step restore
 if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
-	echo "$run" >"$db_run_file"
 	$SUDO rm -rf "${data_root:?}/postgres"
 	# The earlier runs' graphs went at step prune-early; prepare_data_root.sh puts
 	# tiles/<variant>/current back.
@@ -1834,7 +1854,7 @@ step export
 # --- export ------------------------------------------------------------------------------
 # The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
 # before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
-# --notes, once notes/notes.done is too), so everything else goes into out/ before it. A failed
+# --beta or --notes, once the bundle or notes/notes.done is too), so everything else goes into out/ before it. A failed
 # or late one is a warning.
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-10800}))
@@ -2002,6 +2022,8 @@ upload_fail() {
 if ! done_already upload; then
 	note "uploading to $url/out/ ($(du -sh "$work/out" | cut -f1))"
 	"$AWS" s3 rm "$url/out/SHA256SUMS" >/dev/null 2>&1 || true
+	# An earlier bundle's manifest goes before the result is up: launch.sh takes one for this run's.
+	[ "$beta_bundle" = 0 ] || "$AWS" s3 rm "$url/beta/MANIFEST.txt" >/dev/null 2>&1 || true
 	retry3 "$AWS" s3 cp "$work/out/" "$url/out/" --recursive --exclude SHA256SUMS --only-show-errors ||
 		upload_fail "the build to $url/out/"
 	retry3 "$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors ||

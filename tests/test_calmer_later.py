@@ -22,7 +22,7 @@ from test_route_api import (  # noqa: F401 - fixtures
     standard_router,
 )
 
-from core import api, calmer_later, parallel, presets, ratelimit, refine, routing
+from core import api, calmer_later, parallel, presets, ratelimit, refine, route_cache, routing
 
 db = pytest.mark.django_db
 TIMED_OUT = {"rate": 1.0, "rounds": 1, "excluded": 0, "limited": "time"}
@@ -162,6 +162,48 @@ class TestThePlan:
         token = plan_asking(client, HTTP_X_CALMER_LATER="1").json()["calm_search"]["later"]
         run_look(held_threads)
         assert client.get(f"/api/route/calmer/{token}").json() == {"state": "none", "route": None}
+
+    def test_the_same_trip_asked_again_keeps_the_look_under_way(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        held_threads,
+        monkeypatch,
+        settings,
+    ) -> None:
+        """A long trip's answer is kept two minutes: a reload is given it with the look still
+        running for it, which the reload does not stop."""
+        settings.ROUTE_CACHE_TTL_S = route_cache.TTL_S
+        route_cache.clear()
+        router(standard_router())
+        real = routing.plan_onward
+        made: list = []
+
+        def plan(*args, **kwargs):
+            made.append(1)
+            answered = real(*args, **kwargs)
+            return {**answered, "calm_search": {**TIMED_OUT, "limited": "span"}}
+
+        monkeypatch.setattr(routing, "plan_onward", plan)
+        first = plan_asking(client, HTTP_X_CALMER_LATER="1").json()["calm_search"]["later"]
+        assert first
+        running = routing._StopWatch(None)
+        monkeypatch.setattr(calmer_later, "_running", {running})
+        again = plan_asking(client, HTTP_X_CALMER_LATER="1").json()["calm_search"]["later"]
+        assert len(made) == 1, "the second is the kept answer"
+        assert again == first and len(held_threads) == 1
+        assert running.cancelled is False
+        # Not for a caller that did not ask, nor once the look has found nothing.
+        assert plan_asking(client).json()["calm_search"]["later"] is None
+        calmer_later.keep(first, {"state": "none"}, routing.clock() + 60)
+        last = plan_asking(client, HTTP_X_CALMER_LATER="1").json()["calm_search"]["later"]
+        assert last is None and len(made) == 1
+        # A plan really made still stops a look on its worker.
+        route_cache.clear()
+        plan_asking(client)
+        assert running.cancelled is True
+        route_cache.clear()
 
     def test_a_calmer_route_found_is_offered_whole(
         self,

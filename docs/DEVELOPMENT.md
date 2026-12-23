@@ -5544,7 +5544,7 @@ router, and no memory limit changed. The frontend reads `mtb.limited` and `easy_
 not `variant`, for its notices; Road Bike's `variant` check (`lib/roadBike.ts`) does not apply.
 Best order (`core.stoporder`) and map matching (`core.map_match`) still use the ride's own graph,
 down its fallback chain where it is not served (`routing._served_variant`); map matching takes
-the ride time and "Easy MTB trails" from the request (`/api/match` `when`, `easy_mtb`).
+the ride time and the trails from the request (`/api/match` `when`, `easy_mtb`, `mtb_level`).
 Tests: `TestWeekendPlannedTwice`, `TestWeekendClosureNear` and `TestWeekendWins` in
 tests/test_route_dials.py; tests/test_presets.py.
 
@@ -9176,7 +9176,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   service day turns over at 3 am.
 - **Waits.** From the next three or four departures (two leaving the same minute count once): if
   every gap is 15 min or less, the wait is half the mean gap. Otherwise (a near pair before a long
-  gap included) the plan takes the next departure, names it and the one after, and returns it as
+  gap, or a first departure more than one gap away, included) the plan takes the next departure, names it and the one after, and returns it as
   `transit.departure`. A routed first ride that misses it moves to the next catchable departure
   (and names the one after that); with none within the hour the option is dropped. Where
   several routes run between two stops, the ride is what boarding the first to come gives (their
@@ -10154,8 +10154,8 @@ intersection list and the agency packet are not built yet.
   type and distance), distance, climb, descent and moving time, the route's warnings (the Avoid notice, the
   traffic-tolerant warning, parks to check before you go), the cue table, and the credits. **The handlebar strip**:
   a 3 by 11 inch page to print at actual size and cut out, the miles at 16 pt, the turn and the road (abbreviated
-  as on a unit's screen, "17th St NW") at 13 pt, a caution's short reason (Avoid-rated, Work zone, Crossing) small
-  under it, no notes on busier, calmer or unpaved stretches. Flagged crossings are notes to a course (the FIT and TCX
+  as on a unit's screen, "17th St NW") at 13 pt, a caution's short reason (Avoid-rated, Work zone, Crossing), a
+  circle's exit ("3rd exit") or the road crossed first small under it, a jog's later turns under the road, no notes on busier, calmer or unpaved stretches. Flagged crossings are notes to a course (the FIT and TCX
   budget can drop them) but a Caution on paper, as Ride says them.
 - **No place is named**, so a Home never is: the name is the ride type and distance, the plan's points Start,
   Stop N and Finish. Credits are `creditLine` (the GPX export's words) in every page's footer and once at the end.

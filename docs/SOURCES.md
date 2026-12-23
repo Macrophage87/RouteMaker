@@ -83,6 +83,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `src/core/geodata/dc-boundary.geojson` (the tiles), are the same bytes
   (`tests/test_mass_tiles.py`). Credit: the line above, on the map, and "District of Columbia
   boundary: © OpenStreetMap contributors (ODbL)." under the Mass Ride legend.
+- Also: **Pennsylvania's and West Virginia's outlines** (OSM relations 162109 and 162068, ODbL),
+  simplified to about 0.01 degrees and drawn in by as much (so the C&O towpath, on Maryland's bank
+  of the Potomac, is in neither), read from Nominatim on 2026-12-23, in
+  `src/core/geodata/states-without-closure-feeds.geojson`: a ride wholly inside them says its closures
+  come only from agency pages (`core.workzones`).
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -2116,9 +2121,10 @@ notice, and say when rain is coming.
   = standing water likely; 0.1 in fallen but dried = dirt trails may be soft. Both cut-offs are our
   default, unmeasured; ET0 runs ahead of puddles in shade and behind on dark pavement in sun.
 - **Snow and ice (v0.36.0, ice-adjusted routes):** the same hourly call adds `snowfall` (new snow in the hour)
-  beside `snow_depth`; with temperature, rain and WMO codes 56/57/66/67 (freezing drizzle and rain) they set the
-  ice level (possible / likely / expected) and the ice card's reasons (`frontend/src/lib/rideWeather.ts`). New snow
-  under 0.1 in is not said; snow on the ground counts from 0.5 in. Our defaults, unmeasured.
+  beside `snow_depth`; rain is `rain` plus `showers`, as `precipitation` counts snow too. With temperature, rain and
+  WMO codes 56/57/66/67 (freezing drizzle and rain) they set the ice level (possible / likely / expected) and the ice
+  card's reasons (`frontend/src/lib/rideWeather.ts`). New snow under 0.1 in is not said; snow on the ground counts
+  from 0.5 in. Our defaults, unmeasured.
 - **Checked, not used:** Pirate Weather (minutely precipitation, needs a key:
   <https://pirateweather.readthedocs.io/en/latest/API/>); Google's minute forecast (experimental,
   paid key: <https://developers.google.com/maps/documentation/weather/minute-forecast>); Weatherbit

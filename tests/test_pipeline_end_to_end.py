@@ -762,6 +762,20 @@ def test_a_downtown_sidewalk_is_barred_to_bicycles_in_every_graph(
     assert drawn[CBD_CYCLE_TRACK_ID] == "road"
 
 
+def test_a_footway_opened_to_its_destination_stays_in_the_no_signal_map(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    """The Zoo's spur: the graph opens it, though its own tags say nothing of bicycles."""
+    from routemaker import zoo
+
+    monkeypatch.setattr(zoo, "spur_ways", lambda: frozenset({SUBURBAN_SIDEWALK_ID}))
+    context, _stored = run_dials_extract(tmp_path)
+    assert context.destination_only == {SUBURBAN_SIDEWALK_ID}
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT osm_way_id FROM {context.staging_schema}.offline_way")
+        assert SUBURBAN_SIDEWALK_ID in {way for (way,) in cursor.fetchall()}
+
+
 def test_singletrack_is_closed_and_the_towpath_is_a_path_either_side_of_lock_21(
     tmp_path, segment_schemas, states
 ) -> None:

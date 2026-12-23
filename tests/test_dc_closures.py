@@ -612,6 +612,22 @@ class TestNps:
         assert dc.notices_along(notices, downtown_east, NOW) == []
         assert all(isinstance(n, dc.Notice) for n in notices)
 
+    @pytest.mark.parametrize(
+        ("place", "near"),
+        [
+            ((-77.0600, 38.9040), True),  # Georgetown
+            ((-77.7300, 39.3240), True),  # Harpers Ferry, across the river
+            ((-78.1780, 39.6980), True),  # Hancock
+            ((-78.7620, 39.6490), True),  # Cumberland
+            ((-77.4105, 39.4143), False),  # Frederick
+            ((-77.7200, 39.6418), False),  # Hagerstown
+        ],
+    )
+    def test_the_canal_parks_notices_are_shown_along_the_whole_towpath(self, place, near) -> None:
+        notice = dc.Notice("nps-1", "nps", "Towpath closed", "", None, "choh")
+        ride = [place, (place[0] + 0.001, place[1])]
+        assert dc.notices_along([notice], ride, NOW) == ([notice] if near else [])
+
     def test_a_district_notice_is_only_on_a_route_that_enters_the_district(self) -> None:
         """Routing hunt 4, C4-3: the District's bounding box takes in Takoma Park, Silver
         Spring and Bethesda, so MPD's and AlertDC's downtown advisories were on rides wholly in
@@ -796,6 +812,54 @@ class TestDailyWindows:
         assert segment.daily is None
         assert wz.active(zone, self.at(14, 12))
         assert segment.end == self.at(16, 5)
+
+
+class TestTimesAsAgenciesWriteThem:
+    def window(self, text: str, posted: date) -> tuple[datetime, datetime | None]:
+        context = dc._Context()
+        dc._window(text, context, posted)
+        return (
+            context.start.astimezone(ZONE).replace(tzinfo=None),
+            context.end and context.end.astimezone(ZONE).replace(tzinfo=None),
+        )
+
+    def test_a_window_across_new_year_posted_after_it_began_last_year(self) -> None:
+        words = "from Monday, December 28 at 6 am through Friday, January 8 at 6 pm"
+        for posted in (date(2026, 12, 20), date(2027, 1, 3)):
+            assert self.window(words, posted) == (
+                datetime(2026, 12, 28, 6),
+                datetime(2027, 1, 8, 18),
+            )
+
+    @pytest.mark.parametrize(
+        ("words", "start", "end"),
+        [
+            ("Friday, November 13 between 4 and 9 p.m.", (16, 0), (21, 0)),
+            ("Friday, November 13 from 6 - 9 pm", (18, 0), (21, 0)),
+            ("Friday, November 13, 6:30–9:15 pm", (18, 30), (21, 15)),
+            ("Friday, November 13 from 9 to 11:30 am", (9, 0), (11, 30)),
+            # Past noon: "11 to 2 pm" begins in the morning, and "9 to 12 pm" too.
+            ("Friday, November 13 from 11 to 2 pm", (11, 0), (14, 0)),
+            ("Friday, November 13 from 9 to 12 pm", (9, 0), (12, 0)),
+            ("Friday, November 13 from 6 am to 9 pm", (6, 0), (21, 0)),
+        ],
+    )
+    def test_one_am_or_pm_for_both_times(self, words, start, end) -> None:
+        got = self.window(words, date(2026, 11, 10))
+        assert got == (datetime(2026, 11, 13, *start), datetime(2026, 11, 13, *end))
+
+    @pytest.mark.parametrize(
+        "words",
+        [
+            "Friday, November 13 at 9 pm",
+            "From November 13 to 9 pm",  # the day of the month, not an hour
+            "Closed from 7th Street to 9 pm on November 13",
+            "Route 5 to 9 pm on November 13",
+        ],
+    )
+    def test_a_number_that_is_no_time_is_not_read_as_one(self, words) -> None:
+        got = self.window(words, date(2026, 11, 10))
+        assert got == (datetime(2026, 11, 13, 21), None)
 
 
 class TestClockChangeNights:

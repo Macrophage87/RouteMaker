@@ -126,6 +126,13 @@ _EARTH_M = 6_371_008.8
 # How near the route a zone's line must lie to be on it, and how much of the zone.
 ALONG_M = 15.0
 ALONG_SHARE = 0.6
+# Or, for a closure ridden only in part, this much of it in one stretch, however long the whole
+# is. That stretch must lie as near as the strip's half width (`HALF_WIDTH_M`): the Capital
+# Crescent Trail runs within `ALONG_M` of the C&O towpath for about 1 mi and is not it.
+ALONG_MIN_M = 100.0
+# A zone ridden in stretches further apart than `ALONG_MIN_M` along the route is one passage a
+# stretch; a second one shorter than this is a street crossing it (our default).
+STRETCH_MIN_M = 40.0
 # A zone's ends are trimmed by this much before it is excluded, so the cross streets
 # at each end stay open; and the half width of the strip excluded either side.
 TRIM_M = 20.0
@@ -1029,8 +1036,9 @@ def along(
     coordinates: Sequence[Sequence[float]], zones: Iterable[Zone], near_m: float = ALONG_M
 ) -> list[Passage]:
     """The zones the route's line (lon, lat pairs, in order) runs along, in route
-    order: at least `ALONG_SHARE` of the zone's trimmed line within `near_m` (`ALONG_M`) of it.
-    A street the route only crosses is not along it."""
+    order, a zone ridden in two stretches as two passages (`_stretches`): at least
+    `ALONG_SHARE` of the zone's trimmed line within `near_m` (`ALONG_M`) of it,
+    or a stretch of it ridden (`_ridden`). A street the route only crosses is not along it."""
     if len(coordinates) < 2:
         return []
     lat0 = coordinates[0][1]
@@ -1051,7 +1059,10 @@ def along(
     found = []
     for zone in zones:
         points = [_xy(lon, lat, lat0) for lon, lat in zone.line]
-        if not any(box[0] <= x <= box[2] and box[1] <= y <= box[3] for x, y in points):
+        # By its box, not its points: a long straight closure may have none near the route.
+        zx = [x for x, _ in points]
+        zy = [y for _, y in points]
+        if max(zx) < box[0] or min(zx) > box[2] or max(zy) < box[1] or min(zy) > box[3]:
             continue
         if _length(points) < 1.0:
             continue
@@ -1062,8 +1073,6 @@ def along(
             continue
         samples = _samples(_trim(points, TRIM_M))
         # Only the route's segments near the zone are measured against.
-        zx = [x for x, _ in points]
-        zy = [y for _, y in points]
         near_box = (min(zx) - near_m, min(zy) - near_m, max(zx) + near_m, max(zy) + near_m)
         if grid is None:
             grid = RouteGrid(coordinates)
@@ -1079,13 +1088,13 @@ def along(
         ]
         if not nearby:
             continue
-        near = []
+        met: list[tuple[float, float]] = []  # each sample's distance off, and metres along
         for s in samples:
             best, at = math.inf, 0.0
             for i in nearby:
                 a, b = route[i], route[i + 1]
                 d = _to_segment(s, a, b)
-                if d < best:
+                if d < best - 0.01:  # a cm, so a road ridden out and back is met on the way out
                     seg = math.dist(a, b)
                     t = (
                         0.0
@@ -1100,11 +1109,52 @@ def along(
                         )
                     )
                     best, at = d, cumulative[i] + t * seg
-            if best <= near_m:
-                near.append(at)
-        if near and len(near) >= ALONG_SHARE * len(samples):
-            found.append(Passage(zone, min(near), max(near)))
+            met.append((best, at))
+        near = [at for off, at in met if off <= near_m]
+        if len(near) < ALONG_SHARE * len(samples):
+            # A straight line between a closure's two ends is not where its road runs: a road
+            # it crosses at a slant is no part of it.
+            near = [] if zone.approximate else _ridden(samples, met, near_m)
+        found += [Passage(zone, start, end) for start, end in _stretches(near)]
     return sorted(found, key=lambda p: (p.from_m, p.zone.zone_id))
+
+
+def _stretches(near: Sequence[float]) -> list[tuple[float, float]]:
+    """The stretches of the route (metres along it, first and last) that `near`, the metres where
+    it meets a zone's samples, fall in: parted where the route is off the zone for more than
+    `ALONG_MIN_M`. The longest is kept whatever its length, the others from `STRETCH_MIN_M`."""
+    out: list[tuple[float, float]] = []
+    for at in sorted(near):
+        if out and at - out[-1][1] <= ALONG_MIN_M:
+            out[-1] = (out[-1][0], at)
+        else:
+            out.append((at, at))
+    longest = max(out, key=lambda s: s[1] - s[0], default=None)
+    return [s for s in out if s == longest or s[1] - s[0] >= STRETCH_MIN_M]
+
+
+def _ridden(
+    samples: Sequence[tuple[float, float]], met: Sequence[tuple[float, float]], near_m: float
+) -> list[float]:
+    """The metres along the route of the zone's samples in its ridden stretches: samples in a
+    row within `near_m` of the route that hold `ALONG_MIN_M` in a row within `HALF_WIDTH_M`.
+    `met` is each sample's (metres off the route, metres along it)."""
+    out: list[float] = []
+    stretch: list[float] = []
+    close_m, longest = 0.0, 0.0
+    for index, (off, at) in enumerate(met):
+        if off > near_m:
+            if longest >= ALONG_MIN_M:
+                out += stretch
+            stretch, close_m, longest = [], 0.0, 0.0
+            continue
+        if stretch and max(off, met[index - 1][0]) <= HALF_WIDTH_M:
+            close_m += math.dist(samples[index - 1], samples[index])
+            longest = max(longest, close_m)
+        else:
+            close_m = 0.0
+        stretch.append(at)
+    return out + stretch if longest >= ALONG_MIN_M else out
 
 
 def _through_area(
@@ -1428,7 +1478,7 @@ class PlanZones:
         return list(seen.values())
 
     def penalties_s(self, passages: Iterable[Passage]) -> float:
-        return sum(p.zone.penalty_s for p in passages)
+        return sum({p.zone.zone_id: p.zone.penalty_s for p in passages}.values())
 
 
 def detour_reach_m(points: Sequence[Sequence[float]], allowed_m: float) -> float:
@@ -1455,7 +1505,13 @@ def _box(
 
 
 def _in_box(zone: Zone, box) -> bool:
-    return any(box[0] <= lon <= box[2] and box[1] <= lat <= box[3] for lon, lat in zone.line)
+    """By the zone's own box: a long straight closure may have no point in `box`."""
+    if not zone.line:
+        return False
+    lons, lats = [p[0] for p in zone.line], [p[1] for p in zone.line]
+    return (
+        max(lons) >= box[0] and min(lons) <= box[2] and max(lats) >= box[1] and min(lats) <= box[3]
+    )
 
 
 def fit_polygons(

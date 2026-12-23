@@ -225,6 +225,11 @@ class PlaceLater(Exception):
     found nor remembered as not found, so a later refresh looks for it again."""
 
 
+# Look-ups in a row that could not be made (Photon, the router or the database down) before the
+# rest wait for the next refresh.
+FAILED_MOST = 2
+
+
 class Places:
     """One source's remembered places: key -> {"line": [[lon, lat], ...] or None, "at"}."""
 
@@ -240,10 +245,15 @@ class Places:
         self.now = now
         self.left = most
         self.out_of_time = out_of_time
+        self.failed = 0  # look-ups in a row that could not be made
 
     def get(self, key: str, find: Callable[[], list | None], minimum: int = 2) -> list | None:
         """The remembered place, else `find()`'s, at least `minimum` points (a line's two;
         a junction's candidates, one); None where none was found."""
+        from django.db import DatabaseError
+
+        from . import geocode, routing
+
         row = self.kept.get(key)
         if row is not None:
             at = rules._when(row.get("at"))
@@ -251,14 +261,17 @@ class Places:
             if row.get("line") or fresh:
                 self.used[key] = row
                 return row.get("line")
-        if self.left <= 0 or self.out_of_time():
+        if self.left <= 0 or self.failed >= FAILED_MOST or self.out_of_time():
             # Past the refresh's budget: not looked for, nor remembered as not found, so the
             # next refresh looks for it.
             return None
         self.left -= 1
         try:
             line = find()
-        except PlaceLater:
+            self.failed = 0
+        except (PlaceLater, geocode.Unavailable, routing.RouterUnavailable, DatabaseError) as error:
+            logger.info("closures: a place is left for later (%s)", type(error).__name__)
+            self.failed += 1
             return None
         except Exception:  # noqa: BLE001 - a place not found is text, never a failed refresh
             logger.info("closures: a place could not be looked up", exc_info=True)
@@ -425,7 +438,9 @@ class DatabasePlacer:
             }
             try:
                 answer = routing._transport(url, payload, TIMEOUT_S)
-            except (routing.RouterUnavailable, routing.RouterRefused):
+            except routing.RouterUnavailable:
+                raise PlaceLater from None
+            except routing.RouterRefused:
                 continue
             legs = (answer.get("trip") or {}).get("legs") or []
             if len(legs) != 1:

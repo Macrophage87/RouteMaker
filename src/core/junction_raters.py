@@ -62,7 +62,7 @@ def near(points: Sequence[tuple[float, float]]) -> tuple[RaterRating, ...]:
 
     if not points:
         return ()
-    from .routing import plan_cursor
+    from .routing import _skipped_for_time, plan_cursor
 
     sql = _NEAR_SQL.format(table=JunctionRater._meta.db_table)
     found: dict[int, RaterRating] = {}
@@ -79,6 +79,7 @@ def near(points: Sequence[tuple[float, float]]) -> tuple[RaterRating, ...]:
                     )
     except DatabaseError:
         logger.warning("the junction ratings could not be read", exc_info=True)
+        _skipped_for_time()
         return ()
     return tuple(found.values())
 

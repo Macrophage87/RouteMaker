@@ -207,11 +207,28 @@ def choh_items(page: str) -> list[Item]:
     return out
 
 
+def choh_page(page: str) -> bool:
+    """Whether `page` is the conditions page, whatever its states: it lists a place's state."""
+    place = _CHOH_PLACE.search(page)
+    return place is not None and _CHOH_STATE.search(page, place.end()) is not None
+
+
 # Anne Arundel: "<div class="zn-alert-list-entry ..."> badge, "<h3 class="zn-title">", body.
 _AA_ENTRY = re.compile(r'<div class="zn-alert-list-entry\b', re.I)
 _AA_BADGE = re.compile(r'<span class="badge[^"]*">(.*?)<', re.S | re.I)
 _AA_TITLE = re.compile(r'<h3 class="zn-title">(.*?)</h3>', re.S | re.I)
 _AA_BODY = re.compile(r'<div class="zn-body">(.*?)</div>', re.S | re.I)
+
+
+_AA_HEADING = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I)
+
+
+def aacounty_page(page: str) -> bool:
+    """Whether `page` is the closings page, entries or none: its own heading."""
+    return any(
+        _text(m.group(1)).lower().startswith("closings, cancellations")
+        for m in _AA_HEADING.finditer(page)
+    )
 
 
 def aacounty_items(page: str) -> list[Item]:

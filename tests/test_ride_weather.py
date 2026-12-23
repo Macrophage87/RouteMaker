@@ -24,7 +24,8 @@ def forecast_doc(count, hours=4):
             "wind_speed_10m": [12.0] * hours,
             "wind_gusts_10m": [25.0] * hours,
             "wind_direction_10m": [315] * hours,
-            "precipitation": [0.0, 0.05, 0.0, 0.0][:hours],
+            "rain": [0.0, 0.03, 0.0, None][:hours],
+            "showers": [0.0, 0.02, None, None][:hours],
             "precipitation_probability": [10, 60, 20, 0][:hours],
             "snow_depth": [0.5] * hours,  # feet
             "snowfall": [0.2] * hours,  # inches (precipitation_unit=inch)
@@ -93,6 +94,16 @@ def test_hours_in_the_pages_names_and_units() -> None:
     # The NWS's WBGT in °F on each hour it covers; none where it has no value.
     assert cell["wbgt_f"] == [86.0, 86.0, 68.0, None]
     assert cell["thunder_pct"] == [None, 15, None, None]
+
+
+def test_snow_is_not_counted_as_rain() -> None:
+    """Open-Meteo's `precipitation` holds snow too, so rain is its rain and showers."""
+    fake = Fake()
+    [cell] = hours(fake).check([(-77.031, 38.901)])["cells"]
+    assert cell["rain_in"] == [0.0, 0.05, 0.0, None]
+    assert "showers_in" not in cell
+    asked = next(u for u in fake.asked if u.startswith(ride_weather.FORECAST_URL))
+    assert "precipitation%2C" not in asked and "%2Crain%2Cshowers%2C" in asked
 
 
 def test_points_are_rounded_and_cells_shared() -> None:
