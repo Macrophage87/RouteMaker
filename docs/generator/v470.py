@@ -69,8 +69,7 @@ R_COMMUTER_BUS = {
     "using": [
         (
             "close in, bus stops show a bus.",
-            "close in, bus stops show a bus. Commuter bus stops, served only at rush hour, are"
-            " violet and show only when fully zoomed in.",
+            "close in, bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.",
             1,
         )
     ],
