@@ -87,6 +87,7 @@ from . import (
     bikeshare_corridors,
     borders,
     bus_lanes,
+    census_setting,
     checkpoint,
     chunks,
     conflation,
@@ -95,6 +96,7 @@ from . import (
     discrepancies,
     elevation,
     extract,
+    forked,
     graph_pool,
     hazard_layer,
     known_roads,
@@ -175,6 +177,17 @@ TRACK_REPORT_NAME = "track-closures.csv"
 # Every unpaved or trail-class way inside a National Park Service unit, closed or left open
 # (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
 NPS_REPORT_NAME = "nps-closures.csv"
+
+
+def shared_values() -> Callable:
+    """`shared(value)`: the first value equal to `value` this table was given, so equal
+    immutable values held per way (a classification's rule and its assumed and sourced
+    inputs) are one object rather than one each (the standing-set lens, 2026-12-22: a
+    rule built by concatenation is a new string on every way). Equal, so nothing that
+    reads them can tell; local to one stage, so the table goes with it (`sys.intern`
+    would keep every value for the worker's life)."""
+    table: dict = {}
+    return lambda value: table.setdefault(value, value)
 
 
 def write_reports(work_dir: Path, files: dict[str, str], what: str) -> None:
@@ -632,6 +645,7 @@ class ReferenceData:
         require_agency_lts: bool = False,
         min_volume_rows: int = 0,
         require_ncr_roads: bool = False,
+        setting_by_way: dict[int, list] | None = None,
     ) -> ReferenceData:
         """Read the three files; with `checked_in_crossings`, refuse a stale copy.
 
@@ -654,6 +668,9 @@ class ReferenceData:
         it the NPS rule reads only OSM's tags for which park roads are open to cars, and a
         road OSM shows gated closes. The weekly task passes it unless `RM_ALLOW_NO_NCR` is set
         (`settings.REBUILD_ALLOW_NO_NCR`).
+
+        `setting_by_way`, the Census counts the rebuild made from its own ways
+        (`pipeline.census_setting`), is taken in place of the installed `setting.json`.
         """
         urban = directory / urban_areas.FILE_NAME
         if not urban.exists():
@@ -771,7 +788,11 @@ class ReferenceData:
                 )
             ),
             agency_signal_list=agency_signals.load(directory / agency_signals.FILE_NAME),
-            setting_by_way=cls.load_setting(directory / setting.FILE_NAME),
+            setting_by_way=(
+                setting_by_way
+                if setting_by_way is not None
+                else cls.load_setting(directory / setting.FILE_NAME)
+            ),
             **dict(
                 zip(
                     ("scenic_features", "scenic_labels"),
@@ -897,6 +918,9 @@ class RebuildContext:
     # Refuse the rebuild without the NPS NCR road data (`nps-roads.json`). False, the default,
     # only warns; the weekly task passes `not settings.REBUILD_ALLOW_NO_NCR` (RM_ALLOW_NO_NCR).
     require_ncr_roads: bool = False
+    # The Census files the rebuild counts its roads' setting from (`pipeline.census_setting`,
+    # `settings.REBUILD_CENSUS_DIR`); None reads the installed `setting.json`.
+    census_dir: Path | None = field(default_factory=lambda: _setting("REBUILD_CENSUS_DIR"))
     staging_schema: str = field(default_factory=lambda: _setting("SEGMENT_SCHEMA_STAGING"))
     tiles_dir: Path = field(default_factory=lambda: _setting("TILES_DIR"))
     elevation_dir: Path = field(default_factory=lambda: _setting("ELEVATION_DIR"))
@@ -926,6 +950,10 @@ class RebuildContext:
             Path(area["outline"]) for area in _setting("COVERAGE_JOINED").values()
         )
     )
+    # The same areas by name, for the census setting's per-area report alone
+    # (`pipeline.census_setting.area_shapes`).
+    joined_by_name: dict = field(default_factory=lambda: dict(_setting("COVERAGE_JOINED")))
+    areas_by_name: dict = field(default_factory=lambda: dict(_setting("COVERAGE_AREAS")))
 
     @property
     def coverage_areas(self) -> tuple[tuple[float, float, float, float], ...]:
@@ -1335,10 +1363,33 @@ class RebuildContext:
             "golf_ways",
             "track_ways",
             "nps_ways",
+            # Read last by VALIDATE_SEGMENTS (the rating sentinels) and APPLY_OVERRIDES.
+            "formula_by_way",
+            "dc_report_rows",
+            "sidewalk_rides",
+            "sidewalk_last_resort",
+            "sidewalk_sidepaths",
+            "sidewalk_links",
+            "no_public_traffic_sidewalks",
+            "calm_road_bike_sidewalks",
+            "street_links",
+            "short_paths_hidden",
+            "short_paths_declutter",
+            "trail_link_sidewalks",
         ):
             setattr(self, name, type(getattr(self, name))())
         self.reference = None
+        self.sidewalk_sets = None
         gc.collect()
+
+    def release_unread(self, *names: str) -> None:
+        """Let go of `names` now, where no later stage reads them: only in the worker
+        (`release_after_classification`), so a test can still read a whole run's context.
+        Each is set to an empty value of its type, as `release_classification` does."""
+        if not self.release_after_classification:
+            return
+        for name in names:
+            setattr(self, name, type(getattr(self, name))())
 
     def require_reference(self) -> ReferenceData:
         if self.reference is None:
@@ -3045,6 +3096,8 @@ def build_handlers(
             return None if context.coverage_polygon is None else str(context.coverage_polygon)
         if name == "SEGMENT_SCHEMA_STAGING":
             return context.staging_schema
+        if name == "REBUILD_CENSUS_DIR":
+            return None if context.census_dir is None else str(context.census_dir)
         if name == "REBUILD_CROSSINGS_FIXTURE":
             return (
                 None if context.checked_in_crossings is None else str(context.checked_in_crossings)
@@ -3416,7 +3469,42 @@ def build_handlers(
         # loop over every border node inside a loop over every variant.
         context.ways_by_id = {way.osm_id: way for way in context.ways}
 
+    def census_setting_now() -> dict[int, list] | None:
+        """People, homes and jobs around each road this rebuild read, from the Census files
+        in `context.census_dir` (`pipeline.census_setting`): every area it builds, from its
+        own fresh extract. None, with a warning on any failure, reads the installed file."""
+        out = context.work_dir / setting.FILE_NAME
+        # Never last run's: the box sends home what is here after the build.
+        out.unlink(missing_ok=True)
+        if context.census_dir is None:
+            return None
+        # The areas are for the per-area report alone: an error there is a warning and the
+        # counts are made without it, never thrown away.
+        try:
+            areas = census_setting.area_shapes(
+                context.coverage_bbox, context.joined_by_name, context.areas_by_name
+            )
+        except Exception:  # noqa: BLE001 - a diagnostic, never a reason to lose the counts
+            logger.warning("census setting: no per-area report, its shapes failed", exc_info=True)
+            areas = ()
+        try:
+            return census_setting.make(
+                context.ways,
+                Path(context.census_dir),
+                states.required_states(),
+                out,
+                areas,
+            )
+        except Exception:  # noqa: BLE001 - a label for riders, never a reason to fail
+            logger.exception(
+                "census setting: not made; the Setting line says urban or rural alone where "
+                "the installed setting.json has no count"
+            )
+            out.unlink(missing_ok=True)
+            return None
+
     def load_reference_data() -> None:
+        counted = census_setting_now()
         # Given the ways, because the crossings fixture resolves by name against
         # the extract. FETCH_EXTRACT runs first for exactly this reason.
         context.reference = ReferenceData.load(
@@ -3426,6 +3514,7 @@ def build_handlers(
             require_agency_lts=context.require_agency_lts,
             min_volume_rows=context.min_volume_rows,
             require_ncr_roads=context.require_ncr_roads,
+            setting_by_way=counted,
         )
 
     def ensure_elevation() -> None:
@@ -3718,6 +3807,16 @@ def build_handlers(
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known
         # because a street is smoothed within its own jurisdiction.
         smoothed_rule: set[int] = set()
+        # Equal values each way's result holds, stored once (`shared_values`).
+        shared = shared_values()
+
+        def shared_parts(result):
+            """`result` holding the table's objects for its rule and assumed inputs."""
+            rule, assumed = shared(result.rule), shared(result.assumed)
+            if rule is result.rule and assumed is result.assumed:
+                return result
+            return replace(result, rule=rule, assumed=assumed)
+
         if context.smooth_volume:
             context.aadt_raw_by_way = dict(context.aadt_by_way)
             context.aadt_by_way, context.smoothing_report = aadt_smoothing.smooth(
@@ -3825,9 +3924,14 @@ def build_handlers(
                 # DDOT's or VDOT's where a count layer reached the way, the
                 # block's only where none did.
                 sources = {**overlaid.sources, "aadt": agency_roads.aadt_source(match)}
-                context.road_attr_sources[way.osm_id] = (
-                    *sorted(sources.items()),
-                    *(("blocks", block) for block in facts.blocks[:MAX_RECORDED_BLOCKS]),
+                context.road_attr_sources[way.osm_id] = shared(
+                    tuple(
+                        shared(pair)
+                        for pair in (
+                            *sorted(sources.items()),
+                            *(("blocks", block) for block in facts.blocks[:MAX_RECORDED_BLOCKS]),
+                        )
+                    )
                 )
                 if overlaid.disagreements:
                     context.road_disagreements[way.osm_id] = overlaid.disagreements
@@ -3896,6 +4000,7 @@ def build_handlers(
                 )
                 if facts.agency == agency_roads.DC_AGENCY and state_of.get(way.osm_id) == "DC":
                     reported.append((way, tags, match, overlaid))
+            context.stress_by_way[way.osm_id] = shared_parts(context.stress_by_way[way.osm_id])
         ratings_of = apply_agency_ratings(laned)
         # The RL-3 roads with the agency's level beside the formula's, for the owner
         # (`agency_lts.PAINTED_LANE_REPORT_NAME`), read before the corridors and rows.
@@ -3991,6 +4096,11 @@ def build_handlers(
                 "curated bike lanes not applied (a cycleway tag now, or no such way): %s",
                 unused_lanes,
             )
+        # Read by nothing after this stage: the agency's counts before smoothing (each
+        # smoothed `Match` carries its `raw_aadt`, and its result the count as
+        # `volume_aadt`), the sources (each result holds its own), and the disagreements
+        # (counted above).
+        context.release_unread("aadt_raw_by_way", "road_attr_sources", "road_disagreements")
 
     @stage_timing.step
     def write_discrepancy_report(
@@ -4150,9 +4260,24 @@ def build_handlers(
         lanes, count, bike facility) moved since the row was rated (`pipeline.rated_facts`).
         The road keeps our level (the owner, 2026-11-12: "Keep our level, queue it for you");
         the list feeds Review's "Facts changed since rated". A report, not the stage's output:
-        it never fails the rebuild."""
+        it never fails the rebuild.
+
+        The stored facts are read in a forked child (`forked.run_apart`), only the pinned
+        ways' coming back: `rated_facts.load` parses every override file (~460 MB of JSON),
+        and parsed here that memory stayed with the worker for the rest of the rebuild (the
+        standing-set lens, 2026-12-22). The child reads no way, so it copies few pages."""
         try:
-            stored = rated_facts.follow_rematch(rated_facts.load(), rematch_report.entries)
+            pinned = before_rows.keys()
+            stored = forked.run_apart(
+                lambda: {
+                    w: r
+                    for w, r in rated_facts.follow_rematch(
+                        rated_facts.load(), rematch_report.entries
+                    ).items()
+                    if w in pinned
+                },
+                deadline=context.deadline,
+            )
             # Only while the row the facts came from is the one applied: a road re-rated in
             # the road panel or Review, or pinned by another file's row, is not compared with
             # facts it was never rated from (review of #1183).
@@ -4207,6 +4332,8 @@ def build_handlers(
                     unchecked,
                     len(before_rows),
                 )
+        except RebuildTimedOut:
+            raise
         except Exception:
             logger.warning("facts changed since rated: report not written", exc_info=True)
 
@@ -4421,6 +4548,8 @@ def build_handlers(
             rematch_report=rematch_report,
         )
         logger.info("%s", context.override_report.summary())
+        # The DC-against-OSM rows' last reader is `write_newer_osm_report` above.
+        context.release_unread("dc_report_rows")
 
     def insert_border_nodes() -> None:
         allocator = borders.SyntheticNodeIds.for_chunk(chunks.WHOLE_MAP_SLOT)
@@ -5163,9 +5292,14 @@ def build_handlers(
             else None
         )
 
+        # One shared dict for every way whose changes are the same, across the eight
+        # variants (`extract.TagSets`): the same extracts, a fraction of the memory in
+        # this process, in each pickled argument and in each writer process.
+        tag_sets = extract.TagSets()
+
         def write_variant(variant: variants.Variant, writes: extract.ExtractWriters) -> None:
             hazard_ways = 0
-            per_way_tags: dict[int, dict[str, str]] = {}
+            per_way_tags: dict[int, extract.SharedTags] = {}
             node_lists: dict[int, list[int]] = {}
             dropped: set[int] = set()
 
@@ -5366,7 +5500,7 @@ def build_handlers(
                 if variant in variants.PAVED_GRAPHS and way.osm_id in winding_trails:
                     derived["winding"] = True
 
-                per_way_tags[way.osm_id] = {**changes, **extract.derived_tags(derived)}
+                per_way_tags[way.osm_id] = tag_sets({**changes, **extract.derived_tags(derived)})
 
             nodes_for_variant = [
                 node
@@ -5387,6 +5521,12 @@ def build_handlers(
                 node_lists.setdefault(way_id, list(context.ways_by_id[way_id].node_ids))
 
             logger.info("%s: ways priced for a known hazard: %d", variant.value, hazard_ways)
+            logger.info(
+                "%s: %d ways' extract tags, %d distinct sets so far",
+                variant.value,
+                len(per_way_tags),
+                len(tag_sets),
+            )
             # No U-turn round the end of a median, from one carriageway of a divided
             # road onto the other (`divided.median_uturns`; the owner, 2026-10-24,
             # Frederick Road at the Beltway: "Which wasn't possible"), as a restriction
@@ -5399,7 +5539,7 @@ def build_handlers(
             writes.submit(
                 context.source_pbf,
                 context.variant_pbf(variant),
-                per_way_tags,
+                extract.WayTagTable(per_way_tags),
                 [(n.node_id, n.lon, n.lat, n.tags) for n in nodes_for_variant],
                 node_lists,
                 drop_ways=dropped,

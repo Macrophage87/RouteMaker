@@ -156,6 +156,23 @@ STRESS_KEYS = STRESS_REQUIRED_KEYS | {"public_note", "at_least", "half", "walker
 # (OWNER-DECISIONS 445a-c: "at least an LTS3", "Bump it up if it would be lower").
 # Absent or false, the row sets the tier, up or down, as before.
 STRESS_TIER_MIN, STRESS_TIER_MAX = 1, 5
+
+
+def walkers_only(value: object) -> bool:
+    """A row that records a walker load and no level: a floor of 1 (`"tier": 1,
+    "at_least": true`, no half step) with `walkers`. Every way meets a floor of 1, so the row
+    changes no level (`apply_stress`). The loader adds its `walkers` to the way's approved
+    stress row where there is one, keeping that row's level and everything else
+    (`load_access_overrides.plan`), instead of replacing it."""
+    return (
+        isinstance(value, dict)
+        and value.get("tier") == STRESS_TIER_MIN
+        and value.get("at_least") is True
+        and value.get("half") is not True
+        and "walkers" in value
+    )
+
+
 # Stable, readable, and safe in a URL, a tile attribute and a CSS selector.
 ADJUSTMENT_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 ADJUSTMENT_ID_MAX = 64
@@ -445,27 +462,45 @@ def load_approved(model=None, fingerprints=None) -> list[Override]:
     """
     if model is None:
         from core.models import Override as model
-    if fingerprints is None:
-        from . import rematch
 
-        fingerprints = rematch.load_fingerprints()
+    # Only the fields read, a chunk of rows at a time: a whole row also carries its
+    # evidence and facts, and the whole result set at once is every approved row as a
+    # model instance (the standing-set lens, 2026-12-22).
+    found = [
+        (row.kind, row.osm_way_id, row.value, row.reason or "", getattr(row, "fingerprint", None))
+        for row in model.objects.filter(approved=True, superseded_by__isnull=True)
+        .order_by("osm_way_id", "id")
+        .only("kind", "osm_way_id", "value", "reason", "fingerprint")
+        .iterator(chunk_size=2000)
+    ]
+    if fingerprints is None:
+        fingerprints = _file_fingerprints({(kind, way_id) for kind, way_id, *_ in found})
 
     return [
         Override(
-            kind=row.kind,
-            osm_way_id=row.osm_way_id,
-            value=row.value,
-            reason=row.reason or "",
+            kind=kind,
+            osm_way_id=way_id,
+            value=value,
+            reason=reason,
             # The reviewed file's fingerprint, else the one the row carries (a road-panel
             # edit writes its own where it can).
-            fingerprint=(
-                fingerprints.get((row.kind, row.osm_way_id)) or getattr(row, "fingerprint", None)
-            ),
+            fingerprint=fingerprints.get((kind, way_id)) or own,
         )
-        for row in model.objects.filter(approved=True, superseded_by__isnull=True).order_by(
-            "osm_way_id", "id"
-        )
+        for kind, way_id, value, reason, own in found
     ]
+
+
+def _file_fingerprints(keys: set[tuple[str, int]]) -> dict[tuple[str, int], dict]:
+    """The override files' fingerprints (`rematch.load_fingerprints`) of the rows `keys`
+    names, read in a forked child (`forked.run_apart`): the files are ~460 MB of JSON, and
+    only the approved rows' fingerprints are kept."""
+    from . import forked, rematch
+
+    def wanted() -> dict[tuple[str, int], dict]:
+        every = rematch.load_fingerprints()
+        return {key: every[key] for key in keys if key in every}
+
+    return forked.run_apart(wanted)
 
 
 def apply_access(

@@ -29,9 +29,10 @@ test("the page is a whole document in English, with a title and a viewport", () 
   assert.match(page, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
 });
 
-// The one link off the site: the full sources page on GitHub (the owner, r4). Following a link
-// is a navigation, which the content security policy does not govern; nothing is loaded from it.
-const LITERATURE_URL = "https://github.com/Macrophage87/RouteMaker/blob/main/docs/stress/literature.md";
+// The one link off the site: the full sources page on GitHub (the owner, r4), at the release the
+// page describes. Following a link is a navigation, which the content security policy does not
+// govern; nothing is loaded from it.
+const LITERATURE_URL = /^https:\/\/github\.com\/Macrophage87\/RouteMaker\/blob\/v\d+\.\d+\.\d+\/docs\/stress\/literature\.md$/;
 
 test("it runs no script and loads nothing from another host (the app's content security policy)", () => {
   assert.doesNotMatch(page, /<script/i);
@@ -39,16 +40,19 @@ test("it runs no script and loads nothing from another host (the app's content s
   // url(#...) is an SVG marker inside the page itself; nothing else may be fetched by CSS.
   assert.doesNotMatch(page, /@import|url\(\s*['"]?(?!#)/i);
   const external = [...body.matchAll(/\bhref="((?:https?:)?\/\/[^"]*)"/gi)].map((m) => m[1]);
-  assert.deepEqual(external, [LITERATURE_URL], "outside the Sources list, one external href: the sources page on GitHub");
+  assert.equal(external.length, 1, "outside the Sources list, one external href: the sources page on GitHub");
+  assert.match(external[0], LITERATURE_URL);
 });
 
 test("the GitHub link opens in the same tab and says where it goes, not the bare address", () => {
-  const links = [...body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((m) => m[1].includes(LITERATURE_URL));
+  const links = [...body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((m) => m[1].includes("/docs/stress/literature.md"));
   assert.equal(links.length, 1);
   const [, attrs, inner] = links[0];
-  assert.equal(attrs.trim(), `href="${LITERATURE_URL}"`, "an <a> with only its href: no target, no title");
+  assert.match(attrs.trim(), /^href="[^"]+"$/, "an <a> with only its href: no target, no title");
+  assert.match(attrs.trim().slice(6, -1), LITERATURE_URL);
   const name = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  assert.equal(name, "Traffic stress: our sources and where we differ (on GitHub)");
+  assert.equal(name, "Traffic stress: our sources and where we differ");
+  assert.match(body, /literature\.md">Traffic stress: our sources and where we differ<\/a> \(on GitHub\)/, "where it goes, after the link");
   assert.doesNotMatch(name, /https?:|github\.com|\.md\b/i, "the name is words, not a URL or a file path");
 });
 
@@ -102,7 +106,7 @@ test("each level is said whole, with a stop after its name and its map color in 
 
 test("closed ways: mountain-bike trails open on Mountain Bike, and green or unrated ones on Gravel and Mountain Goat (the owner, 2026-10-19)", () => {
   assert.doesNotMatch(text, /rated mountain-bike singletrack/);
-  assert.match(text, /Mountain-bike trails are closed on most ride types\. Mountain Bike rides all of them\. Gravel and Mountain Goat ride the ones with no rating and the green \(level 1\) ones\./);
+  assert.match(text, /Mountain-bike trails are closed on most ride types\. Mountain Bike rides them up to the hardest level you choose[^.]*\. Gravel and Mountain Goat ride unrated and Green \(level 1\) ones\./);
   assert.doesNotMatch(text, /mountain-bike-only trails/);
 });
 
@@ -137,9 +141,9 @@ test("it says where it differs from the literature, and links the full list", ()
   const h2s = [...page.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1]);
   assert.equal(h2s.filter((h) => /^Sources/.test(h)).length, 1, h2s.join(" | "));
   assert.doesNotMatch(page, /<code>docs\/stress\/literature\.md<\/code>/);
-  assert.match(text, /We add an Avoid level/);
+  assert.match(text, /Adds Avoid and half steps/);
   // The rush-hour change is built (OWNER-DECISIONS 468a, 469c-469e), so it is no longer "planned".
-  assert.match(text, /We also chose the size of the rush-hour change ourselves, because the one study behind it is small\./);
+  assert.match(text, /Rush hour Peak stress about 1\.75 times off-peak, a small sample \( \d+ \) x1\.25 Milder, because the sample is small/);
   assert.doesNotMatch(text, /planned rush-hour|planned crossing costs/);
 });
 
@@ -177,15 +181,17 @@ test("the Census credit names the dataset (docs/SOURCES.md: TIGER/Line 2024, 202
 test("US units first, metric in brackets", () => {
   assert.match(text, /1 mile \[1\.6 km\]/);
   // Junction costs are in calm miles first, then [km; ft] (OWNER-DECISIONS 467; option C, 468).
-  assert.match(text, /0\.30 calm miles \[0\.49 km; 1,600 ft\]/);
+  assert.match(text, /Cross an LTS 3 road from a stop sign 0\.30 \[0\.49 km; 1,600 ft\]/);
   // The red junction threshold, `RED_MIN_FT` (3,100 ft since 2026-10-10; it was 2,900).
   assert.match(text, /\(red marker\): 0\.59 calm miles \[0\.94 km; 3,100 ft\] or more/);
   assert.doesNotMatch(text, /\b\d+ (m|km)\b(?![^[]*\])/, "a metric figure outside brackets");
   // And every US figure has its metric (the accessibility review's N6): "20 mph" alone fails.
   // Junction costs in calm miles count too (a rate, "calm miles per mile", has no metric).
+  // A diagram's drawn labels (an axis's "2" beside its "calm miles") are not sentences.
+  const prose = page.replace(/<text\b[^>]*>[\s\S]*?<\/text>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   const figures = [
-    ...text.matchAll(/\b\d[\d,.]*(?: to \d[\d,.]*)? (?:extra )?(?:mph|feet|miles?)\b(.{0,2})/g),
-    ...text.matchAll(/\b\d[\d,.]*(?: to \d[\d,.]*)? calm miles\b(?! per)(.{0,2})/g),
+    ...prose.matchAll(/\b\d[\d,.]*(?: to \d[\d,.]*)? (?:extra )?(?:mph|feet|miles?)\b(.{0,2})/g),
+    ...prose.matchAll(/\b\d[\d,.]*(?: to \d[\d,.]*)? calm miles\b(?! per)(.{0,2})/g),
   ];
   assert.ok(figures.length >= 8, String(figures.length));
   for (const m of figures) assert.equal(m[1], " [", `metric missing after "${m[0]}"`);
@@ -222,7 +228,8 @@ test("nothing built is marked planned", () => {
   assert.match(text, /A half step costs halfway between its two levels/);
   assert.doesNotMatch(page, /<h3>Crossing costs<\/h3>/);
   const junctions = page.match(/<h2 id="junctions">[\s\S]*?<\/section>/)?.[0].replace(/\s+/g, " ") ?? "";
-  assert.match(junctions, /count for more at weekday rush hours \(7 to 10 AM and 4 to 7 PM\), a little less on weekend days, and less at night \(9 PM to 7 AM, every day\)/);
+  const junctionText = junctions.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(junctionText, /Weekday rush, 7 to 10 AM and 4 to 7 PM x1\.25 .* Weekend daytime x0\.85 Night, 9 PM to 7 AM, in a city or suburb x0\.5 Night, outside them x0\.85/);
   // Night is x0.85 everywhere until the rebuild brings the urban flag, then x0.5 in town
   // (469d, 469e): the page claims neither "less again" than the weekend nor "most in towns".
   assert.doesNotMatch(junctions, /less again|most of all in towns/);

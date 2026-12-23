@@ -163,6 +163,8 @@ VOLUME_SOURCES = {
     "vdot": "VDOT",
     "mdot-sha": "State of Maryland (MDOT SHA)",
     "penndot": "PennDOT Roadway Management System traffic",
+    "deldot": "DelDOT traffic counts",
+    "wvdoh": "WVDOH traffic counts",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -175,6 +177,8 @@ ATTR_SOURCES = {
     "vdot": "VDOT posted speed limits and lane inventory",
     "penndot": "PennDOT Roadway Management System",
     "penndot-local": "PennDOT local roads",
+    "deldot": "DelDOT road inventory",
+    "wvdoh": "WVDOH road inventory",
     # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
@@ -1492,6 +1496,8 @@ VOLUME_SHORT = {
     "vdot": "VDOT",
     "mdot-sha": "MDOT SHA",
     "penndot": "PennDOT",
+    "deldot": "DelDOT",
+    "wvdoh": "WVDOH",
 }
 
 # Why a way is closed to bicycles, in a few words: "Not allowed - military area".
@@ -1806,6 +1812,8 @@ ATTR_SHORT = {
     "vdot": "VDOT road record",
     "penndot": "PennDOT road record",
     "penndot-local": "PennDOT road record",
+    "deldot": "DelDOT road record",
+    "wvdoh": "WVDOH road record",
     "nps-ncr-roads": "National Park Service road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
