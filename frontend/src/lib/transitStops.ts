@@ -385,8 +385,10 @@ export function attachTransitStops(
     if (on && stops.length > 0 && drawnNow().map((s) => s.id).join() !== thinnedBy) draw();
     const b = map.getBounds();
     const box = on ? stopsBox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), map.getZoom()) : null;
-    if (!box || box === asked) return;
+    if (!box) return;
+    // Back at the stops drawn too: an answer still to come for elsewhere would replace them.
     ask?.abort();
+    if (box === asked) return;
     const mine = (ask = new AbortController());
     fetchImpl(`/api/transit/stops?${box}`, { headers: { Accept: "application/json" }, signal: mine.signal })
       .then((r) => (r.ok ? r.json() : null))
