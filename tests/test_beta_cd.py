@@ -3232,6 +3232,20 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     assert (std / "current").readlink() == Path("b2")
 
 
+def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
+    # The refusal of an older map (import-result.sh --beta) is not in its way.
+    old, new = "20261211T070000Z", "20261218T135804Z"
+    std = beta.data / "tiles" / "standard"
+    for build in (old, new):
+        (std / build).mkdir(parents=True)
+    (std / "current").symlink_to(new)
+    (std / "previous").symlink_to(old)
+    done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (std / "current").readlink() == Path(old) and "map-rolled-back" in beta.status()
+    assert "import" not in beta.calls()
+
+
 def test_rollback_map_says_when_the_rated_junctions_go_back_too(beta: Beta) -> None:
     _two_builds(beta)
     env = {**UP, "STUB_LIVE_OLD": "1"}
@@ -3675,7 +3689,7 @@ def test_ship_held_without_the_owners_go_changes_nothing(beta: Beta) -> None:
     # Box straight to beta (2026-12-21): the go is checked before the code ships.
     _map_release(beta)
     done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_GO_RC="2")
-    assert done.returncode == 1 and "no owner's go that fits" in beta.status()
+    assert done.returncode == 1 and "the map was refused" in beta.status()
     assert beta.head() == beta.v1 and "--swap" not in beta.calls()
     assert not (beta.cd / "PAUSED").exists()
 
@@ -3687,6 +3701,54 @@ def test_ship_held_passes_accept_later_overrides_to_the_go_and_the_swap(beta: Be
     calls = beta.calls()
     assert f"--check-go --accept-later-overrides {RUN}" in calls
     assert f"--accept-later-overrides --swap {RUN}" in calls
+
+
+CODE = ("--go", "0123456789ab", "--accept-later-overrides")
+
+
+def test_ship_held_passes_the_code_to_the_go_and_the_swap(beta: Beta) -> None:
+    _map_release(beta)
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, *CODE, "--allow-older-map", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls, opts = beta.calls(), " ".join((*CODE, "--allow-older-map"))
+    assert f"--check-go {opts} {RUN}" in calls and f"{opts} --swap {RUN}" in calls
+
+
+def test_ship_held_refuses_a_malformed_code_before_anything(beta: Beta) -> None:
+    _map_release(beta)
+    beta.log.unlink()
+    for code in ("", "0123", "0123456789xy"):
+        done = beta.agent("ship-held", "v0.2.0", "--map", RUN, "--go", code, **UP)
+        assert done.returncode == 2 and "12-character approval code" in done.stderr
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", *CODE, **UP)
+    assert done.returncode == 2 and "--go goes with --map" in done.stderr
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", "--allow-older-map", **UP)
+    assert done.returncode == 2 and "--allow-older-map goes with --map" in done.stderr
+    assert not beta.log.exists() and beta.head() == beta.v1
+
+
+def test_ship_held_keeps_the_code_in_every_line_to_run_again(beta: Beta) -> None:
+    _map_release(beta, {"deploy/beta/401.html": "<p>x</p>\n"})
+    args = ("ship-held", "v0.2.0", "--map", RUN, *CODE, "--allow-older-map", "--junction-ratings")
+    opts = " ".join((*CODE, "--allow-older-map"))
+    first = beta.agent(*args, **UP)
+    assert first.returncode == 1
+    assert (
+        f"run: auto-release.sh ship-held v0.2.0 --map {RUN} {opts} --junction-ratings --accept"
+        in first.stdout
+    )
+    beta.agent(*args, "--allow-sha-mismatch", "--accept", **UP, STUB_SWAP_RC="2")
+    assert (
+        f"--beta --allow-sha-mismatch {RUN}, then " in beta.status()
+        and f"--beta --allow-sha-mismatch {opts} --junction-ratings --swap {RUN}." in beta.status()
+    )
+
+
+def test_a_map_that_did_not_download_names_the_code_for_the_next_try(beta: Beta) -> None:
+    _map_release(beta)
+    beta.agent("ship-held", "v0.2.0", "--map", RUN, *CODE, **UP, STUB_IMPORT_RC="1")
+    assert f"--beta {RUN}, then " in beta.status()
+    assert f"--beta {' '.join(CODE)} --swap {RUN}, and" in beta.status()
 
 
 def test_a_map_that_does_not_download_never_reaches_the_swap(beta: Beta) -> None:

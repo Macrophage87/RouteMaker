@@ -87,7 +87,9 @@
 #             a fixed set of test routes, one HTML file for the owner to read on his phone. In the
 #             background beside after and beta; the export waits for it for 30 minutes at most
 #             (CLOUD_REPORT_WAIT_S), less when it is done sooner, then stops it and takes the page
-#             it makes from what it has. A failure is a warning
+#             it makes from what it has. A failure is a warning. With a beta bundle, the export
+#             adds the bundle's approval code (auto-release.sh ship-held --go), and where no
+#             report was made sends a page that says so beside the code
 #   beta      only with --beta-bundle: the beta server's data bundle (tiles and database,
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
@@ -417,7 +419,8 @@ if [ "$refire" = 1 ] && [ "$preflight_only" = 0 ]; then
 	# Whether the new job may resume: kept in the state, not only in this process, so an
 	# @reboot copy (which never has --refire or --fresh) fires the way this one would have.
 	# A run fired before these files existed has fire.done: it counts as fired.
-	rm -f "$state/report.done"
+	# Its page too: the new bundle's approval code must never go on the first build's report.
+	rm -f "$state/report.done" "$work/report"/change-report.html*
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
 	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/map-sent.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
@@ -1943,7 +1946,26 @@ if ! done_already export; then
 			note "WARNING: could not put $f in $work/out"
 		fi
 	done
-	if [ -s "$report_dir/change-report.html" ]; then
+	# The approval code (auto-release.sh ship-held --go): the first 12 characters of the sha256
+	# import-result.sh takes of the beta's bundle. Added here and not when the page is made, which
+	# runs beside the beta step: from here on the bundle can only be uploaded as it is (--refire
+	# starts both again). $report_dir's page is left as it was, for an export that is run again.
+	code=""
+	if done_already beta; then
+		code=$(cat "$work/beta/MANIFEST.txt" "$work/beta/SHA256SUMS" | sha256sum | cut -c1-12) || code=""
+	fi
+	if [ -n "$code" ]; then
+		if [ -s "$report_dir/change-report.html" ]; then
+			sed "/^<!--code /{s/APPROVAL-CODE/$code/g;s/^<!--code \(.*\) code-->\$/\1/}" "$report_dir/change-report.html"
+		else
+			echo '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+			echo "<title>Map change report</title><h1>No change report</h1><p><b>The change report failed: nothing in this map was checked.</b></p>"
+			echo "<p>Approval code: <b>$code</b></p><p>To ship it anyway, add <code>--go $code --accept-later-overrides</code> to the ship-held line.</p></html>"
+		fi >"$work/out/change-report.html" || true
+		grep -q "$code" "$work/out/change-report.html" ||
+			note "WARNING: this build's change report has no place for the approval code, which is $code"
+		extras+=(change-report.html)
+	elif [ -s "$report_dir/change-report.html" ]; then
 		if ln -f "$report_dir/change-report.html" "$work/out/change-report.html"; then
 			extras+=(change-report.html)
 		else

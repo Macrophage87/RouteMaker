@@ -11,7 +11,8 @@
 #   2. three routers and the api, on this box's own network with no port published, for
 #      scripts/route_scorecard.py's fixed trips on the new map (public landmarks only)
 #   3. python3 -m routemaker.change_report makes DIR/change-report.html: once 1 is done, and again
-#      with the routes
+#      with the routes. The approval code's place in it is hidden: box-rebuild.sh fills it in at its
+#      export, when the beta's bundle can no longer change
 #
 # The old map's graphs are not on the box, so its routes are the ones its own build planned, kept
 # as CACHE_URL/<build>.json; this build's are kept there for the next, only when every trip was
