@@ -178,19 +178,21 @@ _STRETCH = re.compile(
 OPEN = re.compile(r"^\s*open\b", re.I)
 
 
+# A place's heading, whatever its level or attributes.
+_CHOH_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1>", re.S | re.I)
+
+
 def choh_stateless(page: str) -> int:
-    """How many of the page's places with a milepost have no state the reader below can see."""
+    """How many of the page's places with a milepost have no state the reader below can see, or a
+    heading it does not know."""
     places = list(_CHOH_PLACE.finditer(page))
     ends = [m.start() for m in places[1:]] + [len(page)]
-    return sum(
-        bool(_MILES.search(_text(m.group(1)))) and not _CHOH_STATE.search(page, m.end(), end)
+    read = sum(
+        bool(_MILES.search(_text(m.group(1))) and _CHOH_STATE.search(page, m.end(), end))
         for m, end in zip(places, ends, strict=True)
     )
-
-
-def aacounty_unread(page: str) -> int:
-    """How many of the list's entries have no title the reader below can see."""
-    return len(_AA_ENTRY.findall(page)) - len(aacounty_items(page))
+    named = sum(bool(_MILES.search(_text(m.group(2)))) for m in _CHOH_HEADING.finditer(page))
+    return named - read
 
 
 def choh_items(page: str) -> list[Item]:
@@ -233,13 +235,20 @@ _AA_BODY = re.compile(r'<div class="zn-body">(.*?)</div>', re.S | re.I)
 _AA_HEADING = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I)
 
 
-# The list with something in it: with no entry read, its markup has changed.
-_AA_FILLED = re.compile(r'class="alerts-list-paragraph">\s*(?!\s|</div>)|zn-title', re.I)
+_AA_EMPTY = re.compile(r'class="alerts-list-paragraph">\s*</div>', re.I)
+
+
+def aacounty_unread(page: str) -> int:
+    """How many of the list's entries the reader below cannot see, by their boxes or titles."""
+    listed = max(len(_AA_ENTRY.findall(page)), len(_AA_TITLE.findall(page)))
+    return listed - len(aacounty_items(page))
 
 
 def aacounty_page(page: str) -> bool:
-    """Whether `page` is the closings page with no entry: its own heading, and nothing listed."""
-    return not _AA_FILLED.search(page) and any(
+    """Whether `page` is the closings page with no entry: its own heading, and its list empty. Not
+    seen live: that the list stays in the page when empty is assumed, and one without it is not
+    read."""
+    return _AA_EMPTY.search(page) is not None and any(
         _text(m.group(1)).lower().startswith("closings, cancellations")
         for m in _AA_HEADING.finditer(page)
     )

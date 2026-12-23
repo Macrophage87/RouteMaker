@@ -1696,6 +1696,16 @@ def test_a_page_changed_in_part_fails_its_read(monkeypatch) -> None:
     county = '<div class="alerts-list-paragraph">' + entry + entry.replace("zn-title", "title")
     with pytest.raises(ValueError):
         agent.read(agent.BY_KEY["aacounty"], lambda url: county + "</div>")
+    county = county.replace('"title"', '"zn-title"')
+    assert agent.read(agent.BY_KEY["aacounty"], lambda url: county + "</div>")
+    renamed = county[::-1].replace("yrtne-tsil-trela-nz", "yrtne-nz", 1)[::-1]
+    with pytest.raises(ValueError):
+        agent.read(agent.BY_KEY["aacounty"], lambda url: renamed + "</div>")
+    headed = "".join(place(n, "span") for n in range(5)) + "".join(
+        place(n, "span").replace("h4>", "h3>") for n in range(5, 10)
+    )
+    with pytest.raises(ValueError):
+        agent.read(choh, lambda url: headed)
 
 
 def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() -> None:
@@ -1714,7 +1724,9 @@ def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() ->
         ("choh", "<h4>Log Wall (MP 11)</h4><ul><li><span>Open</span>, Towpath.</li></ul>"),
         (
             "aacounty",
-            "<h1><span>Closings, Cancellations, &amp; Delays</span></h1><p>Listed below</p>",
+            # The page's own chrome has "zn-title" too, as live.
+            '<h1><span>Closings, Cancellations, &amp; Delays</span></h1><div class="zn-title">'
+            'Contact Information</div><div class="alerts-list-paragraph"> </div>',
         ),
     ],
 )
