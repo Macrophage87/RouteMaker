@@ -7294,7 +7294,8 @@ def transit_closures(request, params: Query[ClosuresIn], response: HttpResponse)
     # 2026-10-18), struck through on the map as a timetable closure is. Short-lived, so cached
     # for a minute, not five.
     live = wmata_live.client.snapshot() if params.at is None else None
-    named = {s["name"] for s in stations}
+    # Metro's own alone: another system's station may have the same name (VRE's Union Station).
+    named = {s["name"] for s in stations if s["system"] == transit_live.METRO}
     seen: set[str] = set()
     for code in live.closed() if live is not None else {}:
         station = live.stations.get(code)
@@ -7314,11 +7315,11 @@ def transit_closures(request, params: Query[ClosuresIn], response: HttpResponse)
     return {
         "service_day": moment.service_day.isoformat(),
         "stations": stations,
-        "alerts": _station_alerts(live, {s["name"] for s in stations}),
+        "alerts": _station_alerts(live, named | seen),
     }
 
 
-def _station_alerts(live, closed_names: set[str]) -> list[dict]:
+def _station_alerts(live, closed_metro: set[str]) -> list[dict]:
     """The Metro stations a WMATA incident names, and those with an elevator out, for their
     small badges on the map (the owner, 2026-10-18: "Put a little notice marker on all the
     stations that have alerts", "For elevator out, use an X'd out elevator icon"). A closed
@@ -7330,7 +7331,7 @@ def _station_alerts(live, closed_names: set[str]) -> list[dict]:
     out: dict[str, dict] = {}
     for code in sorted(named | lifts):
         station = live.stations.get(code)
-        if station is None or station.name in closed_names:
+        if station is None or station.name in closed_metro:
             continue
         item = out.setdefault(
             station.name,
