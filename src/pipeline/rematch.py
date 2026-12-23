@@ -344,7 +344,7 @@ def find(
             continue
         if street_key(way.tags.get("name")) != want_name:
             continue
-        if (way.tags.get("highway") or None) != want_highway:
+        if want_highway is not None and way.tags.get("highway") != want_highway:
             continue
         wbox = _bbox(way.coordinates)
         if (
@@ -430,7 +430,7 @@ def still_matches(fingerprint: Mapping, way, tolerance_m: float = TOLERANCE_M) -
     class, and its line and the stored line within tolerance of each other."""
     if street_key(way.tags.get("name")) != street_key(fingerprint["name"]):
         return False
-    if (way.tags.get("highway") or None) != fingerprint["highway"]:
+    if fingerprint["highway"] not in (None, way.tags.get("highway")):
         return False
     if len(way.coordinates) < 2:
         return False
@@ -664,13 +664,22 @@ def resolve(
       or Avoid still apply (`_warns`).
 
     A row set by hand that has only an older file's fingerprint (`fingerprint_is_older`)
-    applies to its way as it is; the file's line serves only where the way is missing.
+    applies to its way as it is; the file's line serves only where the way is missing. One
+    whose fingerprint has no class (`core.stress_edits.shapes_at_edit`: the live map keeps
+    none) takes its way's own name and class, and any class where the way is missing.
     """
     fingerprints = fingerprints if fingerprints is not None else {}
 
     def fingerprint_for(row):
         own = getattr(row, "fingerprint", None)
         if own is not None:
+            way = ways_by_id.get(row.osm_way_id)
+            if own["highway"] is None and way is not None:
+                return {
+                    **own,
+                    "name": way.tags.get("name") or None,
+                    "highway": way.tags.get("highway") or None,
+                }
             return own
         return fingerprints.get((row.kind, row.osm_way_id))
 
