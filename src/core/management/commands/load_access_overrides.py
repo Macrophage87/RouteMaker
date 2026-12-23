@@ -30,22 +30,21 @@ same way - two approved rows answering one way differently would be applied in
 id order, which is not a decision anybody made.
 
 Two kinds are loaded. `access` rows write access keys (`ACCESS_KEYS`), among them
-`motor_vehicle`, for a road the owner knows is closed to cars for good. `stress` rows
-write a tier, 1 to 5, the tier the rebuild gives the way after classification
-(`pipeline.overrides.apply_stress`) - the owner's curated tiers of 2026-09-27, "legal
-but avoid" (5) among them - and the adjustment it makes: a stable `adjustment_id` shared
-by the ways of one stretch, a `category`, a `visibility` (`public` or `hidden`), an
-`annotation_status` (`proposed` until the owner approves the category and note) and an
-optional rider-facing `public_note` (`pipeline.overrides.stress_value_problem` has the
-rules). Rows sharing an adjustment id must agree on everything but the way. A stress row
-already approved with the same tier and different adjustment fields is updated in place
-(`update`, audited as a change, both naming a half step or floor that moves), keeping the
-row's `walkers` where the file's row names none (a file row that differs only by them is
-`present`); a different tier is a conflict. A walkers-only row
-(`"tier": 1, "at_least": true` and `walkers`, no half step: `pipeline.overrides.walkers_only`) on a way that already has an approved stress row is
-neither: the file's `walkers` are added to that row's value and nothing else of it
-changes, its level, half step, adjustment, reason and evidence included (`walkers`,
-audited as a change); on a way with no row it loads as the floor row it is.
+`motor_vehicle`, for a road the owner knows is closed to cars for good. `stress` rows write a
+tier, 1 to 5, the tier the rebuild gives the way after classification
+(`pipeline.overrides.apply_stress`) - the owner's curated tiers of 2026-09-27, "legal but avoid"
+(5) among them - and the adjustment it makes: a stable `adjustment_id` shared by the ways of one
+stretch, a `category`, a `visibility` (`public` or `hidden`), an `annotation_status` (`proposed`
+until the owner approves the category and note) and an optional rider-facing `public_note`
+(`pipeline.overrides.stress_value_problem` has the rules). Rows sharing an adjustment id must
+agree on everything but the way. A stress row already approved with the same tier and different
+adjustment fields is updated in place (`update`, audited as a change, both naming a half step or
+floor that moves), keeping the row's `walkers` where the file's row names none (a file row that
+differs only by them is `present`); a different tier is a conflict. A walkers-only row (`"tier":
+1, "at_least": true` and `walkers`, no half step: `pipeline.overrides.walkers_only`) on a way
+that already has an approved stress row is neither: the file's `walkers` are added to that row's
+value and nothing else of it changes, its level, half step, adjustment, reason and evidence
+included (`walkers`, audited as a change); on a way with no row it loads as the floor row it is.
 `load_overrides` is the same command under the name that says so.
 
 An instance admin's change in the road panel (`core.stress_edits`) replaces the way's
