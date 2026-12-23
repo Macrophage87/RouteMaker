@@ -14167,6 +14167,8 @@ ATTRIBUTION = (
     "DDOT Pavement Condition Index (DC GIS)",
     # DDOT's bus lanes (#1822): shown in the road panel and to raters, never priced.
     "DDOT Bus Lanes (DC GIS)",
+    # Traffic estimates on uncounted roads (`pipeline.traffic_estimates`): never priced.
+    "FHWA Highway Performance Monitoring System (HPMS)",
     "Open Baltimore",
     # Alexandria's posted speeds where OSM has none (PLAN.md item 183), CC0 from the
     # city's OpenData portal; credited as every source is (OWNER-DECISIONS 301).
