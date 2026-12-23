@@ -14,8 +14,8 @@
  * route ("Category 3 climb, 2.1 miles (3.4 km) at 4.6%"), so nothing here is map-only.
  *
  * The data is climb-data/climbs.json, written on the build host by `manage.py build_climbs`
- * (`pipeline.climb_layer`), loaded the first time the layer is shown. As waterRestrooms.ts, the
- * map parts are functions of a small map interface so a test can run them against a stand-in.
+ * (`pipeline.climb_layer`), cut into squares at build time (lib/mapCells.mjs); app/useClimbs.ts loads those
+ * near the view and along the route while the layer is on. As waterRestrooms.ts, the map parts are functions of a small map interface so a test can run them against a stand-in.
  */
 import { EXCLUDED_CLIMB_IDS } from "./climbExclusions.ts";
 import { formatClimb, formatDistance, formatFeet, formatMilesSpelled, unitsFirstDeep } from "./format.ts";
@@ -227,12 +227,13 @@ function lonLat(value: unknown): LonLat | null {
   return Array.isArray(value) && value.length >= 2 && finite(value[0]) && finite(value[1]) ? [value[0], value[1]] : null;
 }
 
-/** The file's climbs, each checked against the scale's floor; null if it is not the file's shape. */
-export function parseClimbs(value: unknown): Climb[] | null {
-  const body = value as { climbs?: unknown } | null;
-  if (!body || !Array.isArray(body.climbs)) return null;
+/** The map cells' layers (lib/mapCells.mjs) that hold every climb shown at `from`: Category 5, most of them, is its own. */
+export const climbCells = (from: ClimbCategory): string[] => (from === "5" ? ["climbs", "climbs-5"] : ["climbs"]);
+
+/** The climbs of the file's rows, in their order, each checked against the scale's floor. */
+export function parseClimbs(rows: readonly unknown[]): Climb[] {
   const out: Climb[] = [];
-  for (const raw of body.climbs as Array<Record<string, unknown>>) {
+  for (const raw of unitsFirstDeep(rows) as Array<Record<string, unknown>>) {
     if (!raw || typeof raw.id !== "string") continue;
     // Taken off by hand: not a public way open to bikes (lib/climbExclusions.ts).
     if (EXCLUDED_CLIMB_IDS.has(raw.id)) continue;
@@ -251,20 +252,6 @@ export function parseClimbs(value: unknown): Climb[] | null {
     out.push(climb);
   }
   return out;
-}
-
-/** Fetch and parse the file: the climbs (empty before the build host has written any), or null when it cannot be had. */
-export async function loadClimbs(
-  url: string,
-  fetcher: (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }> = (u) => fetch(u),
-): Promise<Climb[] | null> {
-  try {
-    const response = await fetcher(url);
-    if (!response.ok) return null;
-    return parseClimbs(unitsFirstDeep(await response.json()));
-  } catch {
-    return null;
-  }
 }
 
 // --- Words -----------------------------------------------------------------------
@@ -586,12 +573,6 @@ export function fedClimbs(climbs: readonly Climb[], on: boolean, from: ClimbCate
   const rank = climbRank(from);
   return climbs.filter((c) => climbRank(c.category) <= rank);
 }
-
-/**
- * How long the page keeps the climbs after the layer is turned off (our default, unmeasured): a quick off and on
- * shows them at once, a layer left off lets their memory go (the map's sources are emptied at once, fedClimbs).
- */
-export const CLIMBS_RELEASE_MS = 2 * 60_000;
 
 /** Give both sources `climbs` (fedClimbs's), in place of what they held. */
 export function feedClimbs(map: Pick<ClimbsMap, "getSource">, climbs: readonly Climb[]): void {

@@ -169,7 +169,7 @@ export function RoamMode({
   preset: PresetId;
   dials: Dials;
   water: () => Promise<WaterPoint[] | null>;
-  food: () => Promise<FoodPlace[] | null>;
+  food: (from: LonLat, query: string) => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
   /** The place search, through the page's one geocoding gate; for Detour's search box. */

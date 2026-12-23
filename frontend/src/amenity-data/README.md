@@ -2,9 +2,10 @@
 
 Two fixtures the front end loads when first needed: water and restrooms the
 first time the Water and restrooms layer is shown, and places to eat on the
-first "Find food" search (see "Places to eat" at the end). Each is imported
-with `?url` (`src/lib/waterRestrooms.ts`, `src/App.tsx` for `food.json`), so
-it is its own hashed file under `/assets/` and the edge and
+first "Find food" search (see "Places to eat" at the end). The first is imported
+with `?url` (`src/lib/waterRestrooms.ts`); `food.json` is cut into squares by the build
+(`src/lib/mapCells.mjs`), and a search loads those it needs (`src/app/foodData.ts`). Each
+is its own hashed file under `/assets/` and the edge and
 Content-Security-Policy are unchanged, as `federal-data/` is. The directory is not called `data/` because
 the repository's `.gitignore` ignores every directory of that name.
 

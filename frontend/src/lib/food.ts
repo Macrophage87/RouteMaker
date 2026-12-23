@@ -10,7 +10,7 @@
  * food. Lots of places are selling apples in the fall.") farm stands and markets, drawn with an apple;
  * each with its name, its `cuisine` list and, where
  * mapped, opening hours and website. No ratings: there is no open source for them, and Google's
- * data is never copied. The file is fetched the first time the rider searches.
+ * data is never copied. The file is cut into squares at build time; a search loads those it needs (app/foodData.ts).
  *
  * A search matches the rider's words against each place's name and cuisine, widened by a short
  * list of words that mean the same food (FOOD_SYNONYMS: "crab" finds seafood places too). An empty
@@ -83,12 +83,10 @@ export const KIND_LABEL: Record<FoodKind, string> = {
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 
-/** The file's places; an empty list for a file with none yet; null if it is not the file's shape. */
-export function parseFood(value: unknown): FoodPlace[] | null {
-  const body = value as { points?: unknown } | null;
-  if (!body || !Array.isArray(body.points)) return null;
+/** The places of the file's rows, in their order. */
+export function parseFood(rows: readonly unknown[]): FoodPlace[] {
   const out: FoodPlace[] = [];
-  for (const raw of body.points as Array<Record<string, unknown>>) {
+  for (const raw of rows as Array<Record<string, unknown>>) {
     if (!raw || typeof raw.id !== "string") continue;
     const { x: lon, y: lat } = raw;
     if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
@@ -108,20 +106,6 @@ export function parseFood(value: unknown): FoodPlace[] | null {
     out.push(place);
   }
   return out;
-}
-
-/** Fetch and parse the file; null if it cannot be had (an empty list is "no data yet", not a failure). */
-export async function loadFood(
-  url: string,
-  fetcher: (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }> = (u) => fetch(u),
-): Promise<FoodPlace[] | null> {
-  try {
-    const response = await fetcher(url);
-    if (!response.ok) return null;
-    return parseFood(await response.json());
-  } catch {
-    return null;
-  }
 }
 
 // --- Matching ------------------------------------------------------------
@@ -459,27 +443,34 @@ export const FOOD_DETOUR_NOTE = t("Detours are estimates; check hours (OpenStree
 export const FOOD_DETOUR_METHOD =
   t("Detours are estimates: the straight-line distance off your route, there and back, times {circuity} for the streets, at your route's average speed. From OpenStreetMap: check the hours before you count on them. No ratings.", { circuity: CIRCUITY });
 
-/** The status line after a search: "1,234 places to eat in the whole area" for every place, else what matched. */
-export function foodFoundSaid(query: string, scope: FoodScope, total: number, shown: number, sortedByDetour: boolean, fromRider = false): string {
+/**
+ * The status line after a search: "1,234 places to eat in the whole area" for every place, else what matched. With no
+ * `total` (only the squares near by were looked in, app/foodData.ts): "Nearest matches for “pizza”", and no count.
+ */
+export function foodFoundSaid(query: string, scope: FoodScope, total: number | null, shown: number, sortedByDetour: boolean, fromRider = false): string {
   const where = scope === "view" ? t("in the map view") : t("in the whole area");
   const all = foodTerms(query).all;
   const q = `“${normaliseQuery(query)}”`;
   const tryNear = scope === "view" ? t(" Move the map, then Search this area.") : "";
   if (total === 0) return (all ? t("No places to eat {where}.", { where }) : t("No places match {q} {where}.", { q, where })) + tryNear;
-  const n = total.toLocaleString("en-US");
-  const count = all
+  const n = (total ?? 0).toLocaleString("en-US");
+  const count = total === null
+    ? all ? t("Nearest places to eat") : t("Nearest matches for “{query}”", { query: normaliseQuery(query) })
+    : all
     ? total === 1
       ? t("{n} place to eat {where}", { n, where })
       : t("{n} places to eat {where}", { n, where })
     : total === 1
       ? t("{n} place matches {q} {where}", { n, q, where })
       : t("{n} places match {q} {where}", { n, q, where });
-  const order = sortedByDetour ? t("least detour first") : fromRider ? t("nearest you first") : t("nearest the map's center first");
-  const showing = shown < total ? t(" Showing the first {shown}.", { shown }) : "";
-  return `${count}, ${order}.${showing}`;
+  // "Nearest matches" says the order by distance already; each row says where from (foodHowFar).
+  const order = total === null && !sortedByDetour ? null : sortedByDetour ? t("least detour first") : fromRider ? t("nearest you first") : t("nearest the map's center first");
+  const showing = total === null || shown < total ? t(" Showing the first {shown}.", { shown }) : "";
+  return `${count}${order === null ? "" : `, ${order}`}.${showing}`;
 }
 
-export const foodMoreSaid = (shown: number, total: number): string => t("Showing {shown} of {total}.", { shown, total: total.toLocaleString("en-US") });
+export const foodMoreSaid = (shown: number, total: number | null): string =>
+  total === null ? t(" Showing the first {shown}.", { shown }).trim() : t("Showing {shown} of {total}.", { shown, total: total.toLocaleString("en-US") });
 
 // --- The map's markers -----------------------------------------------------
 

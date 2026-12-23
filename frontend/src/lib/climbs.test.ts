@@ -36,7 +36,6 @@ import {
   climbSummits,
   climbsAlongRoute,
   inShape,
-  loadClimbs,
   parseClimbs,
   readClimbsOn,
   saveClimbsOn,
@@ -154,34 +153,23 @@ test("a named climb's accessible name leads with its name", () => {
 // --- The file and the switch -----------------------------------------------------------
 
 test("parses the file's short keys and drops anything under the scale's floor", () => {
-  const climbs = parseClimbs({
-    climbs: [
-      { id: "a", c: "3", l: 3400, r: 160, g: 4.7, x: -77.1, y: 39.1, line: [[-77.12, 39.1], [-77.1, 39.1]], u: 1, n: " Trail " },
-      { id: "short", c: "5", l: 400, r: 45, g: 11, x: -77, y: 39, line: [[-77, 39], [-77.001, 39]] },
-      { id: "flat", c: "5", l: 6000, r: 50, g: 0.8, x: -77, y: 39, line: [[-77, 39], [-77.001, 39]] },
-      { id: "uncat", c: "U", l: 900, r: 20, g: 2, x: -77, y: 39, line: [[-77, 39], [-77.001, 39]] },
-      { id: "noline", c: "5", l: 900, r: 45, g: 5, x: -77, y: 39, line: [[-77, 39]] },
-    ],
-  });
-  assert.deepEqual(climbs?.map((c) => c.id), ["a"]);
-  assert.deepEqual(climbs?.[0], {
+  const climbs = parseClimbs([
+    { id: "a", c: "3", l: 3400, r: 160, g: 4.7, x: -77.1, y: 39.1, line: [[-77.12, 39.1], [-77.1, 39.1]], u: 1, n: " Trail " },
+    { id: "short", c: "5", l: 400, r: 45, g: 11, x: -77, y: 39, line: [[-77, 39], [-77.001, 39]] },
+    { id: "flat", c: "5", l: 6000, r: 50, g: 0.8, x: -77, y: 39, line: [[-77, 39], [-77.001, 39]] },
+    { id: "uncat", c: "U", l: 900, r: 20, g: 2, x: -77, y: 39, line: [[-77, 39], [-77.001, 39]] },
+    { id: "noline", c: "5", l: 900, r: 45, g: 5, x: -77, y: 39, line: [[-77, 39]] },
+  ]);
+  assert.deepEqual(climbs.map((c) => c.id), ["a"]);
+  assert.deepEqual(climbs[0], {
     id: "a", category: "3", lengthM: 3400, gainM: 160, gradePct: 4.7, lon: -77.1, lat: 39.1,
     line: [[-77.12, 39.1], [-77.1, 39.1]], unpaved: true, name: "Trail",
   });
-  assert.equal(parseClimbs({ nope: [] }), null);
-});
-
-test("loading: the climbs, an empty list before any are built, null on failure", async () => {
-  const ok = (body: unknown) => async () => ({ ok: true, json: async () => body });
-  assert.deepEqual(await loadClimbs("u", ok({ climbs: [] })), []);
-  assert.equal(await loadClimbs("u", async () => ({ ok: false, json: async () => ({}) })), null);
-  assert.equal(await loadClimbs("u", async () => { throw new Error("offline"); }), null);
 });
 
 test("the bundled file parses, and every climb in it is on the scale", () => {
   const raw = JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8"));
-  const climbs = parseClimbs(raw);
-  assert.ok(climbs);
+  const climbs = parseClimbs(raw.climbs);
   const listed = raw.climbs.filter((c: { id: string }) => EXCLUDED_CLIMB_IDS.has(c.id)).length;
   assert.equal(climbs.length, raw.climbs.length - listed);
   for (const c of climbs) assert.ok(CLIMB_CATEGORIES.includes(c.category));
@@ -190,13 +178,11 @@ test("the bundled file parses, and every climb in it is on the scale", () => {
 test("a climb taken off by hand is not read (owner report 2026-10-12, the Travilah quarry)", () => {
   assert.ok(EXCLUDED_CLIMB_IDS.has("bd93dd04dc"));
   const line = [[-77.22781, 39.07659], [-77.22397, 39.08333]];
-  const climbs = parseClimbs({
-    climbs: [
-      { id: "bd93dd04dc", c: "4", l: 1903, r: 156, g: 8.2, x: -77.22397, y: 39.08333, line, u: 1 },
-      { id: "kept", c: "4", l: 1903, r: 156, g: 8.2, x: -77.22397, y: 39.08333, line },
-    ],
-  });
-  assert.deepEqual(climbs?.map((c) => c.id), ["kept"]);
+  const climbs = parseClimbs([
+    { id: "bd93dd04dc", c: "4", l: 1903, r: 156, g: 8.2, x: -77.22397, y: 39.08333, line, u: 1 },
+    { id: "kept", c: "4", l: 1903, r: 156, g: 8.2, x: -77.22397, y: 39.08333, line },
+  ]);
+  assert.deepEqual(climbs.map((c) => c.id), ["kept"]);
 });
 
 test("the switch is off until turned on, and kept on this device", () => {
@@ -346,17 +332,17 @@ test("the list: a heading always, each climb in words beside its marker", () => 
 // The owner, 2026-10-19: "color the climbs by surface: road, gravel, mtb, etc", "a different color for traffic
 // free paved climbs", and "optionally (default on) hide climbs on LTS 3+ roads".
 test("the file's surface and busy marks are read, said in words, and drawn in their colour", () => {
-  const raw = (extra: Record<string, unknown>) => ({ climbs: [{ id: "x", c: "4", l: 900, r: 40, g: 4.4, x: -77, y: 39, line: [[-77, 39], [-77.01, 39]], ...extra }] });
-  assert.equal(parseClimbs(raw({}))![0].surface, undefined);
-  assert.equal(parseClimbs(raw({ s: "p" }))![0].surface, "path");
-  assert.equal(parseClimbs(raw({ s: "g" }))![0].surface, "gravel");
-  assert.equal(parseClimbs(raw({ s: "m", b: 1 }))![0].surface, "mtb");
-  assert.equal(parseClimbs(raw({ s: "zz" }))![0].surface, undefined);
-  assert.equal(parseClimbs(raw({ b: 1 }))![0].busy, true);
-  const mtb = parseClimbs(raw({ s: "m", u: 1 }))![0];
+  const raw = (extra: Record<string, unknown>) => [{ id: "x", c: "4", l: 900, r: 40, g: 4.4, x: -77, y: 39, line: [[-77, 39], [-77.01, 39]], ...extra }];
+  assert.equal(parseClimbs(raw({}))[0].surface, undefined);
+  assert.equal(parseClimbs(raw({ s: "p" }))[0].surface, "path");
+  assert.equal(parseClimbs(raw({ s: "g" }))[0].surface, "gravel");
+  assert.equal(parseClimbs(raw({ s: "m", b: 1 }))[0].surface, "mtb");
+  assert.equal(parseClimbs(raw({ s: "zz" }))[0].surface, undefined);
+  assert.equal(parseClimbs(raw({ b: 1 }))[0].busy, true);
+  const mtb = parseClimbs(raw({ s: "m", u: 1 }))[0];
   assert.ok(climbDetails(mtb).includes("On a mountain-bike trail."));
   assert.ok(!climbDetails(mtb).includes("Mostly unpaved."));
-  assert.ok(climbDetails(parseClimbs(raw({ u: 1, b: 1 }))![0]).includes("Mostly on busy roads (LTS 3 or higher)."));
+  assert.ok(climbDetails(parseClimbs(raw({ u: 1, b: 1 }))[0]).includes("Mostly on busy roads (LTS 3 or higher)."));
   // Every surface's colour carries the white number at 4.5:1 or more.
   const lum = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));

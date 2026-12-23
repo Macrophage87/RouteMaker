@@ -386,8 +386,9 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend:/app" -w /
   is not committed; `npm run typecheck` is the first half alone.
   It also cuts the closed sites, climbs, intervals and food files into zoom 9
   squares, `dist/assets/cell-*.json`, listed by one `cells-*.json` manifest
-  (`frontend/src/lib/mapCellsPlugin.mjs`). Nothing in the app reads them yet; the
-  source files stay as they are, and a new one is cut by the next build.
+  (`frontend/src/lib/mapCellsPlugin.mjs`). The app reads the
+  squares near the view, along a route or, for a "nearest" list, in rings that widen
+  (`frontend/src/lib/cellStore.ts`, loaded on demand). The source files stay as they are, and a new one is cut by the next build.
 - `npm run dev` serves the UI with hot reload and proxies `/api`, `/tiles` and
   `/basemap` to a stack, rewriting `Origin` and `Referer` to that stack's own
   because the base map refuses any other origin. `DEV_STACK` names the stack;
@@ -9982,12 +9983,14 @@ writes `index.html`'s `<meta name="routemaker-build">` and emits `dist/sw.js` (t
 `export` words dropped, then the build id and the list of every `/assets/*` file) and `dist/sw-kill.js`.
 Its rules (`ruleFor`, an allowlist; the table is at the top of the file): the shell network first,
 falling back after `SHELL_TIMEOUT_MS` (3 s) to the kept copy; `/assets/*` precached and cache first,
-but for `LAZY_ASSET` (the Find food places, `/assets/food-*.json`, about 555 KB compressed, and the
-Climbs layer's `/assets/climbs-*.json`, about 400 KB compressed, off until turned on, and the
-intervals, federal-land and closed-sites files, `/assets/intervals-*.json`, `/assets/federal-land-*.json`
-and `/assets/restricted-sites-*.json`), which no
+but for `LAZY_ASSET` (the federal-land file, `/assets/federal-land-*.json`, and the languages' catalogs), which no
 install downloads: kept in the build's cache on first use, and copied into the next build's cache at
 its install while its hashed name is unchanged (`lazyList` in `swPlugin.mjs`);
+the map cells and their manifest (`/assets/cell-*.json`, `/assets/cells-*.json`) kept on first use in
+`routemaker-app-cells`, which updates leave alone: one copy of each square, and where a new build's copy cannot be
+had, the one kept before. Start ride and keeping a route also fetch the squares within a mile of the
+line (`keep` in `cellStore.ts`): the closed sites' and food's, and the climbs' and intervals' while their layer is on;
+a downloaded area brings every closed site's;
 the favicon, icons and licence notices stale-while-revalidate; the base map's glyphs and sprite from
 the kept routes' bucket first. Everything else is not intercepted at all (no `respondWith`):
 `/api/*`, `/auth/*`, `/tiles/*`, the base map archive, the admin, every other navigation and every

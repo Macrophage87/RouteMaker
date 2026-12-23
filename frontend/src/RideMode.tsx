@@ -965,8 +965,8 @@ export function RideMode({
   resumeStats?: RideStats | null;
   /** The water layer's points, loaded if they are not yet (App's ensureWater); for the detours. */
   water?: () => Promise<WaterPoint[] | null>;
-  /** Find food's places, loaded if they are not yet (App's ensureFood); for the detours (Stephen 2026-10-24). */
-  food?: () => Promise<FoodPlace[] | null>;
+  /** Find food's places nearest the rider (app/foodData.ts foodNear); for the detours (Stephen 2026-10-24). */
+  food?: (from: LonLat, query: string) => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
   /**

@@ -1,5 +1,6 @@
 // The Intervals layer (lib/intervals.ts). The owner, 2026-11-16: "a layer that could identify interval-capable
 // segments ... in the Plan panel and available for the MCP."
+import { CELL_LAYERS } from "./mapCells.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,7 +24,6 @@ import {
   intervalsLayers,
   intervalsAtLeast,
   intervalsStatusText,
-  loadIntervals,
   parseIntervals,
   readIntervalsLayer,
   readIntervalsMinutes,
@@ -36,24 +36,25 @@ import { loadLanguage, setLanguageForTest } from "./i18n.ts";
 const ROW = { id: "a1", l: 2100, r: 30, g: 1.4, line: [[-77, 39], [-76.98, 39]], n: "MacArthur Boulevard" };
 
 test("the file's stretches are read, and a broken entry is left out", () => {
-  const found = parseIntervals({ version: 1, intervals: [ROW, { ...ROW, id: "b", w: 1, s: "p", b: 1 }, { id: "c", l: 5, line: [] }] });
-  assert.equal(found?.length, 2);
-  assert.deepEqual(found?.[0], { id: "a1", lengthM: 2100, riseM: 30, gradePct: 1.4, line: ROW.line, bothWays: false, name: "MacArthur Boulevard", surface: "road", busy: false, minutes: 5.1, bollards: 0 });
-  assert.equal(found?.[1].bothWays && found[1].surface === "path" && found[1].busy, true);
-  assert.equal(parseIntervals({ version: 2, intervals: [] }), null);
+  const found = parseIntervals([ROW, { ...ROW, id: "b", w: 1, s: "p", b: 1 }, { id: "c", l: 5, line: [] }]);
+  assert.equal(found.length, 2);
+  assert.deepEqual(found[0], { id: "a1", lengthM: 2100, riseM: 30, gradePct: 1.4, line: ROW.line, bothWays: false, name: "MacArthur Boulevard", surface: "road", busy: false, minutes: 5.1, bollards: 0 });
+  assert.equal(found[1].bothWays && found[1].surface === "path" && found[1].busy, true);
 });
 
-test("the shipped file reads, and a failed fetch is null", async () => {
+test("the shipped file reads, every row of it, and a file of another version stops the build", () => {
   const shipped = JSON.parse(readFileSync(new URL("../interval-data/intervals.json", import.meta.url), "utf8"));
-  assert.ok(Array.isArray(parseIntervals(shipped)));
-  assert.equal(await loadIntervals("x", async () => ({ ok: false, json: async () => ({}) })), null);
+  assert.equal(parseIntervals(shipped.intervals).length, shipped.intervals.length);
+  const layer = CELL_LAYERS.find((l) => l.name === "intervals")!;
+  assert.equal(layer.rows(shipped as never).length, shipped.intervals.length);
+  assert.throws(() => layer.rows({ version: 2, intervals: [] } as never), /version 2/);
 });
 
 test("the layers are valid, the arrows only on one-way stretches, and the pink reads on both maps", () => {
   const style = {
     version: 8,
     glyphs: "https://x/{fontstack}/{range}.pbf",
-    sources: { intervals: { type: "geojson", data: intervalsGeoJson(parseIntervals({ version: 1, intervals: [ROW] }) ?? []) } },
+    sources: { intervals: { type: "geojson", data: intervalsGeoJson(parseIntervals([ROW])) } },
     layers: intervalsLayers(false),
   };
   assert.deepEqual(spec.validateStyleMin(style as never), []);
@@ -130,7 +131,7 @@ test("in Spanish Plan the switch, its hint, the minutes and the key are in Spani
 
 test("by time: a short steady climb holds 3 minutes as a longer flat road does, and the rider picks the least", async () => {
   // The owner, 2026-11-17: "if it's a continuous uphill, you don't need as much distance ... 3 minutes is the minimum".
-  const [climb, flat] = parseIntervals({ version: 1, intervals: [{ ...ROW, id: "c", l: 1000, r: 60, t: 3.3 }, { ...ROW, id: "f", l: 2500, r: 0, t: 5.2 }] }) ?? [];
+  const [climb, flat] = parseIntervals([{ ...ROW, id: "c", l: 1000, r: 60, t: 3.3 }, { ...ROW, id: "f", l: 2500, r: 0, t: 5.2 }]);
   assert.equal(climb.minutes, 3.3);
   assert.deepEqual(intervalsAtLeast([climb, flat], 3).map((s) => s.id), ["c", "f"]);
   assert.deepEqual(intervalsAtLeast([climb, flat], 5).map((s) => s.id), ["f"]);
