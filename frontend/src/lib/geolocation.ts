@@ -15,7 +15,7 @@
  */
 import { formatRadius } from "./format.ts";
 import { pointName } from "./summary.ts";
-import { MAX_POINTS, addPoint, insideCoverage, type LonLat } from "./geo.ts";
+import { MAX_POINTS, addPoint, insideCoverage, untilJudged, type LonLat } from "./geo.ts";
 import { applyPlace, placeEffect, type PlaceChoice, type PlaceEffect } from "./geocode.ts";
 import { language, t } from "./i18n.ts";
 import { noteFix } from "./seenFixes.ts";
@@ -293,9 +293,21 @@ function permissionOf(env: GeoEnv): Promise<PermissionLike | undefined> | undefi
  * (a dismissed prompt) ends as a timeout when the watchdog fires, with no retry,
  * and any later answer is ignored. While the permission prompt is open the first
  * watchdog allows `promptMs`, then restarts when the prompt is answered. With `fresh`, neither try takes a
- * cached fix (FRESH_OPTIONS), which may be the rough one being replaced.
+ * cached fix (FRESH_OPTIONS), which may be the rough one being replaced. A fix outside the areas the page knows of
+ * is answered once the site has said which it covers (lib/geo.ts untilJudged), so no caller calls it outside too soon.
  */
 export async function locate(
+  env: GeoEnv,
+  watchdog?: { first: number; retry: number },
+  promptMs?: number,
+  fresh = false,
+): Promise<LocateResult> {
+  const result = await lookUp(env, watchdog, promptMs, fresh);
+  if (result.ok) await untilJudged(result.fix.point);
+  return result;
+}
+
+async function lookUp(
   env: GeoEnv,
   watchdog: { first: number; retry: number } = { first: LOCATE_WATCHDOG_MS, retry: RETRY_WATCHDOG_MS },
   promptMs: number = PROMPT_WATCHDOG_MS,

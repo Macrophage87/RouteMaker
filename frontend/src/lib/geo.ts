@@ -144,6 +144,24 @@ export function insideCoverage(point: LonLat): boolean {
   return areaOf(point) !== null;
 }
 
+/** How long a location outside the areas held so far waits for GET /api/coverage (our default). */
+const AREAS_WAIT_MS = 6_000;
+let coverageSettled: () => void = () => {};
+const coverageAsked = new Promise<void>((resolve) => (coverageSettled = resolve));
+
+/** GET /api/coverage has answered, or failed: nothing waits for it any more. */
+export function settleCoverage(): void {
+  coverageSettled();
+}
+
+/** Until `point` can be judged: at once inside the areas held, else once the site has said its own, or AREAS_WAIT_MS. */
+export async function untilJudged(point: LonLat): Promise<void> {
+  if (served || insideCoverage(point)) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([coverageAsked, new Promise<void>((resolve) => (timer = setTimeout(resolve, AREAS_WAIT_MS)))]);
+  clearTimeout(timer);
+}
+
 /**
  * The point list after one more click. The first click is the start and the
  * second the end; after that a click is a via, inserted on the leg it lengthens

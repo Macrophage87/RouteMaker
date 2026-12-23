@@ -573,6 +573,13 @@ def test_turns_are_counted_as_the_app_counts_them() -> None:
     assert "turns" not in mcp.summary({"distance_m": 4800.0})
 
 
+def test_a_climb_the_site_does_not_know_is_left_out() -> None:
+    walk = {"distance_m": 900.0, "climb_m": 0.0, "descent_m": 0.0, "profile": None}
+    assert "climb" not in mcp.summary(walk) and "climb_ft" not in mcp.figures(walk)
+    level = {**walk, "profile": {"m": [0, 900], "elevation_m": [5, 5], "grade_pct": [0, 0]}}
+    assert mcp.summary(level)["climb"].startswith("0 ft") and mcp.figures(level)["climb_ft"] == 0
+
+
 def test_fewer_turns_and_all_paved_are_sent_kept_and_said_missing_from_the_link(tools, api) -> None:
     out = tools.call(
         "plan_route", {"points": [east(0), east(4)], "fewer_turns": True, "wait_weight": 4}
