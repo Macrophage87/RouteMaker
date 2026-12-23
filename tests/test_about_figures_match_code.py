@@ -82,7 +82,7 @@ FIVE_ROADS = tuple(
 # low and high over the five roads).
 ROUTING_COSTS = {  # routing.html fig-costs
     "Mass Ride": ((("mass-ride", None),), (1, 1), (1, 1)),
-    "Fast": ((("fast", None),), (1.22, 1.36), (2.11, 2.34)),
+    "Fast": ((("fast", None),), (1.21, 1.36), (2.11, 2.34)),
     "Group Ride, Mountain Goat": (
         (("group-ride", None), ("mountain-goat", None)),
         (1.93, 2.85),
@@ -103,7 +103,7 @@ ROUTING_COSTS = {  # routing.html fig-costs
 }
 STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
     "Fast": ((("fast", None),), 1.4, 2.3),
-    "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), 2.9, 6.3),
+    "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), 2.8, 6.3),
     "Default, Gravel, E-bike, Cargo": (
         (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")),
         5.8,
@@ -115,9 +115,9 @@ STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
 }
 STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
     "Fast": ((("fast", None),), (1.2, 1.4), (2.1, 2.3)),
-    "Group Ride, Mountain Goat": (
-        (("group-ride", None), ("mountain-goat", None)),
-        (1.9, 2.9),
+    "Group Ride, Road Bike, Mountain Goat": (
+        (("group-ride", None), ("road-bike", None), ("mountain-goat", None)),
+        (1.9, 2.8),
         (5.4, 6.3),
     ),
     "Default, Gravel, E-bike, Cargo Bike carrying cargo": (
@@ -140,15 +140,6 @@ STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
 # how-it-works.html fig-calm-miles: Default's LTS 4 calm miles a mile, and an LTS 4 crossing from
 # a stop sign.
 CALM_MILES = {"default_lts4": (13, 16), "stop_lts4": 0.76}
-
-# Rounded wrongly from the numbers above, today.
-MISROUNDED = {
-    "routing.html fig-costs: Fast LTS 3 low",  # 1.22; 1 + 0.47 / 2.2 is 1.214
-    # 2.9; 1 + 4.06 / 2.2 is 2.845
-    "stress.html fig-ride-costs: Group Ride, Mountain Goat LTS 3 high",
-    "stress.html #routes: Group Ride, Mountain Goat LTS 3 high",  # the same
-}
-
 
 @cache
 def calm_range(name: str, carrying: str | None) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -229,18 +220,7 @@ def cost_numbers() -> list[tuple[str, float, float]]:
 
 def test_cost_diagrams_match_the_code():
     for where, shown, code in cost_numbers():
-        if where not in MISROUNDED:
-            assert near(shown, code), (where, shown, code)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="routing.html fig-costs shows Fast's LTS 3 low as 1.22 (1.214); stress.html "
-    "fig-ride-costs and #routes show Group Ride's LTS 3 high as 2.9 (2.845, so 2.8)",
-)
-def test_cost_diagrams_round_the_code_correctly():
-    wrong = [(w, s, c) for w, s, c in cost_numbers() if w in MISROUNDED and not near(s, c)]
-    assert not wrong
+        assert near(shown, code), (where, shown, code)
 
 
 def test_calm_miles_figure_matches_the_code():
