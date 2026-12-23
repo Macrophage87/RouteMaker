@@ -191,13 +191,9 @@ export function addRestrictedSites(map: RestrictedMap, dark: boolean, overlayIds
 // --- Only the sites near the view ----------------------------------------------------------------------------------
 
 /**
- * The memory audit of 2026-12-23 (finding 1): the whole file (26,777 features) indexed in MapLibre's worker cost about
- * 88 MB in every session, Ride included, though a phone shows a few sites at a time and none below RESTRICTED_MIN_ZOOM.
- * So the map's source holds only what can be drawn near the view: the areas and named points (the gates and open ways
- * are the API's), none below RESTRICTED_MIN_ZOOM, the gated areas (most of the file) only from GATED_MIN_ZOOM, each a
- * zoom level early so a pinch never waits on them, and only within a view's width and height of the view on each side,
- * fed again once the view is within half a view of that box's edge. The layers' own zoom rules are unchanged, so what
- * the map draws is the same.
+ * Only what can be drawn near the view: areas and named points, none below RESTRICTED_MIN_ZOOM−1, gated areas from
+ * GATED_MIN_ZOOM−1, within one view of the screen; fed again when the view nears the edge. What the map draws is
+ * unchanged (memory audit 2026-12-23, finding 1).
  */
 
 /** [west, south, east, north]. */
@@ -271,6 +267,8 @@ export function sitesIn(index: SiteIndex, box: Box, zoom: number): { type: "Feat
 const grown = ([w, s, e, n]: Box, by: number): Box => [w - (e - w) * by, s - (n - s) * by, e + (e - w) * by, n + (n - s) * by];
 const holds = (outer: Box, inner: Box) => inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
 const fetchJson = (url: string): Promise<unknown> => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+/** Fetch the file and drop it unread: the service worker keeps it (sw/swCore.mjs LAZY_ASSET) for a ride without signal. */
+const warmFetch = (url: string): Promise<unknown> => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))));
 /** A failed load's wait before the next try (our default, unmeasured). */
 const RETRY_MS = 30_000;
 /** Which sites a zoom feeds: none, all but the gated, all. */
@@ -283,17 +281,34 @@ export interface RestrictedFeedMap {
   getBounds(): { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number };
 }
 
+export interface RestrictedFeedOptions {
+  /** Fetch and parse the file. */
+  load?: (url: string) => Promise<unknown>;
+  /** Fetch the file unread, to have it kept offline. */
+  warm?: (url: string) => Promise<unknown>;
+  /** Where "online" is heard: the window. */
+  events?: Pick<EventTarget, "addEventListener" | "removeEventListener">;
+}
+
 /**
  * Keep the source fed with the sites near the view: call `update` on every move (cheap until the view nears the fed
- * box's edge or crosses a zoom tier). `load` fetches the file at `url`, the first time a zoom shows sites; a failed load is
- * tried again at a move RETRY_MS later.
+ * box's edge or crosses a zoom tier), and `dispose` before the map is removed. The file is fetched at once and dropped
+ * unread, so the service worker has it for a ride without signal, and read (`load`) the first time a zoom shows sites. A
+ * failed fetch is tried again at a move RETRY_MS later, or when the browser is back online.
  */
-export function restrictedSitesFeed(map: RestrictedFeedMap, url: string, load: (url: string) => Promise<unknown> = fetchJson): { update(): void } {
+export function restrictedSitesFeed(
+  map: RestrictedFeedMap,
+  url: string,
+  { load = fetchJson, warm = warmFetch, events = globalThis.window }: RestrictedFeedOptions = {},
+): { update(): void; dispose(): void } {
   let index: SiteIndex | null = null;
   let loading = false;
   let failedAt = -Infinity;
   let fed: { box: Box; tier: number } | null = null;
+  let warmed = false;
+  let disposed = false;
   const update = () => {
+    if (disposed) return;
     const zoom = map.getZoom();
     const t = tier(zoom);
     if (t === 0 && (fed === null || fed.tier === 0)) return;
@@ -322,5 +337,27 @@ export function restrictedSitesFeed(map: RestrictedFeedMap, url: string, load: (
     source.setData(t === 0 ? EMPTY_SITES : sitesIn(index, box, zoom));
     fed = { box, tier: t };
   };
-  return { update };
+  /** Fetch the file unread unless it has been, or is being, fetched. */
+  const prime = () => {
+    if (warmed || index || loading || disposed) return;
+    warmed = true;
+    warm(url).catch(() => {
+      warmed = false;
+    });
+  };
+  const online = () => {
+    failedAt = -Infinity;
+    update();
+    prime();
+  };
+  events?.addEventListener("online", online);
+  update();
+  prime();
+  return {
+    update,
+    dispose() {
+      disposed = true;
+      events?.removeEventListener("online", online);
+    },
+  };
 }

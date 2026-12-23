@@ -252,16 +252,22 @@ function feedMap() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("closed sites: the file is fetched once a zoom shows them, fed near the view, again only far off or at another zoom tier", async () => {
+test("closed sites: the file is read once a zoom shows them, fed near the view, again only far off or at another zoom tier", async () => {
   const m = feedMap();
   let loads = 0;
-  const feed = restrictedSitesFeed(m.map, "/assets/x.json", async () => {
-    loads++;
-    return siteFile;
+  const warmed: string[] = [];
+  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => {
+      loads++;
+      return siteFile;
+    },
+    warm: async (url) => warmed.push(url),
+    events: new EventTarget(),
   });
   feed.update();
   await settle();
-  assert.equal(loads, 0, "not fetched while zoomed out");
+  assert.equal(loads, 0, "not read while zoomed out");
+  assert.deepEqual(warmed, ["/assets/x.json"], "fetched unread at once, for the service worker to keep");
   m.move([-77.02, 38.87], 12);
   feed.update();
   feed.update();
@@ -291,15 +297,77 @@ test("closed sites: the file is fetched once a zoom shows them, fed near the vie
 test("closed sites: a failed fetch is not tried again at every move", async () => {
   const m = feedMap();
   let loads = 0;
-  const feed = restrictedSitesFeed(m.map, "/assets/x.json", async () => {
-    loads++;
-    throw new Error("offline");
-  });
   m.move([-77.02, 38.87], 12);
-  feed.update();
+  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => {
+      loads++;
+      throw new Error("offline");
+    },
+    warm: async () => assert.fail("read at once when zoomed in: no second fetch"),
+    events: new EventTarget(),
+  });
   await settle();
   feed.update();
   await settle();
   assert.equal(loads, 1);
+  assert.equal(m.fed.length, 0);
+});
+
+test("closed sites: back online, a failed fetch is tried again at once", async () => {
+  const m = feedMap();
+  const events = new EventTarget();
+  let warms = 0;
+  let online = false;
+  m.move([-77.02, 38.87], 12);
+  restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => (online ? siteFile : Promise.reject(new Error("offline"))),
+    warm: async () => warms++,
+    events,
+  });
+  await settle();
+  assert.equal(m.fed.length, 0);
+  online = true;
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(m.fed.length, 1, "fed without waiting for a move");
+  assert.equal(warms, 0);
+});
+
+test("closed sites: a fetch to keep it offline that failed is tried again back online", async () => {
+  const m = feedMap();
+  const events = new EventTarget();
+  let warms = 0;
+  restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => assert.fail("not read while zoomed out"),
+    warm: async () => {
+      warms++;
+      if (warms === 1) throw new Error("offline");
+    },
+    events,
+  });
+  await settle();
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(warms, 2, "once more after the failure, then not again");
+});
+
+test("closed sites: a load that ends after the map is gone feeds nothing", async () => {
+  const m = feedMap();
+  const events = new EventTarget();
+  let finish: (data: unknown) => void = () => undefined;
+  m.move([-77.02, 38.87], 12);
+  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: () => new Promise((resolve) => (finish = resolve)),
+    warm: async () => undefined,
+    events,
+  });
+  feed.dispose();
+  finish(siteFile);
+  await settle();
+  events.dispatchEvent(new Event("online"));
+  feed.update();
+  await settle();
   assert.equal(m.fed.length, 0);
 });

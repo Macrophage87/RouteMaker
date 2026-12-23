@@ -1506,6 +1506,8 @@ export function MapView(props: Props) {
     };
     document.addEventListener("visibilitychange", wakeStress);
     window.addEventListener("online", wakeStress);
+    /** The closed sites' feed (lib/restrictedSites.ts), once the map has loaded. */
+    let restrictedFeed: { dispose(): void } | null = null;
 
     // A pan or zoom that got under way is not a long press.
     map.on("movestart", () => longPress.cancel());
@@ -1524,8 +1526,8 @@ export function MapView(props: Props) {
       // Only the sites near the view, from the zoom they show at (lib/restrictedSites.ts restrictedSitesFeed).
       addRestrictedSites(map, darkMapOn(), new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
       const sites = restrictedSitesFeed(map, restrictedSitesUrl);
+      restrictedFeed = sites;
       map.on("move", sites.update);
-      sites.update();
       // Plan mode's ghost (v0.7.0, lib/planFirst.ts): the route before the last update, dashed, under the route.
       map.addSource(GHOST_SOURCE, { type: "geojson", data: ghostData(callbacks.current.ghost) });
       map.addLayer({
@@ -2046,6 +2048,7 @@ export function MapView(props: Props) {
       stressCheck.cancel();
       document.removeEventListener("visibilitychange", wakeStress);
       window.removeEventListener("online", wakeStress);
+      restrictedFeed?.dispose();
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
       gesture.cancel();
       longPress.cancel();
