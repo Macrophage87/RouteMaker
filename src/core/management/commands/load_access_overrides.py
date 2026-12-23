@@ -91,6 +91,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -152,17 +153,20 @@ def retirement_detail(entry: dict, decided: str | None) -> str:
     return detail
 
 
-def retirements() -> dict[tuple[str, int, str], str]:
-    """{(kind, way, value): the latest date a file decided to retire it}, from the audit log."""
+def retirements(details: Iterable[str] | None = None) -> dict[tuple[str, int, str], str]:
+    """{(kind, way, value): the latest date a file decided to retire it}, from the audit log, or
+    from these entries' `details` (`core.ratings_set` reads another schema's)."""
     from core.models import AuditLogEntry
 
     found: dict[tuple[str, int, str], str] = {}
     decoder = json.JSONDecoder()
-    for detail in AuditLogEntry.objects.filter(
-        model="override",
-        action__in=("delete", "retire", "change"),
-        detail__startswith=RETIRED_PREFIX,
-    ).values_list("detail", flat=True):
+    if details is None:
+        details = AuditLogEntry.objects.filter(
+            model="override",
+            action__in=("delete", "retire", "change"),
+            detail__startswith=RETIRED_PREFIX,
+        ).values_list("detail", flat=True)
+    for detail in details:
         way_text, _, rest = detail[len(RETIRED_PREFIX) :].partition(" ")
         try:
             value, end = decoder.raw_decode(rest)

@@ -63,6 +63,7 @@ Contents:
 - [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
+- [Ratings sets (numbered copies of the ratings)](#ratings-sets-numbered-copies-of-the-ratings)
 - [Maryland traffic counts (MDOT SHA)](#maryland-traffic-counts-mdot-sha)
 - [DC closures (v0.7.0)](#dc-closures-v070)
 - [DDOT project advisories (v0.12.4)](#ddot-project-advisories-v0124)
@@ -6685,6 +6686,45 @@ export reads; where no ratings are loaded there it is left out, and the export s
    release is displaced; app versions are tags), paste README.md's first two sections as its
    notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under GitHub's
    2 GiB limit per file.
+
+## Ratings sets (numbered copies of the ratings)
+
+The owner, 2026-12-23: numbered GitHub data releases are to become the master copy of the road and
+junction ratings. **Nothing uses them yet**: the PC's database stays the master until this has
+been tested beside it. The command below (`core.ratings_set`) only makes and checks the files; it
+publishes nothing.
+
+```sh
+python manage.py ratings_set export --set 2 --from 1 --out /data/sets --private /data/sets-private
+python manage.py ratings_set load /data/sets/ratings-2 --private /data/sets-private/ratings-2-private
+python manage.py ratings_set load /data/sets/ratings-2 --schema try2   # public part, in a new schema
+python manage.py ratings_set compare /data/sets/ratings-1 db --out /data/compare-1
+```
+
+- **Run it in the `rebuild` container**: export and compare read `fixtures/overrides/`, to tell which
+  reasons are already public, and refuse without it.
+- **Export** only reads the database. `ratings-2/` is what a release would carry: one gzipped JSON
+  Lines file a table, `manifest.json` (row counts, the set it came from, the fingerprint, what was
+  withheld and why), README.md and LICENSE.md (ODbL). The fingerprint is the same on any machine
+  with the same public ratings and override files. An export killed part-way is just run again.
+- **Before publishing, read `ratings-2-private/read-before-publishing.txt`**, all of it: every text
+  going out that no reviewed file carries (the road panel's, admin's, agents' and riders' notes,
+  junction names and Avoid reasons). The screen catches contacts, addresses and links, never a
+  person's plain name.
+- **Private folder**: `ratings-2-private/` has everything else, account ids, riders' words, mass-ride
+  hazards and the audit log's retirements included. Never attach it to a release, and do not keep it
+  longer than the privacy page promises for backups. Without it a set is not a master copy.
+- **What is public** is decided in `src/core/ratings_set.py`, whose first lines say the rules. A new
+  column, a new table that looks like ratings, or an unknown key in a JSON value stops the export
+  until someone decides there. A new column is private unless the owner says otherwise.
+- **Load** is one transaction. It refuses if any rating table holds a row, and reads everything back
+  to check the fingerprint before it keeps anything. With `--private` every column comes back, ids
+  and dates included (an account that is gone is left blank), and so do the retirements, so an old
+  override file still cannot bring a withdrawn row back. Without it, reasons, some notes, counts and
+  retirements are missing and every date is the day the set was made: do not build a map from that.
+- **Compare** takes two of: a set's folder, `db`, `db:NAME` (another database on the same server) or
+  `db:NAME/SCHEMA`. It writes `same`, `only-in-a`, `only-in-b` and `different`, by road and kind or
+  by junction, and prints the counts. It compares only what a set carries, never a private field.
 
 ## Maryland traffic counts (MDOT SHA)
 
