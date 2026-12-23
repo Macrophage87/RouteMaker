@@ -193,7 +193,7 @@ services:
       # A worker holding over this many MB of its own (not shared with the master) is retired
       # after its request (src/config/gunicorn_conf.py; 0: off). It does not cover a plan's
       # peak while it runs.
-      GUNICORN_RECYCLE_OWN_MB: ${GUNICORN_RECYCLE_OWN_MB:-150}
+      GUNICORN_RECYCLE_OWN_MB: ${GUNICORN_RECYCLE_OWN_MB:-250}
     # Started with the api, but never a reason the api does not start: a memcached that is
     # missing or down is passed over, and each plan is made as if nothing were kept.
     depends_on:

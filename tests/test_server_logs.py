@@ -46,6 +46,7 @@ LOGGED = {
     "/network/gaps/files/send/tok_abc:def-123": "/network/:slug/files/send/:token",
     "/tiles/stress/16/18750/25074.pbf": "/tiles/stress/:zxy",
     "/tiles/mass/15/9375/12537.pbf": "/tiles/mass/:zxy",
+    "/assets/cell-closed-147-197-becd335e8d.json": "/assets/cell-closed/:xy",
     # Paths with nothing of the kind are logged as they are.
     "/api/route": "/api/route",
     "/api/shared-routes": "/api/shared-routes",
@@ -57,7 +58,7 @@ LOGGED = {
 }
 
 # The digits and ids that must not reach a log line.
-NEVER_LOGGED = (RIDE, SHARE, "a1b2c3", "tok_abc", "18750", "25074", "9375", "12537")
+NEVER_LOGGED = (RIDE, SHARE, "a1b2c3", "tok_abc", "18750", "25074", "9375", "12537", "147-197")
 
 POSTGRES_LOG_SETTINGS = {
     "log_min_error_statement": "panic",

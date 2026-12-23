@@ -1151,6 +1151,8 @@ def test_the_bot_finds_its_channel_by_name_once(box: Box) -> None:
 
     class Fake(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
+            # Discord answers 403 (error 1010) to urllib's own name.
+            assert self.headers["User-Agent"].startswith("DiscordBot (")
             seen.append(self.headers["Authorization"])
             if self.path == "/users/@me/guilds":
                 body = [{"id": "7"}]

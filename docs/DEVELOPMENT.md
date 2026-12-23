@@ -5254,7 +5254,7 @@ lookup, and grows with the places asked about: 43 MB after 400 on today's map):
 | 19 times | 4.3 GB | 1.5 GB | 3.4 GB | 19 MB |
 
 Under gunicorn with the api's own settings (7 workers, a stub router, 400 mixed requests), 71 workers
-were retired for passing the 150 MB limit before, and none now.
+were retired for passing the then 150 MB limit before, and none now.
 
 19 times does not fit the api's 2 GiB with the rest of the app: it needs the rows' own fields in
 arrays too, a file built once and mapped into memory, or a table. Tests: tests/test_compact.py.

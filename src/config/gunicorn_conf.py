@@ -21,8 +21,10 @@ import os
 import sys
 import threading
 
-# MB of a worker's own memory (USS); 150 is our default, unmeasured on the beta. 0: off.
-RECYCLE_OWN_MB_DEFAULT = 150
+# MB of a worker's own memory (USS); 0: off. 250 is our default, unmeasured on the beta: a worker
+# that has read the transit timetable holds about 173 MB, and at 150 each such request
+# retired it.
+RECYCLE_OWN_MB_DEFAULT = 250
 
 preload_app = True
 

@@ -229,7 +229,10 @@ def _rows(feed, name: str):
     if name not in feed.namelist():
         return
     with feed.open(name) as raw:
-        yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig"))
+        # Ride On's holiday rows start with a space (" 3,20261225,1"), so matched no service.
+        yield from csv.DictReader(
+            io.TextIOWrapper(raw, encoding="utf-8-sig"), skipinitialspace=True
+        )
 
 
 def _seconds(value: str | None) -> int | None:

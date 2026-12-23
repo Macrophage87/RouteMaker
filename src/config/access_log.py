@@ -45,6 +45,11 @@ REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"^/(?P<blog>routes|network)/[^/]+/(?P<what>photos|figures|files)/send/.*$"),
         r"/\g<blog>/:slug/\g<what>/send/:token",
     ),
+    # A map-data square's x and y (about 38 miles wide): where the map was looked at.
+    (
+        re.compile(r"^/assets/cell-(?P<layer>.+)-[0-9]+-[0-9]+-[^/]+$"),
+        r"/assets/cell-\g<layer>/:xy",
+    ),
     (re.compile(r"^/tiles/(?P<kind>[^/]+)/.*$"), r"/tiles/\g<kind>/:zxy"),
 )
 

@@ -180,7 +180,10 @@ import json, os, sys, urllib.request
 api, name = os.environ["ALERT_API"], os.environ["ALERT_CHANNEL"].lstrip("#").lower()
 token = open(os.environ["ALERT_TOKEN_FILE"]).readline().strip()
 def get(path):
-    req = urllib.request.Request(api + path, headers={"Authorization": "Bot " + token})
+    req = urllib.request.Request(api + path, headers={
+        "Authorization": "Bot " + token,
+        # Discord refuses the default urllib name (403, error 1010).
+        "User-Agent": "DiscordBot (https://github.com/Macrophage87/RouteMaker, 1)"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.load(r)
 try:

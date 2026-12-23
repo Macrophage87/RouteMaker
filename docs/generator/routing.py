@@ -1111,9 +1111,9 @@ roadwork there can be missing until someone reports it.</p>
 <caption>Closure sources by area</caption>
 <thead><tr><th scope="col">Area</th><th scope="col">Feeds</th><th scope="col">Pages read by the closure agent</th></tr></thead>
 <tbody>
-<tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 25 agency and park pages, and the alerts of about 40 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 35 agency and park pages, and the alerts of about 50 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Pennsylvania and West Virginia</th><td>none</td><td>the agency and park pages for the area, every hour</td></tr>
-<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 3 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 2 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Everywhere</th><td>closures a RouteMaker reviewer entered or confirmed</td><td>-</td></tr>
 </tbody>
 </table>
@@ -1329,7 +1329,7 @@ from the Harvard Street NW entrance that no route passes over. This too is the o
 <h3>Ridden through</h3>
 <p>Paths in DC's circle parks, such as Dupont and Logan, are open: no rule clearly bars bikes, and
 riding there is common. The walks, paths and plazas on the US Capitol grounds are open as the Capitol
-Police Board's rules allow {c("capitolregs")}, and so do the walks on the Washington Monument grounds and
+Police Board's rules allow {c("capitolregs")}, and so are the walks on the Washington Monument grounds and
 in Constitution Gardens: the National Mall's rules allow bikes on sidewalks
 beside roads and on multi-use trails, and name no ban on the grounds' other walks {c("namacomp")}, so
 opening them is the owner's choice. These walks, and the circle parks', are shared with people on foot, so a ride

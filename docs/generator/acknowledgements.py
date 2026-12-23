@@ -2,7 +2,7 @@
 """
 
 import sources
-from common import VERSION, page
+from common import VERSION, next_map, page
 from figures import acknowledgements as fig
 
 INTRO = f"""
@@ -35,7 +35,7 @@ The license texts of the software bundled into the app are in
 
 """
 
-DATA = """<h2 id="data">Map and road data</h2>
+DATA = f"""<h2 id="data">Map and road data</h2>
 <p>OpenStreetMap's volunteers draw the map; county, District and state agencies supply the ratings and street facts.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Map and road data">
 <table>
@@ -48,7 +48,7 @@ DATA = """<h2 id="data">Map and road data</h2>
 <tr><th scope="row"><a href="https://opendata.dc.gov/">Open Data DC</a> (DDOT, DC GIS)</th><td>Bicycle LTS 2020, Roadway Block (speeds, lanes, bike lanes, parking), traffic volume, traffic signals, Central Business District, Capitol grounds, metro stations, public bike racks, and the 2023 planimetric sidewalks and traffic barriers (widths and
 railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted</td></tr>
 <tr><th scope="row"><a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">DDOT Pavement Condition Index</a></th><td>A small extra cost on rough DC streets, and the road panel's Pavement line</td><td>DC terms of use</td></tr>
-<tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=d6fda75b60964b36b3363f3a5858d6d5">DDOT Bus Lanes</a> and <a href="https://buspriority.ddot.dc.gov/pages/buslanes">DDOT's bus lane rules</a></th><td>Bus lanes on DC streets, and that bikes may use them, in the road panel; information only, not part of the stress level</td><td>No license stated on the layer; used under the District's open data terms, pending confirmation</td></tr>
+<tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=d6fda75b60964b36b3363f3a5858d6d5">DDOT Bus Lanes</a> and <a href="https://buspriority.ddot.dc.gov/pages/buslanes">DDOT's bus lane rules</a></th><td>{next_map("0.46.0", "From the next map update, bus lanes", "Bus lanes")} on DC streets, and that bikes may use them, in the road panel; information only, not part of the stress level</td><td>No license stated on the layer; used under the District's open data terms, pending confirmation</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82">Montgomery County Planning Department</a></th><td>Bicycle Level of Traffic Stress; Rustic Roads for the Scenic layer</td><td>Open, with attribution</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland DOT State Highway Administration</a></th><td>Bicycle LTS 2022, traffic counts, traffic signals and flashing beacons, Scenic Byways, work zones</td><td>Maryland iMAP terms; work zones CC0</td></tr>
 <tr><th scope="row"><a href="https://www.virginiaroads.org/">Virginia DOT</a></th><td>Speed limits, lane counts and traffic counts on state roads; traffic signals (a 2023 snapshot of its signal inventory, for comparison only); work zones through SmarterRoads</td><td>Open; signals as provided, without guarantee; SmarterRoads use agreement</td></tr>
@@ -76,7 +76,7 @@ Canal</a>, <a href="https://gaptrail.org/amenities/">Great Allegheny Passage Con
 limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); facts, linked (the others)</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.fhwa.dot.gov/bridge/nbi.cfm">FHWA National Bridge Inventory</a></th><td>Sidewalk widths on bridges, for reviewed bridge sidewalk ratings</td><td>U.S. public domain</td></tr>
-<tr><th scope="row"><a href="https://data.transportation.gov/d/42um-tgh5">Federal Highway Administration, HPMS 2024</a></th><td>Traffic estimates on roads no agency counted, in the road panel; information only, not part of the stress level</td><td>U.S. government work, public domain</td></tr>
+<tr><th scope="row"><a href="https://data.transportation.gov/d/42um-tgh5">Federal Highway Administration, HPMS 2024</a></th><td>{next_map("0.48.0", "From the next map update, traffic", "Traffic")} estimates on roads no agency counted, in the road panel; information only, not part of the stress level</td><td>U.S. government work, public domain</td></tr>
 <tr><th scope="row"><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">U.S. Census Bureau TIGER/Line</a></th><td>Urban areas (for default speeds), counties (for change reports), state and county lines (for the
 areas of Map for no signal, the maps saved for offline use), and 2020 blocks' people and homes (for the road panel's Setting line, how built up a place is)</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www2.census.gov/geo/tiger/GENZ2023/shp/">U.S. Census Bureau cartographic boundary file</a></th><td>Counties, 2023, 1:500,000: the city limits of Baltimore City, Alexandria and Arlington, where signals take the cities' shorter waits. Places and Pennsylvania's county subdivisions, 2023: the towns
