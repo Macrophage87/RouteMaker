@@ -101,7 +101,8 @@ export function parseFood(value: unknown): FoodPlace[] | null {
       .filter(Boolean);
     const place: FoodPlace = { id: raw.id, lon, lat, kind, name, cuisine };
     const hours = text(raw.h);
-    if (hours) place.hours = hours;
+    // Untrimmed: its length says whether an older data file cut it short (openingHours.ts HOURS_CUT_AT).
+    if (hours) place.hours = raw.h as string;
     const website = text(raw.web);
     // A web address only: the list makes it a link.
     if (website && /^https?:\/\//i.test(website)) place.website = website;
