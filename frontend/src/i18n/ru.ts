@@ -1348,6 +1348,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Elevator, the way in with a bike (street zoom)": "Лифт, вход с велосипедом (масштаб улиц)",
   "Stairs or escalator entrance (closer in)": "Вход по лестнице или эскалатору (ближе)",
   "Bus stop": "Автобусная остановка",
+  "Commuter bus stop (closest zoom)": "Остановка пригородного автобуса (максимальный масштаб)",
   "No bikes": "Велосипеды не допускаются",
   "Bike rule unclear": "Правило для велосипедов неясно",
   "Chosen": "Выбрано",

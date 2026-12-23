@@ -1348,6 +1348,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Elevator, the way in with a bike (street zoom)": "ሊፍት፣ በብስክሌት መግቢያ (የመንገድ ቅርበት)",
   "Stairs or escalator entrance (closer in)": "የደረጃ ወይም የሚንቀሳቀስ ደረጃ መግቢያ (የቀረበ)",
   "Bus stop": "የአውቶቡስ ማቆሚያ",
+  "Commuter bus stop (closest zoom)": "የኮሚውተር አውቶቡስ ማቆሚያ (ሙሉ ቅርበት)",
   "No bikes": "ብስክሌት አይፈቀድም",
   "Bike rule unclear": "የብስክሌት ደንብ ግልጽ አይደለም",
   "Chosen": "ተመርጧል",

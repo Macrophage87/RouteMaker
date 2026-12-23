@@ -430,6 +430,7 @@
       "mode": "bus",
       "words": "Commuter Bus {route}",
       "idle_notes": false,
+      "commuter": true,
       "feed": {
         "file": "mta-commuter-bus-gtfs.zip",
         "url": "https://feeds.mta.maryland.gov/gtfs/commuter-bus"

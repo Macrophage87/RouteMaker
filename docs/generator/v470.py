@@ -15,6 +15,11 @@ long_queued; Stephen, 2026-12-22: "Lower priority is only if there's competing l
 v0.47.0 (Stephen, 2026-12-22: "Can these images be made interactive as well, with the option to keep and see the
 static image?"): a Network and advocacy figure can be drawn live from one of the post's data files, with an Image /
 Interactive switch (core/network_posts.py clean_view; merged into release/v0.46.0 after its tag, #1859).
+
+v0.47.0 (Stephen, 2026-12-23: "Commuter busses and metro busses should have different colors.
+Only show the commuter bus at full zoom, as they are way less frequent"): a commuter bus stop
+(served only at rush hour, or by MTA's Commuter Bus) is violet and shows only at the closest zoom
+(core/transit.py MapStop.commuter, lib/transitStops.ts).
 """
 
 import common
@@ -60,10 +65,27 @@ the page draws it live, with a switch back to the picture.</li>
 }
 
 
+R_COMMUTER_BUS = {
+    "using": [
+        (
+            "close in, bus stops show a bus.",
+            "close in, bus stops show a bus. Commuter bus stops, served only at rush hour, are"
+            " violet and show only when fully zoomed in.",
+            1,
+        )
+    ],
+}
+
+
 def apply(name: str, html: str) -> str:
     if not common.V470:
         return html
-    for old, new, n in R_JUNCTION_MOVES.get(name, []) + R_CORRIDOR_FIRST.get(name, []) + R_LIVE_FIGURES.get(name, []):
+    for old, new, n in (
+        R_JUNCTION_MOVES.get(name, [])
+        + R_CORRIDOR_FIRST.get(name, [])
+        + R_LIVE_FIGURES.get(name, [])
+        + R_COMMUTER_BUS.get(name, [])
+    ):
         assert html.count(old) == n, (name, old[:60], html.count(old))
         html = html.replace(old, new)
     return html

@@ -34,6 +34,7 @@
   --focus: #b45309;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
   --rail-ring: #1f2937; /* the station icons' ring, in the legend */
+  --commuter-tile: #6d28d9; /* a commuter bus stop's tile, in the legend (transitStops.ts COMMUTER_TILE); 7.1:1 on --bg */
   /* The focus ring on the map (its markers, controls, credits and canvas): the
      map is the light Protomaps flavour in both themes, so this ring is the same
      in both, dark outside with a white ring inside, never --focus (amber in the
@@ -66,6 +67,7 @@
   --focus: #fbbf24;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   --rail-ring: #e5e7eb;
+  --commuter-tile: #a78bfa; /* COMMUTER_TILE_DARK_MAP; 6.1:1 on --bg */
 }
 
 /* The accessibility switch is on (OWNER-DECISIONS 211): stronger panel borders
