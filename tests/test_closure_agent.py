@@ -969,13 +969,6 @@ def test_pages_beyond_their_areas_boxes_are_not_read(every_area, settings) -> No
 
     # Each one's place, all outside its area's boxes; when the boxes take one in, read it.
     beyond = {
-        "newriver": [(-80.91, 36.66), (-80.78, 37.06)],  # Galax to Pulaski
-        "rococo": [(-80.05, 37.27)],
-        "cuga": [(-83.67, 36.60)],
-        "blri": [(-78.86, 38.03), (-80.40, 36.57)],  # Rockfish Gap to the North Carolina line
-        "bowa": [(-79.73, 37.12)],
-        "apco": [(-78.80, 37.38)],
-        "fomr": [(-76.31, 37.00)],
         "alpo": [(-78.55, 40.46)],  # east of western Maryland and Pittsburgh's western box
         "deso": [(-82.64, 27.52)],  # north of Southwest Florida's box
     }
@@ -1314,7 +1307,15 @@ def test_every_nps_unit_in_our_areas_is_a_source() -> None:
     from routemaker import nps_units
 
     areas = {u.area for u in nps_units.UNITS}
-    assert areas == {"dc-baltimore", "virginia", "western-md-pittsburgh", "southwest-florida"}
+    assert areas == {
+        "dc-baltimore",
+        "virginia",
+        "western-md-pittsburgh",
+        "southwest-florida",
+        "virginia-rest",
+        "west-virginia",
+        "maryland-delaware",
+    }
     # The parks the DC notices cover keep their pages; every other unit is read by its alerts.
     assert set(agent.dc_closures.NPS_PARKS) <= set(nps_units.BY_CODE)
     for code in agent.dc_closures.NPS_PARKS:
@@ -1496,3 +1497,69 @@ def test_the_western_pages_are_read_where_western_maryland_and_pittsburgh_are_se
     assert not any(agent.served(s) for s in pages)
     settings.COVERAGE_JOINED = {western: config_settings._joined_area(western)}
     assert all(agent.served(s) for s in pages)
+
+
+# The rest of Virginia, West Virginia and the Delmarva (the owner, 2026-12-22): each page and unit
+# with its place inside its area's boxes, read only once the map serves that area.
+NEXT_BUILD = {
+    "newriver": (-80.91, 36.66),  # Galax
+    "rococo": (-80.05, 37.27),
+    "cuga": (-83.67, 36.60),
+    "blri": (-80.40, 36.57),  # at the North Carolina line
+    "bowa": (-79.73, 37.12),
+    "apco": (-78.80, 37.38),
+    "fomr": (-76.31, 37.00),
+    "chinco": (-75.38, 37.93),
+    "backbay": (-75.97, 36.67),
+    "dismal": (-76.48, 36.62),
+    "esva": (-75.96, 37.13),
+    "vbpw": (-76.00, 36.85),
+    "norfolk": (-76.29, 36.85),
+    "suffolk": (-76.58, 36.73),
+    "danville": (-79.40, 36.59),
+    "bristol": (-82.19, 36.60),
+    "montva": (-80.41, 37.17),
+    "cburg": (-80.41, 37.13),
+    "neri": (-81.08, 38.07),
+    "gari": (-80.89, 38.22),
+    "blue": (-80.94, 37.58),
+    "asis": (-75.20, 38.20),
+    "frst": (-75.53, 39.16),
+    "primehk": (-75.27, 38.85),
+    "bombay": (-75.46, 39.26),
+    "asisp": (-75.13, 38.25),
+    "newarkde": (-75.75, 39.68),
+}
+
+
+def _next_build_areas(settings, names) -> None:
+    from config import settings as config_settings
+
+    settings.COVERAGE_AREAS = {
+        "dc-baltimore": settings.COVERAGE_BBOX,
+        "southwest-florida": settings.SOUTHWEST_FLORIDA_BBOX,
+    }
+    settings.COVERAGE_JOINED = {n: config_settings._joined_area(n) for n in names}
+
+
+TODAY = ("virginia", "western-md-pittsburgh")
+NEXT = ("virginia-rest", "west-virginia", "maryland-delaware")
+
+
+def test_the_next_builds_pages_wait_for_their_area(settings) -> None:
+    from config import settings as config_settings
+
+    for key, (lon, lat) in NEXT_BUILD.items():
+        source = agent.BY_KEY[key]
+        assert source.map_area in NEXT, key
+        boxes = config_settings._joined_area(source.map_area)["boxes"]
+        assert any(coverage.in_box(box, lon, lat) for box in boxes), key
+    _next_build_areas(settings, TODAY)
+    for key, (lon, lat) in NEXT_BUILD.items():
+        assert not agent.served(agent.BY_KEY[key]), key
+        assert coverage.area_of(lon, lat) is None, key
+    _next_build_areas(settings, TODAY + NEXT)
+    for key in NEXT_BUILD:
+        assert agent.served(agent.BY_KEY[key]), key
+    # Blackwater's refuge is in the home box: read today.
+    assert agent.BY_KEY["blackw"].map_area is None and coverage.area_of(-76.09, 38.43)

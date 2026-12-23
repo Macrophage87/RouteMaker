@@ -34,12 +34,18 @@ def test_the_packs_are_his_riding_areas_put_together() -> None:
         "frederick-cumberland",
         "pittsburgh",
         "va-central-valley",
+        "west-virginia",
+        "va-southwest",
+        "delmarva",
+        "hampton-roads",
     ]
     assert sum(p.outline is None for r in regions for p in r.parts) == 1, "one part is the rest"
     for region in regions:
         assert all(p.outline is None or p.outline[0] == p.outline[-1] for p in region.parts)
-        # The part with no outline (the rest of the home box) is a pack alone.
-        assert len(region.parts) == 1 or all(p.outline is not None for p in region.parts)
+        # The part with no outline (the rest of the home box) takes only joined parts beside it
+        # (southern St. Mary's, 2026-12-22): nothing else of the home box.
+        assert all(p.outline is not None or i == 0 for i, p in enumerate(region.parts))
+        assert all(p.area is not None for p in region.parts[1:] if region.parts[0].outline is None)
     # Every old pack is stood for, the whole map by the home box's three.
     standing = {r.id: r.replaces + tuple(x for p in r.parts for x in p.replaces) for r in regions}
     stood = {

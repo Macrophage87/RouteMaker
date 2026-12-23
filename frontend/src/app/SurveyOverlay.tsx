@@ -15,7 +15,7 @@ export function useSurveySpots(on: boolean, origin: string, account: string | nu
   const [status, setStatus] = useState<SurveyStatus>("loading");
   const asked = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    // Asked again when the account changes: the list leaves out the rider's answered spots.
+    // Asked again when the account changes. The list leaves out the spots answered on this device.
     if (!on || asked.current === account) return;
     asked.current = account;
     void loadSurveySpots(origin).then((found) => {

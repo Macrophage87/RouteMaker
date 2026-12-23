@@ -37,6 +37,7 @@ Contents:
 - [Map areas: turning on Southwest Florida](#map-areas-turning-on-southwest-florida)
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
+- [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -302,6 +303,7 @@ declining every week with "grow the volume" as the only remedy.
 | `shared_route_gone` rows (the id and time of a shared link whose route was deleted, nothing else) | 2 years, so an old link's id is never reused for another route | Written whenever a `shared_route` row is deleted (pruned, cascaded or by hand); `core.shared_routes.prune` drops them after 2 years. A rollback past migration 0056 drops the table, and links pruned before v0.21.0 have no row |
 | `connector_draft` rows (an assistant app's unsaved routes, with their points) | 7 days (`ConnectorDraft.KEPT`, our default; 24 hours before v0.24.0, so rolling back to an older release deletes the drafts and their links 1 to 7 days old at its next sweep), and none once the app is disconnected, the rider signs out everywhere, or the account is banned or deleted | `core.connector.drop_stale_drafts`, at every new draft and by the five-minute degraded-guild sweep; deleting a `connector_grant` deletes its drafts. The GPX link (`/mcp/gpx/<draft id>.<keyed digest>`) works only while its draft is kept and its app connected |
 | `signed_out_send` rows (a device's salted daily hash and the road, for the signed-out suggestion limits) | 24 hours | `core.signed_out_suggestions.prune`, at every signed-out send, and nightly by the backup task |
+| `survey_answer_code` and `survey_day_salt` rows (one answer per survey spot per day: HMAC of the day's random salt over the account and the spot, and that salt) | Until their day (Washington's) is over, so within 2 days | `core.survey_spots.prune`, at every survey answer, and nightly by the backup task |
 
 Three rules are load-bearing rather than incidental:
 
@@ -2815,8 +2817,9 @@ re-route rows first: their p95 is how long a rider waits for one of the two rout
 `<DATA_ROOT>/backups/routemaker-<UTC instant>.dump.age`, excluding
 the data of every table in `BACKUP_EXCLUDED_TABLES` (`config/procrastinate.py`):
 `cached_membership`, `app_session`, `django_session`, `rate_limit_window`,
-`stress_tile_cache`, `bikeshare_feed_cache`, `signed_out_send`, `garmin_link` and
-`wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
+`stress_tile_cache`, `bikeshare_feed_cache`, `signed_out_send`, `survey_answer_code` and
+`survey_day_salt` (one answer per survey spot per day: one-way daily codes and the day's salt,
+kept until their day is over), `garmin_link` and `wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
 again), and leaving out the spare copies of the segment tables entirely (`--exclude-schema`):
 `live_old`, which a swap keeps for its rollback, the rebuild's `staging`, the beta's staged
 update `live_next` and the `live_bad` its rollback by rename sets aside. Each is a whole copy of
@@ -3449,9 +3452,13 @@ being eight slow passes:
   in the rebuild's own process, as before.
 
 More writers is more memory. With N writers, N+1 variants' arguments are in flight
-at once (N being written and one being worked out), each about 1.2 KB per way of the
-source as a dict in the rebuild plus a pickled copy handed to its writer. That figure
-is an estimate, not measured on a box.
+at once (N being written and one being worked out). Ways whose tag changes are the
+same share one dict (`extract.TagSets`, a few thousand distinct sets for millions of
+ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
+(`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
+writers, the whole write step adds about 0.35 KB a way over what the rebuild already
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22); not yet
+measured on a box.
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -4220,7 +4227,8 @@ A joined area is more of the home map beyond the home box (`config.settings.COVE
 `routemaker.coverage.joined`): Virginia, pass 1 (the owner, 2026-11-14 and 2026-12-08: with the
 home box, west to -78.76 and south to 37.1: Richmond, Williamsburg, Charlottesville, Winchester,
 Luray; north of 38.2 west to -79.49, Maryland's western tip, since 2026-12-17: Harrisonburg; the
-rest of the state later). It is turned
+rest of the state is its own area, `virginia-rest`, from 2026-12-22: see "Joined areas: all of
+Virginia, West Virginia and the Delmarva"). It is turned
 on like any area, `RM_COVERAGE_AREAS=dc-baltimore,virginia` (with `southwest-florida` too where
 served), the same on the rebuild box, the PC and beta, and only once its first map is built.
 Unlike Southwest Florida its roads join the home area's: its boxes count as the home area, so a
@@ -4290,7 +4298,7 @@ state boundaries (public domain), joined, 2 km buffer, cut to the boxes less the
 less Virginia's outline (the rectangle's box overlaps Virginia's; the clip's polygons must not).
 So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston WV and Ohio bring no roads
 in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on together: with
-this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
+this one alone, that strip along the state line brings no roads in. Both outlines were drawn by a one-off script on 2026-12-17, not kept in the repo. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
 (`pipeline.states.required_states`). Offline packs: Greater Pittsburgh, and Western Maryland as part of
@@ -4331,6 +4339,99 @@ and counts:
 
 Each PennDOT count row takes its own year (`BASE_ADT_YR`), whatever `--volume-year` says.
 
+## Joined areas: all of Virginia, West Virginia and the Delmarva
+
+The 2026-12-22 extent (the owner: "the rest of Virginia, including the parts of the map that
+would share a square with West Virginia and the Delmarva peninsula", "All of the delmarva
+peninsula", and of all of West Virginia "Let's do that then"). Three files, each off until its
+first map is built:
+
+- `virginia-rest.json` (VA): the rest of Virginia, four boxes (the strip below 37.1 from
+  Cumberland Gap to Virginia Beach, Southwest Virginia west of -78.76, Highland and Bath west of
+  -79.49, the Eastern Shore). Its own file, not more boxes in `virginia.json`: Virginia is served
+  on the beta already, and growing it would serve this ground before its map is built. Packs:
+  Southwest Virginia, Hampton Roads and Southside, and the Delmarva's Virginia part.
+- `west-virginia.json` (WV): the state west of -79.4 below the Mason-Dixon line and the northern
+  panhandle; its outline is less `western-md-pittsburgh`'s and the two Virginia outlines; the
+  first keeps the counties it holds. Pack: West Virginia.
+- `maryland-delaware.json` (MD, DE): all of Delaware, Maryland's Eastern Shore east of the home
+  box and southern St. Mary's below 38.2. Delaware's extract (`delaware`) is the one download it
+  adds; its law is `state_law` "DE" (21 Del. C. 4169(a)). Packs: Delmarva, and St. Mary's tip in
+  Baltimore and Southern Maryland.
+
+Turned on together, by name, only with a map built from them:
+`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware`
+(with `southwest-florida` too where served). Until then the code changes nothing served. The outlines are drawn by
+`scripts/areas/draw_outlines.py` from the Census 2023 state file, each
+less the ones before it, so none overlap. As for the other joined areas, rerun
+`install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
+contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
+Not yet built: closure sources and the rest of their 311 sites.
+
+Each area's state road layers are fetched once per box (the owner's go per download), with a new
+`--out-dir`, and installed with the other street layers in one run of `install_reference_data.py`
+(it rewrites `roadway.json` and `volume.json`, so every layer and count in use is given again):
+
+- **VDOT**, `virginia-rest.json`'s four boxes, as for Virginia above: `vdot-speed-3` to `-6` and
+  `vdot-lanes-3` to `-6` with `--bbox=-83.7,36.52,-75.22,37.1`, `--bbox=-83.7,37.1,-78.76,38.2`,
+  `--bbox=-79.91,38.2,-79.49,38.62` and `--bbox=-76.02,37.1,-75.22,38.05`, installed as more
+  `--vdot-speed` and `--vdot-lanes`. Its speed layer holds VDOT's roads only: the independent
+  cities (Norfolk, Virginia Beach, Roanoke, Lynchburg) keep OSM's speeds.
+- **DelDOT** (FirstMap; `routemaker.agency_roads.parse_deldot`, `deldot_count`; docs/SOURCES.md,
+  "DelDOT road inventory"), over `maryland-delaware.json`'s first box, into `~/rmdata/datasets/deldot`:
+
+      F=https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation
+      python3 scripts/fetch_agency_layer.py --slug deldot-speed --layer $F/DE_Roadways_Main/MapServer/15 \
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot --credit DelDOT
+      python3 scripts/fetch_agency_layer.py --slug deldot-lanes --layer $F/DE_Roadways_Main/MapServer/20 \
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot --credit DelDOT
+      python3 scripts/fetch_agency_layer.py --slug deldot-aadt --layer $F/DE_Assets/MapServer/10 \
+          --bbox=-76.02,37.88,-75.03,39.86 --out-dir ~/rmdata/datasets/deldot --credit DelDOT
+
+  Only limits sourced "Posted Signage" or "Resolution" are read: the layer holds the Code's
+  defaults too.
+- **WVDOH** (`Publication_LRS`; `parse_wvdoh`, `wvdoh_count`; docs/SOURCES.md, "WVDOH road
+  inventory"), over each box of `west-virginia.json`, current records only, into
+  `~/rmdata/datasets/wvdoh`:
+
+      W=https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer
+      python3 scripts/fetch_agency_layer.py --slug wvdoh-speed-1 --layer $W/63 --where "RH_TO_DATE IS NULL" \
+          --bbox=-82.67,37.18,-79.4,39.72 --out-dir ~/rmdata/datasets/wvdoh --credit WVDOH
+
+  and the same for `wvdoh-lanes-1` (`$W/74`), `wvdoh-surface-1` (`$W/70`) and `wvdoh-aadt-1`
+  (`$W/2`), then `-2` of each with `--bbox=-80.89,39.72,-80.52,40.66`. Those boxes reach
+  `western-md-pittsburgh`'s West Virginia counties (Morgantown, Davis), whose roads were rated
+  without WVDOH: the install keeps DelDOT's and WVDOH's rows only inside their own area's
+  outline (`install_reference_data.AGENCY_AREAS`), so nothing lands on ground already served.
+- **MDOT SHA counts** over the Eastern Shore and southern St. Mary's: the `mdot-sha-aadt` fetch
+  under "Maryland traffic counts", twice, so neither box reaches the home box:
+  `--slug mdot-sha-aadt-shore --bbox=-76.02,37.88,-75.03,39.86` and
+  `--slug mdot-sha-aadt-stmarys --bbox=-76.6,37.88,-76.02,38.2`, with
+  `--out-dir ~/rmdata/datasets/mdot-sha-aadt-new`. A section in two files is installed once
+  (by its object id).
+
+Copy each folder under the inputs folder, as for MDOT SHA's counts:
+
+    for d in deldot wvdoh mdot-sha-aadt-new; do
+      sudo mkdir -p "$DATA_ROOT/reference/inputs/$d" && sudo cp -r ~/rmdata/datasets/$d/* "$DATA_ROOT/reference/inputs/$d/" \
+        && sudo chown -R 10001:10001 "$DATA_ROOT/reference/inputs/$d" && sudo chmod -R a+rX "$DATA_ROOT/reference/inputs/$d"
+    done
+
+and install them with the layers already in use:
+
+    --deldot /data/reference/inputs/deldot/deldot-speed/deldot-speed.geojson --deldot /data/reference/inputs/deldot/deldot-lanes/deldot-lanes.geojson
+    --wvdoh /data/reference/inputs/wvdoh/wvdoh-speed-1/wvdoh-speed-1.geojson   (and lanes, surface; -1 and -2)
+    --volume /data/reference/inputs/deldot/deldot-aadt/deldot-aadt.geojson --volume-source deldot --aadt-property CURRENT_AADT
+    --volume /data/reference/inputs/wvdoh/wvdoh-aadt-1/wvdoh-aadt-1.geojson --volume-source wvdoh --aadt-property AADT   (and -2)
+    --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-shore/mdot-sha-aadt-shore.geojson --volume-source mdot-sha --volume-year 2024 --aadt-property AADT
+    --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-stmarys/mdot-sha-aadt-stmarys.geojson --volume-source mdot-sha --volume-year 2024 --aadt-property AADT
+
+DelDOT's and WVDOH's lanes and speeds are held to the state road classes, as VDOT's are
+(`agency_roads.STATE_ROAD_AGENCIES`), though both inventory county and subdivision streets too.
+Spot-check a few divided roads' lanes against OSM before the first build. North Carolina,
+Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
+Huntington).
+
 ## When the map grows to a new area
 
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
@@ -4339,7 +4440,7 @@ area goes on, add its closure sources:
 - **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
   The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
-  out, with why.
+  out, with why. Give the page's final address: the agent follows no redirect to another host.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
   owner (docs/SOURCES.md, "Work zones").
@@ -5200,6 +5301,12 @@ send each file again to its new link; in the admin, change **Where** on the figu
 
 Published posts are also in the Atom feed at `/network/feed.xml`, which the index and each post
 name in their `<head>`.
+
+**Interactive figures (v0.47.0).** A figure with a **Data file** and a **view** (JSON) is drawn live with an Interactive / Image switch; the PNG stays required. The lead figure (first under the summary) stays an image. Uploads to `/network/` are capped at about 1 MB on the beta.
+
+- `areas` (GeoJSON polygons): `{"kind": "areas", "name": "ward", "value": "stress", "bins": [1, 2, 3], "colors": ["#1a9850", "#fee08b", "#d73027"]}`
+- `points` (GeoJSON points; `size` sizes the dots): `{"kind": "points", "name": "stop", "value": "trips", "size": "trips", "bins": [0, 100], "colors": ["#9ca3af", "#15803d"]}`
+- `bars` (CSV or JSON rows): `{"kind": "bars", "category": "place", "series": [{"key": "after", "label": "After", "color": "#15803d"}]}`
 
 ## The app's service worker: updates, rollback and the kill switch
 
@@ -6537,7 +6644,7 @@ export reads; where no ratings are loaded there it is left out, and the export s
    comfort categories read as 1 to 4, the owner, 2026-11-05: "assuming that LTS1 is "most
    comfortable" to LTS4 being "Not Recommended""). If the service is down it says so and
    leaves Arlington out; `--no-arlington` skips it.
-2. Copy `agency-comparison.json` into the docs generator's folder, beside its `content.py`
+2. Copy `agency-comparison.json` into the docs generator's folder, beside its `agency_compare.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
 3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
    should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,
@@ -9621,7 +9728,7 @@ README, and commit. It reads only and is safe to re-run.
 
 The owner, 2026-11-25: highlight the roads whose rating was a low-confidence call so riders can tap
 one (or answer the ones a ride passed) and say what it is like there; a spot answered once no longer
-shows for that rider; the count of spots answered "Today" (the honor system, any ride) is for a
+shows on that rider's device, and the server takes one answer per spot per account a day; the count of spots answered "Today" (the honor system, any ride) is for a
 Freezing Saddles side prize. Layers has one switch, "Survey spots" (off until turned on, kept per
 browser as `routemaker.surveyLayer`; not on the Mass Ride map). The connector's `survey_spots_near`
 lists spots near a point; a plan goes through them as via points.
@@ -9639,14 +9746,20 @@ lists spots near a point; a plan goes through them as via points.
   scripts are in the project's reports folder (fairfax-comfort-compare), not the repository. Each
   stretch's ways that hold no low-confidence spot become a spot of kind `bike_lane_gap` asking
   about the bike lane and traffic; a stretch wholly inside low-confidence spots adds the bike lane
-  question to them instead (a rider who already answered such a spot is not asked again). The
+  question to them instead (a rider who already answered such a spot is not asked again on that device). The
   agency map is never OSM evidence by itself: a rider's answer from the spot is.
 - **Points** are the middle of each spot's longest segment on the live map, worked out once per
   live segment table (a map swap is picked up by the table's oid); a spot whose way left the map is
   not shown.
-- **Kept** (migration 0069): `survey_answer` (spot, day, answers, a time of day only as a range such as AM rush; a random key, no account) and
-  `survey_done` (account, spot, counted; deleted with the account). Answers are evidence for the
-  next re-rate's rater, never a rating by themselves.
+- **Kept** (migrations 0069 and 0084): `survey_answer` (spot, day, answers, a time of day only as a range such as AM rush; a random key, no account),
+  `survey_tally` (account, answered, counted: two counts, no spot; deleted with the account) and, for
+  one answer per spot per day, `survey_answer_code` (a one-way code, HMAC of the day's random salt
+  over the account and the spot, and its day) with `survey_day_salt` (the day's salt); both are
+  deleted once their day is over and left out of backups. Which spots a rider answered is kept on
+  their device only (`routemaker.surveyDone`, `frontend/src/lib/surveySpots.ts`). Answers are
+  evidence for the next re-rate's rater, never a rating by themselves. Migration 0084 turned the
+  old `survey_done` (account, spot, counted) rows into counts and dropped the table: roll it back
+  with the database restored (`--restore-db`), not `--keep-db`.
 
 ## The rebuild bundle (wip/rebuild-bundle)
 
@@ -10236,6 +10349,7 @@ place; nothing is kept as history, and the row is excluded from the nightly dump
 that table. The planner reads it at most once a minute a process. Nothing needs the rebuild.
 
 - **Maryland** is read as soon as the release is up: no key.
+- **Delaware**: no key, read once `maryland-delaware` is served (`FEED_AREAS`).
 - **Virginia** needs the owner's SmarterRoads key. Put it in `.env` as `SMARTERROADS_TOKEN=<key>`
   (never in a commit, never printed), then `docker compose up -d worker` (not `restart`: compose
   reads `.env` when it creates the container). Only `worker` holds it, and it is never logged or
@@ -10433,7 +10547,13 @@ the defaults, so build those here.
    accounts and Homes for a restore here, is never sent. It tars that as `db.tar`
    (`read_at` is when the dump began), tars `reference/`, `elevation/` and `extracts/` with
    their owner kept, writes `MANIFEST.txt` (run, commit, backup, `read_at`) and
-   `SHA256SUMS`, clears the run's `in/` folder and uploads them with the checksums last. It refuses a checkout with
+   `SHA256SUMS`, and uploads them with the checksums last. A big file goes in 16 MiB parts;
+   each call is retried when the network drops (8 tries, 30 s to 5 min apart: our default,
+   unmeasured) and each file is checked by sha256 once there. Run again (after a drop or a
+   PC restart), it keeps the stage if it still matches its `SHA256SUMS` (no new dump, so
+   the freeze and the ratings fingerprint stay the first dump's), skips files already in S3
+   with the same sha256, and carries a part-sent file on from its last part. A stage that is
+   unfinished or no longer matches is dumped again, and it says so. It refuses a checkout with
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
@@ -10477,8 +10597,14 @@ the defaults, so build those here.
    dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
    `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
    run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
-   does not fill run by run, and before it fetches, a run checks the box has room (four times its
-   inputs; a numbered FAIL line says how much is missing). A failed run deletes nothing. A failure to delete is a warning in the log:
+   does not fill run by run: that bulk, but not the dump, goes as soon as the new run has fetched
+   its inputs (step prune-early), not after its upload, and the restore deletes the earlier runs'
+   graph folders under `DATA_ROOT/tiles` with their database (the box serves nothing; build
+   memory, 2026-12-22; `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages
+   from, stay). So a run that fails after its fetch has already deleted the older finished runs'
+   `out/`, `beta/` and input tars from the box; they remain in S3 until its 14-day lifecycle rule
+   expires them. Before it fetches, a run checks the box has room (four times its
+   inputs; a numbered FAIL line says how much is missing). A failed run deletes no dump. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
    a new run the newest copy in S3 is gone too; the box's copy stays. To keep it in S3, the
@@ -10766,16 +10892,18 @@ What it does, with a plain line for each step:
    upload: the box can be described and is stopped (a box still stopping is waited for
    later), and the run's folder has no result yet (`out/SHA256SUMS`; install that one with
    `import-result.sh`, or name a new run), and sudo, asked for here once and kept fresh for
-   the whole run. Each check prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
+   the whole run, the box's shutdown behavior is Stop, and S3 answers three times. Each check
+   prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
    run's last line says PASSED or FAILED and names its log,
    `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then `send-inputs.sh`.
-2. Reads the commit from the run's `in/MANIFEST.txt`.
+2. Reads the commit from the run's `in/MANIFEST.txt` and checks every file in
+   `in/SHA256SUMS` arrived with that sha256; if not, the run fails before the box starts.
 3. `aws ec2 start-instances` on the box if it is stopped, and waits (15 minutes at most)
    until it is running and its SSM agent is online. A box that is already running is
    refused, since another run may be on it; `--use-running` uses it, and the launcher
    then does not stop it (`box-rebuild.sh` still powers it off at the end).
-4. `aws ssm send-command` with `AWS-RunShellScript`: as root, a power-off scheduled for
-   when the command's time is up (`shutdown -P`, the timeout plus an hour: a dead-man
+4. `aws ssm send-command` with `AWS-RunShellScript`: as root, the idle stop installed
+   (below), a power-off scheduled for when the command's time is up (`shutdown -P`, the timeout plus an hour: a dead-man
    switch, so a box whose launcher died during the setup cannot run on for ever), and the
    AWS CLI from snap if it is missing, and the run marker
    (`/var/lib/routemaker-launch/current`: the launch's time and run URL); then as
@@ -10794,8 +10922,8 @@ What it does, with a plain line for each step:
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
-5. Waits for `out/SHA256SUMS`, checking every minute, for 30 hours at most
-   (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
+5. Says "You can walk away" once `box-rebuild.sh` holds its lock on the box. Waits for `out/SHA256SUMS`, checking every
+   minute, for 30 hours at most (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
    status (`get-command-invocation`) and the box's state. A command that failed (the
    script stopped before the rebuild was fired) ends the wait with the end of the box's
    output; so does a box that stopped with no result (a failed rebuild powers itself off,
@@ -10814,6 +10942,10 @@ that ends a run part way prints that command with the run's URL: copy it, since 
 default run name is the day's, and the same command without the URL after midnight
 (UTC) would start a new run. A box it did not start is not stopped by the launcher.
 `--no-send` also skips sending for a run whose inputs are already in S3.
+
+**After a drop or a PC restart during the send**, run the line the launcher printed before
+it ("carry on with: ..."): the same launch, with the run's URL. It keeps the dump and sends
+only what S3 lacks, `SHA256SUMS` last; the box starts only once all of it is there.
 
 **When this end dies but the box carries on** (the terminal closed, this host rebooted,
 the launcher was killed during the wait), do not launch again: `--no-send` would send a
@@ -10897,7 +11029,10 @@ The first statement is `aws login` itself (the same two actions as AWS's managed
 `SignInLocalDevelopmentAccess`, which can be attached instead).
 `DescribeInstances`, `DescribeInstanceInformation` and `GetCommandInvocation` cannot be
 limited to one instance, so they name `*`; they only read. `AbortMultipartUpload` lets
-an upload of a large tar that stopped part way be cleaned up. If the box's disk is
+`send-inputs.sh` abort its own part-sent upload of a file the stage no longer has. It never
+lists or aborts other uploads: add a lifecycle rule on `rebuild-checkpoints/transfer/` that
+deletes incomplete multipart uploads after 7 days (S3, the bucket, Management). An upload it
+ended is begun again by the next send. If the box's disk is
 encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on that key.
 
 ```json
@@ -10907,7 +11042,8 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
   {"Effect": "Allow", "Action": ["ec2:StartInstances", "ec2:StopInstances"],
    "Resource": ["arn:aws:ec2:us-east-1:<account>:instance/<instance-id>",
                 "arn:aws:ec2:us-east-1:<account>:instance/<on-demand-instance-id>"]},
-  {"Effect": "Allow", "Action": "ec2:DescribeInstances", "Resource": "*"},
+  {"Effect": "Allow", "Action": ["ec2:DescribeInstances", "ec2:DescribeInstanceAttribute"],
+   "Resource": "*"},
   {"Effect": "Allow", "Action": "ssm:SendCommand",
    "Resource": ["arn:aws:ec2:us-east-1:<account>:instance/<instance-id>",
                 "arn:aws:ec2:us-east-1:<account>:instance/<on-demand-instance-id>",
@@ -10923,6 +11059,27 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
 
 `ssm:SendCommand` on `AWS-RunShellScript` is a root shell on the box, and on nothing
 else: the box holds nothing of this deployment's but the inputs it was sent.
+
+**The box stops itself when idle** (`scripts/cloud/box-idle-stop.sh`, since 2026-12-22,
+when a box sat idle for two hours after a failed upload). A timer checks every 5 minutes and
+powers the box off (a stop, never a terminate) after 45 minutes with no job since the boot,
+or 30 minutes after its job ended (our default, unmeasured). It counts as busy while
+`box-rebuild.sh` or `box-extra.sh` runs or holds a lock, an SSM command, session, login or
+`aws s3` copy is going, an input landed in a run's `in/` within the limit, or a check fails.
+The reason is logged in `/var/log/routemaker-idle-stop.log`. Every launch installs it.
+Limits in `/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to
+1440), `IDLE_STOP_OFF=1`. This also covers `box-rebuild.sh --no-stop`.
+
+To cover an existing box before its next launch, once, in Session Manager, after this is
+on `main`:
+
+```sh
+sudo -iu ubuntu
+cd ~/RouteMaker && git fetch --quiet origin && git checkout --quiet --detach origin/main
+sudo bash scripts/cloud/box-idle-stop.sh install s3://<bucket>/rebuild-checkpoints/transfer us-west-2
+```
+
+Also once, add `ec2:DescribeInstanceAttribute` to the launcher's IAM user (above).
 
 **A hands-off run.** With the `routemaker-launcher` key (the setup, above) the launcher
 needs no sign-in, so it can run unattended. It is still started by hand: a weekly cron
@@ -10986,16 +11143,27 @@ rebuild.
 
 `--census` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
 owner's yes to the downloads**) makes `setting.json`, the people, homes and jobs near each road
-for the Setting line, on the box before the fire.
+for the Setting line. The box downloads the files before the fire; the rebuild counts them
+against the ways of its own fresh extract of every area it builds, each road once, right before
+LOAD_REFERENCE_DATA (`pipeline.census_setting`; `REBUILD_CENSUS_DIR=/census`, mounted read-only).
 
-- **Files:** each state's TIGER/Line 2020 blocks and LODES jobs file
+- **Files:** each state of the run's areas (`pipeline.source.AREA_STATES`: DC, MD, VA, WV, PA,
+  FL, DE as of 2026-12-22), its TIGER/Line 2020 blocks and LODES jobs file
   (`scripts/cloud/census_files.py`; SOURCES.md, "U.S. Census Bureau"), about 2 GB for six
   states (our guess). Kept in `~/cloud-runs/.census` and in
   `s3://<bucket>/rebuild-checkpoints/cache/census/`, each with a `SHA256SUMS`; a file is
   downloaded only when neither copy matches its checksum. The bucket's copy expires with the
   14-day rule on `rebuild-checkpoints/` unless the owner narrows that rule to `transfer/`.
-- **Warning-only:** a failure, or a short disk (3 GB more), and the map is built without it.
-- **Home:** `out/setting.json`; `import-result.sh` prints the `cp` for builds made here.
+- **Warning-only:** a failure or a short disk (3 GB more), and the map is built without it (the
+  installed `setting.json`, if any, is read instead). One state's file missing means nothing is
+  counted, on purpose: that state's roads would read zero, which the Setting line shows as remote.
+- **Check:** the `census setting:` log lines: roads counted per area, a warning for any with none.
+- **Memory:** measured on 1 million synthetic roads only (about 0.5 GB more, 1 minute); the
+  box's ~2.5 million are unmeasured (rough guess 1 to 1.5 GB more at peak, a few minutes). The
+  first box run shows it: the `census setting:` line's seconds, the LOAD_REFERENCE_DATA stage
+  line's memory.
+- **Home:** `out/setting.json` (the rebuild's `DATA_ROOT/rebuild/setting.json`);
+  `import-result.sh` prints the `cp` for builds made here.
 
 ### The noteless ratings list from the box
 
@@ -11119,7 +11287,9 @@ The beta can take the box's map before home's live map does. The PC only reviews
    checksums, and whether home's ratings (`override`, `junction_override`, `avoid_junction`;
    Review's reopenings aside) changed since the box read them. It compares the fingerprint
    send-inputs.sh wrote at launch (`in/MANIFEST.txt`, `ratings=`), or, for an older run,
-   the newest change against `read_at`. The command is the go; it asks nothing.
+   the newest change against `read_at`. A launch fingerprint made another way (v0.46.0's,
+   before `fp=2`) is not compared either: the go then checks times only. The command is the
+   go; it asks nothing.
 3. On the beta: `auto-release.sh ship-held vX.Y.Z --map "$RUN_URL"`. It checks the go
    before any code ships (`import-result.sh --beta --check-go`), and `--swap` checks it
    again against the downloaded bundle.
@@ -11329,7 +11499,8 @@ Since 2026-12-20 (the owner: "We might want to use larger chunks") the packs, `c
 Virginia (the Beltway and south of the Potomac), Baltimore and Southern Maryland (the home box less
 the others), Frederick to Cumberland (the northwest exurbs, and Western Maryland and West Virginia
 where served), Greater Pittsburgh and Central Virginia and Shenandoah Valley where their joined
-areas are served, and Southwest Florida where served: six at most, each about 15 to 35 MB to
+areas are served, West Virginia, Southwest Virginia, Delmarva, and Hampton Roads and Southside where
+theirs are (2026-12-22), and Southwest Florida where served: ten at most, each about 15 to 35 MB to
 download. A ride opens one pack whole, so none is made larger. Each pack's area is its parts less
 the packs listed before it, so no two overlap; each pack also takes the roads within a mile of
 its border. Each lists the packs of earlier builds it `replaces`, for phones that kept them.

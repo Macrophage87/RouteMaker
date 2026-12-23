@@ -16,7 +16,9 @@ import logging
 import pickle
 import shutil
 import time
-from collections.abc import Callable, Iterator, Sequence
+from array import array
+from bisect import bisect_left
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +27,7 @@ import osmium
 
 from routemaker import gated
 
-from . import stage_timing
+from . import node_index, stage_timing
 from .offline_places import OfflinePlace, place_kind
 
 logger = logging.getLogger(__name__)
@@ -81,6 +83,98 @@ class SourceTags(dict[str, str]):
     def __reduce__(self):
         # pickle and copy rebuild through the constructor, not item by item.
         return (type(self), (dict(self),))
+
+
+class SharedTags(dict[str, str]):
+    """One way's tag changes for a variant extract (`write_extract`'s `way_tags`), as
+    handed out by `TagSets`: read-only, because one object stands for every way whose
+    changes are the same. Reads, equality and iteration are a plain dict's."""
+
+    __slots__ = ()
+
+    def _read_only(self, *_args, **_kwargs):
+        raise TypeError("a way's extract tags are shared with other ways; build a new dict")
+
+    __setitem__ = __delitem__ = __ior__ = _read_only
+    clear = pop = popitem = setdefault = update = _read_only
+
+    def __reduce__(self):
+        # pickle and copy rebuild through the constructor, not item by item; pickle's
+        # memo still writes one shared object once, and the reader gets one back.
+        return (type(self), (dict(self),))
+
+
+class TagSets:
+    """Hands every way whose extract tag changes are the same, in the same order, one
+    shared read-only dict (`SharedTags`), and every equal key or value one string.
+
+    Nearly all of the millions of ways `run.inject_tags` maps per variant carry one of a
+    few thousand combinations; shared, each is held once, and pickle's memo sends it to a
+    writer once. Order is part of the key, so a way gets back exactly the pairs, in the
+    order, it was built with, and the extract is unchanged
+    (tests/test_extract_writer_equivalence.py)."""
+
+    def __init__(self) -> None:
+        self._sets: dict[tuple[tuple[str, str], ...], SharedTags] = {}
+        self._strings: dict[str, str] = {}
+
+    def __len__(self) -> int:
+        return len(self._sets)
+
+    def __call__(self, tags: dict[str, str]) -> SharedTags:
+        key = tuple(tags.items())
+        shared = self._sets.get(key)
+        if shared is None:
+            strings = self._strings
+            key = tuple((strings.setdefault(k, k), strings.setdefault(v, v)) for k, v in key)
+            shared = self._sets[key] = SharedTags(key)
+        return shared
+
+
+class WayTagTable:
+    """A `way_tags` mapping for `write_extract`, packed for the trip to a writer process:
+    the way ids sorted in one `array('q')`, beside an `array('I')` of indexes into the
+    distinct tag dicts. A dict of millions of ways costs a hash slot and an int object
+    for each, once pickled and once more unpickled in each writer; this is 12 bytes a
+    way in both. `get` answers as the dict did (`bisect` over the ids)."""
+
+    __slots__ = ("_ids", "_index", "_tags")
+
+    def __init__(self, way_tags: Mapping[int, dict[str, str]]) -> None:
+        tags: list[dict[str, str]] = []
+        numbers: dict[int, int] = {}
+        ids = array("q", sorted(way_tags))
+        index = array("I")
+        for way_id in ids:
+            value = way_tags[way_id]
+            number = numbers.get(id(value))
+            if number is None:
+                number = numbers[id(value)] = len(tags)
+                tags.append(value)
+            index.append(number)
+        self._ids, self._index, self._tags = ids, index, tags
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+    def get(self, way_id: int, default=None):
+        ids = self._ids
+        at = bisect_left(ids, way_id)
+        if at < len(ids) and ids[at] == way_id:
+            return self._tags[self._index[at]]
+        return default
+
+    def items(self):
+        """(way id, tags) for every way, in way id order (the dict it replaced gave them in
+        insertion order)."""
+        tags, index = self._tags, self._index
+        return ((way_id, tags[index[at]]) for at, way_id in enumerate(self._ids))
+
+    def __getstate__(self):
+        return self._ids, self._index, self._tags
+
+    def __setstate__(self, state) -> None:
+        self._ids, self._index, self._tags = state
 
 
 @dataclass(slots=True)
@@ -348,11 +442,6 @@ class Riders:
     node_handlers: Sequence = ()
 
 
-# The one-pass read's node index: pyosmium's default for `apply_file(locations=True)`, the
-# one the restricted-area and street-rail reads already build over the same extract.
-ONE_PASS_INDEX = "flex_mem"
-
-
 # What the file's header says of an extract sorted as the one-pass read needs: every node
 # before every way. `osmium extract`, `osmium sort` and `osmium cat` of a sorted file write
 # it; `osmium merge` and a writer that does not set it do not.
@@ -365,7 +454,7 @@ def sorted_for_one_pass(path) -> bool:
         return reader.header().get("sorting") == SORTED
 
 
-def _rider_chain(riders: Riders, collector=None, tagged=None) -> tuple[list, int]:
+def _rider_chain(riders: Riders, idx: str, collector=None, tagged=None) -> tuple[list, int]:
     """The handlers of the pass the riders take, and the entities it reads: osmium's node
     index first, then (in the one-pass read) the way collector, the riders that see
     everything, the way filter and the way riders, the node filter, the tagged-node reader
@@ -374,7 +463,7 @@ def _rider_chain(riders: Riders, collector=None, tagged=None) -> tuple[list, int
         raise ValueError("way handlers ride along only behind the keys they read")
     if any(hasattr(h, "area") for h in (*riders.handlers, *riders.way_handlers)):
         raise ValueError("an area reader needs osmium's area assembly, which this pass has not")
-    locations = osmium.NodeLocationsForWays(osmium.index.create_map(ONE_PASS_INDEX))
+    locations = osmium.NodeLocationsForWays(osmium.index.create_map(idx))
     locations.ignore_errors()
     chain: list = [locations]
     if collector is not None:
@@ -409,8 +498,13 @@ def _read_in_one_pass(path, keep, button_nodes, closed_gates, places, riders: Ri
     file's header must say so (`SORTED`); where it does not, the ways are read in two
     passes, as without riders, and the riders in a pass of their own (the review of
     #1613, 2026-12-10)."""
+    with node_index.beside(path) as idx:
+        return _read_in_one_pass_with(path, keep, button_nodes, closed_gates, places, riders, idx)
+
+
+def _read_in_one_pass_with(path, keep, button_nodes, closed_gates, places, riders, idx):
     if not sorted_for_one_pass(path):
-        chain, entities = _rider_chain(riders)
+        chain, entities = _rider_chain(riders, idx)
         logger.warning(
             "%s does not say its nodes come before its ways (no sorting=%s in its header): "
             "the ways read in two passes and the other readers in a third",
@@ -420,12 +514,15 @@ def _read_in_one_pass(path, keep, button_nodes, closed_gates, places, riders: Ri
         ways = _read_in_two_passes(path, keep, button_nodes, closed_gates, places)
         with osmium.io.Reader(str(path), entities) as reader:
             osmium.apply(reader, *chain)
+        del chain
         return ways
     collector = WayCollector(keep, located=True)
     tagged = NodeTags(places=places is not None)
-    chain, entities = _rider_chain(riders, collector, tagged)
+    chain, entities = _rider_chain(riders, idx, collector, tagged)
     with osmium.io.Reader(str(path), entities) as reader:
         osmium.apply(reader, *chain)
+    # The index (its file) is let go here, before `node_index.beside` removes it.
+    del chain
     if collector.unlocated:
         # On an `osmium extract -s smart` clip every kept way is complete, so this is 0;
         # more says the file is not what the rebuild expects.
@@ -563,7 +660,7 @@ def _highest_node_id_in_python(source: str | Path) -> int:
 def write_extract(
     source: str | Path,
     destination: str | Path,
-    way_tags: dict[int, dict[str, str]],
+    way_tags: Mapping[int, dict[str, str]] | WayTagTable,
     new_nodes: list[tuple[int, float, float, dict[str, str]]],
     way_node_ids: dict[int, list[int]],
     drop_ways: set[int] | None = None,
@@ -572,6 +669,9 @@ def write_extract(
     highest_source_node_id: int | None = None,
 ) -> None:
     """Write a new extract with derived tags, inserted nodes, and ways dropped.
+
+    `way_tags` is read only through `.get`: a dict, or the same mapping packed as a
+    `WayTagTable`, writes the same file.
 
     `node_tags` adds derived tags to source nodes by id (`pipeline.signals`'
     `rm:crossing_signal`), merged over the node's own; its ids and location are

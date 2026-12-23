@@ -127,6 +127,7 @@ CATALOG: dict[str, str] = {
     " No end time is given, so it may still apply on your ride day.": " د پای وخت نه دی ورکړل شوی، نو ښايي ستاسو د سفر په ورځ لا هم پلي وي.",
     "Work zones could not be checked for this route: {names} not available.": "د دې لارې د کار ساحې ونه کتل شوې: {names} شتون نه لري.",
     "Road closures are not checked in this area: RouteMaker has no closure source here.": "په دې سیمه کې د سړکونو بندېدل نه کتل کېږي: RouteMaker دلته د بندېدو سرچینه نه لري.",
+    "Closures here come only from agency and park websites, checked hourly.": "دلته بندېدل یوازې د ادارو او پارکونو له ویب پاڼو راځي چې هر ساعت کتل کېږي.",
     "Check before you go: {title} ({source}).": "له وتلو مخکې وګورئ: {title} ({source}).",
     "Work zones are the transportation agencies' own data, read every few minutes. They may be out of date or wrong, and are not a guarantee the way is open or closed.": "د کار ساحې د ترانسپورت ادارو خپل معلومات دي، چې هرو څو دقیقو کې لوستل کېږي. ښايي زاړه یا غلط وي، او دا تضمین نه دی چې لاره خلاصه یا بنده ده.",
     "your destination": "ستاسو منزل",
