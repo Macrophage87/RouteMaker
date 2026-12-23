@@ -900,18 +900,13 @@ LAYOUT = {
 }
 
 
-# The C&O's page is written by hand, so a few places may give only a link. None did on 2026-12-23,
-# of 42; the number is our default, unmeasured.
-CHOH_STATELESS_MAX = 3
-
-
 def _agency_page(agency: pa.Agency, get) -> str:
     page = get(agency.page)
     if not LAYOUT[agency.key].search(page):
         raise ValueError(f"not {agency.name}'s page")
     # Part of it changed: what the reader can't see would be taken as over.
-    if agency is pa.CHOH and pa.choh_stateless(page) > CHOH_STATELESS_MAX:
-        raise ValueError(f"places without a state on {agency.name}'s page")
+    if agency is pa.CHOH and pa.choh_unread(page):
+        raise ValueError(f"places or states not read on {agency.name}'s page")
     return page
 
 

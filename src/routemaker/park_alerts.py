@@ -182,17 +182,24 @@ OPEN = re.compile(r"^\s*open\b", re.I)
 _CHOH_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1>", re.S | re.I)
 
 
-def choh_stateless(page: str) -> int:
-    """How many of the page's places with a milepost have no state the reader below can see, or a
-    heading it does not know."""
+# A list item that opens with other emphasis, where a state is expected.
+_CHOH_OTHER_STATE = re.compile(r"<li\b[^>]*>\s*(?:<p\b[^>]*>\s*)?<(?:strong|b|em|i|u|font)\b", re.I)
+
+
+def choh_unread(page: str) -> int:
+    """How much of the page the reader below cannot see: places with a milepost that have no state
+    or an unknown heading, and items whose state is marked up another way. None on 2026-12-23."""
     places = list(_CHOH_PLACE.finditer(page))
-    ends = [m.start() for m in places[1:]] + [len(page)]
-    read = sum(
-        bool(_MILES.search(_text(m.group(1))) and _CHOH_STATE.search(page, m.end(), end))
-        for m, end in zip(places, ends, strict=True)
-    )
+    ends = [*(m.start() for m in places), len(page)][1:]
+    read = other = 0
+    for m, end in zip(places, ends, strict=True):
+        if _MILES.search(_text(m.group(1))):
+            # To the next heading: the last place is followed by the page's other lists.
+            block = re.split(r"<h[1-6]\b", page[m.end() : end], maxsplit=1, flags=re.I)[0]
+            read += bool(_CHOH_STATE.search(block))
+            other += len(_CHOH_OTHER_STATE.findall(block))
     named = sum(bool(_MILES.search(_text(m.group(2)))) for m in _CHOH_HEADING.finditer(page))
-    return named - read
+    return named - read + other
 
 
 def choh_items(page: str) -> list[Item]:
@@ -239,9 +246,12 @@ _AA_EMPTY = re.compile(r'class="alerts-list-paragraph">\s*</div>', re.I)
 
 
 def aacounty_unread(page: str) -> int:
-    """How many of the list's entries the reader below cannot see, by their boxes or titles."""
-    listed = max(len(_AA_ENTRY.findall(page)), len(_AA_TITLE.findall(page)))
-    return listed - len(aacounty_items(page))
+    """How many of the entries the reader below cannot see, by their boxes, titles or words."""
+    starts = [m.start() for m in _AA_ENTRY.finditer(page)]
+    ends = [*starts, len(page)][1:]
+    entries = [page[a:b] for a, b in zip(starts, ends, strict=True)]
+    whole = sum(bool(_AA_TITLE.search(e) and _AA_BODY.search(e)) for e in entries)
+    return max(len(entries), len(_AA_TITLE.findall(page))) - whole
 
 
 def aacounty_page(page: str) -> bool:
