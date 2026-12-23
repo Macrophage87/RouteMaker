@@ -220,7 +220,7 @@ def test_watch_posts_a_failure_seen_twice_then_the_recovery(box: Box) -> None:
 
 def test_an_alert_tags_everyone_and_a_clear_does_not(box: Box) -> None:
     box.hook()
-    (box.tmp / "ops-fails").write_text("transit: the schedule runs out on 2026-11-27\n")
+    (box.tmp / "ops-fails").write_text("stale: nightly_backup has no success\n")
     box.run("watch")
     box.run("watch")
     (box.tmp / "ops-fails").unlink()
@@ -257,12 +257,33 @@ def test_the_alert_tag_can_be_a_user_or_none(box: Box) -> None:
 
 def test_watch_posts_what_check_operations_reports(box: Box) -> None:
     box.hook()
-    (box.tmp / "ops-fails").write_text("transit: the schedule runs out on 2026-11-27\n")
+    (box.tmp / "ops-fails").write_text("stale: nightly_backup has no success\n")
     box.run("watch")
     box.run("watch")
     assert box.posts() == [
-        "RouteMaker beta: check_operations reports:\ntransit: the schedule runs out on 2026-11-27"
+        "RouteMaker beta: check_operations reports:\nstale: nightly_backup has no success"
     ]
+
+
+def test_a_transit_timetable_running_out_is_posted_untagged_and_weekly(box: Box) -> None:
+    """It can stand for three weeks: not a daily @everyone, and not a check_operations failure."""
+    box.hook()
+    summary = "0 stale task(s), 0 wedged job(s), 0 failed job(s), transit timetables running out\n"
+    line = "transit: LeeTran's timetable runs out on 2027-04-21, {} day(s) left\n"
+    (box.tmp / "ops-fails").write_text(line.format(20) + summary)
+    box.run("watch")
+    (box.tmp / "ops-fails").write_text(line.format(19) + summary)
+    box.run("watch")
+    (post,) = box.bodies()
+    assert post["content"] == f"RouteMaker beta: {line.format(20).strip()}"
+    sent = box.state / "alerts" / "transit"
+    for days, posts in ((2, 1), (8, 2)):
+        os.utime(sent, (time.time() - days * 86400,) * 2)
+        box.run("watch")
+        assert len(box.posts()) == posts, days
+    (box.tmp / "ops-fails").unlink()
+    box.run("watch")
+    assert box.posts()[-1] == "RouteMaker beta: the transit timetables are current again"
 
 
 def test_a_missing_nightly_backup_is_posted_at_once_under_its_own_key(box: Box) -> None:

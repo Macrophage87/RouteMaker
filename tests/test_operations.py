@@ -434,7 +434,7 @@ def test_check_operations_reports_a_failed_job_even_when_nothing_is_stale() -> N
 def test_check_operations_alerts_when_the_transit_schedule_is_about_to_run_out(
     tmp_path, monkeypatch
 ) -> None:
-    """Under a week of timetable left is an alert; none installed is not (the transit ride
+    """Three weeks of timetable left is an alert; none installed is not (the transit ride
     types are optional and say so themselves)."""
     import json
     from datetime import date
@@ -465,7 +465,7 @@ def test_check_operations_alerts_when_the_transit_schedule_is_about_to_run_out(
 
     class Stub:
         last_day = start + timedelta(days=44)
-        first_end = (last_day, None)
+        systems = ()
 
     # The alert reads the installed file itself (`_read`), not `load`, which would stand in
     # Metro's typical timetable for a file that has run out.
@@ -475,7 +475,7 @@ def test_check_operations_alerts_when_the_transit_schedule_is_about_to_run_out(
         call_command("check_operations", stdout=out)
     assert exit_code.value.code == 1
     assert "transit: the schedule runs out on" in out.getvalue()
-    assert "1 transit schedule to rebuild" in out.getvalue()
+    assert "transit timetables running out" in out.getvalue()
     assert transit.STALE_DAYS == 21 and isinstance(Stub.last_day, date)
 
 

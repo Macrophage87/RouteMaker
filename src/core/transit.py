@@ -38,11 +38,11 @@ does not answer; the drawing never changes a time.
 
 The times are **scheduled** (core.transit_live then times a Metro or Metrobus departure by
 WMATA's prediction where it has one, and says "live"): each system's static GTFS, compacted on the
-host by scripts/build_transit_schedule.py into one file the API reads
-(`settings.TRANSIT_SCHEDULE_PATH`). The agencies' terms do not let this project republish the
-data, so the file is built on the host and never committed (docs/SOURCES.md). A planned closure
-is in it only where the agency published it in the static timetable; every transit answer says
-to check for track work. Until WMATA's rail GTFS is built (it needs a WMATA key), Metro runs on
+worker into one schedule in the database every few days (core.transit_refresh), or on a host into a
+file (`settings.TRANSIT_SCHEDULE_PATH`); the later built is read (`load`). The agencies' terms do
+not let this project republish the data, so it is never committed (docs/SOURCES.md). A planned
+closure is in it only where the agency published it in the static timetable; every transit answer
+says to check for track work. Until WMATA's rail GTFS is built (it needs a WMATA key), Metro runs on
 its committed typical timetable from wmata.com (`with_typical_metro`), with or without the file:
 waits are half the published interval, never a counted-down departure, and its credit names it
 "typical service". Metrobus waits for its GTFS. Every transit time a rider sees says
@@ -111,6 +111,7 @@ import json
 import logging
 import math
 import re
+import time
 from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
@@ -566,16 +567,6 @@ class Schedule:
         """`said`, in the language in force; "" for none."""
         return " ".join(words() for words in self.said)
 
-    @property
-    def first_end(self) -> tuple[date, System | None]:
-        """The first last day of the installed timetables: the window's, or an earlier one of a
-        system whose feed ends inside it (that system)."""
-        ending = [s for s in self.systems if s.last_day is not None and s.last_day < self.last_day]
-        if not ending:
-            return self.last_day, None
-        system = min(ending, key=lambda s: (s.last_day, s.index))
-        return system.last_day, system
-
     def active(self, day: date) -> frozenset[int]:
         """The services running on the service day `day`."""
         offset = (day - self.start).days
@@ -827,22 +818,29 @@ def parse(doc: dict) -> Schedule:
     )
 
 
-_loaded: tuple[Path, float, Schedule] | None = None
+# The parsed schedule and which copy it is (`_copies`): one, replaced when a newer one is there.
+_loaded: tuple[tuple, Schedule] | None = None
+# Copies found unreadable, with why: not read again for every request.
+_broken: dict[tuple, str] = {}
 
 
 def load(path: Path, day: date | None = None) -> Schedule:
-    """The schedule at `path`, read again when the file changes, with Metro on its typical
-    timetable where the file has no WMATA rail GTFS (`with_typical_metro`). With no file
-    installed, or one whose window does not reach `day` (the GTFS service day, `moment_of`, so
-    a night's owl trips after midnight stay on it; default today: it has run out, say),
-    Metro's typical timetable alone, from the day before `day`: it needs no refresh, so Metro
-    stays while the other systems wait for the file to be rebuilt (`schedule_alert` says so)."""
+    """The current schedule: the file installed at `path` or the one the worker's refresh stored
+    in the database (core.transit_refresh), whichever was built later, with Metro on its typical
+    timetable where it has no WMATA rail GTFS (`with_typical_metro`). With neither, or one whose
+    window does not reach `day` (the GTFS service day, `moment_of`, so a night's owl trips after
+    midnight stay on it; default today: it has run out, say), Metro's typical timetable alone,
+    from the day before `day`: it needs no refresh, so Metro stays while the other systems wait
+    for a newer schedule (`schedule_alert` says so)."""
     day = day or datetime.now(ZONE).date()
-    try:
-        path.stat()
-    except OSError:
+    if not _copies(path):
         return typical_only(day)
-    schedule = _read(path)
+    try:
+        schedule = _read(path)
+    except Unavailable:
+        if path.exists():
+            raise
+        return typical_only(day)  # only the stored copy, and it is broken
     if not schedule.covers(day):
         return _typical_beyond(day, schedule.start, schedule.last_day)
     ended = frozenset(s.id for s in schedule.systems if s.last_day is not None and s.last_day < day)
@@ -850,7 +848,7 @@ def load(path: Path, day: date | None = None) -> Schedule:
 
 
 _trimmed: dict[tuple[int, frozenset[str]], tuple[Schedule, Schedule]] = {}
-# Each trimmed copy holds a whole schedule: keep a few, and none of a file read before (`_read`).
+# Each trimmed copy holds a whole schedule: keep a few, and none of one read before (`_read`).
 TRIMMED_KEPT = 4
 
 
@@ -906,27 +904,115 @@ def _typical_beyond(day: date, start: date, last_day: date) -> Schedule:
     )
 
 
+_BUILT = re.compile(r'"built"\s*:\s*"([^"]+)"')
+
+
+def file_built(path: Path) -> datetime:
+    """When the installed file was built, from its first line, else its own time."""
+    with path.open(encoding="utf-8", errors="replace") as file:
+        found = _BUILT.search(file.read(500))
+    try:
+        built = datetime.fromisoformat(found.group(1)) if found else None
+    except ValueError:
+        built = None
+    if built is None or built.tzinfo is None:
+        return datetime.fromtimestamp(path.stat().st_mtime, UTC)
+    return built
+
+
+# How long a process trusts what it last knew of the stored schedule's build time, so a request
+# asks the database one small question a minute, not the whole schedule.
+STORED_CHECK_S = 60.0
+_stored_seen: tuple[float, datetime | None] | None = None
+
+
+def _stored_built() -> datetime | None:
+    """When the schedule in the database was built; None for none. The last answer stands where
+    the database does not answer (or there is none, in a script)."""
+    global _stored_seen
+    if _stored_seen is not None and time.monotonic() - _stored_seen[0] < STORED_CHECK_S:
+        return _stored_seen[1]
+    built = _stored_seen[1] if _stored_seen is not None else None
+    try:
+        from .transit_refresh import stored_built
+
+        built = stored_built()
+    except Exception as error:  # noqa: BLE001 - the installed file is read without it
+        logger.info("the stored transit schedule was not checked: %s", type(error).__name__)
+    _stored_seen = (time.monotonic(), built)
+    return built
+
+
+_file_seen: tuple[tuple, datetime] | None = None
+
+
+def _copies(path: Path) -> list[tuple]:
+    """The copies of the schedule there are, as `_loaded`'s keys, the later built first:
+    ("file", path, time, size) and ("stored", built)."""
+    global _file_seen
+    found = []
+    try:
+        stat = path.stat()
+        key = ("file", str(path), stat.st_mtime_ns, stat.st_size)
+        if _file_seen is None or _file_seen[0] != key:
+            _file_seen = (key, file_built(path))
+        found.append((_file_seen[1], key))
+    except OSError:
+        pass
+    built = _stored_built()
+    if built is not None:
+        found.append((built, ("stored", built)))
+    return [key for _built, key in sorted(found, reverse=True)]
+
+
+def _body(path: Path, key: tuple) -> tuple[tuple, bytes]:
+    """A copy's JSON, and its key: the stored one may have been replaced since it was seen."""
+    global _stored_seen
+    if key[0] == "file":
+        return key, path.read_bytes()
+    from django.db import Error
+
+    from .transit_refresh import stored
+
+    try:
+        row = stored()
+    except Error as error:
+        raise OSError(f"the database did not answer: {type(error).__name__}") from error
+    if row is None:
+        _stored_seen = (time.monotonic(), None)
+        raise OSError("the stored one is gone")
+    _stored_seen = (time.monotonic(), row[0])
+    return ("stored", row[0]), row[1]
+
+
 def _read(path: Path) -> Schedule:
-    """The installed file itself (with typical Metro where it has no WMATA rail GTFS), read
-    again when it changes; `Unavailable` when it cannot be read."""
+    """The latest built copy of the schedule that can be read (with typical Metro where it has no
+    WMATA rail GTFS), kept until there is a later one; `Unavailable` when none can be."""
     global _loaded
-    try:
-        mtime = path.stat().st_mtime
-    except OSError as error:
-        raise Unavailable(f"the transit schedule could not be read: {error}") from error
-    if _loaded is not None and _loaded[0] == path and _loaded[1] == mtime:
-        _warn_if_stale(_loaded[2])
-        return _loaded[2]
-    try:
-        schedule = with_typical_metro(parse(json.loads(path.read_text())))
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
-        raise Unavailable(f"the transit schedule could not be read: {error}") from error
-    _loaded = (path, mtime, schedule)
-    # The file changed: what was kept for the schedule read before goes with it.
-    _trimmed.clear()
-    _map_stops.clear()
-    _warn_if_stale(schedule)
-    return schedule
+    why = "none is installed"
+    for key in _copies(path):
+        if _loaded is not None and _loaded[0] == key:
+            return _loaded[1]
+        if key in _broken:
+            why = _broken[key]
+            continue
+        try:
+            key, body = _body(path, key)
+            schedule = with_typical_metro(parse(json.loads(body)))
+        except OSError as error:  # not read this time; the next request tries again
+            why = str(error)
+            continue
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, Unavailable) as error:
+            why = str(error)
+            _broken[key] = why
+            logger.warning("the %s transit schedule could not be read: %s", key[0], why)
+            continue
+        _loaded = (key, schedule)
+        # What was kept for the schedule read before goes with it.
+        _trimmed.clear()
+        _map_stops.clear()
+        return schedule
+    raise Unavailable(f"the transit schedule could not be read: {why}")
 
 
 # --- Metro's typical timetable -------------------------------------------------------------
@@ -1111,76 +1197,73 @@ def with_metro_day(schedule: Schedule, day: date, day_type: str) -> Schedule:
     return replace(schedule, services=services, metro_day=(day, day_type))
 
 
-# Fewer days of timetable than this left: a warning in the log, an alert from
-# `manage.py check_operations` and a line on the admin operations page (docs/OPERATIONS.md,
-# "Transit schedule": refresh within 45 days). Three weeks, because the refresh is by hand on the
-# home PC and a feed's end can fall on a holiday week (the 2026-10-29 review).
+# An agency's timetable with fewer days left than this is a line from `manage.py
+# check_operations` and on the admin operations page (docs/OPERATIONS.md, "Transit schedule").
+# Three weeks where its feed cannot be fetched, or nothing refreshes the schedule: a person has to
+# act. A week where it can: agencies mostly post the next timetable near the end of this one.
 STALE_DAYS = 21
-_warned_on: date | None = None
+STALE_FETCHED_DAYS = 7
+# Said for this long after an agency's timetable has ended, then only on the operations page's list.
+ENDED_SAID_DAYS = 14
 
 
-def days_left(schedule: Schedule, today: date | None = None) -> int:
-    """Days of timetable left from `today` (Washington), today included; 0 or less is past.
-    Counted to the earliest end of any system's timetable (`Schedule.first_end`)."""
-    today = today or datetime.now(ZONE).date()
-    return (schedule.first_end[0] - today).days + 1
+def refresh_status() -> dict:
+    """The worker's last refresh (core.transit_refresh.status), {} where there is none to read."""
+    try:
+        from .transit_refresh import status
 
-
-def _warn_if_stale(schedule: Schedule) -> None:
-    """Once a day, a log line when the installed timetables are about to run out."""
-    global _warned_on
-    today = datetime.now(ZONE).date()
-    if _warned_on == today:
-        return
-    left = days_left(schedule, today)
-    if left < STALE_DAYS:
-        _warned_on = today
-        end, system = schedule.first_end
-        logger.warning(
-            "the transit schedule runs out %s%s (%d day(s) left): rebuild it"
-            " (docs/OPERATIONS.md, 'Transit schedule')",
-            end.isoformat(),
-            f" ({system.name}'s timetable)" if system is not None else "",
-            max(left, 0),
-        )
+        return status()
+    except Exception:  # noqa: BLE001 - said as if nothing refreshed it
+        return {}
 
 
 def schedule_alert(path: Path, today: date | None = None) -> str | None:
-    """`check_operations`' line for an installed schedule with fewer than `STALE_DAYS` days
-    left, or one that cannot be read; None when it is fresh or none is installed (the transit
-    ride types are optional, and say so themselves)."""
-    if not path.exists():
+    """`check_operations`' lines for the timetables about to run out, one an agency with the day
+    it ends and why no newer one is in, or for a schedule that cannot be read; None when all are
+    fresh or there is none (the transit ride types are optional, and say so themselves)."""
+    if not _copies(path):
         return None
     try:
         schedule = _read(path)
     except Unavailable as error:
         return f"transit: {error} ({path})"
-    left = days_left(schedule, today)
-    if left >= STALE_DAYS:
-        return None
-    end, system = schedule.first_end
-    if system is not None:
-        if left <= 0:
-            return (
-                f"transit: {system.name}'s timetable ran out on {end.isoformat()}; transit plans"
-                f" leave {system.name} out until a newer feed is fetched and the schedule rebuilt"
-                " (docs/OPERATIONS.md, 'Transit schedule')"
-            )
-        return (
-            f"transit: {system.name}'s timetable runs out on {end.isoformat()}, {left} day(s)"
-            " left; fetch a newer feed and rebuild the schedule (docs/OPERATIONS.md,"
-            " 'Transit schedule')"
-        )
+    today = today or datetime.now(ZONE).date()
+    see = " (docs/OPERATIONS.md, 'Transit schedule')"
+    left = (schedule.last_day - today).days + 1
     if left <= 0:
         return (
-            f"transit: the schedule ran out on {end.isoformat()}; transit plans"
-            " use Metro's typical timetable only until it is rebuilt (docs/OPERATIONS.md,"
-            " 'Transit schedule')"
+            f"transit: the schedule ran out on {schedule.last_day}; transit plans use Metro's"
+            f" typical timetable only until it is refreshed{see}"
         )
-    return (
-        f"transit: the schedule runs out on {end.isoformat()}, {left} day(s) left;"
-        " rebuild it (docs/OPERATIONS.md, 'Transit schedule')"
-    )
+    lines = []
+    if left < STALE_DAYS:
+        lines.append(
+            f"transit: the schedule runs out on {schedule.last_day}, {left} day(s) left; it has"
+            f" not been refreshed{see}"
+        )
+    feeds = refresh_status().get("feeds") or {}
+    for system in schedule.systems:
+        end = system.last_day
+        if end is None or end >= schedule.last_day:
+            continue
+        came = feeds.get(system.id) or {}
+        fetched = bool(came.get("fetched"))
+        left = (end - today).days + 1
+        if left >= (STALE_FETCHED_DAYS if fetched else STALE_DAYS) or left <= -ENDED_SAID_DAYS:
+            continue
+        if left <= 0:
+            line = (
+                f"transit: {system.name}'s timetable ran out on {end}; transit plans leave"
+                f" {system.name} out until a newer one is in"
+            )
+        else:
+            line = f"transit: {system.name}'s timetable runs out on {end}, {left} day(s) left"
+        why = came.get("why")
+        if fetched:
+            lines.append(f"{line}; {why or 'its agency has not posted a newer one yet'}")
+        else:
+            lines.append(line + (f"; its feed was not fetched: {why}" if why else "") + see)
+    return "\n".join(lines) or None
 
 
 # --- Bike blackout dates ---------------------------------------------------------------

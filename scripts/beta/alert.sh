@@ -218,7 +218,7 @@ same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16
 
 # Who an alert tags: $RM_STATE/alert-tag's first line, else @everyone (the owner, 2026-12-23, so
 # a night alert reaches his phone). "none" tags no one; a user is <@ID>.
-QUIET_KEYS=" scorecard scorecard-failed kept-db reports-live slow-plans "
+QUIET_KEYS=" transit scorecard scorecard-failed kept-db reports-live slow-plans "
 alert_tag() { # key id
 	local t=@everyone
 	case "$QUIET_KEYS" in *" $1 "*) return 0 ;; esac
@@ -263,7 +263,7 @@ failing() { # key id message
 }
 
 cmd_watch() {
-	local out rc fails backup ran=""
+	local out rc fails backup transit ran=""
 	# A deploy stops the api on purpose: no alert for that (the agent reports its own result).
 	# The lock is held for the whole check, so a deploy cannot start under it (its pass waits
 	# for the next timer tick).
@@ -298,8 +298,16 @@ cmd_watch() {
 	elif [ -n "$ran" ]; then
 		cmd_clear backup-missing "the nightly backup has succeeded again"
 	fi
-	out=$(printf '%s\n' "$out" | grep -v '^no backup:' | grep -v '^[[:space:]]*$')
-	if [ "$rc" = 0 ] || { [ -n "$backup" ] && [ -n "$ran" ] && ! grep -qvE '^[0-9]+ stale task\(s\), ' <<<"$out"; }; then
+	# A transit timetable running out: under its own key, untagged and once a week, since it can
+	# stand for three (core.transit.schedule_alert).
+	transit=$(grep '^transit:' <<<"$out")
+	if [ -n "$transit" ]; then
+		REPEAT_MIN=10080 cmd_send transit "$(same_id "$transit")" "$transit"
+	elif [ -n "$ran" ]; then
+		cmd_clear transit "the transit timetables are current again"
+	fi
+	out=$(printf '%s\n' "$out" | grep -v '^no backup:' | grep -v '^transit:' | grep -v '^[[:space:]]*$')
+	if [ "$rc" = 0 ] || { [ -n "$backup$transit" ] && [ -n "$ran" ] && ! grep -qvE '^[0-9]+ stale task\(s\), ' <<<"$out"; }; then
 		cmd_clear operations "check_operations is clear again"
 	else
 		out=$(printf '%s\n' "$out" | head -n 12)
