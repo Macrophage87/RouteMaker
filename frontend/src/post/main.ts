@@ -15,9 +15,13 @@ followTheme();
 
 // A Network and advocacy post (core/network_posts.py) names this script too, for its headline map: its page is in
 // English, server-drawn, and has none of a route's charts, so only networkPage.ts loads.
-if (document.getElementById("network-data")) {
-  void import("./networkPage.ts").then((page) => page.start());
-} else {
+// Its figures drawn live from their data files (figureView.ts) load on their own, so a post with charts and no headline
+// map does not load the map library for them.
+const network = document.getElementById("network-data");
+const liveFigures = document.querySelector("figure.live[data-view]");
+if (network) void import("./networkPage.ts").then((page) => page.start());
+if (liveFigures) void import("./figureView.ts").then((figures) => figures.start());
+if (!network && !liveFigures) {
   void (language() === "es" ? loadLanguage("es") : Promise.resolve())
     .then(() => import("./postPage.tsx"))
     .then((page) => page.start());

@@ -36,7 +36,7 @@ export const RAIL_LAYERS = {
   badges: "rail-badges",
 } as const;
 /** The transit layer's other systems' stops (lib/transitStops.ts), tapped as a station is. */
-export const STOP_LAYERS = ["transit-rail-stops", "transit-bus-stops", "transit-stop-names"] as const;
+export const STOP_LAYERS = ["transit-rail-stops", "transit-bus-stops", "transit-stop-names", "transit-commuter-stops"] as const;
 export const ELEVATOR_ICON = "rail-elevator";
 /** The route's lowest layer (MapView); the stations go directly under it. */
 export const ROUTE_BOTTOM_LAYER = "route-casing";

@@ -165,6 +165,10 @@ BACKUP_EXCLUDED_TABLES = (
     "bikeshare_feed_cache",
     # Salted daily hashes of signed-out suggesters' addresses, v0.7.0: kept 24 hours.
     "signed_out_send",
+    # Survey spots' one-answer-a-day codes and each day's salt (core.survey_spots): kept until
+    # their day is over, so never in a dump that outlives it.
+    "survey_answer_code",
+    "survey_day_salt",
     # Riders' Garmin tokens (core.models.GarminLink): encrypted, and still a credential; a restore
     # asks riders to connect again rather than keeping a week of them in every dump.
     "garmin_link",
@@ -920,7 +924,7 @@ def nightly_backup(timestamp: int) -> None:
     """
     from django.conf import settings
 
-    from core import shared_routes, signed_out_suggestions, winter_reports
+    from core import shared_routes, signed_out_suggestions, survey_spots, winter_reports
     from core.runs import prune_job_rows, prune_run_rows, record
     from pipeline import retention
 
@@ -944,12 +948,14 @@ def nightly_backup(timestamp: int) -> None:
             pruned_sends = signed_out_suggestions.prune()
             # Snow and ice reports past the two winters a plan reads (core.winter_reports).
             pruned_winter = winter_reports.prune()
+            # Survey spots' one-answer-a-day codes and salts of days gone by (core.survey_spots).
+            pruned_codes = survey_spots.prune()
         run.detail = (
             f"{destination}; pruned {len(pruned_dumps)} old dumps, "
             f"{len(pruned_snapshots)} pre-update dumps, "
             f"{pruned_runs} run rows, {pruned_jobs} finished job rows, "
             f"{pruned_shared} shared routes, {pruned_sends} signed-out send rows, "
-            f"{pruned_winter} snow and ice reports"
+            f"{pruned_winter} snow and ice reports, {pruned_codes} survey answer codes"
         )
         run.save(update_fields=["detail"])
 

@@ -430,6 +430,51 @@ def test_alternatives_come_back_as_drafts_of_their_own(tools, api) -> None:
     assert "follow" not in api.routes[-1]
 
 
+# A trip past the router's alternatives (30 km, 19 mi, start to end).
+LONG = [east(0), east(25)]
+LONG_ENTRIES = [stretch("Rock Creek Trail", 0.0, 25.0, 1, "path")]
+
+
+def long_trip(api, corridors: list[dict]) -> None:
+    """The site's answer on LONG: its other corridors where they are asked for."""
+
+    def route(body: dict) -> dict:
+        api.routes.append(body)
+        out = answer_for(body, LONG_ENTRIES)
+        if body.get("corridors"):
+            out["candidates"] = corridors
+        return out
+
+    api.route = route
+
+
+def test_a_long_trips_alternatives_are_its_other_corridors(tools, api) -> None:
+    # Stephen, 2026-12-22: "Have the MCP server present options too". Both are asked, in one
+    # plan; the site decides whether a trip is long enough for its other corridors.
+    other = answer_for({"points": LONG}, LONG_ENTRIES, distance_m=27 * MI)
+    long_trip(api, [{**other, "rank": 2, "corridor": {"name": "BWI Trail"}}])
+    out = tools.call("plan_route", {"points": LONG, "trim_spurs": False, "alternatives": True})
+    (sent,) = api.routes
+    assert sent["corridors"] is True and sent["candidates"] is True
+    (row,) = out["alternatives"]["routes"]
+    assert row["corridor"] == "BWI Trail" and row["extra_miles"] == 2.0
+    assert row["draft_id"] != out["draft_id"] and "note" not in out["alternatives"]
+    assert "corridors" not in out["settings_used"]
+    # Revised with alternatives, the same.
+    tools.call("revise_route", {"draft_id": out["draft_id"], "pace_mph": 14, "alternatives": True})
+    assert api.routes[-1]["corridors"] is True
+    # A short trip asks the same; the site answers its own candidates there.
+    plan(tools, alternatives=True)
+    assert api.routes[-1]["candidates"] is True and api.routes[-1]["corridors"] is True
+
+
+def test_a_long_trip_with_no_other_corridor_says_so_shortly(tools, api) -> None:
+    long_trip(api, [])
+    out = tools.call("plan_route", {"points": LONG, "trim_spurs": False, "alternatives": True})
+    assert out["alternatives"] == {"routes": [], "note": "no other route found"}
+    assert out["draft_id"]
+
+
 def test_an_alternative_says_its_own_mountain_bike_trail_reading(tools, api) -> None:
     # Routing hunt 4, M4-1: each route offered says the trail above the rider's level.
     other = answer_for({"points": [east(0), east(4)]}, distance_m=4.4 * MI, duration_s=27 * 60)

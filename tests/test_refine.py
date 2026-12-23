@@ -5843,3 +5843,160 @@ class TestRoadsideTrackTiming:
         quick = refine.analyse(self.trip("z"), ctx, ctx.deadline, with_events=False)
         assert again.junction_delay_s == quick.junction_delay_s == 0
         assert len(track) == 1
+
+
+class TestCorridorFirst:
+    """The later look on a long trip asks for it through a few calm corridors through its
+    middle and searches the calmest (`refine.corridor_first`; Stephen, 2026-12-22), at the
+    lowest priority: "longer trips get lower priority during busy times"."""
+
+    VIAS = [(-76.8, 38.95), (-76.8, 38.85), (-76.8, 38.80)]
+
+    def world(self, monkeypatch, reads: dict, corridors=None) -> list:
+        asked: list = []
+        monkeypatch.setattr(refine, "analyse", lambda trip, ctx, deadline, **kw: reads["o"])
+        monkeypatch.setattr(routing, "decode_polyline6", lambda shape: [])
+        monkeypatch.setattr(trailseek, "corridor_segments", lambda *a, **kw: [])
+        found = [
+            trailseek.MidCorridor(via, 0.0, 20_000.0 - i)
+            for i, via in enumerate(corridors if corridors is not None else self.VIAS)
+        ]
+        monkeypatch.setattr(trailseek, "midline_corridors", lambda *a, **kw: found)
+
+        def through(vias, stop_at, ctx, excludes, leg, with_events=True):
+            name = f"c{self.VIAS.index(tuple(vias[0]))}"
+            asked.append(name)
+            answer = reads.get(name)
+            if answer is None or answer == "time":
+                return answer, None
+            return answer, trip_of(name, answer.length_m / 1000)
+
+        monkeypatch.setattr(refine, "_through", through)
+        return asked
+
+    def test_the_calmest_corridor_is_kept(self, monkeypatch) -> None:
+        reads = {
+            "o": analysis("o", "1" * 10 + "3" * 20 + "1" * 10),
+            "c0": analysis("c0", "1" * 30 + "3" * 10 + "1" * 2),
+            "c1": analysis("c1", "1" * 41),
+            "c2": analysis("c2", "3" * 40),
+        }
+        asked = self.world(monkeypatch, reads)
+        kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
+        assert asked == ["c0", "c1", "c2"]
+        assert kept["legs"][0]["shape"] == "c1"
+        assert info["asked"] == 3 and info["corridors"] == 3
+
+    def test_none_calmer_keeps_the_routers_own(self, monkeypatch) -> None:
+        reads = {"o": analysis("o", "1" * 40), "c0": analysis("c0", "1" * 30 + "3" * 10)}
+        self.world(monkeypatch, reads, corridors=self.VIAS[:1])
+        kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
+        assert kept["legs"][0]["shape"] == "o" and info["chosen"] is None
+
+    def test_a_corridor_too_long_for_the_guard_is_never_kept(self, monkeypatch) -> None:
+        reads = {
+            "o": analysis("o", "3" * 40),
+            "c0": analysis("c0", "1" * 80),
+        }
+        self.world(monkeypatch, reads, corridors=self.VIAS[:1])
+        ctx = context(rate=10.0)
+        ctx.over_direct = lambda length_m, read=None: length_m > 6_000
+        kept, _info = refine.corridor_first(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "o"
+
+    def test_another_plan_wanting_the_router_stops_the_asks_and_keeps_the_best_so_far(
+        self, monkeypatch
+    ) -> None:
+        reads = {
+            "o": analysis("o", "3" * 40),
+            "c0": analysis("c0", "1" * 40),
+            "c1": analysis("c1", "1" * 39),
+        }
+        asked = self.world(monkeypatch, reads)
+        busy = iter([False, False, True])
+        kept, info = refine.corridor_first(
+            trip_of("o", 4.0), context(rate=10.0), busy=lambda: next(busy)
+        )
+        assert asked == ["c0"] and info["limited"] == "busy"
+        assert kept["legs"][0]["shape"] == "c0"
+
+    def test_a_busy_router_asks_for_no_corridor_at_all(self, monkeypatch) -> None:
+        asked = self.world(monkeypatch, {"o": analysis("o", "3" * 40)})
+        kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0), busy=lambda: True)
+        assert asked == [] and kept["legs"][0]["shape"] == "o" and info["limited"] == "busy"
+
+    def test_the_corridors_take_only_their_share_of_the_time(self, monkeypatch) -> None:
+        reads = {"o": analysis("o", "3" * 40), "c0": "time"}
+        asked = self.world(monkeypatch, reads)
+        stops: list = []
+        found = trailseek.midline_corridors()
+        monkeypatch.setattr(
+            trailseek,
+            "midline_corridors",
+            lambda *a, stop_at=None, **kw: stops.append(stop_at) or found,
+        )
+        ctx = context(rate=10.0)
+        left = ctx.deadline.at - routing.clock()
+        _kept, info = refine.corridor_first(trip_of("o", 4.0), ctx)
+        assert stops[0] - routing.clock() == pytest.approx(left * refine.CORRIDOR_SHARE, abs=1.0)
+        # A corridor the router ran out of time on ends the asks.
+        assert asked == ["c0"] and info["limited"] == "time"
+
+    def test_the_other_workable_corridors_are_kept_to_show_beside_the_route(
+        self, monkeypatch
+    ) -> None:
+        # Stephen, 2026-12-22: "Possibly show the different corridors if they exist".
+        reads = {
+            "o": analysis("o", "1" * 10 + "3" * 20 + "1" * 10),
+            "c0": analysis("c0", "1" * 30 + "3" * 10 + "1" * 2),
+            "c1": analysis("c1", "1" * 41),
+            "c2": analysis("c2", "3" * 40),
+        }
+        self.world(monkeypatch, reads)
+        ctx = context(rate=10.0)
+        kept, _info = refine.corridor_first(trip_of("o", 4.0), ctx)
+        # c2 is busier than the router's own: never shown.
+        assert [t["legs"][0]["shape"] for t, _c in ctx.corridors] == ["c0", "c1"]
+        others = refine.other_corridors(kept, ctx)
+        assert [(t["legs"][0]["shape"], name) for t, name in others] == [("c0", None)]
+
+    def test_a_corridor_the_route_found_rides_through_the_middle_is_not_shown_again(
+        self, monkeypatch
+    ) -> None:
+        ctx = context(rate=10.0)
+        ctx.points = [[-77.0, 38.80], [-77.0, 39.40]]
+        lanes = {"east": [(-76.9, 38.80), (-76.9, 39.40)], "west": [(-77.1, 38.80), (-77.1, 39.40)]}
+        monkeypatch.setattr(routing, "decode_polyline6", lambda shape: lanes.get(shape, []))
+        plane = trailseek.Plane(ctx.points[0], ctx.points[-1])
+        east = plane.across(*plane.xy(-76.9, 39.1))
+        west = plane.across(*plane.xy(-77.1, 39.1))
+        ctx.corridors = [
+            (trip_of("east", 70.0), trailseek.MidCorridor((-76.9, 39.1), east, 30_000.0)),
+            (trip_of("west", 70.0), trailseek.MidCorridor((-77.1, 39.1), west, 30_000.0)),
+        ]
+        searched = trip_of("east", 69.0)  # the search's own route, through the east corridor
+        assert [t["legs"][0]["shape"] for t, _n in refine.other_corridors(searched, ctx)] == [
+            "west"
+        ]
+
+    def test_a_corridor_is_named_for_the_way_at_its_through_point(self, monkeypatch) -> None:
+        line = [(-77.0, 38.8), (-77.0, 38.9), (-77.0, 39.0), (-77.0, 39.1)]
+        monkeypatch.setattr(routing, "decode_polyline6", lambda shape: line)
+        trip = {
+            "legs": [
+                {
+                    "shape": "x",
+                    "maneuvers": [
+                        {"begin_shape_index": 0, "end_shape_index": 1, "street_names": ["K St"]},
+                        {
+                            "begin_shape_index": 1,
+                            "end_shape_index": 3,
+                            "street_names": ["Capital Crescent Trail"],
+                        },
+                    ],
+                }
+            ]
+        }
+        assert refine.corridor_name(trip, (-77.01, 39.0)) == "Capital Crescent Trail"
+        trip["legs"][0]["maneuvers"][1]["street_names"] = []
+        assert refine.corridor_name(trip, (-77.01, 39.0)) is None

@@ -35,6 +35,7 @@ import { loadRatedMap, routeArmsAt, ratedMapAsk, ratedMapCardBody, ratedMapDot, 
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
 import { AT_ZOOM } from "./lib/planHash.ts";
 import { accuracyRing } from "./lib/geolocation.ts";
+import { openingCentre } from "./lib/openingView.ts";
 import {
   MAP_ATTRIBUTION,
   MASS_SOURCE_ID,
@@ -265,6 +266,8 @@ interface Props {
   onNotePress?: (index: number) => void;
   /** A spot to open at, at street level (`#at=lon,lat`, lib/planHash.ts atFromHash); else the usual view. */
   openAt?: LonLat | null;
+  /** With no openAt: where the map opens, at the opening zoom (the rider's last location, lib/openingView.ts). */
+  openNear?: LonLat | null;
   /** "Make it a loop" is on: the first point is the start and finish, the rest are stops (OWNER-DECISIONS 374). */
   loopVias?: boolean;
   route: RouteResponse | null;
@@ -491,7 +494,6 @@ function registerPmtiles(): void {
   sweepCorridor();
 }
 
-const DC_CENTRE: LonLat = [-77.03, 38.9];
 const ROUTE_SOURCE = "route";
 const GHOST_SOURCE = "route-ghost";
 const WAY_BACK_SOURCE = "ride-way-back";
@@ -824,7 +826,7 @@ export function MapView(props: Props) {
     const map = new maplibregl.Map({
       container: container.current,
       style: style as maplibregl.StyleSpecification,
-      center: props.openAt ?? DC_CENTRE,
+      center: openingCentre(props.openAt, props.openNear),
       zoom: props.openAt ? AT_ZOOM : OPENING_ZOOM,
       minZoom: MIN_ZOOM,
       maxZoom: MAP_MAX_ZOOM,

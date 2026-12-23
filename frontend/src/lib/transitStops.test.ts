@@ -5,6 +5,10 @@ import assert from "node:assert/strict";
 import {
   BUS_ICON,
   BUS_STOPS,
+  COMMUTER_BUS_ICON,
+  COMMUTER_STOPS,
+  COMMUTER_TILE,
+  COMMUTER_TILE_DARK_MAP,
   FADED_ICON,
   FADED_NAME,
   RAIL_STOPS,
@@ -24,6 +28,8 @@ import {
 } from "./transitStops.ts";
 import { stationPlaceName, type Station } from "./railStations.ts";
 import { STATION_NAME, STATION_NAME_SIZE } from "./railLayer.ts";
+import { MAP_MAX_ZOOM } from "./intersectionMarkers.ts";
+import { OUTLINE } from "./stationIcons.ts";
 import { clearStationTimes, requestStationTimes, stationTimeRows, stationTimesUrl } from "./stationTimes.ts";
 import type { StationLineTime } from "./api.ts";
 
@@ -144,7 +150,7 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   let on = true;
   const { map, layers, layout, sources, images } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
   const stops = attachTransitStops(map, { rail: () => ({ metro: on, marc: on }), stations: [UNION], pixelRatio: 2, fetchImpl });
-  assert.deepEqual([...layers.keys()], [BUS_STOPS, RAIL_STOPS, STOP_NAMES]);
+  assert.deepEqual([...layers.keys()], [BUS_STOPS, COMMUTER_STOPS, RAIL_STOPS, STOP_NAMES]);
   assert.ok(images.has(STOP_ICON));
   await settle();
   assert.deepEqual(asked, ["/api/transit/stops?w=-81&s=40&e=-79&n=41&zoom=10"]);
@@ -187,7 +193,7 @@ test("a T station's lines' colours draw its diamond, made once, and its card has
   assert.equal(stops.station(data.features[2].properties.id)?.colors, undefined);
   const updated: string[] = [];
   setStopsFlavour({ ...map, updateImage: (id: string) => void updated.push(id), setPaintProperty: () => {} }, 2, true);
-  assert.deepEqual(updated.sort(), [STOP_ICON, BUS_ICON, icons[0], icons[1]].sort());
+  assert.deepEqual(updated.sort(), [STOP_ICON, BUS_ICON, COMMUTER_BUS_ICON, icons[0], icons[1]].sort());
 });
 
 test("a refused answer (429) is asked again at the next move; a station turned off lets its stop show", async () => {
@@ -257,7 +263,7 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
     setPaintProperty: (id: string, name: string, value: unknown) => void paint.set(`${id}.${name}`, value),
   };
   setStopsFlavour(flavourMap, 1, true);
-  assert.deepEqual(updated.map((u) => u.id), [STOP_ICON, BUS_ICON]);
+  assert.deepEqual(updated.map((u) => u.id), [STOP_ICON, BUS_ICON, COMMUTER_BUS_ICON]);
   // The ring at the diamond's top point: light on the dark map (its middle is the other-rail colour on either).
   const ring = (u: (typeof updated)[number]) => u.data[(1 * u.width + u.width / 2) * 4];
   assert.ok(ring(updated[0]) > 200, "light on the dark map");
@@ -267,8 +273,8 @@ test("the map flipped dark: the stops' icon and paint follow it", () => {
   assert.ok(paint.has(`${STOP_NAMES}.text-color`));
   // And back to light.
   setStopsFlavour(flavourMap, 1, false);
-  assert.ok(ring(updated[2]) < 60);
-  assert.ok(tile(updated[3]) < 60, "the bus tile dark on the light map");
+  assert.ok(ring(updated[3]) < 60);
+  assert.ok(tile(updated[4]) < 60, "the bus tile dark on the light map");
 });
 
 /** A layer's paint or layout value for one stop at `zoom`, as MapLibre works it out. */
@@ -343,4 +349,55 @@ test("a bus stop is a bus on a tile, not a ring a junction's dot could be taken 
   assert.deepEqual(at(c, Math.round((width * 9) / 16)), [255, 255, 255, 255]);
   assert.deepEqual(at(c, Math.round(width * 0.38)).slice(0, 3), [0x1f, 0x29, 0x37]);
   assert.equal(at(0, 0)[3], 0, "rounded corners");
+});
+
+/** Whether a layer's filter keeps a stop at `zoom`, as MapLibre works it out. */
+async function kept(layerId: string, properties: Record<string, unknown>, zoom: number) {
+  const spec = await import("@maplibre/maplibre-gl-style-spec");
+  const layer = stopLayers(false).find((l) => l.id === layerId)! as { filter: unknown; minzoom: number };
+  const filter = spec.featureFilter(layer.filter as never, `${layerId}.filter`);
+  return zoom >= layer.minzoom && filter.filter({ zoom } as never, { type: 1, properties } as never);
+}
+
+test("a commuter bus stop is its own colour and shows, with its name, only fully zoomed in", async () => {
+  // The owner, 2026-12-23: "Commuter busses and metro busses should have different colors. Only show the commuter bus
+  // at full zoom, as they are way less frequent."
+  const local: MapStop = { system: "Metrobus", name: "Stanton Park", lon: -76.9993, lat: 38.8935, bus: true };
+  const commuter: MapStop = { system: "Commuter Bus", name: "Park and Ride", lon: -76.8, lat: 39.0, bus: true, commuter: true, bike: "no" };
+  const [localP, commuterP] = stopFeatures([local, commuter], []).data.features.map((f) => f.properties);
+  // The plain bus from street zoom; the commuter one only at the map's closest zoom, faded as any stop a bike may not board.
+  assert.equal(await kept(BUS_STOPS, localP, 15), true);
+  assert.equal(await kept(BUS_STOPS, commuterP, MAP_MAX_ZOOM), false);
+  assert.equal(await kept(COMMUTER_STOPS, commuterP, MAP_MAX_ZOOM - 0.5), false);
+  assert.equal(await kept(COMMUTER_STOPS, commuterP, MAP_MAX_ZOOM), true);
+  assert.equal(await kept(COMMUTER_STOPS, localP, MAP_MAX_ZOOM), false);
+  assert.equal(await evaluated(COMMUTER_STOPS, "layout", "icon-image", commuterP, MAP_MAX_ZOOM), COMMUTER_BUS_ICON);
+  assert.equal(await evaluated(COMMUTER_STOPS, "paint", "icon-opacity", commuterP, MAP_MAX_ZOOM), FADED_ICON);
+  // Its name, too: none at 17 where the plain stop's shows, then at the closest zoom.
+  assert.equal(String(await evaluated(STOP_NAMES, "layout", "text-field", localP, 17)), "Stanton Park");
+  assert.equal(String(await evaluated(STOP_NAMES, "layout", "text-field", commuterP, 17)), "");
+  assert.equal(String(await evaluated(STOP_NAMES, "layout", "text-field", commuterP, MAP_MAX_ZOOM)), "Park and Ride");
+  // A rail station is never one.
+  const [railP] = stopFeatures([{ ...STATION_SQUARE, commuter: true }], []).data.features.map((f) => f.properties);
+  assert.equal(railP.commuter, false);
+});
+
+test("the commuter bus tile is violet, told from the plain tile, and its bus readable on it on either map", () => {
+  const lum = (hex: string) => {
+    const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16)));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const hex = (px: number[]) => `#${px.slice(0, 3).map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+  for (const [dark, tileColour, busColour] of [[false, COMMUTER_TILE, "#ffffff"], [true, COMMUTER_TILE_DARK_MAP, OUTLINE]] as const) {
+    const { width, data } = busIcon(2, dark, true);
+    const at = (x: number, y: number) => Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 4));
+    const c = width / 2;
+    assert.equal(hex(at(1, c)), tileColour);
+    assert.equal(hex(at(c, Math.round((width * 9) / 16))), busColour);
+    assert.ok(ratio(tileColour, busColour) >= 4.5, `${tileColour} on ${busColour}`);
+    // Not the plain stop's tile.
+    assert.notDeepEqual(at(1, c), Array.from(busIcon(2, dark).data.slice(((c * width) + 1) * 4, ((c * width) + 1) * 4 + 4)));
+  }
 });
