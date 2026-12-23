@@ -131,10 +131,10 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number } = {}) {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; held?: Promise<void> } = {}) {
   const { VIA_MARKS } = await import("./lib/pointKinds.ts");
   const points = [along(0), VIA_MARKS.via(along(2000)), along(4000)];
-  const planned = { ...easterly(along(0), 4000, 2000) };
+  const planned = { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true } : {}) };
   const asked: LonLat[][] = [];
   const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean }[] = [];
   const realFetch = globalThis.fetch;
@@ -143,6 +143,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number } = {})
     const body = JSON.parse(String(init?.body)) as { points: LonLat[]; left_line?: LonLat[] };
     asked.push(body.points);
     bodies.push(body);
+    if (over.held) await over.held;
     const from = body.points[0];
     // No route from here to the end: only a way back to a point on the line is answered.
     if (over.noRouteToEnd && same(body.points[body.points.length - 1], points[2])) return new Response(JSON.stringify({ detail: "No route found." }), { status: 422 });
@@ -267,6 +268,58 @@ test("no route to the end after turning off: the way back joins the line past th
     assert.ok(back[0].left_line, "the way back keeps off the stretch left too");
     assert.ok(r.screen.text().includes(REPLAN_REJOIN));
   } finally {
+    r.done();
+  }
+});
+
+// A route found on the phone with no signal is ridden only until the planner can be asked again.
+test("on a rough route as the signal returns: the server's route is taken, though fixes come on the line before it", async () => {
+  let answer = () => {};
+  const r = await viaRide({ offline: true, held: new Promise((resolve) => (answer = resolve)) });
+  try {
+    await r.rideEast(0, 600);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.rideEast(615, 660);
+    answer();
+    await r.settle();
+    assert.match(r.screen.text(), /New route found\./);
+    // Now on the server's route: the next return of the signal asks for nothing.
+    const asked = r.asked.length;
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.settle();
+    assert.equal(r.asked.length, asked);
+  } finally {
+    answer();
+    r.done();
+  }
+});
+
+test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {
+  const r = await viaRide({ offline: true, noRouteToEnd: true });
+  try {
+    await r.rideEast(0, 600);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.settle();
+    assert.equal(r.asked.length, 1, "asked once, no way back to the line the rider is on");
+    assert.doesNotMatch(r.screen.text(), /route found|No signal/i);
+  } finally {
+    r.done();
+  }
+});
+
+test("arrived on a rough route before the server answers: no new route after the end", async () => {
+  let answer = () => {};
+  const r = await viaRide({ offline: true, held: new Promise((resolve) => (answer = resolve)) });
+  try {
+    await r.rideEast(0, 3900);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.rideEast(3915, 4000);
+    assert.match(r.screen.text(), /Arrived/);
+    answer();
+    await r.settle();
+    assert.match(r.screen.text(), /Arrived/);
+  } finally {
+    answer();
     r.done();
   }
 });

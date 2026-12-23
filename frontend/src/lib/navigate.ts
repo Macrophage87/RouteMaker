@@ -2047,9 +2047,10 @@ function firstPlace(model: RideModel, state: RideState, fix: RideFix, accuracyM:
 /**
  * Whether the automatic re-plan under way (`autoTicket`, while it is the latest `ticket`) is dropped at this ride state:
  * once back on the planned route, its late answer never replaces the route the rider is riding (2026-11-04 review).
+ * A `rough` route found on the phone is there to be replaced, so on it the answer still counts until arrival.
  */
-export function voidsAutoReplan(state: RideState, autoTicket: number | null, ticket: number): boolean {
-  return !state.off && autoTicket !== null && autoTicket === ticket;
+export function voidsAutoReplan(state: RideState, autoTicket: number | null, ticket: number, rough = false): boolean {
+  return !state.off && (!rough || state.arrived) && autoTicket !== null && autoTicket === ticket;
 }
 
 /**

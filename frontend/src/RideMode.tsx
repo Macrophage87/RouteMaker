@@ -1294,6 +1294,7 @@ export function RideMode({
   const askedOrder = useRef<{ ticket: number; order: readonly LonLat[] | null } | null>(null);
   // The ticket of the automatic re-plan under way (off route, not asked for), voided once back on the planned route.
   const autoReplan = useRef<number | null>(null);
+  const onRough = () => offlineRoute.current !== null && offlineRoute.current === routeRef.current;
   // Where the last new route was asked from, until the rider is on its line (lib/navigate.ts replanHeld).
   const replannedFrom = useRef<LonLat | null>(null);
   // The stops and via points the rider came near (NEAR_STOP_M): left again, a re-route takes them as reached.
@@ -1804,6 +1805,7 @@ export function RideMode({
         gate.finish(false);
         if (ticket !== replanTicket.current) return;
         setReplanning(false);
+        if (upgrade) return;
         setReplanNote(REPLAN_NO_SIGNAL);
         tell(noSignalSaid(wayBack(modelRef.current, rideRef.current)));
       }, REPLAN_TIMEOUT_MS);
@@ -1820,6 +1822,9 @@ export function RideMode({
       let note = REPLAN_FOUND;
       let skippedVia = false;
       const voided = () => ended.current || ticket !== replanTicket.current;
+      // Riding a rough route found on the phone, asked again as the signal returns (onOnline): with no new route the
+      // ride goes on as it is, nothing said.
+      const upgrade = autoReplan.current === ticket && !check && !current.off && onRough();
       // Never back onto a road the rider marked closed: a way back joins the route past it.
       const closed = blockedUntil.current?.model === modelRef.current ? blockedUntil.current.untilM : -Infinity;
       // Off a route the rider chose over the first, the way back to it ahead first (routing audit D15; the owner,
@@ -1895,7 +1900,7 @@ export function RideMode({
         // No new route to the end: the way back to the planned route, which goes on from there (lib/rejoin.ts;
         // the owner, 2026-10-17), unless it was tried first. Not for a detour, whose place the planned route does not
         // pass. The no-signal timer runs on through it.
-        if (!result.ok && !backFirst && !via && !check && startsWayBack(result.error.kind) && !voided()) {
+        if (!result.ok && !backFirst && !via && !check && !upgrade && startsWayBack(result.error.kind) && !voided()) {
           const kept = keptPoints;
           const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed, leftLine?.untilM);
           if ("route" in back) {
@@ -1910,7 +1915,7 @@ export function RideMode({
       // planned line does not lead to. Ridden only until the signal is back: the `online` retry below then plans again
       // from where the rider is (offlineRoute).
       let rough = false;
-      if (!found && failed === "network" && !via && !check && !done && !voided()) {
+      if (!found && failed === "network" && !via && !check && !done && !upgrade && !voided()) {
         const net = offlineNet.current;
         // The last network fetched, even for an earlier route of this ride (a new one is fetched only with a signal): it
         // covers the planned line this ride set out on, which a way back or a re-plan mostly keeps to.
@@ -1977,7 +1982,7 @@ export function RideMode({
       setReplanning(false);
       if (!found) {
         // Already told "No signal" at the timeout: not said again.
-        if (released) return false;
+        if (released || upgrade) return false;
         const said = failed === "network" ? REPLAN_NO_SIGNAL : REPLAN_FAILED;
         setReplanNote(said);
         tell(failed === "network" ? noSignalSaid(wayBack(modelRef.current, rideRef.current)) : said);
@@ -2521,8 +2526,8 @@ export function RideMode({
       if (out.events.some((e) => e.kind === "back-on-route") || (keepRef.current && !out.state.off)) setKeepPlanned(false);
       // Back on it with an automatic re-plan still under way: its answer is dropped (voided, as Keep does), so a late
       // new route from the off-route spot never replaces the one the rider is riding (2026-11-04 review). The rider's
-      // own asks (Re-plan from here, a detour, Road closed) stand.
-      if (voidsAutoReplan(out.state, autoReplan.current, replanTicket.current)) {
+      // own asks (Re-plan from here, a detour, Road closed) stand, and so does one that replaces a rough route.
+      if (voidsAutoReplan(out.state, autoReplan.current, replanTicket.current, onRough())) {
         autoReplan.current = null;
         replanTicket.current += 1;
         setReplanning(false);
@@ -2735,8 +2740,7 @@ export function RideMode({
     const onOnline = () => {
       gate.online();
       const state = rideRef.current;
-      const rough = offlineRoute.current !== null && offlineRoute.current === routeRef.current;
-      if (rough && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
+      if (onRough() && !state.arrived && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
         void replan(state.goodFix.point);
         return;
       }
@@ -2747,11 +2751,11 @@ export function RideMode({
     // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
     let checking = false;
     const timer = window.setInterval(() => {
-      if (checking || ended.current || offlineRoute.current === null || offlineRoute.current !== routeRef.current || !navigator.onLine) return;
+      if (checking || ended.current || !onRough() || !navigator.onLine) return;
       checking = true;
       void plannerReachable().then((back) => {
         checking = false;
-        if (back && !ended.current && offlineRoute.current !== null && offlineRoute.current === routeRef.current) onOnline();
+        if (back && !ended.current && onRough()) onOnline();
       });
     }, OFFLINE_RECHECK_MS);
     return () => {
