@@ -322,3 +322,32 @@ test("above 34°F is said only of air above it, not of a freezing hour with no m
   // Rain 20 hours before the start: it no longer counts 5 hours on, and the air is still 30°F.
   assert.equal(rideWeather(report(cell((h) => ({ temp_f: 30, dew_f: 10, rain_in: h === -20 ? 0.1 : 0 }))), POINTS, START, PACE).window, null);
 });
+
+test("rain, its chance, gusts and storms are read from the hour the rider is in, stamped at its end", () => {
+  // A ride of 8 minutes from 2:10 PM; Open-Meteo's value at 3:00 PM (h = 1) is the hour from 2 to 3 PM.
+  const short = POINTS.slice(0, 2).map((p, i) => ({ ...p, seconds: i * 480 }));
+  const at = (minutes: number, values: Parameters<typeof cell>[0]) => rideWeather({ ...report(cell(values)), at: [0, 0] }, short, START + minutes * 60_000, PACE);
+  const has = (sheet: ReturnType<typeof at>, kind: string) => sheet.issues.some((i) => i.kind === kind);
+  const now = at(10, (h) => (h === 1 ? { rain_in: 0.2, rain_pct: 90, gust_mph: 40 } : {}));
+  assert.match(now.issues.find((i) => i.kind === "rain")?.text ?? "", /^Soaking rain from the start/);
+  assert.equal(now.strip?.cells[0].value, "90%");
+  assert.equal(now.summary.find((r) => r.kind === "rain")?.value, "90% chance, up to 0.2 in an hour");
+  assert.ok(has(now, "wind"));
+  assert.ok(has(at(10, (h) => (h === 1 ? { code: 95 } : {})), "thunder"));
+  // Over by 2 PM: nothing of it on the ride.
+  const over = at(10, (h) => (h === 0 ? { rain_in: 0.2, rain_pct: 90, gust_mph: 40, code: 95 } : {}));
+  assert.ok(!has(over, "rain") && !has(over, "wind") && !has(over, "thunder"));
+  // The NWS's chance of thunder is stamped at the hour's start.
+  assert.ok(has(at(50, (h) => (h === 0 ? { thunder_pct: 60 } : {})), "thunder"));
+  assert.ok(!has(at(50, (h) => (h === 1 ? { thunder_pct: 60 } : {})), "thunder"));
+  // The air stays the nearest hour's.
+  assert.equal(at(10, (h) => ({ temp_f: h === 0 ? 60 : 50 })).summary[0].value, "60°F");
+  // Rain falling now on freezing air is ice now.
+  assert.ok(has(at(10, (h) => ({ temp_f: 33, dew_f: 20, rain_in: h === 1 ? 0.05 : 0 })), "ice"));
+});
+
+test("snow still to fall is not said to have fallen", () => {
+  const snowy = cell(() => ({ temp_f: 40 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 === 1 ? 1 : 0));
+  assert.deepEqual(rideWeather(report(snowy), POINTS, START + 40 * 60_000, PACE).winterWhy, []);
+});

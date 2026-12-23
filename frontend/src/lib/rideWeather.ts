@@ -260,10 +260,16 @@ interface Moment {
   point: LinePoint;
   atMs: number;
   cell: HourCell;
+  /** The nearest hour: temperature, wind, visibility, snow depth and WBGT hold at their time. */
   i: number;
+  /**
+   * The hour the moment falls in, by its end: Open-Meteo's rain, chance of rain, snowfall, gusts and storm or freezing
+   * codes cover the hour before their time (open-meteo.com/en/docs). -1 past the forecast's end.
+   */
+  p: number;
 }
 
-/** The cell's hour nearest `ms` (Open-Meteo gives each hour's value at its start), or -1 where the forecast has none within an hour. */
+/** The cell's hour nearest `ms`, or -1 where the forecast has none within an hour. */
 function hourAt(cell: HourCell, ms: number): number {
   const s = ms / 1000;
   let best = -1;
@@ -281,18 +287,19 @@ function hourAt(cell: HourCell, ms: number): number {
 const val = (xs: (number | null)[], i: number): number | null => (i >= 0 && i < xs.length && typeof xs[i] === "number" ? (xs[i] as number) : null);
 
 /**
- * Rain or melt in the 24 hours before the hour `i`, or frost in the 12 before it: what turns a freeze into ice. 24
- * hours (12 until the review of 2026-12-09), so an afternoon's melt still counts at the next morning's refreeze; frost
- * stays at 12, as it does not outlast its morning. The hours, 0.01 in (the NWS's measurable rain) and the 2 °F frost
- * spread are OUR DEFAULT, unmeasured.
+ * Rain in the 24 hours up to the end of the moment's own hour, melt in the 24 before its nearest hour, or frost in the
+ * 12 before it: what turns a freeze into ice. 24 hours (12 until the review of 2026-12-09), so an afternoon's melt still
+ * counts at the next morning's refreeze; frost stays at 12, as it does not outlast its morning. The hours, 0.01 in (the
+ * NWS's measurable rain) and the 2 °F frost spread are OUR DEFAULT, unmeasured.
  */
-function recentMoisture(cell: HourCell, i: number): "rain" | "melt" | "frost" | null {
-  for (let k = Math.max(0, i - 24); k <= i; k++) {
+function recentMoisture({ cell, i, p }: Moment): "rain" | "melt" | "frost" | null {
+  for (let k = Math.max(0, i - 24); k <= Math.max(i, p); k++) {
     const rain = val(cell.rain_in, k) ?? 0;
     const snow = val(cell.snow_in, k) ?? 0;
     const temp = val(cell.temp_f, k);
     const dew = val(cell.dew_f, k);
     if (rain >= 0.01) return "rain";
+    if (k > i) break;
     if (snow > 0 && temp !== null && temp > 32) return "melt";
     if (k >= i - 12 && temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return "frost";
   }
@@ -307,14 +314,14 @@ const SNOWFALL_SAID_IN = 0.1;
  * rating. Basically, there's been x inches of snow in the last 24h, conditions indicate black ice possible because y"):
  * the new snow of the 24 hours before the start, then each issue that set a winter level, the "Ice possible" one by its
  * cause, an NWS alert merged into one named after it. Open-Meteo's hourly `snowfall` is the hour ending at its time, so
- * the day before the start is the 24 hours ending at the start's hour. At most three lines.
+ * the day before the start is the 24 hours that had ended by then. At most three lines.
  */
 function winterWhy(ms: Moment[], issues: Issue[], startMs: number, checkedMs: number): string[] {
   const out: string[] = [];
   const first = ms[0];
   if (first?.cell.snowfall_in) {
     let fell = 0;
-    for (let k = Math.max(0, first.i - 23); k <= first.i; k++) fell += val(first.cell.snowfall_in, k) ?? 0;
+    for (let k = Math.max(0, first.p - 24); k < first.p; k++) fell += val(first.cell.snowfall_in, k) ?? 0;
     if (fell >= SNOWFALL_SAID_IN) {
       const amount = metricFirst() ? `${Math.round(fell * 25.4) / 10} cm` : `${Math.round(fell * 10) / 10} in`;
       // A start more than an hour off: the snow is forecast, not fallen.
@@ -339,7 +346,8 @@ function moments(report: HoursReport, points: LinePoint[], startMs: number): Mom
     if (!cell || cell.time.length === 0) return;
     const atMs = startMs + point.seconds * 1000;
     const i = hourAt(cell, atMs);
-    if (i >= 0) out.push({ point, atMs, cell, i });
+    const p = cell.time.findIndex((s) => s * 1000 > atMs && s * 1000 <= atMs + 3_600_000);
+    if (i >= 0) out.push({ point, atMs, cell, i, p });
   });
   return out;
 }
@@ -407,27 +415,28 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   };
 
   // Thunder: a storm forecast where the rider is, or a chance of it.
-  const storm = firstWhere((m) => THUNDER_CODES.has(val(m.cell.code, m.i) ?? -1));
+  const storm = firstWhere((m) => THUNDER_CODES.has(val(m.cell.code, m.p) ?? -1));
   if (storm) {
     out.push({ kind: "thunder", rank: 0, at: storm[0].atMs, text: t("Thunderstorm on the route {when}, {where}", { when: when(storm[0], startMs, riding), where: where(storm[0], first, riding) }), effect: t("Lightning is within reach when thunder can be heard; the NWS advises 30 minutes indoors after the last thunder.") });
   } else {
     const chance = firstWhere((m) => {
-      const p = val(m.cell.thunder_pct, m.i) ?? 0;
+      // The NWS's chance is stamped at the hour's start.
+      const p = val(m.cell.thunder_pct, m.p - 1) ?? 0;
       return p >= THUNDER_PCT ? p : null;
     });
     if (chance) out.push({ kind: "thunder", rank: 8, at: chance[0].atMs, text: t("Thunderstorms possible {when} ({pct}%)", { when: when(chance[0], startMs, riding), pct: Math.round(chance[1]) }) });
   }
 
   // Ice.
-  const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.i) ?? -1));
+  const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.p) ?? -1));
   if (glaze) {
     out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("It glazes every surface; tyres have almost no grip on glaze."), winter: "expected" });
   } else {
     const ice = firstWhere((m) => {
       const temp = val(m.cell.temp_f, m.i);
-      return temp !== null && temp <= ICE_AIR_F && recentMoisture(m.cell, m.i) ? temp : null;
+      return temp !== null && temp <= ICE_AIR_F && recentMoisture(m) ? temp : null;
     });
-    const cause = ice ? recentMoisture(ice[0].cell, ice[0].i) : null;
+    const cause = ice ? recentMoisture(ice[0]) : null;
     if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause ? { iceCause: { cause, temp: ice[1] } } : {}) });
   }
 
@@ -466,7 +475,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   }
   const coldWet = firstWhere((m) => {
     const temp = val(m.cell.temp_f, m.i);
-    return temp !== null && temp <= COLD_WET_F && (val(m.cell.rain_in, m.i) ?? 0) >= 0.01 ? temp : null;
+    return temp !== null && temp <= COLD_WET_F && (val(m.cell.rain_in, m.p) ?? 0) >= 0.01 ? temp : null;
   });
   if (coldWet) out.push({ kind: "coldwet", rank: 6, at: coldWet[0].atMs, text: t("Cold and wet: {temp} in the rain {when}", { temp: formatTemp(coldWet[1]), when: when(coldWet[0], startMs, riding) }) });
   if (coldest && coldest.chill <= HANDS_COOL && !(coldest.temp < 32 && coldest.chill <= FROSTBITE)) {
@@ -482,18 +491,18 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
 
   // Rain.
   const wettest = ms.reduce<[Moment, number] | null>((best, m) => {
-    const r = val(m.cell.rain_in, m.i) ?? 0;
+    const r = val(m.cell.rain_in, m.p) ?? 0;
     return best === null || r > best[1] ? [m, r] : best;
   }, null);
   if (wettest && wettest[1] >= RAIN_SOAKING) {
     const heavy = wettest[1] > RAIN_HEAVY;
-    const start = firstWhere((m) => (val(m.cell.rain_in, m.i) ?? 0) >= RAIN_SOAKING)?.[0] ?? wettest[0];
+    const start = firstWhere((m) => (val(m.cell.rain_in, m.p) ?? 0) >= RAIN_SOAKING)?.[0] ?? wettest[0];
     const amount = metricFirst() ? `${Math.round(wettest[1] * 25.4)} mm` : `${wettest[1].toFixed(1)} in`;
     out.push({ kind: "rain", rank: heavy ? 5 : 8, at: start.atMs, text: heavy ? t("Heavy rain {when}, {where}: {amount} an hour", { when: when(start, startMs, riding), where: where(start, first, riding), amount }) : t("Soaking rain {when}, {where}: {amount} an hour", { when: when(start, startMs, riding), where: where(start, first, riding), amount }) });
   } else {
     const wet = firstWhere((m) => {
-      const r = val(m.cell.rain_in, m.i) ?? 0;
-      const p = val(m.cell.rain_pct, m.i) ?? 0;
+      const r = val(m.cell.rain_in, m.p) ?? 0;
+      const p = val(m.cell.rain_pct, m.p) ?? 0;
       return r >= RAIN_WET || p >= RAIN_CHANCE ? Math.max(1, p) : null;
     });
     if (wet) out.push({ kind: "rain", rank: 13, at: wet[0].atMs, text: t("Rain possible {when} ({pct}%): wet roads", { when: when(wet[0], startMs, riding), pct: Math.round(wet[1]) }) });
@@ -510,14 +519,14 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
 
   // Wind: gusts anywhere, and the headwind along the line.
   const gustiest = ms.reduce<[Moment, number, number] | null>((best, m) => {
-    const g = val(m.cell.gust_mph, m.i) ?? 0;
+    const g = val(m.cell.gust_mph, m.p) ?? 0;
     const w = val(m.cell.wind_mph, m.i) ?? 0;
     return best === null || g > best[1] ? [m, g, w] : best;
   }, null);
   if (gustiest) {
     const [m, gust, wind] = gustiest;
     const rank = wind >= WIND_ADVISORY || gust >= GUST_ADVISORY ? 6 : wind >= WIND_STRONG || gust >= GUST_STRONG ? 10 : gust >= GUST_BREEZY ? 12 : -1;
-    const onset = firstWhere((x) => (val(x.cell.gust_mph, x.i) ?? 0) >= GUST_BREEZY || (val(x.cell.wind_mph, x.i) ?? 0) >= WIND_STRONG)?.[0] ?? m;
+    const onset = firstWhere((x) => (val(x.cell.gust_mph, x.p) ?? 0) >= GUST_BREEZY || (val(x.cell.wind_mph, x.i) ?? 0) >= WIND_STRONG)?.[0] ?? m;
     if (rank >= 0) out.push({ kind: "wind", rank, at: onset.atMs, text: t("Gusts to {speed} {when}", { speed: mphText(gust), when: when(onset, startMs, riding) }), effect: rank === 6 ? t("Gusts strong enough to unbalance a bike; branches fall on wooded trails.") : undefined });
   }
   const head = headwindStretch(ms);
@@ -607,11 +616,11 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
       return [c, c <= HANDS_NUMB];
     }
     if (kind === "wind") {
-      const g = val(m.cell.gust_mph, m.i);
+      const g = val(m.cell.gust_mph, m.p);
       return [g, g !== null && g >= GUST_BREEZY];
     }
     if (kind === "rain" || kind === "thunder") {
-      const p = val(m.cell.rain_pct, m.i);
+      const p = val(m.cell.rain_pct, m.p);
       return [p, p !== null && p >= RAIN_CHANCE];
     }
     return [null, false];
@@ -677,7 +686,7 @@ function easierWindow(lead: Issue | undefined, report: HoursReport, points: Line
   for (let later = Math.ceil(startMs / hour) * hour; later <= startMs + 12 * hour; later += hour) {
     if (later <= startMs) continue;
     const ms = moments(report, points, later);
-    if (ms.length < points.length) return null; // past the forecast's end
+    if (ms.length < points.length || ms.some((m) => m.p < 0)) return null; // past the forecast's end
     if (clearOver(kind, rank, ms, later, paceMph, riding)) return t("{clear} leaving at {time}", { clear, time: lightClock(later) });
   }
   return null;
@@ -713,9 +722,9 @@ function summarize(ms: Moment[], startMs: number, paceMph: number): SummaryRow[]
     const wbgt = nums((m) => val(m.cell.wbgt_f, m.i));
     if (high >= 70 && wbgt.length > 0) rows.push({ kind: "heat", label: t("Heat (WBGT)"), value: formatTemp(Math.max(...wbgt)) });
   }
-  const pct = Math.max(0, ...nums((m) => val(m.cell.rain_pct, m.i)));
-  const rate = Math.max(0, ...nums((m) => val(m.cell.rain_in, m.i)));
-  if (nums((m) => val(m.cell.rain_pct, m.i)).length > 0 || nums((m) => val(m.cell.rain_in, m.i)).length > 0) rows.push({
+  const pct = Math.max(0, ...nums((m) => val(m.cell.rain_pct, m.p)));
+  const rate = Math.max(0, ...nums((m) => val(m.cell.rain_in, m.p)));
+  if (nums((m) => val(m.cell.rain_pct, m.p)).length > 0 || nums((m) => val(m.cell.rain_in, m.p)).length > 0) rows.push({
     kind: "rain",
     label: t("Rain"),
     value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
@@ -725,7 +734,7 @@ function summarize(ms: Moment[], startMs: number, paceMph: number): SummaryRow[]
   const winds = nums((m) => val(m.cell.wind_mph, m.i));
   if (winds.length > 0) {
     const mean = winds.reduce((a, b) => a + b, 0) / winds.length;
-    const gust = Math.max(mean, ...nums((m) => val(m.cell.gust_mph, m.i)));
+    const gust = Math.max(mean, ...nums((m) => val(m.cell.gust_mph, m.p)));
     const from = val(ms[0].cell.wind_from, ms[0].i);
     const compass = [t("north"), t("northeast"), t("east"), t("southeast"), t("south"), t("southwest"), t("west"), t("northwest")];
     // No direction on record: the speed alone, never a made-up "north".
