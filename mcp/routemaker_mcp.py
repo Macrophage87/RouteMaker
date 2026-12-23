@@ -9087,7 +9087,11 @@ class Server:
         straight = sum(haversine_mi(a, b) for a, b in itertools.pairwise(plan.points))
         if straight > WHY_MAX_MI or not call.time_for_another_plan():
             return None
-        direct_options = {"when": options.get("when"), "loop": False}
+        direct_options = {
+            "when": options.get("when"),
+            "depart_at": options.get("depart_at"),
+            "loop": False,
+        }
         try:
             direct = self._plan(call, plan.points, plan.vias, "fast", direct_options, None)
         except ToolError:
