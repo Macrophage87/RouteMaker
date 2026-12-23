@@ -8,11 +8,15 @@ that rides it, in its riding direction. What counts is `pipeline.interval_layer`
 
 from __future__ import annotations
 
-import json
 import logging
 import math
+import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from routemaker import compact
+from routemaker.compact import Line, Rows
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +44,7 @@ class Stretch:
     length_m: float
     rise_m: float
     grade_pct: float
-    line: tuple[tuple[float, float], ...]
+    line: Sequence[tuple[float, float]]  # a compact.Line, from the file
     both_ways: bool = False
     name: str | None = None
     surface: str = ""
@@ -51,10 +55,10 @@ class Stretch:
     bollards: int = 0
 
 
-_cache: dict[str, tuple[tuple[int, int], tuple[Stretch, ...] | None]] = {}
+_cache: dict[str, tuple[tuple[int, int], Rows | None]] = {}
 
 
-def parse(doc: object) -> tuple[Stretch, ...] | None:
+def parse(doc: object) -> Rows | None:
     # The file ships unbuilt ("built": null) until the build host writes it: that is no file,
     # not a map with no stretches.
     if not isinstance(doc, dict) or doc.get("version") != FORMAT_VERSION or not doc.get("built"):
@@ -65,7 +69,7 @@ def parse(doc: object) -> tuple[Stretch, ...] | None:
     out = []
     for row in rows:
         try:
-            line = tuple((float(lon), float(lat)) for lon, lat in row["line"])
+            line = Line(row["line"])
             stretch = Stretch(
                 id=str(row["id"]),
                 length_m=float(row["l"]),
@@ -74,7 +78,7 @@ def parse(doc: object) -> tuple[Stretch, ...] | None:
                 line=line,
                 both_ways=bool(row.get("w")),
                 name=row.get("n") or None,
-                surface=str(row.get("s") or ""),
+                surface=sys.intern(str(row.get("s") or "")),
                 busy=bool(row.get("b")),
                 minutes=float(row.get("t") or 0.0),
                 bollards=int(row.get("k") or 0),
@@ -83,10 +87,10 @@ def parse(doc: object) -> tuple[Stretch, ...] | None:
             continue
         if len(line) >= 2 and stretch.length_m > 0:
             out.append(stretch)
-    return tuple(out)
+    return Rows(tuple(out), (s.line.box for s in out), (s.id for s in out))
 
 
-def load(path: Path | str | None = None) -> tuple[Stretch, ...] | None:
+def load(path: Path | str | None = None) -> Rows | None:
     """The file's stretches, read again only when it changes; None without a readable file."""
     path = Path(path or INTERVALS_FILE)
     try:
@@ -98,7 +102,7 @@ def load(path: Path | str | None = None) -> tuple[Stretch, ...] | None:
     if cached is not None and cached[0] == key:
         return cached[1]
     try:
-        stretches = parse(json.loads(path.read_bytes()))
+        stretches = parse(compact.read_json(path))
     except (OSError, ValueError):
         stretches = None
     if stretches is None:
@@ -158,7 +162,7 @@ def near(
     dlat = (reach_m + 5_000) / 111_320
     dlon = dlat / max(0.1, math.cos(math.radians(lat)))
     found = []
-    for s in stretches:
+    for s in compact.near(stretches, (lon - dlon, lat - dlat, lon + dlon, lat + dlat)):
         if s.length_m < min_miles * METRES_PER_MILE:
             continue
         if paved_only and s.surface == "g":
