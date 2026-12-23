@@ -1088,8 +1088,9 @@ class TestProbes:
         # roads at z10-11, with the long trails' names; 14 names a major corridor's ways; 15
         # keeps every mountain-bike trail at z7-11 and carries a rated trail's two scales; 16
         # carries the trails' names in a layer of their own, a joined line per name; 17 carries a
-        # sidewalk's `sidewalk` (SIDEWALK_RULE); 18 names a blazed way with no name.
-        assert stress_tiles.FORMAT_VERSION == 18
+        # sidewalk's `sidewalk` (SIDEWALK_RULE); 18 names a blazed way with no name; 19 keeps
+        # `car_free_only` off a road the tile holds anyway.
+        assert stress_tiles.FORMAT_VERSION == 19
 
     def test_a_format_bump_changes_the_etag(self, client, live, monkeypatch) -> None:
         path = url(*tile_of(*CENTRE, 14))
@@ -1495,6 +1496,44 @@ class TestLongTrails:
         key = "car_free" if on_path else "car_free_only"
         assert feature.properties.get(key) == "weekend"
 
+    @pytest.mark.parametrize("z", [10, 11])
+    def test_a_road_closed_at_set_times_with_no_calm_run_measured_says_when(
+        self, client, segment_schemas, z
+    ) -> None:
+        """An LTS 2.5 road has no `calm_run_m`: it is there for its car-free times alone."""
+        live, _ = segment_schemas
+        insert_trail(live, False, 0, None, car_free=["weekend"])
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN calm_run_m integer")
+            cursor.execute(
+                f"UPDATE {live}.segment SET stress_tier = 2, facility = 'none', "
+                "is_trail_class = false, calm_run_m = NULL"
+            )
+        (feature,) = decode(client.get(url(*tile_of(*CENTRE, z))).content)["stress"].features
+        assert feature.properties.get("car_free_only") == "weekend"
+        assert "car_free" not in feature.properties
+
+    @pytest.mark.parametrize("z", [10, 11])
+    @pytest.mark.parametrize("facility", ["none", "path"])
+    @pytest.mark.parametrize("column", ["bike_popular = 3", "calm_run_m = 9000"])
+    def test_a_road_drawn_at_all_times_is_not_held_to_its_car_free_times(
+        self, client, segment_schemas, z, facility, column
+    ) -> None:
+        """A popular road or a long calm run is on the tile anyway: `car_free_only`, which the
+        map draws in those times alone, is for a road that is there for nothing else."""
+        live, _ = segment_schemas
+        insert_trail(live, False, 0, None, car_free=["weekend"])
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN calm_run_m integer")
+            cursor.execute(
+                f"UPDATE {live}.segment SET stress_tier = 2, facility = %s, "
+                f"is_trail_class = %s, {column}",
+                [facility, facility == "path"],
+            )
+        (feature,) = decode(client.get(url(*tile_of(*CENTRE, z))).content)["stress"].features
+        assert feature.properties.get("car_free") == "weekend"
+        assert "car_free_only" not in feature.properties
+
     def test_a_way_with_no_closure_is_still_judged_by_the_bar(
         self, client, segment_schemas
     ) -> None:
@@ -1749,7 +1788,7 @@ class TestEveryStreetFromZ12:
     def test_the_etag_names_the_column_and_the_format_is_bumped(self, client, ride) -> None:
         insert_ride(ride, run_mi=1.0)
         etag = client.get(url(*tile_of(*CENTRE, 12)))["ETag"]
-        assert "+pkcfarmwoxivsuzhybjtlg-v18" in etag, etag
+        assert "+pkcfarmwoxivsuzhybjtlg-v19" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.CALM_RUN_COLUMN] == "k"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert len(etag) < 64
@@ -1814,7 +1853,7 @@ class TestRoadside:
     def test_the_etag_names_the_column(self, client, beside) -> None:
         self.put(beside, True)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxievsuzhybjtlg-v18" in etag, etag
+        assert "+pcfarmwoxievsuzhybjtlg-v19" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.ROADSIDE_COLUMN] == "e"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
 
@@ -1960,7 +1999,7 @@ class TestMtbLevel:
     def test_the_etag_names_the_column(self, client, levelled) -> None:
         self.put(levelled, 3400, 2, 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwdoxivsuzhybjtlg-v18" in etag, etag
+        assert "+pcfarmwdoxivsuzhybjtlg-v19" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_LEVEL_COLUMN] == "d"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["mtb_level"] == "mtb_level"
@@ -2043,7 +2082,7 @@ class TestMtbName:
     def test_the_etag_names_the_column(self, client, named) -> None:
         self.put(named, 3602, "Fairland Loop", 0)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwnoxivsuzhybjtlg-v18" in etag, etag
+        assert "+pcfarmwnoxivsuzhybjtlg-v19" in etag, etag
         assert stress_tiles.ETAG_LETTERS[stress_tiles.MTB_NAME_COLUMN] == "n"
         assert len(set(stress_tiles.ETAG_LETTERS.values())) == len(stress_tiles.ETAG_LETTERS)
         assert stress_tiles.OPTIONAL_PROPERTIES["name"] == "mtb_name"
@@ -2456,6 +2495,7 @@ RPM_PER_METRE_BY_FORMAT = {
     (16, 2): "29.526",
     (17, 2): "29.526",
     (18, 2): "29.526",
+    (19, 2): "29.526",
 }
 
 
@@ -2697,7 +2737,7 @@ class TestPopularCorridors:
         live, _ = segment_schemas
         self.put(live, popular=1)
         etag = client.get(url(*tile_of(*CENTRE, 14)))["ETag"]
-        assert "+pcfarmwoxivsuzhybjtlg-v18" in etag, etag
+        assert "+pcfarmwoxivsuzhybjtlg-v19" in etag, etag
         assert len(etag) < 64
 
     @pytest.mark.parametrize("calm", [False, True])

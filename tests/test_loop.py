@@ -151,6 +151,17 @@ class LoopWorld:
         return [(p["lon"], p["lat"]) for p in self.requests[number].get("exclude_locations", [])]
 
 
+def late_reading(world: LoopWorld, late: tuple, failure=routing.DeadlineExceeded):
+    """`refine.analyse` of `world`, its reading of the trip `late` cut short."""
+
+    def analyse(trip, ctx, deadline, with_events=True):
+        if tuple(leg["shape"] for leg in trip["legs"]) == late:
+            raise failure("the junctions' reading was cut short")
+        return world.analyse(trip, ctx, deadline, with_events)
+
+    return analyse
+
+
 def two_leg_trip(back: str = "same", km: float = 8.0) -> dict:
     return {
         "legs": [
@@ -210,6 +221,26 @@ class TestMakingALoop:
             info["overlap_pct"] == 5.0 and info["shared_m"] == 200.0 and info["return_m"] == 4000.0
         )
         assert info["excluded"] == len(world.excluded(0)) > 10
+
+    @pytest.mark.parametrize("failure", [routing.DeadlineExceeded, routing.RouterUnavailable])
+    def test_a_way_back_whose_reading_is_cut_short_keeps_the_best_so_far(
+        self, monkeypatch, failure
+    ) -> None:
+        world = LoopWorld(
+            monkeypatch,
+            readings(R1=[1, 2, *range(101, 139)], R2=list(range(201, 241))),
+            [("R1", 4.2), ("R2", 4.1)],
+        )
+        monkeypatch.setattr(refine, "analyse", late_reading(world, ("out", "R2"), failure))
+        trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert [leg["shape"] for leg in trip["legs"]] == ["out", "R1"]
+        assert info["tried"] == 2
+
+    def test_no_way_back_read_in_time_answers_the_routers_own(self, monkeypatch) -> None:
+        world = LoopWorld(monkeypatch, readings(R1=list(range(101, 141))), [("R1", 4.2)])
+        monkeypatch.setattr(refine, "analyse", late_reading(world, ("out", "R1")))
+        trip, info = refine.make_loop(two_leg_trip(), loop_context())
+        assert trip == two_leg_trip() and info["fallback"] == "time"
 
     def test_the_way_out_is_excluded_along_it_but_not_near_the_ends(self, monkeypatch) -> None:
         world = LoopWorld(monkeypatch, readings(R1=list(range(101, 141))), [("R1", 4.2)])
@@ -1083,6 +1114,13 @@ class TestFewerRepeats:
         assert world.excluded(0), "the repeated stretch is excluded"
         locations = world.requests[0]["locations"]
         assert [loc["lon"] for loc in locations] == pytest.approx([BASE[0] + 0.04, BASE[0] + 0.06])
+
+    def test_a_reading_that_runs_out_of_time_keeps_the_route_in_hand(self, monkeypatch) -> None:
+        world = LoopWorld(monkeypatch, three_leg_readings(R1=list(range(100, 124))), [("R1", 2.4)])
+        monkeypatch.setattr(refine, "analyse", late_reading(world, ("a", "b", "R1")))
+        trip, info = refine.fewer_repeats(three_leg_trip(), three_leg_context())
+        assert trip == three_leg_trip() and info["changed"] == 0
+        assert info["repeated_m"] == info["was_m"] == 1800.0
 
     def test_a_busier_way_is_not_taken(self, monkeypatch) -> None:
         busy = legs_read(A_LEG, B_LEG, list(range(100, 120)), tiers="1" * 40 + "4" * 20)

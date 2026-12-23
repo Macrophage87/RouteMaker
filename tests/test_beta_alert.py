@@ -8,6 +8,7 @@ reached its command line (it must not: it goes in on standard input).
 
 from __future__ import annotations
 
+import http.server
 import json
 import os
 import shutil
@@ -49,13 +50,17 @@ echo "$*" >> "$STUB_DIR/compose.log"
 case "$*" in
   logs*) cat "$STUB_DIR/api-log" 2>/dev/null; exit 0 ;;
   *" ps "*) cat "$STUB_DIR/ps" 2>/dev/null; exit 0 ;;
+  *"find /data/backups"*) cat "$STUB_DIR/backups" 2>/dev/null; exit 0 ;;
 esac
 if [ -f "$STUB_DIR/ops-fails" ]; then cat "$STUB_DIR/ops-fails"; exit 1; fi
 echo "ok"
 """
 STUB_DOCKER = """#!/bin/sh
 case "$1" in
-  inspect) cat "$STUB_DIR/inspect" 2>/dev/null ;;
+  inspect) case "$*" in
+      *State.Pid*) cat "$STUB_DIR/inspect-oom" 2>/dev/null ;;
+      *) cat "$STUB_DIR/inspect" 2>/dev/null ;;
+    esac ;;
   info) echo /var/lib/docker ;;
 esac
 """
@@ -128,7 +133,8 @@ class Box:
         return [json.loads(line) for line in path.read_text().splitlines() if line]
 
     def posts(self) -> list[str]:
-        return [body["content"] for body in self.bodies()]
+        """Posted texts without the leading @everyone tag (tag tests read bodies)."""
+        return [body["content"].removeprefix("@everyone ") for body in self.bodies()]
 
 
 @pytest.fixture
@@ -212,14 +218,106 @@ def test_watch_posts_a_failure_seen_twice_then_the_recovery(box: Box) -> None:
     assert box.posts()[-1] == "RouteMaker beta: working again: the local smoke tests pass"
 
 
+def test_an_alert_tags_everyone_and_a_clear_does_not(box: Box) -> None:
+    box.hook()
+    (box.tmp / "ops-fails").write_text("stale: nightly_backup has no success\n")
+    box.run("watch")
+    box.run("watch")
+    (box.tmp / "ops-fails").unlink()
+    box.run("watch")
+    alert, clear = box.bodies()
+    assert alert["content"].startswith("@everyone RouteMaker beta: check_operations reports:")
+    assert alert["allowed_mentions"] == {"parse": ["everyone"]}
+    assert "@everyone" not in clear["content"] and clear["allowed_mentions"] == {"parse": []}
+
+
+def test_routine_posts_do_not_tag(box: Box) -> None:
+    box.hook()
+    box.run("send", "scorecard", "a", "what moved tonight")
+    box.run("send", "deploy", "waiting x", "waiting: for the backup")
+    box.run("send", "deploy", "failed x", "failed: smoke tests")
+    box.run("note", "deployed v1")
+    quiet1, quiet2, loud, note = (b["content"] for b in box.bodies())
+    assert not quiet1.startswith("@") and not quiet2.startswith("@") and not note.startswith("@")
+    assert loud.startswith("@everyone ")
+
+
+def test_the_alert_tag_can_be_a_user_or_none(box: Box) -> None:
+    box.hook()
+    (box.state / "alert-tag").write_text("<@31670787>\n")
+    box.run("send", "disk", "a", "disk low")
+    (box.state / "alert-tag").write_text("none\n")
+    box.run("send", "cert", "b", "cert soon")
+    user, untagged = box.bodies()
+    assert user["content"] == "<@31670787> RouteMaker beta: disk low"
+    assert user["allowed_mentions"] == {"parse": [], "users": ["31670787"]}
+    assert untagged["content"] == "RouteMaker beta: cert soon"
+    assert untagged["allowed_mentions"] == {"parse": []}
+
+
 def test_watch_posts_what_check_operations_reports(box: Box) -> None:
     box.hook()
-    (box.tmp / "ops-fails").write_text("transit: the schedule runs out on 2026-11-27\n")
+    (box.tmp / "ops-fails").write_text("stale: nightly_backup has no success\n")
     box.run("watch")
     box.run("watch")
     assert box.posts() == [
-        "RouteMaker beta: check_operations reports:\ntransit: the schedule runs out on 2026-11-27"
+        "RouteMaker beta: check_operations reports:\nstale: nightly_backup has no success"
     ]
+
+
+def test_a_transit_timetable_running_out_is_posted_untagged_and_weekly(box: Box) -> None:
+    """It can stand for three weeks: not a daily @everyone, and not a check_operations failure."""
+    box.hook()
+    summary = "0 stale task(s), 0 wedged job(s), 0 failed job(s), transit timetables running out\n"
+    line = "transit: LeeTran's timetable runs out on 2027-04-21, {} day(s) left\n"
+    (box.tmp / "ops-fails").write_text(line.format(20) + summary)
+    box.run("watch")
+    (box.tmp / "ops-fails").write_text(line.format(19) + summary)
+    box.run("watch")
+    (post,) = box.bodies()
+    assert post["content"] == f"RouteMaker beta: {line.format(20).strip()}"
+    sent = box.state / "alerts" / "transit"
+    for days, posts in ((2, 1), (8, 2)):
+        os.utime(sent, (time.time() - days * 86400,) * 2)
+        box.run("watch")
+        assert len(box.posts()) == posts, days
+    (box.tmp / "ops-fails").unlink()
+    box.run("watch")
+    assert box.posts()[-1] == "RouteMaker beta: no transit timetable is about to run out"
+
+
+def test_a_missing_nightly_backup_is_posted_at_once_under_its_own_key(box: Box) -> None:
+    box.hook()
+    (box.tmp / "ops-fails").write_text(
+        "no backup: no nightly_backup has succeeded since 2026-12-23 07:00 UTC\n"
+        "0 stale task(s), 0 wedged job(s), 0 failed job(s), 0 volume(s) short of room for a "
+        "rebuild, 1 nightly backup missing\n"
+    )
+    box.run("watch")
+    posts = box.posts()
+    assert len(posts) == 1 and posts[0].startswith(
+        "RouteMaker beta: no backup: no nightly_backup has succeeded since 2026-12-23 07:00 UTC"
+    ), posts
+    box.run("watch")
+    assert len(box.posts()) == 1  # once, and not as a check_operations failure too
+    (box.tmp / "ops-fails").unlink()
+    box.run("watch")
+    assert box.posts()[-1] == "RouteMaker beta: the nightly backup has succeeded again"
+
+
+def test_a_worker_that_cannot_run_the_check_clears_nothing(box: Box) -> None:
+    box.hook()
+    (box.tmp / "ops-fails").write_text(
+        "no backup: no nightly_backup has succeeded since 2026-12-23 07:00 UTC\n"
+        "0 stale task(s), 0 wedged job(s), 0 failed job(s), 1 nightly backup missing\n"
+    )
+    box.run("watch")
+    (box.tmp / "ops-fails").write_text('service "worker" is not running\n')
+    box.run("watch")
+    box.run("watch")
+    posts = box.posts()
+    assert not any("succeeded again" in post for post in posts), posts
+    assert "check_operations reports:" in posts[-1] and "is not running" in posts[-1], posts
 
 
 def test_watch_reports_a_pc_backup_copy_that_has_stopped_then_its_return(box: Box) -> None:
@@ -450,10 +548,15 @@ printf '%s' "${STUB_CODE:-200}"
 """
 
 
-def heartbeat_box(box: Box, env_lines: str) -> None:
+def heartbeat_box(box: Box, env_lines: str, watched_s_ago: int | None = 60) -> None:
     (box.tmp / "hc-curl").write_text(STUB_HEALTH_CURL)
     (box.tmp / "hc-curl").chmod(0o755)
     (box.tmp / ".env").write_text(env_lines)
+    if watched_s_ago is not None:
+        (box.state / "alerts").mkdir(exist_ok=True)
+        (box.state / "alerts" / "events").write_text(
+            f"{int(time.time()) - watched_s_ago} watch 1\n"
+        )
 
 
 def pings(box: Box) -> str:
@@ -489,6 +592,25 @@ def test_the_heartbeat_stays_silent_while_the_api_is_down(box: Box, answer: str 
     assert "not pinged" in done.stdout
 
 
+@pytest.mark.parametrize("watched_s_ago", [None, 31 * 60])
+def test_the_heartbeat_stops_when_the_watch_has_not_finished_lately(
+    box: Box, watched_s_ago: int | None
+) -> None:
+    heartbeat_box(box, f"RM_BETA_HOST=beta.example\nHEALTHCHECK_PING_URL={PING}\n", watched_s_ago)
+    (box.tmp / "healthz").write_text("ok\n")
+    done = beat(box)
+    assert pings(box) == ""
+    assert "no watch has finished in 30 minutes" in done.stdout
+
+
+def test_a_watch_run_is_what_keeps_the_heartbeat_pinging(box: Box) -> None:
+    heartbeat_box(box, f"RM_BETA_HOST=beta.example\nHEALTHCHECK_PING_URL={PING}\n", None)
+    (box.tmp / "healthz").write_text("ok\n")
+    assert box.run("watch").returncode == 0
+    beat(box)
+    assert pings(box) == f'url = "{PING}"\n'
+
+
 def test_without_a_ping_address_the_heartbeat_does_nothing(box: Box) -> None:
     heartbeat_box(
         box, "RM_BETA_HOST=beta.example\n#HEALTHCHECK_PING_URL=https://hc-ping.example/x\n"
@@ -519,6 +641,12 @@ def test_install_writes_the_heartbeat_timer_beside_the_checks(box: Box) -> None:
     assert 'alert.sh" heartbeat' in (units / "routemaker-beta-heartbeat.service").read_text()
     assert (units / "routemaker-beta-alert.timer").exists()
     assert "no HEALTHCHECK_PING_URL" in done.stdout
+    # The daily post at noon UTC, and the scorecard at a fixed UTC hour away from the backup.
+    assert "OnCalendar=*-*-* 12:00:00 UTC" in (units / "routemaker-beta-daily.timer").read_text()
+    assert 'alert.sh" daily' in (units / "routemaker-beta-daily.service").read_text()
+    assert (
+        "OnCalendar=*-*-* 05:15:00 UTC" in (units / "routemaker-beta-scorecard.timer").read_text()
+    )
 
 
 # scripts/route_scorecard.py as alert.sh calls it: `nightly` writes a run (and swaps a map in
@@ -855,3 +983,230 @@ def test_riders_see_the_fault_even_when_discord_refuses_the_alert(box: Box) -> N
     box.run("watch", STUB_CODE="500", **env)
     box.run("watch", STUB_CODE="500", **env)
     assert status_of(box) == {"state": "degraded", "parts": ["search"]}
+
+
+# --- Kills inside a container (cgroup oom_kill; the beta's api and worker, 2026-12-21 to 23) ---
+
+WORKER_ID = "a1" * 32
+API_ID = "0c" * 32
+
+
+def cgroup_box(box: Box, counts: dict[str, int], v1: bool = False) -> dict:
+    """Containers as compose and docker list them, each with a /proc/PID/cgroup line and an
+    oom_kill count where the systemd driver puts them (cgroup v2), or under memory/ (v1)."""
+    ids = {"worker": (WORKER_ID, 401), "api": (API_ID, 402)}
+    (box.tmp / "ps").write_text("".join(f"{cid[:12]}\n" for cid, _ in ids.values()))
+    (box.tmp / "inspect-oom").write_text(
+        "".join(f"{cid} {pid} {svc}\n" for svc, (cid, pid) in ids.items())
+    )
+    for svc, (cid, pid) in ids.items():
+        proc = box.tmp / "proc" / str(pid)
+        proc.mkdir(parents=True, exist_ok=True)
+        scope = f"/system.slice/docker-{cid}.scope"
+        if v1:
+            (proc / "cgroup").write_text(f"4:memory:/docker/{cid}\n1:name=systemd:{scope}\n")
+            folder = box.tmp / "cg" / "memory" / "docker" / cid
+            name, text = "memory.oom_control", "oom_kill_disable 0\nunder_oom 0\noom_kill {n}\n"
+        else:
+            (proc / "cgroup").write_text(f"0::{scope}\n")
+            folder = box.tmp / "cg" / scope.lstrip("/")
+            name, text = "memory.events", "low 0\nhigh 0\nmax 9\noom 3\noom_kill {n}\n"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text.format(n=counts.get(svc, 0)))
+    return {"RM_ALERT_PROC": str(box.tmp / "proc"), "RM_ALERT_CGROUP_ROOT": str(box.tmp / "cg")}
+
+
+@pytest.mark.parametrize("v1", [False, True])
+def test_a_worker_killed_for_memory_inside_its_container_is_posted_at_once(
+    box: Box, v1: bool
+) -> None:
+    box.hook()
+    env = cgroup_box(box, {"worker": 15, "api": 17}, v1)
+    box.run("watch", **env)
+    assert box.posts() == []  # the first check only records the counts
+    env = cgroup_box(box, {"worker": 16, "api": 17}, v1)
+    box.run("watch", **env)
+    posts = box.posts()
+    assert len(posts) == 1 and "worker: 1 kill(s) for memory" in posts[0], posts
+    box.run("watch", **env)
+    assert len(box.posts()) == 1
+
+
+def test_a_container_without_a_readable_count_is_passed_over(box: Box) -> None:
+    box.hook()
+    env = cgroup_box(box, {"worker": 1})
+    env["RM_ALERT_CGROUP_ROOT"] = str(box.tmp / "nowhere")
+    assert box.run("watch", **env).returncode == 0
+    assert box.run("watch", **env).returncode == 0
+    assert box.posts() == []
+
+
+GUNICORN_KILL = (
+    "[2026-12-23 08:03:40 +0000] [1] [ERROR] "
+    "Worker (pid:9) was sent SIGKILL! Perhaps out of memory?\n"
+)
+GUNICORN_TIMEOUT = "[2026-12-23 08:03:40 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:11)\n"
+
+
+def test_api_worker_kills_are_posted_at_three_in_an_hour_then_cleared(box: Box) -> None:
+    box.hook()
+    env = cgroup_box(box, {"api": 17})
+    box.run("watch", **env)
+    # One memory kill seen twice (the count and gunicorn's line) is one, with one timeout: two.
+    env = cgroup_box(box, {"api": 18})
+    (box.tmp / "api-log").write_text(GUNICORN_KILL + GUNICORN_TIMEOUT)
+    box.run("watch", **env)
+    assert box.posts() == []
+    (box.tmp / "api-log").write_text(GUNICORN_KILL)
+    box.run("watch", **env)
+    posts = box.posts()
+    assert len(posts) == 1 and "lost 3 gunicorn workers in the last hour" in posts[0], posts
+    # An hour on, the kills have aged out of the count.
+    events = box.state / "alerts" / "events"
+    old = int(time.time()) - 3700
+    events.write_text(
+        "".join(f"{old} {line.split(' ', 1)[1]}" for line in events.read_text().splitlines(True))
+    )
+    (box.tmp / "api-log").write_text("")
+    box.run("watch", **env)
+    assert "holding up again" in box.posts()[-1]
+
+
+# --- The daily post -------------------------------------------------------------------------
+
+
+def daily_box(box: Box, events: str, backup_age_h: float | None) -> dict:
+    (box.state / "alerts").mkdir(exist_ok=True)
+    now = int(time.time())
+    (box.state / "alerts" / "events").write_text(events.format(now=now, old=now - 90000))
+    # As the worker's `find -printf '%T@ %s %f'` lists them (the folder is closed to the host user).
+    if backup_age_h is not None:
+        (box.tmp / "backups").write_text(
+            f"{now - backup_age_h * 3600:.4f} {3 * 1048576} routemaker-20261223T070012Z.dump.age\n"
+            f"{now - 90000}.5 1 routemaker-20261222T070010Z.dump.age\n"
+        )
+    return {}
+
+
+def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
+    box.hook()
+    env = daily_box(box, "".join("{now} watch 1\n" for _ in range(130)) + "{old} oom-api 9\n", 5)
+    assert box.run("daily", **env).returncode == 0
+    (post,) = box.posts()
+    assert post.startswith("RouteMaker beta: daily, last 24 h: OK\n"), post
+    assert box.bodies()[0]["content"] == post  # untagged
+    assert "memory kills: none; api workers lost: 0 killed, 0 timed out" in post
+    assert "backup: routemaker-20261223T070012Z.dump.age, 5 h old, 3 MB" in post
+    assert "disk free: / 48 GiB" in post and "watch: 130 runs" in post
+    assert len(post.splitlines()) <= 6
+
+
+def test_the_daily_post_flags_kills_a_missing_backup_and_a_quiet_watch(box: Box) -> None:
+    box.hook()
+    events = (
+        "{now} watch 1\n{now} oom-worker 2\n{now} oom-api 3\n"
+        "{now} api-kill 4\n{now} api-timeout 1\n"
+    )
+    env = daily_box(box, events, None)
+    box.run("daily", **env)
+    (post,) = box.posts()
+    assert "ATTENTION" in post.splitlines()[0]
+    assert "oom-" not in post and "worker 2" in post and "api 3" in post
+    assert "api workers lost: 4 killed, 1 timed out" in post
+    assert "backup: none found" in post and "watch: 1 runs" in post
+
+
+BOT_TOKEN = "bot-secret-token"
+
+
+def bot(box: Box, channel: str = "4242") -> None:
+    (box.state / "discord").mkdir(exist_ok=True)
+    (box.state / "discord" / "bot-token").write_text(BOT_TOKEN + "\n")
+    if channel:
+        (box.state / "discord" / "health-channel").write_text(channel + "\n")
+
+
+def test_the_bot_posts_to_its_channel_with_the_token_only_on_stdin(box: Box) -> None:
+    box.hook()
+    bot(box)
+    assert box.run("note", "hello").returncode == 0
+    assert box.posts() == ["RouteMaker beta: hello"]
+    config = configs(box)
+    assert 'url = "https://discord.com/api/v10/channels/4242/messages"' in config
+    assert f'header = "Authorization: Bot {BOT_TOKEN}"' in config
+    assert not (box.tmp / "leaks").exists()
+
+
+def test_a_refused_bot_post_falls_back_to_the_webhook(box: Box) -> None:
+    box.hook()
+    bot(box)
+    done = box.run("note", "hello", STUB_FAIL_AFTER="0")
+    assert "Discord (the bot) answered HTTP 500" in done.stderr
+    assert "the webhook answered HTTP 500" in done.stderr
+    assert BOT_TOKEN not in done.stdout + done.stderr
+
+
+def test_the_bot_finds_its_channel_by_name_once(box: Box) -> None:
+    seen: list[str] = []
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            # Discord answers 403 (error 1010) to urllib's own name.
+            assert self.headers["User-Agent"].startswith("DiscordBot (")
+            seen.append(self.headers["Authorization"])
+            if self.path == "/users/@me/guilds":
+                body = [{"id": "7"}]
+            else:
+                body = [
+                    {"id": "1", "type": 0, "name": "closure-feed"},
+                    {"id": "99", "type": 0, "name": "health-summary"},
+                    {"id": "2", "type": 2, "name": "health-summary"},
+                ]
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        box.hook()
+        bot(box, channel="")
+        api = f"http://127.0.0.1:{server.server_port}"
+        assert box.run("note", "one", RM_DISCORD_API=api).returncode == 0
+        assert box.run("note", "two", RM_DISCORD_API=api).returncode == 0
+    finally:
+        server.shutdown()
+    assert (box.state / "discord" / "health-channel").read_text().strip() == "99"
+    assert seen == [f"Bot {BOT_TOKEN}"] * 2  # guilds + channels, the first time only
+    assert f'url = "{api}/channels/99/messages"' in configs(box)
+
+
+def test_junk_in_the_channel_file_or_token_posts_by_webhook(box: Box) -> None:
+    box.hook()
+    bot(box, channel="12ab34")
+    done = box.run("note", "one")
+    assert "does not hold a channel id" in done.stderr
+    assert all("/channels/" not in c for c in configs(box))
+    bot(box)
+    (box.state / "discord" / "bot-token").write_text('tok" -o "/tmp/x\n')
+    done = box.run("note", "two")
+    assert "does not hold a plain token" in done.stderr
+    assert all("Authorization" not in c for c in configs(box))
+    assert box.posts() == ["RouteMaker beta: one", "RouteMaker beta: two"]
+
+
+def test_a_failed_channel_search_waits_an_hour(box: Box) -> None:
+    box.hook()
+    bot(box, channel="")
+    api = "http://127.0.0.1:9"  # nothing listens
+    first = box.run("note", "one", RM_DISCORD_API=api)
+    assert "could not list its channels" in first.stderr and BOT_TOKEN not in first.stderr
+    assert (box.state / "discord" / "health-channel.tried").exists()
+    second = box.run("note", "two", RM_DISCORD_API=api)
+    assert "could not list" not in second.stderr
+    assert box.posts() == ["RouteMaker beta: one", "RouteMaker beta: two"]

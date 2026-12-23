@@ -21,7 +21,7 @@
  * (`moved`). Only the points between the start and the end have a kind that matters; the ends are neither.
  */
 import { addPoint, type LonLat } from "./geo.ts";
-import { LOOP_START_NAME } from "./summary.ts";
+import { LOOP_START_NAME } from "./loop.ts";
 import { t } from "./i18n.ts";
 import { isNoteIcon, type NoteIcon } from "./routeNotes.ts";
 
@@ -334,6 +334,14 @@ export function namePoints(points: readonly LonLat[], isVia: (p: LonLat) => bool
     stops += 1;
     return { role: "stop", name: `Stop ${stops}`, number: stops };
   });
+}
+
+/** "End: <note>", "Stop 2: <note>", "Start: <note>", in the app's language (the v0.15.0 end review). */
+export function pointNoted(point: PointNaming | undefined, index: number, note: string): string {
+  if (point?.role === "start") return t("Start: {note}", { note });
+  if (point?.role === "end") return t("End: {note}", { note });
+  if (point?.role === "via") return t("Via point: {note}", { note });
+  return t("Stop {number}: {note}", { number: point?.number ?? index, note });
 }
 
 /**

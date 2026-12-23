@@ -129,11 +129,13 @@ def stale(updated: str, today: date) -> bool:
 
 def reminders(name: str, closures, updated: str, today: date) -> list[str]:
     """What to check in a hand-read file (`scripts/ddot_advisories.py watch` prints them): a
-    guessed last day within `WARN_DAYS`, and the file not changed in `STALE_DAYS`."""
+    guessed last day within `WARN_DAYS` or past, until its entry is changed or taken out, and
+    the file not changed in `STALE_DAYS`."""
     out = [
-        f"{name}: {c.road} ends {c.last_day.isoformat()} by estimate; check it is still right"
+        f"{name}: {c.road} {'ends' if today <= c.last_day else 'ended'} {c.last_day.isoformat()}"
+        " by estimate; check it is still right"
         for c in closures
-        if c.end_estimated and today <= c.last_day <= today + timedelta(days=WARN_DAYS)
+        if c.end_estimated and c.last_day <= today + timedelta(days=WARN_DAYS)
     ]
     if stale(updated, today):
         out.append(f"{name}: not updated since {updated or 'never'}; read the source again")

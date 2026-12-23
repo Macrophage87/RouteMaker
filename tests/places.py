@@ -13,6 +13,7 @@ _DATA = json.loads(
 )
 INSIDE: list[dict] = _DATA["inside"]
 OUTSIDE: list[dict] = _DATA["outside"]
+AREAS: dict[str, dict] = _DATA["areas"]
 
 
 def params(places: list[dict]) -> list:

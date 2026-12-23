@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import type { ImportedPlan } from "./gpxPlan.ts";
+import { writeGpx } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
+import { planFromGpx, type ImportedPlan } from "./gpxPlan.ts";
 import {
   FIDELITY_WARN_BELOW,
   elevationsAlong,
@@ -91,6 +93,21 @@ test("an Easy MTB trails route carries it in the file, on the ride types that of
   assert.equal(exportOf({ ...ROUTE, preset: "ebike", dials }, []).dials?.easyMtb, undefined);
 });
 
+test("the hardest and preferred trail levels, and coming back the same way, go in the file and open again", () => {
+  const line: LonLat[] = [[-77.03, 38.9], [-77.02, 38.91], [-77.01, 38.92]];
+  const reopened = (preset: string, more: object) =>
+    planFromGpx(parseGpx(writeGpx(exportOf({ ...ROUTE, preset, dials: { stress: 70, hills: 0, when: "weekend" as const, carrying: null, ...more } }, line, true)))).dials;
+  const hard = reopened("mountain-bike", { mtb_level: 4, mtb_preferred: 3 });
+  assert.equal(hard?.mtbLevel, 4);
+  assert.equal(hard?.mtbPreferred, 3);
+  assert.equal(reopened("mountain-bike", { mtb_level: 0 })?.mtbLevel, 0);
+  assert.equal(reopened("default", { easy_mtb: true, mtb_level: 3 })?.mtbLevel, 3);
+  // The default level is not written, as in a link.
+  assert.equal(reopened("mountain-bike", { mtb_level: null, mtb_preferred: null })?.mtbLevel, undefined);
+  assert.equal(reopened("default", { loop: true, out_and_back: true })?.outAndBack, true);
+  assert.equal(reopened("default", { loop: true, out_and_back: false })?.outAndBack, undefined);
+});
+
 test("Fewer turns and a wait weight above the ride type's own go in the file, as the link carries them", () => {
   const dials = { stress: 70, hills: 0, when: null, carrying: null, fewer_turns: true, wait_weight: 4 };
   const out = exportOf({ ...ROUTE, preset: "gravel", dials }, []).dials;
@@ -158,7 +175,7 @@ test("an opened file is described: its name, its length, then one sentence per n
   const gone = { ...PLAN, source: "route" as const, preset: "default" as const, notes: [{ kind: "preset-gone" as const, id: "rocket" }] };
   // The ride type no longer offered is the notice, not one of the sentences.
   assert.equal(importSentences(gone).length, 1);
-  assert.match(presetNotice(gone) ?? "", /"rocket".*no longer offers.*opened as Default/);
+  assert.match(presetNotice(gone) ?? "", /"rocket".*no longer offers.*opened as Everyday/);
   assert.equal(presetNotice(PLAN), null);
   const unnamed = importSentences({ ...PLAN, name: undefined, notes: [] });
   assert.equal(unnamed.length, 1);

@@ -403,6 +403,44 @@ def test_the_next_train_is_the_nearest_behind_on_the_track_the_step_goes() -> No
     assert wmata_trains.next_train(found, "Orange Line", {"D06"}, {"K08"}) is None
 
 
+def test_the_next_train_is_one_that_reaches_the_riders_stop() -> None:
+    # Made-up circuits: Silver runs to Largo (G05) or branches off to New Carrollton (D13), whose
+    # track only Orange's route lists.
+    def route(line, *stations):
+        first = {"C05": 1, "C01": 3, "D08": 5, "G01": 7, "G05": 9, "D09": 11, "D13": 13}
+        circuits = tuple(wmata_trains.Circuit(first[s], s) for s in stations)
+        return (line, 1), circuits
+
+    routes = dict(
+        [
+            route("SV", "C05", "C01", "D08", "G01", "G05"),
+            route("OR", "C05", "C01", "D08", "D09", "D13"),
+        ]
+    )
+
+    def nearest(alight: str, *trains: tuple[int, str | None]) -> str | None:
+        found = tuple(
+            wmata_trains.TrainAt(str(i), circuit, "SV", to, 1)
+            for i, (circuit, to) in enumerate(trains)
+        )
+        on = wmata_trains.Board(1_790_000_000.0, routes, found)
+        train = wmata_trains.next_train(on, "Silver Line", {"D08"}, {alight})
+        return train and train.at
+
+    # To Benning Road (G01), not the nearer New Carrollton train, nor one that turns at D08.
+    assert nearest("G01", (3, "D13"), (1, "G05")) == "C05"
+    assert nearest("G01", (3, "D08"), (1, "G05")) == "C05"
+    assert nearest("G01", (3, "D13")) is None
+    # One that ends at the rider's own stop serves, and one whose end is not known may.
+    assert nearest("G01", (3, "G01"), (1, "G05")) == "C01"
+    assert nearest("G01", (3, None), (1, "G05")) == "C01"
+    assert nearest("G01", (3, "X99"), (1, "G05")) == "C01"
+    # Where the two still share the track, either one does.
+    on = wmata_trains.Board(0.0, routes, (wmata_trains.TrainAt("1", 1, "SV", "D13", 1),))
+    shared = wmata_trains.next_train(on, "Silver Line", {"C01"}, {"D08"})
+    assert shared is not None and shared.at == "C05"
+
+
 def test_the_train_is_said_by_its_stations_and_marked_between_them() -> None:
     live = snapshot()
     east = wmata_trains.Approach("Red Line", None, "A01", "B01", 3)

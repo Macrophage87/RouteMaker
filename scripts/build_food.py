@@ -59,9 +59,8 @@ website) is kept, and the node on a tie, as the element mapped as the place
 itself. Their cuisines are merged.
 
 The file is one place per line with short keys (frontend/src/amenity-data/README.md).
-The build prints its size: the front end fetches it the first time the rider
-searches, so a file over SIZE_WARN_BYTES is worth a look (tiling it, or
-dropping websites, are the next steps).
+The front end's build cuts it into map squares, and a search fetches only those
+it needs (docs/DEVELOPMENT.md, "routemaker-app-cells").
 
 Run from the repository root with the development venv (osmium is in
 requirements-dev.txt), with the v0.5.0 rebuild's extract:
@@ -106,7 +105,6 @@ KIND_NAMES = {**{v: k for k, v in KINDS.items()}, "fs": "farm_stand"}
 OPEN_ACCESS = frozenset({"yes", "public", "permissive", "designated", "customers"})
 MAX_CUISINES = 6
 MAX_URL = 200
-SIZE_WARN_BYTES = 3_000_000
 SAME_PLACE_M = 60.0  # about 200 ft
 
 
@@ -168,7 +166,7 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
         kind=kind,
         name=name,
         cuisine=cuisines(tags.get("cuisine")),
-        hours=water._text(tags.get("opening_hours")),
+        hours=water._text(tags.get("opening_hours"), water.MAX_HOURS),
         website=website_of(tags),
     )
 
@@ -327,12 +325,6 @@ def main(argv: list[str] | None = None) -> int:
     lo = ", ".join(f"{k} {n}" for k, n in sorted(left_out.items())) or "none"
     print(f"left out inside airports, military sites and prisons: {sum(left_out.values())} ({lo})")
     print(f"{args.out}: {size:,} bytes")
-    if size > SIZE_WARN_BYTES:
-        print(
-            f"warning: over {SIZE_WARN_BYTES:,} bytes; "
-            "the front end fetches all of it on the first search",
-            file=sys.stderr,
-        )
     return 0
 
 

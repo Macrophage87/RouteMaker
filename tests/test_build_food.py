@@ -45,6 +45,14 @@ def test_each_kind_counts(amenity, kind):
     assert _place({"amenity": amenity, "name": "X"}).kind == kind
 
 
+def test_long_hours_are_kept_whole():
+    """Hours cut short lose their last days, and the app cannot say if the place is open."""
+    hours = "; ".join(f"{d} 11:30-14:30,17:00-22:00" for d in ("Mo", "Tu", "We", "Th", "Fr", "Sa"))
+    tags = {"amenity": "restaurant", "name": "Chili Bowl", "opening_hours": hours}
+    assert len(hours) > 80
+    assert _place(tags).hours == hours
+
+
 def test_farm_stand_is_food():
     # The owner, 2026-10-14: "Add farm stands for food."
     stand = _place(

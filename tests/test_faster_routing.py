@@ -641,6 +641,27 @@ class TestCache:
         assert route_cache.size() == 0
         assert cache_said(post(client, good_body())).startswith('cache;desc="miss"')
 
+    def test_a_route_option_made_while_a_router_call_failed_is_not_kept(
+        self, segments, router, monkeypatch
+    ) -> None:
+        from core import api
+
+        router(standard_router())
+        real = routing.plan_onward
+
+        def one_check_failed(*args, **kwargs):
+            answered = real(*args, **kwargs)
+            routing._skipped_for_time()
+            return answered
+
+        monkeypatch.setattr(routing, "plan_onward", one_check_failed)
+        body = api.RouteIn(**good_body())
+        assert api._neighbour(body, routing.clock()) is not None
+        assert route_cache.size() == 0
+        monkeypatch.setattr(routing, "plan_onward", real)
+        assert api._neighbour(body, routing.clock()) is not None
+        assert route_cache.size() == 1
+
     @pytest.mark.parametrize(
         "preset", ["bikeshare", "rebalance", "bike-transit", "bikeshare-transit"]
     )

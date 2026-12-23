@@ -138,6 +138,22 @@ test("the cue notification is cleared at app start and when the site's screen go
   assert.match(main, /public void onDestroy\(\) \{\s*\/\/[^\n]*\n\s*cancelCueNotice\(\);/);
 });
 
+test("a renderer stopped for memory makes the activity again, not the whole app closed", () => {
+  // Capacitor's client answers onRenderProcessGone with its WebViewListeners' answers (false, so Android ends the app,
+  // without one). Pinned Capacitor 8.5.3: fails if a bump moves the hook.
+  const cap = (name) => readFileSync(here(`../node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/${name}.java`), "utf8");
+  assert.match(cap("WebViewListener"), /public boolean onRenderProcessGone\(WebView webView, RenderProcessGoneDetail detail\)/);
+  assert.match(cap("BridgeWebViewClient"), /result = listener\.onRenderProcessGone\(view, detail\) \|\| result;/);
+  assert.match(cap("Bridge"), /public void addWebViewListener\(WebViewListener webViewListener\)/);
+  const main = readFileSync(here("../android/app/src/main/java/org/routemaker/phone/MainActivity.java"), "utf8");
+  assert.match(main, /bridge\.addWebViewListener\(new RendererGone\(this\)\);/);
+  const client = readFileSync(here("../android/app/src/main/java/org/routemaker/phone/SiteWebViewClient.java"), "utf8");
+  assert.doesNotMatch(client, /onRenderProcessGone/, "SiteWebViewClient leaves the hook to Capacitor's client, which asks the listeners");
+  const gone = readFileSync(here("../android/app/src/main/java/org/routemaker/phone/RendererGone.java"), "utf8");
+  assert.match(gone, /webView\.destroy\(\);/, "a WebView whose renderer is gone is never used again");
+  assert.match(gone, /activity\.recreate\(\);/);
+});
+
 test("no template tests left from the Capacitor project", () => {
   assert.equal(existsSync(here("../android/app/src/test/java/com/getcapacitor")), false);
   assert.equal(existsSync(here("../android/app/src/androidTest/java/com/getcapacitor")), false);

@@ -845,7 +845,7 @@ export const S_DEFAULT = (() => {
   return r;
 })();
 /** Riding with kids (FOLLOWUP-KIDS-PRESET, OWNER-DECISIONS 240 (B)): the top of the traffic slider, hills toward avoid. */
-// Novice and Nervous, in Riding with kids' place since 9e50f609 (the API answers "novice"; old "kids" links open it).
+// Calm, in Riding with kids' place since 9e50f609 (the API answers "novice"; old "kids" links open it).
 export const S_KIDS = (() => {
   const r = copy();
   r.preset = "novice";

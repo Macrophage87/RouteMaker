@@ -103,6 +103,7 @@ export function SheetFrame({
   backLabel = BACK_LABEL,
   extra,
   popup = false,
+  closeIcon = false,
   children,
 }: {
   id: string;
@@ -116,6 +117,8 @@ export function SheetFrame({
   extra?: ReactNode;
   /** A popup on a phone, the side panel on a computer. */
   popup?: boolean;
+  /** The popup's Close shows its cross alone, its word still read (Go's ride types; the owner's pick, 2026-12-23). */
+  closeIcon?: boolean;
   children: ReactNode;
 }) {
   const narrow = useNarrow();
@@ -169,7 +172,7 @@ export function SheetFrame({
             <path d="M15 18l-6-6 6-6" />
           </svg>
         )}
-        {label}
+        {closeIcon && label === POPUP_CLOSE && modal ? <span className="visually-hidden">{label}</span> : label}
       </button>
       <h2 id={`${id}-title`} ref={headingRef} tabIndex={-1}>
         {title}

@@ -103,13 +103,16 @@ export class AppWorker {
     this.lastCheck = this.env.now();
     const registration = this.registration;
     if (registration.waiting && container.controller) this.onReady(true);
-    registration.addEventListener("updatefound", () => {
+    const watch = () => {
       const installing = registration.installing;
       installing?.addEventListener?.("statechange", () => {
         // "installed" with a controller is an update waiting; with none, the first install (nothing to offer).
         if (installing.state === "installed" && container.controller) this.onReady(true);
       });
-    });
+    };
+    // The browser's own check may have begun the install before this ran.
+    watch();
+    registration.addEventListener("updatefound", watch);
     return true;
   }
 
