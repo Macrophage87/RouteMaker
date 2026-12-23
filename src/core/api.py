@@ -288,6 +288,16 @@ StationId = Annotated[str, Field(min_length=1, max_length=64)]
 NeighbourKind = Literal["direct", "calmer", "fewer_turns", "paved", "less_waiting"]
 
 
+def _check_trail_level(body: RouteIn | LoopShapesIn) -> None:
+    """Refuses an `mtb_level` the ride type does not take."""
+    if body.mtb_level is None or body.preset == presets.MOUNTAIN_BIKE:
+        return
+    if not (body.easy_mtb and body.preset in presets.EASY_MTB_PRESETS):
+        raise ValueError("mtb_level applies to Mountain Bike, or with easy_mtb")
+    if body.mtb_level == 0:
+        raise ValueError("mtb_level 0 applies to the Mountain Bike ride type only")
+
+
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -977,14 +987,7 @@ class RouteIn(Schema):
                 "Mass Ride does not look for climbs: a field that slows below balance speed on a"
                 " climb walks, so the hills slider stops at the fastest time"
             )
-        if (
-            self.mtb_level is not None
-            and self.preset != presets.MOUNTAIN_BIKE
-            and not (self.easy_mtb and self.preset in presets.EASY_MTB_PRESETS)
-        ):
-            raise ValueError("mtb_level applies to Mountain Bike, or with easy_mtb")
-        if self.mtb_level == 0 and self.preset != presets.MOUNTAIN_BIKE:
-            raise ValueError("mtb_level 0 applies to the Mountain Bike ride type only")
+        _check_trail_level(self)
         if self.mtb_preferred is not None and self.preset != presets.MOUNTAIN_BIKE:
             raise ValueError("mtb_preferred applies to the Mountain Bike ride type only")
         if self.easy_mtb and self.preset not in presets.EASY_MTB_PRESETS:
@@ -5746,6 +5749,8 @@ class LoopShapesIn(Schema):
     assist: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="As a plan's.")
     easy_mtb: StrictBool = Field(default=False, description="As a plan's.")
+    mtb_level: StrictInt | None = Field(default=None, ge=0, le=4, description="As a plan's.")
+    depart_at: datetime | None = Field(default=None, description="As a plan's.")
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
@@ -5764,6 +5769,11 @@ class LoopShapesIn(Schema):
         description="Roads the rider marked closed, as a plan's: left out of every shape.",
     )
 
+    @field_validator("depart_at")
+    @classmethod
+    def _depart_near_now(cls, value: datetime | None) -> datetime | None:
+        return near_now(value)
+
     @field_validator("start")
     @classmethod
     def start_inside(cls, start: list[float]) -> list[float]:
@@ -5775,6 +5785,7 @@ class LoopShapesIn(Schema):
     def a_loop_ride_type(self):
         if not bike_loop.offered(self.preset):
             raise ValueError(f"{self.preset} does not plan a loop from a start and a distance")
+        _check_trail_level(self)
         return self
 
 
@@ -5844,14 +5855,19 @@ class LoopShapesOut(Schema):
 def route_loop_shapes(request, body: LoopShapesIn):
     watch = plan_cancel.watch_for(request)
     watching = routing.watch_cancel(watch)
+    when, at = _start_time(body)
     dials = routing.Dials(
         stress=body.stress,
         hills=body.hills,
-        when=body.when,
+        when=when,
+        zones_at=at,
         carrying=body.carrying,
         assist=body.assist,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
+        # On the graph its plan takes, Mountain Bike's level 0 included (`_no_mtb_trails`).
+        mtb_level=None if _no_mtb_trails(body) else body.mtb_level,
+        mtb_done=_no_mtb_trails(body),
         fewer_turns=body.fewer_turns,
         paved=body.paved,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
@@ -7823,19 +7839,24 @@ def _blocked(body: RouteIn) -> tuple[tuple[tuple[float, float], ...], ...]:
     return tuple(tuple((p[0], p[1]) for p in line) for line in body.blocked_lines)
 
 
-def _bike_dials(body: RouteIn) -> routing.Dials:
-    """The dials of a bike-only plan (not Bikeshare's nor a transit trip's), as asked.
-
-    With a start time (`depart_at`, Plan's day and time; the owner, 2026-11-13: Plan only),
-    the ride time is that moment's where the rider chose none, and the closures are those in
-    force then, as a transit trip's are (`_ride_when`)."""
+def _start_time(body: RouteIn | LoopShapesIn) -> tuple[str | None, datetime | None]:
+    """The ride time and the closures' moment a bike ride is planned at. With a start time
+    (`depart_at`, Plan's day and time; the owner, 2026-11-13: Plan only), the ride time is that
+    moment's where the rider chose none, and the closures are those in force then, as a transit
+    trip's are (`_ride_when`)."""
     at = body.depart_at
     if at is not None and at.tzinfo is None:
         at = at.replace(tzinfo=ridetime.ZONE)
+    return body.when or (ridetime.when_at(at) if at is not None else None), at
+
+
+def _bike_dials(body: RouteIn) -> routing.Dials:
+    """The dials of a bike-only plan (not Bikeshare's nor a transit trip's), as asked."""
+    when, at = _start_time(body)
     return routing.Dials(
         stress=body.stress,
         hills=body.hills,
-        when=body.when or (ridetime.when_at(at) if at is not None else None),
+        when=when,
         zones_at=at,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -7877,7 +7898,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
     )
 
 
-def _no_mtb_trails(body: RouteIn) -> bool:
+def _no_mtb_trails(body: RouteIn | LoopShapesIn) -> bool:
     """Mountain Bike at level 0 (the Surface setting's Gravel or Paved only, the owner,
     2026-11-21: "People here can and should be able to adjust to anything"): no mountain-bike
     trail, planned as Ride's "End mountain biking" plans (`Dials.mtb_done`)."""

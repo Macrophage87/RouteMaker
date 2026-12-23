@@ -106,7 +106,8 @@ def ride_graph(preset_name: str, dials: routing.Dials) -> tuple[str, dict]:
 def ride_exclusions(points: list, dials: routing.Dials, reach_m: float = 0.0) -> list:
     """What the ride's own route would be asked to leave out (`routing._plan`'s
     `exclude_polygons`): the roads the rider marked closed on this ride, and the closures
-    to bicycles in force at the ride time near `points`, but those the rider routes through.
+    to bicycles in force at the ride time (or its start time) near `points`, but those the
+    rider routes through.
     `reach_m`: how far from `points` the answer reaches, where that is past the closures' own
     margin (Reach's rings, `rules.for_plan`). Shared with `core.nearest`."""
     when = dials.when or routing.default_when()
@@ -120,6 +121,7 @@ def ride_exclusions(points: list, dials: routing.Dials, reach_m: float = 0.0) ->
         bypass=dials.closure_bypass,
         reserve=work_zones.rules.budget_used(blocked),
         now_only=dials.closures_now,
+        at=dials.zones_at,
         reach_m=reach_m,
     )
     if zones is None:
