@@ -72,16 +72,16 @@ const css = src("../styles.css");
 
 // ---- the Ride line ----------------------------------------------------------
 
-test("the Ride line: the mockup's words for a Default ride, ride type first", () => {
-  assert.equal(rideSummary("default", startDials("default")), "Default · quiet streets · hills up to 8% · now");
-  assert.equal(rideSummarySpoken("default", startDials("default")), "Default, quiet streets, hills up to 8%, now");
+test("the Ride line: the mockup's words for an Everyday ride, ride type first", () => {
+  assert.equal(rideSummary("default", startDials("default")), "Everyday · quiet streets · hills up to 8% · now");
+  assert.equal(rideSummarySpoken("default", startDials("default")), "Everyday, quiet streets, hills up to 8%, now");
 });
 
 test("the Ride line follows the sliders, the ride time, the loop and gravel; and names a moved ride Custom", () => {
   const dials: Dials = { ...startDials("default", null, "weekend"), stress: 100, hills: -90, loop: true };
   assert.equal(
     rideSummary("default", dials),
-    "Custom (based on Default) · calmest · hills up to 2% · weekend · loop",
+    "Custom (based on Everyday) · calmest · hills up to 2% · weekend · loop",
   );
   assert.equal(whenShort("weekday_rush"), "weekday rush");
   assert.equal(whenShort("weekday_offpeak"), "weekday off-hours");
@@ -115,20 +115,20 @@ test("every slider position has words, and Mass Ride's locked slider says what i
   for (const [value, words] of tolerant) assert.equal(hillsShort(value, false), words, `hills ${value}`);
   assert.match(rideSummary("ebike", startDials("ebike")), /^E-bike · quiet streets · hills up to \d+% · now$/);
   assert.match(rideSummary("mountain-goat", startDials("mountain-goat")), / · seeks hills · /);
-  assert.match(rideSummary("default", { ...startDials("default"), assist: true }), /^Default, electric assist · /);
+  assert.match(rideSummary("default", { ...startDials("default"), assist: true }), /^Everyday, electric assist · /);
   assert.match(rideSummary("mass-ride", startDials("mass-ride")), /^Mass Ride · most direct roadway · hills up to \d+% · now$/);
   // A loop set on a Mass Ride is hidden there (374): the summary does not say it.
   assert.doesNotMatch(rideSummary("mass-ride", { ...startDials("mass-ride"), loop: true }), /loop/);
   // Cargo says its load.
-  assert.match(rideSummary("cargo", startDials("cargo", "people")), /^Cargo Bike, cargo with passengers · /);
+  assert.match(rideSummary("cargo", startDials("cargo", "people")), /^Cargo with passengers · /);
 });
 
 test("the Ride line says a set target distance, miles first, after when (312's order)", () => {
   assert.equal(targetShort(undefined), null);
   assert.equal(targetShort(32187), "about 20.0 mi (32.2 km)");
   const dials: Dials = { ...startDials("default"), targetDistanceM: 32187, loop: true };
-  assert.equal(rideSummary("default", dials), "Default · quiet streets · hills up to 8% · now · about 20.0 mi (32.2 km) · loop");
-  assert.equal(rideSummarySpoken("default", dials), "Default, quiet streets, hills up to 8%, now, about 20.0 mi (32.2 km), loop");
+  assert.equal(rideSummary("default", dials), "Everyday · quiet streets · hills up to 8% · now · about 20.0 mi (32.2 km) · loop");
+  assert.equal(rideSummarySpoken("default", dials), "Everyday, quiet streets, hills up to 8%, now, about 20.0 mi (32.2 km), loop");
 });
 
 test("the Ride line never carries the rider and bike weight (313-314): not a figure, not the dial", () => {
@@ -142,7 +142,7 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
     createElement(RideSettings, {
       summary: "quiet streets · now",
       spoken: "quiet streets, now",
-      typeCard: createElement("div", { className: "type-card" }, "Default"),
+      typeCard: createElement("div", { className: "type-card" }, "Everyday"),
       children: createElement("p", null, "controls"),
     }),
   );
@@ -150,7 +150,7 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
   // comes first (edit-route redesign, Stephen 2026-10-18), then the line.
   assert.match(
     html,
-    /^<section class="ride-settings" aria-label="Ride"><div class="type-card">Default<\/div><h2 id="ride-settings-heading" class="ride-line"><button type="button" class="ride-line-button" aria-expanded="false" aria-controls="[^"]+">/,
+    /^<section class="ride-settings" aria-label="Ride"><div class="type-card">Everyday<\/div><h2 id="ride-settings-heading" class="ride-line"><button type="button" class="ride-line-button" aria-expanded="false" aria-controls="[^"]+">/,
   );
   // Labelled Ride settings; the sliders' summary shown as chips and heard as one sentence with commas.
   assert.match(
@@ -766,7 +766,7 @@ test("a sheet: Back is a labelled button, its heading takes the focus, Escape go
   assert.equal(BACK_LABEL, "Back to planner");
   assert.doesNotMatch(sidebar, /aria-label="Back to the planner"/);
   // A sheet opened from another sheet goes back to it, and says so (Back to Layers, Back to Settings).
-  assert.match(sidebar, /<button type="button" className=\{label === POPUP_CLOSE && modal \? "sheet-back popup-close" : "sheet-back"\} onClick=\{onBack\}>[\s\S]*?<\/svg>\s*\)\}\s*\{label\}\s*<\/button>/, "Back goes back (NIT A)");
+  assert.match(sidebar, /<button type="button" className=\{label === POPUP_CLOSE && modal \? "sheet-back popup-close" : "sheet-back"\} onClick=\{onBack\}>[\s\S]*?<\/svg>\s*\)\}\s*\{closeIcon && [^\n]*: label\}\s*<\/button>/, "Back goes back (NIT A)");
   assert.match(sidebar, /backLabel = BACK_LABEL,/);
   // A popup on a phone (the owner, 2026-10-28) says Close where the sheet goes back to the planner or the map.
   assert.match(sidebar, /const label = modal \? popupBackLabel\(backLabel\) : backLabel;/);

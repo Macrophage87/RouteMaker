@@ -76,12 +76,21 @@ next() {
   echo "$line"
 }
 [ -e "$FAKE_DIR/signed_out" ] && exit 255
+# signed_out_at: the sign-in runs out at the first look for a file of this name, for 60 calls.
+if [ -e "$FAKE_DIR/signed_out_at" ]; then
+  left=$(cat "$FAKE_DIR/signed_out_left" 2>/dev/null || echo 60)
+  case "$left $*" in "60 "*"$(cat "$FAKE_DIR/signed_out_at")"* | [1-9]" "* | [1-5][0-9]" "*)
+    echo $((left - 1)) >"$FAKE_DIR/signed_out_left"; exit 255 ;;
+  esac
+fi
 case "$1 $2" in
   "ec2 describe-instances") next "$FAKE_DIR/states" ;;
   "ec2 describe-instance-attribute")
     [ ! -e "$FAKE_DIR/attribute_denied" ] || exit 254
     cat "$FAKE_DIR/shutdown_behavior" 2>/dev/null || echo stop ;;
-  "ec2 start-instances") [ ! -e "$FAKE_DIR/start_fails" ] || exit 254; echo started ;;
+  "ec2 start-instances")
+    if [ -e "$FAKE_DIR/start_fails_once" ]; then rm "$FAKE_DIR/start_fails_once"; exit 254; fi
+    [ ! -e "$FAKE_DIR/start_fails" ] || exit 254; echo started ;;
   "ec2 stop-instances") [ ! -e "$FAKE_DIR/stop_fails" ] || exit 255; echo stopping ;;
   "ssm describe-instance-information") next "$FAKE_DIR/ping" || echo Online ;;
   "ssm send-command")
@@ -131,6 +140,11 @@ case "$1 $2" in
       */notes/notes.done)
         n=$(cat "$FAKE_DIR/notes_after" 2>/dev/null || echo 0)
         echo $((n - 1)) >"$FAKE_DIR/notes_after"
+        [ "$n" -le 0 ]; exit ;;
+      # The beta's bundle, whose manifest the box sends last: the same with beta_after.
+      */beta/MANIFEST.txt)
+        n=$(cat "$FAKE_DIR/beta_after" 2>/dev/null || echo 0)
+        echo $((n - 1)) >"$FAKE_DIR/beta_after"
         [ "$n" -le 0 ]; exit ;;
     esac
     n=$(cat "$FAKE_DIR/result_after" 2>/dev/null || echo 99)
@@ -399,6 +413,58 @@ def test_notes_that_take_too_long_are_a_warning_and_the_box_is_stopped(fake) -> 
     assert len(fake.called("stop-instances")) == 1 and fake.called("import-result.sh")
 
 
+def test_with_beta_the_box_is_stopped_only_once_its_bundle_is_up(fake) -> None:
+    """The box sends home's result first, then the beta's bundle (tens of GB)."""
+    (fake.dir / "beta_after").write_text("3")
+
+    done = fake.run(URL, "--beta")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    looks = [i for i, line in enumerate(calls) if f"s3 ls {URL}/beta/MANIFEST.txt" in line]
+    assert len(looks) == 4, "three looks before it is there"
+    assert looks[-1] < position(calls, "ec2 stop-instances") < position(calls, "import-result.sh")
+    assert f"on the beta server: scripts/cloud/import-result.sh --beta {URL}" in done.stdout
+
+
+def test_an_attached_run_waits_for_the_betas_bundle_too(fake) -> None:
+    (fake.dir / "states").write_text("running\n")
+    (fake.dir / "beta_after").write_text("2")
+
+    done = fake.run("--beta", "--attach", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    looks = [i for i, line in enumerate(calls) if "/beta/MANIFEST.txt" in line]
+    assert len(looks) == 3 and looks[-1] < position(calls, "ec2 stop-instances")
+
+
+def test_without_beta_nothing_waits_for_a_bundle(fake) -> None:
+    assert fake.run(URL).returncode == 0
+    assert not fake.called("/beta/")
+
+
+@pytest.mark.parametrize("why", ["off", "ended", "time"])
+def test_a_bundle_that_does_not_arrive_is_said_and_home_is_still_installed(fake, why) -> None:
+    (fake.dir / "beta_after").write_text("99")
+    more = {}
+    if why == "off":
+        (fake.dir / "states").write_text(
+            "stopped\nstopped\npending\nrunning\nrunning\nrunning\nstopped\n"
+        )
+    elif why == "ended":
+        (fake.dir / "invocation").write_text("InProgress\nInProgress\nSuccess\n")
+    else:
+        more["CLOUD_LAUNCH_NOTES_WAIT_S"] = "0"
+
+    done = fake.run(URL, "--beta", **more)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the beta's bundle did not arrive" in done.stdout
+    assert "launch: and on the beta server" not in done.stdout, "there is nothing to import there"
+    assert fake.called("import-result.sh")
+
+
 def test_this_months_spend_seen_at_home_goes_to_the_box(fake) -> None:
     month = time.strftime("%Y-%m", time.gmtime())
     runs = fake.root / "cloud-runs"
@@ -645,6 +711,35 @@ def test_keep_resuming_carries_a_reclaimed_run_on_by_itself(fake) -> None:
     assert len(fake.called("import-result.sh")) == 1
 
 
+def test_a_box_aws_did_not_start_is_still_refired_on_the_next_try(fake) -> None:
+    """--refire --fresh holds until the box has been given the run; a reclaim after that
+    resumes the job it fired."""
+    (fake.dir / "start_fails_once").touch()
+    (fake.dir / "states").write_text(
+        "stopped\nstopped\nstopped\nstopped\nrunning\nrunning\n"
+        "stopped\nstopped\nstopped\nrunning\nrunning\n"
+    )
+    (fake.dir / "result_after").write_text("99")
+
+    done = fake.run(URL, "--refire", "--fresh", "--keep-resuming", "1")
+
+    assert done.returncode == 1
+    assert len(fake.called("start-instances")) == 2
+    assert "box_args=(--refire --fresh )" in fake.box_scripts()[1]
+    assert f"scripts/cloud/launch.sh --no-send {URL}" in done.stderr, "sent: it is not refired"
+
+
+def test_try_again_after_no_start_keeps_the_refire(fake) -> None:
+    (fake.dir / "start_fails").touch()
+
+    done = fake.run(URL, "--refire", "--fresh", "--keep-resuming", "0")
+
+    assert done.returncode == 1
+    assert (
+        f"Try again later: scripts/cloud/launch.sh --no-send --refire --fresh {URL}" in done.stderr
+    )
+
+
 def test_a_spot_run_resumes_itself_after_a_reclaim_without_being_told(fake) -> None:
     """The owner's rule: a reclaimed spot box resumes itself; --keep-resuming 0 opts out."""
     (fake.dir / "states").write_text(
@@ -736,6 +831,21 @@ def test_keep_resuming_is_refused_on_the_on_demand_box(fake) -> None:
     assert done.returncode == 2
     assert "is for the spot box" in done.stderr
     assert not fake.calls()
+
+
+@pytest.mark.parametrize(
+    ("args", "file"),
+    [(("--beta",), "beta/MANIFEST.txt"), (("--notes",), "notes/notes.done")],
+)
+def test_a_sign_in_that_runs_out_after_the_result_is_reported(fake, args, file) -> None:
+    (fake.dir / "signed_out_at").write_text(file)
+
+    done = fake.run(URL, *args, **NOTES_IDS)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "AWS calls are failing" in done.stdout
+    assert "aws login --remote" in done.stdout
+    assert fake.called("import-result.sh")
 
 
 def test_a_sign_in_that_runs_out_while_waiting_is_reported_and_waited_through(fake) -> None:
@@ -1533,7 +1643,7 @@ def test_the_import_gets_no_allow_sha_mismatch_unless_asked(fake) -> None:
     [
         (["--allow-commit", "abc123"], "whole 40-character commit"),
         (["--allow-commit", "c" * 40], "goes with --no-send"),
-        (["--rebuild-memory", "lots"], "--rebuild-memory must look like 36G"),
+        (["--rebuild-memory", "lots"], "--rebuild-memory must look like 44G"),
         (["--deadline-hours", "30"], "under --timeout-hours (30)"),
         (["--deadline-hours", "0"], "under --timeout-hours"),
     ],

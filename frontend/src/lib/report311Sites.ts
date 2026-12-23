@@ -160,7 +160,7 @@ export const JURISDICTIONS = {
   "sarasota-county": { name: "Sarasota County", site: "Sarasota County 311", url: "https://sarasotacountyfl.qscend.com/311/request/add", note: null },
   "manatee-county": { name: "Manatee County", site: "Manatee 311", url: "https://manateecountyfl.qscend.com/311/", note: null },
   "charlotte-county": { name: "Charlotte County", site: "Contact Us", url: "https://www.charlottecountyfl.gov/contact/", note: null },
-  "lee-county": { name: "Lee County", site: "Lee DOT", url: "https://www.leegov.com/dot/requestforaction", note: null },
+  "lee-county": { name: "Lee County", site: "Lee DOT", url: "https://www.leefl.gov/dot/requestforaction", note: null },
   "collier-county": { name: "Collier County", site: "Collier 311", url: "https://colliercountyfl.qscend.com/311/", note: null },
   "hendry-county": { name: "Hendry County", site: "Report an Issue", url: "https://cms.revize.com/revize/apps/revize_psr/public/index.php?client_department_id=373", note: null },
   "glades-county": { name: "Glades County", site: "GoGov Citizen Reporting", url: "https://www.myglades.com/gogov/index.php", note: null },
@@ -183,7 +183,7 @@ export const JURISDICTIONS = {
 } satisfies Record<string, Jurisdiction>;
 
 /** A state road department's: an entry there names no area. */
-export const STATE_SITES: ReadonlySet<string> = new Set(["md", "va", "pa", "wv", "fl"]);
+export const STATE_SITES: ReadonlySet<string> = new Set(["md", "va", "de", "pa", "wv", "fl"]);
 
 /** A jurisdiction's id (core/report_log.py JURISDICTION_IDS); "none": looked up, and none the log names. */
 export type WhereId = keyof typeof JURISDICTIONS | "none";

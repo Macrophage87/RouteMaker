@@ -370,6 +370,8 @@ export interface DescriptionEntry {
    * null where that is `text` itself. Absent from an older API.
    */
   text_lanes_hidden?: string | null;
+  /** On a "hazard": what it is, so Ride words it itself; absent from an older API. */
+  kinds?: ("cobbles" | "rails")[] | null;
   /**
    * On a work zone or closure (v0.8.2): its source and until when, "Source: DDOT permits, until Nov 14.",
    * shown in small text under `text` and never read out (the owner, 2026-10-17). Absent from an older API.
@@ -1172,6 +1174,11 @@ export interface RouteResponse {
    */
   offline?: boolean;
   /**
+   * Go planned the whole of it on the phone (lib/offlinePlan.ts). A way back joined to it keeps this; one found on the
+   * phone to a route the server planned is `offline` without it.
+   */
+  phone_plan?: boolean;
+  /**
    * True where the route is the router's match of an opened file's line sent as `follow` (core/follow.py): the file's
    * own ways, not a plan through its points. Absent or false otherwise, and where the line matched no way.
    */
@@ -1313,9 +1320,13 @@ export interface RouteResponse {
     paved?: boolean;
     trails_off?: boolean;
     easy_mtb?: boolean;
+    /** The trail levels asked for (0: no MTB trails); null at the defaults. */
+    mtb_level?: number | null;
+    mtb_preferred?: number | null;
     target_distance_m?: number | null;
     system_weight_kg?: number | null;
     loop?: boolean;
+    out_and_back?: boolean;
   };
   /**
    * Present when the hills slider was past its detent. "calm_first": at the top

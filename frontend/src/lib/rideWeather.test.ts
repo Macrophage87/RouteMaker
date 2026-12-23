@@ -295,3 +295,85 @@ test("a damp cell does not hide a soaked one further along (v0.35.1 re-check)", 
   const sheet = rideWeather({ cells: [damp, soaked], at: [0, 0, 1, 1, 1], checked: START / 1000, unchecked: [] }, POINTS, START, PACE);
   assert.match(sheet.issues.find((i) => i.kind === "wet")?.text ?? "", /^Dirt trails may be soft: 0\.3 in/);
 });
+
+test("an hour is called clear only when the hazard is gone at any level, not merely milder", () => {
+  // The hazard at its worst on a ride leaving now, milder but still there on every later one.
+  const windowOf = (now: Parameters<typeof cell>[0], later: Parameters<typeof cell>[0]) => rideWeather(report(cell((h) => (h < 3 ? now(h) : later(h)))), POINTS, START, PACE).window;
+  assert.equal(windowOf(() => ({ temp_f: 95, wbgt_f: 91 }), () => ({ temp_f: 95, wbgt_f: 85 })), null);
+  assert.equal(windowOf(() => ({ code: 95 }), () => ({ thunder_pct: 60 })), null);
+  assert.equal(windowOf(() => ({ rain_in: 0.2, rain_pct: 90 }), () => ({ rain_in: 0.05, rain_pct: 80 })), null);
+  assert.equal(windowOf(() => ({ temp_f: -10, wind_mph: 15 }), () => ({ temp_f: 5, wind_mph: 15 })), null);
+  assert.equal(windowOf(() => ({ temp_f: 31, code: 66, rain_in: 0.05 }), () => ({ temp_f: 30 })), null);
+  // Cold and wet, then a warmer rain: not dry.
+  assert.equal(windowOf(() => ({ temp_f: 48, rain_in: 0.05 }), () => ({ temp_f: 55, rain_in: 0.05 })), null);
+  // Gone altogether: the window is said.
+  assert.match(windowOf(() => ({ code: 95 }), () => ({})) ?? "", /^No thunder leaving at /);
+});
+
+test("the hours before a hazard are called clear only when a milder one is not already there", () => {
+  const long = POINTS.map((p, i) => ({ ...p, seconds: i * 3600 }));
+  const windowOf = (at: Parameters<typeof cell>[0]) => rideWeather(report(cell(at)), long, START, PACE).window;
+  assert.doesNotMatch(windowOf((h) => ({ rain_in: h >= 3 ? 0.2 : 0.05, rain_pct: 80 })) ?? "", /^Dry until/);
+  assert.doesNotMatch(windowOf((h) => ({ code: h >= 3 ? 95 : 3, thunder_pct: 60 })) ?? "", /^No thunder until/);
+  assert.match(windowOf((h) => ({ rain_in: h >= 3 ? 0.2 : 0 })) ?? "", /^Dry until/);
+});
+
+test("above 34°F is said only of air above it, not of a freezing hour with no moisture left", () => {
+  // Rain 20 hours before the start: it no longer counts 5 hours on, and the air is still 30°F.
+  assert.equal(rideWeather(report(cell((h) => ({ temp_f: 30, dew_f: 10, rain_in: h === -20 ? 0.1 : 0 }))), POINTS, START, PACE).window, null);
+});
+
+test("rain, its chance, gusts and storms are read from the hour the rider is in, stamped at its end", () => {
+  // A ride of 8 minutes from 2:10 PM; Open-Meteo's value at 3:00 PM (h = 1) is the hour from 2 to 3 PM.
+  const short = POINTS.slice(0, 2).map((p, i) => ({ ...p, seconds: i * 480 }));
+  const at = (minutes: number, values: Parameters<typeof cell>[0]) => rideWeather({ ...report(cell(values)), at: [0, 0] }, short, START + minutes * 60_000, PACE);
+  const has = (sheet: ReturnType<typeof at>, kind: string) => sheet.issues.some((i) => i.kind === kind);
+  const now = at(10, (h) => (h === 1 ? { rain_in: 0.2, rain_pct: 90, gust_mph: 40 } : {}));
+  assert.match(now.issues.find((i) => i.kind === "rain")?.text ?? "", /^Soaking rain from the start/);
+  assert.equal(now.strip?.cells[0].value, "90%");
+  assert.equal(now.summary.find((r) => r.kind === "rain")?.value, "90% chance, up to 0.2 in an hour");
+  assert.ok(has(now, "wind"));
+  assert.ok(has(at(10, (h) => (h === 1 ? { code: 95 } : {})), "thunder"));
+  // Over by 2 PM: nothing of it on the ride.
+  const over = at(10, (h) => (h === 0 ? { rain_in: 0.2, rain_pct: 90, gust_mph: 40, code: 95 } : {}));
+  assert.ok(!has(over, "rain") && !has(over, "wind") && !has(over, "thunder"));
+  // The NWS's chance of thunder is stamped at the hour's start.
+  assert.ok(has(at(50, (h) => (h === 0 ? { thunder_pct: 60 } : {})), "thunder"));
+  assert.ok(!has(at(50, (h) => (h === 1 ? { thunder_pct: 60 } : {})), "thunder"));
+  // The air stays the nearest hour's.
+  assert.equal(at(10, (h) => ({ temp_f: h === 0 ? 60 : 50 })).summary[0].value, "60°F");
+  // Rain falling now on freezing air is ice now.
+  assert.ok(has(at(10, (h) => ({ temp_f: 33, dew_f: 20, rain_in: h === 1 ? 0.05 : 0 })), "ice"));
+});
+
+test("snow still to fall is not said to have fallen", () => {
+  const snowy = cell(() => ({ temp_f: 40 }));
+  snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 === 1 ? 1 : 0));
+  assert.deepEqual(rideWeather(report(snowy), POINTS, START + 40 * 60_000, PACE).winterWhy, []);
+});
+
+test("snow is called snow, never rain", () => {
+  const snowing = (h: number) => ({ temp_f: 25, dew_f: 15, code: h >= -3 ? 73 : 3, rain_pct: h >= -3 ? 90 : 0 });
+  const c = cell(snowing);
+  c.snowfall_in = c.time.map((_, k) => (k - 24 >= -3 ? 0.3 : 0));
+  const sheet = rideWeather(report(c), POINTS, START, PACE);
+  assert.ok(sheet.issues.some((i) => i.text === "Snow from the start, at the start"));
+  for (const text of [...sheet.issues.map((i) => i.text), ...sheet.winterWhy]) assert.doesNotMatch(text, /rain|water/i);
+  assert.deepEqual(sheet.summary.find((r) => r.kind === "rain"), { kind: "rain", label: "Snow", value: "90% chance" });
+  // Ice still leads and still sets the plan's winter level, by its real cause.
+  assert.match(sheet.issues[0].text, /^Ice possible from the start: 25°F after snow$/);
+  assert.equal(winterLevel(sheet), "likely");
+  // Snow with no chance given: no row, never "Dry".
+  assert.equal(rideWeather(report(cell(() => ({ temp_f: 25, code: 73 }))), POINTS, START, PACE).summary.some((r) => r.kind === "rain"), false);
+  // Only a chance, in freezing air.
+  const chance = rideWeather(report(cell(() => ({ temp_f: 25, dew_f: 5, rain_pct: 40 }))), POINTS, START, PACE);
+  assert.ok(chance.issues.some((i) => i.text === "Snow possible from the start (40%)"));
+  assert.ok(!chance.issues.some((i) => i.kind === "rain"));
+  // Just above freezing with no snow forecast, a chance is of rain.
+  assert.ok(rideWeather(report(cell(() => ({ temp_f: 35, dew_f: 5, rain_pct: 40 }))), POINTS, START, PACE).issues.some((i) => i.kind === "rain"));
+});
+
+test("an hour when the rain has turned to snow is not called dry", () => {
+  const c = cell((h) => (h < 3 ? { temp_f: 40, rain_in: 0.05, rain_pct: 90 } : { temp_f: 36, code: 73, rain_pct: 90 }));
+  assert.equal(rideWeather(report(c), POINTS, START, PACE).window, null);
+});

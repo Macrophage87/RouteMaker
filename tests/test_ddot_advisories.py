@@ -77,8 +77,10 @@ class TestTheReminders:
         assert advisories.reminders("DDOT", [nb], "2026-10-25", date(2026, 10, 1)) == []
         (line,) = advisories.reminders("DDOT", [nb], "2026-10-25", date(2026, 10, 5))
         assert "2026-11-03 by estimate" in line
-        # Gone once it is past, and never for a last day the release gives.
-        assert advisories.reminders("DDOT", [nb], "2026-10-25", date(2026, 11, 4)) == []
+        # Still asked once it is past, until the entry is changed or taken out.
+        (line,) = advisories.reminders("DDOT", [nb], "2026-10-25", date(2026, 11, 4))
+        assert "2026-11-03 by estimate" in line
+        # Never for a last day the release gives.
         firm = advisories.Closure(**{**nb.__dict__, "end_estimated": False})
         assert advisories.reminders("DDOT", [firm], "2026-10-25", date(2026, 10, 5)) == []
 

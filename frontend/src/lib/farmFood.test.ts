@@ -17,7 +17,7 @@ const file = {
 };
 
 test("farm stands and markets are read, with their own kinds", () => {
-  const places = parseFood(file)!;
+  const places = parseFood(file.points);
   assert.deepEqual(
     places.map((p) => [p.id, p.kind]),
     [
@@ -31,7 +31,7 @@ test("farm stands and markets are read, with their own kinds", () => {
 });
 
 test("a stand with no hours says they vary by season; mapped hours are said in words", () => {
-  const [stand, market, crab] = parseFood(file)!;
+  const [stand, market, crab] = parseFood(file.points);
   // A Sunday, 9 AM on the region's clock (lib/openingHours.ts).
   const sunday = new Date("2026-10-18T09:00:00-04:00");
   assert.equal(foodHoursText(stand), SEASONAL_HOURS);
@@ -41,7 +41,7 @@ test("a stand with no hours says they vary by season; mapped hours are said in w
 });
 
 test("apples, farm stands and farmers markets find them by kind", () => {
-  const places = parseFood(file)!;
+  const places = parseFood(file.points);
   const found = (q: string) => places.filter((p: FoodPlace) => matchesFood(p, foodTerms(q)!)).map((p) => p.id);
   assert.deepEqual(found("apples"), ["n1", "n2"]);
   assert.deepEqual(found("farm stands"), ["n1"]);
@@ -50,7 +50,7 @@ test("apples, farm stands and farmers markets find them by kind", () => {
 });
 
 test("the list draws the apple beside a farm stand, hidden from screen readers, with its kind in words", () => {
-  const places = parseFood(file)!;
+  const places = parseFood(file.points);
   const results = searchFood(places, { query: "apple", scope: "near", bounds: null, centre: [-77, 38.9], route: null });
   const html = renderToStaticMarkup(
     createElement(FoodFinder, {

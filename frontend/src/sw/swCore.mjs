@@ -9,9 +9,10 @@
  *
  * | Request                                   | Rule                                                  |
  * |-------------------------------------------|-------------------------------------------------------|
- * | navigation to / or /index.html            | network first, SHELL_TIMEOUT_MS, else the kept shell  |
+ * | navigation to / or /index.html            | network first, SHELL_TIMEOUT_MS or a 5xx: kept shell  |
  * | any other navigation                      | not intercepted (sign-in, the admin, /static, presets)|
- * | /assets/{food,climbs}-*.json, lang-*.js    | cache first; else fetched and kept on first use       |
+ * | /assets/{federal-land,campsites}-*.json, lang-*.js | cache first; else fetched and kept on first use       |
+ * | /assets/cell-*.json, cells-*.json (map cells) | the same, in a cache updates keep; one copy of each square |
  * | /assets/*                                 | precached at install; cache first                     |
  * | /favicon.*, /icons/*, /licenses.txt       | stale-while-revalidate                                |
  * | /basemap/fonts/*, /basemap/sprites/*      | the kept routes' bucket first, else the network       |
@@ -34,6 +35,11 @@
 export const APP_CACHE_PREFIX = "routemaker-app-";
 /** The small files kept by stale-while-revalidate, across builds. */
 export const STATIC_CACHE = "routemaker-app-static";
+/**
+ * The map cells looked at, along a kept route or with a downloaded area (lib/cellStore.ts), across builds. One copy of
+ * each square and no other limit, so none is dropped for another: today's whole map is 262, 34 MB.
+ */
+export const CELL_CACHE = "routemaker-app-cells";
 /** The kept routes' bucket (lib/offlineRouteStore.ts OFFLINE_BUCKET; a test holds the two equal). */
 export const OFFLINE_BUCKET = "routemaker-offline-v1";
 /** The shell's key in the build's cache. */
@@ -48,13 +54,11 @@ export const BUILD_META = "routemaker-build";
 export const SKIP_WAITING = "SKIP_WAITING";
 
 /**
- * Assets left out of the precache, so an install does not download them: the Find food places
- * (about 555 KB compressed; lib/food.ts), which most rides never open, and the Climbs layer's file
- * (about 400 KB compressed; lib/climbs.ts), loaded only when the layer, off by default, is turned on, and the
- * federal land (about 87 KB compressed; lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), and the closed
- * sites (3.8 MB, about 0.8 MB compressed; lib/restrictedSites.ts), which the map fetches once it has loaded, so the sites
- * are shaded a moment after the first paint and not downloaded with the install. Fetched the first time the
- * page asks, kept then in the build's cache (so a search works offline after one use), and carried
+ * Assets left out of the precache, so an install does not download them: the federal land (about 87 KB compressed;
+ * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 19 KB
+ * compressed; lib/campsites.ts), loaded when the layer is turned on or a ride or Roam starts, and the languages'
+ * catalogs (LANG_ASSET).
+ * Fetched the first time the page asks, kept then in the build's cache (so it works offline after one use), and carried
  * into the next build's cache at its install while the file is unchanged.
  */
 /**
@@ -63,7 +67,13 @@ export const SKIP_WAITING = "SKIP_WAITING";
  * downloaded at the install and not before the page starts.
  */
 export const LANG_ASSET = /^\/assets\/lang-([a-z]+)-[^/]*\.js$/;
-export const LAZY_ASSET = /^\/assets\/(?:(?:food|climbs|intervals|federal-land|restricted-sites)-[^/]*\.json|lang-(?!es-)[^/]*\.js)$/;
+export const LAZY_ASSET = /^\/assets\/(?:(?:campsites|federal-land)-[^/]*\.json|lang-(?!es-)[^/]*\.js)$/;
+
+/**
+ * A map cell or the cells' manifest (lib/mapCellsPlugin.mjs); group 1 is which square of which layer, without the hash of
+ * its content: a new build's copy has the same. Neither is ever in the precache list.
+ */
+export const CELL_ASSET = /^\/assets\/(cells|cell-[^/]*)-[^/-]*\.json$/;
 
 /** The build's own cache: its assets and its shell. */
 export function buildCache(buildId) {
@@ -71,7 +81,7 @@ export function buildCache(buildId) {
 }
 
 /**
- * What the worker does with a request: "shell", "precache", "lazy", "static", "kept", or "pass" (no
+ * What the worker does with a request: "shell", "precache", "lazy", "cell", "static", "kept", or "pass" (no
  * respondWith at all, so the browser handles it exactly as with no worker).
  * `request` needs `method`, `url` and `mode`; `origin` is the worker's own.
  */
@@ -88,6 +98,7 @@ export function ruleFor(request, origin) {
   // A shared link (`/s/<id>`) is the page too: it reads the id from its path (lib/sharedRoutes.ts sharedIdFrom).
   if (request.mode === "navigate") return path === "/" || path === "/index.html" || SHARED_LINK.test(path) ? "shell" : "pass";
   if (LAZY_ASSET.test(path)) return "lazy";
+  if (CELL_ASSET.test(path)) return "cell";
   if (path.startsWith("/assets/")) return "precache";
   if (path === "/favicon.svg" || path === "/favicon.ico" || path === "/licenses.txt" || path.startsWith("/icons/")) return "static";
   if (path.startsWith("/basemap/fonts/") || path.startsWith("/basemap/sprites/")) return "kept";
@@ -102,7 +113,7 @@ export function buildOf(html) {
 
 /** The caches to delete on activate: the worker's own, of any other build. Never the kept routes'. */
 export function staleCaches(names, buildId) {
-  return names.filter((name) => name.startsWith(APP_CACHE_PREFIX) && name !== buildCache(buildId) && name !== STATIC_CACHE);
+  return names.filter((name) => name.startsWith(APP_CACHE_PREFIX) && name !== buildCache(buildId) && name !== STATIC_CACHE && name !== CELL_CACHE);
 }
 
 /** The caches the kill switch deletes: every one of the worker's own, and only those. */
@@ -153,26 +164,33 @@ export async function precache(scope, buildId, assets, lazy = []) {
   await cache.put(SHELL_KEY, shell);
 }
 
-/** Activate: the older builds' caches go, and the open pages are taken (a first install works offline at once). */
+/**
+ * Activate: the older builds' caches go, and the open pages are taken (a first install works offline at once). The map
+ * cells' cache is made here, so its being there tells the page that its worker keeps them (lib/keptSquares.ts).
+ */
 export async function activate(scope, buildId) {
   const names = await scope.caches.keys();
   await Promise.all(staleCaches(names, buildId).map((name) => scope.caches.delete(name)));
+  await scope.caches.open(CELL_CACHE);
   await scope.clients.claim();
 }
 
 async function shell(scope, request, buildId, timeoutMs) {
   const network = scope.fetch(request);
   network.catch(() => undefined);
+  let refused = null;
   const late = new Promise((resolve) => scope.setTimeout(() => resolve(null), timeoutMs));
   try {
     const answer = await Promise.race([network, late]);
-    if (answer) return answer;
+    // A server error is no app: the kept shell opens the kept routes. A sign-in or a 404 passes through.
+    if (answer && !(answer.status >= 500)) return answer;
+    refused = answer;
   } catch {
     // No network: the kept shell.
   }
   const cache = await scope.caches.open(buildCache(buildId));
   const kept = await cache.match(SHELL_KEY, ANY_VARY);
-  return kept ?? network;
+  return kept ?? refused ?? network;
 }
 
 /**
@@ -194,6 +212,33 @@ async function lazyAsset(scope, buildId, request, waitUntil) {
   if (kept) return kept;
   const response = await scope.fetch(request);
   if (response.ok) waitUntil(cache.put(request, response.clone()).catch(() => undefined));
+  return response;
+}
+
+/**
+ * A map cell or the manifest: the kept copy, else the network's, kept in place of another build's copy of it. Where a new
+ * build's cannot be had, the copy kept before answers, so an update downloads nothing by itself and takes nothing away
+ * with no signal; the squares of two builds join (lib/mapCells.mjs).
+ */
+async function cellAsset(scope, request, waitUntil) {
+  const cache = await scope.caches.open(CELL_CACHE);
+  const kept = await cache.match(request, ANY_VARY);
+  if (kept) return kept;
+  const pathOf = ({ url }) => new URL(url).pathname;
+  const squareOf = (one) => CELL_ASSET.exec(pathOf(one))?.[1];
+  const others = async () => (await cache.keys()).filter((key) => squareOf(key) === squareOf(request) && pathOf(key) !== pathOf(request));
+  const network = scope.fetch(request);
+  const response = await network.catch(() => null);
+  if (!response?.ok) {
+    const [older] = await others();
+    return (older && (await cache.match(older, ANY_VARY))) ?? network;
+  }
+  const copy = response.clone();
+  const keep = async () => {
+    await cache.put(request, copy);
+    await Promise.all((await others()).map((key) => cache.delete(key, ANY_VARY)));
+  };
+  waitUntil(keep().catch(() => undefined));
   return response;
 }
 
@@ -221,6 +266,7 @@ export function respond(scope, rule, request, buildId, waitUntil = () => undefin
   if (rule === "shell") return shell(scope, request, buildId, timeoutMs);
   if (rule === "precache") return fromCache(scope, buildCache(buildId), request);
   if (rule === "lazy") return lazyAsset(scope, buildId, request, waitUntil);
+  if (rule === "cell") return cellAsset(scope, request, waitUntil);
   if (rule === "static") return staleWhileRevalidate(scope, request, waitUntil);
   if (rule === "kept") return fromKept(scope, request);
   return scope.fetch(request);

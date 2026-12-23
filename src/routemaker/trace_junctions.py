@@ -74,13 +74,10 @@ CROSSING_USE = "pedestrian_crossing"
 PATH_USES = frozenset(
     {"cycleway", "footway", "path", "mountain_bike", "sidewalk", "pedestrian", "bridleway"}
 )
-# Other roads at a node that are never a road a rider crosses.
-NOT_A_ROAD_USES = frozenset(
+# Other ways at a node that are never a road a rider crosses: every path, and these.
+NOT_A_ROAD_USES = PATH_USES | frozenset(
     {
-        "footway",
         "steps",
-        "path",
-        "cycleway",
         "track",
         "pedestrian_crossing",
         "driveway",

@@ -41,3 +41,43 @@ export function fitPopup(map: PannableMap, element: HTMLElement, padding: { top:
   const [x, y] = popupPan(card, room);
   if (Math.abs(x) >= 1 || Math.abs(y) >= 1) map.panBy([x, y], { duration: instant ? 0 : 250 });
 }
+
+/** A ride's round buttons keep this much space from a card, in pixels. */
+const RIDE_GAP = 8;
+
+/**
+ * The part of the map a card can be read in during a ride or Roam: under the compass, above the bottom panel and left
+ * of the side buttons, which are all drawn over the map's cards. Null outside a ride.
+ */
+export function rideRoom(map: HTMLElement): Box | null {
+  const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+  const middle = box(".ride-middle");
+  const rail = box(".ride-rail");
+  if (!middle || !rail) return null;
+  const frame = map.getBoundingClientRect();
+  return {
+    top: (box(".ride-compass")?.bottom ?? middle.top) - frame.top + RIDE_GAP,
+    left: RIDE_GAP,
+    right: rail.left - frame.left - RIDE_GAP,
+    bottom: middle.bottom - frame.top - RIDE_GAP,
+  };
+}
+
+/**
+ * Keep the open card `element` inside the ride's room by moving the card, not the map: the map follows the rider, so
+ * the next fix would undo a pan. Called as the card opens and at each move of the map; the card's tip still points at
+ * its place (`at`, on the map, in pixels). A place that has left the map takes its card with it.
+ */
+export function holdInRide(map: HTMLElement, element: HTMLElement, at: { x: number; y: number }): void {
+  const room = rideRoom(map);
+  if (!room) return;
+  const frame = map.getBoundingClientRect();
+  element.style.translate = "";
+  const rect = element.getBoundingClientRect();
+  const seen = at.x >= 0 && at.y >= 0 && at.x <= frame.width && at.y <= frame.height;
+  const card = { top: rect.top - frame.top, left: rect.left - frame.left, bottom: rect.bottom - frame.top, right: rect.right - frame.left };
+  const [x, y] = seen ? popupPan(card, room) : [0, 0];
+  element.style.translate = `${-x}px ${-y}px`;
+  const tip = element.querySelector<HTMLElement>(".maplibregl-popup-tip");
+  if (tip) tip.style.translate = `${Math.max(20 - rect.width / 2, Math.min(rect.width / 2 - 20, x))}px 0`;
+}

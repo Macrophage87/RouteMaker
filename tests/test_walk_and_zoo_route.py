@@ -4,7 +4,18 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
-from core import routing
+import pytest
+from django.db import OperationalError
+
+from core import (
+    junction_raters,
+    junctions,
+    route_hazards,
+    route_scenic,
+    routing,
+    segment_info,
+    timing,
+)
 from core.routing import Piece
 from routemaker import describe
 
@@ -60,6 +71,43 @@ def test_walk_spans_join_neighbouring_pieces_and_end_with_the_route(monkeypatch)
     pieces = [piece(1, 100), piece(7, 40), piece(8, 60), piece(2, 100), piece(7, 30)]
     spans = routing.walk_spans([(0, 5)], pieces)
     assert spans == [(100.0, 200.0), (300.0, 330.0)]
+
+
+@pytest.mark.parametrize(
+    ("read", "empty"),
+    [
+        (lambda pieces: routing.walk_spans([(0, 1)], pieces), []),
+        (lambda pieces: routing.trail_level_spans([(0, 1)], pieces), []),
+        (routing.sidepath_names_of, {}),
+        (routing.way_blazes_of, {}),
+        (lambda pieces: routing.unnamed_blazed_names(pieces, {7: "red"}, {}), {}),
+        (lambda pieces: routing.not_public_ends(pieces, [(0, 1)], 2), []),
+        (route_hazards.kinds_of, [()]),
+        (route_scenic.designations_of, [None]),
+        (lambda pieces: junctions.busy_by_tier([(0, -77.0, 38.9)]), set()),
+        (lambda pieces: junction_raters.near([(-77.0, 38.9)]), ()),
+    ],
+)
+@pytest.mark.parametrize("columns_read", [True, False])
+def test_a_read_that_fails_is_answered_without_and_not_kept(
+    monkeypatch, read, empty, columns_read
+) -> None:
+    """A slow or restarting database: the answer lacks those words, so the answer cache must
+    not repeat it (`route_cache.keepable` reads the plan's failures)."""
+
+    def down(*args, **kwargs):
+        raise OperationalError("restarting")
+
+    monkeypatch.setattr(routing, "plan_cursor", down)
+    monkeypatch.setattr(routing.mtb, "way_traits", down)
+    monkeypatch.setattr(segment_info, "has_columns", (lambda *args: True) if columns_read else down)
+    recorder = timing.Timings()
+    token = timing.start(recorder)
+    try:
+        assert read([piece(7, 40)]) == empty
+    finally:
+        timing.stop(token)
+    assert recorder.failures == 1
 
 
 def test_walk_spans_are_empty_without_the_column(monkeypatch) -> None:

@@ -224,6 +224,28 @@ test("a refused answer (429) is asked again at the next move; a station turned o
   assert.equal(asked.length, 2);
 });
 
+test("a quick pan away and back keeps the stops here: the answer for there, come late, is not drawn", async () => {
+  const waiting: Array<() => void> = [];
+  const fetchImpl = (url: string) =>
+    new Promise<Response>((resolve) => {
+      const name = url.includes("w=-81&") ? "Here" : "There";
+      waiting.push(() => resolve(new Response(JSON.stringify({ stops: [{ ...STATION_SQUARE, name }] }), { status: 200 })));
+    });
+  const here: [number, number, number, number] = [-80.1, 40.4, -79.9, 40.5];
+  const { map, sources } = standIn(13, here);
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl });
+  waiting[0]();
+  await settle();
+  map.bounds = [-77.1, 38.4, -76.9, 38.5];
+  map.move();
+  map.bounds = here;
+  map.move();
+  waiting[1]();
+  await settle();
+  const data = sources.get(STOPS_SOURCE)?.data as { features: Array<{ properties: { name: string } }> };
+  assert.deepEqual(data.features.map((f) => f.properties.name), ["Here"]);
+});
+
 test("with no schedule (503) the layer draws nothing and the map stays as it was", async () => {
   const { map, sources } = standIn(12, [-77.1, 38.8, -76.9, 39.0]);
   attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });

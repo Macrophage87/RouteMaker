@@ -47,6 +47,7 @@ DOC_PAGES = (
     "ride-types",
     "mass-ride",
     "trails",
+    "coverage",
     "architecture",
     "android-beta",
     "welcome",

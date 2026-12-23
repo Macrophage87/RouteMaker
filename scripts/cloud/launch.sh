@@ -90,12 +90,14 @@
 #                        resumes what the failed job checkpointed, where unchanged
 #   --fresh              with --refire, passed to box-rebuild.sh: the new job starts over
 #   --beta               passed to box-rebuild.sh as --beta-bundle (the beta server's bundle;
-#                        install it there with import-result.sh --beta)
+#                        install it there with import-result.sh --beta). The box sends it
+#                        after home's result, so the box is stopped only once
+#                        RUN_URL/beta/MANIFEST.txt is there, or as for --notes
 #   --contours           passed to box-rebuild.sh: also build the topo lines on the box
 #   --photon             passed to box-rebuild.sh: also build the place search index on the
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
-#   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (36G)
+#   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (44G)
 #   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
 #                        --timeout-hours
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
@@ -119,8 +121,8 @@
 #   --timeout-hours N    give up waiting for the result after N hours [30]
 #   --keep-resuming N    spot box only: when the box stops with no result and no failure log
 #                        in RUN_URL/failed/ from this run (a spot reclaim), or AWS does not
-#                        start it, wait 10 minutes and carry the run on by itself (--no-send, never
-#                        --refire: box-rebuild.sh puts the job that lost its worker back and it
+#                        start it, wait 10 minutes and carry the run on by itself (--no-send, and
+#                        --refire only if the box was never given it: box-rebuild.sh puts the job that lost its worker back and it
 #                        resumes from its checkpoints, while --refire forgets that job and the
 #                        new one is refused while it is still `doing`), up to N more times
 #                        (0 to 20) [20 on the spot box: a reclaimed run resumes itself, the
@@ -244,7 +246,7 @@ fi
 	die "--keep-resuming is for the spot box: the on-demand box is never reclaimed"
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
 [ -z "$rebuild_memory" ] || [[ "$rebuild_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
-	die "--rebuild-memory must look like 36G"
+	die "--rebuild-memory must look like 44G"
 if [ -n "$deadline_hours" ]; then
 	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
 		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"
@@ -268,7 +270,8 @@ START_POLL_S=${CLOUD_LAUNCH_START_POLL_S:-10}
 START_WAIT_S=${CLOUD_LAUNCH_START_WAIT_S:-900}
 TIMEOUT_S=${CLOUD_LAUNCH_TIMEOUT_S:-$((timeout_hours * 3600))}
 RESUME_WAIT_S=${CLOUD_LAUNCH_RESUME_WAIT_S:-600}
-# The box's notes step waits 3 hours at most for its batches (CLOUD_NOTES_WAIT_S there).
+# How long the box is left to finish each thing it does after the result (the beta's bundle, the
+# notes). Its notes step waits 3 hours at most for its batches (CLOUD_NOTES_WAIT_S there).
 NOTES_WAIT_S=${CLOUD_LAUNCH_NOTES_WAIT_S:-14400}
 # The command may run a little longer than the launcher waits; SSM allows 48 hours at most.
 exec_timeout=$((timeout_hours * 3600 + 3600))
@@ -319,14 +322,17 @@ script() {
 }
 # The command that carries this run on, for every message that ends a run part way.
 # The options given are kept (the box, the regions, --live-dir, --timeout-hours, --beta...),
-# less those that name the run, which the URL replaces, and those that only applied once.
+# less those that name the run, which the URL replaces, and those that only applied once:
+# --refire and --fresh hold until the box has been given the run (step 4), then go.
 kept=()
+once=()
 i=0
 while [ "$i" -lt "${#given[@]}" ]; do
 	a=${given[$i]}
 	case "$a" in
 		--run | --bucket | --prefix) i=$((i + 2)) ;;
-		--no-send | --refire | --fresh | --dry-run | --resumed) i=$((i + 1)) ;;
+		--refire | --fresh) once+=("$a"); i=$((i + 1)) ;;
+		--no-send | --dry-run | --resumed) i=$((i + 1)) ;;
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
 			--rebuild-memory | --deadline-hours | --allow-commit)
@@ -336,13 +342,13 @@ while [ "$i" -lt "${#given[@]}" ]; do
 	esac
 done
 resume() {
-	quoted scripts/cloud/launch.sh --no-send "${kept[@]}" "$@" "$url"
+	quoted scripts/cloud/launch.sh --no-send "${kept[@]}" "${once[@]}" "$@" "$url"
 }
 # The same launch again, for a send that stopped (a drop, a PC restart): send-inputs.sh keeps
 # the stage and what arrived, and carries a part-sent file on. A --no-send run never sends:
 # its own command again.
 again() {
-	if [ "$send" = 1 ]; then quoted scripts/cloud/launch.sh "${kept[@]}" "$url"; else resume; fi
+	if [ "$send" = 1 ]; then quoted scripts/cloud/launch.sh "${kept[@]}" "${once[@]}" "$url"; else resume; fi
 }
 attach_cmd() { quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"; }
 # An AWS call that got no answer (exit 255: the network, the Wi-Fi dropping) is tried again,
@@ -370,8 +376,8 @@ more_room() {
 	echo ". If spot room stays short, the on-demand box takes the run (it starts the rebuild over there; its inputs are sent already). Stop the spot box $instance first, and any loop that resumes it, so only one box works on the run: $(resume --box on-demand)"
 }
 # --keep-resuming: after a spot reclaim (or no spot room to start), wait, then run this
-# script again on the inputs already sent, with one try fewer, and without --refire (the
-# job the reclaim interrupted resumes from its checkpoints). A failure log in
+# script again on the inputs already sent, with one try fewer, and, once the box has been
+# given the run, without --refire (the job the reclaim interrupted resumes from its checkpoints). A failure log in
 # RUN_URL/failed/ means the rebuild itself failed: that is for a person to read, so no.
 # Returns only when it does not carry the run on; the caller then fails as before.
 carry_on() { # why
@@ -398,7 +404,7 @@ carry_on() { # why
 	note "$1; --keep-resuming: carrying the run on in $((RESUME_WAIT_S / 60)) minutes ($((keep_resuming - 1)) more tries after that)"
 	sleep "$RESUME_WAIT_S"
 	trap - EXIT
-	CLOUD_LAUNCH_CHAIN_BEGAN=$chain_began exec bash "$0" --no-send --resumed "${kept[@]}" \
+	CLOUD_LAUNCH_CHAIN_BEGAN=$chain_began exec bash "$0" --no-send --resumed "${kept[@]}" "${once[@]}" \
 		--keep-resuming "$((keep_resuming - 1))" "$url"
 }
 # When the first launch of a --keep-resuming chain began (failure logs older than it are old).
@@ -921,6 +927,10 @@ if [ "$dry_run" = 1 ]; then
 		--query Status --output text
 	aws_s3 ls "$url/out/SHA256SUMS"
 	echo "  (every ${POLL_S}s, for at most $timeout_hours hours)"
+	if [ "$beta" = 1 ]; then
+		aws_s3 ls "$url/beta/MANIFEST.txt"
+		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box is done)"
+	fi
 	if [ "$notes" = 1 ]; then
 		aws_s3 ls "$url/notes/notes.done"
 		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box powers off)"
@@ -936,6 +946,7 @@ else
 	note "starting the rebuild on the box (box-rebuild.sh; hours)"
 	command_id=$(ssm_send "rebuild $run" "$params") || fail "ssm send-command failed"
 	[ -n "$command_id" ] && [ "$command_id" != None ] || fail "ssm send-command returned no command id"
+	once=() # the box has the --refire now: another would fire a second job
 	note "command $command_id sent; waiting for the rebuild to start on the box"
 fi
 
@@ -979,6 +990,13 @@ began=$(date +%s)
 deadline=$((began + TIMEOUT_S))
 last_report=$began
 failing=0
+# Another poll AWS did not answer: said at the third in a row, then at every tenth.
+note_failing() {
+	failing=$((failing + 1))
+	if [ "$failing" = 3 ] || [ $((failing % 10)) = 0 ]; then
+		note "WARNING: AWS calls are failing (signed out? run \`aws login --remote${profile:+ --profile $profile}\` in another window); still waiting"
+	fi
+}
 last_confirm=0
 if [ "$attach" = 1 ]; then
 	walk_away
@@ -1001,10 +1019,7 @@ while :; do
 	if [ -z "$status" ] || [ -z "$state" ]; then
 		# Usually a sign-in that ran out (a command just sent can also be unknown for a moment).
 		# The box carries on regardless, and powers off at the end.
-		failing=$((failing + 1))
-		if [ "$failing" = 3 ] || [ $((failing % 10)) = 0 ]; then
-			note "WARNING: AWS calls are failing (signed out? run \`aws login --remote${profile:+ --profile $profile}\` in another window); still waiting"
-		fi
+		note_failing
 	else
 		failing=0
 	fi
@@ -1075,7 +1090,42 @@ if [ "$handed_off" = 0 ]; then # the result came before the job was seen fired
 fi
 note "the result is at $url/out/"
 
-# --- 5b. the notes (--notes) -------------------------------------------------------------
+# --- 5b. the beta's bundle (--beta) --------------------------------------------------------
+# box-rebuild.sh sends it after home's result, its MANIFEST.txt last, so the box is left to
+# finish: until that is there, the box or its command has ended, or NOTES_WAIT_S. Home's result
+# never waits on it for good: without it the run still installs, and says so.
+bundle=0
+if [ "$beta" = 1 ]; then
+	note "waiting for the beta's bundle (sent after the result; $((NOTES_WAIT_S / 60)) minutes at most)"
+	bundle_deadline=$(($(date +%s) + NOTES_WAIT_S))
+	ended=""
+	while :; do
+		if aws_s3 ls "$url/beta/MANIFEST.txt" >/dev/null 2>&1; then
+			bundle=1
+			note "the beta's bundle is at $url/beta/"
+			break
+		fi
+		# Looked once more after the end is seen: it may have arrived in between.
+		[ -z "$ended" ] || break
+		state=$(box_state 2>/dev/null) || state=""
+		if [ -n "$state" ]; then failing=0; else note_failing; fi
+		case "$state" in stopping | stopped | shutting-down | terminated) ended="the box is $state"; continue ;; esac
+		if [ -n "$command_id" ]; then
+			status=$(aws_box ssm get-command-invocation --command-id "$command_id" --instance-id "$instance" \
+				--query Status --output text 2>/dev/null) || status=""
+			case "$status" in Success | Failed | Cancelled | TimedOut) ended="box-rebuild.sh ended"; continue ;; esac
+		fi
+		if [ "$(date +%s)" -ge "$bundle_deadline" ]; then
+			ended="$((NOTES_WAIT_S / 60)) minutes have passed"
+			break
+		fi
+		sleep "$POLL_S"
+	done
+	[ "$bundle" = 1 ] ||
+		note "WARNING: the beta's bundle did not arrive ($ended). If the box was still sending it, start the box $instance: it carries the upload on by itself. If it made none, ~/cloud-rebuild.log there says why"
+fi
+
+# --- 5c. the notes (--notes) -------------------------------------------------------------
 # box-rebuild.sh writes them after the upload, so the box is left to finish them: until
 # RUN_URL/notes/notes.done (sent last, however the step went), the box powering itself off, or
 # NOTES_WAIT_S. The notes are a warning at most: none of these fails the run.
@@ -1088,6 +1138,7 @@ if [ "$notes" = 1 ]; then
 			break
 		fi
 		state=$(box_state 2>/dev/null) || state=""
+		if [ -n "$state" ]; then failing=0; else note_failing; fi
 		case "$state" in
 			stopping | stopped | shutting-down | terminated)
 				note "WARNING: the box is $state with no notes.done; import-result.sh fetches whatever reached $url/notes/"
@@ -1125,4 +1176,8 @@ elif [ "$dry_run" = 1 ]; then
 else
 	note "done: installed as staging. Read the dry run above, then: scripts/cloud/import-result.sh${profile:+ --profile $profile} --swap $url"
 fi
-[ "$beta" = 0 ] || note "and on the beta server: scripts/cloud/import-result.sh --beta $url"
+if [ "$bundle" = 1 ]; then
+	note "and on the beta server: scripts/cloud/import-result.sh --beta $url"
+elif [ "$beta" = 1 ]; then
+	note "the beta has no bundle from this run yet (the WARNING above); once $url/beta/MANIFEST.txt is there, on the beta server: scripts/cloud/import-result.sh --beta $url"
+fi

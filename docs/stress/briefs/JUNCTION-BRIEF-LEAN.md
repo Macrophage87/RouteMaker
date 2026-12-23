@@ -11,6 +11,10 @@ are any, is what riders saw there on the spot: evidence, which outweighs any ass
 evidence and use your best judgment. Everything below is a starting point with its reason, not a
 limit: depart from it whenever this junction's own evidence says so, and say why.
 
+`aadt_estimate`, on a leg with no `aadt`, is an estimate, weaker than a count: weigh its range
+against what the road does. `average` marks a number many roads share, which says little about a
+cut-through.
+
 ## What you rate
 
 For each junction rate up to three movements. Each gets two separate numbers: `stress`, a level on

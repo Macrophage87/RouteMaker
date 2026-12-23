@@ -200,6 +200,7 @@ test("the same issue near the same spot within 2 minutes is one alert, as the se
     merged.map((a) => [a.id, a.count, a.age_s]),
     [["old", 2, 10], ["far", 1, 50]],
   );
+  assert.deepEqual(merged.map((a) => a.ids), [["old", "new"], ["far"]], "every report in it");
   // Another kind, other words for Other, or past 2 minutes from the latest report: apart.
   assert.equal(mergeAlerts([alert({ id: "1" }), alert({ id: "2", kind: "mechanical" })]).length, 2);
   assert.equal(mergeAlerts([alert({ id: "1", kind: "other", text: "glass" }), alert({ id: "2", kind: "other", text: "dog" })]).length, 2);

@@ -195,6 +195,10 @@ test("on Bikeshare the search rides like the default type: no dock walk, no bike
   assert.equal(sent[0].preset, "default");
   for (const field of ["bike", "ending", "pickup_station", "dropoff_station", "loop"]) assert.equal(sent[0][field], undefined, field);
   assert.equal((sent[0].points as unknown[]).length, 1 + CANDIDATES.length);
+  // Nor on bike and transit the trip's option or a novice's transit legs, which the API takes on that ride type alone.
+  const trip = { ...startDials("bike-transit"), transitOption: "a", noviceLegs: true, noviceHop: [HERE, HERE] as [LonLat, LonLat] };
+  assert.ok((await requestNearest(HERE, CANDIDATES, "bike-transit", trip, fetchImpl)).ok);
+  for (const field of ["transit_option", "novice_legs", "novice_hop"]) assert.equal(sent[1][field], undefined, field);
 });
 
 test("a refusal, a lost connection or an answer of the wrong shape is a sentence to say", async () => {

@@ -363,10 +363,9 @@ CONTROL_PHRASES = {
 }
 
 # "MD 355", "US-29", "I 495", "VA 7", "US 1 Bus", "Route 7": a route number rather than
-# a street name; in any case, for the lower-case names a stretch keeps. Everything
-# `core.geocode._ROUTE_REF` takes for one is one here too (that module is not imported
-# into this pure one).
-_ROUTE_NUMBER = re.compile(
+# a street name; in any case, for the lower-case names a stretch keeps, and with any state's
+# or agency's letters. `core` names a tapped road by it too, so the two agree.
+ROUTE_NUMBER = re.compile(
     r"^(?:[A-Z]{1,3}|Route|Rte)[ -]?\d+[A-Z]?(?: (?:Alt|Bus|Business|Truck))?$", re.IGNORECASE
 )
 # What stays in capitals when a lower-case street name is made readable.
@@ -380,7 +379,7 @@ def street_label(names: tuple[str, ...] | list[str] | frozenset[str]) -> str | N
     ("Rockville Pike", not "MD 355"), or the first. None where it has none."""
     ordered = list(names)
     for name in ordered:
-        if not _ROUTE_NUMBER.match(name.strip()):
+        if not ROUTE_NUMBER.match(name.strip()):
             # `strip` would lose an `UnnamedName`'s blaze.
             return name if isinstance(name, UnnamedName) else name.strip()
     return ordered[0].strip() if ordered else None
@@ -523,8 +522,8 @@ def _one_street(a: frozenset[str], b: frozenset[str]) -> bool:
     common = a & b
     if not common:
         return False
-    real_a = {n for n in a if not _ROUTE_NUMBER.match(n)}
-    real_b = {n for n in b if not _ROUTE_NUMBER.match(n)}
+    real_a = {n for n in a if not ROUTE_NUMBER.match(n)}
+    real_b = {n for n in b if not ROUTE_NUMBER.match(n)}
     return not real_a or not real_b or bool(real_a & real_b)
 
 

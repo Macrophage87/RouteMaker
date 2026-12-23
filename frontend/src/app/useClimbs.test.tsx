@@ -1,0 +1,79 @@
+// The Climbs layer's data from the map's squares, as the page uses it: what loads with the switch, the choice of
+// category and the route.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { render } from "../testSupport/render.ts";
+import { cellSite, viewMap, waitFor } from "../testSupport/cellSite.ts";
+import { useClimbs } from "./useClimbs.ts";
+import { climbsAlongRoute, climbShown, parseClimbs, type ClimbCategory } from "../lib/climbs.ts";
+import { ClimbsAlongList, climbsStatusText } from "../lib/climbsLegend.ts";
+import { climbNearSpot } from "../lib/climbCard.ts";
+import type { LonLat } from "../lib/geo.ts";
+
+const all = parseClimbs(JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8")).climbs);
+const { site } = cellSite("climbs", "climbs-5");
+globalThis.fetch = site.fetch as typeof fetch;
+
+const map = viewMap([-77.02, 38.9], 12);
+const getMap = () => map as unknown as MapLibreMap;
+
+function Climbs({ on, from, route = null, spot = null }: { on: boolean; from: ClimbCategory; route?: LonLat[] | null; spot?: LonLat | null }) {
+  const climbs = useClimbs(getMap, on, from, route, spot);
+  const near = spot && climbNearSpot(climbs.bySpot, spot, from);
+  return (
+    <div>
+      <p role="status">{climbsStatusText(on, climbs.status) || (climbs.data ? `${climbs.data.length} near` : "none held")}</p>
+      {route && climbs.byRoute && <ClimbsAlongList headingId="h" items={climbsAlongRoute(route, climbs.byRoute).filter((i) => climbShown(i.climb, from))} />}
+      {near && <p>{`Spot: ${near.id}`}</p>}
+    </div>
+  );
+}
+
+test("climbs: nothing is fetched while off; on, the squares near the view, Category 5's only when asked for; off lets them go", async () => {
+  const screen = await render(<Climbs on={false} from="4" />);
+  assert.match(screen.text(), /none held/);
+  assert.equal(site.asked.length, 0);
+  await screen.rerender(<Climbs on={true} from="4" />);
+  await waitFor(() => assert.match(screen.text(), /\d+ near/));
+  assert.ok(site.asked.length > 0 && site.asked.length <= 4 && !site.asked.some((f) => f.startsWith("cell-climbs-5-")), site.asked.join());
+  await screen.rerender(<Climbs on={true} from="5" />);
+  await waitFor(() => assert.ok(site.asked.some((f) => f.startsWith("cell-climbs-5-"))));
+  await screen.rerender(<Climbs on={false} from="5" />);
+  assert.match(screen.text(), /none held/);
+});
+
+test("climbs: a route far from the view lists the climbs it rides, as from the whole file; a pressed spot finds its climb", async () => {
+  // The longest climb shown by default, ridden end to end; it is not near the view.
+  const [climb] = all.filter((c) => climbShown(c, "4") && c.name).sort((a, b) => b.lengthM - a.lengthM);
+  const expected = climbsAlongRoute(climb.line, all).filter((i) => climbShown(i.climb, "4"));
+  assert.ok(expected.length > 0);
+  const spot = climb.line[Math.floor(climb.line.length / 2)];
+  const screen = await render(<Climbs on={true} from="4" route={climb.line} spot={spot} />);
+  await waitFor(() => assert.ok(screen.text().includes(climb.name!) && screen.text().includes(`Spot: ${climbNearSpot(all, spot, "4")!.id}`)));
+  assert.match(screen.text(), new RegExp(`^.*${expected.length} climbs? on your route`));
+});
+
+test("climbs: with no signal the list never says the route rides none, and the status says they are unavailable", async () => {
+  site.down = "";
+  const screen = await render(<Climbs on={true} from="4" route={[[-79.9, 40.4], [-79.8, 40.5]]} />);
+  map.move([-79.9, 40.44], 12);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  assert.doesNotMatch(screen.text(), /rides none/);
+  site.down = null;
+});
+
+test("climbs: back online, the map's climbs and the route's list come with no move of the map", async () => {
+  // A route by no other test's: its squares are not in yet.
+  const [climb] = all.filter((c) => climbShown(c, "4") && c.name && c.line[0][1] < 38.2).sort((a, b) => b.lengthM - a.lengthM);
+  map.move(climb.line[0], 12);
+  site.down = "";
+  const screen = await render(<Climbs on={true} from="4" route={climb.line} />);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  assert.doesNotMatch(screen.text(), /on your route/);
+  site.down = null;
+  window.dispatchEvent(new Event("online"));
+  await waitFor(() => assert.match(screen.text(), /\d+ near/));
+  await waitFor(() => assert.ok(/climbs? on your route/.test(screen.text()) && screen.text().includes(climb.name!)));
+});

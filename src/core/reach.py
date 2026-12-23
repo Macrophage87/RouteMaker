@@ -47,12 +47,15 @@ import hashlib
 import json
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
 from django.contrib.gis.geos import GEOSGeometry, Point
+
+from routemaker import compact
+from routemaker.compact import Line, Rows
 
 from . import mtb, presets, route_cache, routing, run_plan, stoporder
 from . import workzones as work_zones
@@ -116,23 +119,29 @@ class ReachRefused(Exception):
 # --- places ---------------------------------------------------------------------------------
 
 
-def _points_file(path: Path) -> list[tuple[float, float, str]]:
-    """(lon, lat, name) of an amenity-data file's points; none if it is not there."""
+def _place(row: dict) -> dict | tuple:
+    """A row of an amenity-data file as its (lon, lat) alone, as it is read."""
+    x, y = row.get("x"), row.get("y")
+    return (x, y) if isinstance(x, int | float) and isinstance(y, int | float) else row
+
+
+def _points_file(path: Path) -> Rows:
+    """The (lon, lat) of an amenity-data file's points; none if it is not there."""
     try:
-        doc = json.loads(path.read_text())
+        doc = json.loads(path.read_text(), object_hook=_place)
     except (OSError, ValueError):
         logger.warning("reach: %s could not be read; its places are not counted", path.name)
-        return []
-    out = []
-    for p in doc.get("points", []):
-        if isinstance(p.get("x"), int | float) and isinstance(p.get("y"), int | float):
-            out.append((float(p["x"]), float(p["y"]), str(p.get("n") or "")))
-    return out
+        return Rows((), ())
+    return _rows(Line(p for p in doc.get("points", []) if isinstance(p, tuple)))
+
+
+def _rows(points: Sequence) -> Rows:
+    return Rows(points, ((p[0], p[1], p[0], p[1]) for p in points))
 
 
 @lru_cache(maxsize=1)
-def places() -> dict[str, list[tuple[float, float, str]]]:
-    """Every kind of place a ring counts, loaded once a worker."""
+def places() -> dict[str, Rows]:
+    """Every kind of place a ring counts, read once: (lon, lat), and a Metro station's name."""
     metro: list[tuple[float, float, str]] = []
     try:
         doc = json.loads(METRO_PATH.read_text())
@@ -142,7 +151,7 @@ def places() -> dict[str, list[tuple[float, float, str]]]:
     except (OSError, ValueError, KeyError, TypeError):
         logger.warning("reach: the Metro stations could not be read; they are not counted")
     return {
-        "metro": metro,
+        "metro": _rows(metro),
         "racks": _points_file(RACKS_PATH),
         "food": _points_file(FOOD_PATH),
         "sights": _points_file(SIGHTS_PATH),
@@ -162,7 +171,7 @@ def _count(rings: list[GEOSGeometry]) -> tuple[list[dict], list[str]]:
     west, south, east, north = largest.extent
     prepared = [ring.prepared for ring in rings]
     for kind, points in places().items():
-        for lon, lat, name in points:
+        for lon, lat, *name in compact.near(points, largest.extent):
             if not (west <= lon <= east and south <= lat <= north):
                 continue
             here = Point(lon, lat, srid=4326)
@@ -171,7 +180,7 @@ def _count(rings: list[GEOSGeometry]) -> tuple[list[dict], list[str]]:
                     for later in range(index, len(rings)):
                         counts[later][kind] += 1
                     if kind == "metro":
-                        stations.append((index, name))
+                        stations.append((index, name[0]))
                     break
     stations.sort()
     return counts, [name for _, name in stations]
@@ -238,9 +247,9 @@ def _polygons_only(geom: GEOSGeometry) -> GEOSGeometry:
 
 
 def _ride(
-    preset_name: str, dials: routing.Dials, run_pace_kmh: float | None
+    preset_name: str, dials: routing.Dials, run_pace_kmh: float | None, start: list[float]
 ) -> tuple[str, str, dict]:
-    """(variant, costing, costing_options) for a ride type's rings."""
+    """(variant, costing, costing_options) for a ride type's rings from `start`."""
     if preset_name == presets.RUN:
         # The run's own settings (hills, tracks, living streets, lit ways after dark), as
         # `run_plan` asks for its legs.
@@ -248,7 +257,7 @@ def _ride(
         ask = run_plan.RunAsk(
             pace_kmh=run_plan.pace_of(run_pace_kmh),
             hills=0 if dials.hills is None else dials.hills,
-            dark=run_plan.is_dark(work_zones.ride_moment(when), when),
+            dark=run_plan.is_dark(work_zones.ride_moment(when), when, start),
         )
         return routing.Variant.STANDARD.value, "pedestrian", run_plan.costing_options(ask)
     if preset_name in ON_FOOT:
@@ -481,7 +490,7 @@ def reach(
     reverse = direction == TO
     used = stress_of(preset_name, dials)
     own = dials if used is None or used == dials.stress else _with_stress(dials, used)
-    own_options = _ride(preset_name, own, run_pace_kmh)[2]
+    own_options = _ride(preset_name, own, run_pace_kmh, moved[0])[2]
 
     def exclusions(rings: list[int]) -> list:
         reach_m = zones_reach_m(own_options, rings)
@@ -512,7 +521,7 @@ def reach(
     )
 
     def asks(layer_dials: routing.Dials) -> list[_Ask]:
-        variant, costing, options = _ride(preset_name, layer_dials, run_pace_kmh)
+        variant, costing, options = _ride(preset_name, layer_dials, run_pace_kmh, moved[0])
         return [
             _Ask(
                 variant,

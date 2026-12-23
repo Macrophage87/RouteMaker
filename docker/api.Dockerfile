@@ -168,6 +168,9 @@ COPY --chown=root:root frontend/src/rail-data/metro-stations.geojson ./frontend/
 # station_entrances). Without them the connector routes to the station points, as before.
 COPY --chown=root:root frontend/src/rail-data/metro-entrances.geojson ./frontend/src/rail-data/metro-entrances.geojson
 COPY --chown=root:root frontend/src/rail-data/metro-osm-elevators.geojson ./frontend/src/rail-data/metro-osm-elevators.geojson
+# The transit timetables' refresh, on the worker (src/core/transit_refresh.py), runs these three as
+# their own processes; the build reads the Metro stations above.
+COPY --chown=root:root scripts/fetch_transit_gtfs.py scripts/build_transit_schedule.py scripts/merge_transit_schedule.py ./scripts/
 # Reach (src/core/reach.py, Stephen 2026-11-04) counts the places inside each ring: bike racks,
 # places to eat and places to see, the files the page's own layers read (and the Metro stations above).
 COPY --chown=root:root frontend/src/amenity-data/bike-parking.json ./frontend/src/amenity-data/bike-parking.json
