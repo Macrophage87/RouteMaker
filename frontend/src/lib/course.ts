@@ -21,6 +21,7 @@
  * (a Home is "Start" or "Finish" in the file). Times are the route's own moving time from a fixed base, never the
  * clock, so one route always gives the same bytes (PLAN.md, Clean exports).
  */
+import { climbKnown } from "./climbKnown.ts";
 import type { RouteResponse } from "./api.ts";
 import type { DeviceProfile } from "./deviceProfiles.ts";
 import { formatDistance, formatFeet, formatMilesCapped } from "./format.ts";
@@ -97,8 +98,9 @@ export interface Course {
   baseUnixS: number;
   totalM: number;
   totalS: number;
-  climbM: number;
-  descentM: number;
+  /** Null where the route does not know its climb (climbKnown). */
+  climbM: number | null;
+  descentM: number | null;
   trim: CourseTrim;
 }
 
@@ -429,8 +431,8 @@ export function compileCourse(route: CompiledRoute, profile: DeviceProfile, form
       baseUnixS: COURSE_BASE_UNIX_S,
       totalM: lineM,
       totalS,
-      climbM: route.climb_m,
-      descentM: route.descent_m,
+      climbM: climbKnown(route) ? route.climb_m : null,
+      descentM: climbKnown(route) ? route.descent_m : null,
       trim: {
         profile,
         cuesBefore: all.length,
@@ -566,7 +568,7 @@ export function courseParts(course: Course): Course[] {
         ? { ...span.stop, type: "finish", vertex: records.length - 1 }
         : { type: "finish", vertex: records.length - 1, name: i === spans.length - 1 ? "Finish" : `End ${i + 1}`, text: i === spans.length - 1 ? "Finish." : `End of part ${i + 1}; part ${i + 2} starts here.` },
     ];
-    const [climbM, descentM] = climbAndDescent(records);
+    const [climbM, descentM] = course.climbM === null ? [null, null] : climbAndDescent(records);
     const { priorities: _priorities, ...whole } = course;
     const part: Course = {
       ...whole,
