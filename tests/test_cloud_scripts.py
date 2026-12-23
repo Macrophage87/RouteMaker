@@ -1231,6 +1231,17 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
     assert 'REBUILD_MAX_ATTEMPTS: "2"' in override, "two attempts of the job at most"
 
 
+def test_a_run_new_to_the_box_passes_its_checks_before_anything_is_fetched(fake, home) -> None:
+    """The other tests send from the box's own folder; on a real box no input is there yet."""
+    assert send(fake, home).returncode == 0
+    shutil.rmtree(fake.root / "home" / "cloud-runs")
+
+    done, _ = box(fake, "--preflight-only")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "BOX PREFLIGHT: ALL" in done.stdout
+
+
 def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str, **more: str):
     import yaml
 
