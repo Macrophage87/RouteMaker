@@ -1302,12 +1302,13 @@ def riding_rows(row: dict) -> list[dict]:
 ESTIMATE_SOURCES = {
     "hpms": "Federal highway data",
     "census": "Census data and similar roads",
+    "roads": "Similar counted roads",
 }
+_ALIKE = "Typical of counted roads like this one; eight in ten fall in this range."
 TRAFFIC_ESTIMATE_DETAIL = {
-    "hpms": "The number is what the state reported to the Federal Highway Administration "
-    "(HPMS 2024).",
-    "census": "The number is typical of counted roads of this type with about as many homes and "
-    "jobs nearby; eight in ten of them fall in the range.",
+    "hpms": "Reported by the state to the Federal Highway Administration (HPMS 2024).",
+    "census": _ALIKE,
+    "roads": _ALIKE,
 }
 
 
@@ -1320,7 +1321,7 @@ def estimated_traffic(row: dict) -> tuple[str, str] | None:
         return None
     if not record.get("aadt"):
         return None
-    words = f"about {int(record['aadt']):,} vehicles a day"
+    words = f"about {int(record['aadt']):,} a day"
     if record.get("low") and record.get("high"):
         words += f" (usually {int(record['low']):,} to {int(record['high']):,})"
     elif record.get("average"):
@@ -1333,9 +1334,7 @@ def traffic_estimate_detail(row: dict) -> str:
     record = _json(row.get("volume_estimate")) or {}
     words = [TRAFFIC_ESTIMATE_DETAIL.get(str(record.get("source")), "")]
     if record.get("average"):
-        words.append(
-            "It may be one average for many roads: this one could be much busier or quieter."
-        )
+        words.append("May be one average for many roads; this one could differ a lot.")
     words.append("It does not change the level.")
     return " ".join(w for w in words if w)
 

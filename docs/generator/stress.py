@@ -227,9 +227,8 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     <p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>
       <p>In the District, DDOT's bus lane layer {c("ddot_bus_lanes")} is shown on the road panel and given to the raters as
     information only; it never sets a level by itself.</p>
-    <p>{next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate of its traffic,", "A road nobody counted shows an estimate of its traffic,")} for
-    information only. It comes from federal highway data {c("fhwa_hpms")} or, failing that, from counted roads like it with about
-    as many homes and jobs nearby. Raters treat it as weaker than a count.</p>
+    <p>{next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate,", "A road nobody counted shows an estimate,")} for
+    information only: from federal highway data {c("fhwa_hpms")}, or from similar counted roads.</p>
 </section>
 
 """

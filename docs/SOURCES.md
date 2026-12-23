@@ -306,8 +306,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   as the dataset's own record states.
 - Use: a labeled traffic estimate on roads no agency counted (`pipeline.traffic_estimates`,
   `segment.volume_estimate`), for the road panel and the raters. Never a count, a level, a price or
-  a graph tag. The rest get a Census estimate: the median and usual range of this build's counted
-  roads of the same class, setting, lanes and speed.
+  a graph tag. The rest get the median and usual range of this build's counted roads
+  of the same class, setting, lanes and speed, and, where known, homes and jobs nearby
+  (`census`; `roads` where homes and jobs were not used). It rests on at least 20 separate streets.
 - Averages: many states report one number for a county's local roads (506 a day on 99% of
   local routes in a Pittsburgh sample), so local roads and repeated numbers say "may be an area
   average".
@@ -315,10 +316,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   download, as its counts are.
 - Checked 2026-12-23. Matching: on DC, Maryland and Virginia roads that have an agency count, HPMS
   was within a factor of two on 92% to 100% of ways in every group; both likely come from the same
-  state counts, so this checks the matching, not the counts. Census estimate, on counted streets left
-  out of it: within a factor of two on 67% (primary 79%, tertiary 58%, residential 53%, unclassified
-  38%), and inside its range on 77%. With a whole state left out: Pennsylvania 62%, Virginia 59%,
-  Maryland 64%, Florida 41% (no homes or jobs in that test). Counted small roads are often the
+  state counts, so this checks the matching, not the counts. Like-roads estimate, on counted streets
+  left out of it: within a factor of two on 67% (primary 77%, tertiary 57%, residential 54%,
+  unclassified 38%), and inside its range on 78%. With a whole state left out: Pennsylvania 62%,
+  Virginia 59%, Maryland 63%, Florida 40% (no homes or jobs in that test). Counted small roads are often the
   busier ones, so quiet streets may be estimated high.
 - Fetched with `scripts/fetch_hpms.py`, installed with `scripts/install_reference_data.py --hpms`
   (OPERATIONS.md, "Traffic estimates (HPMS)"). Not yet installed for a rebuild.

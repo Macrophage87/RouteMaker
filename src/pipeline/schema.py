@@ -886,8 +886,8 @@ CREATE TABLE {schema}.segment (
     -- reader checks for the column.
     ddot_bus_lane   jsonb,
     -- An estimate of the traffic on a road no agency counted (`pipeline.traffic_estimates`):
-    -- `aadt`, `low` and `high` (the usual range, a Census estimate's only), `source` (hpms or
-    -- census), `year`, `average` (the number looks shared by many roads) and `maryland` (made
+    -- `aadt`, `low` and `high` (the usual range, not on an hpms one), `source` (hpms,
+    -- census or roads), `year`, `average` (the number looks shared by many roads) and `maryland` (made
     -- from Maryland's counts, left out of the download). The road panel and the raters read it;
     -- information only, never a level or a price, and never in `volume_aadt`. Null on a counted
     -- road, a path, a service road and a ramp. No migration: the table is created whole on

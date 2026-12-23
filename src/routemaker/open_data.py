@@ -501,10 +501,11 @@ FIELD_NOTES = {
     "aadt_estimate": "Daily traffic estimated for a road no agency counted. Not a count, and no "
     "level is set from it (blank where counted, where there is none, or where it rests on "
     "Maryland's data).",
-    "aadt_estimate_low": "The low end of the usual range (census estimates only).",
-    "aadt_estimate_high": "The high end of the usual range (census estimates only).",
+    "aadt_estimate_low": "The low end of the usual range (census and roads estimates only).",
+    "aadt_estimate_high": "The high end of the usual range (census and roads estimates only).",
     "aadt_estimate_source": "hpms (the state's figure in FHWA's Highway Performance Monitoring "
-    "System 2024) or census (typical of counted roads of the same type and setting).",
+    "System 2024), census (typical of counted roads of the same type with about as many homes and "
+    "jobs nearby) or roads (typical of counted roads of the same type).",
     "aadt_estimate_average": "True where the hpms figure looks like one average for many roads.",
     "row_id": "The reviewed row's id, stable across map rebuilds.",
     "formula_lts": "The starting estimate from the published LTS tables, before any rater's row.",
@@ -584,7 +585,9 @@ CREDITS: tuple[str, ...] = (
     "Montgomery County Planning Department: Bicycle Level of Traffic Stress",
     "VDOT: traffic volume and posted speed limits",
     "City of Alexandria, VA (CC0): Transport Streets",
-    "U.S. Census Bureau (urban areas) and USGS 3DEP (elevation), U.S. public domain",
+    "Federal Highway Administration, HPMS 2024 (traffic estimates), U.S. public domain",
+    "U.S. Census Bureau (urban areas, homes and jobs) and USGS 3DEP (elevation), U.S. public "
+    "domain",
 )
 
 

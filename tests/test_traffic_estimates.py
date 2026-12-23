@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from core import junction_facts
 from core import segment_info as si
 from pipeline import traffic_estimates as te
 from routemaker import hpms
@@ -56,30 +57,55 @@ def line(aadt=5000, y=LAT, functional=5, name=None, **more):
 
 
 def test_neighboring_sections_with_one_figure_join_and_others_do_not():
-    rows = hpms.rows([section(at=0.1), section(at=0.0), section(at=0.2, aadt="900")])
+    rows = list(hpms.rows([section(at=0.1), section(at=0.0), section(at=0.2, aadt="900")]))
     assert [(r["aadt"], len(r["coordinates"])) for r in rows] == [(1234, 3), (900, 2)]
     assert rows[0]["year"] == 2021 and rows[0]["name"] == "MAIN ST"
     assert len({r["id"] for r in rows}) == 2
 
 
 def test_ramps_empty_figures_and_a_section_fetched_twice_are_left_out():
-    assert hpms.rows([section(facility_type="4"), section(aadt=None), section(aadt="0")]) == []
-    assert len(hpms.rows([section(), section()])) == 1
+    left = [section(facility_type="4"), section(aadt=None), section(aadt="0")]
+    assert list(hpms.rows(left)) == []
+    assert len(list(hpms.rows([section(), section()]))) == 1
 
 
 def test_an_area_average_is_marked():
-    (local,) = hpms.rows([section(f_system="7")])
+    (local,) = list(hpms.rows([section(f_system="7")]))
     assert local["average"] is True
-    shared = hpms.rows([section(route=f"R{i}", aadt="506") for i in range(hpms.AVERAGE_ROADS)])
+    shared = list(
+        hpms.rows([section(route=f"R{i}", aadt="506") for i in range(hpms.AVERAGE_ROADS)])
+    )
     assert all(r["average"] for r in shared)
-    few = hpms.rows([section(route=f"R{i}", aadt="506") for i in range(hpms.AVERAGE_ROADS - 1)])
-    round_ = hpms.rows([section(route=f"R{i}", aadt="1500") for i in range(9)])
+    few = list(
+        hpms.rows([section(route=f"R{i}", aadt="506") for i in range(hpms.AVERAGE_ROADS - 1)])
+    )
+    round_ = list(hpms.rows([section(route=f"R{i}", aadt="1500") for i in range(9)]))
     assert not any(r["average"] for r in few + round_)
 
 
-def test_a_bare_route_number_is_no_street_name():
+def test_a_route_number_is_no_street_name_and_ordinals_agree():
     names = [hpms._name(n) for n in ("0022", "SR", "AG7B ACACIA LN", "14TH ST", None)]
     assert names == [None, None, "AG7B ACACIA LN", "14TH ST", None]
+    for route in ("STATE ROUTE 123", "US HWY 1", "PA 28 N", "SR-7", "COUNTY ROAD 5A"):
+        assert hpms._name(route) is None
+    assert hpms._name("ROUTE 9 PIKE") == "ROUTE 9 PIKE"
+    assert hpms._name("SEVENTH AV") == "7th AV"
+    seventh = line(name=hpms._name("SEVENTH AV"))
+    assert te.lookup([way(1, name="7th Avenue")], [seventh], {1})
+    seventh = line(name=hpms._name("7TH AV"))
+    assert te.lookup([way(1, name="Seventh Avenue")], [seventh], {1})
+    route = line(name=hpms._name("STATE ROUTE 123"))
+    assert te.lookup([way(1, name="Chain Bridge Road")], [route], {1})
+
+
+def test_a_start_that_is_no_number_does_not_stop_the_install():
+    rows = list(hpms.rows([section(begin_point="n/a"), section(at=0.1)]))
+    assert sum(len(r["coordinates"]) for r in rows) >= 3
+
+
+def test_one_states_rows_take_one_state():
+    with pytest.raises(ValueError, match="two states"):
+        list(hpms.rows([section(), section(at=0.1, stateid="54")]))
 
 
 # --- matching --------------------------------------------------------------------------------
@@ -93,6 +119,76 @@ def test_a_road_takes_the_line_along_it():
 def test_the_counted_road_keeps_its_line_from_the_street_beside_it():
     ways = [way(1, highway="primary"), way(2, y=LAT + 0.00012, highway="residential")]
     assert te.lookup(ways, [line(functional=4)], {2}) == {}
+
+
+def test_a_side_street_never_takes_the_second_line_of_the_road_beside_it():
+    # Main Street's figure changes half way, so it takes one line and the other stays free.
+    west = line(aadt=20000, functional=3, coordinates=[[-79.0, LAT], [-78.995, LAT]])
+    east = line(aadt=24000, functional=4, coordinates=[[-78.995, LAT], [-78.99, LAT]])
+    main = way(1, highway="primary", name="Main Street")
+    side = way(2, y=LAT + 0.00012, highway="residential", x0=-78.995)
+    assert te.lookup([main, side], [west, east], {2}) == {}
+
+
+def test_an_implausible_figure_on_a_main_road_is_not_read():
+    assert te.lookup([way(1, highway="primary")], [line(aadt=40)], {1}) == {}
+    assert te.lookup([way(1)], [line(aadt=40)], {1})[1]["aadt"] == 40
+
+
+def test_both_carriageways_take_the_roads_figure_and_marylands_is_marked():
+    ways = [
+        way(1, highway="primary", name="Main Street", oneway="yes"),
+        way(2, y=LAT + 0.00014, highway="primary", name="Main Street", oneway="yes"),
+    ]
+    ways[1].coordinates.reverse()
+    found = te.lookup(ways, [line(name="MAIN ST", state=te.MARYLAND_FIPS)], {1, 2})
+    assert set(found) == {1, 2}
+    assert all(row["maryland"] is True for row in found.values())
+
+
+def test_matching_by_tile_answers_as_matching_at_once_does():
+    # Roads and lines on and across the tiles' edges.
+    ways, rows = [], []
+    for i in range(40):
+        x, y = -79.3 + i * 0.03, LAT + (i % 7) * 0.003 - 0.01
+        ways.append(way(i, y=y, x0=x, x1=x + 0.02, name=f"{i + 1}th Street"))
+        rows.append(line(aadt=1000 + i, coordinates=[[x, y], [x + 0.02, y]], id=f"h{i}"))
+    at_once = te.lookup(ways, rows, set(range(40)))
+    raw = [
+        json.dumps(
+            {"id": r.feature_id, "aadt": r.aadt, "year": r.year, "class": r.functional_class}
+            | {"coordinates": r.coordinates}
+        ).encode()
+        for r in rows
+    ]
+    assert len(at_once) == 40
+    assert te.lookup_by_tile(ways, raw, set(range(40))) == at_once
+    assert te.lookup_by_tile([], raw, set()) == te.lookup_by_tile(ways, [], {1}) == {}
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"motor_vehicle": "no"},
+        {"access": "private"},
+        {"motor_vehicle": "private;delivery"},
+        {"access": "no", "bicycle": "yes"},
+        {"vehicle": "permit"},
+    ],
+)
+def test_a_road_closed_to_the_publics_cars_gets_no_estimate(tags, tmp_path):
+    counted = [way(i, y=LAT + i / 100, name=f"Street {i}") for i in range(30)]
+    ways = [*counted, way(50, **tags), way(51, y=41.0), way(52, y=41.1)]
+    stress = {
+        w.osm_id: SimpleNamespace(volume_aadt=1000 + w.osm_id if w.osm_id < 30 else None)
+        for w in ways
+    }
+    stress[51].rule = "closed to motor traffic (agency)"
+    with gzip.open(tmp_path / hpms.FILE_NAME, "wt") as out:
+        out.write(json.dumps({"id": "h", "aadt": 900, "class": 5, "coordinates": [
+            [-79.0, LAT], [-78.99, LAT]]}) + "\n")  # fmt: skip
+    found = te.make(ways, stress, {}, frozenset(), {}, tmp_path / hpms.FILE_NAME)
+    assert set(found) == {52}
 
 
 def test_a_cross_street_a_ramp_and_another_street_take_nothing():
@@ -117,6 +213,8 @@ def test_a_cross_street_a_ramp_and_another_street_take_nothing():
         ("primary", {}, 7, False),
         ("tertiary", {}, 7, True),
         ("secondary", {}, 4, True),
+        ("residential", {}, 4, False),
+        ("residential", {"name": "Main Street"}, 4, True),
     ],
 )
 def test_a_line_goes_only_to_the_same_sort_of_road(highway, tags, functional, same):
@@ -141,12 +239,26 @@ def test_an_estimate_is_the_median_and_range_of_like_roads():
 def test_too_few_like_roads_make_no_estimate():
     table = te.Table((road(), 1000 + i, f"s{i}", False) for i in range(te.MIN_ROADS - 1))
     assert table.estimate(road()) is None
-    # One street cut into many ways is one road.
-    assert te.Table((road(), 1000, "one", False) for _ in range(99)).estimate(road()) is None
+    # One street cut into many ways is one road, whatever its counts.
+    for counts in ([1000] * 99, range(1000, 1099)):
+        table = te.Table((road(), count, "one", False) for count in counts)
+        assert table.estimate(road()) is None
+    unnamed = [way(i, x0=-79.0 + i / 1000, x1=-78.999 + i / 1000) for i in range(9)]
+    assert len({te.street_of(w, "PA") for w in unnamed}) == 1
     # Another class or a country road never borrows a town collector's.
     table = te.Table((road(), 1000 + i, f"s{i}", False) for i in range(50))
     assert table.estimate(road(highway="residential")) is None
     assert table.estimate(road(urban=False)) is None
+
+
+def test_the_estimate_says_whether_homes_and_jobs_were_used():
+    counted = [(road(homes=20_000, jobs=30_000), 1000 + 100 * i, f"s{i}", False) for i in range(21)]
+    table = te.Table(counted)
+    assert table.estimate(road(homes=20_000, jobs=30_000))["source"] == "census"
+    assert table.estimate(road(homes=1, jobs=1))["source"] == "roads"
+    none = te.Table((road(homes=None, jobs=None), 1000, f"s{i}", False) for i in range(21))
+    # And no range where its two ends are one number.
+    assert none.estimate(road(homes=None, jobs=None)) == {"aadt": 1000, "source": "roads"}
 
 
 def test_a_looser_kind_answers_and_marylands_counts_are_marked():
@@ -168,7 +280,7 @@ def test_make_leaves_counted_roads_and_paths_alone_and_warns_without_the_file(tm
     }
     with caplog.at_level(logging.WARNING):
         found = te.make(ways, stress, {}, frozenset(), {}, tmp_path / hpms.FILE_NAME)
-    assert set(found) == {102} and found[102]["source"] == "census"
+    assert set(found) == {102} and found[102]["source"] == "roads"
     assert "is absent" in caplog.text
 
 
@@ -236,8 +348,24 @@ def test_the_installer_writes_what_the_rebuild_reads(service, tmp_path):
     fetch(service, tmp_path)
     source = tmp_path / "hpms-pa" / "hpms-pa.jsonl.gz"
     install_reference_data.main(["--data-root", str(tmp_path / "data"), "--hpms", str(source)])
-    (found,) = te.load(tmp_path / "data" / "reference" / hpms.FILE_NAME)
+    (raw,) = te.lines_of(tmp_path / "data" / "reference" / hpms.FILE_NAME)
+    found = te.feature(json.loads(raw))
     assert (found.aadt, found.name, found.functional_class) == (1234, "MAIN ST", 5)
+
+
+def test_the_installer_takes_several_states_and_says_each(tmp_path, capsys):
+    flags = []
+    for name, state, route in (("pa", "42", "A"), ("pa-2", "42", "B"), ("wv", "54", "A")):
+        path = tmp_path / f"{name}.jsonl.gz"
+        with gzip.open(path, "wt") as out:
+            out.write(json.dumps(section(route=route, stateid=state)) + "\n")
+        flags += ["--hpms", str(path)]
+    install_reference_data.main(["--data-root", str(tmp_path / "data"), *flags])
+    rows = [json.loads(r) for r in te.lines_of(tmp_path / "data" / "reference" / hpms.FILE_NAME)]
+    assert sorted(r["state"] for r in rows) == [42, 42, 54]
+    assert len({r["id"] for r in rows}) == 3
+    said = capsys.readouterr().out
+    assert "HPMS state 42: 2 lines" in said and "HPMS state 54: 1 lines" in said
 
 
 # --- the road panel --------------------------------------------------------------------------
@@ -256,8 +384,9 @@ def traffic(row):
 def test_the_panel_says_the_estimate_and_that_it_is_one():
     row = panel(aadt=1200, low=400, high=3000, source="census")
     found = traffic(row)
-    assert found["value"] == "Not counted; about 1,200 vehicles a day (usually 400 to 3,000)"
+    assert found["value"] == "Not counted; about 1,200 a day (usually 400 to 3,000)"
     assert found["kind"] == si.ESTIMATED and found["source"] == "Census data and similar roads"
+    assert traffic(panel(aadt=1200, source="roads"))["source"] == "Similar counted roads"
     found = traffic(panel(aadt=506, source="hpms", year=2024, average=True))
     assert found["value"].endswith("(may be an area average)")
     assert found["source"] == "Federal highway data, 2024"
@@ -269,6 +398,12 @@ def test_an_estimate_adds_nothing_to_the_evidence():
     assert si.evidence_grade(with_) == si.evidence_grade(without) == si.INFERRED
     assert si.evidence_of(si.road_facts(with_)) == si.evidence_of(si.road_facts(without))
     assert si.plain_sentence(si.road_facts(with_)) == si.plain_sentence(si.road_facts(without))
+
+
+def test_the_junction_panel_leaves_the_estimate_out_of_what_its_rating_rests_on():
+    row = panel(aadt=1200, source="hpms") | {"stress_tier": 2, "osm_way_id": 1}
+    (found,) = [f for f in junction_facts._road(row, "Main")["facts"] if f["id"] == "traffic"]
+    assert found["value"] == "Not counted"
 
 
 def test_a_count_hides_the_estimate_and_an_older_table_has_none():

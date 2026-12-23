@@ -1165,20 +1165,30 @@ def main(argv: list[str] | None = None) -> int:
     if args.hpms:
         from routemaker import hpms
 
-        def sections():
-            for path in args.hpms:
+        def sections(paths):
+            for path in paths:
                 with gzip.open(path, "rt", encoding="utf-8") as lines:
                     yield from map(json.loads, lines)
 
-        rows = hpms.rows(sections())
+        # One state in memory at a time: a whole state is up to a million sections.
+        by_state: dict[str, list[Path]] = {}
+        for path in args.hpms:
+            first = next(sections([path]), None)
+            if first is None:
+                parser.error(f"{path} holds no section")
+            by_state.setdefault(str(first["stateid"]), []).append(path)
         target = reference / hpms.FILE_NAME
         part = target.with_name(target.name + ".part")
         with gzip.open(part, "wt", encoding="utf-8") as out:
-            for row in rows:
-                out.write(json.dumps(row, separators=(",", ":")) + "\n")
+            for state, paths in sorted(by_state.items()):
+                count = averages = 0
+                for row in hpms.rows(sections(paths)):
+                    out.write(json.dumps(row, separators=(",", ":")) + "\n")
+                    count += 1
+                    averages += row["average"]
+                print(f"HPMS state {state}: {count} lines, {averages} look like area averages")
         part.replace(target)
-        averages = sum(row["average"] for row in rows)
-        print(f"wrote {target}: {len(rows)} HPMS lines, {averages} look like area averages")
+        print(f"wrote {target}: {len(by_state)} states")
 
     if args.rustic_roads or args.scenic_byways:
         # Both sources in one file, written whole: a rerun with one flag replaces the
