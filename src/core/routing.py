@@ -5378,14 +5378,13 @@ def straight_leg(a, b, speed_kmh: float, heights=None) -> dict:
 
 
 def samples_along(a, b, interval_m: float) -> list[tuple[float, float]]:
-    """Points every `interval_m` along the straight line `a`-`b`, its ends included: where a
-    router's leg has its elevations (`elevation_interval`)."""
+    """Points every `interval_m` along the straight line `a`-`b`, and its end: where a router's
+    leg has its elevations (`elevation_interval`) and `grade_profile` places them."""
     metres = haversine(Point(*a), Point(*b))
-    steps = max(1, round(metres / interval_m)) if interval_m else 1
-    return [
-        (a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps)
-        for i in range(steps + 1)
-    ]
+    # A last step under a centimetre is rounding, not a sample of its own.
+    steps = max(1, math.ceil((metres - 0.01) / interval_m)) if interval_m else 1
+    shares = [i * interval_m / metres for i in range(steps)] if steps > 1 else [0.0]
+    return [(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s) for s in [*shares, 1.0]]
 
 
 def _heights(variant: str, line: list, deadline: Deadline) -> list | None:
