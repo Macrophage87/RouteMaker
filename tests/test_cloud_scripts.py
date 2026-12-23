@@ -18,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -28,6 +29,7 @@ SEND = REPO / "scripts" / "cloud" / "send-inputs.sh"
 BOX = REPO / "scripts" / "cloud" / "box-rebuild.sh"
 IMPORT = REPO / "scripts" / "cloud" / "import-result.sh"
 BUILD = "20261011T093012Z"
+OLD_MAP = "20261001T093012Z"
 COMMIT = "a" * 40
 VARIANTS = ("standard", "no-trail", "ebike", "weekend", "offroad", "mtb", "paved", "paved-weekend")
 
@@ -209,7 +211,8 @@ case "$2" in
 esac
 """
 
-FAKE_DOCKER = r"""#!/usr/bin/env bash
+FAKE_DOCKER = (
+    r"""#!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
 [ "$1" = info ] && [ -e "$FAKE_DIR/docker_info_fails" ] && exit 1
 # build_contours.py in GDAL's image (box-extra.sh): it writes contours.pmtiles into the folder
@@ -306,6 +309,10 @@ case "$1" in
       *"localhost:2322/"*)
         printf '%s\n' "${all#*localhost:2322}" >>"$FAKE_DIR/photon-queries.log"
         cat "$FAKE_DIR/photon_answer" 2>/dev/null || echo $PHOTON_PLACE ;;
+      # The map the run was sent, and its table's schema once the box has swapped (box-report.sh).
+      # FAKE_DIR/old_oid: another schema is in live_old (an earlier try's map).
+      *"'live'::regnamespace::oid"*) echo "16500 OLDMAP" ;;
+      *"to_regnamespace('live_old')::oid"*) cat "$FAKE_DIR/old_oid" 2>/dev/null || echo 16500 ;;
       *"SELECT status FROM procrastinate_jobs"*)
         if [ -s "$FAKE_DIR/job_status" ]; then
           head -n1 "$FAKE_DIR/job_status"
@@ -316,6 +323,30 @@ case "$1" in
         [ -e "$FAKE_DIR/fired.log" ] || { echo "1 20261001T070000Z"; exit 0; }
         cat "$FAKE_DIR/builds" 2>/dev/null || echo "1 BUILD" ;;
       *"max(build_id)"*) echo BUILD ;;
+      # The change report's facts, its test routes and its page (the real one makes it).
+      # FAKE_DIR/facts_fails, routes_fails: that part fails; routes_hang: it plans one trip and
+      # goes on for a minute; route_status: the status its one trip ends with.
+      *"manage.py change_report"*)
+        [ -e "$FAKE_DIR/facts_fails" ] && { echo "live_old.segment does not exist" >&2; exit 1; }
+        mkdir -p "$root/rebuild/change-report"
+        home=true; case "$all" in *--old-not-home*) home=false ;; esac
+        echo '{"build": "BUILD", "old_build": "OLDMAP", "graphs": {"standard": true},' \
+          '"old_is_home": '"$home}" \
+          >"$root/rebuild/change-report/facts.json" ;;
+      *"cat >/data/rebuild/change-report/old-routes.json"*)
+        mkdir -p "$root/rebuild/change-report"
+        cat >"$root/rebuild/change-report/old-routes.json" ;;
+      *"route_scorecard.py http"*)
+        [ -e "$FAKE_DIR/routes_fails" ] && exit 1
+        mkdir -p "$root/rebuild/change-report"
+        echo '{"rows": {"mall|default|base": {"trip": "mall", "preset": "default",' \
+          '"variant": "base", "status":' "$(cat "$FAKE_DIR/route_status" 2>/dev/null || echo 200)" \
+          ', "miles": 3.0, "minutes": 20.0}}}' >"$root/rebuild/change-report/routes.json"
+        [ ! -e "$FAKE_DIR/routes_hang" ] || sleep 60 ;;
+      *"-m routemaker.change_report"*)
+        [ -e "$FAKE_DIR/page_fails" ] && exit 1
+        # shellcheck disable=SC2086
+        PYTHONPATH="$REPO/src" python3 $(sed "s|/data/|$root/|g" <<<"${all#*python3 }") ;;
       *"to_regnamespace('live') IS NOT NULL"*) echo t ;;
       *"to_regclass('staging.segment')"*) echo t ;;
       *"to_regnamespace('staging') IS NULL"*)
@@ -381,10 +412,13 @@ case "$1" in
     esac ;;
 esac
 exit 0
-""".replace("BUILD", BUILD).replace(
-    "$PHOTON_PLACE",
-    '\'{"features":[{"geometry":{"coordinates":[-77.03,38.96]},'
-    '"properties":{"name":"Takoma Park"}}]}\'',
+""".replace("BUILD", BUILD)
+    .replace("OLDMAP", OLD_MAP)
+    .replace(
+        "$PHOTON_PLACE",
+        '\'{"features":[{"geometry":{"coordinates":[-77.03,38.96]},'
+        '"properties":{"name":"Takoma Park"}}]}\'',
+    )
 )
 
 FAKE_SUDO = r"""#!/usr/bin/env bash
@@ -1195,6 +1229,17 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
     override = (fake.root / "box" / "build" / "compose.override.yaml").read_text()
     assert "memory: 36G" in override
     assert 'REBUILD_MAX_ATTEMPTS: "2"' in override, "two attempts of the job at most"
+
+
+def test_a_run_new_to_the_box_passes_its_checks_before_anything_is_fetched(fake, home) -> None:
+    """The other tests send from the box's own folder; on a real box no input is there yet."""
+    assert send(fake, home).returncode == 0
+    shutil.rmtree(fake.root / "home" / "cloud-runs")
+
+    done, _ = box(fake, "--preflight-only")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "BOX PREFLIGHT: ALL" in done.stdout
 
 
 def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str, **more: str):
@@ -3076,6 +3121,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         BOX,
         IMPORT,
         REPO / "scripts" / "cloud" / "box-extra.sh",
+        REPO / "scripts" / "cloud" / "box-report.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
     ],
@@ -4096,7 +4142,7 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     ], "only the changed files, with the report and the census"
     assert (
         "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json unshown-notes.jsonl.gz "
-        "after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "change-report.html after-build.tar\n" in (out / "MANIFEST.txt").read_text()
     )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
@@ -4186,7 +4232,8 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
     assert (
         "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
-        "unshown-notes.jsonl.gz after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "unshown-notes.jsonl.gz change-report.html after-build.tar\n"
+        in (out / "MANIFEST.txt").read_text()
     )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
 
@@ -4633,7 +4680,9 @@ def test_census_keeps_its_downloads_in_the_bucket_checksums_last(fake, home, ext
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=cache).returncode == 0
     assert sorted(p.name for p in cache.iterdir()) == sorted([*CENSUS_FILES, "SHA256SUMS"])
     order = [
-        line for line in (fake.dir / "s3-order.log").read_text().splitlines() if "cache/" in line
+        line
+        for line in (fake.dir / "s3-order.log").read_text().splitlines()
+        if "cache/census/" in line
     ]
     assert order[-1].endswith("cache/census/SHA256SUMS"), order
     assert "8 file(s) kept in s3://bucket/rebuild-checkpoints/cache/census" in done.stdout
@@ -5621,3 +5670,312 @@ def test_idle_stop_installs_a_timer_that_survives_a_reboot(idle) -> None:
     )
     calls = (idle.dir / "calls.log").read_text()
     assert "systemctl enable --now routemaker-idle-stop.timer" in calls
+
+
+# --- the change report ---------------------------------------------------------------
+
+
+def report_run(fake, home) -> Path:
+    """A sent run ready to build; the run's folder on the box."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    return fake.root / "home" / "cloud-runs" / "cloud-20261011"
+
+
+ROUTES_CACHE = "bucket/rebuild-checkpoints/cache/test-routes"
+
+
+def test_the_box_makes_the_change_report_and_lists_it_with_its_checksum(fake, home) -> None:
+    report_run(fake, home)
+    kept = fake.bucket / ROUTES_CACHE / f"{OLD_MAP}.json"
+    kept.parent.mkdir(parents=True)
+    row = {"trip": "mall", "preset": "default", "variant": "base", "status": 200}
+    kept.write_text(json.dumps({"rows": {"mall|default|base": {**row, "miles": 2, "minutes": 15}}}))
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    page = (out / "change-report.html").read_text()
+    assert "Union Station to Constitution Gardens, 18th St NW" in page
+    assert "5 min slower" in page, "the old map's kept routes are beside the new"
+    assert "earlier try" not in page
+    assert " change-report.html\n" in (out / "SHA256SUMS").read_text()
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+    extras = re.search(r"^extras=(.*)$", (out / "MANIFEST.txt").read_text(), re.M).group(1)
+    assert "change-report.html" in extras.split()
+    assert (fake.bucket / ROUTES_CACHE / f"{BUILD}.json").exists(), "kept for the next build"
+
+    calls = fake.calls()
+    rename = calls.index("ALTER SCHEMA live RENAME TO staging")
+    routers = "valhalla-standard valhalla-paved valhalla-offroad api"
+    assert calls.index(f"compose up -d --no-deps {routers}") < rename
+    assert calls.index(f"compose rm -sf {routers}") < rename, "gone before the table is renamed"
+    # Neither the page nor the calls that made it name the bucket or the site.
+    assert "bucket" not in page and "example.org" not in page and "http://" not in page
+
+
+def test_the_change_report_says_when_the_old_side_is_an_earlier_try(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "old_oid").write_text("17000\n")
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "earlier try" in (fake.in_bucket("out") / "change-report.html").read_text()
+
+
+def test_without_a_finished_comparison_there_is_still_a_page(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "facts_fails").touch()
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the maps were not compared" in done.stdout
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert "Not fully checked" in page and "Nothing abnormal" not in page
+    assert "The two maps were not compared." in page
+    assert "Union Station to Constitution Gardens" in page, "the test routes are there"
+
+
+def test_test_routes_not_all_reached_are_not_kept_for_the_next_build(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "route_status").write_text("503\n")
+    fuller = fake.bucket / ROUTES_CACHE / f"{BUILD}.json"
+    fuller.parent.mkdir(parents=True)
+    fuller.write_text("an earlier, fuller run")
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (fake.in_bucket("out") / "change-report.html").exists()
+    assert fuller.read_text() == "an earlier, fuller run"
+
+
+def test_a_change_report_that_fails_is_a_warning(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "page_fails").touch()
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no change report from this run" in done.stdout
+    out = fake.in_bucket("out")
+    assert (out / "SHA256SUMS").exists() and not (out / "change-report.html").exists()
+    assert "change-report" not in (out / "MANIFEST.txt").read_text()
+    assert "compose rm -sf valhalla-standard" in fake.calls()
+
+
+def test_a_change_report_script_that_cannot_run_is_a_warning(fake, home) -> None:
+    report_run(fake, home)
+    done, _ = box(fake, CLOUD_BOX_REPORT="/nonexistent")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no change report from this run" in done.stdout
+
+
+def test_a_change_report_without_its_test_routes_is_still_made(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "routes_fails").touch()
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "None were planned" in (fake.in_bucket("out") / "change-report.html").read_text()
+
+
+def report_stub(fake, body: str) -> str:
+    """A box-report.sh of the test's own: its DIR is $3, and --clean is only recorded."""
+    path = fake.root / "stub-report.sh"
+    path.write_text(
+        '#!/usr/bin/env bash\n[ "$1" = --clean ] && { echo "report clean" >>"$FAKE_DIR/calls.log"; '
+        f"exit 0; }}\n{body}\n"
+    )
+    return str(path)
+
+
+def test_as_shipped_the_export_waits_for_the_report_and_no_longer(fake, home) -> None:
+    report_run(fake, home)
+    stub = report_stub(fake, 'sleep 8; echo late >"$3/change-report.html"')
+    began = time.monotonic()
+    done, _ = box(fake, CLOUD_BOX_REPORT=stub)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for the change report, 1800 s at most" in done.stdout
+    assert (fake.in_bucket("out") / "change-report.html").read_text() == "late\n"
+    assert time.monotonic() - began < 50
+
+
+def test_a_report_that_will_not_stop_is_killed_whole_and_cleared_after(fake, home) -> None:
+    report_run(fake, home)
+    stub = report_stub(
+        fake,
+        "trap '' TERM\nset -m\nsleep 300 & echo $! >\"$FAKE_DIR/child\"\n"
+        'echo half >"$3/change-report.html"\nwhile :; do sleep 1; done',
+    )
+    done, _ = box(fake, CLOUD_BOX_REPORT=stub, CLOUD_REPORT_WAIT_S="1", CLOUD_REPORT_GRACE_S="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert gone(int((fake.dir / "child").read_text())), "its child in another process group too"
+    calls = fake.calls()
+    assert calls.index("report clean") < calls.index("ALTER SCHEMA live RENAME TO staging")
+    assert (fake.in_bucket("out") / "change-report.html").read_text() == "half\n"
+
+
+@pytest.mark.parametrize("same_build", [True, False])
+def test_a_rerun_leaves_the_lock_of_a_report_still_running(fake, home, same_build) -> None:
+    """The same build's report is kept and waited for; another build's is stopped first."""
+    run = report_run(fake, home)
+    folder = run / "report"
+    folder.mkdir(parents=True)
+    lock = folder / ".lock"
+    made_for = BUILD if same_build else OLD_MAP
+    earlier = subprocess.Popen(
+        [
+            "bash",
+            "-c",
+            f'exec 8>>"$1/.lock"; flock 8; echo "$$ {made_for}" >"$1/.lock"; '
+            'for i in $(seq 100); do sleep 0.1; done 8>&-; echo earlier >"$1/change-report.html"',
+            "earlier",
+            str(folder),
+        ],
+        start_new_session=True,
+    )
+    # Collected as it ends, as init does for one whose parent is gone.
+    threading.Thread(target=earlier.wait, daemon=True).start()
+    try:
+        until = time.monotonic() + 10
+        while not (lock.exists() and lock.read_text()) and time.monotonic() < until:
+            time.sleep(0.05)
+        inode = lock.stat().st_ino
+        done, _ = box(fake)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert lock.stat().st_ino == inode, "the lock file is the one that was held"
+        page = (fake.in_bucket("out") / "change-report.html").read_text()
+        assert (page == "earlier\n") is same_build
+        assert ("manage.py change_report" in fake.calls()) is not same_build
+        assert earlier.wait(timeout=10) == (0 if same_build else -signal.SIGTERM)
+    finally:
+        if earlier.poll() is None:
+            os.killpg(earlier.pid, signal.SIGKILL)
+            earlier.wait()
+
+
+def gone(pid: int) -> bool:
+    """Whether a process has ended (a zombie nobody has collected yet counts)."""
+    until = time.monotonic() + 5
+    while time.monotonic() < until:
+        try:
+            if Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                return True
+        except FileNotFoundError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+# A rebuild container for box-report.sh alone. As with the real one, a command run by `exec` is
+# not docker's child: killing the client leaves it running.
+CONTAINER_DOCKER = r"""#!/usr/bin/env bash
+shift
+case "$1" in
+  up) touch "$FAKE_DIR/routers"; echo up >>"$FAKE_DIR/calls.log" ;;
+  rm) rm -f "$FAKE_DIR/routers"; echo rm >>"$FAKE_DIR/calls.log" ;;
+  exec)
+    shift
+    while :; do case "$1" in -T) shift ;; -e) export "$2"; shift 2 ;; *) break ;; esac; done
+    shift
+    cd "$FAKE_DIR/app"
+    PATH="$FAKE_DIR/app:$PATH" setsid "${@//\/data\//$FAKE_DIR/data/}" <&0 & wait $! ;;
+esac
+"""
+# In place of its programs: the comparison and the test routes note their pid and go on for
+# five minutes; the real page.
+CONTAINER_PYTHON = r"""#!/usr/bin/env bash
+case "$*" in
+  *route_scorecard.py*) echo $$ >"$FAKE_DIR/routes.at"; exec sleep 300 ;;
+  *routemaker.change_report*) PYTHONPATH="$REPO/src" exec "$REAL_PYTHON" "$@" ;;
+esac
+"""
+CONTAINER_MANAGE = r"""#!/usr/bin/env bash
+echo $$ >"$FAKE_DIR/facts.at"; exec sleep 300
+"""
+
+
+@pytest.mark.parametrize("killed", [False, True])
+def test_stopping_the_report_stops_what_it_started_in_the_container(fake, killed) -> None:
+    """On a TERM by itself; after a KILL, by --clean."""
+    app = fake.dir / "app"
+    (fake.dir / "data" / "rebuild").mkdir(parents=True)
+    app.mkdir()
+    docker = fake.root / "container-docker"
+    for path, body in (
+        (docker, CONTAINER_DOCKER),
+        (app / "python3", CONTAINER_PYTHON),
+        (app / "manage.py", CONTAINER_MANAGE),
+    ):
+        path.write_text(body)
+        path.chmod(0o755)
+    script = str(REPO / "scripts" / "cloud" / "box-report.sh")
+    folder = fake.root / "report"
+    env = {**fake.env, "CLOUD_DOCKER": str(docker), "REAL_PYTHON": sys.executable}
+    report = subprocess.Popen(
+        ["bash", script, str(fake.root), str(fake.dir / "data"), str(folder), "s3://bucket/kept"]
+        + [BUILD, OLD_MAP, "1"],
+        env=env,
+        start_new_session=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    marks = [fake.dir / "facts.at", fake.dir / "routes.at"]
+    inside: list[int] = []
+    try:
+        until = time.monotonic() + 20
+        while not all(m.exists() and m.read_text() for m in marks) and time.monotonic() < until:
+            time.sleep(0.05)
+        inside = [int(m.read_text()) for m in marks]
+        assert (fake.dir / "routers").exists()
+        if killed:
+            subprocess.run(["pkill", "-KILL", "-s", str(report.pid)], check=True)
+            report.wait(timeout=10)
+            clean = subprocess.run(["bash", script, "--clean", str(fake.root)], env=env, timeout=40)
+            assert clean.returncode == 0
+        else:
+            report.terminate()
+            report.wait(timeout=40)
+            page = (folder / "change-report.html").read_text()
+            assert "Not fully checked" in page and "The two maps were not compared." in page
+        assert all(gone(pid) for pid in inside)
+        assert not (fake.dir / "routers").exists()
+        assert not (fake.bucket / "bucket" / "kept" / f"{BUILD}.json").exists()
+    finally:
+        for pid in (report.pid, *inside):
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        report.wait()
+
+
+def test_past_the_wait_the_page_is_made_from_the_routes_planned(fake, home) -> None:
+    """The routes would go on for a minute."""
+    report_run(fake, home)
+    (fake.dir / "routes_hang").touch()
+    began = time.monotonic()
+    done, _ = box(fake, CLOUD_REPORT_WAIT_S="3")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert time.monotonic() - began < 30
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert "Union Station to Constitution Gardens" in page
+    assert (
+        "out of time"
+        in (fake.root / "home/cloud-runs/cloud-20261011/report/report.log").read_text()
+    )
+
+
+def test_a_resumed_run_keeps_a_finished_change_report(fake, home) -> None:
+    run = report_run(fake, home)
+    (fake.dir / "staging_absent").write_text("f\n")  # the export stops after the report
+    done, _ = box(fake)
+    assert done.returncode != 0
+    assert (run / "state" / "report.done").exists()
+    made = (run / "report" / "change-report.html").read_text()
+    asked = fake.calls().count("manage.py change_report")
+    assert asked == 1
+    (fake.dir / "staging_absent").unlink()
+    (fake.dir / "powered_off").unlink(missing_ok=True)
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert fake.calls().count("manage.py change_report") == asked, "not made again"
+    assert (fake.in_bucket("out") / "change-report.html").read_text() == made

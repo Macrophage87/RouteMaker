@@ -71,6 +71,7 @@ Contents:
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
 - [DDOT bus lanes](#ddot-bus-lanes)
+- [Traffic estimates (HPMS)](#traffic-estimates-hpms)
 - [DC pavement condition (DC-PCI)](#dc-pavement-condition-dc-pci)
 - [Agency traffic signals (signals.json)](#agency-traffic-signals-signalsjson)
 - [Flashing beacons (no rebuild)](#flashing-beacons-no-rebuild)
@@ -7354,6 +7355,35 @@ raters only (`pipeline.bus_lanes`): no level, price or graph tag reads them. To 
    `... ddot-bus-lanes.json is absent, so DDOT's bus lanes are not read`, and nothing else
    changes. The road panel's "Bus lane" line appears once the rebuilt table is live.
 
+## Traffic estimates (HPMS)
+
+A road no agency counted gets a labeled estimate for the road panel and the raters
+(`pipeline.traffic_estimates`; docs/SOURCES.md, "HPMS traffic figures (FHWA)"): the federal HPMS
+figure where one matches, else one from Census homes and jobs and counted roads like it. No level,
+price or graph tag reads it. The Census part needs `--census` on the box or an installed
+`setting.json`; without either the estimate comes from like roads alone and says so. To install HPMS:
+
+1. On the host, one run per state of the areas built (whole states; `--bbox=W,S,E,N` cuts one down):
+
+   ```
+   for s in DC MD VA WV PA DE FL; do python3 scripts/fetch_hpms.py --state $s --out-dir ~/rmdata/datasets; done
+   ```
+
+   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below.
+2. In the rebuild container, every state in one run (a rerun replaces the whole file, so check the
+   line it prints for each state):
+   `python scripts/install_reference_data.py --data-root /data --hpms
+   /data/reference/inputs/hpms-dc/hpms-dc.jsonl.gz --hpms ...`. It holds one state at a time:
+   two million made-up sections took 0.6 GB and 86 s (2026-12-23).
+3. The cloud box needs nothing more: `send-inputs.sh` sends the whole reference folder.
+4. The rebuild logs `traffic estimates: N roads with no count: N from HPMS (...), N from like
+   roads and the Census, N from like roads alone, N with none`. Without the file it warns and uses
+   the rest alone. An error leaves roads "Not counted" and the build goes on; running out of memory
+   would still stop it, so the lines are matched one half-degree tile at a time.
+   Measured on made-up maps of repeated DC-area roads (2026-12-23): 208,000 roads added 0.5 GB and
+   105 s on one worker; 624,000 added 1.4 GB and 139 s on four. Not yet measured on a real build;
+   by those, 2.5 million roads would add about 3 GB.
+
 ## DC pavement condition (DC-PCI)
 
 DDOT's Pavement Condition Index is the smoothness reading of District streets from
@@ -11200,6 +11230,39 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `proposed` (`unshown-notes.jsonl.gz`; changing those is the owner's decision). All go home in
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
+
+### The change report from the box
+
+Every run writes `out/change-report.html`: the old map against the new one in one file, to read on
+a phone (the owner, 2026-12-23: ordinary rebuilds are approved from a report with test routes). It
+approves nothing; how a map is approved and goes live is unchanged.
+
+- **What it shows:** a verdict from plain checks with the abnormal ones first, miles by stress
+  level, the biggest changes by road name with a map link, the test routes, and the home PC's own
+  county report, folded. Miles found in only one map are shown on their own. Every limit is our
+  default, unmeasured (`src/routemaker/change_report.py`).
+- **Not fully checked:** a part that was not finished (the comparison, a test route not reached or
+  answered as busy, a route with no old one beside it) is named, and the page is then never worded
+  as a pass. With no comparison at all there is still a page, which says so.
+- **How:** `scripts/cloud/box-report.sh`, in the background beside the after and beta steps, while
+  the new map is `live` and the old one `live_old`. `manage.py change_report` compares them with
+  Review's rebuild list and `core.stress_changes`; then three routers and the api, with no port
+  published, plan the scorecard's 38 trips (`docs/SCORECARD.md`; no stability or contrast plans).
+- **Old test routes:** the old graphs are not on the box. Each build's answers are kept in
+  `s3://<bucket>/rebuild-checkpoints/cache/test-routes/<build>.json`, and a report reads the file
+  of the map its build was sent. Only a run that reached every trip is kept. None is there for a map
+  built before this, or past the bucket's 14-day rule; the page then shows the new routes alone.
+  Each side is planned by its own build's app version, so a routing change shows too.
+- **"Old" is the PC's live map at the send**, not the beta's: where the PC has skipped a swap, the
+  change riders would see differs.
+- **The export waits for it** for 30 minutes at most (`CLOUD_REPORT_WAIT_S`, 1800 seconds; our
+  default, unmeasured), and goes on as soon as it is done. Past that it is stopped, with a minute to
+  make its page from what it has; its commands in the rebuild container and its routers are cleared
+  after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a
+  WARNING with the end of `~/cloud-runs/<run>/report/report.log`, and that log says how long each
+  half took. A command run again while its report is still being made keeps that report.
+- **Private:** it reads the two segment schemas and `reference/counties.geojson`, never riders'
+  suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
 
 ### Notes for the noteless ratings on the box
 

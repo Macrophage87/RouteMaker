@@ -141,6 +141,7 @@ STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
 # a stop sign.
 CALM_MILES = {"default_lts4": (13, 16), "stop_lts4": 0.76}
 
+
 @cache
 def calm_range(name: str, carrying: str | None) -> tuple[tuple[float, float], tuple[float, float]]:
     """Calm miles a mile of LTS 3 and of LTS 4 at the ride type's starting slider, (low, high):
