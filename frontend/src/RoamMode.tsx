@@ -141,6 +141,7 @@ export function RoamMode({
   water,
   food,
   repair = noPlaces,
+  campsites = noPlaces,
   geocode = noSearch,
   onView,
   onLettered = () => undefined,
@@ -169,9 +170,11 @@ export function RoamMode({
   preset: PresetId;
   dials: Dials;
   water: () => Promise<WaterPoint[] | null>;
-  food: () => Promise<FoodPlace[] | null>;
+  food: (from: LonLat, query: string) => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
+  /** The campsites (lib/campsites.ts loadCampsitePlaces): fetched as this opens, so the service worker keeps them for a detour with no signal. */
+  campsites?: () => Promise<NearestPlace[] | null>;
   /** The place search, through the page's one geocoding gate; for Detour's search box. */
   geocode?: DetourDeps["geocode"];
   /** The rider, for the map's arrow, accuracy circle and follow camera. */
@@ -493,6 +496,9 @@ export function RoamMode({
     if (back) back.focus();
     else detourHeading.current?.focus();
   }, [detourOpen]);
+  useEffect(() => {
+    void campsites();
+  }, [campsites]);
   const [detourStatus, setDetourStatus] = useState("");
   const [found, setFound] = useState<DetourFound | null>(null);
   const [query, setQuery] = useState("");
@@ -505,9 +511,9 @@ export function RoamMode({
       gone.current = true;
     };
   }, []);
-  const sayDetour = (text: string) => {
+  const sayDetour = (text: string, shown = text) => {
     if (gone.current) return;
-    setDetourStatus(text);
+    setDetourStatus(shown);
     say(text);
   };
   const find = async (ask: DetourAsk) => {
@@ -530,6 +536,7 @@ export function RoamMode({
           water,
           food,
           repair,
+          campsites,
           geocode,
           request: (from: LonLat, places: readonly NearestPlace[]) => requestNearest(from, places, preset, { ...dials, loop: false }),
         },
@@ -537,7 +544,7 @@ export function RoamMode({
       );
       if (gone.current) return;
       if (outcome.found) setFound(outcome.found);
-      sayDetour(outcome.said);
+      sayDetour(outcome.said, outcome.shown);
     } finally {
       busy.current = false;
     }
@@ -944,6 +951,13 @@ export function RoamMode({
                             letter is its pin's on the map. */}
                         <span id={`${detourId}-place-${i}`}>
                           <strong aria-hidden="true">{placeLetter(i)}.</strong> {nearbyShort(item)}
+                          {/* A campsite's facts are what a tired rider chooses by. */}
+                          {found.kind === "camp" && (
+                            <>
+                              <br />
+                              {item.place.details.join(" ")}
+                            </>
+                          )}
                         </span>
                         <span className="actions">
                           <button type="button" className="secondary" aria-label={detourShowName(item, i)} onClick={() => showFound(item, i)}>

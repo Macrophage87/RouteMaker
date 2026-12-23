@@ -232,12 +232,8 @@ import tidesUrl from "./tide-data/tides.json?url&no-inline";
 import { beachAlongRoute, beachNote, loadBeaches, type BeachData } from "./lib/beaches.ts";
 import { loadTides, lowTidesOn, nearestStation, type TideData } from "./lib/tides.ts";
 import { climbShown, climbsAlongRoute, readClimbsFrom, readClimbsOn, saveClimbsFrom, saveClimbsOn, type Climb, type ClimbCategory } from "./lib/climbs.ts";
-import { useClimbsData } from "./lib/climbsData.ts";
 import { climbEndName, climbEnds, climbNearSpot, rideClimbEdit } from "./lib/climbCard.ts";
-// A committed snapshot, deliberately (review CH-7): `manage.py build_climbs` on the build host writes it
-// after a rebuild, and the file is copied here and committed. `no-inline`: an inlined data: URL is
-// refused by the edge's connect-src 'self' (Caddyfile), so it stays its own hashed file under /assets/.
-import climbsUrl from "./climb-data/climbs.json?url&no-inline";
+import { useClimbs } from "./app/useClimbs.ts";
 import {
   FOOD_NOT_LOADED,
   FOOD_PAGE,
@@ -246,7 +242,6 @@ import {
   foodMoreSaid,
   routeForDetour,
   type RouteForDetour,
-  searchFood,
   type Bounds,
   type FoodPlace,
   type FoodResult,
@@ -254,11 +249,10 @@ import {
 } from "./lib/food.ts";
 import { FoodFinder, foodRowsShown } from "./lib/foodFinder.ts";
 import { GROCERY_HEADING, GROCERY_LOOKING, GROCERY_QUERY, GROCERY_UNAVAILABLE, groceryFoundSaid, groceryResults, isGroceryQuery, type GroceryFrom } from "./lib/grocery.ts";
-// food.json is loaded once for the page by app/foodData.ts.
-import { sharedFood } from "./app/foodData.ts";
-// places.json is a few bytes until scripts/build_places.py fills it. `no-inline`, as climbs.json: an
+import { findFood, foodNear, foodWithin, type FoodFound } from "./app/foodData.ts";
+// places.json is a few bytes until scripts/build_places.py fills it. `no-inline`: an
 // inlined data: URL is refused by the edge's connect-src 'self'. Its own hashed file under
-// /assets/ also lets the service worker leave it out of the precache (swCore.mjs LAZY_ASSET).
+// /assets/, which the service worker precaches (sw/swCore.mjs: not a LAZY_ASSET).
 import placesUrl from "./amenity-data/places.json?url&no-inline";
 import campsitesUrl from "./amenity-data/campsites.json?url&no-inline";
 // trail-miles.json too, until scripts/build_trail_miles.py fills it; precached (not LAZY_ASSET), as a ride's
@@ -273,7 +267,7 @@ import { FoodOverlay, PlacesOverlay, PlacesSheet, RepairSheet, RepairStandsOverl
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
-import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
+import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, SPOT_NEAR_M, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
 import { useSpotPins } from "./app/spotPins.ts";
 import { RacksOverlay, useRackPins } from "./app/rackOverlay.ts";
 import { RACK_AT_M, endAtRackSaid, endAtRackText, endWasPicked, nextRack, nextRackText, pickedAfterMove, pickedAfterPick, rackAt, rackRunAfter, rackWords, type RackRun, loadBikeParking, rackOffer, rackPlaceName, rackPoint, racksNear, rideToRackText, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
@@ -284,6 +278,8 @@ import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
 // The Campsites layer: loaded the first time its switch is on.
 const CampsitesOverlay = later(() => import("./app/CampsitesOverlay.ts").then((m) => m.CampsitesOverlay));
+// The same file for a ride's or Roam's Detour, with the layer off too: each fetches it as it opens.
+const loadCampsitesToRide = () => import("./lib/campsites.ts").then((m) => m.loadCampsitePlaces(campsitesUrl)).catch(() => null);
 // A survey spot's card: loaded when a spot first opens (the first-load budget), then kept mounted by <Once>.
 const SurveyCard = later(() => import("./SurveyCard.tsx").then((m) => m.SurveyCard));
 import { loadSurveyMine, spotsNear, spotsPassed, readSurveyLayer, saveSurveyLayer, surveyCountText, surveyRun, surveyRunNext, surveyRunProgress, SURVEY_SIGN_IN, SURVEY_UNAVAILABLE, type SurveyMine, type SurveyRun, type SurveySpot } from "./lib/surveySpots.ts";
@@ -304,7 +300,7 @@ import {
 import { AppStatusBar, useAppStatus, useServerStatusLine } from "./InstallableApp.tsx";
 import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.ts";
 import { installedApp } from "./lib/installedApp.ts";
-import { keepLastRide, keepRoute, keptAnswerFor, sweepKept } from "./lib/offlineKeep.ts";
+import { keepLastRide, keepRoute, keptAnswerFor, keptRoutesSquares, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 // Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
 const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
@@ -724,7 +720,7 @@ export function App() {
     void import("./lib/regionPack.ts").then(
       (m) => {
         if (!live) return;
-        stop = m.watchPackUpdates(window);
+        stop = m.watchPackUpdates(window, keptRoutesSquares);
         const read = () => setPackOutOfDate(m.packOffer() !== null);
         stopOffer = m.onPackOffer(read);
         read();
@@ -1091,8 +1087,7 @@ export function App() {
   // Bumped by each Repair, Sights or Places to see press, so the list is from where the rider is then.
   const [placesAsked, setPlacesAsked] = useState(0);
   // The Climbs layer (lib/climbs.ts; 454): off until turned on, kept on this device; the data is
-  // fetched the first time it is shown. An empty file (before the build host has measured any) is
-  // "empty", not "unavailable".
+  // app/useClimbs.ts's.
   const [climbsOn, setClimbsOnState] = useState<boolean>(() => readClimbsOn());
   const changeClimbsOn = (on: boolean) => {
     setClimbsOnState(on);
@@ -1107,8 +1102,6 @@ export function App() {
     setClimbsFromState(from);
     saveClimbsFrom(from);
   };
-  // Loaded when the layer is turned on, let go a while after it is turned off (lib/climbsData.ts).
-  const { status: climbsStatus, data: climbsData } = useClimbsData(climbsOn, climbsUrl);
   // Whether the grey coverage mask is on the map, and whether the stress tiles
   // carry bike-facility data; each legend line is shown only when it is true.
   const [coverageShown, setCoverageShown] = useState(false);
@@ -1123,8 +1116,6 @@ export function App() {
   const massMap = isMassRide(preset) && capacityTiles;
   // The Intervals layer draws in Go and Plan (the owner, 2026-11-18: yes to Go, for a training ride out now), off the Mass Ride map.
   const intervalsShown = intervalsOn && !massMap;
-  const intervals = useIntervals(intervalsShown);
-  const intervalsDrawn = useMemo(() => (intervals.data ? intervalsAtLeast(intervals.data, intervalsMinutes) : null), [intervals.data, intervalsMinutes]);
   // The approved rider-marked hazards (FOLLOWUP-MASSRIDE-MAP part 3; lib/massHazards.ts): asked for when
   // the Mass Ride map shows, and again after an admin approves one; never shown on another ride type (325).
   const [hazards, setHazards] = useState<HazardCollection | null>(null);
@@ -5984,8 +5975,6 @@ export function App() {
   };
   const roamingNow = useRef(roaming);
   roamingNow.current = roaming;
-  // Find food's file, loaded once (shared with the Food sheet's search); a load that failed is asked again next time.
-  const ensureFood = useCallback(() => sharedFood(), []);
   // Open Reports on the summary, while 311 problems are still to report: closed as Done closes it, then Reports opens
   // with the focus on its heading. Back goes to Plan's Start ride, or Go's Menu (Go's plan is emptied, as Done empties
   // it, without the clear's move of the focus to Where to?).
@@ -6367,17 +6356,20 @@ export function App() {
         : null,
     [waterData, waterPrefs, shown],
   );
+  const intervals = useIntervals(getMap, intervalsShown);
+  const intervalsDrawn = useMemo(() => (intervals.data ? intervalsAtLeast(intervals.data, intervalsMinutes) : null), [intervals.data, intervalsMinutes]);
+  const climbs = useClimbs(getMap, climbsOn, climbsFrom, shown?.geometry.coordinates ?? null, roadInfo?.point ?? null);
   // The Climbs layer in words: the climbs the route rides, in riding order.
   const climbsAlong = useMemo(
     () =>
-      climbsOn && climbsData && shown
-        ? climbsAlongRoute(shown.geometry.coordinates, climbsData).filter((item) => climbShown(item.climb, climbsFrom, hidingBusyClimbs, trailClimbsShown))
+      climbs.byRoute && shown
+        ? climbsAlongRoute(shown.geometry.coordinates, climbs.byRoute).filter((item) => climbShown(item.climb, climbsFrom, hidingBusyClimbs, trailClimbsShown))
         : null,
-    [climbsOn, climbsData, shown, climbsFrom, hidingBusyClimbs, trailClimbsShown],
+    [climbs.byRoute, shown, climbsFrom, hidingBusyClimbs, trailClimbsShown],
   );
   // Find food (lib/food.ts; FOOD-SEARCH, owner 2026-10-11): a map search by cuisine or name (blank for all
-  // food), near the rider (the whole area, the default) or in the map's view. The places file is fetched on
-  // the first search. The results are worked out again when the route changes, so each detour is off the
+  // food), near the rider (the whole area, the default) or in the map's view. A search loads the map's squares
+  // it needs (app/foodData.ts). The results are worked out again when the route changes, so each detour is off the
   // route shown (and the list is sorted by it); without a route, by distance from the rider's location where
   // the app has one (the owner, 2026-10-18), else from the map's center where the search was made.
   const [foodQuery, setFoodQuery] = useState("");
@@ -6389,8 +6381,7 @@ export function App() {
   // Search this area once the rider has moved the map.
   const [foodPinsKept, setFoodPinsKept] = useState(false);
   const foodListKept = useRef(false);
-  const [foodAsked, setFoodAsked] = useState<{ query: string; scope: FoodScope; bounds: Bounds | null; centre: LonLat; fromRider: boolean } | null>(null);
-  const [foodPlaces, setFoodPlaces] = useState<FoodPlace[] | null>(null);
+  const [foodAsked, setFoodAsked] = useState<{ query: string; scope: FoodScope; bounds: Bounds | null; centre: LonLat; fromRider: boolean; n: number } | null>(null);
   const [foodCount, setFoodCount] = useState(FOOD_PAGE);
   const [foodBusy, setFoodBusy] = useState(false);
   const [foodStatus, setFoodStatus] = useState("");
@@ -6409,28 +6400,50 @@ export function App() {
   useEffect(() => {
     setNearestList((list) => (list?.items[0]?.detour ? null : list));
   }, [foodRoute]);
-  const foodAll = useMemo(
-    () => (foodAsked && foodPlaces ? searchFood(foodPlaces, { ...foodAsked, route: foodRoute }) : null),
-    [foodAsked, foodPlaces, foodRoute],
-  );
+  const foodSearch = useMemo(() => foodAsked && { ...foodAsked, route: foodRoute }, [foodAsked, foodRoute]);
+  const [foodFound, setFoodFound] = useState<(FoodFound & { search: typeof foodSearch }) | null>(null);
+  const foodAll = foodFound?.results ?? null;
   // The Grocery chip's stores (lib/grocery.ts), listed in place of the places to eat until the next search.
   const [grocery, setGrocery] = useState<FoodResult[] | null>(null);
   const groceryShown = useRef(false);
   groceryShown.current = grocery !== null;
   const foodPage = useMemo(() => foodAll?.slice(0, foodCount) ?? null, [foodAll, foodCount]);
   const foodResults = grocery ?? foodPage;
-  const foodRecentred = useRef(false);
+  // The latest search wins: a chip tapped while the opening search is still loading is not lost.
+  const foodSeq = useRef(0);
+  // The search (its `n`) and the route the status line last spoke for: not said again for Show more, or for the same
+  // words from where the rider is now.
+  const foodSaid = useRef<{ n: number; route: RouteForDetour | null } | null>(null);
   useEffect(() => {
-    // The stores' own words stand while they are listed.
-    if (groceryShown.current) return;
-    if (foodRecentred.current) {
-      foodRecentred.current = false;
-      return;
-    }
-    // The rows shown are the page's first few until its Show more (lib/foodFinder.ts foodRowsShown), so that is the count said.
-    if (foodAll && foodAsked) sayFood(foodFoundSaid(foodAsked.query, foodAsked.scope, foodAll.length, foodRowsShown(Math.min(foodCount, foodAll.length), false), foodRoute !== null, foodAsked.fromRider));
-    // Said for a new search or a new route, not for Show more (which says its own words).
-  }, [foodAll]);
+    if (!foodSearch) return;
+    // The next page's too, so Show more has them.
+    const want = foodCount + FOOD_PAGE;
+    const more = foodFound?.search === foodSearch;
+    if (more && (foodFound.total === foodFound.results.length || foodFound.results.length >= want)) return;
+    let off = false;
+    void findFood(foodSearch, want).then((found) => {
+      if (off) return;
+      if (foodSeq.current === foodSearch.n) setFoodBusy(false);
+      if (!found || found.empty) {
+        if (more) return;
+        setFoodFound(null);
+        if (!groceryShown.current) sayFood(found ? NO_FOOD_DATA : FOOD_NOT_LOADED);
+        return;
+      }
+      setFoodFound({ ...found, search: foodSearch });
+      const { n, route } = foodSearch;
+      // The stores' own words stand while they are listed.
+      if (groceryShown.current || (foodSaid.current?.n === n && foodSaid.current.route === route)) return;
+      foodSaid.current = { n, route };
+      // The rows shown are the page's first few until its Show more (lib/foodFinder.ts foodRowsShown), so that is the count said.
+      sayFood(foodFoundSaid(foodSearch.query, foodSearch.scope, found.total, foodRowsShown(Math.min(foodCount, found.results.length), false), route !== null, foodSearch.fromRider));
+    });
+    return () => {
+      off = true;
+    };
+    // `foodFound` is what this effect sets.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foodSearch, foodCount]);
   // A list "near you" is from where the rider is now, not where the app last looked (the owner, 2026-10-18: "I was
   // trying to find food when there was no route yet" and the location did not update). Where the app already has a
   // location, an opening or a search shows its list from it at once and asks once more (one look-up, never a watch:
@@ -6457,8 +6470,6 @@ export function App() {
   };
   // Only with no route (a route's lists go by least detour off it) and outside a ride (whose watch has the location).
   const freshWanted = () => nearestRoute.current === null && !ridingNow.current;
-  // The latest search wins: a chip tapped while the opening search is still loading the file is not lost.
-  const foodSeq = useRef(0);
   const searchFoodNow = async (asked?: string, scope: FoodScope = foodScope) => {
     const seq = ++foodSeq.current;
     const query = asked ?? foodQuery;
@@ -6470,23 +6481,11 @@ export function App() {
     }
     setGrocery(null);
     setFoodBusy(true);
-    const places = await sharedFood();
-    if (seq !== foodSeq.current) return;
-    setFoodBusy(false);
-    if (!places) {
-      sayFood(FOOD_NOT_LOADED);
-      return;
-    }
-    if (places.length === 0) {
-      sayFood(NO_FOOD_DATA);
-      return;
-    }
     const map = mapRef.current;
     const b = map?.getBounds();
     const c = map?.getCenter();
     // From the rider where the app has a location (Go's fix, or the GPS dot), as the place sheets do.
     const fix = lastHere();
-    setFoodPlaces(places);
     setFoodCount(FOOD_PAGE);
     setFoodAsked({
       query,
@@ -6494,6 +6493,7 @@ export function App() {
       bounds: b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : null,
       centre: fix ?? (c ? [c.lng, c.lat] : [(COVERAGE_BBOX[0] + COVERAGE_BBOX[2]) / 2, (COVERAGE_BBOX[1] + COVERAGE_BBOX[3]) / 2]),
       fromRider: fix !== null,
+      n: seq,
     });
     // Near you: the list again from where the rider is now, once the look-up answers (whichever search asked it: a
     // second one while it is under way finds the gate busy and is answered by the first's).
@@ -6502,8 +6502,7 @@ export function App() {
     if (!now || haversineM(now, fix) < MOVED_M || viewNow.current !== "food") return;
     setFoodAsked((asked) => {
       if (asked?.scope !== "near" || !asked.fromRider) return asked;
-      // The same words as the list just said: shown again, not said again (foodRecentred).
-      foodRecentred.current = true;
+      // The same `n`: shown again, not said again (foodSaid).
       return { ...asked, centre: now };
     });
   };
@@ -6837,19 +6836,24 @@ export function App() {
   // all on the map so you can select them", "For restaurants and the like, label them"): the places the map already
   // has, loaded the first time a card opens, the nearest few as labelled pins (app/spotPins.ts) while it is open.
   const spotOpen = goSpot !== null && mode === "go" && !onBike;
-  const [spotFood, setSpotFood] = useState<FoodPlace[] | "unavailable" | null>(null);
+  const [spotFood, setSpotFood] = useState<{ at: LonLat; places: FoodPlace[] } | null>(null);
   useEffect(() => {
     if (!spotOpen) return;
     void ensureWater();
     void ensureRepair();
     void ensureRacks();
     ensurePlaces();
-    if (spotFood === null || spotFood === "unavailable") void ensureFood().then((data) => setSpotFood(data ?? "unavailable"));
+    const at = goSpot!.point;
+    let off = false;
+    void foodWithin(at, SPOT_NEAR_M).then((places) => off || setSpotFood({ at, places: places ?? [] }));
+    return () => {
+      off = true;
+    };
   }, [spotOpen, goSpot]); // eslint-disable-line react-hooks/exhaustive-deps
   const spotSources = useMemo(
     () => [
       ...(waterData ? waterSpotPlaces(waterData) : []),
-      ...(Array.isArray(spotFood) ? foodSpotPlaces(spotFood) : []),
+      ...(spotFood ? foodSpotPlaces(spotFood.places) : []),
       ...(Array.isArray(repairData) ? repairSpotPlaces(repairData) : []),
       ...(Array.isArray(placesData) ? sightSpotPlaces(placesData) : []),
       ...metroSpotPlaces(RAIL_STATIONS, railClosedReason),
@@ -6857,7 +6861,7 @@ export function App() {
     [waterData, spotFood, repairData, placesData, railClosedReason],
   );
   // Each source in, or failed (a failed one is left out rather than holding the list).
-  const spotReady = (waterData !== null || waterStatus === "unavailable") && spotFood !== null && repairData !== null && placesData !== null;
+  const spotReady = (waterData !== null || waterStatus === "unavailable") && spotFood !== null && spotFood.at === goSpot?.point && repairData !== null && placesData !== null;
   // The places, then the racks near the spot (Stephen, 2026-11-01: "show the nearby racks"), each a pin; the racks
   // join the list when their file is in, rather than holding it.
   const spotRows = useMemo(
@@ -6993,16 +6997,17 @@ export function App() {
       busy={foodBusy}
       status={foodStatus}
       results={foodResults}
-      total={grocery ? grocery.length : (foodAll?.length ?? 0)}
+      searchNumber={grocery ? undefined : foodFound?.search?.n}
+      total={grocery ? grocery.length : (foodFound?.total ?? foodAll?.length ?? 0)}
       heading={grocery ? GROCERY_HEADING : undefined}
       onMore={() => {
         if (grocery || !foodAll) return;
         const next = Math.min(foodCount + FOOD_PAGE, foodAll.length);
         setFoodCount(next);
-        sayFood(foodMoreSaid(next, foodAll.length));
+        sayFood(foodMoreSaid(next, foodFound?.total ?? null));
       }}
       onRest={(n) => {
-        if (!grocery && foodAll) sayFood(foodMoreSaid(n, foodAll.length));
+        if (!grocery && foodAll) sayFood(foodMoreSaid(n, foodFound?.total ?? null));
       }}
       canAddStop={points.length >= 2}
       onShow={showFood}
@@ -7760,7 +7765,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
-        waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
+        waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).
         edited:
@@ -8035,7 +8040,7 @@ export function App() {
         water={waterData}
         beaches={beachData}
         waterPrefs={waterPrefs}
-        climbs={climbsData}
+        climbs={climbs.data}
         climbsOn={climbsOn}
         climbsFrom={climbsFrom}
         onRideClimb={onBike ? ignore : rideClimb}
@@ -8074,7 +8079,7 @@ export function App() {
       <Once when={campsitesOn}>
         <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
       </Once>
-      <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
+      <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} search={foodFound?.search ?? null} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}
       <ScenicOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={scenicShown(scenicOn, mode, massMap)} placesOn={placesOn && !onBike} />
@@ -8298,7 +8303,7 @@ export function App() {
         avoid={roadInfo ? avoidNearSpot(route, roadInfo.point) : null}
         junctionShown={roadInfo ? shownNear(route, roadInfo.point) : null}
         federal={roadInfo && federalShown(preset, true) ? federalAreaAt(roadInfo.point, federalData) : null}
-        climb={roadInfo && climbsOn ? climbNearSpot(climbsData, roadInfo.point, climbsFrom) : null}
+        climb={roadInfo ? climbNearSpot(climbs.bySpot, roadInfo.point, climbsFrom) : null}
         onShowClimb={showClimbCard}
         trailMiles={trailMiles}
         onClose={closeRoadInfo}
@@ -8523,8 +8528,9 @@ export function App() {
           onEnd={endRide}
           resumeStats={resumeStats}
           water={ensureWater}
-          food={ensureFood}
+          food={foodNear}
           repair={ensureRepair}
+          campsites={loadCampsitesToRide}
           racks={ensureRacks}
           onShowRack={showRideRack}
           geocode={detourGeocode}
@@ -8560,8 +8566,9 @@ export function App() {
           preset={preset}
           dials={planDials}
           water={ensureWater}
-          food={ensureFood}
+          food={foodNear}
           repair={ensureRepair}
+          campsites={loadCampsitesToRide}
           geocode={detourGeocode}
           onView={setRoamRider}
           onLettered={setRoamLettered}
@@ -8733,7 +8740,7 @@ export function App() {
                 setFederalOn, federalStatus, federalData, points, waterPrefs, changeWaterPrefs, waterStatus,
                 rail, setRail, showMtbTrails, showTopoLines, topoReady, climbsOn, changeClimbsOn, climbsFrom, changeClimbsFrom,
                 goKey: mode === "go",
-                climbsStatus, climbsAlong, zoom, facilitiesShown, scenicDrawn: scenicShown(scenicOn, mode, massMap),
+                climbsStatus: climbs.status, climbsAlong, zoom, facilitiesShown, scenicDrawn: scenicShown(scenicOn, mode, massMap),
                 placesOn, changePlacesOn, placesStatus: placesData === "unavailable" ? PLACES_UNAVAILABLE : Array.isArray(placesData) && placesData.length === 0 ? PLACES_NONE : "",
                 campsites: { on: campsitesOn, onChange: changeCampsitesOn, status: campsitesOn && campsitesMissing ? CAMPSITES_UNAVAILABLE : "" },
                 // Plan's alone (the brief: "not in Go"); null leaves the section out of Go's Layers.

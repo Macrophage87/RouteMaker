@@ -81,7 +81,7 @@ import { stretchEnds, worstStretches } from "../lib/worstStretches.ts";
 import { junctionItems } from "../lib/intersectionMarkers.ts";
 import type { WaterAlong, WaterStatus } from "../lib/waterRestrooms.ts";
 import { WaterAlongList } from "../lib/waterLegend.ts";
-import type { ClimbAlong, ClimbsStatus } from "../lib/climbs.ts";
+import type { ClimbAlong } from "../lib/climbs.ts";
 import { ClimbsAlongList } from "../lib/climbsLegend.ts";
 import { KEEP_LABEL } from "../lib/offlineRoutes.ts";
 import { facilityNoticeCount, warningsLabel } from "../lib/routeNotices.ts";
@@ -352,9 +352,7 @@ export interface RouteSectionProps {
   waterStatus: WaterStatus;
   waterAlong: WaterAlong[] | null;
   addWaterStop: (item: WaterAlong) => void;
-  /** The Climbs layer (lib/climbs.ts): the switch, its data's status and the climbs the route rides. */
-  climbsOn: boolean;
-  climbsStatus: ClimbsStatus;
+  /** The climbs the route rides (lib/climbs.ts); null with the Climbs layer off, or before they are in. */
   climbsAlong: ClimbAlong[] | null;
   /** Go or Plan (lib/appMode.ts). */
   mode: AppMode;
@@ -409,7 +407,7 @@ export interface TransitControls {
 
 /** The planner's Route section: planning, the long-ride question, errors, the route summary and Start ride. */
 export const RouteSection = planScoped(function RouteSection(props: RouteSectionProps) {
-  const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
+  const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
   const goMode = mode === "go";
   // Go's two most consequential options are Start buttons of their own above Start (RouteSummary), so Go's radio group
   // holds the router's own routes to choose from and the other options, where there are any. While a Start's is the
@@ -497,7 +495,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           rideSize={rideSizeOf({ rideSize })}
           onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
           water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
-          climbs={climbsOn && climbsStatus === "ready" ? climbsAlong : null}
+          climbs={climbsAlong}
           actions={{ ...actions, shown, routedPoints, federalRoute }}
           mode={mode}
           preset={preset}

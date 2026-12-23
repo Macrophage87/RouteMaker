@@ -1,9 +1,8 @@
 # Interval stretches on the map
 
-One file the front end loads the first time the "Interval stretches" layer (Go or Plan) is turned on
-(`src/app/IntervalsOverlay.tsx`, imported with `?url&no-inline`, so it is its own hashed file under
-`/assets/`, left out of the service worker's precache by `LAZY_ASSET` in `src/sw/swCore.mjs`, as
-`climb-data/` is). The api reads it too (`src/core/intervals_near.py`, `GET /api/intervals-near`,
+One file the build cuts into squares (`src/lib/mapCells.mjs`, `/assets/cell-intervals-*.json`); while the
+"Interval stretches" layer is on (Go or Plan), the app loads those near the view
+(`src/app/IntervalsOverlay.tsx`), and the service worker keeps them. The api reads it too (`src/core/intervals_near.py`, `GET /api/intervals-near`,
 the connector's `intervals_near`), so `docker/api.Dockerfile` copies it into the api image.
 
 | File | What | Source | Licence | Credit on the map |
