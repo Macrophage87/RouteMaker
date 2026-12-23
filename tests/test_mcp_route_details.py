@@ -391,6 +391,24 @@ def test_a_loop_lists_its_points_and_a_transit_trip_leaves_out_its_finish() -> N
     assert mcp.point_ways(plan)[-1]["way"] == "path"
 
 
+def test_a_round_trip_typed_as_one_lists_its_points() -> None:
+    # Its last point is its first, so the site adds no leg back, though it answers a loop.
+    line = [at(x / 20) for x in range(11)]
+    line += line[-2::-1]
+    entries = [stretch("Peach Tree Road", 0.0, 1.0, 2)]
+    answer = answer_of(
+        entries, geometry={"coordinates": line}, leg_ends=[10, 20], loop={"overlap_pct": 100.0}
+    )
+    points = [tuple(line[0]), tuple(line[10]), tuple(line[0])]
+    plan = mcp.Plan(points, [], "default", answer, None, {})
+    assert [r["point"] for r in mcp.point_ways(plan)] == [0, 1, 2]
+    assert [i for i, _ in mcp._points_along(plan)] == [1]
+    # Without the last point typed, the same line is a loop with the leg back added.
+    plan = mcp.Plan(points[:2], [], "default", answer, None, {})
+    assert [r["point"] for r in mcp.point_ways(plan)] == [0, 1]
+    assert [i for i, _ in mcp._points_along(plan)] == [1]
+
+
 def test_a_via_on_the_way_back_names_the_pass_that_reaches_it() -> None:
     # Out along the road and back on its side path: the via is reached on the way back,
     # though its nearest vertex is on the way out.

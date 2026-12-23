@@ -692,6 +692,17 @@ def test_legs_run_between_stops_not_via_points(tools) -> None:
     assert "legs" not in plan(tools)
 
 
+def test_a_loops_legs_end_back_at_the_start(tools, api, monkeypatch) -> None:
+    # A loop's line has one leg more than its points' own, back to the start.
+    def route(body: dict) -> dict:
+        return answer_for(body, leg_ends=[10, 20, 40], loop={"overlap_pct": 4.0})
+
+    monkeypatch.setattr(api, "route", route)
+    out = tools.call("plan_route", {"points": [east(0), east(1), east(2)], "loop": True})
+    legs = [(leg["from_point"], leg["to_point"], leg["miles"]) for leg in out["legs"]]
+    assert legs == [(0, 1, 1.0), (1, 2, 1.0), (2, 0, 2.0)]
+
+
 # --- Light and weather ----------------------------------------------------------------------
 
 

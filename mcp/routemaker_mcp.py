@@ -3105,6 +3105,15 @@ def _way_kind(entry: dict) -> str:
     )
 
 
+def _leg_ends(plan: Plan) -> list[int]:
+    """The answer's `leg_ends`, where they fit the plan's points: one a point after the first,
+    and on a loop whose last point is not its first, one more for the leg back; else none."""
+    ends = plan.answer.get("leg_ends") or []
+    legs = len(plan.points) - 1
+    fits = len(ends) == legs or (plan.answer.get("loop") and len(ends) == legs + 1)
+    return list(ends) if fits else []
+
+
 def point_ways(plan: Plan) -> list[dict]:
     """Where the route takes each point the planner set (the start, each stop and via point,
     the finish): `set_at` as sent, `rides_at` where the route reaches it (its leg's end on the
@@ -3117,9 +3126,8 @@ def point_ways(plan: Plan) -> list[dict]:
     is left out."""
     stretches = _stretches(plan.answer)
     line = plan.line if plan.answer.get("geometry") else []
-    ends = plan.answer.get("leg_ends") or []
-    legs = len(plan.points) - (0 if plan.answer.get("loop") else 1)
-    if not stretches or len(line) < 2 or len(ends) != legs:
+    ends = _leg_ends(plan)
+    if not stretches or len(line) < 2 or not ends:
         return []
     cum = [0.0]
     for p, q in itertools.pairwise(line):
@@ -3963,10 +3971,10 @@ def _resampled_lonlat(line: list, step_mi: float = 0.02) -> list[tuple[float, fl
 
 def _points_along(plan: Plan) -> list[tuple[int, float]]:
     """Each stop or via point and the metres along the route where it is reached (the end of
-    its leg, `leg_ends`), on the answer's own scale."""
-    ends = plan.answer.get("leg_ends") or []
+    its leg, `leg_ends`), on the answer's own scale; a loop's last point is a stop too."""
+    ends = _leg_ends(plan)
     line = plan.line
-    if len(ends) != len(plan.points) - 1 or len(line) < 2:
+    if not ends or len(line) < 2:
         return []
     cum = [0.0]
     for p, q in zip(line, line[1:], strict=False):
@@ -4613,7 +4621,8 @@ def leg_rows(plan: Plan) -> list[dict]:
             cuts.append(metres / METRES_PER_MILE)
             stops.append(index)
     cuts.append(total_mi)
-    stops.append(len(plan.points) - 1)
+    # A loop's last leg ends back at the start.
+    stops.append(0 if len(along) == len(plan.points) - 1 else len(plan.points) - 1)
     if len(cuts) <= 2:
         return []
     clock = _clock(answer)
