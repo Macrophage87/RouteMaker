@@ -2541,6 +2541,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "د دې سفر په وړاندوینه کې د یادونې وړ څه نشته.",
   "Checked {time}": "کتل شوی {time}",
   "Heat (WBGT) not available right now": "تودوخه (WBGT) اوس شتون نه لري",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "د هوا خبرداری ممکن نیمګړي وي",
   "Share image": "انځور شریکول",
   "Weather: {temp} at the start": "هوا: {temp} په پیل کې",
   "{count} more": "{count} نور",

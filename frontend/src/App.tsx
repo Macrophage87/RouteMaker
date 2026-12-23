@@ -25,7 +25,7 @@ import { stationNearSpot } from "./lib/stationLinks.ts";
 import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
-import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { askTwice, cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, unanswered, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
@@ -45,7 +45,7 @@ import {
   type RailStatus,
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
-import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, type LonLat } from "./lib/geo.ts";
+import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, settleCoverage, type LonLat } from "./lib/geo.ts";
 import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
@@ -372,6 +372,7 @@ import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
 import { NO_ALERTS, ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
 import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
+import { WeatherLines } from "./WeatherLines.tsx";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
 import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
@@ -3069,6 +3070,8 @@ export function App() {
     setLetteredRefit((n) => n + 1);
     announce(t("Showing all the places found on the map."));
   };
+  // The last look-up's fix, where it was outside the areas known then (judgeAgain, below).
+  const outsideFix = useRef<Fix | null>(null);
   const locateForGo = async (quiet = false, fresh = false): Promise<LocateResult | null> => {
     const press = gate.begin();
     if (!quiet) announceExtra(FINDING_LOCATION);
@@ -3077,6 +3080,7 @@ export function App() {
     const result = await locate(geoEnv, undefined, undefined, fresh);
     if (!gate.finish(press)) return null;
     setLocating(false);
+    outsideFix.current = result.ok && !insideCoverage(result.fix.point) ? result.fix : null;
     return result;
   };
   // Go's start, when Go opens with an empty plan: the location becomes the start (not yet a point, so the
@@ -3139,6 +3143,14 @@ export function App() {
     flyToInView(fix.point, 15, true);
     announce(goStartSaid(fix.accuracyM));
     return true;
+  };
+  // The areas came after a look-up had given up waiting for them (lib/geo.ts untilJudged): its fix is judged again. A
+  // destination waiting for a start is routed from it; a start typed meanwhile stays (settleGoWaiting, insideAfterOutside).
+  const judgeAgain = () => {
+    const fix = outsideFix.current;
+    if (!fix || !insideCoverage(fix.point) || modeRef.current !== "go" || onBikeNow.current || !goOutsideLooksAgain(goStartRef.current)) return;
+    if (goPending.current && pointsRef.current.length === 0) goSettleRef.current({ ok: true, fix });
+    else insideAfterOutside(fix);
   };
   // Back in view after being away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18): Go's start is looked up
   // again with no cached fix; if the rider moved (goFollowTo) and the old dot was in view, the map follows. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
@@ -3337,7 +3349,7 @@ export function App() {
       setNotice(REBALANCE_START_ONLY);
       return;
     }
-    if (!insideCoverage(dest)) {
+    if (knownOutside(dest)) {
       setNotice(OUTSIDE_NOTICE);
       return;
     }
@@ -4816,26 +4828,28 @@ export function App() {
     const asked = pointsRef.current;
     const stretches = closedStretches(pending.line, pending.closures, pending.index);
     announce(t("Finding a way round the closures."));
-    const detours = await Promise.all(
-      stretches.map(async ({ before, after }) => {
-        const ends: LonLat[] = [
-          [pending.line[before][0], pending.line[before][1]],
-          [pending.line[after][0], pending.line[after][1]],
-        ];
-        // The detour's line alone is used: no routes to choose from (review speed-5).
-        // The detours go round what the check found: on Start ride, only the closures known to be on.
-        // A detour on Start ride is for now, never Plan's start time (lib/startTime.ts).
-        const dials = pending.nowOnly ? { ...planDials, closuresNow: true, startAt: undefined } : planDials;
-        const result = await requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true });
-        return result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null;
-      }),
-    );
+    // One after the other, a busy planner asked once more (v0.48.2): all at once, its small pool refused some.
+    const detours: (LonLat[] | null)[] = [];
+    let busy = false;
+    for (const { before, after } of stretches) {
+      const ends: LonLat[] = [
+        [pending.line[before][0], pending.line[before][1]],
+        [pending.line[after][0], pending.line[after][1]],
+      ];
+      // The detour's line alone is used: no routes to choose from (review speed-5).
+      // The detours go round what the check found: on Start ride, only the closures known to be on.
+      // A detour on Start ride is for now, never Plan's start time (lib/startTime.ts).
+      const dials = pending.nowOnly ? { ...planDials, closuresNow: true, startAt: undefined } : planDials;
+      const result = await askTwice(() => requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true }));
+      busy ||= !result.ok && unanswered(result.error);
+      detours.push(result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null);
+    }
     // Onto the plan it was asked for alone: not one changed or opened meanwhile (a fitting round's points are the
     // file's own). The file is checked again on its next download or ride.
     const now = pointsRef.current;
     if (rideRef.current.imported !== file || (now !== asked && now !== importBase.current?.points)) return;
     const failed = detours.filter((d) => d === null).length;
-    announce(reroutedSaid(stretches.length, failed));
+    announce(reroutedSaid(stretches.length, failed, busy));
     if (failed === stretches.length) return;
     const track = spliceDetours(pending.line, stretches, detours).map((v) => [...v]) as NonNullable<ImportedPlan["verbatim"]>["track"];
     // The plan's own points inside a closed stretch go; the rest stay where the file put them.
@@ -6254,6 +6268,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
+        <WeatherLines report={weather} riding={false} now={minute} part="unchecked" />
         {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={savedIceAsk ? loadedIceMode : iceOff} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
       </>
     ) : null;
@@ -6293,8 +6308,9 @@ export function App() {
   useEffect(() => {
     setKeptOptions((kept) => keepOptions(kept, bikeshareOf(route), optionsKey(routedPoints, route?.preset ?? "")));
   }, [route, routedPoints]);
-  // Novice and Nervous where only a busy road connects (v0.7.0): both transit trips found at once, in the background,
-  // so they show beside the bike route unasked, each with its time; a later route's offer asks again.
+  // Novice and Nervous where only a busy road connects (v0.7.0): both transit trips found in the background, so they
+  // show beside the bike route unasked, each with its time; a later route's offer asks again. One after the other, and a
+  // busy planner is asked once more after its Retry-After: both at once, its small pool refused the second (v0.48.2).
   const [noviceTrips, setNoviceTrips] = useState<{ key: string; trips: Partial<Record<PresetId, NoviceTrip>> } | null>(null);
   const noviceKey = noviceOfferShown(shown, preset) ? JSON.stringify(routedPoints) : null;
   useEffect(() => {
@@ -6303,13 +6319,18 @@ export function App() {
     const found = (id: PresetId, trip: NoviceTrip) =>
       setNoviceTrips((was) => (was?.key === noviceKey ? { key: noviceKey, trips: { ...was.trips, [id]: trip } } : was));
     setNoviceTrips({ key: noviceKey, trips: {} });
-    for (const choice of NOVICE_TRANSIT_CHOICES) {
-      // The busy stretch's ends (v0.11.0): each trip also tries hopping past it on a train or bus.
-      void requestRoute(ends, choice.preset, { dials: noviceTransitDials(choice.preset, noviceHopOf(shown)) }).then(
-        (answer) => found(choice.preset, noviceTripOf(answer)),
-        () => found(choice.preset, { kind: "none" }),
-      );
-    }
+    let live = true;
+    void (async () => {
+      for (const choice of NOVICE_TRANSIT_CHOICES) {
+        // The busy stretch's ends (v0.11.0): each trip also tries hopping past it on a train or bus.
+        const answer = await askTwice(() => requestRoute(ends, choice.preset, { dials: noviceTransitDials(choice.preset, noviceHopOf(shown)) }), () => live);
+        if (!live) return;
+        found(choice.preset, noviceTripOf(answer));
+      }
+    })();
+    return () => {
+      live = false;
+    };
     // routedPoints is in noviceKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noviceKey]);
@@ -8027,6 +8048,8 @@ export function App() {
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
           if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
           void fetchCoverage(window.location.origin).then((coverage) => {
+            // Look-ups waiting on the answer go on once this has run.
+            settleCoverage();
             if (coverage) {
               setMapDay(mapDataDay(coverage.properties));
               // Where the bikeshare and transit ride types make sense, judged here on the device (the owner, 2026-12-23).
@@ -8049,6 +8072,7 @@ export function App() {
               // A spot link's place, now known to be off this map: the map opens as usual.
               if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
+              judgeAgain();
             }
           });
           watchForFacilities(map, setFacilitiesShown);
@@ -8293,6 +8317,7 @@ export function App() {
           points={sheetPoints}
           paceMs={sheetPace}
           alerts={weather?.alerts ?? NO_ALERTS}
+          alertsUnchecked={!weather || weather.unchecked.includes("alerts")}
           plannedStartMs={startsMs}
           name={imported?.name ?? null}
           onClose={closeWeatherSheet}

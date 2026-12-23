@@ -240,8 +240,9 @@ export function spliceDetours<V extends readonly number[]>(full: readonly V[], s
   return out;
 }
 
-/** Said once a reroute is done (the line is not drawn anew until then). */
-export function reroutedSaid(count: number, failed: number): string {
+/** Said once a reroute is done (the line is not drawn anew until then). `busy`: some were not answered, so not "no way". */
+export function reroutedSaid(count: number, failed: number, busy = false): string {
+  if (failed && busy) return failed === count ? "The planner is busy; the route is as it was. Try again in a moment." : `Rerouted around ${count - failed} of ${count} closures; the planner was busy for the rest.`;
   if (failed === count) return "No way round the closures was found; the route is as it was.";
   const done = count - failed;
   return failed

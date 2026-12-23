@@ -33,7 +33,7 @@ import {
   type ClosureItem,
   type ClosureNotice,
 } from "./closureMap.ts";
-import { CHECK_TIMEOUT_MS, checkClosures } from "./closureCheck.ts";
+import { CHECK_TIMEOUT_MS, checkClosures, reroutedSaid } from "./closureCheck.ts";
 import { routeRequestBody } from "./api.ts";
 import type { Dials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
@@ -422,4 +422,11 @@ test("after a ride, closures added during it go under the names that came home",
   };
   assert.equal(closuresUnderNames(map, ["roads_labels_major", "roads_labels_minor"]), true);
   assert.deepEqual(order.slice(0, 5), ["stress-lts4", ...CLOSURE_LINE_LAYERS, "roads_labels_minor"]);
+});
+
+test("a detour the planner was too busy to look for is not said as no way round", () => {
+  assert.match(reroutedSaid(2, 2), /^No way round/);
+  assert.equal(reroutedSaid(2, 2, true), "The planner is busy; the route is as it was. Try again in a moment.");
+  assert.equal(reroutedSaid(3, 1, true), "Rerouted around 2 of 3 closures; the planner was busy for the rest.");
+  assert.match(reroutedSaid(2, 0, false), /^Rerouted around the 2 closures/);
 });

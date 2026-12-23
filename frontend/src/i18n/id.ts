@@ -2541,6 +2541,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "Tidak ada yang perlu dicatat dalam prakiraan untuk perjalanan ini.",
   "Checked {time}": "Diperiksa {time}",
   "Heat (WBGT) not available right now": "Panas (WBGT) belum tersedia saat ini",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "Peringatan cuaca mungkin tidak lengkap",
   "Share image": "Bagikan gambar",
   "Weather: {temp} at the start": "Cuaca: {temp} di awal",
   "{count} more": "{count} lagi",
