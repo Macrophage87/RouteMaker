@@ -11,12 +11,11 @@ import type { StressAvailability } from "../MapView.tsx";
 import type { RouteResponse } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { PRESETS, presetSaid, type PresetId } from "../lib/presets.ts";
-import type { Dials } from "../lib/dials.ts";
 import { PresetName } from "../lib/presetName.ts";
-import { filterRideGroups, rideSections, rideTypeCount, rideTypeSections, RideTypeSearch } from "../lib/rideTypeGroups.ts";
-import { GoStartsOn, OwnRideCards, RideTypeCards, type GoDefault } from "../lib/rideTypeCards.ts";
-import { matchingOwn, removeOwn, requestCreate, setGoOwn, useOwnRideTypes, type OwnRideType } from "../lib/ownRideTypes.ts";
-import { toggleFromPicker, useFavoriteRides } from "../lib/favoriteRides.ts";
+import { rideTypeSections } from "../lib/rideTypeGroups.ts";
+import { setGoOwn } from "../lib/ownRideTypes.ts";
+import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
+import type { RideTypePopupProps } from "../RideTypePopup.tsx";
 import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInLabel, tabSession } from "../lib/signIn.ts";
 import { signInHasChoice } from "../lib/stressEditor.ts";
 import { SignOutEverywhereForm, SignOutForm } from "../SignOut.tsx";
@@ -412,6 +411,7 @@ export interface MyGoControls {
 function MyGoSection({ controls, open }: { controls: MyGoControls; open: boolean }) {
   const { myGo, signedIn, save, setHome, said, geoGate, searchBias } = controls;
   const [infoOpen, setInfoOpen] = useState(false);
+  const near = useRidePlaces(open);
   // A Home set is one line with Change (Settings scrolling, Stephen 2026-10-22: "still a lot of scrolling"); the search
   // and Clear Home open under Change, and stay open while no Home is set.
   const [changing, setChanging] = useState(false);
@@ -487,7 +487,7 @@ function MyGoSection({ controls, open }: { controls: MyGoControls; open: boolean
         <SettingSelect
           label={t("Primary Go method")}
           value={myGo.ride ?? "default"}
-          options={PRESETS.filter((p) => p.id !== "mass-ride").map((p) => [p.id, presetSaid(p.id)] as const)}
+          options={PRESETS.filter((p) => p.id !== "mass-ride" && (p.id === (myGo.ride ?? "default") || makesSense(p.id, near))).map((p) => [p.id, presetSaid(p.id)] as const)}
           groups={rideTypeSections()}
           onChange={(ride) => {
             // A built-in ride type picked here: Go no longer starts on one of the rider's own.
@@ -965,187 +965,80 @@ export function EditRouteSheet({ nav, children }: { nav: SheetNav; children: Rea
   );
 }
 
-/** Go's Ride sheet: every ride type as a chip and every dial (the Ride line's controls, which Plan keeps in the panel). */
-export function RideSheet({ nav, children }: { nav: SheetNav; children: ReactNode }) {
+/** The popup's ride types with their pictures, and the button's picture, loaded on first use: the first screen's size. */
+const RideTypePopup = later(() => import("../RideTypePopup.tsx").then((m) => m.RideTypePopup));
+const RideArt = later(() => import("../rideTypeArt.tsx").then((m) => m.RideArt));
+
+/**
+ * Go's ride types, a popup (the owner, 2026-12-23: "simple and intuitive that should allow you to select the most common
+ * types for commuting all on one page"): the commute types first, then More rides with the rest, its search in the
+ * header (RideTypePopup.tsx). Each opening starts at the first view. `children` is Ride settings, its own screen.
+ */
+export function RideSheet({ nav, children, ...rides }: { nav: SheetNav; children: ReactNode } & Omit<RideTypePopupProps, "open" | "more" | "onMore" | "searching">) {
+  const open = nav.view === "ride";
+  const [more, setMore] = useState(false);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    if (open) return;
+    setMore(false);
+    setSearching(false);
+  }, [open]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const showMore = (next: boolean) => {
+    setMore(next);
+    setSearching(false);
+    // The button pressed is gone: the focus to the popup's new title, at its top.
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: "end" });
+  };
   return (
-    <SheetFrame id="sheet-ride" title={SHEET_TITLES.ride} open={nav.view === "ride"} onBack={nav.back} backLabel={nav.backLabel("ride")} popup>
+    <SheetFrame
+      id="sheet-ride"
+      title={more ? t("More rides") : t("Ride type")}
+      headingRef={heading}
+      open={open}
+      onBack={nav.back}
+      backLabel={nav.backLabel("ride")}
+      extra={
+        more ? (
+          <button type="button" className="ride-popup-search" aria-label={t("Search ride types")} aria-expanded={searching} onClick={() => setSearching(!searching)}>
+            <Icon name="search" size={22} />
+          </button>
+        ) : undefined
+      }
+      popup
+      closeIcon
+    >
+      <RideTypePopup {...rides} open={open} more={more} onMore={showMore} searching={searching} />
       {children}
     </SheetFrame>
   );
 }
 
 /**
- * Go's More ride types: every ride type, searchable, under its group's heading
- * (RIDE-TYPE-ORGANISE, lib/rideTypeGroups.ts). The search comes first in the Tab order.
- * Each type is a card with its name and one short sentence (lib/rideTypeCards.ts).
- *
- * The outline: the sheet's h2, then this list under its own h3 (read, not shown: the sheet
- * already says what it is), its groups as h4 under it, so the Ride line's "Ride type" h3 that
- * follows in Go's sheet is a sibling and not a fourth group. Each group is named once, by its
- * heading (the chips' own group is left unnamed). The search is cleared whenever the sheet is
- * left, as Plan's dialog clears it on closing, so the next visit shows every ride type.
+ * Go's one ride type button (the owner's pick of 2026-12-23): the picture, "Ride type" and the one in use, or the rider's
+ * own name for it. Where the sliders are not where the ride type starts them it says so: "(changed)" shown, the whole
+ * of it heard. It opens the popup (RideSheet).
  */
-export function RideGroupChips({
-  preset,
-  dials,
-  onPick,
-  onPickOwn,
-  go,
-  open,
-}: {
-  preset: PresetId;
-  dials: Dials;
-  onPick: (id: PresetId) => void;
-  /** One of the rider's own ride types (lib/ownRideTypes.ts), listed first under "My ride types". */
-  onPickOwn: (own: OwnRideType) => void;
-  /** What Go starts on, one "Go starts on" select at the top of the list (lib/rideTypeCards.ts GoStartsOn). */
-  go?: GoDefault;
-  open: boolean;
-}) {
-  const [query, setQuery] = useState("");
-  const scopeRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
-  // Review F9: the common types first, the rest in their groups, folded (the one in use opens its group); a search
-  // shows every match flat. The class is ride-sheet-group: .ride-group is the group ride's overlay (RideGroup.tsx).
-  // Favorites (Stephen 2026-10-19) come before Common, each card with its star (lib/favoriteRides.ts).
-  const favorites = useFavoriteRides();
-  const { favorites: favs, common, groups, folded } = rideSections(query, undefined, favorites);
-  const own = useOwnRideTypes();
-  const mine = matchingOwn(own.list, preset, dials);
-  // The one in use is the rider's own where it is one: no built-in card is pressed then.
-  const inUse: PresetId = mine ? ("" as PresetId) : preset;
-  const star = { favorites, onFavorite: (id: PresetId) => toggleFromPicker(id, scopeRef.current) };
+export function RideTypeButton({ preset, mine, changed, onOpen }: { preset: PresetId; mine: string | null; changed: boolean; onOpen: (opener: HTMLElement) => void }) {
   return (
-    <section ref={scopeRef} className="ride-groups" aria-labelledby="ride-sheet-types">
-      <h3 id="ride-sheet-types" className="visually-hidden">
-        {t("Every ride type")}
-      </h3>
-      {/* Go's default, once, not a button under every card (the owner, 2026-12-12). */}
-      {go && <GoStartsOn go={go} own={own.list} id="ride-sheet-go" />}
-      <RideTypeSearch id="ride-sheet-search" query={query} onQuery={setQuery} count={rideTypeCount(filterRideGroups(query))} />
-      {favs.length > 0 && (
-        <section className="ride-sheet-group" aria-labelledby="ride-sheet-favorites">
-          <h4 id="ride-sheet-favorites">{t("Favorites")}</h4>
-          <RideTypeCards ids={favs} preset={inUse} onPick={onPick} idPrefix="ride-sheet" {...star} />
-        </section>
-      )}
-      {/* After Favorites (the owner, 2026-11-21: "Put it after favorites"). */}
-      {query === "" && (
-        <section className="ride-sheet-group" aria-labelledby="ride-sheet-own">
-          <h4 id="ride-sheet-own">{t("My ride types")}</h4>
-          {/* Create custom (the owner, 2026-11-21): the sheet's Ride settings popup opens with its name box ready. */}
-          <button type="button" className="secondary own-ride-create" onClick={requestCreate}>
-            {t("Create custom")}
-          </button>
-          <OwnRideCards list={own.list} inUse={mine?.id ?? null} onPick={onPickOwn} onRemove={(o) => removeOwn(o.id)} idPrefix="ride-sheet" />
-        </section>
-      )}
-      {common.length > 0 && (
-        <section className="ride-sheet-group" aria-labelledby="ride-sheet-common">
-          <h4 id="ride-sheet-common">{t("Common")}</h4>
-          <RideTypeCards ids={common} preset={inUse} onPick={onPick} idPrefix="ride-sheet" {...star} />
-        </section>
-      )}
-      {groups.map((group) =>
-        folded ? (
-          <details key={group.id} className="fold ride-sheet-fold" open={group.ids.includes(preset) || undefined}>
-            <summary>{`${group.label} (${group.ids.length})`}</summary>
-            <div className="fold-body">
-              <RideTypeCards ids={group.ids} preset={inUse} onPick={onPick} idPrefix="ride-sheet" {...star} />
-            </div>
-          </details>
-        ) : (
-          <section key={group.id} className="ride-sheet-group" aria-labelledby={`ride-sheet-${group.id}`}>
-            <h4 id={`ride-sheet-${group.id}`}>{group.label}</h4>
-            <RideTypeCards ids={group.ids} preset={inUse} onPick={onPick} idPrefix="ride-sheet" {...star} />
-          </section>
-        ),
-      )}
-    </section>
-  );
-}
-
-/**
- * Go's quick ride type chips and the More button, each chip a toggle button. P3: one row that scrolls sideways
- * (styles.css .ride-chips), the ride type in use first and pressed (lib/myGo.ts goRideChips), then "Ride type &
- * settings", so both are always in view; the row goes back to its start when the ride type changes. Where the rider has moved the sliders from the
- * ride type's start (`changed`), its chip says so: "(changed)" shown, the whole of it heard.
- */
-export function RideChips({
-  ids,
-  preset,
-  onPick,
-  more,
-  label,
-  ownHint,
-  own,
-  changed = false,
-  mine = null,
-}: {
-  ids: readonly PresetId[];
-  preset: PresetId;
-  onPick: (id: PresetId) => void;
-  more?: (opener: HTMLElement) => void;
-  /** The chips' group name; leave it out where a heading already names them. */
-  label?: string;
-  /** Go: the rider's own ride type (My Go) is described as such; `own` is which chip it is (the first, if left out). */
-  ownHint?: string;
-  own?: PresetId;
-  /** The sliders are not where the ride type in use starts them (lib/rideTypeDialog.ts isCustom). */
-  changed?: boolean;
-  /** The rider's own ride type in use (lib/ownRideTypes.ts), if any: the chip in use shows its name. */
-  mine?: string | null;
-}) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    rowRef.current?.scrollTo?.({ left: 0 });
-  }, [preset]);
-  const ownId = own ?? ids[0];
-  const chip = (id: PresetId) => (
-    <button
-      key={id}
-      type="button"
-      className="chip ride-type-chip"
-      aria-pressed={preset === id}
-      onClick={() => onPick(id)}
-      aria-describedby={ownHint && id === ownId ? "ride-own-hint" : undefined}
-    >
-      {/* Name only, no drawn icon (Stephen 2026-11-20: "they look weird"); a transit name keeps its emoji. */}
-      {mine && preset === id ? mine : <PresetName id={id} />}
-      {changed && !mine && preset === id && (
-        <>
-          <span className="ride-changed" aria-hidden="true">
-            {t("(changed)")}
-          </span>
-          <span className="visually-hidden">{t(", settings changed from this ride type's start")}</span>
-        </>
-      )}
+    <button type="button" className="ride-type-way" aria-haspopup="dialog" onClick={(event) => onOpen(event.currentTarget)}>
+      <span className="ride-type-way-art">
+        <RideArt id={preset} mine={mine !== null} />
+      </span>
+      <span className="ride-type-way-text">
+        <span className="ride-type-way-label">{t("Ride type")}</span>{" "}
+        <strong>{mine ?? <PresetName id={preset} />}</strong>
+        {changed && mine === null && (
+          <>
+            <span className="ride-changed" aria-hidden="true">
+              {t("(changed)")}
+            </span>
+            <span className="visually-hidden">{t(", settings changed from this ride type's start")}</span>
+          </>
+        )}
+      </span>
+      <Icon name="down" size={22} />
     </button>
-  );
-  return (
-    <div ref={rowRef} className="chip-row ride-chips" role={label ? "group" : undefined} aria-label={label}>
-      {ids.slice(0, 1).map(chip)}
-      {/* Second, after the ride type in use (the 2026-11-12 backlog, Go item 12): fourth, it started past a 390 px
-          screen's edge, and every other ride type and setting was behind a sideways swipe. */}
-      {more && (
-        <button type="button" className="chip ride-more" onClick={(event) => more(event.currentTarget)} aria-describedby="ride-more-hint">
-          <Icon name="more" size={18} />
-          {t("Ride type & settings")}
-        </button>
-      )}
-      {ids.slice(1).map(chip)}
-      {more && (
-        <span id="ride-more-hint" hidden>
-          {t("Every ride type and setting.")}
-        </span>
-      )}
-      {ownHint && (
-        <span id="ride-own-hint" hidden>
-          {ownHint}
-        </span>
-      )}
-    </div>
   );
 }

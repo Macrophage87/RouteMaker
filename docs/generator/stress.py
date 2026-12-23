@@ -721,7 +721,7 @@ NOT_RATINGS = f"""  <section>
 AVOID = f"""  <section>
     <h2 id="avoid">Avoid, and roads closed to bikes</h2><p><strong>Avoid</strong> roads are legal for bikes. Routes stay off them unless
     there is no reasonable other way. Every ride type adds a charge each time a route
-    enters an Avoid road. On Default, the charge is about as much as 2.5 extra miles
+    enters an Avoid road. On Everyday, the charge is about as much as 2.5 extra miles
     [4 km] of quiet street. <strong>Closed</strong> ways are never routed.</p>{fig.AVOID_FLOW}
     <div class="table-wrap" tabindex="0" role="region" aria-label="How each kind of way is treated">
 <table>
@@ -779,7 +779,7 @@ AVOID = f"""  <section>
     and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type on a bike counts that time
     when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph
     [10 km/h],
-    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra. Fast, Group Ride and any ride planned faster than
+    so a route about as calm that gets there sooner wins, and a shorter connector costs nothing extra. Direct, Group Ride and any ride planned faster than
     15 mph [24 km/h] weigh a stretch of sidewalk longer than about 330 ft [100 m], crosswalks included, as they
     weigh an Avoid road when
     choosing a route, so they take one only where nothing better goes; shorter connectors are not counted. The sidewalk
@@ -880,8 +880,7 @@ ROUTES = f"""  <section>
     yardstick is a quiet street: a mile of quiet street counts as 1 calm mile. A
     busier stretch costs more, as if it were longer.</p>
 {fig.RIDE_COSTS}    
-    <p>Their level adds nothing at LTS 1 or 2, except on Trailmaxxing, Cargo with passengers, Tandem and Novice and
-    Nervous, where low-stress streets (LTS 2) count a little extra.
+    <p>Their level adds nothing at LTS 1 or 2, except on Trailmaxxing, Cargo with passengers, Tandem and Calm, where low-stress streets (LTS 2) count a little extra.
     A quiet street counts as 1.
     Traffic-free paths and protected bike lanes count for less, and painted bike
     lanes a little less (except on Mass Ride), so routes lean toward them.</p>
@@ -895,11 +894,11 @@ ROUTES = f"""  <section>
           <tr><th scope="col">Ride type</th><th scope="col">LTS 3</th><th scope="col">LTS 4</th><th scope="col">Avoid</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Fast</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>LTS 4, plus entry charge</td></tr>
+          <tr><th scope="row">Direct</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Default, Gravel, E-bike, Cargo Bike carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Cargo Bike with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Trailmaxxing, Novice and Nervous</th><td>6</td><td>11, avoided before anything else</td><td>16, avoided before anything else</td></tr>
+          <tr><th scope="row">Everyday, Gravel, E-bike, Cargo carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>LTS 4, plus entry charge</td></tr>
+          <tr><th scope="row">Cargo with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>LTS 4, plus entry charge</td></tr>
+          <tr><th scope="row">Trailmaxxing, Calm</th><td>6</td><td>11, avoided before anything else</td><td>16, avoided before anything else</td></tr>
           <tr><th scope="row">Mass Ride</th><td>1</td><td>1</td><td>1, plus entry charge</td></tr>
         </tbody>
       </table>
@@ -916,16 +915,16 @@ ROUTES = f"""  <section>
       [8 km] added. LTS 4 and Avoid count for more.</li>
     </ul>
     <ul>
-      <li>Trailmaxxing, Cargo Bike with passengers, Tandem and Novice and Nervous never pick a
+      <li>Trailmaxxing, Cargo with passengers, Tandem and Calm never pick a
       route with more LTS 4, Avoid and very high stress crossings, counted together,
       than the router's own first route.</li>
-      <li>On Trailmaxxing, Cargo Bike with passengers and Tandem, a mile of LTS 2 also costs a
+      <li>On Trailmaxxing, Cargo with passengers and Tandem, a mile of LTS 2 also costs a
       quarter of what a mile of LTS 3 adds, so those routes lean toward LTS 1 streets.
       Like LTS 3's extra cost, it fades to nothing at the slider's busiest end.</li>
-      <li>Every other ride but Novice and Nervous counts a mile of LTS 2 at 3% of what a
+      <li>Every other ride but Calm counts a mile of LTS 2 at 3% of what a
       mile of LTS 3 adds, and 1.5 at half that: enough to break a tie between routes
       that are otherwise alike (our default). It fades the same way.</li>
-      <li>Novice and Nervous reads every road and junction one level busier than it
+      <li>Calm reads every road and junction one level busier than it
       is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
       it goes around a busy road (owner's choice). Heavy-traffic roads (LTS 4 and 4.5) count as
       Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
@@ -943,9 +942,9 @@ ROUTES = f"""  <section>
 <caption>The traffic slider's positions</caption>
 <thead><tr><th scope="col">Position</th><th scope="col">What changes</th></tr></thead>
 <tbody>
-<tr><th scope="row">0 to 70</th><td>The router's road weight (Valhalla's <code>use_roads</code>) falls in a straight line from 1.0 to 0.10, so busy roads cost more and more. Default starts at 70.</td></tr>
+<tr><th scope="row">0 to 70</th><td>The router's road weight (Valhalla's <code>use_roads</code>) falls in a straight line from 1.0 to 0.10, so busy roads cost more and more. Everyday starts at 70.</td></tr>
 <tr><th scope="row">70 to 80</th><td><code>use_roads</code> falls on from 0.10 to 0, the router's strongest setting.</td></tr>
-<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Novice and Nervous have no such limit. The route says how much longer it is.</td></tr>
+<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Calm have no such limit. The route says how much longer it is.</td></tr>
 <tr><th scope="row">100</th><td>Routes are ranked by stress first, as described above.</td></tr>
 </tbody>
 </table>
@@ -1177,7 +1176,7 @@ STRESS_CHART = """  <section>
       <li>The area under the line is colored like the map: low stress, LTS 3 level,
       and LTS 4 level or higher, with the same patterns as the stress bar. Dotted
       lines mark where the color changes, for example "LTS 3 from 2.7" and "LTS 4 from
-      9.3" on the Default ride type at its starting slider. These change with the ride
+      9.3" on the Everyday ride type at its starting slider. These change with the ride
       type and the slider.</li>
       <li>A dashed line shows each stretch's own figure, so a short busy stretch still
       shows at its true level.</li>
@@ -1270,7 +1269,7 @@ WHY_DIFFER = f"""  <section>
 <tbody>
 <tr><th scope="row">Levels</th><td>LTS 1 to 4 {c("mekuria", "furth")}</td><td>Adds Avoid and half steps</td><td>A legal road nobody should be sent onto needs its own level; half steps follow Montgomery County's 2.5 {c("moco_appd")} (owner's choice)</td></tr>
 <tr><th scope="row">Unclear access</th><td>Not covered</td><td>Treated as closed</td><td>Never send a rider where bikes may be banned (owner's choice)</td></tr>
-<tr><th scope="row">Busy roads</th><td>Riders in Portland weighed LTS 3 and 4 roads mildly {c("broach")}</td><td>At Default a mile of LTS 3 costs 2.9 to 5.8 calm miles [4.7 to 9.3 km], LTS 4 13 to 16</td><td>Most people should be sent on trails and calm streets (owner's choice)</td></tr>
+<tr><th scope="row">Busy roads</th><td>Riders in Portland weighed LTS 3 and 4 roads mildly {c("broach")}</td><td>At Everyday a mile of LTS 3 costs 2.9 to 5.8 calm miles [4.7 to 9.3 km], LTS 4 13 to 16</td><td>Most people should be sent on trails and calm streets (owner's choice)</td></tr>
 <tr><th scope="row">Paths</th><td>A path felt 16% to 26% shorter {c("broach")}</td><td>A meter of path counts as about 0.55</td><td>A deeper discount, our own figure</td></tr>
 <tr><th scope="row">Crossings</th><td>About 0.15 to 0.62 mi each {c("broach", "zimmermann")}</td><td>0.30 for LTS 3, 0.76 for LTS 4, up to 2 for the worst</td><td>Top of the range, and higher for the worst (owner's choice)</td></tr>
 <tr><th scope="row">Left versus right</th><td>Alike in Eugene {c("zimmermann")}; a left about 2.5 times a right in Copenhagen {c("skov")}</td><td>A left onto a busy road x1.5, a right x0.1</td><td>Follows Copenhagen, widened for fast traffic</td></tr>

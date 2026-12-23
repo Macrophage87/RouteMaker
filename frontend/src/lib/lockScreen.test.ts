@@ -64,7 +64,7 @@ test("a short route's cues on one image, the credits on a second: every line cle
   }
   const texts = pages[0].lines.map((l) => l.text);
   // Title and distance small at the top, the cues large under them.
-  assert.equal(texts[0], "Default route, 1.9 mi (3.0 km)");
+  assert.equal(texts[0], "Everyday route, 1.9 mi (3.0 km)");
   assert.ok(texts.includes("17th St NW") && texts.includes("mi") && !texts.slice(2).some((t) => /km/.test(t)) && texts.includes("Avoid-rated"));
   assert.ok(!pages[0].lines.some((l) => /Route data/.test(l.text)));
   const cueLines = pages[0].lines.filter((l) => l.px >= 56);

@@ -73,9 +73,9 @@ PARTS = {
     "stress_changes": "the county figures",
 }
 RIDES = {
-    "default": "Default",
+    "default": "Everyday",
     "trailmaxxing": "Trailmaxxing",
-    "fast": "Fast",
+    "fast": "Direct",
     "road-bike": "Road Bike",
     "gravel": "Gravel",
 }

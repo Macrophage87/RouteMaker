@@ -10,12 +10,9 @@ import { GO_LOCATION_OFF, GO_START_SAID, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF
 import {
   ACCOUNT_COPY_KEY,
   DEVICE_KEY,
-  GO_FIXED,
-  GO_RIDES,
   HOME_NOT_SET,
   NO_MY_GO,
   fetchMyGo,
-  goRideChips,
   myGoBody,
   parseMyGo,
   readStartMyGo,
@@ -155,44 +152,7 @@ test("My Go is read and saved at /api/me/go, same origin, with the CSRF token; a
   assert.equal(await saveMyGo("https://x.test", NO_MY_GO, answer(403, {}), ""), null);
 });
 
-// ---- Go's chips (the owner's choices 3 and 10) ------------------------------------------------
-
-test("Go's ride types: the rider's own (My Go, Default until set), then Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌", () => {
-  // The owner, 2026-10-12: "Default (user sets)", then the two transit types; Cargo and Bikeshare are under More.
-  assert.deepEqual([...GO_FIXED], ["bike-transit", "bikeshare-transit"]);
-  assert.deepEqual([...GO_RIDES], ["default", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips(null), ["default", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips("cargo"), ["cargo", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips("novice"), ["novice", "bike-transit", "bikeshare-transit"]);
-  // A stored My Go ride from before (Bikeshare was a Go chip) still works: it is the rider's own.
-  assert.deepEqual(goRideChips("bikeshare"), ["bikeshare", "bike-transit", "bikeshare-transit"]);
-  // The rider's own is a transit type: no chip twice, and Default fills the third place.
-  assert.deepEqual(goRideChips("bike-transit"), ["bike-transit", "bikeshare-transit", "default"]);
-  assert.deepEqual(goRideChips("bikeshare-transit"), ["bikeshare-transit", "bike-transit", "default"]);
-  // P3: the ride type in use first when the row lacks it (Mass Ride picked from the Ride sheet showed no chip), then
-  // the rider's own, the starred ones, and the fixed ones; each once.
-  assert.deepEqual(goRideChips(null, "mass-ride"), ["mass-ride", "default", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips(null, "default"), ["default", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips("cargo", "trailmaxxing", ["gravel", "cargo"]), ["trailmaxxing", "cargo", "gravel", "bike-transit", "bikeshare-transit"]);
-  // A chip already in the row keeps its place when tapped (2026-11-05 review: the chip tapped jumped to the front).
-  assert.deepEqual(goRideChips(null, "bike-transit"), ["default", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips(null, "bikeshare-transit"), ["default", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips("cargo", "bike-transit", ["gravel", "cargo"]), ["cargo", "gravel", "bike-transit", "bikeshare-transit"]);
-  assert.deepEqual(goRideChips(null, "gravel", ["gravel", "novice"]), ["default", "gravel", "novice", "bike-transit", "bikeshare-transit"]);
-  // App: the chips from the ride in use, My Go's ride (described as the rider's own) and the favorites; Ride type &
-  // settings opens the Ride sheet with every type; the chip in use says when its sliders were moved.
-  assert.match(
-    appFile,
-    /<RideChips\s+ids=\{goRideChips\(myGo\.ride, preset, favoriteRides\)\}\s+preset=\{preset\}\s+onPick=\{pickRide\}\s+more=\{\(opener\) => openView\("ride", opener\)\}\s+label=\{t\("Ride type"\)\}\s+ownHint=\{OWN_RIDE_HINT\}\s+own=\{myGo\.ride \?\? "default"\}\s+changed=\{isCustom\(preset, dials\)\}\s+mine=\{ownInUse\?\.name \?\? null\}\s+\/>/,
-  );
-  assert.match(src("../app/Sheets.tsx"), /aria-describedby=\{ownHint && id === ownId \? "ride-own-hint" : undefined\}/);
-  // More ride types: every type, searchable, in its group (RIDE-TYPE-ORGANISE; lib/rideTypeGroups.test.ts); a pick closes it (P3).
-  assert.match(appFile, /<RideGroupChips preset=\{preset\} dials=\{dials\} onPick=\{pickRideAndClose\} onPickOwn=\{pickOwnAndClose\} go=\{goDefault\} open=\{view === "ride"\} \/>/);
-  // A pick goes through the ride type dialog's own choice, with Mountain Bike's loop (mtbChosen).
-  assert.match(appFile, /choosePreset\(id, mtbChosen\(preset, id, chooseRideType\(id, carries\(id\) \? "cargo" : null, dials\)\)\);/);
-  // Toggle buttons with their state, not colour alone.
-  assert.match(src("../app/Sheets.tsx"), /className="chip ride-type-chip"\s+aria-pressed=\{preset === id\}/);
-});
+// ---- Go's chips (the owner's choices 3 and 10); its ride types are in GoRideTypes.test.tsx -----------
 
 test("Go's places are Home, Eat, Water and Restroom (Work only in Favorites); Home works signed out", () => {
   // Signed in, Favorites takes Home's place (lib/favoritePlaces.test.ts), and Work is its second row, not a chip.

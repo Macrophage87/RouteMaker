@@ -31,7 +31,7 @@ test("each card is one button: named by the ride type, described by its sentence
     html,
     /<button type="button" aria-pressed="true" aria-labelledby="t-default-name" aria-describedby="t-default-about">/,
   );
-  assert.match(html, /<strong id="t-default-name">Default<\/strong><span id="t-default-about" class="hint">Everyday riding on paths and quiet streets\.<\/span>/);
+  assert.match(html, /<strong id="t-default-name">Everyday<\/strong><span id="t-default-about" class="hint">Everyday riding on paths and quiet streets\.<\/span>/);
   assert.match(html, /aria-labelledby="t-gravel-name" aria-describedby="t-gravel-about"/);
   // Each id once, so each label and description points at exactly one element.
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
@@ -57,11 +57,4 @@ test("the search finds a ride type by the words its card shows", () => {
   const found = filterRideGroups("parade pace").flatMap((g) => g.ids);
   assert.ok(found.includes("mass-ride"));
   assert.match(src("./rideTypeGroups.ts"), /\$\{option\.summary\}/);
-});
-
-test("Go's More ride types sheet shows the cards, not the chips", () => {
-  const sheets = src("../app/Sheets.tsx");
-  const go = sheets.slice(sheets.indexOf("export function RideGroupChips("), sheets.indexOf("export function RideChips("));
-  assert.match(go, /<RideTypeCards ids=\{group\.ids\}/);
-  assert.doesNotMatch(go, /<RideChips/);
 });

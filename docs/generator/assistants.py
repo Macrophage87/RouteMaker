@@ -90,7 +90,7 @@ ride</strong>, <strong>Loop of N miles</strong>, <strong>Bike plus Metro</strong
 ride</strong>.</p>
 <p><strong>Why it goes this way.</strong> A one-way bike route of up to 25 mi between its points, in straight lines
 (our default), says why it goes the way it does when there is time for the extra plan: how much longer it is than
-Fast's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
+Direct's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
 Georgia Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points once more on the server.</p>
 
 <p>Things you might ask:</p>
@@ -107,7 +107,7 @@ miles from a Metro station."</li>
 <li>rider weight, riding speed and cargo;</li>
 <li>the bikeshare bike and where to end.</li>
 </ul>
-<p>On the traffic slider, 70 is the app's Default and 80 keeps to low-stress ways unless avoiding them takes much
+<p>On the traffic slider, 70 is the app's Everyday and 80 keeps to low-stress ways unless avoiding them takes much
 longer; above 80 the calm search runs, which is slower on a long ride (our defaults).</p>
 <p>Each answer gives the distance, time, climbing and how much of the route is on each stress level; the roads it
 takes in order, with miles, stress level and designations such as Montgomery County Rustic Roads, scenic byways, the
@@ -319,7 +319,7 @@ by train. Distances to Metro are in a straight line, from the same station file 
 {fig.MCP_LOOP}
 <ul>
 <li>The loop is centered on DC unless you name another center or a start.</li>
-<li>On Default it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
+<li>On Everyday it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
 keep their own starting setting. Mass Ride and the two-point ride types do not plan loops.</li>
 <li>The site plans at most 124 mi [200 km] of straight lines between points (our default), so past about 150 mi
 [241 km] the ring is kept smaller and the loop comes out short. The answer says so.</li>

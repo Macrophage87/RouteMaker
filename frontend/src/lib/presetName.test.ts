@@ -14,16 +14,12 @@ test("a name with emoji shows them aria-hidden and is said in words; a plain nam
     renderToStaticMarkup(h(PresetName, { id: "bike-transit", suffix: " trip" })),
     '<span aria-hidden="true">Own Bike + 🚆🚌 trip</span><span class="visually-hidden">Own bike plus train or bus trip</span>',
   );
-  assert.equal(renderToStaticMarkup(h(PresetName, { id: "cargo" })), "Cargo Bike");
+  assert.equal(renderToStaticMarkup(h(PresetName, { id: "cargo" })), "Cargo");
 });
 
 test("everywhere a ride type's name shows, it goes through PresetName or the spoken name", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-  // Go's chips and the Ride sheet's, Go's ride chip, Plan's list and current type, the trip's heading.
-  assert.match(read("../app/Sheets.tsx"), /<PresetName id=\{id\} \/>/);
-  // A native picker (VoiceOver, TalkBack) reads an option's text, not its aria-label: plain words there.
-  assert.match(read("../app/Sheets.tsx"), /options=\{PRESETS\.filter\(\(p\) => p\.id !== "mass-ride"\)\.map\(\(p\) => \[p\.id, presetSaid\(p\.id\)\] as const\)\}/);
-  assert.doesNotMatch(read("../app/Sheets.tsx"), /<option[^>]*aria-label/);
+  // Plan's list and current type, the trip's heading (Go's button and popup: RideTypePopup.test.tsx).
   // Go's ride chip went with the edit-route redesign; Go's chips (Sheets.tsx) and Plan's card name it.
   assert.match(read("../RideTypePicker.tsx"), /<PresetName id=\{preset\} \/>/);
   assert.match(read("../app/RoutePanel.tsx"), /said=\{t\("\{ride\} trip", \{ ride: presetSaid\(tripPreset\) \}\)\}/);

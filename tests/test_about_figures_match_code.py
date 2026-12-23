@@ -82,14 +82,14 @@ FIVE_ROADS = tuple(
 # low and high over the five roads).
 ROUTING_COSTS = {  # routing.html fig-costs
     "Mass Ride": ((("mass-ride", None),), (1, 1), (1, 1)),
-    "Fast": ((("fast", None),), (1.21, 1.36), (2.11, 2.34)),
+    "Direct": ((("fast", None),), (1.21, 1.36), (2.11, 2.34)),
     "Group Ride, Mountain Goat": (
         (("group-ride", None), ("mountain-goat", None)),
         (1.93, 2.85),
         (5.38, 6.25),
     ),
     "Road Bike": ((("road-bike", None),), (1.93, 2.85), (5.38, 6.25)),
-    "Default, Gravel, E-bike, Cargo (cargo)": (
+    "Everyday, Gravel, E-bike, Cargo (cargo)": (
         (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")),
         (2.88, 5.79),
         (12.85, 15.83),
@@ -102,35 +102,35 @@ ROUTING_COSTS = {  # routing.html fig-costs
     "Trailmaxxing (no target)": ((("trailmaxxing", None),), (6, 6), (11, 11)),
 }
 STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
-    "Fast": ((("fast", None),), 1.4, 2.3),
+    "Direct": ((("fast", None),), 1.4, 2.3),
     "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), 2.8, 6.3),
-    "Default, Gravel, E-bike, Cargo": (
+    "Everyday, Gravel, E-bike, Cargo": (
         (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")),
         5.8,
         16,
     ),
     "Cargo with passengers, Tandem": ((("cargo", "people"), ("tandem", None)), 6.8, 19),
-    "Trailmaxxing, Novice and Nervous": ((("trailmaxxing", None), ("novice", None)), 6, 11),
+    "Trailmaxxing, Calm": ((("trailmaxxing", None), ("novice", None)), 6, 11),
     "Mass Ride": ((("mass-ride", None),), 1, 1),
 }
 STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
-    "Fast": ((("fast", None),), (1.2, 1.4), (2.1, 2.3)),
+    "Direct": ((("fast", None),), (1.2, 1.4), (2.1, 2.3)),
     "Group Ride, Road Bike, Mountain Goat": (
         (("group-ride", None), ("road-bike", None), ("mountain-goat", None)),
         (1.9, 2.8),
         (5.4, 6.3),
     ),
-    "Default, Gravel, E-bike, Cargo Bike carrying cargo": (
+    "Everyday, Gravel, E-bike, Cargo carrying cargo": (
         (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")),
         (2.9, 5.8),
         (13, 16),
     ),
-    "Cargo Bike with passengers, Tandem": (
+    "Cargo with passengers, Tandem": (
         (("cargo", "people"), ("tandem", None)),
         (3.2, 6.8),
         (16, 19),
     ),
-    "Trailmaxxing, Novice and Nervous": (
+    "Trailmaxxing, Calm": (
         (("trailmaxxing", None), ("novice", None)),
         (6, 6),
         (11, 11),
@@ -188,9 +188,9 @@ def test_the_modeled_roads_are_the_ones_the_docs_tabulate():
 
 @pytest.mark.xfail(
     strict=True,
-    reason="the code's two cost tables disagree for the interpolated Fast (0.871) and Group "
+    reason="the code's two cost tables disagree for the interpolated Direct (0.871) and Group "
     "(0.486) rows: calm.ADDED, which added_cost, refine and the pages use, vs calm.edge_factor "
-    "(Fast LTS 3 0.47-0.80 vs 0.46-0.71). A code question, not a docs error",
+    "(Direct LTS 3 0.47-0.80 vs 0.46-0.71). A code question, not a docs error",
 )
 def test_calm_added_matches_edge_factor():
     for u in MODELED:
@@ -269,22 +269,22 @@ def test_the_cost_numbers_are_what_the_pages_show():
 # starts the slider.
 STARTS = {
     "Mass Ride (locked)": (("mass-ride", None), 0),
-    "Fast": (("fast", None), 10),
+    "Direct": (("fast", None), 10),
     "Group Ride": (("group-ride", None), 40),
     "Mountain Goat": (("mountain-goat", None), 40),
     "Road Bike": (("road-bike", None), 40),
-    "Default": (("default", None), 70),
+    "Everyday": (("default", None), 70),
     "Gravel": (("gravel", None), 70),
     "E-bike": (("ebike", None), 70),
     "Own Bike + transit": (("bike-transit", None), 70),
-    "Cargo Bike, cargo": (("cargo", "cargo"), 70),
-    "Cargo Bike, passengers": (("cargo", "people"), 80),
+    "Cargo, cargo": (("cargo", "cargo"), 70),
+    "Cargo, passengers": (("cargo", "people"), 80),
     "Tandem": (("tandem", None), 80),
     "Bikeshare": (("bikeshare", None), 80),
     "Bikeshare + transit": (("bikeshare-transit", None), 80),
     "Rebalance Ride": (("rebalance", None), 80),
     "Mountain Bike": (("mountain-bike", None), 80),
-    "Novice and Nervous": (("novice", None), 100),
+    "Calm": (("novice", None), 100),
     "Trailmaxxing": (("trailmaxxing", None), 100),
 }
 NOTCHES = (
@@ -352,7 +352,7 @@ def test_exposure_weights_match_the_presets():
         assert f"LTS 3 {l3:g}, LTS 4 {l4:g}, Avoid {avoid:g}" in drawn, label
 
 
-# ---- Fast's minutes to save (ride-types fig-fast-busy) ----------------------------------------
+# ---- Direct's minutes to save (ride-types fig-fast-busy) ----------------------------------------
 
 # Miles of one unbroken LTS 4 stretch -> minutes a more direct route must save to add it; the
 # rate for each mile, min/mi.

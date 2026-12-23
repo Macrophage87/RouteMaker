@@ -100,6 +100,9 @@ OPERATORS: tuple[Operator, ...] = (
     ),
 )
 BY_ID = {o.id: o for o in OPERATORS}
+# The one operator routing uses (`core.gbfs`): where its bikes are, the bikeshare ride types are
+# offered (`core.ride_places`).
+ROUTING = BY_ID["cabi"]
 
 
 def usable(operator: Operator) -> bool:

@@ -4614,14 +4614,14 @@ if (mine(16)) {
 }
 
 // ---- 26. Riding with kids (FOLLOWUP-KIDS-PRESET, OWNER-DECISIONS 240 (B)): a ride type like any other, by keyboard and screen reader ----
-// Novice and Nervous takes its place since 9e50f609 (hills -60, the API's "novice"; an old "kids" link opens it): the
+// Calm takes its place since 9e50f609 (hills -60, the API's "novice"; an old "kids" link opens it): the
 // checks below are the same, for it.
 // Every ride type: 20 since Road Bike (#884), Walk and Walk + transit (#888), Run (#901) and Tandem (#1070), in the dialog's
 // three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2).
 if (mine(10)) {
   const p = await open({ route: S_KIDS, hash: hashFor("default", 70) });
   await openRide(p);
-  const kidsCard = "[...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Novice and Nervous')";
+  const kidsCard = "[...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm')";
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
   await sleep(300);
@@ -4629,12 +4629,12 @@ if (mine(10)) {
     return { open: d.open, modal: d.matches(':modal'), cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length,
       kids: !!k, pressed: k?.getAttribute('aria-pressed'), hint: k?.querySelector('.hint')?.textContent, said: k?.querySelector('.visually-hidden')?.textContent }; })()`);
   // Plan streamline (2026-10-17): each card shows its gist; the full sentence is said with it, and shown by What each does.
-  check("kids: the ride-type dialog is modal and offers Novice and Nervous among every ride type, with its gist shown and its sentence said",
+  check("kids: the ride-type dialog is modal and offers Calm among every ride type, with its gist shown and its sentence said",
     offered.open && offered.modal && offered.cards === 20 && offered.kids && offered.hint === "Busy streets avoided hard, for new riders." && /^For riders new to traffic: /.test(offered.said ?? ""), JSON.stringify(offered));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");
-  check("kids: the card's accessible name starts with its label", card?.role === "button" && /^Novice and Nervous\b/.test(card?.name ?? ""), JSON.stringify(card));
+  check("kids: the card's accessible name starts with its label", card?.role === "button" && /^Calm\b/.test(card?.name ?? ""), JSON.stringify(card));
   const before = p.routeRequests;
   await p.eval(`${kidsCard}.focus(); true`);
   await p.enter();
@@ -4645,7 +4645,7 @@ if (mine(10)) {
   await pressRoute(p);
   await sleep(2500);
   check("kids: choosing it with Enter closes the dialog and gives the focus back to Change", !chosen.open && chosen.focus, JSON.stringify(chosen));
-  check("kids: the ride type line says Novice and Nervous, with its gist, and its sentence to a screen reader", chosen.ride === "Novice and Nervous" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic: /.test(chosen.said ?? ""), JSON.stringify(chosen));
+  check("kids: the ride type line says Calm, with its gist, and its sentence to a screen reader", chosen.ride === "Calm" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic: /.test(chosen.said ?? ""), JSON.stringify(chosen));
   const sent = JSON.parse(p.routeBodies.at(-1) || "{}");
   const hash = await p.eval("location.hash");
   check("kids: it plans nothing until Route, which plans once, at the top of the traffic slider with hills toward avoid, and the link carries it",
@@ -4659,8 +4659,8 @@ if (mine(10)) {
   // Edit-route redesign (2026-10-18): the ride type's own button says the type; the Ride settings line, the sliders.
   const line = await axNode(p, ".ride-line-button");
   const typeButton = await axNode(p, ".ride-type-current button");
-  check("kids: the ride type's button says Novice and Nervous, and the Ride settings line where the sliders are",
-    /^Novice and Nervous\b[\s\S]*Change$/.test(typeButton?.name ?? "") && /^Ride settings\s*:\s*calmest, hills up to 4%/.test(line?.name ?? ""), JSON.stringify({ type: typeButton?.name, line: line?.name }));
+  check("kids: the ride type's button says Calm, and the Ride settings line where the sliders are",
+    /^Calm\b[\s\S]*Change$/.test(typeButton?.name ?? "") && /^Ride settings\s*:\s*calmest, hills up to 4%/.test(line?.name ?? ""), JSON.stringify({ type: typeButton?.name, line: line?.name }));
   check("kids: the target distance is offered, as at the top of the traffic slider", (await p.eval("document.querySelectorAll('input[placeholder=Default]').length")) === 1);
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
@@ -4678,10 +4678,10 @@ if (mine(1)) {
   const ride = await p.eval("document.querySelector('.ride-type-current strong')?.textContent");
   await p.eval("document.querySelector('.ride-type-current button').click(); true");
   await sleep(300);
-  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Novice and Nervous');
+  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm');
     return { client: k?.clientWidth, scroll: k?.scrollWidth, page: document.documentElement.scrollWidth, width: innerWidth }; })()`);
-  check("kids at 320 px: an old \"kids\" link opens on Novice and Nervous, and its card fits with nothing spilling sideways",
-    ride === "Novice and Nervous" && fit.scroll <= fit.client + 1 && fit.page <= fit.width, JSON.stringify({ ride, fit }));
+  check("kids at 320 px: an old \"kids\" link opens on Calm, and its card fits with nothing spilling sideways",
+    ride === "Calm" && fit.scroll <= fit.client + 1 && fit.page <= fit.width, JSON.stringify({ ride, fit }));
   await p.shot(`${SHOTS}/kids_320.png`);
   await p.close();
 }
@@ -4938,21 +4938,19 @@ if (mine(14)) {
   const go = await p.eval(`(() => {
     const top = document.querySelector('nav.go-top'); const names = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.trim());
     return { mode: ${modeNow}, top: !!top, bar: !!document.querySelector('.bottom-bar'), topButtons: [...top.querySelectorAll('button')].map((x) => x.textContent.trim()),
-      chips: names('.go-places .place-chip'), rides: names('.go-sheet .ride-chips button'), search: !!document.querySelector('.go-sheet input[type=search], .go-sheet input[role=combobox], .go-sheet input'),
+      chips: names('.go-places .place-chip'), rides: names('.go-sheet .ride-type-way'), search: !!document.querySelector('.go-sheet input[type=search], .go-sheet input[role=combobox], .go-sheet input'),
       small: [...document.querySelectorAll('.go-top button, .go-sheet button, .go-sheet input')].filter((e) => e.getClientRects().length && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44)).map((e) => e.className + ':' + e.textContent.trim()),
       scroll: document.documentElement.scrollWidth > innerWidth }; })()`);
   // Roam went under More (intuitiveness review, Go, #1395), first there: a ride with no destination is rarer than a place.
   check("go: a phone with no link opens in Go: Settings, the Go/Plan switch (Go pressed), Layers and Locate over the map, and no bottom bar",
     go.mode === "Go" && go.top && !go.bar && JSON.stringify(go.topButtons) === JSON.stringify(["Settings", "Go", "Plan", "Layers", "Locate"]), JSON.stringify(go));
-  // The owner, 2026-10-12: the rider's own ride type first (My Go; Default until set), then the two transit types.
   // More, with Repair and Sights behind it, follow the four since 2b38bf1c ("Go: Repair and Sights behind More"),
   // and Metro first behind it since Stephen 2026-10-19 ("Metro stops should be on the list in more").
 // Featured routes joined them last in v0.12.1 (#456); Saved routes before it (Stephen 2026-10-26). The 2026-10-28 audit:
-  // Food is "Eat" (P2: it lists places to eat), and More ride types "Ride type & settings" (P3: hills and traffic are there);
+  // Food is "Eat" (P2: it lists places to eat);
   // Sights is "Places to see" and Saved routes "Load route" (P12).
-  // Ride type & settings second, beside the rider's own (#1335, v0.28.0: no sideways swipe to reach it).
-  check("go: the sheet has Where to?, the place chips Home, Eat, Water and Restroom (no Work), then More with Roam, Metro, Repair, Places to see, Load route and Featured routes, and the ride types Default, Ride type & settings, Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌",
-    go.search && JSON.stringify(go.chips) === JSON.stringify(["Home", "Eat", "Water", "Restroom", "More", "Roam", "Metro", "Repair", "Places to see", "Load route", "Featured routes"]) && JSON.stringify(go.rides) === JSON.stringify(["Default", "Ride type & settings", "Own Bike + 🚆🚌Own bike plus train or bus", "Bikeshare + 🚶🚆🚌Bikeshare plus walk, train or bus"]), JSON.stringify(go));
+  check("go: the sheet has Where to?, the place chips Home, Eat, Water and Restroom (no Work), then More with Roam, Metro, Repair, Places to see, Load route and Featured routes, and one button for the ride type, Everyday (the owner, 2026-12-23)",
+    go.search && JSON.stringify(go.chips) === JSON.stringify(["Home", "Eat", "Water", "Restroom", "More", "Roam", "Metro", "Repair", "Places to see", "Load route", "Featured routes"]) && JSON.stringify(go.rides) === JSON.stringify(["Ride type Everyday"]), JSON.stringify(go));
   // More > Load route (Stephen 2026-10-26; P12: it was Saved routes): Load route's popup, one title; Escape gives the focus back.
   await p.eval("document.querySelector('.go-sheet .go-more').click(); true");
   await sleep(200);
@@ -4968,8 +4966,8 @@ if (mine(14)) {
   check("go: More > Load route opens Load route's popup named Load route (with Open GPX file); Escape closes it to the chip",
     savedPopup.open && savedPopup.heading === "Load route" && savedPopup.gpx && savedNamed?.role === "dialog" && savedNamed?.name === "Load route" && savedBack.closed && savedBack.focus === "Load route",
     JSON.stringify({ savedPopup, savedNamed: [savedNamed?.role, savedNamed?.name], savedBack }));
-  const own = await axNode(p, ".go-sheet .ride-chips .ride-type-chip");
-  check("go: the first ride type is described as the rider's own, set in Settings", own?.name === "Default" && /^Your primary Go method\. Change it in Settings, under My Go\.$/.test(own?.description ?? ""), JSON.stringify(own));
+  const own = await axNode(p, ".go-sheet .ride-type-way");
+  check("go: the ride type's button says the one in use", own?.role === "button" && own?.name === "Ride type Everyday", JSON.stringify(own));
   check("go: every control in the top bar and the sheet is 44 px or more each way, and nothing scrolls sideways at 390 px", go.small.length === 0 && !go.scroll, JSON.stringify(go.small));
   const sw = await axNode(p, "nav.go-top .mode-switch");
   const pressed = { ...(await axNode(p, "nav.go-top .mode-button")), pressed: await p.eval("document.querySelector('nav.go-top .mode-button').getAttribute('aria-pressed')") };
@@ -5018,10 +5016,17 @@ if (mine(14)) {
   check("go: Settings opens the Settings sheet, with Reports and Save & load first (no Plan), and a Close button", menu.shown && ["Reports", "Save & load"].every((x) => menu.pages.includes(x)) && !menu.pages.includes("Plan") && menu.back === "Close", JSON.stringify(menu));
   await p.eval("document.querySelector('#sheet-settings .sheet-back').click(); true");
   await sleep(300);
-  await p.eval("document.querySelector('.go-sheet .ride-more').click(); true");
+  // The ride type popup (the owner, 2026-12-23): the commute types on one screen, the rest behind More rides.
+  await p.eval("document.querySelector('.go-sheet .ride-type-way').click(); true");
+  await p.waitFor("!!document.querySelector('#sheet-ride .ride-tile')", 15000);
   await sleep(400);
-  const rideSheet = await p.eval("({ shown: !document.getElementById('sheet-ride').hidden, rides: document.querySelectorAll('#sheet-ride .ride-sheet-cards .ride-type-card > button:not(.ride-fav)').length, focus: document.activeElement?.tagName })");
-  check("go: the ride types' More opens the Ride sheet with every ride type (the owner's choice 10), its heading focused", rideSheet.shown && rideSheet.rides >= 10 && rideSheet.focus === "H2", JSON.stringify(rideSheet));
+  const rideSheet = await p.eval(`(() => { const sheet = document.getElementById('sheet-ride'); const all = [...sheet.querySelectorAll('button')].filter((x) => x.getClientRects().length);
+    const foot = sheet.querySelector('.ride-popup-foot').getBoundingClientRect();
+    return { shown: !sheet.hidden, tiles: [...sheet.querySelectorAll('.ride-tile')].map((x) => x.getAttribute('aria-label') ?? [...x.querySelectorAll('.ride-tile-name, .ride-tile-name :not([aria-hidden=true])')].at(-1).textContent.trim()), pressed: [...sheet.querySelectorAll('.ride-tile[aria-pressed=true]')].map((x) => x.textContent.trim()),
+      small: all.filter((x) => x.getBoundingClientRect().height < 44 || x.getBoundingClientRect().width < 44).map((x) => x.textContent.trim()), onScreen: foot.bottom <= innerHeight, focus: document.activeElement?.tagName }; })()`);
+  check("go: the ride type popup has the ten commute types on one screen, the one in use pressed, transit ones named in words, 44 px each, its heading focused",
+    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"]) &&
+      JSON.stringify(rideSheet.pressed) === JSON.stringify(["Everyday"]) && rideSheet.small.length === 0 && rideSheet.onScreen && rideSheet.focus === "H2", JSON.stringify(rideSheet));
   await p.shot(`${SHOTS}/go_390.png`);
   await p.close();
 }
@@ -5285,17 +5290,15 @@ if (mine(1)) {
 }
 if (mine(2)) {
   // Go's route sheet never scrolls sideways (Stephen 2026-11-20: on beta v0.29.0 it sat half off the phone, the handle
-  // at the left edge and Start cut in two). The ride types' screen-reader words (.visually-hidden, absolutely placed)
-  // were placed against the sheet, not their own sideways row, so the chips scrolled out of the row widened the sheet.
-  // At 390 px and with the phone's text at 130% (Android's font size), the chips run well past the row's edge.
+  // at the left edge and Start cut in two), at 390 px with the phone's text at 130% (Android's font size).
   const p = await goWith("granted", { hash: hashFor("default", 70), init: "document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '130%'; });" });
-  await p.waitFor("!!document.querySelector('.go-sheet .ride-chips .chip')", 20000);
+  await p.waitFor("!!document.querySelector('.go-sheet .ride-type-way')", 20000);
   await sleep(500);
-  const sideways = () => p.eval(`(() => { const s = document.querySelector('.panel .panel-scroll'); const row = document.querySelector('.go-sheet .ride-chips');
-    return { sheet: s.scrollWidth - s.clientWidth, row: row.scrollWidth - row.clientWidth, page: document.documentElement.scrollWidth - innerWidth }; })()`);
+  const sideways = () => p.eval(`(() => { const s = document.querySelector('.panel .panel-scroll'); const way = document.querySelector('.go-sheet .ride-type-way');
+    return { sheet: s.scrollWidth - s.clientWidth, way: way.scrollWidth - way.clientWidth, page: document.documentElement.scrollWidth - innerWidth }; })()`);
   const before = await sideways();
-  check("go: with a route at 390 px and 130% text, the ride types scroll in their own row and the sheet has nothing to scroll sideways",
-    before.row > 100 && before.sheet <= 0 && before.page <= 0, JSON.stringify(before));
+  check("go: with a route at 390 px and 130% text, the ride type's button fits and the sheet has nothing to scroll sideways",
+    before.way <= 0 && before.sheet <= 0 && before.page <= 0, JSON.stringify(before));
   // The sheet's backstop: overflow-x hidden, so a swipe never moves it even if something did overflow.
   const style = await p.eval("getComputedStyle(document.querySelector('.panel .panel-scroll')).overflowX");
   check("go: the route sheet's scroller does not scroll sideways by touch (overflow-x hidden)", style === "hidden", JSON.stringify({ style }));
@@ -5316,17 +5319,17 @@ if (mine(1)) {
   await p.eval("(() => { const o = document.querySelector('.go-sheet .go-search [role=option]'); o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); o.click(); return true; })()");
   taps += 1;
   const routed = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const options = await p.eval("({ routes: !!document.querySelector('.go-routes') ? !document.querySelector('.go-routes').hidden : null, rides: [...document.querySelectorAll('.go-route-rides .ride-chips button')].map((x) => x.textContent.trim()) })");
+  const options = await p.eval("({ routes: !!document.querySelector('.go-routes') ? !document.querySelector('.go-routes').hidden : null, rides: document.querySelector('.go-route-rides .ride-type-way')?.textContent.trim() })");
   await p.eval("document.querySelector('.go-summary .start-button').click(); true");
   taps += 1;
   await sleep(800);
   const riding = await p.eval("({ ride: !!document.querySelector('section.ride') })");
-  check("go flow: from opening Go, a typed destination takes 3 taps to ride (Where to?, the place, then Start ride), with no question or sheet between, and the ride types shown at once (the routes list starts closed)",
-    routed && riding.ride && taps === 3 && options.routes !== true && options.rides.includes("Own Bike + 🚆🚌Own bike plus train or bus"), JSON.stringify({ taps, options, riding }));
+  check("go flow: from opening Go, a typed destination takes 3 taps to ride (Where to?, the place, then Start ride), with no question or sheet between, and the ride type shown at once (the routes list starts closed)",
+    routed && riding.ride && taps === 3 && options.routes !== true && options.rides === "Ride type Everyday", JSON.stringify({ taps, options, riding }));
   await p.close();
 }
 
-// ---- TRANSIT-ASSIST: a transit ride type from Go, in one tap after the destination ----
+// ---- TRANSIT-ASSIST: a transit ride type from Go, after the destination ----
 if (mine(8)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -5349,9 +5352,11 @@ if (mine(8)) {
   await p.waitFor("!!document.querySelector('.go-sheet .go-search [role=option]')", 15000);
   await p.eval("(() => { const o = document.querySelector('.go-sheet .go-search [role=option]'); o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); o.click(); return true; })()");
   taps += 1;
-  await p.waitFor("!!document.querySelector('.go-route-rides .ride-chips button')", 20000);
-  await p.eval("[...document.querySelectorAll('.go-route-rides .ride-chips button')].find((x) => x.textContent.trim() === 'Own Bike + 🚆🚌Own bike plus train or bus').click(); true");
-  taps += 1;
+  await p.waitFor("!!document.querySelector('.go-route-rides .ride-type-way')", 20000);
+  await p.eval("document.querySelector('.go-route-rides .ride-type-way').click(); true");
+  await p.waitFor("!!document.querySelector('#sheet-ride .ride-tile')", 15000);
+  await p.eval("document.querySelector('#sheet-ride .ride-tile[aria-label=\"My bike with transit\"]').click(); true");
+  taps += 2;
   const planned = await p.waitFor("!!document.querySelector('ol.transit-steps li')", 20000);
   // The route's sentence is said once it has stood a moment (lib/settle.ts ANNOUNCE_SETTLE_MS), after the steps show.
   await p.waitFor("!!document.querySelector('.status-line')?.textContent.trim()", 5000);
@@ -5376,12 +5381,12 @@ if (mine(8)) {
     markers: [...document.querySelectorAll('.transit-marker')].map((e) => ({ role: e.getAttribute('role'), label: e.getAttribute('aria-label'), badge: e.textContent, hidden: e.firstElementChild?.getAttribute('aria-hidden') })),
     start: !!document.querySelector('.go-summary .start-button'),
     rest: (() => { const r = document.querySelector('.transit-rest button'); return r ? { name: r.textContent.trim(), hint: document.getElementById(r.getAttribute('aria-describedby') ?? '')?.textContent ?? '' } : null; })(),
-    pressed: [...document.querySelectorAll('.go-route-rides .ride-chips button')].filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.textContent.trim()),
+    way: document.querySelector('.go-route-rides .ride-type-way')?.textContent.trim() ?? "", popup: document.getElementById('sheet-ride').hidden,
     said: document.querySelector('.status-line')?.textContent ?? '',
     scroll: document.documentElement.scrollWidth > innerWidth }))()`);
   const list = await axNode(p, "ol.transit-steps");
-  check("transit (Go): destination, then one tap on Own Bike + 🚆🚌, plans the trip (3 taps), the chip pressed",
-    planned && taps === 3 && JSON.stringify(trip.pressed) === JSON.stringify(["Own Bike + 🚆🚌Own bike plus train or bus"]), JSON.stringify({ taps, trip }));
+  check("transit (Go): destination, then Ride type and My bike with transit, plans the trip (4 taps), the popup closed and the button naming it",
+    planned && taps === 4 && trip.popup && /^Ride type Own Bike/.test(trip.way), JSON.stringify({ taps, trip }));
   check("transit (Go): the steps are a list named Steps, in order, read in riding order: ride, into the station, board, out, ride",
     list?.role === "list" && list?.name === "Steps, in order" && trip.steps.length === 5 &&
       /* Go's steps are the steps alone, without each ride's stress shares (intuitiveness review, Go, #1395); Plan's keep them */
@@ -5432,8 +5437,10 @@ if (mine(3)) {
   await p.type("Union");
   await p.waitFor("!!document.querySelector('.go-sheet .go-search [role=option]')", 15000);
   await p.eval("(() => { const o = document.querySelector('.go-sheet .go-search [role=option]'); o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); o.click(); return true; })()");
-  await p.waitFor("!!document.querySelector('.go-route-rides .ride-chips button')", 20000);
-  await p.eval("[...document.querySelectorAll('.go-route-rides .ride-chips button')].find((x) => x.textContent.trim() === 'Own Bike + 🚆🚌Own bike plus train or bus').click(); true");
+  await p.waitFor("!!document.querySelector('.go-route-rides .ride-type-way')", 20000);
+  await p.eval("document.querySelector('.go-route-rides .ride-type-way').click(); true");
+  await p.waitFor("!!document.querySelector('#sheet-ride .ride-tile')", 15000);
+  await p.eval("document.querySelector('#sheet-ride .ride-tile[aria-label=\"My bike with transit\"]').click(); true");
   const shown = await p.waitFor("!!document.querySelector('.departure-timer') && !!document.querySelector('.departure-label span')?.textContent", 20000);
   const first = await p.eval(`(() => ({
     text: document.querySelector('.departure-text')?.textContent ?? '',
@@ -5595,7 +5602,7 @@ if (mine(1)) {
       pins.end?.text === "" && pins.end.rect && pins.end.hidden === "true" && /^End\.( |$)/.test(pins.end.name ?? "") /* the drag hint is the title's alone since 7120fdb7 */, JSON.stringify(pins));
   await p.close();
 }
-/** My Go's ride type picker set to Cargo Bike, as a rider's pick fires it. */
+/** My Go's ride type picker set to Cargo, as a rider's pick fires it. */
 const PICK_GO_RIDE = "(() => { const s = [...document.querySelectorAll('#sheet-settings .my-go select')].find((x) => x.closest('label').querySelector('.setting-name').textContent === \"Primary Go method\"); s.value = 'cargo'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
 if (mine(6)) {
   // Announcements (Settings > Display): Brief in Go unless chosen; Full is kept on this device. Named Screen-reader detail

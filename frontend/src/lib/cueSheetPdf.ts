@@ -169,7 +169,7 @@ export function cueSheetLine(route: SheetRoute, kind: CueSheetKind, vias: readon
     : `PDF handlebar strip: ${cues}, 3 by 11 inches (7.6 by 27.9 cm); print at actual size and cut out.`;
 }
 
-/** The document's title: "Cue sheet, Default route, 1.9 mi (3.0 km)". */
+/** The document's title: "Cue sheet, Everyday route, 1.9 mi (3.0 km)". */
 export function cueSheetTitle(route: Pick<RouteResponse, "preset" | "distance_m">, kind: CueSheetKind): string {
   return `${kind === "sheet" ? "Cue sheet" : "Handlebar cue strip"}, ${exportName(route)}`;
 }

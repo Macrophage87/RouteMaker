@@ -15,7 +15,8 @@ import { startMs } from "../lib/startTime.ts";
 import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
-import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
 import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
@@ -201,7 +202,10 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   // Every busy stretch by name, where there is more than the one the line names (the R7 panel, Novice 2.4).
   const stretches = go ? [] : noviceStretchLines(route, preset);
   const id = useId();
-  if (!text || !route.novice) return null;
+  // Not offered where there is no transit or bikeshare (the owner, 2026-12-23).
+  const near = useRidePlaces();
+  const choices = NOVICE_TRANSIT_CHOICES.filter((choice) => makesSense(choice.preset, near));
+  if (!text || !route.novice || (choices.length === 0 && !noviceBusyFlagged(route.novice))) return null;
   const note = route.novice;
   const lead = (
     <>
@@ -228,9 +232,9 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
       ) : (
         <p className="notice">{lead}</p>
       )}
-      {onTake && (
+      {onTake && choices.length > 0 && (
         <ul className="novice-trips">
-          {NOVICE_TRANSIT_CHOICES.map((choice) => (
+          {choices.map((choice) => (
             <li key={choice.preset}>
               <button type="button" className="chip" aria-describedby={`${id}-${choice.preset}`} onClick={() => onTake(choice.preset)}>
                 {choice.label}
@@ -465,12 +469,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
       {/* Go keeps the trip under an error (P11): where to, and the ride types, one tap to try another. */}
       {status.kind === "error" && goMode && !go.peek && go.routeCard}
       {status.kind === "error" && goMode && !go.peek && go.rides && (
-        <div className="go-route-rides">
-          <p className="go-rides-label" aria-hidden="true">
-            {t("Ride type")}
-          </p>
-          {go.rides}
-        </div>
+        <div className="go-route-rides">{go.rides}</div>
       )}
       {!goMode && stations}
       {shown && (
@@ -1301,13 +1300,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           </div>
         )}
         {!go.peek && go.rides && (
-          <div className="go-route-rides">
-            {/* Shown, as the route card says what it edits; the chips' group is named "Ride type" for a screen reader. */}
-            <p className="go-rides-label" aria-hidden="true">
-              {t("Ride type")}
-            </p>
-            {go.rides}
-          </div>
+          <div className="go-route-rides">{go.rides}</div>
         )}
         {!go.peek && actions.savedNote}
         {/* The routes and Save; the ride type and Plan in detail moved (edit-route redesign): the ride types sit

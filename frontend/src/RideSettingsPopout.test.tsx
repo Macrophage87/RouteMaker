@@ -36,7 +36,7 @@ test("in Plan, Adjust opens every ride setting in a popup named for the ride typ
   const adjust = screen.button(/^Ride settings.*Adjust$/);
   assert.equal(adjust.getAttribute("aria-haspopup"), "dialog");
   await click(adjust);
-  const popup = screen.dialog("Ride settings: Fast");
+  const popup = screen.dialog("Ride settings: Direct");
   for (const name of ["Traffic", "Hills", "Waiting at lights and stops"]) assert.ok(slider(name), `${name} is in the popup`);
   assert.ok(toggle("Fewer turns"));
   assert.ok(toggle("Keep to roads, not trails"));
@@ -55,7 +55,7 @@ test("Waiting at lights starts at the ride type's own weight and only goes up fr
   assert.match(own.at(-1)?.getAttribute("aria-valuetext") ?? "", /^1x the expected /, "Default's own is 1x");
 });
 
-// The defaults agreed on 2026-11-20: Fast at real time; Group Ride (a light splits the group) and Cargo Bike (a heavy
+// The defaults agreed on 2026-11-20: Direct at real time; Group Ride (a light splits the group) and Cargo Bike (a heavy
 // restart, wide turns) at 2x.
 test("each ride type's sliders start at its own weights", async () => {
   const starts = async (preset: Parameters<typeof section>[0], name: string) => {
@@ -192,7 +192,7 @@ test("Go's Ride settings (no ride type button) open the same popup, Sharp turns 
     <RideSection preset="default" dials={dials} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard={false} popout />,
   );
   await click(screen.button(/Adjust$/));
-  screen.dialog("Ride settings: Default");
+  screen.dialog("Ride settings: Everyday");
   assert.match(slider("Waiting at lights and stops")?.getAttribute("aria-valuetext") ?? "", /^3x the expected /, "a link's weight is shown, not dropped");
   assert.ok(slider("Sharp turns"));
   assert.ok(toggle("Fewer turns"));
@@ -215,7 +215,7 @@ test("the popup closes with its section: Go's Ride sheet closed leaves no popup 
   const screen = await render(<RideSection {...props} shown />);
   const adjust = screen.button(/Adjust$/);
   await click(adjust);
-  const popup = screen.dialog("Ride settings: Default");
+  const popup = screen.dialog("Ride settings: Everyday");
   assert.equal(popup.hasAttribute("open"), true);
   await screen.rerender(<RideSection {...props} shown={false} />);
   assert.equal(popup.hasAttribute("open"), false, "closed with the sheet");
