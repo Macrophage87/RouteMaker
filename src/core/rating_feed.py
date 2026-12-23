@@ -2,29 +2,40 @@
 #rating-changes (the owner, 2026-12-22: "Anytime this happens, have it push to rating-changes, a
 private channel in discord").
 
+One post a run (the owner, 2026-12-23: "If there are substantial changes, then it should post a
+summary and make a thread with that runs changes"; a run with few or none "can just make a
+post"): how many roads were rated and changed, then up to `FEW` changes in the same post, or
+more of them in a Discord thread under it. Each change is the road, its levels before and after,
+the rater's note and the spot on the map. A re-rate that keeps the level, and a change put back
+after a map update, are not changes.
+
 Posted by the bot that posts the closure feed (core.closure_feed, CLOSURE_FEED_BOT_TOKEN) to
-RATING_CHANGES_CHANNEL (a name or an id): the road, its level before and after, the rater's note
-and the spot on the map. A draft that keeps the level, and a change put back after a map update,
-post nothing. Off without the token. A failed post is logged by its kind only and said in the run
-line; the change stands, and `manage.py rerate_drafts --applied` lists it.
+RATING_CHANGES_CHANNEL (a name or an id). Where the bot may not make a thread, the changes go in
+the channel. Off without the token. A failed post is logged by its kind only and said in the run
+line; the changes stand, and `manage.py rerate_drafts --applied` lists them.
 """
 
 from __future__ import annotations
 
 import logging
 import time
+import urllib.error
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import connection
 
 from pipeline.schema import validate_schema_name
+from routemaker import ridetime
 
 from . import closure_feed, stress_edits
-from .models import StressEdit
+from .models import ScheduledRun, StressEdit
 
 logger = logging.getLogger(__name__)
 
 GAP_S = 1.0  # between messages: Discord takes about five in five seconds on one channel
+# The most changes a run lists in its one post; more go in a thread (our default, unmeasured).
+FEW = 5
 RETRY_MAX_S = 10.0  # the longest wait before the one retry Discord's 429 gets
 
 
@@ -67,35 +78,90 @@ def _points(schema: str, ways: list[int]) -> dict[int, tuple]:
         return {way: (x, y) for way, x, y in cursor.fetchall()}
 
 
-def post(drafts: list, schema: str, sleep=time.sleep) -> int:
-    """Posts the drafts whose level changed, several in a message; how many were not posted (0
-    where the feed is off). Stops at the first failure."""
-    if not drafts or not closure_feed.enabled():
-        return 0
-    changed = drafts
-    sent = 0
+def summary(night, changed: int, now, done: bool = True) -> str:
+    """The run's lines: `night` is the agent's `Tally`; `done` is False for a run cut short."""
+    day = now.astimezone(ridetime.ZONE)
+    words = [f"{night.rated:,} road{'' if night.rated == 1 else 's'} rated"]
+    words.append(f"{changed:,} changed level" if changed else "no levels changed")
+    if night.disputed:
+        words.append(f"{night.disputed:,} disputed")
+    if night.later:
+        words.append(f"{night.later:,} left for later nights")
+    lines = [f"**Nightly re-rate, {day:%a %b} {day.day}**: {', '.join(words)}."]
+    if night.usd:
+        lines.append(f"${night.usd:.2f} tonight, ${night.month_usd:.2f} this month.")
+    if night.off:
+        lines.append("⚠️ Off: no Claude credentials.")
+    if not done:
+        lines.append("⚠️ The run stopped early.")
+    if not _facts_checked(now):
+        lines.append("⚠️ The facts check before it did not finish, so roads may be missing.")
+    return "\n".join(lines)
+
+
+def _facts_checked(now) -> bool:
+    """Whether the last facts check, which makes the agent's list, finished tonight."""
+    last = (
+        ScheduledRun.objects.filter(task="check_rated_facts", started_at__lte=now)
+        .order_by("-started_at")
+        .first()
+    )
+    return bool(last and last.succeeded and last.started_at >= now - timedelta(hours=12))
+
+
+def _send(path: str, body: dict, sleep):
+    """One Discord request; tried once more after the wait Discord asks for."""
     try:
-        before = {d.pk: _before(d) for d in drafts}
-        changed = [d for d in drafts if before[d.pk] != [float(d.level)]]
-        site = closure_feed._site()
+        return closure_feed._call("POST", path, body)
+    except urllib.error.HTTPError as error:
+        if error.code != 429:
+            raise
+        sleep(min(float((error.headers or {}).get("Retry-After") or 1), RETRY_MAX_S))
+        return closure_feed._call("POST", path, body)
+
+
+def _entries(changed: list, before: dict, schema: str) -> list[str]:
+    try:
+        points = _points(schema, [d.osm_way_id for d in changed])
+    except Exception as failed:  # noqa: BLE001 - posted without the map links
+        logger.warning("rating feed: no map links (%s)", type(failed).__name__)
+        points = {}
+    site = closure_feed._site()
+    return [entry(d, before[d.pk], site, points.get(d.osm_way_id)) for d in changed]
+
+
+def post(night, schema: str, now, done: bool = True, sleep=time.sleep) -> bool:
+    """Posts the run (the module docstring); False where Discord did not take all of it."""
+    if not closure_feed.enabled():
+        return True
+    try:
+        before = {d.pk: _before(d) for d in night.changes}
+        changed = [d for d in night.changes if before[d.pk] != [float(d.level)]]
+        head = summary(night, len(changed), now, done)
+        entries = _entries(changed, before, schema)
+        channel = f"/channels/{closure_feed.channel_id(settings.RATING_CHANGES_CHANNEL)}"
+        whole = closure_feed.messages([head, *entries])
+        if len(changed) <= FEW and len(whole) == 1:
+            _send(f"{channel}/messages", whole[0], sleep)
+            return True
+        [first] = closure_feed.messages([head])
+        sent = _send(f"{channel}/messages", first, sleep)
+        day = now.astimezone(ridetime.ZONE)
         try:
-            points = _points(schema, [d.osm_way_id for d in changed])
-        except Exception as failed:  # noqa: BLE001 - posted without the map links
-            logger.warning("rating feed: no map links (%s)", type(failed).__name__)
-            points = {}
-        entries = [entry(d, before[d.pk], site, points.get(d.osm_way_id)) for d in changed]
-        for i, body in enumerate(closure_feed.messages(entries)):
-            if i:
-                sleep(GAP_S)
-            status = closure_feed._post(body, settings.RATING_CHANGES_CHANNEL)
-            if status == 429:
-                sleep(min(closure_feed._wait.get("s", 1.0), RETRY_MAX_S))
-                status = closure_feed._post(body, settings.RATING_CHANGES_CHANNEL)
-            if status >= 300:
-                logger.warning("rating feed: Discord answered %s", status)
-                break
-            sent += body["content"].count("\n\n") + 1
+            thread = _send(
+                f"{channel}/messages/{sent['id']}/threads",
+                {"name": f"Rating changes, {day:%b} {day.day}"},
+                sleep,
+            )
+            channel = f"/channels/{thread['id']}"
+        except urllib.error.HTTPError as error:
+            logger.warning("rating feed: no thread (Discord answered %s)", error.code)
+        for body in closure_feed.messages(entries):
+            sleep(GAP_S)
+            _send(f"{channel}/messages", body, sleep)
+        return True
     except Exception as failed:  # noqa: BLE001 - a failed post changes nothing
         # The kind only, never the token.
-        logger.warning("rating feed: not posted (%s)", type(failed).__name__)
-    return len(changed) - sent
+        kind = getattr(failed, "code", None) or type(failed).__name__
+        logger.warning("rating feed: not posted (%s)", kind)
+        return False
