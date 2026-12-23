@@ -892,12 +892,16 @@ def read(
 
 
 # What each watched agency's page always has, with or without a closure: one without it is another
-# page. NOVA Parks' menu links its parks, the C&O gives each place a state ("Open"), and Anne
-# Arundel's entries have a list to be in.
+# page, or one whose markup changed so that its reader finds nothing. NOVA Parks' menu links its
+# parks, the C&O gives a place with its milepost a state ("Open"), and Anne Arundel's list has
+# entries with titles, or nothing in it at all.
 LAYOUT = {
     "nova": re.compile('href="/parks'),
-    "choh": re.compile(r"(?is)<h4>.*?<li>\s*<span\b"),
-    "aacounty": re.compile('class="alerts-list-paragraph"'),
+    "choh": re.compile(r"(?i)<h4>[^<]*\bMP\s*\d[^<]*</h4>\s*<ul>\s*<li>\s*(?:<p>\s*)?<span\b"),
+    "aacounty": re.compile(
+        r'(?is)class="alerts-list-paragraph">\s*'
+        r'(?:</div>|<div class="zn-alert-list-entry\b.*?<h3 class="zn-title">)'
+    ),
 }
 
 

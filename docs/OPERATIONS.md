@@ -11277,7 +11277,7 @@ approves nothing; how a map is approved and goes live is unchanged.
   answered as busy, a route with no old one beside it) is named, and the page is then never worded
   as a pass. With no comparison at all there is still a page, which says so.
 - **How:** `scripts/cloud/box-report.sh`, in the background beside the after and beta steps, while
-  the new map is `live` and the old one `live_old`. `manage.py change_report` compares them with
+  the new map is `live` and the old one `live_old`. The `change_report` command compares them with
   Review's rebuild list and `core.stress_changes`; then three routers and the api, with no port
   published, plan the scorecard's 38 trips (`docs/SCORECARD.md`; no stability or contrast plans).
 - **Old test routes:** the old graphs are not on the box. Each build's answers are kept in

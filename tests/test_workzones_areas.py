@@ -132,6 +132,18 @@ def test_a_ride_within_virginia_is_not_told_of_marylands_feed(two_areas, setting
     assert workzones.closures_on(points)["unchecked"] is None
 
 
+def test_a_virginia_ride_is_told_when_the_database_cannot_be_read(settings, monkeypatch) -> None:
+    settings.COVERAGE_JOINED = {"virginia": settings_area("virginia")}
+    monkeypatch.setattr(workzones, "_cached", None)
+    monkeypatch.setattr(workzones, "_load", lambda now: 1 / 0)
+    assert "Virginia" in workzones.closures_on(RICHMOND)["unchecked"]
+    monkeypatch.setattr(workzones, "_cached", None)
+
+
+def test_the_park_alerts_cover_delaware() -> None:
+    assert workzones._covers("nps", {"DE"})
+
+
 def test_a_ride_on_marylands_bank_is_told_of_marylands_feed(two_areas) -> None:
     assert "Maryland's feed not available" in said(TOWPATH)
 

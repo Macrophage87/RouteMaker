@@ -1659,6 +1659,26 @@ def test_a_page_without_its_own_layout_fails_its_read(monkeypatch, key) -> None:
         agent.read(agent.BY_KEY[key], page("We'll be right back"))
 
 
+@pytest.mark.parametrize(
+    "key, page_name, old, new",
+    [
+        ("choh", "CHOH_PAGE", "h4>", "h3>"),
+        ("aacounty", "AA_PAGE", "zn-alert-list-entry", "zn-entry"),
+        ("aacounty", "AA_PAGE", "zn-title", "zn-heading"),
+    ],
+)
+def test_a_page_whose_markup_changed_fails_its_read(monkeypatch, key, page_name, old, new) -> None:
+    """Its reader finds nothing there, which is not the page saying nothing is closed."""
+    import test_park_alerts
+
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+    saved = getattr(test_park_alerts, page_name)
+    assert agent.read(agent.BY_KEY[key], lambda url: saved)
+    ranger = "<h4>Plan Like A Ranger</h4><p>Bring water.</p>"
+    with pytest.raises(ValueError):
+        agent.read(agent.BY_KEY[key], lambda url: ranger + saved.replace(old, new))
+
+
 def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() -> None:
     home = '<nav><a href="/parks/upton-hill-regional-park">Upton Hill</a></nav>'
     nova = agent.BY_KEY["nova"]

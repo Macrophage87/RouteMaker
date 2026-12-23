@@ -164,8 +164,9 @@ def nova_item(url: str, page: str) -> Item | None:
 
 # NPS, C&O Canal: "<h4>Little Falls (MP 4.7)</h4> <ul><li><span>Work Alert</span>, ...</li>".
 _CHOH_PLACE = re.compile(r"<h4>(.*?)</h4>", re.S | re.I)
-# A state's line: a list item that opens with a coloured state ("<li><span ...>Closed</span>, ...").
-_CHOH_STATE = re.compile(r"<li>\s*<span\b", re.I)
+# A state's line: a list item that opens with a coloured state ("<li><span ...>Closed</span>, ..."),
+# in a paragraph of its own at some places ("<li><p><span ...>Towpath Detour</span>").
+_CHOH_STATE = re.compile(r"<li>\s*(?:<p>\s*)?<span\b", re.I)
 _NUMBER = r"(\d+(?:\.\d+)?)"
 _MILES = re.compile(rf"\bMP\s*{_NUMBER}", re.I)
 # A stretch in the words: "Miles 106 - 106.8", "between milepost 84.4 and milepost 89.1".

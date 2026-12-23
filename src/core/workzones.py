@@ -560,7 +560,8 @@ def snapshot(now: datetime | None = None) -> Snapshot:
         found = _load(now or _now())
     except Exception:  # noqa: BLE001 - a plan is answered without work zones
         logger.warning("work zones could not be read", exc_info=True)
-        found = Snapshot(status=dict.fromkeys(public(), UNAVAILABLE))
+        # Every feed served here, one that needs a key too: a ride hears only of its own states'.
+        found = Snapshot(status={s: UNAVAILABLE for s in FEEDS if wanted_here(s)})
     with _lock:
         _cached = (clock, found)
     return found
@@ -615,7 +616,7 @@ SOURCE_STATES: dict[str, frozenset[str]] = {
     "va": frozenset({"VA"}),
     "fcpa": frozenset({"VA"}),
     "de": frozenset({"DE"}),
-    "nps": frozenset({REST, "VA"}),
+    "nps": frozenset({REST, "VA", "DE"}),
     "park_alert": frozenset({REST, "VA"}),
 }
 STATE_OUTLINES = Path(__file__).resolve().parent / "geodata" / "state-outlines.geojson"
