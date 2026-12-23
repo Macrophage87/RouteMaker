@@ -5,7 +5,7 @@
 // and then this test until a plan in the file has it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { RouteResponse } from "./lib/api.ts";
 import { requestNeighbours, routeRequestBody } from "./lib/api.ts";
@@ -47,11 +47,15 @@ const DROPPED: Record<string, Record<string, string[]>> = {
   "saved route": TRIP_ONLY,
   "shared link": TRIP_ONLY,
   // No dropoffStation: only the Rebalance Ride has it here, which the file leaves out (below).
-  GPX: { "this trip's, or this device's": TRIP_KEYS.filter((k) => k !== "dropoffStation"), "a file is a new plan, without notes (App openImported)": ["notes"] },
+  GPX: {
+    "this trip's, or this device's": TRIP_KEYS.filter((k) => k !== "dropoffStation"),
+    "a file is a new plan, without notes (App openImported)": ["notes"],
+    "the file's own line has them, and Follow the file exactly rides it": ["exact", "drawn"],
+    "no page says a file keeps these; a link and a saved route do": ["targetDistanceM", "rideSize", "bike", "ending", "party", "noviceLegs", "icons"],
+  },
   "ride type's settings": {
     "the sliders, which it resets": ["stress", "hills", "fewerTurns", "waitWeight", "sharpTurnWeight", "targetDistanceM", "rideSize"],
     "the loop goes with them (an owner's decision)": ["loop", "outAndBack"],
-    "kept outside the page's dials, so not reset": TRIP_KEYS.filter((k) => k !== "startAt"),
   },
   "new ride type": {
     "the old ride type's own (lib/rideTypeDialog.ts choose)": ["stress", "hills", "carrying", "assist", "targetDistanceM", "mtbLevel on mountain-bike", "mtbPreferred", "ending", "noviceLegs", "rideSize"],
@@ -59,23 +63,16 @@ const DROPPED: Record<string, Record<string, string[]>> = {
   },
   "alternatives request": { "never asked for with drawn legs (App neighboursAfter)": ["drawn"] },
   "stop order request": { ...ROUTE_ONLY, ...FOR_NOW, "it orders the stops alone": ["vias", "drawn", "exact"] },
-  "nearest request": { ...ROUTE_ONLY, ...FOR_NOW, "each place is a ride of its own": ["loop", "targetDistanceM", "vias", "drawn", "exact"], "ridden as Default, not dock to dock": ["bike", "ending", "pickupStation", "dropoffStation"] },
-  "loop request": { ...ROUTE_ONLY, "it makes the points and the length": ["loop", "outAndBack", "targetDistanceM", "vias", "drawn", "exact"], "the API's loop search takes neither": ["waitWeight", "sharpTurnWeight"] },
+  "nearest request": { ...ROUTE_ONLY, ...FOR_NOW, "each place is a ride of its own": ["loop", "targetDistanceM", "vias", "drawn", "exact"], "ridden as Default, no docks or transit": ["bike", "ending", "pickupStation", "dropoffStation", "transitOption", "noviceLegs", "noviceHop"] },
+  "loop request": { ...ROUTE_ONLY, "it makes the points and the length": ["loop", "outAndBack", "targetDistanceM", "vias", "drawn", "exact"], "the API's loop search takes none of them": ["waitWeight", "sharpTurnWeight", "mtbPreferred"] },
 };
 /** Losses nobody decided on. Fixed, a row has to go (the test fails until it does); decided, it moves to DROPPED. */
-const KNOWN: Record<string, Record<string, string[]>> = {
-  GPX: {
-    "the answer has no trail level, so the file gets none, and it has no field for out and back": ["mtbLevel", "mtbPreferred", "outAndBack"],
-    "the file has no field for these, or it is not read back": ["targetDistanceM", "rideSize", "bike", "ending", "party", "noviceLegs", "exact", "drawn", "icons", "details"],
-  },
-  "ride type's settings": { "says it resets the sliders, and drops these too": ["startAt", "party", "ending", "noviceLegs", "mtbPreferred"] },
-  "new ride type": { "the start time and the way back are the ride's, as the loop it keeps is": ["startAt", "outAndBack"] },
-  "loop request": { "the loops are found for now, at the default trail level": ["startAt", "mtbLevel", "mtbPreferred"] },
-};
+const KNOWN: Record<string, Record<string, string[]>> = {};
 
 type Kept = Record<string, unknown>;
 interface FullPlan { preset: PresetId; points: LonLat[]; vias: number[]; drawn: number[]; exact: number[]; names: Record<string, string>; icons: Record<string, NoteIcon>; details: Record<string, string>; notes: RouteNote[]; dials: Dials; link: string; request: Kept; nearest: Kept; loop?: Kept }
-const file = JSON.parse(readFileSync(new URL("../../tests/data/full_plans.json", import.meta.url), "utf8")) as { answered: string[]; plans: FullPlan[] };
+const FILE = new URL("../../tests/data/full_plans.json", import.meta.url);
+const file = JSON.parse(readFileSync(FILE, "utf8")) as { answered: string[]; plans: FullPlan[] };
 const PLANS = file.plans.map((p) => ({ ...{ vias: [], drawn: [], exact: [], names: {}, icons: {}, details: {}, notes: [] }, ...p }));
 
 const numbered = <T,>(byIndex: Record<string, T>) => new Map(Object.entries(byIndex).map(([i, v]) => [Number(i), v] as const));
@@ -113,7 +110,7 @@ const CARRIERS: Record<string, (p: FullPlan) => Kept | null | Promise<Kept>> = {
   GPX: (p) => {
     if (p.points.length < 2) return null;
     const opened = planFromGpx(parseGpx(writeGpx(exportOf(answer(p), p.points, p.dials.loop, [], p.vias, numbered(p.names), numbered(p.details)))));
-    return flat({ points: opened.points, ...importedKinds(opened.pointNames, opened.points.length), ...rideAfterImport(opened, { preset: "default", dials: startDials("default") }) });
+    return flat({ points: opened.points, ...importedKinds(opened.pointNames, opened.points.length), details: new Map(opened.pointDetails), ...rideAfterImport(opened, { preset: "default", dials: startDials("default") }) });
   },
   "ride type's settings": (p) => ({ ...wanted(p), ...blank, ...panelView(p.preset, p.dials).reset }),
   "new ride type": (p) => ({ ...wanted(p), ...blank, ...choose(NEXT[p.preset]!, null, p.dials) }),
@@ -149,15 +146,20 @@ class Tally {
 
 test("the plans have every setting off its default, and their link and requests are the page's own", async () => {
   const set = new Set(PLANS.flatMap((p) => Object.entries(p.dials).filter(([k, v]) => isSet(p, k, v)).map(([k]) => k)));
-  assert.deepEqual(SETTINGS.filter((k) => !set.has(k)), [], "add it to a plan in tests/data/full_plans.json");
+  assert.deepEqual(SETTINGS.filter((k) => !set.has(k)), [], "add it to a plan's dials in tests/data/full_plans.json, then run this test with UPDATE_PLANS=1");
   const parts = Object.keys(decodePlan("")).filter((k) => k !== "dials");
   assert.deepEqual(parts.filter((k) => !PLANS.some((p) => isSet(p, k, wanted(p)[k]))), [], "add this part of a plan to one in the file");
-  for (const p of PLANS) {
-    assert.equal(p.link, encodePlan(onPage(p), p.preset, p.dials, p.vias, undefined, undefined, "q", p.notes), `${p.preset}: copy the new link into the file`);
-    for (const [name, kept] of [["route", p.request], ["nearest", p.nearest], ["loop", p.loop ?? null]] as const) {
-      assert.deepEqual(kept, JSON.parse((await REQUESTS[name]!(p)) ?? "null"), `${p.preset}: copy the new ${name} request into the file`);
-    }
+  const made = [];
+  for (const [i, p] of PLANS.entries()) {
+    const body = async (name: string): Promise<Kept | undefined> => JSON.parse((await REQUESTS[name]!(p)) ?? "null") ?? undefined;
+    const link = encodePlan(onPage(p), p.preset, p.dials, p.vias, undefined, undefined, "q", p.notes);
+    made.push(JSON.parse(JSON.stringify({ ...file.plans[i], link, request: await body("route"), nearest: await body("nearest"), loop: await body("loop") })) as FullPlan);
   }
+  // Only what the page makes is rewritten. A setting it no longer sends still fails below until DROPPED says why.
+  if (process.env.UPDATE_PLANS) {
+    const plans = made.map((p) => `    {\n${Object.entries(p).map(([k, v]) => `      ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n    }`);
+    writeFileSync(FILE, `{\n  "answered": ${JSON.stringify(file.answered)},\n  "plans": [\n${plans.join(",\n")}\n  ]\n}\n`);
+  } else for (const [i, p] of made.entries()) assert.deepEqual(file.plans[i], p, `${p.preset}: the page's link or requests changed. If that is meant, run this test with UPDATE_PLANS=1, which rewrites them in tests/data/full_plans.json`);
 });
 
 for (const [carrier, carry] of Object.entries(CARRIERS)) {

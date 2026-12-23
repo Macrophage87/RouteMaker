@@ -45,26 +45,11 @@ DROPPED = {
         "the old ride type's own, as the page has it": "stress hills carrying assist bike ending"
         " mtb_preferred ride_size target_distance_m novice_legs transit_option",
         "Mountain Bike's own level": "mtb_level on mountain-bike",
+        "a bike of the rider's own has none": "party on bikeshare-transit",
     },
 }
 # Losses nobody decided on. Fixed, a row has to go; decided, it moves to DROPPED.
-KNOWN = {
-    **{
-        carrier: {
-            "a link's are neither read nor written": "out_and_back party",
-            "a link of one point is refused": "plan on rebalance",
-        }
-        for carrier in LINKED
-    },
-    "a new ride type": {"the rider's, as the pace it keeps is": "depart_at system_weight_kg"}
-    | {"the loop and the share bike stay, these go": "out_and_back party"},
-    "an alternative": {"its draft gets the stops' details and icons alone": "names"},
-    "the page's requests": {
-        "asked as Default with a transit ride's fields, which the API refuses": "nearest on"
-        " bikeshare-transit"
-    },
-}
-EVERY_DRAFT = {"the draft store does not keep them": "details"}
+KNOWN: dict[str, dict[str, str]] = {}
 
 
 def wanted(plan: dict) -> dict:
@@ -208,7 +193,7 @@ def test_every_setting_comes_back(carrier, planner, monkeypatch) -> None:
             had.setdefault(key, []).append(preset)
             if got.get(key) != value:
                 lost.setdefault(key, []).append(preset)
-    check(carrier, had, lost, KNOWN.get(carrier, {}) | EVERY_DRAFT)
+    check(carrier, had, lost, KNOWN.get(carrier, {}))
 
 
 def test_the_plans_have_every_setting_and_the_api_takes_the_page_s_requests(monkeypatch) -> None:
@@ -218,9 +203,11 @@ def test_the_plans_have_every_setting_and_the_api_takes_the_page_s_requests(monk
     asked = {key for plan in PLANS.values() for key in plan["request"]}
     missing = set(api.RouteIn.model_fields) - asked - set(outside)
     assert not missing, (
-        f"{missing}: add it to a plan in tests/data/full_plans.json (or to NOT_A_SETTING)"
+        f"{missing}: add it to a plan's dials in tests/data/full_plans.json and run"
+        " frontend/src/planCarriers.test.tsx with UPDATE_PLANS=1 (or add it to NOT_A_SETTING)"
     )
-    assert set(FILE["answered"]) == set(api.DialsOut.model_fields), "the file's `answered`"
+    answered = set(api.DialsOut.model_fields) ^ set(FILE["answered"])
+    assert not answered, f"add to `answered` in tests/data/full_plans.json, or take out: {answered}"
     bodies = {"request": api.RouteIn, "nearest": api.NearestIn, "loop": api.LoopShapesIn}
     had, lost = {}, {}
     for preset, plan in PLANS.items():
@@ -233,4 +220,4 @@ def test_the_plans_have_every_setting_and_the_api_takes_the_page_s_requests(monk
             except ValueError as refused:
                 print(f"{name}, {preset}: {refused}")
                 lost.setdefault(name, []).append(preset)
-    check("the page's requests", had, lost, KNOWN["the page's requests"])
+    check("the page's requests", had, lost, KNOWN.get("the page's requests", {}))
