@@ -48,12 +48,12 @@ def designations_of(pieces: list) -> list[str | None]:
     if not pieces:
         return []
     none: list[str | None] = [None] * len(pieces)
+    from .routing import _skipped_for_time, plan_cursor
+
     try:
         schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
         if not segment_info.has_columns(schema, SCENIC_COLUMN):
             return none
-        from .routing import _skipped_for_time, plan_cursor
-
         with plan_cursor() as cursor:
             cursor.execute(
                 _SCENIC_JOIN.format(schema=schema, column=SCENIC_COLUMN),

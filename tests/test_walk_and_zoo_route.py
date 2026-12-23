@@ -88,7 +88,10 @@ def test_walk_spans_join_neighbouring_pieces_and_end_with_the_route(monkeypatch)
         (lambda pieces: junction_raters.near([(-77.0, 38.9)]), ()),
     ],
 )
-def test_a_read_that_fails_is_answered_without_and_not_kept(monkeypatch, read, empty) -> None:
+@pytest.mark.parametrize("columns_read", [True, False])
+def test_a_read_that_fails_is_answered_without_and_not_kept(
+    monkeypatch, read, empty, columns_read
+) -> None:
     """A slow or restarting database: the answer lacks those words, so the answer cache must
     not repeat it (`route_cache.keepable` reads the plan's failures)."""
 
@@ -97,7 +100,7 @@ def test_a_read_that_fails_is_answered_without_and_not_kept(monkeypatch, read, e
 
     monkeypatch.setattr(routing, "plan_cursor", down)
     monkeypatch.setattr(routing.mtb, "way_traits", down)
-    monkeypatch.setattr(segment_info, "has_columns", lambda *args: True)
+    monkeypatch.setattr(segment_info, "has_columns", (lambda *args: True) if columns_read else down)
     recorder = timing.Timings()
     token = timing.start(recorder)
     try:

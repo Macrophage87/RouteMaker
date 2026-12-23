@@ -49,12 +49,12 @@ def kinds_of(pieces: list) -> list[tuple[str, ...]]:
     if not pieces:
         return []
     none: list[tuple[str, ...]] = [()] * len(pieces)
+    from .routing import _skipped_for_time, plan_cursor
+
     try:
         schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
         if not segment_info.has_columns(schema, HAZARD_COLUMN):
             return none
-        from .routing import _skipped_for_time, plan_cursor
-
         with plan_cursor() as cursor:
             cursor.execute(
                 _HAZARD_JOIN.format(schema=schema, column=HAZARD_COLUMN),
