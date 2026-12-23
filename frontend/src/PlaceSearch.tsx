@@ -52,7 +52,7 @@ import { nativeBridge } from "./lib/nativeShell.ts";
 import { SAVED_KINDS, type SavedHits } from "./lib/savedPlaceSearch.ts";
 import { foodRows, foodWords, withoutFoodRows } from "./lib/placeFood.ts";
 import type { FoodPlace } from "./lib/food.ts";
-import { sharedFood } from "./app/foodData.ts";
+import { foodNear } from "./app/foodData.ts";
 import {
   lettersHeard,
   placeDictation,
@@ -238,14 +238,15 @@ export function PlaceSearch({
   const sharedTurn = useRef(0);
   // The last places picked in any search box, read again on focus so a pick in another box shows.
   const [recent, setRecent] = useState<Place[]>(() => readRecentPlaces());
-  // Find food's places, fetched the first time a food word is searched (app/foodData.ts, shared with the Eat sheet).
-  const [foodData, setFoodData] = useState<FoodPlace[] | null>(null);
-  const foodDataNow = useRef<FoodPlace[] | null>(null);
-  // Each answer's turn: one held for the food file is dropped if a later answer came first.
+  // The places to eat a food word finds nearest a spot, for the answer shown (app/foodData.ts); null for other words.
+  const [foodFound, setFoodFound] = useState<{ near: LonLat; places: FoodPlace[] } | null>(null);
+  // Each answer's turn: one held for the places to eat is dropped if a later answer came first.
   const answerTurn = useRef(0);
   const runner = useRef<PlaceSearchRunner | null>(null);
   const biasRef = useRef(bias);
   biasRef.current = bias;
+  const originRef = useRef(origin);
+  originRef.current = origin;
   if (runner.current === null) {
     const show = (q: string, r: GeoResult) => {
       setResult(r);
@@ -260,15 +261,19 @@ export function PlaceSearch({
       ),
       onResult: (q, r) => {
         const turn = ++answerTurn.current;
-        // A food word's answer waits for Find food's file (fetched once), so its rows and the top place show at once.
-        if (foodWords(q) !== null && foodDataNow.current === null) {
-          void sharedFood().then((data) => {
-            if (data) setFoodData((foodDataNow.current = data));
-            if (turn === answerTurn.current) show(q, r);
-          });
+        const words = foodWords(q);
+        const near = words === null ? undefined : (originRef.current?.() ?? biasRef.current());
+        if (words === null || !near) {
+          setFoodFound(null);
+          show(q, r);
           return;
         }
-        show(q, r);
+        // A food word's answer waits for the places to eat near by, so its rows and the top place show at once.
+        void foodNear(near, words).then((places) => {
+          if (turn !== answerTurn.current) return;
+          setFoodFound(places && { near, places });
+          show(q, r);
+        });
       },
     });
   }
@@ -367,7 +372,7 @@ export function PlaceSearch({
   // Nearest the start first (P2); Enter and Go's early start take the same first place the list shows.
   const start = origin?.();
   // A word for food ("tacos", "pizza"): the places to eat that match it lead, nearest first (lib/placeFood.ts).
-  const food = answeredNow ? foodRows(answered, foodData, start ?? bias()) : [];
+  const food = answeredNow ? foodRows(answered, foodFound?.places ?? null, foodFound?.near) : [];
   // Go's empty box lists Home, Work and the first favorites above them (lib/savedPlaceSearch.ts): never the Enter default.
   const saved: Place[] = savedFor ? savedFor(query).places : [];
   const spot = (place: Place) => `${place.lon},${place.lat}`;

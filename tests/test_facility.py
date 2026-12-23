@@ -730,6 +730,14 @@ def test_beside_needs_most_of_the_way():
         ({"highway": "residential", "access": "restricted"}, "hidden"),
         ({"highway": "residential", "access": "permit"}, "hidden"),
         ({"highway": "residential", "vehicle": "private"}, "hidden"),
+        # The access values the graph closes a way on are no one's to ride either.
+        *(
+            ({"highway": "service", "access": value}, "hidden")
+            for value in sorted(facility_rules.ACCESS_CLOSES)
+        ),
+        ({"highway": "track", "vehicle": "agricultural"}, "hidden"),
+        ({"highway": "service", "access": "emergency", "bicycle": "yes"}, "road"),
+        ({"highway": "path", "vehicle": "restricted"}, "hidden"),
         ({"highway": "residential", "bicycle": "private"}, "hidden"),
         ({"highway": "service", "access": "private", "bicycle": "yes"}, "road"),
         ({"highway": "residential", "access": "no", "bicycle": "designated"}, "road"),  # car-free
@@ -1634,7 +1642,7 @@ def test_bicycle_link_service_matches_the_remap() -> None:
     assert table("BICYCLE_LINK_SERVICES") == set(facility_rules.HIDDEN_SERVICE)
     assert table("BICYCLE_LINK_GRANTS") == set(facility_rules.BICYCLE_LINK_GRANTS)
     assert table("PERMISSIVE_ACCESS") == set(facility_rules.PERMISSIVE_ACCESS)
-    assert table("USE_SIDEPATH_CLOSING_ACCESS") == set(facility_rules.USE_SIDEPATH_CLOSING_ACCESS)
+    assert table("USE_SIDEPATH_CLOSING_ACCESS") == set(facility_rules.KEEPS_PUBLIC_OUT)
 
 
 def test_a_schools_or_hospitals_own_service_roads_are_found_and_nothing_else():

@@ -174,6 +174,9 @@ test("the closure check sends the plan's When and its bypassed closures, and rea
   // Go and a ride (v0.9.1): only the closures known to be on, not DDOT's permits.
   await checkClosures("https://x.example", line, post, { nowOnly: true });
   assert.deepEqual(sent, { line, now_only: true });
+  // Leave at (lib/startTime.ts): the closures on at that start, as the plan was routed for.
+  await checkClosures("https://x.example", line, post, { startAt: "2026-12-26T09:00" });
+  assert.deepEqual(sent, { line, depart_at: "2026-12-26T09:00" });
 });
 
 test("Go and a ride ask for the closures known to be on; Plan keeps DDOT's permits for planning", () => {

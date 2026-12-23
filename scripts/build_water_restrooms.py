@@ -237,6 +237,7 @@ SHOP_SAME_M = 60.0  # about 200 ft
 MAX_URL = 200
 WHEELCHAIR = frozenset({"yes", "limited", "no"})
 MAX_TEXT = 80
+MAX_HOURS = 255  # OSM's own limit: hours cut short lose days (frontend/src/lib/openingHours.ts)
 
 # Where the public cannot walk in; see the docstring.
 SECURED_AEROWAY = frozenset({"aerodrome", "terminal"})
@@ -369,11 +370,11 @@ def secured_kind(tags: dict[str, str]) -> str | None:
     return None
 
 
-def _text(value: str | None) -> str | None:
+def _text(value: str | None, limit: int = MAX_TEXT) -> str | None:
     if not value:
         return None
     value = " ".join(value.split())
-    return value[:MAX_TEXT] if value else None
+    return value[:limit] if value else None
 
 
 def classify_shop(osm: str, tags: dict[str, str], lon: float, lat: float) -> Amenity | None:
@@ -393,7 +394,7 @@ def classify_shop(osm: str, tags: dict[str, str], lon: float, lat: float) -> Ame
         water=None,
         toilet=None,
         name=name,
-        hours=_text(tags.get("opening_hours")),
+        hours=_text(tags.get("opening_hours"), MAX_HOURS),
         shop=True,
         website=website_of(tags),
     )
@@ -423,7 +424,7 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Amenity 
         name=_text(tags.get("name")),
         fee=fee if fee in YES_NO else None,
         wheelchair=wheelchair if wheelchair in WHEELCHAIR else None,
-        hours=_text(tags.get("opening_hours")),
+        hours=_text(tags.get("opening_hours"), MAX_HOURS),
         seasonal=None if seasonal in (None, "no") else _text(seasonal),
         bottle=water == "p" and tags.get("bottle") == "yes",
         op=THRONE if is_throne(tags) else None,

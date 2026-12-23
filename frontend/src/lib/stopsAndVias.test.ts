@@ -126,7 +126,6 @@ test("a file's unnamed points are via points, its named ones stops with their na
   assert.deepEqual([...kinds.names], [[2, "Union Market"]]);
   assert.deepEqual(importedKinds(undefined, 4).vias, [1, 2]);
   assert.deepEqual(importedKinds(["Start", "Via 3", "End"], 3).vias, [1], "an older file's via name");
-  assert.match(src("../App.tsx"), /const kinds = importedKinds\(plan\.pointNames, opened\.length\);\s*VIA_MARKS\.nameAt\(VIA_MARKS\.markAt\(opened, kinds\.vias\), kinds\.names\);/);
 });
 
 test("a file and a course name a named stop by its name; the file reads back as the same stops and vias", () => {

@@ -1,0 +1,250 @@
+/**
+ * Go's ride types in a popup (the owner, 2026-12-23: "simple and intuitive that should allow you to select the most
+ * common types for commuting all on one page", "a popup with all the choices"; his pick of the mockups, "Combined").
+ * The first view is the ways to get somewhere, on one screen; More rides has the rest, and Settings the sliders. A
+ * press picks and closes. Types that make no sense where the trip starts are left out (lib/ridePlaces.ts), and the
+ * tiles close up. The one in use always shows, chosen.
+ *
+ * Loaded on first use (app/Sheets.tsx RideSheet), with its pictures and styles.
+ */
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "./Icon.tsx";
+import { RideArt } from "./rideTypeArt.tsx";
+import type { Dials } from "./lib/dials.ts";
+import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
+import { t } from "./lib/i18n.ts";
+import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
+import { PresetName } from "./lib/presetName.ts";
+import { PRESETS, presetSummary, type PresetId } from "./lib/presets.ts";
+import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
+import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
+import { ownSummary, RideTypeCards } from "./lib/rideTypeCards.ts";
+import "./rideTypePopup.css";
+
+const BIG: readonly PresetId[] = ["default", "novice", "fast"];
+const SMALL: readonly PresetId[] = ["ebike", "cargo", "bikeshare", "walk"];
+const TRANSIT: readonly PresetId[] = ["bike-transit", "bikeshare-transit", "walk-transit"];
+export const COMMUTE_RIDES: readonly PresetId[] = [...BIG, ...SMALL, ...TRANSIT];
+export const FUN_RIDES: readonly PresetId[] = ["road-bike", "gravel", "mountain-bike", "mountain-goat", "trailmaxxing", "tandem", "run"];
+export const GROUP_RIDES: readonly PresetId[] = ["group-ride", "mass-ride", "rebalance"];
+
+/** Under "With transit", what carries the rider there: its short name, and the whole of it for a screen reader. */
+const withTransit = (id: PresetId): { name: string; said: string } =>
+  id === "bike-transit"
+    ? { name: t("My bike"), said: t("My bike with transit") }
+    : id === "bikeshare-transit"
+      ? { name: t("Bikeshare"), said: t("Bikeshare with transit") }
+      : { name: t("Walk"), said: t("Walk with transit") };
+
+type Choice = { id: PresetId; own?: undefined } | { own: OwnRideType; id: PresetId };
+const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.id);
+
+/** Three across; what is left over makes the last one or two rows two across, and one alone takes its row. */
+function shapeOf(i: number, n: number): string {
+  if (n === 1) return "flat whole";
+  const halves = n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4;
+  return i >= n - halves ? "half" : "third";
+}
+
+export interface RideTypePopupProps {
+  preset: PresetId;
+  dials: Dials;
+  onPick: (id: PresetId) => void;
+  onPickOwn: (own: OwnRideType) => void;
+  /** What Go starts on: a ride type's id or "own:<id>" (lib/rideTypeCards.ts GoDefault). */
+  goStartsOn: string;
+  open: boolean;
+  /** More rides shows, in place of the first view. */
+  more: boolean;
+  onMore: (more: boolean) => void;
+  /** More rides' search box is open. */
+  searching: boolean;
+  onSettings: () => void;
+}
+
+export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, open, more, onMore, searching, onSettings }: RideTypePopupProps) {
+  const here = useRidePlaces(open);
+  const favorites = useFavoriteRides();
+  const own = useOwnRideTypes().list;
+  const mine = matchingOwn(own, preset, dials);
+  const inUse = mine ? `own:${mine.id}` : preset;
+  const scope = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const looking = more && searching;
+  useEffect(() => {
+    if (!looking) setQuery("");
+    else scope.current?.querySelector("input")?.focus();
+  }, [looking]);
+
+  const tile = (choice: Choice, shape: string, words?: { name: string; said: string }, corner?: ReactNode, about?: string) => {
+    const key = keyOf(choice);
+    const on = key === inUse;
+    return (
+      <li key={key} className={`ride-tile-at ${shape}`}>
+        <button
+          type="button"
+          className="ride-tile"
+          aria-pressed={on}
+          aria-label={words?.said}
+          aria-describedby={about ? `ride-tile-${key}` : undefined}
+          onClick={() => (choice.own ? onPickOwn(choice.own) : onPick(choice.id))}
+        >
+          <RideArt id={choice.id} mine={!!choice.own} />
+          <span className="ride-tile-name">{choice.own ? choice.own.name : (words?.name ?? <PresetName id={choice.id} />)}</span>
+          {on && (
+            <span className="ride-tile-tick" aria-hidden="true">
+              <Icon name="check" size={14} />
+            </span>
+          )}
+        </button>
+        {about && (
+          <span id={`ride-tile-${key}`} hidden>
+            {about}
+          </span>
+        )}
+        {corner}
+      </li>
+    );
+  };
+
+  const foot = (
+    <div className="ride-popup-foot">
+      <button type="button" onClick={() => onMore(!more)}>
+        {more && (
+          <span className="ride-popup-back">
+            <Icon name="chev" size={18} />
+          </span>
+        )}
+        {more ? t("Commute") : t("More rides")}
+        {!more && (
+          <span className="ride-popup-next">
+            <Icon name="chev" size={18} />
+          </span>
+        )}
+      </button>
+      <button type="button" aria-haspopup="dialog" onClick={onSettings}>
+        <Icon name="gear" size={18} />
+        {t("Settings")}
+      </button>
+    </div>
+  );
+
+  if (!more) {
+    const small = offered(SMALL, here);
+    const transit = offered(TRANSIT, here);
+    const shown = new Set<string>([...BIG, ...small, ...transit]);
+    // The one in use wherever it belongs (or though it is left out here), then what Go starts on, then every starred one
+    // (the owner, 2026-12-23: "add favorites on the first screen if picked").
+    const extra: Choice[] = [];
+    for (const key of [inUse, goStartsOn, ...favorites]) {
+      const ownOne = own.find((o) => `own:${o.id}` === key);
+      const choice: Choice | null = ownOne ? { own: ownOne, id: ownSetup(ownOne).preset } : key.startsWith("own:") ? null : { id: key as PresetId };
+      if (!choice || shown.has(key)) continue;
+      if (key !== inUse && offered([choice.id], here).length === 0) continue;
+      shown.add(key);
+      extra.push(choice);
+    }
+    return (
+      <div ref={scope} className="ride-popup">
+        <ul className="ride-tiles">
+          {BIG.map((id) => tile({ id }, "third"))}
+          {small.map((id) => tile({ id }, small.length % 3 === 0 ? "third" : "flat"))}
+          {extra.map((choice, i) => tile(choice, extra.length % 2 === 1 && i === extra.length - 1 ? "flat whole" : "flat"))}
+        </ul>
+        {transit.length > 0 && (
+          <section aria-labelledby="ride-popup-transit">
+            <h3 id="ride-popup-transit">
+              {t("With transit")}
+              <span className="ride-popup-modes" aria-hidden="true">
+                {here.rail && <i>🚆</i>}
+                {here.bus && <i>🚌</i>}
+              </span>
+            </h3>
+            <ul className="ride-tiles short">{transit.map((id) => tile({ id }, transit.length === 3 ? "third" : "half", withTransit(id)))}</ul>
+          </section>
+        )}
+        {foot}
+      </div>
+    );
+  }
+
+  const star = (id: PresetId) => <FavoriteStar id={id} on={favorites.includes(id)} onToggle={(which) => toggleFromPicker(which, scope.current)} />;
+  const section = (name: string, heading: string, ids: readonly PresetId[]) =>
+    ids.length > 0 && (
+      <section aria-labelledby={`ride-popup-${name}`}>
+        <h3 id={`ride-popup-${name}`}>{heading}</h3>
+        <ul className="ride-tiles short">
+          {ids.map((id, i) => tile({ id }, shapeOf(i, ids.length), undefined, star(id), presetSummary(PRESETS.find((p) => p.id === id)!)))}
+        </ul>
+      </section>
+    );
+  const starred = offered(favorites.filter((id) => !COMMUTE_RIDES.includes(id)), here, preset);
+  const rest = (ids: readonly PresetId[]) => offered(ids, here, preset).filter((id) => !starred.includes(id));
+  const found = offered(filterRideGroups(query).flatMap((group) => group.ids), here, preset);
+  return (
+    <div ref={scope} className="ride-popup more">
+      {looking && <RideTypeSearch id="ride-sheet-search" query={query} onQuery={setQuery} count={found.length} />}
+      {query.trim() !== "" ? (
+        <RideTypeCards ids={found} preset={mine ? ("" as PresetId) : preset} onPick={onPick} idPrefix="ride-sheet" favorites={favorites} onFavorite={(id) => toggleFromPicker(id, scope.current)} />
+      ) : (
+        <>
+          {section("favorites", t("Favorites"), starred)}
+          <MyRides own={own} tile={tile} />
+          {section("fun", t("Fun and training"), rest(FUN_RIDES))}
+          {section("groups", t("Groups and work"), rest(GROUP_RIDES))}
+        </>
+      )}
+      {foot}
+    </div>
+  );
+}
+
+/** The rider's own ride types (lib/ownRideTypes.ts), each with Remove, and Create. */
+function MyRides({ own, tile }: { own: readonly OwnRideType[]; tile: (choice: Choice, shape: string, words: undefined, corner: ReactNode, about: string) => ReactNode }) {
+  const removed = useRemovedOwn();
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => forgetRemovedOwn, []);
+  const count = own.length + 1;
+  const remove = (one: OwnRideType, at: number) => {
+    removeOwn(one.id);
+    // The tile goes: the focus to the one that takes its place (Create, after the last), not lost to the page.
+    requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>(".ride-tile")[at]?.focus());
+  };
+  return (
+    <section aria-labelledby="ride-popup-mine">
+      <h3 id="ride-popup-mine">{t("Mine")}</h3>
+      {/* Always in the page, so it is heard. */}
+      <p className="hint own-ride-removed" role="status">
+        {removed && (
+          <>
+            {t("Removed {name}.", { name: removed.own.name })}{" "}
+            <button type="button" className="link" onClick={undoRemoveOwn}>
+              {t("Undo")}
+            </button>
+          </>
+        )}
+      </p>
+      <ul ref={list} className="ride-tiles short">
+        {own.map((one, i) =>
+          tile(
+            { own: one, id: ownSetup(one).preset },
+            shapeOf(i, count),
+            undefined,
+            <button type="button" className="ride-fav" aria-label={t("Remove {name}", { name: one.name })} onClick={() => remove(one, i)}>
+              <Icon name="trash" size={18} />
+            </button>,
+            ownSummary(one),
+          ),
+        )}
+        <li className={`ride-tile-at ${shapeOf(count - 1, count)}`}>
+          <button type="button" className="ride-tile ride-tile-new" onClick={requestCreate}>
+            <span className="ride-art" aria-hidden="true">
+              <Icon name="plus" size={30} />
+            </span>
+            <span className="ride-tile-name">{t("Create")}</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+  );
+}

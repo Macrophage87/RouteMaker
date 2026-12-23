@@ -293,7 +293,7 @@ test("the button is in the point tools, only with two or more stops, and says wh
   assert.match(app, /if \(orderingRef\.current\) \{\s*announce\(STILL_FINDING_ORDER_SAID\);\s*return;/);
   // The answer goes through applyAnswer with the ride as asked and as it is now, and only a new order is committed.
   // Asked of the stops only (v0.7.0): the via points go with the stop they lead to.
-  assert.match(app, /requestStopOrder\(stops\.points, ride\.preset, ride\.dials\)/);
+  assert.match(app, /requestStopOrder\(stops\.points, ride\.preset, planDialsNow\.current\)/);
   assert.match(app, /applyAnswer\(\s*\{ points: current, preset: ride\.preset, dials: ride\.dials, loop, stops: stops\.points\.length < current\.length \? stops : undefined \},\s*\{ points: pointsRef\.current, preset: now\.preset, dials: now\.dials \}/);
   assert.match(app, /if \(applied\.commit\) commit\(applied\.commit\);\s*orderNotice\(applied\.say, pointsRef\.current\);/);
   // When the button leaves with the focus on it, the focus goes to Reverse.

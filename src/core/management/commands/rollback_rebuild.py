@@ -38,6 +38,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from pipeline import offline_packs
 from pipeline.promotion import (
     RollbackUnavailable,
     refuse_unwritable_tiles,
@@ -110,6 +111,7 @@ class Command(BaseCommand):
         # import time would do it during `manage.py help` as well.
         from core.audit import record
         from core.models import AuditLogEntry
+        from core.offline_packs import packs_dir
         from core.runs import jobs_in_flight
 
         # Before `rollback_target`, and before anything is printed. A rollback
@@ -197,6 +199,21 @@ class Command(BaseCommand):
                 + f"; live segments restored from {settings.SEGMENT_SCHEMA_RETIRED}"
             ),
         )
+        # The offline packs of the map put back, or phones go on fetching the withdrawn one's
+        # for riding with no signal. A failure is a note: the rollback stands.
+        if target[Variant.STANDARD] is not None:
+            try:
+                offline_packs.build_packs(
+                    settings.SEGMENT_SCHEMA_LIVE,
+                    packs_dir(),
+                    target[Variant.STANDARD],
+                    settings.COVERAGE_BBOX,
+                )
+            except Exception as error:  # noqa: BLE001 - the rollback stands
+                self.stderr.write(
+                    f"the offline region packs were not built: {error}. Phones still get the "
+                    "withdrawn map's; build them: ./manage.py build_offline_packs"
+                )
         for variant in Variant:
             self.stdout.write(f"{variant.value}: serving build {target[variant]}")
         self.stdout.write(restart_hint(target))

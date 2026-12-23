@@ -2,9 +2,10 @@
 
 Two fixtures the front end loads when first needed: water and restrooms the
 first time the Water and restrooms layer is shown, and places to eat on the
-first "Find food" search (see "Places to eat" at the end). Each is imported
-with `?url` (`src/lib/waterRestrooms.ts`, `src/App.tsx` for `food.json`), so
-it is its own hashed file under `/assets/` and the edge and
+first "Find food" search (see "Places to eat" at the end). The first is imported
+with `?url` (`src/lib/waterRestrooms.ts`); `food.json` is cut into squares by the build
+(`src/lib/mapCells.mjs`), and a search loads those it needs (`src/app/foodData.ts`). Each
+is its own hashed file under `/assets/` and the edge and
 Content-Security-Policy are unchanged, as `federal-data/` is. The directory is not called `data/` because
 the repository's `.gitignore` ignores every directory of that name.
 
@@ -14,6 +15,7 @@ the repository's `.gitignore` ignores every directory of that name.
 | `bike-parking.json` | bike racks: DDOT's public racks in DC with their number of racks (racks within 15 m joined into one place); Baltimore City DOT's installed racks, scooter corrals with bike racks and 2021 public rack inventory in Baltimore (`--baltimore`; a city rack wins within 25 m, except over OSM lockers or a bike room); OpenStreetMap's public amenity=bicycle_parking elsewhere, from the extract with `--pbf` on the PC (a DDOT or Baltimore rack wins within 25 m, except over OSM lockers or a bike room), for Go's rack pins and offers and the racks layer (`lib/bikeParking.ts`) | DC Open Data, DDOT Public Bike Racks (item `650302fe184a4ebf84ca355e6f31fa18`); BCDOT's Baltimore City Bike Racks and Scooter Parking Map (web map `b14d91d49b584dfdb1c6ca3713a30231`); OpenStreetMap via the extract; all by `scripts/build_bike_parking.py` | **CC BY 4.0** (DDOT); **open**, Baltimore City Code Art. 1 §9-1(h) (BCDOT); **ODbL 1.0** (OSM) | the map's existing "DC Open Data (CC BY 4.0, adapted)" and "© OpenStreetMap contributors (ODbL)" |
 | `food.json` | places to eat (restaurants, fast food, cafes, ice cream, pubs, beer gardens, food courts, farm stands and markets) in the coverage box, for the planner's Find food search | OpenStreetMap, via the project's own extract, by `scripts/build_food.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | `places.json` | places to see (museums, historic sites, lighthouses, gardens, viewpoints, markets, zoos, waterfalls and peaks, bridges, breweries and wineries) in the coverage box, for Plan's Places to see tab, Go's Sights and the Places to see layer | OpenStreetMap, via the project's own extract, by `scripts/build_places.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
+| `campsites.json` | campsites a rider with a tent can use, each with its kind (hiker-biker, free, paid and first come, reservation required, details unknown), for the Campsites layer | OpenStreetMap, via the project's own extract; `ridb-campsites.json` (Recreation.gov) and `agency-campsites.json` (a hand list from the managing agencies' own pages, most on the C&O Canal, the Great Allegheny Passage and the Montour Trail); by `scripts/build_campsites.py` | **ODbL 1.0** (OSM); free with the credit (Recreation.gov); **public domain** (NPS); facts with sources (the other agencies) | the "© OpenStreetMap contributors (ODbL)", "Data Source: Recreation.gov", "National Park Service, C&O Canal" "Great Allegheny Passage Conservancy" and "Montour Trail Council" credits |
 | `trail-miles.json` | trail mile markers (posted figures, each with its named trail) and a line from mile 0 for each long trail whose mile 0 is known (its own posts, or a short table of known trails), for the 311 report, "Where am I?", the road panel and the markers on the map | OpenStreetMap, via the project's own extract, by `scripts/build_trail_miles.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)"; the tap card says "From OpenStreetMap." |
 | `throne-restrooms.json` | Throne smart restrooms (Throne Labs) in DC, Maryland and Virginia: a hand list, read by the build, not by the front end | city, county, parks and news pages, each unit with its URL and the date read; positions from the US Census Bureau geocoder (public domain) for the address each source gives | facts with sources; no third-party database copied (never Google Maps) | none needed; a list unit's card says "From Throne Labs and city sources" |
 
@@ -147,10 +149,8 @@ Florida). The dated figures below each section are their first builds.
 | water-restrooms.json | 4,647 | 305,780 | `71c866f0aee77a3ac10b828310b3085d57ddfe47968e1c2fd8fa54451d06589c` |
 | food.json | 26,852 | 3,867,732 | `cd63288cab149e67a82881623277475f053d1fd5fc25d672e4424364e8ccefc9` |
 | places.json | 4,827 | 481,945 | `669c727ed56aa527e0f5341107017321c4ddd7bb03a23162fff5f582f24aaac2` |
-| trail-miles.json | 178 markers | 81,744 | `80c97f98c6b8d3ee0ebb08e478a87614389ac0123ffd71e92a976751dc00b60b` |
+| trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
 | bike-parking.json | 7,956 | 422,081 | `02246659148e4270106d74e1ba77216580d276f34578e2efab1d5a98707cea91` |
-
-food.json is over `build_food.py`'s 3,000,000-byte warning (3,286,946 before this refresh).
 
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands
@@ -314,6 +314,61 @@ military sites and prisons, and the file's size. Record the counts, size and
 sha256 here and commit the file. `test_bundled_file_is_well_formed` in
 `tests/test_build_places.py` checks it.
 
+## Campsites
+
+`campsites.json` is the Campsites layer (`src/lib/campsites.ts`; the owner, 2026-12-23), fetched
+when the layer is on, and when a ride or Roam starts. What counts, what is left out, how the three sources are merged and how
+the kind is set are in the docstring of `scripts/build_campsites.py`. The managing agency's page
+wins, then Recreation.gov, then OpenStreetMap; a fact none states is left out, and the card says it
+is unknown. A campsite only OpenStreetMap has is kept only when somebody answers for it (a public
+or trail operator, public land, or a stated fact), so fewer pins, each to be relied on. The Appalachian
+Trail is closed to bicycles, so its shelters and camps no road or bikeable trail reaches are left out.
+
+One campsite per line, short keys:
+
+| Key | Meaning |
+| --- | --- |
+| `id` | OSM element (`n`, `w` or `r` and its id), else `rg` and Recreation.gov's id, or the hand list's id |
+| `x`, `y` | longitude, latitude |
+| `k` | kind: `h` hiker-biker, `f` free, `p` paid and first come, `r` reservation required, `u` details unknown |
+| `n` | name |
+| `hb` | `1` hiker-biker |
+| `fee` | `y`, `n` |
+| `r` | reservations: `y` required, `a` taken, `n` none |
+| `w`, `ws` | water: `p` drinking water, `t` treat it, `n` none; its season: `c` off mid-November to mid-April, `s` in season only |
+| `t`, `s` | toilets, showers: `y`, `n` |
+| `g`, `pm` | `1` groups only; `1` a permit needed |
+| `nt`, `mi` | the most nights a stay (one or two); the trail's mile |
+| `h`, `web` | the months it is open ("Apr-Oct"), never clock hours; the agency's, booking or own page |
+| `ap` | `1` where the point is rounded to a minute of a degree |
+| `by` | its sources: `a` agency page, `r` Recreation.gov, `o` OpenStreetMap |
+
+`agency-campsites.json` is kept by hand: each page's address, the day it was read and what it says.
+Its `leave_out` boxes hold places a page rules out (reached only by boat, closed, youth groups
+only), and its `links` the addresses that have moved (or died: null).
+Read the pages again each spring, when the canal's water comes back on. `ridb-campsites.json` is the
+cut of Recreation.gov's export for every area, served or not; `--fetch-ridb` (or
+`refresh_places.py --campgrounds`) makes it again, and one under 80% of the last is refused.
+
+### Status
+
+Generated 2026-12-23 from that day's OpenStreetMap extracts (openstreetmap.fr's us-south and
+us-northeast, clipped to the four served areas by the builder): 249 campsites, 41,721 bytes, sha256
+`df7f9d90b8fdd481fdd9118cd5fc1df9850c869b5b46cb4c1b1964a852bf2cf0`; 36 left out inside airports
+and military sites, and 9 reached on foot by the Appalachian Trail. No source states a fee for 107
+of them, or water for 153.
+
+| Area | Hiker-biker | Free | Paid, first come | Reservation required | Details unknown | All |
+| --- | --- | --- | --- | --- | --- | --- |
+| dc-baltimore | 17 | 0 | 0 | 24 | 31 | 72 |
+| western-md-pittsburgh | 21 | 2 | 10 | 8 | 85 | 126 |
+| virginia | 0 | 0 | 0 | 0 | 15 | 15 |
+| southwest-florida | 0 | 0 | 0 | 1 | 35 | 36 |
+
+All 31 of the canal's hiker-biker campsites are placed: 30 by OpenStreetMap, and Opequon Junction by
+Recreation.gov. The Great Allegheny Passage's High Bridge site is in the hand list but not on the
+map: no source gives its place.
+
 ## Trail mile markers
 
 `trail-miles.json` is the trail mile markers (`src/lib/trailMiles.ts`; OWNER-DECISIONS
@@ -379,6 +434,10 @@ Trail Mile 0") and the Montour Trail's (relation 2273484, 10 pieces, 46.7 mi fro
 Coraopolis to Clairton, its miles following the Montour Trail Council's own posts
 every 5 miles, `MILE_ANCHORS`). 77,700 bytes (from 64,876), sha256
 `4db330cdbb5900cd12015f9ef8d67ffefa97ed6f34757616e84b8f6f7ce3a625`.
+
+2026-12-23: the High Bridge Trail's line taken out by hand, as the script now leaves it out:
+its one post, mile 0 at Farmville, stands in the middle of the line, so the miles on either side
+are not known. The post stays.
 Not added (no agency mile 0 found): Western Maryland Rail Trail, Legacy Trail, B&A Trail, Panhandle Trail, Three Rivers Heritage Trail, Anacostia River Trail.
 
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece

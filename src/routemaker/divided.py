@@ -287,11 +287,6 @@ def median_uturns(
     (`two_way_for_bicycles`, a contraflow lane) is no U-turn at all and is left
     out."""
     ways = [w for w in ways if len(w.coordinates) >= 2]
-    touching: dict[int, set[int]] = defaultdict(set)
-    for way in ways:
-        if _way_on(way.tags):
-            for node in way.node_ids:
-                touching[node].add(way.osm_id)
     arriving: dict[int, list[tuple]] = defaultdict(list)
     leaving: dict[int, list[tuple]] = defaultdict(list)
     for way in ways:
@@ -308,6 +303,14 @@ def median_uturns(
                 arriving[node].append((way.osm_id, name, _chord(points, i, -1), onward))
             if onward:
                 leaving[node].append((way.osm_id, name, _chord(points, i, 1)))
+    # Another way on is asked for only where a carriageway ends and another leaves.
+    ends = {n for n, ins in arriving.items() if n in leaving and not all(i[3] for i in ins)}
+    touching: dict[int, set[int]] = defaultdict(set)
+    for way in ways:
+        if _way_on(way.tags):
+            for node in way.node_ids:
+                if node in ends:
+                    touching[node].add(way.osm_id)
     found = []
     for node, ins in arriving.items():
         for from_id, name, (ax, ay), onward in ins:

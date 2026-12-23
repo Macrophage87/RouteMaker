@@ -73,6 +73,7 @@ import json
 import logging
 import math
 import re
+import unicodedata
 import zlib
 from functools import lru_cache
 from html import escape
@@ -140,14 +141,14 @@ RIDE_NAMES = {
     "mountain-goat": "Mountain Goat",
     "mountain-bike": "Mountain Bike",
     "gravel": "Gravel",
-    "fast": "Fast",
+    "fast": "Direct",
     "road-bike": "Road Bike",
-    "cargo": "Cargo Bike",
+    "cargo": "Cargo",
     "tandem": "Tandem",
     "ebike": "E-bike",
     "bikeshare": "Bikeshare",
-    "novice": "Novice and Nervous",
-    "kids": "Novice and Nervous",
+    "novice": "Calm",
+    "kids": "Calm",
     "bike-transit": "Own bike plus train or bus",
     "bikeshare-transit": "Bikeshare plus walk, train or bus",
     "rebalance": "Rebalance Ride",
@@ -416,6 +417,15 @@ def _icon_data() -> bytes:
     return zlib.decompress(base64.b64decode("".join(preview_icon.DATA)))
 
 
+# The glyph tables are ASCII (and · ©): a rider's "Ben’s" or "Café" is folded to "Ben's", "Cafe".
+FOLD = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "..."})
+
+
+def fold(words: str) -> str:
+    text = unicodedata.normalize("NFKD", str(words).translate(FOLD))
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
 class _Canvas:
     def __init__(self) -> None:
         self.px = bytearray(
@@ -445,7 +455,7 @@ class _Canvas:
         g = g or preview_glyphs
         data = _glyph_data(g.__name__)
         top = baseline - g.ASCENT
-        for ch in words:
+        for ch in fold(words):
             glyph = g.GLYPHS.get(ch) or g.GLYPHS["?"]
             advance, left, width, offset = glyph
             for row in range(g.HEIGHT):
@@ -472,7 +482,7 @@ def text_width(words: str, g=None) -> int:
     from . import preview_glyphs
 
     g = g or preview_glyphs
-    return sum((g.GLYPHS.get(ch) or g.GLYPHS["?"])[0] for ch in words)
+    return sum((g.GLYPHS.get(ch) or g.GLYPHS["?"])[0] for ch in fold(words))
 
 
 def _line_coverage(paths: list[list[tuple[float, float]]], radius: float) -> bytearray:

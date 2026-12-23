@@ -30,7 +30,8 @@ then looks for the route with the least stress for the kind of ride you chose.</
 {fig.OVERVIEW}
 <ul>
 <li><strong>Start here:</strong> <a href="/about/using.html">Using RouteMaker</a>, how to use Go, Plan, the
-ride screen and the rest; <a href="/about/accessibility.html">Accessibility</a>, for screen readers, the
+ride screen and the rest; <a href="/about/coverage.html">Where it works</a>, the areas the map covers and what
+each has; <a href="/about/accessibility.html">Accessibility</a>, for screen readers, the
 keyboard, high contrast and spoken cues.</li>
 <li><strong>How routes are chosen:</strong> <a href="/about/ride-types.html">Ride types</a>, then
 <a href="/about/stress.html">Stress ratings</a> and <a href="/about/routing.html">Routing</a> for the
@@ -114,7 +115,7 @@ wins.</p>
 <details class="more"><summary>More: From ratings to a route</summary>
 <div class="more-body">
 <ul>
-<li><strong>Per mile, by level</strong> (Default ride type, at its starting slider): LTS 1 costs 1, LTS 3 about
+<li><strong>Per mile, by level</strong> (Everyday ride type, at its starting slider): LTS 1 costs 1, LTS 3 about
 2.9 to 5.8, LTS 4 about 13 to 16 calm miles. Faster and wider roads of a level cost more within its range. These are
 our figures, set from route-choice studies, not measured on riders here {c("rm_presets")}.</li>
 <li><strong>Junctions</strong>: each movement through a junction (across, a left, straight on along the busiest road)
@@ -139,8 +140,8 @@ More: <a href="/about/ride-types.html">every ride type compared</a>.</p>
 <details class="more"><summary>More: Ride types</summary>
 <div class="more-body">
 <ul>
-<li>A mile of LTS 4 costs about 2.1 to 2.3 calm miles on Fast, 5.4 to 6.3 on Road Bike and Group Ride, 13 to 16 on
-Default, Gravel and E-bike, and 16 to 19 on Tandem and Cargo Bike with passengers. The slider moves these up or
+<li>A mile of LTS 4 costs about 2.1 to 2.3 calm miles on Direct, 5.4 to 6.3 on Road Bike and Group Ride, 13 to 16 on
+Everyday, Gravel and E-bike, and 16 to 19 on Tandem and Cargo with passengers. The slider moves these up or
 down {c("rm_presets")}.</li>
 <li>Four ride types use methods of their own. <a href="/about/mass-ride.html">Mass Ride</a>, for a large group that
 takes the lane, plans by how many riders a road can carry and where corkers are needed, not by traffic stress.

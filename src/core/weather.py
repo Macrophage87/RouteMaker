@@ -52,6 +52,8 @@ from datetime import UTC, datetime
 
 from routemaker import coverage
 
+from . import feed_sense
+
 logger = logging.getLogger(__name__)
 
 USER_AGENT = "RouteMaker (https://github.com/Macrophage87/RouteMaker, 1)"
@@ -82,6 +84,8 @@ HEAVY_IN = 0.1
 # WMO weather codes for a thunderstorm, and those with hail.
 STORM_CODES = frozenset({95, 96, 99})
 HAIL_CODES = frozenset({96, 99})
+# Those for snow, snow grains and snow showers.
+SNOW_CODES = frozenset({71, 73, 75, 77, 85, 86})
 # The NWS Wind Advisory levels, mph (LITERATURE: weather.gov/lwx/WarningsDefined), the ride weather
 # sheet's top wind tier (lib/rideWeather.ts WIND_ADVISORY, GUST_ADVISORY).
 GALE_WIND_MPH = 31.0
@@ -302,12 +306,18 @@ def _extra(step: tuple, k: int) -> float | None:
 def first_rain(
     points: Sequence[Point], series: Sequence[Sequence[tuple]], now: float
 ) -> dict | None:
-    """The first point where rain is forecast as the rider gets there, or None."""
+    """The first point where rain, or snow (`snow`: Open-Meteo's `precipitation` counts both), is
+    forecast as the rider gets there, or None."""
     first = _first_where(points, series, now, lambda step: step[1] >= RAIN_MIN_IN)
     if first is None:
         return None
     inches = first[3][1]
-    return {**_found(first, now), "inches": round(inches, 3), "heavy": inches >= HEAVY_IN}
+    return {
+        **_found(first, now),
+        "inches": round(inches, 3),
+        "heavy": inches >= HEAVY_IN,
+        "snow": _extra(first[3], 2) in SNOW_CODES,
+    }
 
 
 def first_storm(
@@ -398,7 +408,9 @@ class Weather:
     def _alerts_at(self, at: tuple[float, float]) -> list[dict]:
         lat, lon = at
         query = urllib.parse.urlencode({"point": f"{lat:.2f},{lon:.2f}"})
-        return parse_alerts(json.loads(self.fetch(f"{ALERTS_URL}?{query}", TIMEOUT_S)), at)
+        document = json.loads(self.fetch(f"{ALERTS_URL}?{query}", TIMEOUT_S))
+        feed_sense.rows(document, "features")
+        return parse_alerts(document, at)
 
     def _rain_at(self, cells: list[tuple[float, float]]) -> list[list[tuple]]:
         query = urllib.parse.urlencode(

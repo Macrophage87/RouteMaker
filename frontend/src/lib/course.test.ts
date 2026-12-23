@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { haversineM, type LonLat } from "./geo.ts";
-import { parseGpx } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
 import { DEFAULT_PROFILE, DEVICE_PROFILES, deviceProfile, type DeviceProfile } from "./deviceProfiles.ts";
 import {
   FIT_NAME_CREDIT,
@@ -259,13 +259,13 @@ test("thinning keeps every vertex further than the tolerance from the line", () 
 
 test("the course name fits the format and profile; FIT carries the OSM credit in it where it fits", () => {
   const route = sampleRoute();
-  assert.equal(courseName(route, TCX_COURSE_NAME_CHARS, "tcx"), "Default 1.9 mi");
-  assert.equal(courseName(route, 15, "fit"), "Default 1.9 mi", "no room for the credit: PLAN.md's FIT carve-out");
+  assert.equal(courseName(route, TCX_COURSE_NAME_CHARS, "tcx"), "Everyday 1.9 mi");
+  assert.equal(courseName(route, 15, "fit"), "Everyday 1.9 mi", "no room for the credit: PLAN.md's FIT carve-out");
   // A shorter wording that leaves room for the credit comes before a longer one without it.
-  assert.equal(courseName(route, 32, "fit"), `Default 1.9 mi (3.0 km)${FIT_NAME_CREDIT}`);
-  assert.equal(courseName(route, 22, "fit"), `Default 1.9 mi${FIT_NAME_CREDIT}`);
-  assert.equal(courseName(route, 40, "fit"), `Default route, 1.9 mi (3.0 km)${FIT_NAME_CREDIT}`);
-  assert.equal(courseName(route, 32, "tcx"), "Default route, 1.9 mi (3.0 km)", "TCX's credit is in Course/Notes");
+  assert.equal(courseName(route, 32, "fit"), `Everyday 1.9 mi (3.0 km)${FIT_NAME_CREDIT}`);
+  assert.equal(courseName(route, 23, "fit"), `Everyday 1.9 mi${FIT_NAME_CREDIT}`);
+  assert.equal(courseName(route, 40, "fit"), `Everyday route, 1.9 mi (3.0 km)${FIT_NAME_CREDIT}`);
+  assert.equal(courseName(route, 32, "tcx"), "Everyday route, 1.9 mi (3.0 km)", "TCX's credit is in Course/Notes");
   // Plain ASCII: a unit's font may have no ©.
   assert.equal(FIT_NAME_CREDIT, " (c) OSM");
   assert.match(FIT_NAME_CREDIT, /^[\x20-\x7e]+$/);
@@ -279,7 +279,7 @@ test("TCX: the schema's order, the attribution in Course/Notes, full cue words i
   const course = xml.slice(xml.indexOf("<Course>"), xml.indexOf("</Course>"));
   const order = ["<Name>", "<Lap>", "<Track>", "<Notes>", "<CoursePoint>"].map((tag) => course.indexOf(tag));
   assert.deepEqual([...order].sort((a, b) => a - b), order, "Course_t's sequence");
-  assert.match(course, /<Notes>Default route, 1\.9 mi \(3\.0 km\)\. Route data: © OpenStreetMap contributors \(ODbL\); USGS 3DEP\. Planned with RouteMaker\.<\/Notes>/);
+  assert.match(course, /<Notes>Everyday route, 1\.9 mi \(3\.0 km\)\. Route data: © OpenStreetMap contributors \(ODbL\); USGS 3DEP\. Planned with RouteMaker\.<\/Notes>/);
   assert.match(course, /<CoursePoint>\s*<Name>17th St NW<\/Name>\s*<Time>2000-01-01T00:01:40Z<\/Time>\s*<Position>[\s\S]*?<\/Position>\s*<AltitudeMeters>[\d.]+<\/AltitudeMeters>\s*<PointType>Left<\/PointType>\s*<Notes>Left onto 17th Street Northwest\.<\/Notes>/);
   const types = [...course.matchAll(/<PointType>([^<]+)<\/PointType>/g)].map((m) => m[1]);
   assert.deepEqual(types, ["Generic", "Left", "Generic", "Danger", "Generic", "Right", "Generic", "Generic"]);
@@ -363,6 +363,23 @@ test("a jog (Q Street NW, 2026-10-16): each turn its own course point, a bear a 
     rows.map((r) => [r.turn, r.road, r.notes]),
     [["Right", "6th Street Northwest", "Right onto 6th Street Northwest, then immediately bear left onto Rhode Island Avenue Northwest."]],
   );
+});
+
+test("a jog's first course point says its own words: the crossing, the trail kept to, the trail led to", () => {
+  const stretch = (from: number, to: number, street: string, turn: object | null) =>
+    ({ kind: "stretch", from_m: from, to_m: to, from_mi: 0, to_mi: 0, street, tier: 2, facility: null, turn: turn && { onto: street, control: null, severity: null, ...turn }, text: "A stretch." });
+  const first = (street: string, turn: object) =>
+    compileCourse(
+      sampleRoute({
+        description: [stretch(0, 500, "Q Street Northwest", null), stretch(500, 530, street, turn), stretch(530, 3000, "Elm Street", { movement: "left" })],
+        leg_ends: [300],
+      } as never),
+      GENERIC,
+      "tcx",
+    ).cues[1].text;
+  assert.equal(first("path", { movement: "left", cross: "Western Avenue" }), "Cross Western Avenue.");
+  assert.equal(first("D Trail", { movement: "right", stay: true }), "Right to stay on D Trail.");
+  assert.equal(first("path", { movement: "right", toward: "Rock Creek Trail" }), "Right onto the path to Rock Creek Trail.");
 });
 
 test("a crossing's note says to cross the road it names, within the device's length", () => {

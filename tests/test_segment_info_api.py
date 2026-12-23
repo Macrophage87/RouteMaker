@@ -240,6 +240,7 @@ class TestAnswer:
             "tier": None,
             "step": None,
             "half_steps": None,
+            "last_resort": False,
             "open": None,
             "osm_way_id": None,
             "distance_m": None,

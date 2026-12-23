@@ -297,6 +297,39 @@ function M.vehicle_reopens_for_bicycle(tags)
   return not M.BICYCLE_BY_DEFAULT_HIGHWAY[tags.highway] or M.ACCESS_CLOSES[tags.access] == true
 end
 
+-- The `vehicle` values that close a way as the same `access` does (`ACCESS_CLOSES`) and that
+-- upstream's `vehicle` table does not know. The same set as `trailaccess.REMAP_VEHICLE_CLOSES`.
+M.VEHICLE_CLOSES = { emergency = true, psv = true }
+
+--- Whether the way is kept to emergency or public service vehicles, and no tag upstream reads
+-- for a bicycle before `vehicle` opens it. A value that opens nothing (`cycleway=no`) does not
+-- count, and `bicycle:forward` / `bicycle:backward` still speak for their own direction.
+function M.vehicle_closes_for_bicycle(tags)
+  if not M.VEHICLE_CLOSES[tags.vehicle] then return false end
+  for key, opens in pairs({
+    bicycle = M.UPSTREAM_BICYCLE_OPENS, bicycle_road = M.UPSTREAM_BICYCLE_OPENS,
+    cyclestreet = M.UPSTREAM_BICYCLE_OPENS, cycleway = M.UPSTREAM_CYCLEWAY_OPENS,
+  }) do
+    for part in (tags[key] or ""):gmatch("[^;]+") do
+      if opens[part] then return false end
+    end
+  end
+  return true
+end
+
+-- The `access` / `vehicle` values that keep the public off a way, though upstream neither
+-- closes them nor reads them as destination-only (it knows no `military`, and reads
+-- `restricted` as a plain grant).
+M.CLOSED_TO_THE_PUBLIC = { military = true, restricted = true }
+
+--- Whether a way is a motor-vehicle-only road (`motorroad=yes`) no bicycle tag opens. A
+-- directional bicycle key still opens its own direction; `cycleway` says what is on the
+-- road, not who may ride it, so it opens nothing.
+function M.untagged_motorroad(tags, derived)
+  return tags.motorroad == "yes" and tags.bicycle == nil and tags.bicycle_road ~= "yes"
+    and tags.cyclestreet ~= "yes" and not derived.is_trail_class
+end
+
 --- The values upstream's own `bicycle` table reads as open (lua/vendor/graph_upstream.lua);
 -- tests/lua/test_graph_entry.lua holds the two together through the real transform.
 M.UPSTREAM_BICYCLE_OPENS = {
@@ -304,6 +337,13 @@ M.UPSTREAM_BICYCLE_OPENS = {
   dismount = true, lane = true, track = true, shared = true, shared_lane = true, sidepath = true,
   share_busway = true, allowed = true, private = true, official = true, permit = true,
   residents = true,
+}
+
+--- The values upstream's `cycleway` table reads as open, held to it by the same test.
+M.UPSTREAM_CYCLEWAY_OPENS = {
+  yes = true, designated = true, use_sidepath = true, permissive = true, destination = true,
+  dismount = true, lane = true, track = true, shared = true, shared_lane = true, sidepath = true,
+  share_busway = true, allowed = true, private = true, cyclestreet = true, crossing = true,
 }
 
 --- Whether a directional `vehicle:forward` / `vehicle:backward` value would open that
@@ -788,7 +828,7 @@ function M.remap_way(tags, derived)
   -- `access` would have closed the way. A motorway is closed on any grant: a
   -- mapper who means bicycles on an interstate says `bicycle=yes`, which is
   -- left to speak for itself. Only narrows.
-  if M.vehicle_reopens_for_bicycle(tags) then
+  if M.vehicle_reopens_for_bicycle(tags) or M.vehicle_closes_for_bicycle(tags) then
     out.bicycle = "no"
   end
 
@@ -825,6 +865,14 @@ function M.remap_way(tags, derived)
   -- ratings from whatever upstream's transform leaves closed
   -- (`M.strip_ratings_if_closed`).
   if derived.no_bicycle then
+    out.bicycle = "no"
+  end
+
+  -- A motor-vehicle-only road, unless a bicycle tag or a write above opens it. Before the
+  -- stress penalty, whose value upstream reads as a bicycle tag: with one, Valhalla skips its own
+  -- closing of `motorroad=yes` (countryaccess.cc, `GetAccess`), which reaches only primary and up.
+  local motorroad_closed = out.bicycle == nil and M.untagged_motorroad(tags, derived)
+  if motorroad_closed then
     out.bicycle = "no"
   end
 
@@ -1054,6 +1102,17 @@ function M.remap_way(tags, derived)
     out.access = M.CEMETERY_ACCESS
   end
 
+  -- A military or restricted way no bicycle tag speaks for: destination-only, as upstream
+  -- makes a private one, so no route cuts through it but one may end there (the owner,
+  -- 2026-10-29, of roads not open to the public: "It would only be routed to if there's a
+  -- destination that would use those roads"; `core.routing.NOT_PUBLIC_REASONS`).
+  if tags.bicycle == nil
+    and (M.CLOSED_TO_THE_PUBLIC[tags.access]
+      or (M.CLOSED_TO_THE_PUBLIC[tags.vehicle]
+        and (tags.access == nil or M.PERMISSIVE_ACCESS[tags.access]))) then
+    out.access = M.CEMETERY_ACCESS
+  end
+
   -- The Zoo's access spur (`rm:destination_only`, routemaker.zoo; OWNER-DECISIONS
   -- 291(4)): open to a bicycle, but only to reach a point on or beside it. Like a
   -- cemetery's ways, `access=destination` is upstream's destination-only, so a
@@ -1220,6 +1279,13 @@ function M.remap_way(tags, derived)
   if not derived.no_bicycle then
     local reverse = M.contraflow_reverse(tags, out)
     if reverse ~= nil then out["bicycle:backward"] = reverse end
+  end
+
+  -- Upstream opens a one-way's reverse on `cycleway=opposite_lane` whatever `bicycle` says.
+  if motorroad_closed then
+    for _, key in ipairs({ "bicycle:forward", "bicycle:backward" }) do
+      if tags[key] == nil then out[key] = "no" end
+    end
   end
 
   -- Last, so no line above can grant a direction back: the conditional-access
@@ -2321,7 +2387,7 @@ M.NARROW_GAP_M = 1.5
 -- cost and nothing about who may ride.
 M.STRESS_PENALTY_BICYCLE = "use_sidepath"
 -- The `access` / `vehicle` values that keep the public off a way whatever OSM's own
--- `bicycle=use_sidepath` says (`routemaker.facility.USE_SIDEPATH_CLOSING_ACCESS`, held
+-- `bicycle=use_sidepath` says (`routemaker.facility.KEEPS_PUBLIC_OUT`, held
 -- equal by tests/test_facility.py): no public access, and upstream's own closing values
 -- (`ACCESS_CLOSES`), over which it reads `use_sidepath` as a grant.
 M.USE_SIDEPATH_CLOSING_ACCESS = {

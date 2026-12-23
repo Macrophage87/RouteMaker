@@ -4,6 +4,7 @@ relief is for one-way streets, not for one side of a road with a median."""
 from __future__ import annotations
 
 import json
+import tracemalloc
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -425,3 +426,29 @@ def test_the_rebuild_writes_the_restrictions_into_every_graph(tmp_path) -> None:
             ((("w", 425007808, "from"), ("n", 9, "via"), ("w", 425007797, "to")),
              {"type": "restriction", "restriction": "no_u_turn"}),
         ], variant  # fmt: skip
+
+
+def test_roads_elsewhere_cost_the_u_turn_rule_little_memory() -> None:
+    """Only the ends of carriageways need their other ways listed. Every node of every road
+    was listed once, gigabytes on the whole map (2026-12-23)."""
+    ways, _ = frederick()
+    want = divided.median_uturns(ways)
+    street = {"highway": "residential", "name": "Elsewhere"}
+    places = [(-77.0, 39.0 + i / 10000) for i in range(10)]
+    far = [
+        type(ways[0])(
+            osm_id=10**9 + w,
+            tags=street,
+            node_ids=list(range(10**10 + w * 10, 10**10 + w * 10 + 10)),
+            located=list(range(10)),
+            coordinates=places,
+        )
+        for w in range(3000)
+    ]
+    tracemalloc.start()
+    try:
+        assert divided.median_uturns(ways + far) == want
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000, "about 8 MB when every node is listed"

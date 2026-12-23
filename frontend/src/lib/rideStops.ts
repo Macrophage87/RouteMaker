@@ -150,20 +150,22 @@ export function pickedFirst<T extends { point: LonLat }>(stops: T[], pick: LonLa
 
 /** "Stop 2, Union Market", or "Stop 2" with no name. */
 export function stopWords(stop: Pick<RideStopMark, "number" | "name">): string {
-  return stop.name ? `Stop ${stop.number}, ${stop.name}` : `Stop ${stop.number}`;
+  return stop.name ? t("Stop {number}, {name}", { number: stop.number, name: stop.name }) : t("Stop {number}", { number: stop.number });
 }
 
 /** A nearest place's second button while a stop is ahead: its words, and its name for a screen reader. */
 export function insteadLabel(stop: RideStopMark): string {
-  return `Instead of stop ${stop.number}`;
+  return t("Instead of stop {number}", { number: stop.number });
 }
 export function insteadName(place: string, stop: RideStopMark): string {
-  return `Go to ${place} instead of ${stopWords(stop).replace(/^Stop/, "stop")}`;
+  return stop.name
+    ? t("Go to {place} instead of stop {number}, {name}", { place, number: stop.number, name: stop.name })
+    : t("Go to {place} instead of stop {number}", { place, number: stop.number });
 }
 
 /** Said as a place is chosen instead of the next stop. */
 export function insteadSaid(place: string, stop: RideStopMark): string {
-  return `Finding a way to ${place} instead of stop ${stop.number}.`;
+  return t("Finding a way to {place} instead of stop {number}.", { place, number: stop.number });
 }
 
 /** The Detour button's name: what it offers, the next stop's options too while one is ahead. */
@@ -192,7 +194,7 @@ export interface RestartStop {
 
 export const RESTART_HEADING = t("Already done?");
 export const RESTART_LEAD = t("Ticked stops are skipped. Untick one to go back to it.");
-export const RESTART_CONTINUE = "Continue";
+export const RESTART_CONTINUE = t("Continue");
 /**
  * Left unanswered while the rider rides this far (about 650 ft) from where it was asked, the question closes with the
  * stops as marked (the ride as it is), so it never holds re-routing back or covers the ride for long (the 2026-10-29
@@ -204,13 +206,15 @@ export const RESTART_AUTO_SAID = t("Continuing with the stops as marked.");
 /** Said as the question shows. */
 export function restartSaid(stops: readonly RestartStop[]): string {
   const done = stops.filter((s) => s.passed).length;
-  return `You are part way along. ${done === 1 ? "1 stop is" : `${done} stops are`} marked done. ${RESTART_CONTINUE} to ride the rest.`;
+  return done === 1
+    ? t("You are part way along. 1 stop is marked done. Continue to ride the rest.")
+    : t("You are part way along. {n} stops are marked done. Continue to ride the rest.", { n: done });
 }
 
 /** Said when the picks change the route: the ride is planned again from here. */
 export function restartReplanSaid(stops: readonly RestartStop[], done: ReadonlySet<number>): string {
   const back = stops.filter((s) => s.passed && !done.has(s.index));
-  return back.length ? `Finding a route back to ${back.map(stopWords).join(" and ")}.` : "Finding a new route for the stops left.";
+  return back.length ? t("Finding a route back to {stops}.", { stops: back.map(stopWords).join(t(" and ")) }) : t("Finding a new route for the stops left.");
 }
 
 /** The route's stops, those behind `progressM` passed; null where none is behind (nothing to ask). */
