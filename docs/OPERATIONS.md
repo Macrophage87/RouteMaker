@@ -4436,6 +4436,18 @@ Huntington).
 
 ## When the map grows to a new area
 
+The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
+
+- **Level 0:** scheduled.
+- **Level 1:** road ratings, with trails and the like; junctions are estimated.
+- **Level 2:** the transit network, mostly just the schedule, and bikeshare where available.
+- **Level 3:** rated junctions.
+- **Level 4:** automated closures and transit times.
+
+Start with as much on level 1 as possible and build up as warranted. The closure and 311 rules
+below still apply to every new area until the owner decides otherwise. When an area's level or
+extras change, edit `AREAS` in `docs/generator/coverage.py` and rebuild the pages.
+
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
 area goes on, add its closure sources:
 

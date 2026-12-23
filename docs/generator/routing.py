@@ -548,10 +548,11 @@ route's riding on LTS 3, LTS 4 and Avoid, and accepts a longer route for less of
 
 JUNCTIONS = f"""<h2 id="junctions">Junctions</h2>
 <p>Crossing or turning onto a busy road is often the most stressful part of a ride, so each junction adds a cost in
-calm miles. Every junction has been rated move by move: across, left, straight on. A busy crossing with no signal can
+calm miles. From DC to Baltimore and in Southwest Florida, every junction has been rated move by move: across, left,
+straight on; elsewhere it is estimated (<a href="/about/coverage.html">Where it works</a>). A busy crossing with no signal can
 cost as much as 2 extra miles of quiet street. Quiet streets meeting cost nothing.</p>
 {fig.JUNCTION}<h3>Rated junctions</h3>
-<p>Every junction a bike rides through has been rated by RouteMaker's raters (AI agents working to RouteMaker's written rules, see <a href="/about/stress.html">Stress ratings</a>) from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
+<p>In those two areas, every junction a bike rides through has been rated by RouteMaker's raters (AI agents working to RouteMaker's written rules, see <a href="/about/stress.html">Stress ratings</a>) from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
 and straight on along it. Each movement has a stress level on the road scale and the seconds a rider loses there.
 The movement your route makes sets the junction's cost in place of the figures here; a right turn keeps them.
 A left counts only where it turns off or onto the busiest road, and straight on counts as

@@ -108,7 +108,9 @@ still fit one box.
 6. **Compact records** for the after phase, then the graph build measured over several states.
 7. **The store and the queue.**
 8. **Grow outward** from today's map: Pennsylvania and New York, New England, the Carolinas,
-   Georgia and Florida, then west. A suggestion. Each area still needs its state law, road data,
+   Georgia and Florida, then west. A suggestion. Aim for level 1 first, in as many places as
+   possible, and build up as warranted (the owner, 2026-12-23; the levels are in
+   docs/OPERATIONS.md, "When the map grows to a new area"). Each area still needs its state law, road data,
    ratings, closure sources and 311 links.
 
 ## Groundwork already built
