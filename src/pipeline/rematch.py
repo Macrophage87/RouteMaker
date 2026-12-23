@@ -662,6 +662,9 @@ def resolve(
       not written for, and is reported `failed` for the owner to re-point; an access
       row that closes the way to bicycles (OWNER-DECISIONS 330) and a stress row at LTS 4
       or Avoid still apply (`_warns`).
+
+    A row set by hand that has only an older file's fingerprint (`fingerprint_is_older`)
+    applies to its way as it is; the file's line serves only where the way is missing.
     """
     fingerprints = fingerprints if fingerprints is not None else {}
 
@@ -686,6 +689,20 @@ def resolve(
             continue
         kind = drift(fp, way, tolerance_m)
         if kind is None:
+            continue
+        if getattr(row, "fingerprint_is_older", False):
+            if kind in (DRIFT_SPLIT, DRIFT_MERGED):
+                entries.append(
+                    Entry(
+                        row.kind,
+                        row.osm_way_id,
+                        OUTCOME_DRIFTED,
+                        (row.osm_way_id,),
+                        "OSM split or merged the way since a file rated it, and the row was set "
+                        "by hand after the file: it applies to this way alone",
+                        fp["name"],
+                    )
+                )
             continue
         if kind == DRIFT_SPLIT:
             split.append(row)
