@@ -8,6 +8,7 @@ reached its command line (it must not: it goes in on standard input).
 
 from __future__ import annotations
 
+import http.server
 import json
 import os
 import shutil
@@ -1092,3 +1093,97 @@ def test_the_daily_post_flags_kills_a_missing_backup_and_a_quiet_watch(box: Box)
     assert "oom-" not in post and "worker 2" in post and "api 3" in post
     assert "api workers lost: 4 killed, 1 timed out" in post
     assert "backup: none found" in post and "watch: 1 runs" in post
+
+
+BOT_TOKEN = "bot-secret-token"
+
+
+def bot(box: Box, channel: str = "4242") -> None:
+    (box.state / "discord").mkdir(exist_ok=True)
+    (box.state / "discord" / "bot-token").write_text(BOT_TOKEN + "\n")
+    if channel:
+        (box.state / "discord" / "health-channel").write_text(channel + "\n")
+
+
+def test_the_bot_posts_to_its_channel_with_the_token_only_on_stdin(box: Box) -> None:
+    box.hook()
+    bot(box)
+    assert box.run("note", "hello").returncode == 0
+    assert box.posts() == ["RouteMaker beta: hello"]
+    config = configs(box)
+    assert 'url = "https://discord.com/api/v10/channels/4242/messages"' in config
+    assert f'header = "Authorization: Bot {BOT_TOKEN}"' in config
+    assert not (box.tmp / "leaks").exists()
+
+
+def test_a_refused_bot_post_falls_back_to_the_webhook(box: Box) -> None:
+    box.hook()
+    bot(box)
+    done = box.run("note", "hello", STUB_FAIL_AFTER="0")
+    assert "Discord (the bot) answered HTTP 500" in done.stderr
+    assert "the webhook answered HTTP 500" in done.stderr
+    assert BOT_TOKEN not in done.stdout + done.stderr
+
+
+def test_the_bot_finds_its_channel_by_name_once(box: Box) -> None:
+    seen: list[str] = []
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            seen.append(self.headers["Authorization"])
+            if self.path == "/users/@me/guilds":
+                body = [{"id": "7"}]
+            else:
+                body = [
+                    {"id": "1", "type": 0, "name": "closure-feed"},
+                    {"id": "99", "type": 0, "name": "health-summary"},
+                    {"id": "2", "type": 2, "name": "health-summary"},
+                ]
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        box.hook()
+        bot(box, channel="")
+        api = f"http://127.0.0.1:{server.server_port}"
+        assert box.run("note", "one", RM_DISCORD_API=api).returncode == 0
+        assert box.run("note", "two", RM_DISCORD_API=api).returncode == 0
+    finally:
+        server.shutdown()
+    assert (box.state / "discord" / "health-channel").read_text().strip() == "99"
+    assert seen == [f"Bot {BOT_TOKEN}"] * 2  # guilds + channels, the first time only
+    assert f'url = "{api}/channels/99/messages"' in configs(box)
+
+
+def test_junk_in_the_channel_file_or_token_posts_by_webhook(box: Box) -> None:
+    box.hook()
+    bot(box, channel="12ab34")
+    done = box.run("note", "one")
+    assert "does not hold a channel id" in done.stderr
+    assert all("/channels/" not in c for c in configs(box))
+    bot(box)
+    (box.state / "discord" / "bot-token").write_text('tok" -o "/tmp/x\n')
+    done = box.run("note", "two")
+    assert "does not hold a plain token" in done.stderr
+    assert all("Authorization" not in c for c in configs(box))
+    assert box.posts() == ["RouteMaker beta: one", "RouteMaker beta: two"]
+
+
+def test_a_failed_channel_search_waits_an_hour(box: Box) -> None:
+    box.hook()
+    bot(box, channel="")
+    api = "http://127.0.0.1:9"  # nothing listens
+    first = box.run("note", "one", RM_DISCORD_API=api)
+    assert "could not list its channels" in first.stderr and BOT_TOKEN not in first.stderr
+    assert (box.state / "discord" / "health-channel.tried").exists()
+    second = box.run("note", "two", RM_DISCORD_API=api)
+    assert "could not list" not in second.stderr
+    assert box.posts() == ["RouteMaker beta: one", "RouteMaker beta: two"]

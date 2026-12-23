@@ -1665,6 +1665,11 @@ What is posted, each as one short message starting "RouteMaker beta:":
 - **The daily post**, 12:00 UTC, even when all is well: OK or ATTENTION, the last 24 h's memory
   kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).
   No post means the timers or the webhook stopped.
+- **Where**: the bot (`$RM_STATE/discord/bot-token`, the one that posts release notes) posts to
+  #health-summary (the owner, 2026-12-23); its id is found by name, at most once an hour, and kept
+  in `$RM_STATE/discord/health-channel` (write an id there to pick another channel). No bot, no
+  channel or a refused post: the webhook. The bot needs View Channel, Send Messages and "Mention
+  @everyone, @here and All Roles" there; without the last, alerts post but don't ping.
 - **Tags**: alerts tag @everyone (the owner, 2026-12-23, so a night alert reaches his phone); the
   daily post, routine posts (scorecard, a deploy only waiting or held), clears and notes
   don't. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.
