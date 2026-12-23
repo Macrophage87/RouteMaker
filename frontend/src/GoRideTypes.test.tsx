@@ -33,6 +33,8 @@ test("two taps choose a ride type: the button, then the tile, which closes the p
 
 test("where there is no bikeshare or transit they are not offered, and nothing asks the server about the place", async () => {
   const page = await openApp({ mode: "go", hash: IN_WINCHESTER, answer: site() });
+  // The two ends' own names, asked for as the link opens: under load they come late.
+  await page.until(() => page.asked.filter((r) => r.path.startsWith("/api/reverse")).length >= 2);
   await page.wait(200);
   const asked = page.asked.length;
   await press(page, "Ride type Everyday");

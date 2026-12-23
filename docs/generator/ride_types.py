@@ -602,9 +602,9 @@ roads. Each meter of a level counts as this many meters of LTS 3 {c("rm_presets"
 <thead><tr><th scope="col">Set</th><th scope="col">Ride types</th><th scope="col">LTS 2</th><th scope="col">LTS 3</th><th scope="col">LTS 4</th><th scope="col">Avoid</th><th scope="col">Label</th></tr></thead>
 <tbody>
 <tr><th scope="row">Standard</th><td>Most ride types</td><td>0.03</td><td>1</td><td>2</td><td>3</td><td>Our default, not measured; LTS 2 only breaks ties</td></tr>
-<tr><th scope="row">Calm</th><td>Bikeshare, Rebalance Ride, Bikeshare + transit, Mountain Bike</td><td>0.03</td><td>1</td><td>8</td><td>16</td><td>Owner's choice; never more LTS 4 and Avoid than the router's first route</td></tr>
-<tr><th scope="row">Passenger and calmest</th><td>Trailmaxxing, Cargo with passengers, Tandem</td><td>0.25</td><td>1</td><td>8</td><td>16</td><td>Owner's choice, as Calm, with LTS 2 at a quarter</td></tr>
-<tr><th scope="row">Calm</th><td>Calm</td><td colspan="4">The passenger set, with every road read one level up: real LTS 2 counts 1, real LTS 3 counts 8, and real LTS 4 and up count as Avoid</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Stress-averse</th><td>Bikeshare, Rebalance Ride, Bikeshare + transit, Mountain Bike</td><td>0.03</td><td>1</td><td>8</td><td>16</td><td>Owner's choice; never more LTS 4 and Avoid than the router's first route</td></tr>
+<tr><th scope="row">Not in control</th><td>Trailmaxxing, Cargo with passengers, Tandem</td><td>0.25</td><td>1</td><td>8</td><td>16</td><td>Owner's choice, as Stress-averse, with LTS 2 at a quarter</td></tr>
+<tr><th scope="row">One level up</th><td>Calm</td><td colspan="4">The Not in control set, with every road read one level up: real LTS 2 counts 1, real LTS 3 counts 8, and real LTS 4 and up count as Avoid</td><td>Owner's choice</td></tr>
 </tbody>
 </table>
 </div>

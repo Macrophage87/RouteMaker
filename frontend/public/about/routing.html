@@ -432,7 +432,7 @@ ride's pace. On Direct and Group Ride, and on any ride planned faster than 15 mp
 Avoid when routes are ranked: a price, never a closure, so a route with no other way still takes it <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. The
 100 m and the 15 mph are our defaults, unmeasured.</li>
 <li><strong>Walking.</strong> Where a way is marked walk your bike, the engine times it at walking
-pace, 3.1 mph [5 km/h] <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. Where Low traffic suggests walking on the sidewalk past a
+pace, 3.1 mph [5 km/h] <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. Where Calm suggests walking on the sidewalk past a
 busy road, that stretch is timed at walking pace.</li>
 <li><strong>Singletrack.</strong> Mountain Bike times singletrack at no more than 6.2 mph [10 km/h], and Gravel and
 Mountain Goat time mountain-bike trails the same way (our default, the same for every terrain).</li>
@@ -566,7 +566,7 @@ about 13 to 16.</p>
 <text class="ts" x="160.0" y="608" text-anchor="middle">(a quiet street = 1)</text>
 </svg>
 </div>
-<figcaption>Each bar is a range because faster and wider roads of the same level cost more. LTS 1 and 2 cost 1 (except on the ride types below that lean toward LTS 1). Trailmaxxing and Low traffic also rank LTS 4 and Avoid ahead of everything else, so these figures understate how hard they avoid them. <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span></figcaption>
+<figcaption>Each bar is a range because faster and wider roads of the same level cost more. LTS 1 and 2 cost 1 (except on the ride types below that lean toward LTS 1). Trailmaxxing and Calm also rank LTS 4 and Avoid ahead of everything else, so these figures understate how hard they avoid them. <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span></figcaption>
 </figure>
 <details class="more"><summary>More: What each level costs</summary>
 <div class="more-body">
@@ -575,12 +575,12 @@ about 13 to 16.</p>
 <li><strong>Within a level.</strong> A level's per-mile cost is a range: faster and wider roads of the same level cost
 more, up to the top of the range <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. A half step (LTS 2.5, 3.5) costs halfway between its two levels.</li>
 <li><strong>LTS 1 and 2</strong> cost 1 calm mile a mile, with a tiny tiebreak toward the calmer one on every ride
-type; Trailmaxxing and Low traffic lean further toward LTS 1.</li>
+type; Trailmaxxing and Calm lean further toward LTS 1.</li>
 <li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.</li>
 <li><strong>The slider's two halves.</strong> From 0 to 80 the slider sets Valhalla's <code>use_roads</code> <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>,
 from 1 at 0 down to 0.10 at 70 and 0 at 80. Past 80, RouteMaker's calm search accepts real extra distance for each
 mile of LTS 3 it avoids: 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 10 at 100 (our defaults, unmeasured).</li>
-<li><strong>Ranking at the calm end.</strong> At 100, and always on Trailmaxxing and Low traffic, routes are
+<li><strong>Ranking at the calm end.</strong> At 100, and always on Trailmaxxing and Calm, routes are
 ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.</li>
 </ul>
 <p>The traffic slider sets how much more. The ride type sets where the slider starts:</p>
@@ -588,7 +588,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 830 322" role="img" aria-labelledby="fig-slider-t fig-slider-d" focusable="false" style="min-width:597px">
 <title id="fig-slider-t">What the traffic slider does</title>
-<desc id="fig-slider-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Direct 10, Group Ride 40, Everyday and Gravel 70, Bikeshare 80, Low traffic and Trailmaxxing 100.</desc>
+<desc id="fig-slider-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Direct 10, Group Ride 40, Everyday and Gravel 70, Bikeshare 80, Calm and Trailmaxxing 100.</desc>
 <defs><marker id="ah-slider" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="60.0" y1="30" x2="60.0" y2="220"/>
 <text class="ts" x="60.0" y="238" text-anchor="middle">0</text>
@@ -638,7 +638,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <text class="ts" x="344.0" y="44" text-anchor="start">Group</text>
 <text class="ts" x="546.0" y="44" text-anchor="end">Everyday, Gravel</text>
 <text class="ts" x="624.0" y="44" text-anchor="start">Bikeshare</text>
-<text class="ts" x="746.0" y="112" text-anchor="end">Low traffic,</text>
+<text class="ts" x="746.0" y="112" text-anchor="end">Calm,</text>
 <text class="ts" x="746.0" y="126" text-anchor="end">Trailmaxxing</text>
 <text class="t" x="410" y="258" text-anchor="middle">Traffic slider position (0 = direct, 100 = calmest)</text>
 <path class="ln" d="M60,284 L100,284"/>
@@ -650,7 +650,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <div class="fig-narrow">
 <svg viewBox="0 0 320 498" role="img" aria-labelledby="fig-slider-n-t fig-slider-n-d" focusable="false">
 <title id="fig-slider-n-t">What the traffic slider does</title>
-<desc id="fig-slider-n-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Direct 10, Group Ride 40, Everyday and Gravel 70, Bikeshare 80, Low traffic and Trailmaxxing 100.</desc>
+<desc id="fig-slider-n-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Direct 10, Group Ride 40, Everyday and Gravel 70, Bikeshare 80, Calm and Trailmaxxing 100.</desc>
 <defs><marker id="ah-slider-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="40.0" y1="20" x2="40.0" y2="196"/>
 <text class="ts" x="40.0" y="216" text-anchor="middle">0</text>
@@ -694,7 +694,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <path class="ard" d="M10,413 L46,413"/>
 <text class="t" x="56" y="418" text-anchor="start">Where ride types start: Direct 10;</text>
 <text class="t" x="56" y="438" text-anchor="start">Group 40; Everyday, Gravel 70;</text>
-<text class="t" x="56" y="458" text-anchor="start">Bikeshare 80; Low traffic,</text>
+<text class="t" x="56" y="458" text-anchor="start">Bikeshare 80; Calm,</text>
 <text class="t" x="56" y="478" text-anchor="start">Trailmaxxing 100</text>
 </svg>
 </div>
@@ -1144,12 +1144,12 @@ hills never makes a route busier. Not sure? Leave the slider where your ride typ
 <div class="more-body">
 <h3 id="steep-pitches">Very steep pitches</h3>
 <p><strong>Asked to go around.</strong> Where the Hills slider is at about 5% or lower (where Cargo, Tandem, Group Ride,
-Low traffic and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep
+Calm and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep
 pitch, past 8% for 330 ft [100 m] or more, is asked around up to three times. The way around is taken where it climbs
 less of such pitch, is worth its length at your hill cost, and is no busier. A pitch at the very start or end of a
 trip is asked around too, to within 160 ft [50 m] of the point: a place on a hill can often be reached from its other
 side. The 5%, the three tries and the 160 ft are our defaults, not measured.</p>
-<p><strong>Steep descents.</strong> On Cargo, Tandem, E-bike and Low traffic, a very steep descent of 10%
+<p><strong>Steep descents.</strong> On Cargo, Tandem, E-bike and Calm, a very steep descent of 10%
 or more is asked around the same way, at any Hills setting: those bikes brake hard on one. Where a very steep climb
 comes within about 0.9 mi [1.5 km] after a descent that dropped at least half its height, the descent and the low
 street between are kept out too, so the way around stays high.</p>
@@ -1240,7 +1240,7 @@ route is charged for counts its climbing as the flat riding it is worth.</p>
 <thead><tr><th scope="col">Descents steeper than</th><th scope="col">Ride types</th></tr></thead>
 <tbody>
 <tr><th scope="row">3%</th><td>Cargo</td></tr>
-<tr><th scope="row">4%</th><td>Mass Ride, Bikeshare, Bikeshare + transit, Low traffic, Rebalance Ride</td></tr>
+<tr><th scope="row">4%</th><td>Mass Ride, Bikeshare, Bikeshare + transit, Calm, Rebalance Ride</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
 <tr><th scope="row">6%</th><td>Everyday, Own Bike + transit, Trailmaxxing, Gravel, E-bike</td></tr>
 <tr><th scope="row">Never</th><td>Direct, Road Bike, Mountain Bike, Mountain Goat</td></tr>
@@ -1248,7 +1248,7 @@ route is charged for counts its climbing as the flat riding it is worth.</p>
 </table>
 </div>
 <h3 id="steep">Steep grades</h3>
-<p>On Mass Ride and Low traffic, a stretch of the route steeper than 5%, uphill or downhill, is a steep grade,
+<p>On Mass Ride and Calm, a stretch of the route steeper than 5%, uphill or downhill, is a steep grade,
 and one steeper than 8% a very steep grade <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span>. The grade is read in the direction you ride, the way the elevation
 chart reads it (across about 400 ft [120 m]); a stretch shorter than 330 ft [100 m], about a city block, is left out,
 so a driveway ramp or a noisy elevation sample is not marked. A very steep pitch shorter than that stays part of its
@@ -1288,7 +1288,7 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 <thead><tr><th scope="col">Starts at</th><th scope="col">Ride types</th></tr></thead>
 <tbody>
 <tr><th scope="row">1%</th><td>Mass Ride</td></tr>
-<tr><th scope="row">4%</th><td>Bikeshare (classic bike), Bikeshare + transit, Cargo, Low traffic, Rebalance Ride</td></tr>
+<tr><th scope="row">4%</th><td>Bikeshare (classic bike), Bikeshare + transit, Cargo, Calm, Rebalance Ride</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
 <tr><th scope="row">7%</th><td>Bikeshare (e-bike)</td></tr>
 <tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit, Trailmaxxing, Gravel, Road Bike</td></tr>
@@ -1303,7 +1303,7 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 <h2 id="ride-types">How a ride type changes the costs</h2>
 <p>A ride type changes these costs, never the ratings <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>: where the traffic slider starts, what each level costs,
 your pace, and how hills, waits and turns count. Direct prices a mile of LTS 4 at about 2 calm miles, Everyday at 13 to
-16. Low traffic reads every road one level busier.</p>
+16. Calm reads every road one level busier.</p>
 <details class="more"><summary>More: How a ride type changes the costs</summary>
 <div class="more-body">
 
@@ -2153,7 +2153,7 @@ asked for once and weighed the same way; it may be a little busier where the dir
 <li>A way around an unpaved stretch under snow may be busier by no more than that stretch's snow price, and a route
 that adds one is taken only where the busy road and junctions it removes, with any distance saved, are worth at
 least that price.</li>
-<li>Low traffic reads every street one level busier, but a trail's snow is set aside only against a street
+<li>Calm reads every street one level busier, but a trail's snow is set aside only against a street
 busier by its real rating: against an LTS 2 street the snow counts in full.</li>
 <li>At the calm end of the traffic slider, the ice and snow a longer route adds must be matched by the busy road it
 takes off, foot for foot.</li>
