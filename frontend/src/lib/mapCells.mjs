@@ -51,7 +51,9 @@ export const CELL_LAYERS = [
 function project([lon, lat]) {
   const n = 2 ** CELL_ZOOM;
   const s = Math.sin((lat * Math.PI) / 180);
-  return [((lon + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+  const at = [((lon + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+  if (!at.every(Number.isFinite)) throw new Error(`map cells: no usable coordinates in ${lon}, ${lat}`);
+  return at;
 }
 
 /** Under a millimeter: rounding never drops a row from a cell whose edge it lies on. */
@@ -126,12 +128,9 @@ export function cellsTouched({ type, coordinates: c }) {
   else if (type === "Polygon") addPolygon(c.map(path), cells);
   else if (type === "MultiPolygon") for (const part of c) addPolygon(part.map(path), cells);
   else throw new Error(`map cells: cannot place a ${type}`);
-  if (cells.size === 0 || cells.has("NaN/NaN")) throw new Error(`map cells: a ${type} with no usable coordinates`);
+  if (cells.size === 0) throw new Error(`map cells: a ${type} with no usable coordinates`);
   return cells;
 }
-
-/** JSON that keeps -0, which the intervals file holds and JSON.stringify writes as 0. */
-const rowJson = (row) => JSON.stringify(row, (_key, value) => (Object.is(value, -0) ? JSON.rawJSON("-0") : value));
 
 const byCell = ([a], [b]) => {
   const [ax, ay] = a.split("/").map(Number);
@@ -151,7 +150,7 @@ export function splitLayer(layer, doc) {
   all.forEach((row, at) => {
     if (!picked(row)) return;
     count++;
-    const json = rowJson(row);
+    const json = JSON.stringify(row);
     for (const key of cellsTouched(layer.geometry(row))) {
       const cell = cells.get(key) ?? { at: [], rows: [] };
       cells.set(key, cell);

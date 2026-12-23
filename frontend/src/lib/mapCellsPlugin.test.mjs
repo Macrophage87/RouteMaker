@@ -36,15 +36,19 @@ const corner = (x, y) => [(x / 512) * 360 - 180, (Math.atan(Math.sinh(Math.PI * 
 const ring = (x0, y0, x1, y1) => [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1), corner(x0, y0)];
 const touched = (type, coordinates) => [...cellsTouched({ type, coordinates })].sort();
 
-test("joining a file's cells gives back its rows, exactly and in order", () => {
+test("joining a file's cells gives back its rows, unchanged and in order", () => {
   for (const file of new Set(CELL_LAYERS.map((layer) => layer.file))) {
     const layers = CELL_LAYERS.filter((layer) => layer.file === file);
     const rows = new Map();
     for (const layer of layers) joined(layer.name, rows);
     const source = layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")));
     const sorted = [...rows].sort(([a], [b]) => a - b);
-    assert.deepEqual(sorted.map(([at]) => at), source.map((_row, at) => at), file);
-    assert.deepEqual(sorted.map(([, row]) => row), source, file);
+    assert.equal(sorted.length, source.length, file);
+    // Row by row: a diff of the whole list runs out of memory. As JSON, so -0 is 0.
+    sorted.forEach(([at, row], i) => {
+      assert.equal(at, i, file);
+      assert.equal(JSON.stringify(row), JSON.stringify(source[i]), `${file}, row ${i}`);
+    });
   }
 });
 
@@ -90,10 +94,14 @@ test("a geometry that cannot be placed stops the build", () => {
   assert.throws(() => cellsTouched({ type: "GeometryCollection" }), /cannot place/);
   assert.throws(() => cellsTouched({ type: "Point", coordinates: [undefined, undefined] }), /no usable coordinates/);
   assert.throws(() => cellsTouched({ type: "LineString", coordinates: [] }), /no usable coordinates/);
+  assert.throws(() => cellsTouched({ type: "LineString", coordinates: [corner(140.5, 190.5), [undefined, 38.9], corner(141.5, 190.5)] }), /no usable coordinates/);
 });
 
 test("cutting the same files again gives the same files", () => {
-  assert.deepEqual(buildMapCells(SRC), { files, manifestFile });
+  const again = buildMapCells(SRC);
+  assert.equal(again.manifestFile, manifestFile);
+  assert.deepEqual([...again.files.keys()], [...files.keys()]);
+  for (const [name, text] of files) assert.ok(again.files.get(name) === text, name);
 });
 
 test("a change to one row renames its cell and the manifest only", () => {
