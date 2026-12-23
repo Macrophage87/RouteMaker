@@ -12,14 +12,16 @@ after the WV and delmarva map"). Only the groundwork at the end is built.
 
 **35 pieces cover the lower 48, 14 of them the East Coast**
 ([`chunked-build/pieces.json`](chunked-build/pieces.json)). Each is a group of whole counties with
-1.4 to 1.6 million OSM ways to prepare, so any piece fits the same machine.
+1.4 to 1.6 million OSM ways to prepare, so any piece should fit the same machine
+(an estimate).
 
 - **Metros stay whole, across state lines** (the owner, 2026-12-23, proposed metro by metro).
   The one exception is Queen Anne's County, MD: its only direct link to Baltimore is the Bay
   Bridge, so it goes with the Delmarva.
 - **Cuts go where few roads cross.** Counted from Census roads for DC, Pittsburgh, Virginia, West
   Virginia and the Delmarva: states cut 1,061 roads, single metros 2,444, groups of
-  neighboring metros 701.
+  neighboring metros 701 (an earlier six-piece grouping; the 35 pieces cut 10,605 across the
+  lower 48).
 - **Law and agency data stay by state,** applied way by way, so a piece may span states.
 - **Size is measured in OSM ways, not road miles.** Pieces of at most 75,000 road miles differed
   38 times in ways. The target of 1.5 million is our default: the smallest tested at which
@@ -32,8 +34,9 @@ Rules for changing the list:
 2. Today's areas and the next ones fall in six of the 35, most only in part. Each grows
    into its place.
 3. Offline downloads should nest: one or more whole downloads in a piece, none across a piece's
-   border. They can't be the same size, since a phone loads a download whole (about 35 MB at
-   most) and DC-Baltimore alone is about two of them.
+   border. They can't be the same size: a phone loads a download whole (about 35 MB at most, our
+   default), and DC-Baltimore needs several. Today's don't nest yet: Frederick to Cumberland
+   crosses into the Pittsburgh piece.
 
 ## The three phases
 
@@ -63,12 +66,13 @@ written once, from the source. Pieces are cut from the clipped file, never the m
 
 ## A spot queue
 
-Each piece is one job on a 32 GB spot machine (the owner, 2026-12-23: similar memory "so they
-could be rebuilt in a spot instance queue"). Estimates until a piece is measured: 17 to 22 GB
-at peak and about an hour.
+Each piece is one job on a spot machine (the owner, 2026-12-23: similar memory "so they could be
+rebuilt in a spot instance queue"). 32 GB is our default. Estimates until a piece is measured: 17
+to 22 GB at peak, and about an hour with the database steps fixed in #1894. AWS advises against
+spot jobs of an hour or more, so if interruptions hurt, save progress between stages.
 
-- Inputs and results sit in S3, named by a hash of the inputs, reference data and code. A result
-  that exists is not made again. The "done" marker is written last.
+- Inputs and results sit in S3, named by a hash of the inputs, the piece's county list and strip
+  width, the reference data and the code. A result that exists is not made again. The "done" marker is written last.
 - A machine taken back gets two minutes' notice, so its piece simply runs again.
 - A weekly OSM refresh changes nearly every piece. Skipping helps a new area, a small fix or a
   retry.
@@ -76,14 +80,15 @@ at peak and about an hour.
 ## What this does not solve
 
 **About half the work stays outside the queue,** on one machine that grows with the map. Scaled
-straight up from the 2026-12-18 build, the lower 48 would need about 30 hours, 350 GB of memory
-and 330 GB of disk for the before and after phases. The after phase must hold compact records in place
-of full ways, and the graph build must be measured at size, before the map goes national.
+straight up from the 2026-12-18 build, with #1894's expected saving, the lower 48 would need
+roughly 30 hours for the before and after phases, 350 GB of memory if the after phase still
+held full ways, and 330 GB of disk for the eight graphs alone. So the after phase must hold
+compact records, and the graph build must be measured at size, before the map goes national.
 Graphs built apart do not join where regions touch: a grid cut in two and tiled apart
 matched the whole in 0 of 29 tiles. Two islands with no road between them did match.
 
 Splitting saves little time today: with the slow database steps fixed, perhaps half an hour.
-Its gain is memory. The West Virginia and Delmarva build is counted at 3.8 million ways and should
+Its gain is memory, and only once the after phase holds compact records. The West Virginia and Delmarva build is counted at 3.8 million ways and should
 still fit one box.
 
 ## Steps
@@ -91,14 +96,17 @@ still fit one box.
 1. **Measure:** peak memory and time per stage on the West Virginia and Delmarva build.
 2. **Steady order:** fix the results that depend on row ids, group numbers or an unbroken tie, in
    their own release, since fixing them may change the map once.
-3. **The proof test,** before any split: a small map prepared whole and in pieces must match in
-   every segment column, extract and report. A strip of zero must fail. It stays in the suite,
-   so a new rule that reaches too far is caught.
-4. **Florida apart from the rest:** no road joins them, so it tests the three phases alone.
-5. **DC-Baltimore as one piece,** measured, then the Potomac cut and the Pennsylvania line on real
-   data. Zero differences allowed.
-6. **The store and the queue.**
-7. **Compact records** for the after phase, then the graph build measured over several states.
+3. **The three phases and their proof test,** on small made-up maps before any real one: the
+   county list, way ownership, the strip, and the before and after passes. A map prepared whole
+   and in pieces must match in every segment column, extract and report, and a strip of zero must
+   fail. The test stays in the suite, so a new rule that reaches too far is caught.
+4. **Florida apart from the rest:** no road joins them, so it tests the three phases without a cut.
+5. **DC-Baltimore as one piece,** measured, and prepared with a 5 km and a 10 km strip, which must
+   agree. Then real cuts, whole against split: the Potomac and the Pennsylvania line, which lie
+   inside planned pieces and are cut only as tests, and one real border, DC-Baltimore against
+   Roanoke-Knoxville. Zero differences allowed.
+6. **Compact records** for the after phase, then the graph build measured over several states.
+7. **The store and the queue.**
 8. **Grow outward** from today's map: Pennsylvania and New York, New England, the Carolinas,
    Georgia and Florida, then west. A suggestion. Each area still needs its state law, road data,
    ratings, closure sources and 311 links.
@@ -108,7 +116,7 @@ still fit one box.
 `src/pipeline/chunks.py` dates from an earlier plan that made each state a piece. Nothing in it
 changes a build: every rebuild is the whole map, slot 0.
 
-- **State pieces** (`MERGED_CHUNKS`, `chunk_of`) are replaced by the county list in step 4.
+- **State pieces** (`MERGED_CHUNKS`, `chunk_of`) are replaced by the county list in step 3.
 - **Minted-id slots:** a county piece would take a slot from `SPLIT_CHUNK_SLOTS` (73 to 255), in a
   fixed table. Minting after the join, in slot 0, gives the same ids as today and needs none.
 - **Floors** (`floors_for`) are checked on the joined map, as today.
