@@ -28,8 +28,11 @@ RECYCLE_RSS_MB_DEFAULT = 300
 # The name core.calmer_later gives a look's thread (core.calmer_later.LOOK_THREAD).
 _LOOK_THREAD = "calmer-later"
 
-# This process's gunicorn worker, kept by post_request for retire_after_look.
+# This process's gunicorn worker (post_worker_init), whether it is serving a request
+# (pre_request, post_request), and whether a look's end retired it (retire_after_look).
 _worker = None
+_serving = False
+_retired_by_look = False
 
 
 def _recycle_rss_mb() -> int:
@@ -63,26 +66,49 @@ def _look_running() -> bool:
     )
 
 
-def _retire_if_over(worker, when: str) -> None:
+def _retire_if_over(worker, when: str) -> bool:
     limit_mb = _recycle_rss_mb()
     if worker is None or limit_mb <= 0 or not worker.alive:
-        return
+        return False
     rss = _rss_bytes()
     if rss is None or rss <= limit_mb * 1024 * 1024 or _look_running():
-        return
+        return False
     worker.log.info(
         "Retiring worker %s: %d MB resident, over %d MB", when, rss // (1024 * 1024), limit_mb
     )
     worker.alive = False
+    return True
+
+
+def post_worker_init(worker) -> None:
+    global _worker
+    _worker = worker
+
+
+def pre_request(worker, req) -> None:
+    global _serving
+    _serving = True
 
 
 def post_request(worker, req, environ, resp) -> None:
-    global _worker
-    _worker = worker
+    global _serving, _retired_by_look
+    _serving = False
+    if _retired_by_look and _look_running():
+        # A look's end retired the worker while this request started a new look: keep it.
+        worker.alive = True
+    _retired_by_look = False
     _retire_if_over(worker, "after this request")
 
 
 def retire_after_look() -> None:
-    """Called by a later look as it ends (core.calmer_later._run): the sync worker leaves at
-    its next wake-up, between requests."""
-    _retire_if_over(_worker, "after a later look")
+    """Called by a later look as it ends (core.calmer_later._run). Mid-request, post_request
+    decides; between requests the sync worker is woken and leaves."""
+    global _retired_by_look
+    worker = _worker
+    if _serving or not _retire_if_over(worker, "after a later look"):
+        return
+    _retired_by_look = True
+    try:
+        os.write(worker.PIPE[1], b"1")  # wakes its select, as gunicorn's reloader does
+    except (AttributeError, OSError):
+        pass

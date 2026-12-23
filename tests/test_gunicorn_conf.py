@@ -21,6 +21,14 @@ class _Worker:
         self.log = logging.getLogger("test.gunicorn")
 
 
+@pytest.fixture(autouse=True)
+def fresh_state(monkeypatch):
+    """The module's per-process state starts empty in each test."""
+    monkeypatch.setattr(gunicorn_conf, "_worker", None)
+    monkeypatch.setattr(gunicorn_conf, "_serving", False)
+    monkeypatch.setattr(gunicorn_conf, "_retired_by_look", False)
+
+
 @pytest.fixture
 def rss(monkeypatch):
     """Stand the worker's resident set in, in MB."""
@@ -110,7 +118,11 @@ def test_the_module_sets_no_gunicorn_setting_but_the_hook() -> None:
     # flags are the rest.
     gunicorn_config = pytest.importorskip("gunicorn.config")
     known = gunicorn_config.Config().settings
-    assert {name for name in vars(gunicorn_conf) if name in known} == {"post_request"}
+    assert {name for name in vars(gunicorn_conf) if name in known} == {
+        "post_worker_init",
+        "pre_request",
+        "post_request",
+    }
 
 
 def test_a_look_that_ends_retires_the_worker_it_grew(rss, no_look) -> None:
@@ -128,7 +140,7 @@ def test_the_ending_look_does_not_count_its_own_thread(rss, no_look) -> None:
     rss["mb"] = 900
     worker = _Worker()
     gunicorn_conf._worker = worker
-    look = threading.Thread(target=gunicorn_conf.retire_after_look, name="calmer-later")
+    look = threading.Thread(target=gunicorn_conf.retire_after_look, name=gunicorn_conf._LOOK_THREAD)
     try:
         look.start()
         look.join()
@@ -141,3 +153,33 @@ def test_the_look_names_match_core_calmer_later() -> None:
     later = pytest.importorskip("core.calmer_later")
     assert later.LOOK_THREAD == gunicorn_conf._LOOK_THREAD
     assert isinstance(later._running, set)
+
+
+def test_a_look_ending_mid_request_leaves_the_retire_to_post_request(rss, no_look) -> None:
+    rss["mb"] = 900
+    worker = _Worker()
+    gunicorn_conf.post_worker_init(worker)
+    gunicorn_conf.pre_request(worker, None)
+    try:
+        gunicorn_conf.retire_after_look()
+        assert worker.alive is True
+    finally:
+        gunicorn_conf.post_request(worker, None, {}, None)
+        gunicorn_conf._worker = None
+    assert worker.alive is False
+
+
+def test_a_new_look_started_after_a_look_retired_the_worker_keeps_it(rss, monkeypatch) -> None:
+    rss["mb"] = 900
+    later = types.SimpleNamespace(_running=set())
+    monkeypatch.setitem(sys.modules, "core.calmer_later", later)
+    worker = _Worker()
+    gunicorn_conf.post_worker_init(worker)
+    try:
+        gunicorn_conf.retire_after_look()
+        assert worker.alive is False
+        later._running.add(object())  # a request raced in and started a new look
+        gunicorn_conf.post_request(worker, None, {}, None)
+    finally:
+        gunicorn_conf._worker = None
+    assert worker.alive is True
