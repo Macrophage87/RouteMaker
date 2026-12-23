@@ -370,6 +370,8 @@ export interface DescriptionEntry {
    * null where that is `text` itself. Absent from an older API.
    */
   text_lanes_hidden?: string | null;
+  /** On a "hazard": what it is, so Ride words it itself; absent from an older API. */
+  kinds?: ("cobbles" | "rails")[] | null;
   /**
    * On a work zone or closure (v0.8.2): its source and until when, "Source: DDOT permits, until Nov 14.",
    * shown in small text under `text` and never read out (the owner, 2026-10-17). Absent from an older API.

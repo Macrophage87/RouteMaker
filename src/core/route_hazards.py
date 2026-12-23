@@ -189,6 +189,7 @@ def _entry(entry: dict) -> dict:
         "surface": None,
         "text": entry["text"],
         "text_lanes_hidden": None,
+        "kinds": entry["kinds"],
     }
 
 

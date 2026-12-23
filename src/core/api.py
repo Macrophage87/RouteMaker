@@ -2311,6 +2311,10 @@ class DescriptionEntryOut(Schema):
             "(OWNER-DECISIONS 275); null where that is `text`."
         ),
     )
+    kinds: list[Literal["cobbles", "rails"]] | None = Field(
+        default=None,
+        description='On a "hazard": what it is, for the ride to word itself; null elsewhere.',
+    )
     reason: str | None = Field(
         default=None,
         description=(

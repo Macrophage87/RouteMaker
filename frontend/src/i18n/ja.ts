@@ -2686,4 +2686,18 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
   "Map for no signal is out of date": "圏外用の地図が古くなっています",
   "Update ({size})": "更新（{size}）",
+  // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
+  "Bumpy, and slippery when wet.": "でこぼこで、濡れると滑りやすい。",
+  "Cross them square on, a wheel can drop into the groove.": "直角に渡ってください。車輪が溝に落ちることがあります。",
+  // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
+  "Red blaze": "赤の道しるべ",
+  "Orange blaze": "オレンジ色の道しるべ",
+  "Yellow blaze": "黄色の道しるべ",
+  "Green blaze": "緑の道しるべ",
+  "Blue blaze": "青の道しるべ",
+  "Purple blaze": "紫の道しるべ",
+  "White blaze": "白の道しるべ",
+  "Black blaze": "黒の道しるべ",
+  "Brown blaze": "茶色の道しるべ",
+  "Pink blaze": "ピンクの道しるべ",
 };

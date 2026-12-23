@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { contrastRatio } from "../stressStyle.js";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
+import { LANGUAGES, loadLanguage, setLanguageForTest } from "./i18n.ts";
 import { rideModel, roadHazardWords, says } from "./navigate.ts";
 import { SEVERITY_COLOURS } from "./intersectionMarkers.ts";
 import {
@@ -127,4 +128,25 @@ test("Ride says a hazard ahead, shortly, at every level but Quiet", () => {
   assert.equal(cue.rideText, roadHazardWords(RAILS.text));
   assert.equal(says("stoker", cue), true);
   assert.equal(says("quiet", cue), false);
+});
+
+test("Ride says a hazard without its place along the route, in every language", async () => {
+  const entry = (kinds: ("cobbles" | "rails")[]) =>
+    ({ kind: "hazard", from_m: 400, to_m: 900, from_mi: 0.25, to_mi: 0.56, street: "H Street Northeast", tier: null, facility: null, turn: null, text: "0.4 mi", kinds }) as DescriptionEntry;
+  const said = (kinds: ("cobbles" | "rails")[]) => rideModel(route({ description: [entry(kinds)], duration_s: 300, leg_ends: [2] })).cues.find((c) => c.source === "hazard")?.rideText ?? "";
+  assert.equal(said(["rails"]), "Rails in the road on H Street Northeast. Cross them square on, a wheel can drop into the groove.");
+  assert.equal(said(["cobbles", "rails"]), "Cobblestones and rails in the road on H Street Northeast. Bumpy, and slippery when wet. Cross them square on, a wheel can drop into the groove.");
+  try {
+    for (const lang of LANGUAGES.filter((l) => l !== "en")) {
+      await loadLanguage(lang);
+      setLanguageForTest(lang);
+      const words = said(["cobbles", "rails"]);
+      assert.match(words, /H Street Northeast/, lang);
+      assert.doesNotMatch(words, /\d|wheel|slippery|rails in|cobble/i, lang);
+    }
+    setLanguageForTest("fr");
+    assert.equal(said(["rails"]), "Rails dans la chaussée sur H Street Northeast. Traversez-les bien perpendiculairement, une roue peut tomber dans la rainure.");
+  } finally {
+    setLanguageForTest("en");
+  }
 });

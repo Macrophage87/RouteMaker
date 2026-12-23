@@ -3370,4 +3370,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Black blaze": "Marca negra",
   "Brown blaze": "Marca marrón",
   "Pink blaze": "Marca rosa",
+  // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
+  "Bumpy, and slippery when wet.": "Irregulares y resbaladizos cuando están mojados.",
+  "Cross them square on, a wheel can drop into the groove.": "Crúcelos en ángulo recto, una rueda puede caer en la ranura.",
 };
