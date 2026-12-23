@@ -709,7 +709,8 @@ def wedged_jobs(now=None) -> list[dict]:
 
 # Maintenance-queue tasks whose dead rows are left for the operator rather than closed by
 # `close_orphaned_jobs`: a killed backup is worth running again tonight rather than
-# tomorrow, which is `unwedge_job`'s requeue, not a close.
+# tomorrow, which is a requeue (`requeue_killed_backup` once a night, then `unwedge_job`),
+# not a close.
 KEEP_ORPHANED_FOR_OPERATOR = frozenset({"nightly_backup"})
 
 # How long a worker must be silent before its jobs are closed automatically: one
@@ -791,6 +792,114 @@ def close_orphaned_jobs(now=None) -> list[dict]:
         )
         closed.append(entry)
     return closed
+
+
+# A nightly backup killed mid-dump (the worker OOM-killed at 07:00:36 on 2026-12-23) left a
+# whole day with no dump. Two answers, both our defaults and unmeasured: `check_operations` says
+# so once the dump is 45 minutes late, and the heartbeat requeues a killed one once a night
+# while it is under two hours late (09:00 UTC for the 07:00 backup).
+BACKUP_MISSING_AFTER = timedelta(minutes=45)
+BACKUP_REQUEUE_WITHIN = timedelta(hours=2)
+BACKUP_REQUEUE_ACTION = "requeue_killed_backup"
+
+
+def backup_tick(now=None, late_by: timedelta = timedelta(0)):
+    """The newest `NIGHTLY_BACKUP_CRON` time (UTC) at least `late_by` before `now`."""
+    from datetime import UTC
+
+    from config.procrastinate import NIGHTLY_BACKUP_CRON
+
+    minute, hour = (int(part) for part in NIGHTLY_BACKUP_CRON.split()[:2])
+    now = (now or timezone.now()).astimezone(UTC)
+    tick = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return tick - timedelta(days=1) if tick > now - late_by else tick
+
+
+def backup_succeeded_since(tick) -> bool:
+    return ScheduledRun.objects.filter(
+        task="nightly_backup", succeeded=True, started_at__gte=tick
+    ).exists()
+
+
+def missing_backup(now=None):
+    """The backup time (UTC) with no successful nightly_backup since, once it is
+    `BACKUP_MISSING_AFTER` late; None when one has succeeded or the deployment is newer."""
+    tick = backup_tick(now, BACKUP_MISSING_AFTER)
+    epoch = deployment_epoch()
+    if epoch is None or epoch > tick or backup_succeeded_since(tick):
+        return None
+    return tick
+
+
+def requeue_killed_backup(now=None) -> dict | None:
+    """Put tonight's killed nightly_backup back on the queue, once, and say which.
+
+    The same test `unwedge_job` and `close_orphaned_jobs` apply, checked again under a row
+    lock: the job is `doing`, no abort was asked, and its worker row is missing or silent for
+    `ORPHAN_CLOSE_AFTER_S` (stricter than `unwedge_job`'s 30 s). Only tonight's job (started
+    at or after the backup time), only inside `BACKUP_REQUEUE_WITHIN`, only while no backup
+    has succeeded since, no other `todo` backup holds the queueing lock, and no requeue
+    (this one or `unwedge_job`'s) is audited since the backup time. A second death stays on
+    the wedged list for the operator, as before. A requeue of a live dump would at worst run
+    a second dump to its own file; the lock check makes that one impossible too.
+    """
+    from django.db import connection, transaction
+
+    from core.audit import record as audit
+    from core.models import AuditLogEntry
+
+    now = now or timezone.now()
+    tick = backup_tick(now)
+    if now - tick >= BACKUP_REQUEUE_WITHIN or backup_succeeded_since(tick):
+        return None
+    if AuditLogEntry.objects.filter(
+        at__gte=tick, model="procrastinatejob", detail__contains="nightly_backup"
+    ).filter(action__in=[BACKUP_REQUEUE_ACTION, "unwedge_job"]).exists():
+        return None
+    silent_since = now - timedelta(seconds=ORPHAN_CLOSE_AFTER_S)
+    for entry in wedged_jobs(now):
+        if entry["task"] != "nightly_backup" or not entry["worker_gone"]:
+            continue
+        if entry["started_at"] < tick:
+            continue
+        try:
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT j.id FROM procrastinate_jobs j
+                    LEFT JOIN procrastinate_workers w ON w.id = j.worker_id
+                    WHERE j.id = %s AND j.status = 'doing' AND NOT j.abort_requested
+                      AND (w.id IS NULL OR w.last_heartbeat IS NULL
+                           OR w.last_heartbeat < %s)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM procrastinate_jobs q
+                          WHERE q.queueing_lock = j.queueing_lock AND q.status = 'todo')
+                    FOR UPDATE OF j
+                    """,
+                    [entry["id"], silent_since],
+                )
+                if cursor.fetchone() is None:
+                    continue
+                cursor.execute(
+                    "SELECT procrastinate_retry_job_v2(%s, %s, NULL, NULL, NULL)",
+                    [entry["id"], now],
+                )
+        except Exception:  # noqa: BLE001 - left on the wedged list for the operator
+            logger.warning("could not requeue killed backup %s", entry["id"])
+            continue
+        audit(
+            None,
+            BACKUP_REQUEUE_ACTION,
+            "procrastinatejob",
+            entry["id"],
+            AuditLogEntry.Outcome.ALLOWED,
+            detail=(
+                f"job {entry['id']} (nightly_backup) was doing with no live worker since "
+                f"{entry['started_at']} and is queued again, once tonight"
+            ),
+        )
+        return entry
+    return None
 
 
 def failed_job_count() -> int:

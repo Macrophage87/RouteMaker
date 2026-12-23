@@ -932,7 +932,7 @@ AUTH_TRIES = 3
 # The quiet windows, our default: from 10 minutes before each agent's run (a token window that
 # holds its first exchange may begin then) to `after` minutes past it (the closure agent asks
 # within its first minutes; the re-rate agent's first asks can come later). Derived from the
-# schedule in config.procrastinate: the closure agent at :23 gives :13 to :26 every hour, the
+# schedule in config.procrastinate: the closure agent at :38 gives :28 to :41 every hour, the
 # re-rate agent at 07:41 UTC gives 07:31 to 07:55.
 QUIET_BEFORE_MIN = 10
 QUIET_AFTER_MIN = {"CLOSURE_AGENT_CRON": 3, "RERATE_AGENT_CRON": 14}

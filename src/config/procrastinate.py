@@ -111,10 +111,11 @@ ALERTDC_CRON = "* * * * *"
 ALERTDC_TIMEOUT_S = 55
 
 # The closure agent (v0.31.0, core.closure_agent): every hour, day and night (the owner,
-# 2026-11-28: "why not 1 hr", "Plenty of people ride then"), at 23 past so it misses the
-# quarter-hour closures' refresh. Its pages, Claude's reading and the map look-ups are budgeted
-# well inside this deadline.
-CLOSURE_AGENT_CRON = "23 * * * *"
+# 2026-11-28: "why not 1 hr", "Plenty of people ride then"), at 38 past so it misses the
+# quarter-hour closures' refresh and starts after the 07:00 UTC backup's half hour (23 past
+# until 2026-12-23, when an OOM kill cut that backup off). Its pages, Claude's reading and the
+# map look-ups are budgeted well inside this deadline.
+CLOSURE_AGENT_CRON = "38 * * * *"
 CLOSURE_AGENT_TIMEOUT_S = 15 * 60
 
 # The re-rate agent (v0.34.0, core.rerate_agent): once a night, 07:41 UTC (2:41 AM in
@@ -124,8 +125,10 @@ RERATE_AGENT_CRON = "41 7 * * *"
 RERATE_AGENT_TIMEOUT_S = 55 * 60
 
 # Facts changed since rated, checked against the live map (core.rated_facts_live; the owner,
-# 2026-12-10): once a night, 07:11 UTC, half an hour before the re-rate agent reads the list.
-RATED_FACTS_CHECK_CRON = "11 7 * * *"
+# 2026-12-10): once a night, 06:05 UTC, done (20 minutes at most) well before the 07:00 UTC
+# backup, which it shared the worker's memory with at 07:11 until 2026-12-23, and before the
+# re-rate agent reads the list at 07:41.
+RATED_FACTS_CHECK_CRON = "5 6 * * *"
 RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
 # The rated junctions' facts check (core.junction_rated_facts; 2026-12-10): some 760,000
 # junctions, after the roads' check and the re-rate agent, with a budget of its own (our
@@ -1128,9 +1131,15 @@ def worker_heartbeat(timestamp: int) -> None:
     """
     import logging
 
-    from core.runs import close_orphaned_jobs, record
+    from core.runs import close_orphaned_jobs, record, requeue_killed_backup
 
     with record("worker_heartbeat") as run:
+        # Tonight's backup, killed with its worker, runs again once (core.runs).
+        try:
+            requeued = requeue_killed_backup()
+        except Exception:  # noqa: BLE001 - logged; the row stays on the wedged list
+            logging.getLogger(__name__).exception("requeueing a killed backup failed")
+            requeued = None
         # Rows a SIGKILLed worker left `doing` (a recreate mid-run): closed here, so
         # they leave the wedged-job alert by themselves (core.runs.close_orphaned_jobs).
         # Never at the heartbeat's cost: a failure here must not read as a dead worker.
@@ -1140,6 +1149,8 @@ def worker_heartbeat(timestamp: int) -> None:
             logging.getLogger(__name__).exception("closing dead jobs failed")
             closed = []
         run.detail = f"worker alive, pid {os.getpid()}"
+        if requeued:
+            run.detail += f"; requeued killed backup {requeued['id']}"
         if closed:
             run.detail += "; closed dead jobs " + ", ".join(
                 f"{entry['id']} {entry['task']}" for entry in closed

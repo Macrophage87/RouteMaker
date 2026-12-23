@@ -3093,7 +3093,7 @@ under `sudo -n` (the folder is 0700, owned by the containers' uid), and, without
 marker file (the time of the last good pull) in the state folder for `alert.sh watch`. It writes `<name>.part`,
 checks the size against the beta's, renames, prunes old copies in that folder only, and adds
 one line to `pull-beta-backups.log` there. It asks nothing and exits 1 with the reason when
-ssh, the copy or `sudo` fails, or when the newest dump is over 48 h old (the beta's backup
+ssh, the copy or `sudo` fails, or when the newest dump is over 30 h old (the beta's backup
 stopped). `RM_BETA_SSH` (the beta's ssh alias) and `RM_BACKUP_DIR` (the folder above) are required: set them in
 the environment or, once, in `~/.config/routemaker/pull-beta-backups.env` (one `KEY=value` per line,
 outside the repo, so this PC's names stay out of it).
@@ -7045,7 +7045,7 @@ outlast a release can still go in `park-closures.json` as above.
 The owner, 2026-11-28: "build it now, as if this computer is off, then it would stop. Durability
 is more useful", then "Should we expand further than just those 3 agencies? there's a bunch" and
 "Roadway too". So the same work runs on the beta's own worker, with no Claude session needed:
-`run_closure_agent` (config.procrastinate, hourly at 23 past, day and night; `core.closure_agent`).
+`run_closure_agent` (config.procrastinate, hourly at 38 past, day and night; `core.closure_agent`).
 
 - **Pages** (`closure_agent.SOURCES`): NOVA Parks, the C&O conditions, Anne Arundel's closings
   (through their tested readers), the Fairfax County Park Authority's alerts, Montgomery Parks'
@@ -7196,7 +7196,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   A level set in the road panel or in Review stores the facts the live map held at that moment
   (`Override.facts`), so the road is listed again only when they move once more (2026-12-10:
   before, a level set in Review kept the road from the agent for good).
-- **The nightly facts check (2026-12-10).** `check_rated_facts` (07:11 UTC, on the worker;
+- **The nightly facts check (2026-12-10).** `check_rated_facts` (06:05 UTC, before the 07:00 backup, on the worker;
   `core.rated_facts_live`) compares the facts each pinned row was rated from with the live map
   (speed and lanes a direction as read, count, a road's bike facility) and lists the roads whose
   facts moved in that queue, beside the rebuild's own listings, so the agent answers them before
@@ -11625,8 +11625,8 @@ reaches the map until the owner loads the exported files. Each command's module 
 
    **One client a run.** Beta's workload-identity token file can be exchanged only once per
    refresh (every 10 minutes): later exchanges get 401 until the next one (the canary,
-   2026-12-19; inferred, not confirmed). The closure agent (:23 each hour) and the re-rate agent
-   (07:41 UTC) read the same file. So `run` does every pass with one client, waits out :13-:26
+   2026-12-19; inferred, not confirmed). The closure agent (:38 each hour) and the re-rate agent
+   (07:41 UTC) read the same file. So `run` does every pass with one client, waits out :28-:41
    and 07:31-07:55 UTC before each call (our default, from their schedules), and on a 401 waits
    for the file to be rewritten (up to 12 minutes) and makes a new client. Use `run`, not the
    separate steps, for real work: it may run hours, so start it detached and follow its log:

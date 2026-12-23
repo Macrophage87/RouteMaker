@@ -592,22 +592,23 @@ def test_a_401_waits_for_the_token_file_to_change_then_asks_again_with_a_new_cli
 def test_calls_wait_out_the_closure_and_rerate_agents_windows():
     from datetime import datetime
 
-    # Derived from config.procrastinate: the closure agent at :23, the re-rate agent at 07:41.
-    assert sorted(jb.quiet_windows()) == [(23, None, 3), (41, 7, 14)]
+    # Derived from config.procrastinate: the closure agent at :38, the re-rate agent at 07:41.
+    assert sorted(jb.quiet_windows()) == [(38, None, 3), (41, 7, 14)]
 
     def until(hhmm):
         found = jb.quiet_until(datetime.fromisoformat(f"2026-12-20T{hhmm}:00+00:00"))
         return found and f"{found:%H:%M}"
 
-    assert until("10:12") is None and until("10:26") is None
-    assert until("10:13") == "10:26" and until("10:25") == "10:26"
-    assert until("07:31") == "07:55" and until("07:54") == "07:55" and until("07:55") is None
-    assert until("07:30") is None
-    clock = Clock("2026-12-20T10:15:00+00:00")
+    assert until("10:27") is None and until("10:41") is None
+    assert until("10:28") == "10:41" and until("10:40") == "10:41"
+    # At 07:31 both windows run back to back: the closure agent's to 07:41, the re-rate's to 07:55.
+    assert until("07:31") == "07:41" and until("07:41") == "07:55" and until("07:55") is None
+    assert until("07:27") is None
+    clock = Clock("2026-12-20T10:30:00+00:00")
     seen = []
     caller = jb.Caller(lambda: object(), now=clock.now, sleep=clock.sleep)
     caller.call(lambda c: seen.append(clock.now()))
-    assert seen[0] == datetime.fromisoformat("2026-12-20T10:26:00+00:00")
+    assert seen[0] == datetime.fromisoformat("2026-12-20T10:41:00+00:00")
     assert clock.slept == [11 * 60]
 
 
