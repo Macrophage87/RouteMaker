@@ -955,7 +955,7 @@ ROUTES = f"""  <section>
 JUNCTIONS = f"""  <section>
     <h2 id="junctions">Junction warnings</h2><p>Crossings and turns add to a route's cost. Crossing a busy road from a stop sign costs about as much
     as a third of a mile of quiet street; a signal makes it far cheaper. The hardest junctions cost up to 2
-    miles. Orange and red markers flag the hard ones; tap one to see each move there.</p><figure id="fig-junction-costs" class="has-narrow">
+    miles [3.2 km]. Orange and red markers flag the hard ones; tap one to see each move there.</p><figure id="fig-junction-costs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 276" role="img" aria-labelledby="fig-junction-costs-t fig-junction-costs-d" focusable="false" style="min-width:460px">
 <title id="fig-junction-costs-t">What a crossing costs a route</title>
@@ -1032,7 +1032,7 @@ JUNCTIONS = f"""  <section>
 <text class="ts" x="141.0" y="330" text-anchor="middle">calm miles</text>
 </svg>
 </div>
-<figcaption>A signal makes a crossing far cheaper. Faster, wider and busier roads raise these base costs; markers turn orange from 0.15 and red from 0.59 calm miles {c("rm_junctions")}.</figcaption>
+<figcaption>A signal makes a crossing far cheaper. Faster, wider and busier roads raise these base costs; markers turn orange from 0.15 and red from 0.59 calm miles [0.94 km; 3,100 ft] {c("rm_junctions")}.</figcaption>
 </figure>
     <h3>The cost model</h3>
     <p>Each crossing and turn is priced in calm miles, the extra distance of quiet street it is worth. The base
@@ -1265,7 +1265,7 @@ WHY_DIFFER = f"""  <section>
 <tbody>
 <tr><th scope="row">Levels</th><td>LTS 1 to 4 {c("mekuria", "furth")}</td><td>Adds Avoid and half steps</td><td>A legal road nobody should be sent onto needs its own level; half steps follow Montgomery County's 2.5 {c("moco_appd")} (owner's choice)</td></tr>
 <tr><th scope="row">Unclear access</th><td>Not covered</td><td>Treated as closed</td><td>Never send a rider where bikes may be banned (owner's choice)</td></tr>
-<tr><th scope="row">Busy roads</th><td>Riders in Portland weighed LTS 3 and 4 roads mildly {c("broach")}</td><td>At Default a mile of LTS 3 costs 2.9 to 5.8 calm miles, LTS 4 13 to 16</td><td>Most people should be sent on trails and calm streets (owner's choice)</td></tr>
+<tr><th scope="row">Busy roads</th><td>Riders in Portland weighed LTS 3 and 4 roads mildly {c("broach")}</td><td>At Default a mile of LTS 3 costs 2.9 to 5.8 calm miles [4.7 to 9.3 km], LTS 4 13 to 16</td><td>Most people should be sent on trails and calm streets (owner's choice)</td></tr>
 <tr><th scope="row">Paths</th><td>A path felt 16% to 26% shorter {c("broach")}</td><td>A meter of path counts as about 0.55</td><td>A deeper discount, our own figure</td></tr>
 <tr><th scope="row">Crossings</th><td>About 0.15 to 0.62 mi each {c("broach", "zimmermann")}</td><td>0.30 for LTS 3, 0.76 for LTS 4, up to 2 for the worst</td><td>Top of the range, and higher for the worst (owner's choice)</td></tr>
 <tr><th scope="row">Left versus right</th><td>Alike in Eugene {c("zimmermann")}; a left about 2.5 times a right in Copenhagen {c("skov")}</td><td>A left onto a busy road x1.5, a right x0.1</td><td>Follows Copenhagen, widened for fast traffic</td></tr>
