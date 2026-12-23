@@ -6765,7 +6765,8 @@ a stop.", `hereEffectLine`), and the spoken result count includes it ("3 places 
   itself is in the link, the address bar and GPX like any clicked point, by design. What is never in the
   link, GPX, storage or a log is the flag that a point came from the location (`fromHere`) and the fix's
   accuracy (`here`): React state only (a test reads the sources for that, and that they reach only the
-  note, the hint and the circle). Copy link shows one line, "This link includes your location as the
+  note, the hint and the circle). The one exception: the point, rounded to about 1 km, is kept in localStorage
+  so the map opens there next time (`lib/openingView.ts`), and never sent. Copy link shows one line, "This link includes your location as the
   start." (`linkLocationNote`; "as a point on the route" when only a later point came from the location),
   decided by point object identity. The button (and Share, where shown, so it is read before the share
   sheet opens) is described by it, and a Copy link press says it with the

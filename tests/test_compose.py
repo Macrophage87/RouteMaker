@@ -430,6 +430,8 @@ NOT_DELIVERED_TO_THE_API: dict[str, tuple[str, ...] | None] = {
     "REBUILD_GRAPH_PARALLELISM": ("rebuild",),
     # The shared extract read's rollback, read at FETCH_EXTRACT alone.
     "REBUILD_SHARED_READ": ("rebuild",),
+    # The Census files the rebuild counts its roads' Setting from (pipeline.census_setting).
+    "REBUILD_CENSUS_DIR": ("rebuild",),
     # Whether the rebuild keeps and resumes checkpoints (OWNER-DECISIONS 459).
     "REBUILD_CHECKPOINTS": ("rebuild",),
     # The weekly rebuild's pause (OWNER-DECISIONS 355), read by the rebuild task alone.

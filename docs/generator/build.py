@@ -2,8 +2,9 @@
 
     python3 docs/generator/build.py [OUT_DIR] [PAGE ...]
 
-OUT_DIR defaults to frontend/public/about; with no PAGE, every page is built. The release the
-pages describe is pyproject.toml's version unless DOCS_RELEASE is set (common.py).
+OUT_DIR defaults to frontend/public/about; with no PAGE, every page is built. Each page is its own
+module (how-it-works is how_it_works.py), written as the release describes it; never add a layer that
+patches a page for a later release (docs/generator/README.md).
 tests/test_about_pages_build.py rebuilds them all and fails when a committed page differs.
 """
 
@@ -14,52 +15,16 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import bcastfix  # noqa: E402
-import livemap  # noqa: E402
-import mapnow  # noqa: E402
-import nextfix  # noqa: E402
-import sharefix  # noqa: E402
-import upcoming  # noqa: E402
-import v330  # noqa: E402
-import v340  # noqa: E402
-import v350  # noqa: E402
-import v360  # noqa: E402
-import v370  # noqa: E402
-import v380  # noqa: E402
-import v390  # noqa: E402
-import v400  # noqa: E402
-import v410  # noqa: E402
-import v420  # noqa: E402
-import v421  # noqa: E402
-import v430  # noqa: E402
-import v440  # noqa: E402
-import v450  # noqa: E402
-import v460  # noqa: E402
-import v130fix  # noqa: E402
-import v131fix  # noqa: E402
-import v132fix  # noqa: E402
-import v140fix  # noqa: E402
-import v152fix  # noqa: E402
-import v153fix  # noqa: E402
-
 # Every page in frontend/public/about, in build order.
 PAGES = [
     "how-it-works", "using", "accessibility", "stress", "routing", "ride-types", "architecture",
     "assistants", "acknowledgements", "mass-ride", "trails", "welcome", "android-beta",
 ]  # fmt: skip
-# Each release's later changes, applied over the page module's html, oldest first.
-LAYERS = [
-    livemap, sharefix, bcastfix, v130fix, v131fix, v132fix, v140fix, nextfix, upcoming,
-    v152fix, v153fix, v330, v340, v350, v360, v370, v380, v390, v400, v410, v420, v421, v430, v440, v450, v460, mapnow,
-]  # fmt: skip
 DEFAULT_OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "public" / "about"
 
 
 def render(name: str) -> str:
-    html = importlib.import_module(name.replace("-", "_")).html
-    for layer in LAYERS:
-        html = layer.apply(name, html)
-    return html
+    return importlib.import_module(name.replace("-", "_")).html
 
 
 def main(argv: list[str]) -> int:

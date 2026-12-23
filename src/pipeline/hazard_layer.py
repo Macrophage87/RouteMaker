@@ -31,7 +31,7 @@ import osmium
 
 from routemaker import agency_roads, hazards
 
-from . import conflation, stage_timing
+from . import conflation, node_index, stage_timing
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,9 @@ class Rails(osmium.SimpleHandler):
 def read_rails(pbf: str | Path) -> list[tuple[int, list[tuple[float, float]]]]:
     """Every street-running rail line of the extract, (way id, line)."""
     handler = Rails()
-    handler.apply_file(str(pbf), locations=True)
+    # The node index in a file beside the extract, not in memory (`node_index`).
+    with node_index.beside(pbf) as idx:
+        handler.apply_file(str(pbf), locations=True, idx=idx)
     return handler.lines
 
 

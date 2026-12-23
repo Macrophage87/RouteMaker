@@ -717,6 +717,7 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         # already fingerprinted by earlier files
         + 603  # DC note-fact re-rate (loaded 2026-12-20): 1,034 ways, 431 of them already
         # fingerprinted by earlier files
+        + 114  # Baltimore shared-paths walkers (pending): 114 ways no other file names
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 
@@ -744,7 +745,13 @@ def test_load_approved_attaches_the_fixtures_fingerprints() -> None:
             return self
 
         def order_by(self, *args):
-            return self.rows
+            return self
+
+        def only(self, *fields):
+            return self
+
+        def iterator(self, chunk_size=None):
+            return iter(self.rows)
 
     class Model:
         objects = Query([Row("stress", 424993005), Row("access", 50426889), Row("stress", 1)])

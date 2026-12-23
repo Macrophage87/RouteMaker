@@ -130,9 +130,8 @@ def test_every_citation_has_its_source_and_every_source_is_cited(name: str) -> N
     listed = [int(n) for n in re.findall(r'<li id="ref-(\d+)">', page)]
     assert listed == list(range(1, len(listed) + 1)) and listed, name
     if name == "stress" and len(listed) > len(cited):
-        # From v0.43.0 the stress page's plain credits (data it is built on, cited nowhere in
-        # its text) follow its cited sources in one numbered list (docs/generator/v430.py
-        # STRESS_MORE).
+        # The stress page's plain credits (data it is built on, cited nowhere in its text)
+        # follow its cited sources in one numbered list (docs/generator/stress.py REFS).
         assert cited == set(range(1, len(cited) + 1)), (cited, listed)
         return
     assert cited == set(listed), (cited, listed)
@@ -155,13 +154,11 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "FDOT",
         "Florida DEP",
         "PennDOT",
-        # The NCR road centerlines (v0.40.0, `pipeline.nps_roads`): its own row comes with the
-        # 0.40.0 pages (docs/generator/v400.py); until then the Service's name is on the page.
+        # The NCR road centerlines (v0.40.0, `pipeline.nps_roads`).
         "National Park Service",
         "Photon",
         "Capital Bikeshare",
-        # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0): its row ships with the map's credit
-        # (docs/generator/v450.py R_CREDIT).
+        # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0).
         "POGOH",
         "TOPS",
         "Metropolitan Police",

@@ -6,11 +6,16 @@ build." Made on 2026-12-18 from the NPS Data API's parks
 (`/api/v1/parks?stateCode=DC,MD,VA,WV,PA,FL`, 113 units): kept, each unit whose centre is in an
 area's boxes (`config.settings.KNOWN_COVERAGE_AREAS`, config/areas/*.json), each that runs
 through one from outside (the Appalachian, Potomac Heritage and North Country trails, the C&O
-Canal, Everglades by Shark Valley, De Soto by Sarasota) and every Virginia unit (the whole state
-is the joined area's next step). Left out: units that are a single building (a house, a
-theatre), routes drawn only on the map (the national historic trails other than these, the
-Chesapeake Bay office) and those in no area (Philadelphia, Gettysburg, southern West Virginia,
-the rest of Florida).
+Canal, Everglades by Shark Valley, De Soto by Sarasota) and every Virginia unit. Left out: units
+that are a single building (a house, a theatre), routes drawn only on the map (the national
+historic trails other than these, the Chesapeake Bay office) and those in no area (Philadelphia,
+Gettysburg, the rest of Florida).
+
+The owner, 2026-12-22, the next build: "the rest of Virginia", all of West Virginia and "All of
+the delmarva peninsula" (areas `virginia-rest`, `west-virginia`, `maryland-delaware`): their
+units added, and the Virginia units outside the `virginia` area's boxes moved to `virginia-rest`,
+read once it is served. Captain John Smith Chesapeake and Overmountain Victory, national historic
+trails drawn only on the map, are left out as the others are.
 """
 
 from __future__ import annotations
@@ -21,6 +26,9 @@ DC_BALTIMORE = "dc-baltimore"
 VIRGINIA = "virginia"
 WESTERN_MD_PITTSBURGH = "western-md-pittsburgh"
 SOUTHWEST_FLORIDA = "southwest-florida"
+VIRGINIA_REST = "virginia-rest"
+WEST_VIRGINIA = "west-virginia"
+MARYLAND_DELAWARE = "maryland-delaware"
 
 
 @dataclass(frozen=True)
@@ -103,10 +111,10 @@ UNITS = (
     # Virginia beyond the home box: the whole state, ahead of the next map builds.
     NpsUnit("cebe", "Cedar Creek & Belle Grove National Historical Park", VIRGINIA, "Virginia"),
     NpsUnit("shen", "Shenandoah National Park", VIRGINIA, "Virginia"),
-    NpsUnit("apco", "Appomattox Court House National Historical Park", VIRGINIA, "Virginia"),
-    NpsUnit("bowa", "Booker T. Washington National Monument", VIRGINIA, "Virginia"),
+    NpsUnit("apco", "Appomattox Court House National Historical Park", VIRGINIA_REST, "Virginia"),
+    NpsUnit("bowa", "Booker T. Washington National Monument", VIRGINIA_REST, "Virginia"),
     NpsUnit("colo", "Colonial National Historical Park", VIRGINIA, "Virginia"),
-    NpsUnit("fomr", "Fort Monroe National Monument", VIRGINIA, "Virginia"),
+    NpsUnit("fomr", "Fort Monroe National Monument", VIRGINIA_REST, "Virginia"),
     NpsUnit("gewa", "George Washington Birthplace National Monument", VIRGINIA, "Virginia"),
     NpsUnit("grsp", "Green Springs", VIRGINIA, "Virginia"),
     NpsUnit(
@@ -123,8 +131,15 @@ UNITS = (
         VIRGINIA,
         "Virginia",
     ),
-    NpsUnit("blri", "Blue Ridge Parkway", VIRGINIA, "Virginia"),
-    NpsUnit("cuga", "Cumberland Gap National Historical Park", VIRGINIA, "Virginia"),
+    NpsUnit("blri", "Blue Ridge Parkway", VIRGINIA_REST, "Virginia"),
+    NpsUnit("cuga", "Cumberland Gap National Historical Park", VIRGINIA_REST, "Virginia"),
+    # The rest of Virginia, West Virginia and the Delmarva (2026-12-22): read once served.
+    # Assateague's Virginia end (Chincoteague) is read with Maryland's: one area a unit.
+    NpsUnit("asis", "Assateague Island National Seashore", MARYLAND_DELAWARE, "Maryland"),
+    NpsUnit("frst", "First State National Historical Park", MARYLAND_DELAWARE, "Delaware"),
+    NpsUnit("neri", "New River Gorge National Park and Preserve", WEST_VIRGINIA, "West Virginia"),
+    NpsUnit("gari", "Gauley River National Recreation Area", WEST_VIRGINIA, "West Virginia"),
+    NpsUnit("blue", "Bluestone National Scenic River", WEST_VIRGINIA, "West Virginia"),
     # Western Maryland and Pittsburgh, with the GAP corridor's Somerset County.
     NpsUnit(
         "alpo",

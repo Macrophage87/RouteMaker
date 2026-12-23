@@ -24,8 +24,8 @@ import { stationNearSpot } from "./lib/stationLinks.ts";
 import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
-import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
-import { choiceColour, choiceFeatures } from "./lib/routeChoice.ts";
+import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
@@ -45,13 +45,14 @@ import {
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
 import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, insideCoverage, setCoverageRings, type LonLat } from "./lib/geo.ts";
-import { formatDistance, formatSeconds, unitsFirstDeep } from "./lib/format.ts";
+import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
+import { keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -101,7 +102,7 @@ import { skipToPlanner, SKIP_LINK_TEXT, SKIP_TO_RIDE_TEXT } from "./lib/skipLink
 import { BetaChip, betaReportUrl, isBetaBuild } from "./lib/betaBanner.ts";
 import { MtbMapKey } from "./lib/stressLegend.ts";
 import { useHideBusyClimbs, useTrailClimbs } from "./lib/climbsLegend.ts";
-import { announceHow, candidateRoute, candidateRows } from "./lib/candidates.ts";
+import { announceHow, candidateRoute, candidateRows, routesOf, withoutCorridors } from "./lib/candidates.ts";
 import { canReverse, LOOP_ENDED_BY_SEARCH, loopStops, loopView, loopWay, loopWays, withLoopWay, planStartDials, plansFromStart, reversedPoints, withLoop } from "./lib/loop.ts";
 import { FINDING_ORDER_SAID, STILL_FINDING_ORDER_SAID, applyAnswer, bestOrderOffered, requestStopOrder } from "./lib/stopOrder.ts";
 import {
@@ -309,6 +310,7 @@ import { followLine } from "./lib/gpxMatch.ts";
 import { fetchHazards, type HazardCollection } from "./lib/massHazards.ts";
 import { visibleCentreOffset } from "./lib/visibleCentre.ts";
 import { NARROW, useLongerThan, useMinute, useNarrow, useSettled } from "./app/hooks.ts";
+import { useHere } from "./app/useHere.ts";
 import { leaveNowArriveMs } from "./lib/arrival.ts";
 import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTimes.ts";
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
@@ -507,6 +509,10 @@ const GO_START_OWN = ((): { preset: PresetId; dials: Dials } | null => {
 })();
 // A spot link (`#at=lon,lat`, a rider suggestion's Discord post): the map opens there.
 const OPEN_AT = atFromHash(window.location.hash);
+// Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
+// areas, so it neither opens on DC nor holds the spot outside its pan limits.
+restoreAreas();
+const OPEN_NEAR = OPEN_AT ? null : readLastSpot();
 // A shared route's link (v0.7.0, "share the identical route"; lib/sharedRoutes.ts): the exact line it names is
 // read before the link's first plan is answered, so the line opens unchanged rather than planned again.
 // A link opened at its preview path (`/s/<id>`) or sent on from it (`/?route=<id>`) names the id there; the address
@@ -816,7 +822,13 @@ export function App() {
     [neighbours, answer],
   );
   const neighboursGo = neighbours?.go === true;
-  const picked = useMemo(() => withNeighbours(answer, kept, neighboursGo), [answer, kept, neighboursGo]);
+  // Go takes the one route found, without the later look's other calm corridors that Plan lists (Stephen, 2026-12-22).
+  const goAnswer = useMemo(() => (mode === "go" && answer ? withoutCorridors(answer) : answer), [mode, answer]);
+  const picked = useMemo(() => withNeighbours(goAnswer, kept, neighboursGo), [goAnswer, kept, neighboursGo]);
+  // A corridor chosen in Plan is not among Go's routes: Go shows the route found.
+  useEffect(() => {
+    if (goAnswer !== answer && choice >= routesOf(picked).length) setChoice(0);
+  }, [goAnswer, answer, choice, picked]);
   // The rider's own route stays the same object when the options come, so nothing keyed on it (the map's fit, its
   // sentence) runs again for them.
   const route = choice === 0 ? shownRoute(answer, 0, aroundAvoid) : shownRoute(picked, choice, aroundAvoid);
@@ -1227,7 +1239,8 @@ export function App() {
   // design (and in this tab's sessionStorage for a sign-in round trip only: lib/signIn.ts). Whether a
   // point came from the location is whether its object is in `fromHere` (linkLocationNote); a drag of
   // such a point adds the moved one too (movedFromHere), so the note stays.
-  const [here, setHere] = useState<Fix | null>(null);
+  // The point alone, rounded to about 1 km, is kept on this device for where the map opens next time (useHere).
+  const [here, setHere] = useHere();
   // For Go's look-up again after a rough fix (goRoughAgain), which reads the fix's accuracy outside a render.
   const hereRef = useRef(here);
   hereRef.current = here;
@@ -1570,7 +1583,7 @@ export function App() {
       typedPlaces(points, { isPicked: VIA_MARKS.isPicked, located: fromHereRef.current, home: myGoRef.current.home?.point ?? null, follows });
     scheduler.current = new RouteScheduler<Plan, AfterAnswer>({
       // `planId`: this request's own id, so Cancel stops it on the server too (the 2026-12-02 review, PL-03).
-      send: async (plan, replaces, planId) => {
+      send: async (plan, replaces, planId, queuedS) => {
         // A shared route's link: its line first (openSaved sets savedShown), then this plan.
         if (SHARED_WAIT) await SHARED_WAIT;
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
@@ -1609,6 +1622,9 @@ export function App() {
           followExact,
           typedPlaces: placesTyped(plan.points, follow !== undefined),
         };
+        // Go's plans are ridden right away (Stephen, 2026-12-22: "Go uses live locations, while Plan does not"): never
+        // told to wait their turn behind shorter trips.
+        const go = modeRef.current === "go";
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
         const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
         // That request is the one running for this plan: Cancel stops it by its own id.
@@ -1618,9 +1634,9 @@ export function App() {
           ? await early.answer.catch(() => {
               // The early request failed: the fallback runs under this plan's own id again, so Cancel stops it.
               if (planId) scheduler.current?.adopt(early.planId, planId);
-              return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
+              return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
             })
-          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId });
+          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;
@@ -1640,7 +1656,7 @@ export function App() {
       },
       onState: (state: SchedulerState) => {
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
-        else if (state.kind === "waiting") setStatus({ kind: "waiting", seconds: state.seconds });
+        else if (state.kind === "waiting") setStatus(state);
       },
       onResult: (plan: Plan, result: RouteResult) => {
         if (result.ok) {
@@ -1705,6 +1721,8 @@ export function App() {
                 vias: viaIndices(plan.points, VIA_MARKS.isVia),
                 straight: drawnLegs(plan.points),
                 planId,
+                // Only Go asks for a first route (`quick`), so this full plan is Go's.
+                go: true,
                 typedPlaces: placesTyped(plan.points, followLine(importBase.current, plan.points, plan.dials.loop) !== undefined),
               })
           : null,
@@ -3023,14 +3041,15 @@ export function App() {
   }, []);
   // A location found before the map is ready is centred once it is (onReady).
   const centreWhenReady = useRef<LonLat | null>(null);
-  const flyToInView = (point: LonLat, zoom: number) => {
+  // `jump`: there at once, no flight (the map's first move to the rider: a flight from far away only costs time).
+  const flyToInView = (point: LonLat, zoom: number, jump = false) => {
     const map = mapRef.current;
     centreWhenReady.current = map ? null : point;
     if (!map) return;
     const bar = document.querySelector(".go-top")?.getBoundingClientRect().bottom ?? 0;
     const panel = panelRef.current?.getBoundingClientRect() ?? null;
     const offset = visibleCentreOffset(map.getContainer().getBoundingClientRect(), bar, panel, window.matchMedia(NARROW).matches);
-    map.flyTo({ center: point, zoom: Math.max(map.getZoom(), zoom), offset });
+    moveMap(map, { center: point, zoom: Math.max(map.getZoom(), zoom), offset }, jump);
   };
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its
@@ -3093,8 +3112,8 @@ export function App() {
         clearGoPending();
         routeGoRef.current(result.fix.point, true, pending.dest, pending.name, !!pending.pressed && !pending.said, pending.vias);
       } else {
-        // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet.
-        flyToInView(result.fix.point, 15);
+        // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet, at once.
+        flyToInView(result.fix.point, 15, true);
         // A rough fix says how rough: the circle's edge is off the screen at this zoom (a11y review, finding 4).
         announce(goStartSaid(result.fix.accuracyM));
       }
@@ -3113,7 +3132,7 @@ export function App() {
     setHere(fix);
     setGoStart(goHereStart(fix.point));
     setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
-    flyToInView(fix.point, 15);
+    flyToInView(fix.point, 15, true);
     announce(goStartSaid(fix.accuracyM));
     return true;
   };
@@ -7067,7 +7086,7 @@ export function App() {
     status.kind === "loading"
       ? t("Planning a {ride} route…", { ride: presetSaid(preset) })
       : status.kind === "waiting"
-        ? t("The planner is busy; trying again in {time}.", { time: formatSeconds(status.seconds) })
+        ? waitingSaid(status.seconds, status.queued === true)
         : status.kind === "ok" && route
           ? // On arrival the answer's own count is said (More direct and Calmer come later, said once by their own
             // line); a route chosen is said by its place among all the routes shown, or by its name.
@@ -7504,7 +7523,8 @@ export function App() {
   };
   // Go's routes to choose from, all on the map in their colours, a press on one choosing it (lib/routeChoice.ts; the
   // owner, 2026-10-19). Not while riding, in Review, on a stale route, or while the way round an Avoid junction shows.
-  const choicesDrawn = mode === "go" && !riding && !reviewing && !stale && !planEdited && !aroundAvoid && shown !== null;
+  // Plan draws them too where they are the later look's other calm corridors (Stephen, 2026-12-22).
+  const choicesDrawn = choicesShownFor(mode === "go", picked) && !riding && !reviewing && !stale && !planEdited && !aroundAvoid && shown !== null;
   // The palette too: the rider's own route is drawn in the route's colour for it (routeColours.ts, routeCasing).
   const choices = useMemo(() => (choicesDrawn ? choiceFeatures(picked, choice) : null), [choicesDrawn, picked, choice, palette]);
   const routeColour = choicesDrawn && choice > 0 && picked ? choiceColour(candidateRoute(picked, choice) ?? picked, choice) : null;
@@ -7860,6 +7880,7 @@ export function App() {
         points={onBike || reviewing ? NO_POINTS : points}
         loopVias={loopVias}
         openAt={OPEN_AT}
+        openNear={OPEN_NEAR}
         pointWarnings={onBike || reviewing ? undefined : pointWarnings}
         route={riding && rideView ? rideView.route : reviewing || roaming ? null : shown}
         stale={riding ? false : stale || planEdited}
@@ -7942,12 +7963,16 @@ export function App() {
           mapRef.current = map;
           setMapReady(true);
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15);
+          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
           void fetchCoverage(window.location.origin).then((coverage) => {
             if (coverage) setMapDay(mapDataDay(coverage.properties));
             if (coverage && mapRef.current === map) {
               // The map's areas, as the API serves them: where a point is covered, and how far the map pans.
-              setCoverageRings(coverageRings(coverage));
+              const rings = coverageRings(coverage);
+              setCoverageRings(rings);
+              keepAreas(rings);
+              // A first fix far away, judged before the areas came, is kept now.
+              if (hereRef.current) writeLastSpot(hereRef.current.point);
               // A map with a second area (Southwest Florida) has its beaches (lib/beaches.ts).
               if (coverageBoxes(coverage).length > 1) void loadBeaches(beachesUrl).then(setBeachData);
               const [w, s, e, n] = coverageEnvelope();
@@ -8681,7 +8706,7 @@ export function App() {
                       onChange: changeSurveyOn,
                       status: surveyShown && survey.status === "unavailable" ? SURVEY_UNAVAILABLE : "",
                       // Go: the switch alone (one control per feature); the count and the list are Plan's.
-                      count: !surveyShown || mode === "go" ? "" : me.signed_in ? (surveyMine ? surveyCountText(surveyMine.done.length, surveyMine.count) : "") : SURVEY_SIGN_IN,
+                      count: !surveyShown || mode === "go" ? "" : me.signed_in ? (surveyMine ? surveyCountText(surveyMine.answered, surveyMine.count) : "") : SURVEY_SIGN_IN,
                       near: surveyShown && survey.spots && mode !== "go"
                         ? () => {
                             const c = getMap()?.getCenter();
