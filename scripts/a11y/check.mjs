@@ -432,7 +432,9 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   await p.waitFor("!!document.getElementById('settings-signin-heading')", 10000);
   await p.eval("document.querySelector('.plan-map-bar .plan-bar-load').focus(); true");
   await p.enter();
-  await sleep(500);
+  // The popup's code loads on the first press, so wait for it, not for a fixed time.
+  await p.waitFor("document.querySelector('.load-route-dialog')?.open", 10000);
+  await sleep(300);
   // Load route's popup (the owner, 2026-10-22): signed out, Sign in with Discord (its logo) first, then Open GPX file.
   const popup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); const s = document.getElementById('sheet-gpx'); const tall = [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => Math.round(x.getBoundingClientRect().height)); return { open: !!d?.open, items: [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => x.textContent.trim()), logo: !!d.querySelector('.load-route-sign-in svg.discord-logo'), href: d.querySelector('.load-route-sign-in')?.getAttribute('href'), focus: document.activeElement?.textContent.trim(), tall, sheet: !!s && !s.hidden }; })()");
   const named = await axNode(p, ".load-route-dialog");
@@ -1228,21 +1230,22 @@ if (mine(16)) for (const mobile of [false, true]) {
   // v0.9.1: DC permits, Plan's alone, off by default, after Scenic; Potential closures since v0.17.0 (#853).
   // Nine with Interval stretches (v0.27.2, #1304); eight again since it moved into Trails and terrain beside
   // Climbs, that section named "Trails, terrain and training" in Plan (v0.27.3, #1314). Nine again with Survey
-  // spots (v0.31.0, #1449), after Trails, terrain and training, off by default.
-  check(`sections (${where}): nine, each named by its heading, its disclosure collapsed with aria-controls on its layers, 44 px targets`,
-    JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(["Traffic stress", "Water, restrooms and repair stands", "Rail stations", "Bikeshare and e-bikes", "Places to see", "Trails, terrain and training", "Survey spots", "Scenic", "Potential closures"]) && rows.every((r) => r.labelled && r.expanded === "false" && r.hidden && r.inside && r.targets.every((t) => t >= 44)), JSON.stringify(rows));
+  // spots (v0.31.0, #1449), after Trails, terrain and training, off by default. Ten with Campsites (v0.48.0, #1903),
+  // after Places to see.
+  check(`sections (${where}): ten, each named by its heading, its disclosure collapsed with aria-controls on its layers, 44 px targets`,
+    JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(["Traffic stress", "Water, restrooms and repair stands", "Rail stations", "Bikeshare and e-bikes", "Places to see", "Campsites", "Trails, terrain and training", "Survey spots", "Scenic", "Potential closures"]) && rows.every((r) => r.labelled && r.expanded === "false" && r.hidden && r.inside && r.targets.every((t) => t >= 44)), JSON.stringify(rows));
   const ax = await axNode(p, "#terrain-section-switch");
   const chevron = await axNode(p, "[aria-controls=terrain-section-body]");
   check(`sections (${where}): the section's switch is a switch named for it, off; the disclosure a collapsed button named for its layers`,
     ax?.role === "switch" && ax?.name === "Trails, terrain and training" && String(ax?.checked) === "false" && chevron?.role === "button" && chevron?.name === "Trails, terrain and training layers" && String(chevron?.expanded) === "false", JSON.stringify({ ax, chevron }));
   // The keyboard: the section switch, its disclosure, then the next section's switch while it is closed (from
-  // Places to see, the section before Trails and terrain since it joined, so the steps below start on Trails).
-  await p.eval("document.querySelector('#places-section-switch').focus(); true");
+  // Campsites, the section before Trails and terrain since it joined, so the steps below start on Trails).
+  await p.eval("document.querySelector('#campsites-section-switch').focus(); true");
   await p.tab();
   const t1 = await p.eval("document.activeElement?.getAttribute('aria-controls')");
   await p.tab();
   const t2 = await p.eval("document.activeElement?.id");
-  check(`sections (${where}): Tab goes section switch, its disclosure, then the next section`, t1 === "places-section-body" && t2 === "terrain-section-switch", JSON.stringify({ t1, t2 }));
+  check(`sections (${where}): Tab goes section switch, its disclosure, then the next section`, t1 === "campsites-section-body" && t2 === "terrain-section-switch", JSON.stringify({ t1, t2 }));
   // Space on the section switch: every layer in it on (nothing remembered yet).
   await p.key(" ", "Space", 32);
   await sleep(250);
