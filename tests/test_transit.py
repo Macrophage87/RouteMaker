@@ -1413,6 +1413,19 @@ def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_stil
     assert not transit.block(share, schedule)["bike_blackout"]
 
 
+def test_a_day_metro_bars_bikes_still_plans_the_other_trains(schedule, monkeypatch) -> None:
+    when = at(2026, 9, 30, 7, 0)
+    monkeypatch.setattr(transit, "bike_blackout", lambda day, *_path: day == when.date())
+    plan = plan_bike(schedule, NOMA, BALTIMORE, when)
+    systems = {leg.system for o in plan.options for leg in o.legs if leg.transit}
+    assert "MARC" in systems and "Metro" not in systems
+    assert plan.notes[0] == "Bikes aren't allowed on Metro today (September 30)."
+    # A trip only Metro makes: the ride, and no word that Metro is not running.
+    metro_only = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, when)
+    assert not any(leg.system == "Metro" for o in metro_only.options for leg in o.legs)
+    assert not any("No Metro, train or bus" in note for note in metro_only.notes)
+
+
 def test_beyond_the_installed_timetables_only_the_direct_ride_is_offered(schedule) -> None:
     plan = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, at(2027, 1, 15, 8, 0))
     assert [o.direct for o in plan.options] == [True]

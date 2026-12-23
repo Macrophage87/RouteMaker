@@ -3042,7 +3042,7 @@ def plan_bike(
     near_start, more_start = _candidates(schedule, start, True, reach_m, RIDE_TO_STOP_M)
     near_end, more_end = _candidates(schedule, end, True, reach_m, RIDE_TO_STOP_M)
     hops: list[Option] = []
-    if not notes:
+    if not _window_note(schedule, moment):
         starts = [
             _ride_to(
                 schedule,
@@ -3082,7 +3082,8 @@ def plan_bike(
             )
         if not found and not hops:
             if near_start and near_end:
-                notes.append(no_transit_words())
+                if not day.blackout:  # Metro may well run: the note above says why not
+                    notes.append(no_transit_words())
             elif not near_start:
                 notes.append(
                     t(
