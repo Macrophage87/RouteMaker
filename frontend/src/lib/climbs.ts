@@ -575,6 +575,33 @@ export interface ClimbsMap {
   setFilter?(id: string, filter: unknown): void;
 }
 
+/**
+ * The climbs the sources hold: none while the layer is off, else only those of `from` and harder. The memory audit of
+ * 2026-12-23 (finding 3): every climb indexed in MapLibre's worker cost about 80 MB, kept after the layer was turned
+ * off, and at the default "from" Category 4 the 72% that are Category 5 were indexed only to be filtered out. The
+ * layers keep climbsFilter (busy roads, trails), so what the map draws is the same.
+ */
+export function fedClimbs(climbs: readonly Climb[], on: boolean, from: ClimbCategory): readonly Climb[] {
+  if (!on) return [];
+  const rank = climbRank(from);
+  return climbs.filter((c) => climbRank(c.category) <= rank);
+}
+
+/**
+ * How long the page keeps the climbs after the layer is turned off (our default, unmeasured): a quick off and on
+ * shows them at once, a layer left off lets their memory go (the map's sources are emptied at once, fedClimbs).
+ */
+export const CLIMBS_RELEASE_MS = 2 * 60_000;
+
+/** Give both sources `climbs` (fedClimbs's), in place of what they held. */
+export function feedClimbs(map: Pick<ClimbsMap, "getSource">, climbs: readonly Climb[]): void {
+  const sources: Array<[string, object]> = [
+    [CLIMBS_LINE_SOURCE_ID, climbLines(climbs)],
+    [CLIMBS_SOURCE_ID, climbSummits(climbs)],
+  ];
+  for (const [id, data] of sources) (map.getSource(id) as { setData?: (data: object) => void } | undefined)?.setData?.(data);
+}
+
 /** Add the icons, the sources and the two layers, once, under `beforeId` (the route's lowest layer); whether they were added. */
 export function addClimbs(
   map: ClimbsMap,
@@ -593,8 +620,9 @@ export function addClimbs(
       map.addImage(climbIconId(shape, surface), image, { pixelRatio: ratio });
     }
   }
-  map.addSource(CLIMBS_LINE_SOURCE_ID, { type: "geojson", data: climbLines(climbs) });
-  map.addSource(CLIMBS_SOURCE_ID, { type: "geojson", data: climbSummits(climbs) });
+  const fed = fedClimbs(climbs, on, from);
+  map.addSource(CLIMBS_LINE_SOURCE_ID, { type: "geojson", data: climbLines(fed) });
+  map.addSource(CLIMBS_SOURCE_ID, { type: "geojson", data: climbSummits(fed) });
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
   const visibility = on ? "visible" : "none";
   for (const layer of [climbLineLayer(), climbMarkerLayer()]) {
