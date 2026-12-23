@@ -1,0 +1,248 @@
+"""Every input the rebuild's later stages read, checked in its first minute (`manage.py
+rebuild_preflight`; build hardening, 2026-12-23).
+
+The rebuild reads its reference data at ~0:37, the fixtures from ~1:05 to ~4:50, the sentinel
+streets at ~4:50 and the binaries at ~4:50; a missing or broken one failed it there, after
+hours of box time. Each check here reads what its stage reads, the way it reads it, and changes
+nothing. One line per check in the owner's format ("Test X of Y: what ... PASS" or
+"... FAIL: reason"), the reason's traceback to the log only.
+"""
+
+from __future__ import annotations
+
+import gzip
+import logging
+import shutil
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+# What BUILD_TILES and FETCH_EXTRACT run (`pipeline.tiles`, `pipeline.source`, `pipeline.run`).
+BINARIES = (
+    "osmium",
+    "valhalla_build_tiles",
+    "valhalla_build_admins",
+    "valhalla_build_timezones",
+    "valhalla_build_extract",
+)
+# The columns `routemaker.setting.wac_jobs` reads.
+WAC_COLUMNS = ("w_geocode", "C000")
+
+
+class Refused(Exception):
+    """A check's one-line reason."""
+
+
+def _settings():
+    from django.conf import settings
+
+    return settings
+
+
+def check_areas() -> None:
+    """Each joined area's outline is there and parses (the road clip reads it)."""
+    from routemaker import coverage
+
+    bad = []
+    for name, area in _settings().COVERAGE_JOINED.items():
+        outline = Path(area["outline"])
+        try:
+            coverage.outline_geometry(outline)
+        except Exception as error:  # noqa: BLE001 - named, then refused
+            logger.exception("area %s: outline %s", name, outline)
+            bad.append(f"{name} ({outline.name}: {type(error).__name__})")
+    if bad:
+        raise Refused("unreadable outline: " + ", ".join(bad))
+
+
+def load_reference():
+    """`ReferenceData.load` as the weekly task calls it, with no ways."""
+    from pipeline.run import ReferenceData
+
+    settings = _settings()
+    return ReferenceData.load(
+        Path(settings.REBUILD_REFERENCE_DIR),
+        (),
+        checked_in_crossings=settings.REBUILD_CROSSINGS_FIXTURE,
+        require_agency_lts=not settings.REBUILD_ALLOW_NO_AGENCY_LTS,
+        min_volume_rows=settings.REBUILD_VOLUME_MIN_ROWS,
+        require_ncr_roads=not settings.REBUILD_ALLOW_NO_NCR,
+    )
+
+
+def uncovered_areas(urban_path: Path, areas) -> list[str]:
+    """The built areas no installed urban polygon reaches: the installer clipped the national
+    file to the areas configured then, so an area added since has none, and CLASSIFY_STRESS
+    refuses the build (~1 h in) once that state's ways are placed."""
+    from shapely import STRtree
+
+    from pipeline import urban_areas
+
+    polygons = urban_areas.load(urban_path)
+    if not polygons:
+        return [name for name, _ in areas]
+    tree = STRtree(polygons)
+    return [name for name, shape in areas if not len(tree.query(shape, predicate="intersects"))]
+
+
+def built_areas():
+    from pipeline import census_setting
+
+    settings = _settings()
+    return census_setting.area_shapes(
+        settings.COVERAGE_BBOX, settings.COVERAGE_JOINED, settings.COVERAGE_AREAS
+    )
+
+
+def check_urban() -> None:
+    from pipeline import urban_areas
+
+    path = Path(_settings().REBUILD_REFERENCE_DIR) / urban_areas.FILE_NAME
+    if not path.is_file():
+        if (path.parent / urban_areas.LEGACY_FILE_NAME).is_file():
+            logger.warning("urban areas: only the old way-id list is installed; not checked")
+            return
+        raise Refused(f"{path} is absent")
+    missing = uncovered_areas(path, built_areas())
+    if missing:
+        raise Refused(
+            f"no urban area in {', '.join(missing)}; reinstall {path.name} with "
+            "RM_COVERAGE_AREAS naming every area"
+        )
+
+
+def census_problems(directory: Path, states) -> list[str]:
+    """What `census_setting.make` would trip on: a missing file, a blocks zip without
+    exactly one .dbf, a jobs file without the columns it reads."""
+    from pipeline import census_setting
+
+    files, missing = census_setting.state_files(directory, states)
+    problems = [f"{', '.join(missing)} missing from {directory}"] if missing else []
+    for _state, blocks, jobs in files:
+        try:
+            if blocks.is_file():
+                with zipfile.ZipFile(blocks) as archive:
+                    dbfs = [n for n in archive.namelist() if n.lower().endswith(".dbf")]
+                if len(dbfs) != 1:
+                    problems.append(f"{blocks.name} holds {len(dbfs)} .dbf files, not one")
+            if jobs.is_file():
+                opener = gzip.open if jobs.suffix.lower() == ".gz" else open
+                with opener(jobs, "rt", encoding="utf-8") as handle:
+                    header = handle.readline().strip().split(",")
+                lacking = [c for c in WAC_COLUMNS if c not in header]
+                if lacking:
+                    problems.append(f"{jobs.name} has no {', '.join(lacking)} column")
+        except Exception as error:  # noqa: BLE001 - named, then refused
+            logger.exception("census file %s", blocks)
+            problems.append(f"{blocks.name} or {jobs.name}: {type(error).__name__}: {error}")
+    return problems
+
+
+def check_census(directory: Path) -> None:
+    from pipeline import states
+
+    problems = census_problems(directory, states.required_states())
+    if problems:
+        raise Refused("; ".join(problems))
+
+
+def check_fixtures() -> None:
+    """The checked-in files CLASSIFY_STRESS, INJECT_TAGS, WRITE_SEGMENTS and VALIDATE_SEGMENTS
+    read, each through its own loader (they refuse a broken file there, hours in)."""
+    from pipeline import known_roads, major_corridors
+    from routemaker import bike_lanes, corridors, hazards, lane_overrides, speed_corrections
+
+    loaders: dict[str, Callable] = {
+        "speed corrections": speed_corrections.load,
+        "bike lanes": bike_lanes.load,
+        "corridors": corridors.load,
+        "lane overrides": lane_overrides.load,
+        "hazards": hazards.load,
+        "major corridors": major_corridors.load,
+        "known roads": lambda: known_roads.load(_settings().REBUILD_KNOWN_ROADS),
+    }
+    bad = []
+    for name, load in loaders.items():
+        try:
+            load()
+        except Exception as error:  # noqa: BLE001 - named, then refused
+            logger.exception("fixture %s", name)
+            bad.append(f"{name} ({type(error).__name__}: {error})")
+    if bad:
+        raise Refused("; ".join(bad))
+
+
+def check_binaries(which: Callable[[str], str | None] = shutil.which) -> None:
+    missing = [name for name in BINARIES if which(name) is None]
+    if missing:
+        raise Refused(f"not on PATH: {', '.join(missing)}")
+
+
+def check_database() -> None:
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT postgis_version()")
+        cursor.fetchone()
+
+
+def checks(census_dir: Path | None) -> list[tuple[str, Callable[[], None]]]:
+    """(what, check) in the order the rebuild meets them."""
+    from pipeline.run import sentinel_street_problems
+
+    loaded: dict = {}
+
+    def reference() -> None:
+        loaded["reference"] = load_reference()
+
+    def sentinels() -> None:
+        if "reference" not in loaded:
+            raise Refused("the reference data did not load (test above)")
+        problems = sentinel_street_problems(loaded["reference"])
+        if problems:
+            raise Refused("; ".join(problems))
+
+    found = [
+        ("database reachable, PostGIS installed", check_database),
+        ("map areas' outlines", check_areas),
+        (f"reference data in {_settings().REBUILD_REFERENCE_DIR}", reference),
+        ("urban areas cover every map area", check_urban),
+        ("sentinel streets in the Roadway Block", sentinels),
+        ("checked-in fixtures", check_fixtures),
+        ("rebuild binaries on PATH", check_binaries),
+    ]
+    if census_dir is not None:
+        found.append((f"Census files in {census_dir}", lambda: check_census(census_dir)))
+    return found
+
+
+def run(found, out: Callable[[str], None] = print) -> int:
+    """Run every check, one line each; returns how many failed."""
+    failed = 0
+    total = len(found)
+    for number, (what, check) in enumerate(found, 1):
+        try:
+            check()
+        except Refused as refused:
+            failed += 1
+            out(f"Test {number} of {total}: {what} ... FAIL: {_one_line(refused)}")
+            continue
+        except Exception as error:  # noqa: BLE001 - every check runs and is reported
+            logger.exception("preflight check %r", what)
+            failed += 1
+            out(f"Test {number} of {total}: {what} ... FAIL: {type(error).__name__}: "
+                f"{_one_line(error)}")  # fmt: skip
+            continue
+        out(f"Test {number} of {total}: {what} ... PASS")
+    if failed:
+        out(f"REBUILD PREFLIGHT: {failed} OF {total} FAILED")
+    else:
+        out(f"REBUILD PREFLIGHT: ALL {total} PASSED")
+    return failed
+
+
+def _one_line(error: BaseException, limit: int = 300) -> str:
+    text = " ".join(str(error).split())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
