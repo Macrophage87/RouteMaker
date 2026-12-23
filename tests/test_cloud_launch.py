@@ -12,6 +12,8 @@ ends, and never one it did not start.
 from __future__ import annotations
 
 import base64
+import fcntl
+import hashlib
 import json
 import os
 import re
@@ -32,6 +34,23 @@ URL = "s3://bucket/rebuild-checkpoints/transfer/cloud-20261012"
 pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 
 FAKE_AWS = r"""#!/usr/bin/env bash
+# The permission probes (--dry-run) go to their own log: calls.log holds what was done.
+case " $* " in
+  *" --dry-run "*)
+    printf 'aws %s\n' "$*" >>"$FAKE_DIR/dryrun.log"
+    [ -e "$FAKE_DIR/signed_out" ] && exit 255
+    for a in start stop; do
+      case "$*" in *"ec2 $a-instances"*)
+        if [ -e "$FAKE_DIR/${a}_denied" ]; then
+          echo "An error occurred (UnauthorizedOperation) when calling ${a^}Instances" >&2
+        else
+          echo "An error occurred (DryRunOperation) when calling ${a^}Instances" >&2
+        fi
+        exit 254 ;;
+      esac
+    done
+    exit 252 ;;
+esac
 printf 'aws %s\n' "$*" >>"$FAKE_DIR/calls.log"
 args=()
 while [ $# -gt 0 ]; do
@@ -66,6 +85,15 @@ case "$1 $2" in
   "ec2 stop-instances") [ ! -e "$FAKE_DIR/stop_fails" ] || exit 255; echo stopping ;;
   "ssm describe-instance-information") next "$FAKE_DIR/ping" || echo Online ;;
   "ssm send-command")
+    [ ! -e "$FAKE_DIR/send_denied" ] ||
+      { echo "An error occurred (AccessDeniedException)" >&2; exit 254; }
+    # The box's checks (box-rebuild.sh --preflight-only): their own command id.
+    case "$*" in *"--comment RouteMaker box preflight"*)
+      while [ $# -gt 0 ]; do
+        [ "$1" = --parameters ] && printf '%s' "$2" >"$FAKE_DIR/preflight_params"; shift
+      done
+      echo 99999999-0000-0000-0000-preflight000; exit 0 ;;
+    esac
     # the rebuild's command, not the small checks (attach check, job check)
     case "$*" in *"--comment RouteMaker rebuild"*)
       while [ $# -gt 0 ]; do
@@ -75,11 +103,16 @@ case "$1 $2" in
     echo 11111111-2222-3333-4444-555555555555 ;;
   "ssm get-command-invocation")
     case "$*" in
+      *preflight000*)
+        if [ -e "$FAKE_DIR/preflight" ]; then cat "$FAKE_DIR/preflight"; else
+          printf 'Success\tTest 1 of 1: room on the box ... PASS\n'
+          printf 'BOX PREFLIGHT: ALL 1 PASSED\nbox-preflight-passed\n'
+        fi ;;
       *"--query Status"*)
         next "$FAKE_DIR/invocation" || echo InProgress ;;
       # --attach's check that box-rebuild.sh holds its lock on the box.
       *"--query [Status,StandardOutputContent]"*)
-        next "$FAKE_DIR/attach_check" || printf 'Success\tbox-rebuild-running\n' ;;
+        next "$FAKE_DIR/attach_check" || printf 'Success\tbox-rebuild-running-fired\n' ;;
       *) printf 'box-rebuild: rebuild job 7 ended failed\tsome stderr\n' ;;
     esac ;;
   "s3 ls")
@@ -115,6 +148,8 @@ case "$1 $2" in
   "s3 cp")
     case "$3" in
       */failed/rebuild-*) gzip -c "$FAKE_DIR/failed_log" ;;
+      */failed/REASON.txt) cat "$FAKE_DIR/reason" 2>/dev/null || exit 1 ;;
+      */status.txt) cat "$FAKE_DIR/status" 2>/dev/null || exit 1 ;;
       */in/SHA256SUMS)
         [ ! -e "$FAKE_DIR/no_sums" ] || exit 1
         for f in db.tar extracts.tar MANIFEST.txt; do
@@ -138,6 +173,15 @@ fi
 """
 
 
+# git: the live checkout is on COMMIT (FAKE_DIR/head: another).
+FAKE_GIT = r"""#!/usr/bin/env bash
+case "$*" in
+  *"rev-parse HEAD"*) cat "$FAKE_DIR/head" 2>/dev/null || echo "COMMIT" ;;
+  *) exit 1 ;;
+esac
+""".replace("COMMIT", COMMIT)
+
+
 # sudo: recorded apart from the AWS calls; FAKE_DIR/sudo_refused: the password is not given.
 FAKE_SUDO = r"""#!/usr/bin/env bash
 printf 'sudo %s\n' "$*" >>"$FAKE_DIR/sudo.log"
@@ -154,6 +198,7 @@ def fake(tmp_path):
         ("send-inputs.sh", FAKE_SCRIPT),
         ("import-result.sh", FAKE_SCRIPT),
         ("sudo", FAKE_SUDO),
+        ("git", FAKE_GIT),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -172,6 +217,9 @@ def fake(tmp_path):
         "CLOUD_SEND": str(bin_dir / "send-inputs.sh"),
         "CLOUD_IMPORT": str(bin_dir / "import-result.sh"),
         "CLOUD_SUDO": str(bin_dir / "sudo"),
+        "CLOUD_GIT": str(bin_dir / "git"),
+        "CLOUD_LAUNCH_BACKOFF_S": "0",
+        "CLOUD_LAUNCH_CONFIRM_S": "0",
         "CLOUD_INSTANCE_ID": INSTANCE,
         "CLOUD_LAUNCH_POLL_S": "0",
         "CLOUD_LAUNCH_START_POLL_S": "0",
@@ -617,7 +665,10 @@ def test_keep_resuming_leaves_a_failed_rebuild_for_a_person(fake) -> None:
     (fake.dir / "states").write_text("stopped\nstopped\nrunning\nrunning\nstopped\n")
     (fake.dir / "result_after").write_text("99")
     (fake.dir / "failed_log").write_text("Traceback: valhalla_build_tiles died\n")
-    (fake.dir / "failed_when").write_text(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+    # A minute ahead: the log is written after the launch began (written "now", it could fall
+    # in the second before and read as an older run's).
+    ahead = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() + 60))
+    (fake.dir / "failed_when").write_text(ahead + "\n")
 
     done = fake.run(URL, "--keep-resuming", "3", CLOUD_LAUNCH_RESUME_WAIT_S="0")
 
@@ -909,7 +960,9 @@ def test_a_stop_when_signed_out_still_tries_and_says_so(fake) -> None:
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM], ids=["INT", "TERM"])
 def test_an_interrupted_wait_stops_the_box(fake, sig) -> None:
+    """Before box-rebuild.sh is seen running on the box, a signal stops the box."""
     (fake.dir / "result_after").write_text("9999")
+    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-idle\n")
     proc = subprocess.Popen(
         ["bash", str(LAUNCH), URL],
         env={**fake.environ, "CLOUD_LAUNCH_POLL_S": "1"},
@@ -1180,14 +1233,21 @@ def test_a_run_prints_numbered_checks_then_passed_and_its_log(fake) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     tests = [line for line in lines if line.startswith("Test ")]
-    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 6" for n in range(1, 7)]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 10" for n in range(1, 11)]
     assert all(t.endswith(" ... PASS") for t in tests)
     assert "stops it, never terminates it" in tests[3] and "S3 answers" in tests[4]
     assert "sudo" in tests[5]
+    assert "may start and stop the box" in tests[6] and "this checkout's commit" in tests[7]
+    assert "--preflight-only" in tests[8] and "fired it" in tests[9]
+    # the walk-away line comes right after the last test, never before it
+    assert lines[lines.index(tests[9]) + 1] == "ALL 10 TESTS PASSED. You can walk away."
     log = fake.root / "cloud-runs" / "cloud-20261012" / "logs"
     (path,) = log.iterdir()
     assert lines[-1] == f"launch: PASSED. Log: {path}"
-    assert "Test 6 of 6" in path.read_text() and "launch: PASSED" in path.read_text()
+    assert "Test 10 of 10" in path.read_text() and "launch: PASSED" in path.read_text()
+    # the box's own output is in the log, not on the screen
+    assert "BOX PREFLIGHT: ALL 1 PASSED" in path.read_text()
+    assert "BOX PREFLIGHT" not in done.stdout
     # sudo is asked before anything is sent; the inputs and the install then find it fresh
     assert (fake.dir / "sudo.log").read_text().startswith("sudo -v\n")
     assert lines.index(tests[5]) < next(i for i, x in enumerate(lines) if "sending the inputs" in x)
@@ -1200,7 +1260,7 @@ def test_sudo_not_given_stops_before_anything_is_sent(fake) -> None:
 
     assert done.returncode == 2
     assert (
-        "Test 6 of 6: sudo, for the inputs now and the install at the end ... FAIL" in done.stderr
+        "Test 6 of 10: sudo, for the inputs now and the install at the end ... FAIL" in done.stderr
     )
     assert done.stderr.rstrip().splitlines()[-1].startswith("launch: FAILED. Log: ")
     assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
@@ -1211,8 +1271,8 @@ def test_a_failed_check_is_named_by_its_number(fake) -> None:
 
     done = fake.run(URL)
 
-    assert "Test 1 of 6: the box i-0123456789abcdef0 answers" in done.stdout
-    assert "Test 2 of 6: the box is free for this run (running) ... FAIL" in done.stderr
+    assert "Test 1 of 10: the box i-0123456789abcdef0 answers" in done.stdout
+    assert "Test 2 of 10: the box is free for this run (running) ... FAIL" in done.stderr
     assert "launch: FAILED" in done.stderr
 
 
@@ -1282,7 +1342,7 @@ def test_a_network_that_does_not_answer_stops_before_anything_is_sent(fake) -> N
     done = fake.run(URL)
 
     assert done.returncode == 2
-    assert "Test 5 of 6: S3 answers three times in a row ... FAIL" in done.stderr
+    assert "Test 5 of 10: S3 answers three times in a row ... FAIL" in done.stderr
     assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
 
 
@@ -1292,7 +1352,7 @@ def test_a_box_that_would_terminate_on_power_off_is_refused(fake) -> None:
     done = fake.run(URL)
 
     assert done.returncode == 2
-    assert "Test 4 of 6: the box's own power-off stops it, never terminates it ... FAIL" in (
+    assert "Test 4 of 10: the box's own power-off stops it, never terminates it ... FAIL" in (
         done.stderr
     )
     assert "shutdown behavior is 'terminate'" in done.stderr
@@ -1305,7 +1365,7 @@ def test_a_shutdown_behavior_it_cannot_read_is_skipped_not_failed(fake) -> None:
     done = fake.run(URL)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Test 4 of 6: the box's own power-off stops it, never terminates it ... SKIPPED" in (
+    assert "Test 4 of 10: the box's own power-off stops it, never terminates it ... SKIPPED" in (
         done.stdout
     )
 
@@ -1316,8 +1376,8 @@ def test_walk_away_is_said_only_once_the_job_runs_on_the_box(fake) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     (walk,) = [i for i, line in enumerate(lines) if "You can walk away" in line]
-    assert "the rebuild is running on the box" in lines[walk]
-    assert f"--attach {URL}" in lines[walk]
+    assert lines[walk] == "ALL 10 TESTS PASSED. You can walk away."
+    assert "the rebuild carries on" in lines[walk + 1] and f"--attach {URL}" in lines[walk + 1]
     sent = next(i for i, line in enumerate(lines) if "waiting for the rebuild to start" in line)
     assert sent < walk
     assert all("walk away" not in line for line in lines if line.startswith("Test "))
@@ -1327,18 +1387,33 @@ def test_walk_away_is_said_only_once_the_job_runs_on_the_box(fake) -> None:
     )
 
 
-def test_no_walk_away_while_box_rebuild_is_not_seen_running(fake) -> None:
-    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-idle\n")
+@pytest.mark.parametrize("seen", ["box-rebuild-idle", "box-rebuild-running"])
+def test_no_walk_away_until_the_job_is_seen_fired(fake, seen) -> None:
+    """Holding its lock is not enough: box-rebuild.sh checks the disk, the inputs and the
+    checkout before the fire, and any of them can still fail."""
+    (fake.dir / "attach_check").write_text(f"Success\t{seen}\n")
     (fake.dir / "result_after").write_text("20")
 
     done = fake.run(URL)
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "walk away" not in done.stdout
-    assert "could not confirm that box-rebuild.sh runs on the box; keep this window open" in (
-        done.stdout
+    assert "ALL 10 TESTS PASSED." in done.stdout.splitlines()
+    assert len(fake.called("--comment RouteMaker job check")) > 15, "asked again until the end"
+
+
+def test_the_job_seen_fired_late_says_walk_away_then(fake) -> None:
+    (fake.dir / "attach_check").write_text(
+        "Success\tbox-rebuild-running\nSuccess\tbox-rebuild-running\n"
+        "Success\tbox-rebuild-running-fired\n"
     )
-    assert len(fake.called("--comment RouteMaker job check")) == 15
+    (fake.dir / "result_after").write_text("8")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("You can walk away") == 1
+    assert len(fake.called("--comment RouteMaker job check")) == 3
 
 
 def test_the_network_check_needs_no_bucket_listing(fake) -> None:
@@ -1349,3 +1424,565 @@ def test_the_network_check_needs_no_bucket_listing(fake) -> None:
     assert "S3 answers three times in a row ... PASS" in done.stdout + done.stderr
     assert fake.called("in/.s3-check")
     assert not [c for c in fake.calls() if c.endswith(f"s3 ls {URL}/")]
+
+
+# --- 2026-12-23: build hardening (fail fast, before the box does any work) ----------------
+
+
+def walk_away_then_signal(fake, sig, said="You can walk away") -> subprocess.Popen:
+    (fake.dir / "result_after").write_text("9999")
+    proc = subprocess.Popen(
+        ["bash", str(LAUNCH), URL],
+        env={**fake.environ, "CLOUD_LAUNCH_POLL_S": "1"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    logs = fake.root / "cloud-runs" / "cloud-20261012" / "logs"
+    try:
+        for _ in range(300):
+            if any(said in p.read_text() for p in logs.glob("launch-*.log")):
+                break
+            time.sleep(0.1)
+        else:
+            raise AssertionError("never handed off")
+        proc.send_signal(sig)
+        proc.wait(timeout=30)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    return proc
+
+
+@pytest.mark.parametrize(
+    "sig", [signal.SIGHUP, signal.SIGINT, signal.SIGTERM], ids=["HUP", "INT", "TERM"]
+)
+def test_a_closed_window_after_the_hand_off_leaves_the_box_running(fake, sig) -> None:
+    proc = walk_away_then_signal(fake, sig)
+
+    assert proc.returncode != 0
+    assert not fake.called("stop-instances"), "the box carries the rebuild on"
+    assert f"follow it with: scripts/cloud/launch.sh --attach {URL}" in proc.stderr.read()
+
+
+def test_a_closed_window_before_the_fire_leaves_a_box_that_has_the_run(fake) -> None:
+    """box-rebuild.sh holds its lock, the job is not fired yet: the box carries on, and walking
+    away is not said."""
+    (fake.dir / "attach_check").write_text("Success\tbox-rebuild-running\n")
+
+    proc = walk_away_then_signal(fake, signal.SIGHUP, "the box has the run now")
+
+    assert not fake.called("stop-instances")
+    assert "walk away" not in proc.stdout.read()
+
+
+def test_a_key_that_may_not_start_the_box_fails_before_anything_is_sent(fake) -> None:
+    (fake.dir / "start_denied").touch()
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2
+    assert (
+        f"Test 7 of 10: the sign-in may start and stop the box {INSTANCE} ... FAIL" in done.stderr
+    )
+    assert "ec2:StartInstances" in done.stderr
+    assert not fake.called("send-inputs.sh") and not fake.called("start-instances")
+
+
+def test_a_key_that_may_not_stop_the_box_fails_too(fake) -> None:
+    (fake.dir / "stop_denied").touch()
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 2 and "ec2:StopInstances" in done.stderr
+    assert not fake.called("start-instances")
+    probes = (fake.dir / "dryrun.log").read_text()
+    assert f"ec2 start-instances --dry-run --instance-ids {INSTANCE}" in probes
+
+
+def test_inputs_of_another_commit_are_refused_before_the_box_starts(fake) -> None:
+    (fake.dir / "head").write_text("d" * 40 + "\n")
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 2
+    assert "Test 8 of 10: the inputs build this checkout's commit ... FAIL" in done.stderr
+    assert f"--allow-commit {COMMIT}" in done.stderr
+    assert not fake.called("start-instances") and not fake.called("send-command")
+
+
+def test_allow_commit_builds_it_and_allow_sha_mismatch_goes_to_the_import(fake) -> None:
+    (fake.dir / "head").write_text("d" * 40 + "\n")
+
+    done = fake.run(URL, "--no-send", "--allow-commit", COMMIT, "--allow-sha-mismatch")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    (imp,) = fake.called("import-result.sh")
+    assert "--allow-sha-mismatch" in imp
+
+
+def test_the_import_gets_no_allow_sha_mismatch_unless_asked(fake) -> None:
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not fake.called("--allow-sha-mismatch")
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        (["--allow-commit", "abc123"], "whole 40-character commit"),
+        (["--allow-commit", "c" * 40], "goes with --no-send"),
+        (["--rebuild-memory", "lots"], "--rebuild-memory must look like 36G"),
+        (["--deadline-hours", "30"], "under --timeout-hours (30)"),
+        (["--deadline-hours", "0"], "under --timeout-hours"),
+    ],
+)
+def test_bad_hardening_options_are_refused(fake, args, message) -> None:
+    done = fake.run(*args, URL)
+
+    assert done.returncode == 2 and message in done.stderr
+    assert not fake.calls()
+
+
+def test_a_manifest_with_windows_line_ends_is_refused_at_once(fake) -> None:
+    (fake.dir / "manifest").write_text(f"run=cloud-20261012\r\ncommit={COMMIT}\r\n")
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 2 and "Unix line ends" in done.stderr
+    assert not fake.called("start-instances")
+
+
+def test_rebuild_memory_and_deadline_go_to_the_box_and_its_checks(fake) -> None:
+    done = fake.run("--rebuild-memory", "36G", "--deadline-hours", "20", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    _, ubuntu = fake.box_scripts()
+    assert "box_args=(--rebuild-memory 36G --deadline-hours 20 )" in ubuntu
+    params = json.loads((fake.dir / "preflight_params").read_text())
+    b64 = re.search(r"echo ([A-Za-z0-9+/=]+) \|", params["commands"][0]).group(1)
+    root = base64.b64decode(b64).decode()
+    inner = base64.b64decode(re.search(r"^ubuntu_b64=([A-Za-z0-9+/=]+)$", root, re.M).group(1))
+    assert "box_args=(--rebuild-memory 36G --deadline-hours 20 )" in inner.decode()
+    assert "box-rebuild.sh --preflight-only" in inner.decode()
+
+
+def test_the_resume_hint_keeps_rebuild_memory_and_deadline(fake) -> None:
+    (fake.dir / "invocation").write_text("Failed\n")
+
+    done = fake.run("--rebuild-memory", "36G", "--deadline-hours", "20", URL)
+
+    assert done.returncode == 1
+    assert f"scripts/cloud/launch.sh --no-send --rebuild-memory 36G --deadline-hours 20 {URL}" in (
+        done.stderr
+    )
+
+
+def test_the_box_preflight_runs_before_the_rebuild_and_a_failure_stops_the_box(fake) -> None:
+    (fake.dir / "preflight").write_text(
+        "Failed\tTest 1 of 2: room on the box's disk for this run ... PASS\n"
+        "Test 2 of 2: the run's state matches MANIFEST.txt ... FAIL: state is commit abc\n"
+        "box-rebuild: the state is from another commit\nbox-preflight-failed: exit 2\n"
+    )
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2
+    assert "Test 9 of 10: the box's own checks (box-rebuild.sh --preflight-only) ... FAIL" in (
+        done.stderr
+    )
+    assert "the run's state matches MANIFEST.txt ... FAIL: state is commit abc" in done.stderr
+    assert not fake.called("--comment RouteMaker rebuild")
+    assert len(fake.called("stop-instances")) == 1, "the box it started is stopped"
+    assert "You can walk away" not in done.stdout
+
+
+def test_the_box_preflight_comes_after_the_box_is_up_and_before_the_rebuild(fake) -> None:
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    order = [
+        "ec2 start-instances",
+        "--comment RouteMaker box preflight cloud-20261012",
+        "--comment RouteMaker rebuild cloud-20261012",
+    ]
+    positions = [position(calls, step) for step in order]
+    assert positions == sorted(positions), "\n".join(calls)
+
+
+def test_a_commit_without_the_box_preflight_skips_it(fake) -> None:
+    (fake.dir / "preflight").write_text("Success\tbox-preflight-unsupported\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 9 of 10: the box's own checks (box-rebuild.sh --preflight-only) ... SKIPPED" in (
+        done.stdout
+    )
+
+
+def test_a_box_carrying_this_run_on_after_a_reclaim_skips_its_preflight(fake) -> None:
+    """The @reboot copy of this run holds the lock: the rebuild's command waits for it."""
+    (fake.dir / "preflight").write_text("Success\tbox-preflight-carrying\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (
+        "--preflight-only) ... SKIPPED (this run's own box-rebuild.sh carries it on" in done.stdout
+    )
+    assert fake.called("--comment RouteMaker rebuild")
+
+
+def test_a_box_where_box_rebuild_already_runs_fails_its_preflight(fake) -> None:
+    (fake.dir / "preflight").write_text("Failed\tbox-preflight-busy\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2 and "already runs on the box" in done.stderr
+    assert not fake.called("--comment RouteMaker rebuild")
+
+
+def test_a_key_that_may_not_send_commands_fails_at_the_box_preflight(fake) -> None:
+    (fake.dir / "send_denied").touch()
+
+    done = fake.run(URL)
+
+    assert done.returncode == 2 and "ssm:SendCommand" in done.stderr
+    assert len(fake.called("stop-instances")) == 1
+
+
+def test_every_ssm_comment_fits_awss_limit(fake) -> None:
+    run = "r" + "x" * 62
+    url = f"s3://bucket/rebuild-checkpoints/transfer/{run}"
+    (fake.dir / "manifest").write_text(f"run={run}\ncommit={COMMIT}\n")
+
+    done = fake.run(url, "--census", "--beta")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    comments = [
+        re.search(r"--comment (.*?) --parameters", c).group(1) for c in fake.called("--comment")
+    ]
+    assert comments and all(len(c) <= 100 for c in comments), comments
+
+
+def test_a_dropped_answer_is_asked_again_not_failed(fake) -> None:
+    """Exit 255 is no answer (the Wi-Fi): asked again. The box starts all the same."""
+    (fake.dir / "states").write_text("FAIL\nstopped\nFAIL\nstopped\npending\nrunning\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "no answer from AWS (try 1 of 4)" in done.stderr
+    assert len(fake.called("start-instances")) == 1
+
+
+def test_a_refusal_is_aws_answer_and_not_asked_again(fake) -> None:
+    (fake.dir / "start_fails").touch()
+
+    done = fake.run(URL, "--box", "spot", "--keep-resuming", "0")
+
+    assert done.returncode == 1
+    assert len(fake.called("start-instances")) == 1
+    assert "no answer from AWS" not in done.stderr
+
+
+def test_a_no_send_run_never_offers_a_send(fake) -> None:
+    (fake.dir / "no_sums").touch()
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 1
+    assert f"scripts/cloud/launch.sh --no-send {URL}" in done.stderr
+    assert f"scripts/cloud/launch.sh {URL}" not in done.stderr
+
+
+def test_a_no_send_run_with_no_manifest_offers_itself_again(fake) -> None:
+    (fake.dir / "manifest").unlink()
+
+    done = fake.run(URL, "--no-send")
+
+    assert done.returncode == 2
+    assert f"Then: scripts/cloud/launch.sh --no-send {URL}" in done.stderr
+
+
+def test_attach_says_walk_away_and_shows_the_boxs_status(fake) -> None:
+    (fake.dir / "states").write_text("running\n")
+    (fake.dir / "status").write_text("20261223T0400Z wait: job 7 doing, 2h10m\n")
+
+    done = fake.run("--attach", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    walk = lines.index("ALL 3 TESTS PASSED. You can walk away.")
+    assert any(line.startswith("Test 3 of 3") for line in lines[:walk])
+    assert "the box's last status: 20261223T0400Z wait: job 7 doing" in done.stdout
+
+
+def test_a_failed_rebuild_shows_the_boxs_reason(fake) -> None:
+    (fake.dir / "invocation").write_text("Failed\n")
+    (fake.dir / "reason").write_text("wait: the rebuild container was killed for memory (OOM)\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 1
+    assert (
+        "the box says why: wait: the rebuild container was killed for memory (OOM)" in done.stderr
+    )
+
+
+# --- send-inputs.sh --restamp and its lock -------------------------------------------------
+
+SEND = REPO / "scripts" / "cloud" / "send-inputs.sh"
+OLD_COMMIT = "a" * 40
+
+# S3 as a folder: FAKE_S3/<bucket>/<key>, and <key>.sha256 for its sha256 metadata. Only the
+# calls the restamp makes; every call is recorded.
+FAKE_S3_AWS = r"""#!/usr/bin/env bash
+printf 'aws %s\n' "$*" >>"$FAKE_DIR/calls.log"
+[ "$1" = --profile ] && shift 2
+path() { local u=${1#s3://}; echo "$FAKE_S3/$u"; }
+case "$1 $2" in
+  "s3 cp")
+    src=$3 dst=$4 meta=""
+    shift 4
+    while [ $# -gt 0 ]; do [ "$1" = --metadata ] && meta=${2#sha256=}; shift; done
+    case "$src" in s3://*) from=$(path "$src"); [ -f "$from" ] || exit 1 ;; *) from=$src ;; esac
+    case "$dst" in
+      s3://*)
+        to=$(path "$dst"); mkdir -p "$(dirname "$to")"; cp "$from" "$to"
+        if [ -n "$meta" ]; then echo "$meta" >"$to.sha256"; else rm -f "$to.sha256"; fi ;;
+      -) cat "$from" ;;
+      *) cp "$from" "$dst" ;;
+    esac ;;
+  "s3api head-object")
+    b="" k=""
+    while [ $# -gt 0 ]; do
+      case "$1" in --bucket) b=$2 ;; --key) k=$2 ;; esac; shift
+    done
+    f="$FAKE_S3/$b/$k"
+    # FAKE_DIR/drop_heads: that many looks at the new run's files get no answer (the Wi-Fi)
+    n=$(cat "$FAKE_DIR/drop_heads" 2>/dev/null || echo 0)
+    case "$k" in *cloud-20261223-map*)
+      [ "$n" -le 0 ] || { echo $((n - 1)) >"$FAKE_DIR/drop_heads"; exit 255; } ;;
+    esac
+    [ -f "$f" ] || exit 254
+    printf '%s\t%s\n' "$(stat -c %s "$f")" "$(cat "$f.sha256" 2>/dev/null || echo None)" ;;
+  *) exit 1 ;;
+esac
+"""
+
+FAKE_SEND_GIT = r"""#!/usr/bin/env bash
+while [ "$1" = -c ] || [ "$1" = -C ]; do shift 2; done
+case "$1" in
+  rev-parse) cat "$FAKE_DIR/head" ;;
+  status) ;;
+  branch) echo "  origin/main" ;;
+  cat-file) [ ! -e "$FAKE_DIR/no_old_commit" ] ;;
+  diff) cat "$FAKE_DIR/changed" 2>/dev/null; true ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+@pytest.fixture
+def s3(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("aws", FAKE_S3_AWS), ("git", FAKE_SEND_GIT)):
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    state = tmp_path / "fake"
+    state.mkdir()
+    (state / "head").write_text(COMMIT + "\n")
+    live = tmp_path / "live"
+    (live / "data").mkdir(parents=True)
+    (live / ".env").write_text(
+        f"DATA_ROOT={live / 'data'}\nRM_COVERAGE_AREAS=dc-baltimore,pittsburgh\n"
+    )
+    bucket = tmp_path / "s3" / "bucket"
+    old = bucket / "rebuild-checkpoints" / "transfer" / "cloud-20261222-map" / "in"
+    old.mkdir(parents=True)
+    sums = []
+    for name in ("db.tar", "reference.tar", "elevation.tar", "extracts.tar"):
+        (old / name).write_text(f"the {name} of the old run\n")
+        digest = hashlib.sha256((old / name).read_bytes()).hexdigest()
+        (old / f"{name}.sha256").write_text(digest + "\n")
+        sums.append(f"{digest}  {name}")
+    (old / "MANIFEST.txt").write_text(
+        f"run=cloud-20261222-map\ncommit={OLD_COMMIT}\nbackup=db.tar\nread_at=20261222T030000Z\n"
+        "areas=dc-baltimore,pittsburgh\nratings=abc123\ncreated=20261222T040000Z\n"
+    )
+    sums.append(f"{hashlib.sha256((old / 'MANIFEST.txt').read_bytes()).hexdigest()}  MANIFEST.txt")
+    (old / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+    env = {
+        **os.environ,
+        "HOME": str(tmp_path),
+        "FAKE_DIR": str(state),
+        "FAKE_S3": str(tmp_path / "s3"),
+        "CLOUD_AWS": str(bin_dir / "aws"),
+        "CLOUD_GIT": str(bin_dir / "git"),
+        "CLOUD_SEND_BACKOFF_S": "0",
+        "CLOUD_SEND_TRIES": "2",
+    }
+
+    class S3:
+        root = tmp_path
+        dir = state
+        old_in = old
+        new_in = bucket / "rebuild-checkpoints" / "transfer" / "cloud-20261223-map" / "in"
+
+        def run(self, *args: str):
+            return subprocess.run(
+                ["bash", str(SEND), "--live-dir", str(live), *args],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+
+        def calls(self) -> list[str]:
+            log = state / "calls.log"
+            return log.read_text().splitlines() if log.exists() else []
+
+        def copies_in_s3(self) -> list[str]:
+            return [
+                c
+                for c in self.calls()
+                if c.startswith("aws s3 cp s3://") and c.split()[4].startswith("s3://")
+            ]
+
+    return S3()
+
+
+NEW_URL = "s3://bucket/rebuild-checkpoints/transfer/cloud-20261223-map"
+
+
+def test_restamp_copies_an_old_runs_inputs_with_this_commit_inside_s3(s3) -> None:
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    tests = [line for line in done.stdout.splitlines() if line.startswith("Test ")]
+    assert [t.split(":")[0] for t in tests] == [f"Test {n} of 4" for n in range(1, 5)]
+    assert all(t.endswith("PASS") for t in tests)
+    manifest = (s3.new_in / "MANIFEST.txt").read_text().splitlines()
+    assert f"commit={COMMIT}" in manifest and "run=cloud-20261223-map" in manifest
+    assert "read_at=20261222T030000Z" in manifest and "ratings=abc123" in manifest
+    assert manifest[-1] == "restamped_from=cloud-20261222-map"
+    # SHA256SUMS fits every file, and the box's check (sha256sum -c) passes on the copy
+    check = subprocess.run(
+        ["sha256sum", "--strict", "-c", "SHA256SUMS"], cwd=s3.new_in, capture_output=True, text=True
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+    for name in ("db.tar", "MANIFEST.txt", "SHA256SUMS"):
+        assert (s3.new_in / f"{name}.sha256").exists(), "kept with its sha256, as a send does"
+    # S3 to S3 (nothing from home but the two small files), SHA256SUMS last
+    copies = s3.copies_in_s3()
+    assert len(copies) == 4 and all("--copy-props none" in c for c in copies)
+    puts = [c for c in s3.calls() if c.startswith("aws s3 cp /") and NEW_URL in c]
+    assert [p.split()[3].rsplit("/", 1)[1] for p in puts] == ["MANIFEST.txt", "SHA256SUMS"]
+    assert "sudo" not in done.stdout
+
+
+def test_restamp_again_carries_on_and_copies_nothing_twice(s3) -> None:
+    assert s3.run("--restamp", "cloud-20261222-map", NEW_URL).returncode == 0
+    before = len(s3.calls())
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "holds these inputs already; nothing copied" in done.stdout
+    assert len(s3.copies_in_s3()) == 4, "none since the first"
+    assert len(s3.calls()) > before
+
+
+def test_restamp_is_refused_when_a_migration_changed(s3) -> None:
+    (s3.dir / "changed").write_text("src/core/migrations/0042_new.py\n")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2
+    assert (
+        "nothing that shapes the dump changed since run cloud-20261222-map's commit ... FAIL"
+        in (done.stderr)
+    )
+    assert (
+        "src/core/migrations/0042_new.py" in done.stderr and "send the inputs again" in done.stderr
+    )
+    assert not s3.new_in.exists()
+
+
+def test_restamp_is_refused_for_an_old_run_that_was_never_all_sent(s3) -> None:
+    (s3.old_in / "extracts.tar").unlink()
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "extracts.tar is not there" in done.stderr
+    assert not s3.new_in.exists()
+
+
+def test_restamp_is_refused_for_other_areas(s3) -> None:
+    text = (
+        (s3.old_in / "MANIFEST.txt")
+        .read_text()
+        .replace("areas=dc-baltimore,pittsburgh", "areas=dc-baltimore")
+    )
+    (s3.old_in / "MANIFEST.txt").write_text(text)
+    sums = (s3.old_in / "SHA256SUMS").read_text().splitlines()
+    sums[-1] = f"{hashlib.sha256(text.encode()).hexdigest()}  MANIFEST.txt"
+    (s3.old_in / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "other areas" in done.stderr
+
+
+def test_restamp_is_refused_onto_a_run_with_other_inputs(s3) -> None:
+    s3.new_in.mkdir(parents=True)
+    (s3.new_in / "SHA256SUMS").write_text("0" * 64 + "  db.tar\n")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "has other inputs already" in done.stderr
+
+
+def test_restamp_without_the_old_commit_here_asks_for_a_fetch(s3) -> None:
+    (s3.dir / "no_old_commit").touch()
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "git fetch first" in done.stderr
+
+
+def test_a_second_send_of_the_same_run_is_refused_at_once(s3) -> None:
+    lock = s3.root / "cloud-runs" / "cloud-20261223-map" / ".send-inputs.lock"
+    lock.parent.mkdir(parents=True)
+    with open(lock, "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "another send-inputs.sh is sending run cloud-20261223-map" in (
+        done.stderr
+    )
+    assert not s3.calls()
+
+
+def test_send_inputs_parses_and_shellcheck_is_clean_when_available() -> None:
+    assert subprocess.run(["bash", "-n", str(SEND)]).returncode == 0
+    if shutil.which("shellcheck"):
+        done = subprocess.run(
+            ["shellcheck", "--severity=warning", str(SEND)], capture_output=True, text=True
+        )
+        assert done.returncode == 0, done.stdout
+
+
+def test_a_look_at_s3_with_no_answer_is_asked_again(s3) -> None:
+    """2026-12-22's send died at "did not arrive" when one look after the upload got no answer."""
+    (s3.dir / "drop_heads").write_text("1")
+
+    done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "no answer from S3 (try 1 of 2)" in done.stdout
