@@ -1952,22 +1952,34 @@ def test_a_new_run_stops_while_another_is_built_but_not_uploaded(fake, home, ste
     done, _ = box(fake, *args)
 
     assert done.returncode != 0
-    assert "Test 4 of 9: no other run on this box is built but not uploaded ... FAIL" in done.stderr
-    assert "launch.sh --no-send" in done.stderr and "/cloud-20261002. To give it up" in done.stderr
+    assert "Test 4 of 9: the box's database is free for this run ... FAIL" in done.stderr
+    assert re.search(r"box-rebuild\.sh s3://\S+/cloud-20261002\. To give it up", done.stderr)
     for name in ("in/reference.tar", "out/tiles-standard.tar", "state/fetch.done"):
         assert (old_box / name).exists(), name
     calls = fake.calls()
     assert "--recursive" not in calls and "pg_restore" not in calls, "nothing fetched or restored"
 
 
-@pytest.mark.parametrize("way", ["uploaded", "deleted"])
-def test_a_new_run_goes_ahead_once_the_other_build_is_uploaded_or_deleted(fake, home, way) -> None:
-    old_box = built_not_uploaded(fake, "fetch", "wait", "export")
+@pytest.mark.parametrize(
+    "way", ["uploaded", "map uploaded, not the beta", "in S3", "deleted", "lost"]
+)
+def test_a_new_run_goes_ahead_with_no_other_build_to_save(fake, home, way) -> None:
+    steps = ("fetch", "wait") if way == "lost" else ("fetch", "wait", "export")
+    old_box = built_not_uploaded(fake, *steps)
+    assert send(fake, home).returncode == 0
     if way == "uploaded":
         (old_box / "state" / "upload.done").write_text("x\n")
+    elif way == "map uploaded, not the beta":
+        (old_box / "state" / "map-sent.done").write_text("x\n")
+    elif way == "in S3":
+        sent = fake.in_bucket("in").parent.parent / "cloud-20261002" / "out"
+        sent.mkdir(parents=True)
+        (sent / "SHA256SUMS").write_text("x\n")
+    elif way == "lost":
+        # A later run's restore already replaced its database, and it was never exported.
+        (old_box.parent / ".box-rebuild.db").write_text("cloud-20261003\n")
     else:
         shutil.rmtree(old_box)
-    assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("succeeded\n")
     built_tiles(fake.root / "box" / "data")
 
@@ -1991,6 +2003,25 @@ def test_a_run_that_has_restored_carries_on_beside_an_unsaved_build(fake, home) 
     assert done.returncode == 0, done.stdout + done.stderr
     for name in ("in/reference.tar", "out/tiles-standard.tar", "state/fetch.done"):
         assert (old_box / name).exists(), name
+
+
+def test_a_refire_stops_once_a_later_run_replaced_its_database(fake, home) -> None:
+    """2026-12-23 review: run A fails, B restores and builds; A's --refire skips its restore, so
+    it would build over B's only copy."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    assert box(fake, "--no-stop")[0].returncode != 0
+    owner = fake.root / "home" / "cloud-runs" / ".box-rebuild.db"
+    assert owner.read_text() == "cloud-20261011\n"
+    owner.write_text("cloud-20261012\n")
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode != 0
+    assert "run cloud-20261012 has replaced this run's database" in done.stderr
+    assert "run_rebuild_now" not in fake.calls(), "nothing fired"
 
 
 def test_a_box_short_of_disk_refuses_before_fetching(fake, home) -> None:
@@ -2018,7 +2049,7 @@ def test_a_box_run_ends_passed_with_its_log(fake, home) -> None:
             "no other box-rebuild.sh is running on this box",
             "the run's inputs in the bucket are whole, and the same as the box's copy",
             "MANIFEST.txt's commit is the one this run started with",
-            "no other run on this box is built but not uploaded",
+            "the box's database is free for this run",
             "room on the box's disk for this run",
             "the rebuild's disk gate will pass",
             "the rebuild's memory cap (36G) leaves PostGIS its 4G and the system 2G",

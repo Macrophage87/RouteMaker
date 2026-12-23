@@ -15,7 +15,8 @@
 #   (check)   first, every check the box can make, each a numbered PASS or FAIL (--preflight-only
 #             makes them alone and changes nothing): no other copy running; the bucket's
 #             MANIFEST.txt and SHA256SUMS whole, and the same as the box's copy; MANIFEST's commit
-#             the one this run started with; room for four times the inputs, counting what
+#             the one this run started with; the database free for this run (no other run's build
+#             waiting for its upload); room for four times the inputs, counting what
 #             prune-early and the restore free; each extra's scratch (--contours, --photon,
 #             --census; one without room is skipped); the rebuild's own disk gate (pipeline.tiles,
 #             with the disk as it will be at the gate); the memory cap beside PostGIS's 4G; with
@@ -329,6 +330,8 @@ fi
 # database and fire under the first. The lock goes when this process ends.
 lock_file="${work%/*}/.box-rebuild.lock"
 holder_file="${work%/*}/.box-rebuild.run"
+# The run whose restore the database holds.
+db_run_file="${work%/*}/.box-rebuild.db"
 if [ "$preflight_only" = 1 ]; then
 	: # a test below: it never takes the lock
 elif exec 9>"$lock_file" && ! flock -n 9; then
@@ -410,7 +413,7 @@ if [ "$refire" = 1 ] && [ "$preflight_only" = 0 ]; then
 	# A run fired before these files existed has fire.done: it counts as fired.
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
-	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
+	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/map-sent.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 # --notes and its ids (none secret), remembered for the run like the extras.
 if [ "$notes" = 1 ]; then
@@ -639,7 +642,8 @@ prunable() {
 # Built, its result not uploaded: this disk holds the only copy, so its files stay.
 built_not_sent() {
 	local st="${work%/*}/$1/state"
-	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && ! other_finished "$1"
+	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && [ ! -e "$st/map-sent.done" ] &&
+		! other_finished "$1"
 }
 # An unfinished run no newer than this one (a failed run, yesterday's among them): this run's
 # restore replaces the database it built from, so its inputs' tars on the box are only a copy of
@@ -758,15 +762,21 @@ started=$(cat "$state/commit" 2>/dev/null || true)
 	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
 sf_pass
 
-# This run's restore replaces the database such a build may still be in. Once this run has
-# restored, stopping it would save nothing.
-sf_test "no other run on this box is built but not uploaded"
+# One database serves every run on the box, and each restore replaces it. So a run that has not
+# restored stops while another's build may be only here, and one whose database a later run
+# replaced stops rather than build or export that run's map as its own.
+sf_test "the box's database is free for this run"
+db_run=$(cat "$db_run_file" 2>/dev/null || true)
 if ! done_already restore; then
 	for other in "${work%/*}"/*/; do
 		other=$(basename "$other")
 		[ "$other" != "$run" ] && built_not_sent "$other" || continue
-		die "run $other is built but not uploaded, and this run would replace it. To keep it, carry it on first: launch.sh --no-send $parent/$other. To give it up, delete ${work%/*}/$other on the box"
+		# Not exported, and its database replaced since: nothing is left to save.
+		[ -e "${work%/*}/$other/state/export.done" ] || [ "${db_run:-$other}" = "$other" ] || continue
+		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
 	done
+elif [ "${db_run:-$run}" != "$run" ] && ! done_already export; then
+	die "run $db_run has replaced this run's database. Send the inputs to a new run name, or remove $state to start this run again"
 fi
 sf_pass
 
@@ -1354,6 +1364,7 @@ step restore
 if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
+	echo "$run" >"$db_run_file"
 	$SUDO rm -rf "${data_root:?}/postgres"
 	# The earlier runs' graphs went at step prune-early; prepare_data_root.sh puts
 	# tiles/<variant>/current back.
@@ -1900,6 +1911,7 @@ if ! done_already upload; then
 		upload_fail "the build to $url/out/"
 	retry3 "$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors ||
 		upload_fail "$url/out/SHA256SUMS"
+	mark map-sent
 	if done_already beta; then
 		# The stage holds links to the graphs; `aws s3 cp` follows them. Its manifest and
 		# checksums go last, so a bundle that stopped part way is one receive-data.sh refuses.

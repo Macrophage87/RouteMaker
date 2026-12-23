@@ -10607,8 +10607,8 @@ the defaults, so build those here.
    the rebuild's disk gate reserves; the box serves nothing; build memory, 2026-12-22;
    `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages from, stay). A
    run built but not uploaded keeps its files, and a new run stops at its checks until that
-   one is carried on (`launch.sh --no-send` with its URL) or its folder on the box is
-   deleted. So a run that fails
+   one is carried on (`box-rebuild.sh` with its URL, on the box) or given up (its `@reboot`
+   line and its folder on the box deleted). So a run that fails
    has already deleted the older finished runs' `out/`, `beta/` and input tars from the box;
    they remain in S3 until its 14-day lifecycle rule expires them. Before it fetches, a run
    checks the box has room (four times its inputs; a numbered FAIL line says how much is
