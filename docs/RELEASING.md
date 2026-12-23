@@ -19,14 +19,18 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    the branch lacks, merge main in. Open the release pull request into main as a draft now: CI
    runs on the release branch from here, and each push replaces the run still going. Post the go
    card.
-2. **Review, while CI runs.** Reviewer agents, one per lens: correctness, ops, spec, scope,
+2. **Review, while CI runs.** Label the release pull request `in-review`: from here only fixes the
+   reviewers ask for go in, labelled `review-fix`; everything else targets the next release
+   branch. Reviewer agents, one per lens: correctness, ops, spec, scope,
    tests, a11y, simplicity (it flags wordy new text and proposes the shorter wording) and docs,
    patches included (the owner, 2026-11-28: "One reviewer per lens is better. The cost isn't
    huge"). The docs lens is several reviewers, the 13 help pages split among them, each saving a report
    (docs/releases/README.md, "The documentation check"). The release pull request names them.
    The tests and a11y reviewers run `npm run build` and the browser check when `frontend/src`
    changed. A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
-   the reviewers the known-deferred list so they don't report it again.
+   the reviewers the known-deferred list so they don't report it again. The ops reviewer has any
+   new or changed job, cache or data format run at the beta's memory and data size before the
+   merge, and reports the peak; "should be fine" is not a result.
 3. **Local checks before each push:** `ruff check src tests scripts mcp`, `ruff format --check src
    tests scripts mcp`, `npm test` and `npm run build` in `frontend/` if it changed, and pytest for
    the areas touched. The full suites, browser and a11y included, are CI's run on the release
@@ -50,6 +54,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    says. No dry run first: ship-held makes every check before it changes anything. No tmux
    needed, except with `--map`: a dropped connection never leaves the site down, but with `--map`
    it rolls the deploy back (docs/BETA-RUNBOOK.md, ship-held).
+   **Then try it.** Once the beta serves the new version, one agent does "The try-out" below.
 7. **A map.** The data pull request that follows a map build adds the map's notes,
    `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
    is deployed and the map is live on the beta, the agent publishes the map's data release on
@@ -59,6 +64,46 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
    update" sentences it carries are said plainly.
+
+## Merging a pull request into the release branch
+
+`python3 scripts/merge_pr.py NUMBER`, on a checkout of its branch, after its one review. It runs
+the quick checks CI would fail on and refuses a description that leaves a question of the template
+blank, a tagged release, or a frozen branch. The reviewer reads both answers: was the thing asked
+for tried, and is any other place that uses or states it missing?
+
+## A test that fails, then passes on a re-run
+
+Once: re-run it, and name the test in the release pull request. The second time, on any branch, it
+is a bug. Ask what a rider would see before asking what is wrong with the test, and fix one or the
+other; no more re-runs. "Not from this change" means it is already live.
+
+## The try-out, after each deploy
+
+One agent uses the beta at 390 px wide, as a rider would, and does the release's new features and
+these ten:
+
+1. Go: route to a grocery store, and start the ride.
+2. Plan: a route with a stop and a via point; undo, then redo.
+3. Change ride type and two settings, copy the link, and open it in a fresh window: same route,
+   same settings.
+4. Save that route, reload, open it, then archive it.
+5. Download the GPX and open it again.
+6. Bike and Metro, with a transfer.
+7. Routes in Virginia, Pittsburgh and, where it is served, Southwest Florida.
+8. A route through a closure: the warning, and the way round.
+9. The map: stress colors, topo lines and closures together, from the whole region to one street.
+10. The same route in Spanish and in metric.
+
+It archives every route it made and saves
+`/mnt/project-files/releases/vX.Y.Z/review/try-out.md`: what it did, what it saw, what it couldn't
+try. A rider-facing bug goes into the next release, or a patch if it is serious.
+
+## Is it working?
+
+Each release adds a line to `/mnt/project-files/releases/scorecard.md`: did the first CI run pass,
+and which bugs found after shipping came in with that release. Over v0.48.0 to v0.52.0 the goals
+are four first runs in five, and at most one such bug.
 
 ## Commands the owner runs
 
@@ -73,4 +118,4 @@ copyable box.
 - The agent's database snapshot before a migration, with automatic rollback: protects beta's data.
 - The image provenance check: only an image the Release workflow built from the tagged commit runs.
 - `test` and `a11y` green on the exact tree: it is the one full test of the release.
-- One reviewer on every pull request into the release branch.
+- One reviewer on every pull request into the release branch, and the merge script.
