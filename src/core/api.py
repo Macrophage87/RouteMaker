@@ -7591,6 +7591,13 @@ class MapStopOut(Schema):
             " feed's GTFS `route_color`); empty for a bus stop or lines with none."
         ),
     )
+    commuter: bool = Field(
+        default=False,
+        description=(
+            "A commuter bus stop: served only at rush hour, or by a commuter bus agency. The map"
+            " shows it only fully zoomed in."
+        ),
+    )
 
 
 class TransitStopsOut(Schema):
@@ -7637,6 +7644,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "bus": stop.bus,
                 "bike": stop.bike,
                 "colors": list(stop.colors),
+                "commuter": stop.commuter,
             }
             for stop in found
         ],

@@ -117,6 +117,57 @@ def test_a_bus_agency_that_bars_bikes_or_states_no_rule_is_shown_and_said_so(sch
         assert [s.bike for s in found if not s.bus] == [transit.BIKE_YES]
 
 
+def _bus_runs_only(schedule, bands) -> transit.Schedule:
+    """The fixture with its Metrobus patterns running only in `bands` (BANDS indexes)."""
+    bus = next(s.index for s in schedule.systems if s.id == "wmata-bus")
+    patterns = []
+    for p in schedule.patterns:
+        if p.system == bus:
+            some = next(r for r in p.runs if r is not None)
+            p = replace(p, runs=tuple(some if i in bands else None for i in range(len(p.runs))))
+        patterns.append(p)
+    return transit.Schedule(
+        schedule.systems,
+        schedule.stops,
+        patterns,
+        schedule.services,
+        schedule.start,
+        schedule.days,
+    )
+
+
+def test_a_bus_stop_served_only_at_rush_hour_is_a_commuter_stop(schedule) -> None:
+    # The owner, 2026-12-23: "Only show the commuter bus at full zoom, as they are way less
+    # frequent": a stop whose buses all run at rush hour and none at midday.
+    found = transit.map_stops(schedule, DC, 15)[0]
+    assert not any(s.commuter for s in found)
+    rush = transit.map_stops(_bus_runs_only(schedule, transit.RUSH_BANDS), DC, 15)[0]
+    assert {s.name: s.commuter for s in rush} == {
+        "Union Station MARC": False,
+        "Lincoln Park": True,
+        "Stanton Park": True,
+        "Union Station Bus Bay": True,
+    }
+    # An owl's or an evening route's stop is not a commuter's: no rush-hour run.
+    late = transit.map_stops(_bus_runs_only(schedule, (4, 5)), DC, 15)[0]
+    assert not any(s.commuter for s in late)
+
+
+def test_a_commuter_agencys_stops_are_commuter_stops(schedule, monkeypatch) -> None:
+    # systems.json marks MTA's Commuter Bus `commuter`; here, as if it marked Metrobus.
+    assert "mta-commuter-bus" in transit._commuter_systems()
+    monkeypatch.setattr(transit, "_commuter_systems", lambda: frozenset({"wmata-bus"}))
+    grown = _with_bus_rule(schedule)
+    found = transit.map_stops(grown, DC, 15)[0]
+    assert {s.name for s in found if s.commuter} == {
+        "Lincoln Park",
+        "Stanton Park",
+        "Union Station Bus Bay",
+    }
+    # A rail station never is.
+    assert not any(s.commuter for s in found if not s.bus)
+
+
 def test_never_more_than_the_most_in_one_answer_rail_kept_first(schedule, monkeypatch) -> None:
     monkeypatch.setattr(transit, "MAP_STOPS_MAX", 2)
     found, cut = transit.map_stops(schedule, DC, 16)
@@ -159,6 +210,7 @@ class TestTheEndpoint:
             "bus": False,
             "bike": "yes",
             "colors": [],
+            "commuter": False,
         }
         assert [stop["name"] for stop in body["stops"] if stop["bus"]] == [
             "Lincoln Park",
